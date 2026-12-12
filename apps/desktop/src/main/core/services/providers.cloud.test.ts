@@ -81,7 +81,7 @@ describe('providers.install on a cloud computer', () => {
 
   afterAll(async () => {
     await core.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   const codex = () => core.services.providers.list().find((p) => p.id === 'codex')!;

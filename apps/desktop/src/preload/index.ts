@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type { BotFile } from '@appubot/protocol';
 import type { AppuBotDesktopApi, GlanceShape } from './api';
 
@@ -44,6 +44,7 @@ const api: AppuBotDesktopApi = {
   },
   getNativeTheme: () => ipcRenderer.invoke('appubot:getNativeTheme'),
   windowControl: (a) => ipcRenderer.send('appubot:windowControl', a),
+  zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),
   requestMicrophone: () => ipcRenderer.invoke('appubot:requestMicrophone'),
@@ -62,6 +63,11 @@ const api: AppuBotDesktopApi = {
     ipcRenderer.on('appubot:quitCancel', h);
     return () => ipcRenderer.off('appubot:quitCancel', h);
   },
+  onQuitHint: (cb) => {
+    const h = (_e: unknown, hint: { botIds: string[]; working: number } | null) => cb(hint);
+    ipcRenderer.on('appubot:quitHint', h);
+    return () => ipcRenderer.off('appubot:quitHint', h);
+  },
   quitAck: (id) => ipcRenderer.send('appubot:quitAck', id),
   answerQuit: (id, ok) => ipcRenderer.send('appubot:quitAnswer', id, ok),
   voiceBarSize: (size) => ipcRenderer.send('appubot:voiceBarSize', size),
@@ -77,6 +83,7 @@ const api: AppuBotDesktopApi = {
   floatIgnore: (ignore) => ipcRenderer.send('appubot:floatIgnore', ignore),
   floatShow: (show) => ipcRenderer.send('appubot:floatShow', show),
   openInApp: (to) => ipcRenderer.send('appubot:openInApp', to),
+  openDashboardWindow: () => ipcRenderer.send('appubot:openDashboardWindow'),
   talkHide: () => ipcRenderer.send('appubot:talkHide'),
   onTalkKey: (cb) => {
     const h = (_e: Electron.IpcRendererEvent, key: { fresh: boolean }) => cb(key);
@@ -105,7 +112,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat'; id?: string; computer?: string; groupId?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow'; id?: string; computer?: string; groupId?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },
@@ -113,6 +120,11 @@ const api: AppuBotDesktopApi = {
     const h = (_e: Electron.IpcRendererEvent, back: { code?: string; state?: string; error?: string }) => cb(back);
     ipcRenderer.on('appubot:appsSignedIn', h);
     return () => ipcRenderer.off('appubot:appsSignedIn', h);
+  },
+  onImessageSignedIn: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, back: { code?: string; state?: string; error?: string }) => cb(back);
+    ipcRenderer.on('appubot:imessageSignedIn', h);
+    return () => ipcRenderer.off('appubot:imessageSignedIn', h);
   },
 };
 contextBridge.exposeInMainWorld('appubot', api);

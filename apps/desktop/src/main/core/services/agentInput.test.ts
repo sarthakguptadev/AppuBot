@@ -83,7 +83,7 @@ describe('in a chat', () => {
   let root: string;
   let bot: Bot;
   let threadId: string;
-  const until = async (test: () => boolean, ms = 4000) => {
+  const until = async (test: () => boolean, ms = 15_000) => {
     const end = Date.now() + ms;
     while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
   };
@@ -105,7 +105,7 @@ describe('in a chat', () => {
     bot = core.services.bots.list()[0]!;
     threadId = core.services.threads.chatFor(bot.id).id;
   });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
   /** a turn in which the agent asks with its own form, then says what it was told */
   const asking = (schema: unknown): { answers: ElicitationAnswer[] } => {

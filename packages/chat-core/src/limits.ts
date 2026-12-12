@@ -20,7 +20,7 @@
  * `parseResetTimestamp`, `formatResetDuration` and the window classification by length are ported from MonoCode
  * (https://github.com/hardbeat920/monocode, MIT, Copyright (c) 2026 Nick), as is the "low" threshold.
  */
-import { LIMIT_LOW_LEFT, type CloudCredit, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
+import { LIMIT_LOW_LEFT, type CloudCredit, type LimitSample, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
 import { clockHours, clockTime, joinList } from './format';
 import { intlLocale, t as tr } from './i18n';
 
@@ -637,7 +637,168 @@ export function windowOut(w: LimitWindow, now = Date.now()): boolean {
   return w.usedPercent >= 100 || w.status === 'rejected';
 }
 
+/**
+ * When a usage-limit error says its limit resets: an epoch in seconds after a bar ("…limit reached|1765432100"), or
+ * "resets 3pm" / "resets 3:30 pm" (the next such time on this computer's clock). Undefined when it doesn't say.
+ */
+export function limitResetFromText(text: string, now = Date.now()): number | undefined {
+  const epoch = /\|(\d{10})\b/.exec(text);
+  if (epoch) return Number(epoch[1]) * 1000;
+  const at = /\bresets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text);
+  if (!at) return undefined;
+  const hour = (Number(at[1]) % 12) + (at[3]!.toLowerCase() === 'pm' ? 12 : 0);
+  const d = new Date(now);
+  d.setHours(hour, Number(at[2] ?? 0), 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+/**
+ * A model held on a usage limit its plan's meters don't show (the agent refused a turn for its limit, but no window
+ * said so): a window of its own, labelled with its name, used up until its reset when the error said.
+ */
+export function heldWindow(model: { id: string; name?: string }, resetsAt?: number): LimitWindow {
+  const name = model.name || model.id;
+  return {
+    id: `held:${model.id}`, label: name ? `${tr('shared.limit.limit')} · ${name}` : tr('shared.limit.limit'), usedPercent: 100, status: 'rejected',
+    scope: model.id ? { kind: 'models', slugs: [model.id] } : { kind: 'all' },
+    ...(name ? { models: name } : {}),
+    ...(resetsAt ? { resetsAt } : {}),
+  };
+}
+
+/** how far into a window it must be before its pace says anything (an early burst says little about the rest) */
+export const PACE_MIN_ELAPSED = 0.1;
+
+/**
+ * How much of a window's time has gone (0..1), when its length and reset are known: where using it evenly would put its
+ * use now (the meter's pace tick). Undefined when either is unknown or the reset has passed.
+ */
+export function windowPace(w: Pick<LimitWindow, 'minutes' | 'resetsAt'>, now = Date.now()): number | undefined {
+  if (!w.minutes || !w.resetsAt || w.resetsAt <= now) return undefined;
+  const length = w.minutes * 60_000;
+  return Math.max(0, Math.min(1, 1 - (w.resetsAt - now) / length));
+}
+
+/** the share of a window's length its recent rate is read over (a 5-hour window's last hour) */
+const RECENT_SHARE = 0.2;
+
+/**
+ * The rate (percent per ms) the window was used at lately, from its samples (`providers.limitsHistory`, this window's
+ * own, any order): since the oldest one inside both this window and its last `RECENT_SHARE`, when that one is at least
+ * half that span old. Undefined when there is none or the use went down since (a reset in between).
+ */
+function recentRate(w: LimitWindow, samples: readonly LimitSample[], now: number): number | undefined {
+  const span = w.minutes! * 60_000 * RECENT_SHARE;
+  const start = Math.max(now - span, w.resetsAt! - w.minutes! * 60_000);
+  let from: LimitSample | undefined;
+  for (const x of samples) if (x.ts >= start && x.ts < now && (!from || x.ts < from.ts)) from = x;
+  if (!from || now - from.ts < span / 2 || w.usedPercent < from.usedPercent) return undefined;
+  return (w.usedPercent - from.usedPercent) / (now - from.ts);
+}
+
+/**
+ * When the window runs out, if that comes before its reset (else undefined): the "Runs out in ~1h 40m" line. The rate
+ * is the average since the window began, evened with the recent one when its `samples` show it. Nothing early in a
+ * window (`PACE_MIN_ELAPSED`), for an unused window, or one already out.
+ */
+export function runsOutAt(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): number | undefined {
+  const pace = windowPace(w, now);
+  if (pace === undefined || pace < PACE_MIN_ELAPSED || windowOut(w, now) || w.usedPercent <= 0) return undefined;
+  const average = w.usedPercent / (pace * w.minutes! * 60_000);
+  const recent = samples?.length ? recentRate(w, samples, now) : undefined;
+  const rate = recent === undefined ? average : (average + recent) / 2;
+  if (rate <= 0) return undefined;
+  const out = now + (100 - w.usedPercent) / rate;
+  return out < w.resetsAt! ? Math.round(out) : undefined;
+}
+
+/** "Runs out in ~1h 40m", or '' when it doesn't before its reset */
+export function runsOutText(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): string {
+  const at = runsOutAt(w, now, samples);
+  return at ? tr('shared.limit.runsOut', { time: formatResetDuration(at - now) }) : '';
+}
+
+/** how long a limit history is kept */
+export const LIMIT_HISTORY_KEEP_MS = 31 * 86_400_000;
+/** a window gets at most one sample per this much time */
+export const LIMIT_SAMPLE_GAP_MS = 15 * 60_000;
+/** the most samples kept, all agents together (the oldest go first) */
+export const LIMIT_HISTORY_MAX = 30_000;
+
+/**
+ * Adds a read to a limit history, in place, oldest first: each window whose use changed gets a sample, at most one per
+ * window per quarter hour (`LIMIT_SAMPLE_GAP_MS`): a higher reading in the same quarter hour replaces that quarter's
+ * sample, and a lower one (a reset) is kept beside it so the peak stays. Only a good read counts (`ok`, `live`).
+ * Samples older than `LIMIT_HISTORY_KEEP_MS` go. True when it changed.
+ */
+export function addLimitSamples(history: LimitSample[], l: ProviderLimits, now = Date.now()): boolean {
+  let changed = false;
+  const cut = now - LIMIT_HISTORY_KEEP_MS;
+  let drop = 0;
+  while (drop < history.length && history[drop]!.ts < cut) drop++;
+  if (drop) { history.splice(0, drop); changed = true; }
+  if (l.status !== 'ok' && l.status !== 'live') return changed;
+  for (const w of l.windows) {
+    if (w.resetsAt !== undefined && w.resetsAt <= now) continue;
+    let i = history.length - 1;
+    while (i >= 0 && (history[i]!.providerId !== l.providerId || history[i]!.windowId !== w.id)) i--;
+    const last = i >= 0 ? history[i] : undefined;
+    if (last && last.usedPercent === w.usedPercent) continue;
+    const sample = { providerId: l.providerId, windowId: w.id, ts: now, usedPercent: w.usedPercent };
+    if (last && Math.floor(last.ts / LIMIT_SAMPLE_GAP_MS) === Math.floor(now / LIMIT_SAMPLE_GAP_MS) && w.usedPercent > last.usedPercent) {
+      history.splice(i, 1);
+    }
+    history.push(sample);
+    changed = true;
+  }
+  if (history.length > LIMIT_HISTORY_MAX) { history.splice(0, history.length - LIMIT_HISTORY_MAX); changed = true; }
+  return changed;
+}
+
 export type LimitTone = 'ok' | 'low' | 'out' | 'extra';
+
+/** the windows that speak for the agent as a whole: those counting all its models, else every one it has */
+export function agentWindows(l: Pick<ProviderLimits, 'windows'>): LimitWindow[] {
+  const general = l.windows.filter((w) => w.scope.kind === 'all' || w.scope.kind === 'rest');
+  return general.length ? general : l.windows;
+}
+
+/** an alert when a window passes this much used, and again at the second */
+export const LIMIT_ALERT_USED = [80, 95] as const;
+
+export interface LimitAlert {
+  kind: 'used' | 'back';
+  window: LimitWindow;
+  /** for `used`: the threshold passed (80, 95) */
+  percent?: number;
+  /** what to remember as sent, so it isn't sent again before the window resets (a 95 covers the 80 too) */
+  keys: string[];
+}
+
+const alertKey = (l: Pick<ProviderLimits, 'providerId'>, w: Pick<LimitWindow, 'id' | 'resetsAt'>, what: string): string => `${l.providerId}|${w.id}|${w.resetsAt ?? ''}|${what}`;
+
+/**
+ * What to tell the person about an agent's new numbers (`next`, over `prev`): a window of the agent as a whole
+ * (`agentWindows`) that passed 80% or 95% used, once each per window until it resets (`sent` holds what went out), and
+ * a used-up window that has come back. Numbers kept from a failed read (`error`) or none at all say nothing.
+ */
+export function limitAlerts(prev: ProviderLimits | undefined, next: ProviderLimits, sent: ReadonlySet<string>, now = Date.now()): LimitAlert[] {
+  if (next.status !== 'ok' && next.status !== 'live') return [];
+  const out: LimitAlert[] = [];
+  for (const w of agentWindows(next)) {
+    const used = windowOut(w, now) ? 100 : 100 - windowLeft(w, now);
+    const passed = LIMIT_ALERT_USED.filter((p) => used >= p);
+    const top = passed[passed.length - 1];
+    if (top !== undefined && !sent.has(alertKey(next, w, String(top)))) out.push({ kind: 'used', window: w, percent: top, keys: passed.map((p) => alertKey(next, w, String(p))) });
+    const was = prev?.windows.find((x) => x.id === w.id);
+    if (was && (was.usedPercent >= 100 || was.status === 'rejected') && !windowOut(w, now) && (w.resetsAt !== was.resetsAt || w.usedPercent < 100)) {
+      const key = alertKey(next, was, 'back');
+      if (!sent.has(key)) out.push({ kind: 'back', window: w, keys: [key] });
+    }
+  }
+  return out;
+}
 
 export interface ModelLimits {
   /** the windows that count this model, as given */
@@ -717,6 +878,12 @@ export function resetText(resetsAt: number | undefined, now = Date.now()): strin
   return tr('shared.limit.resetsAt', { when: shortReset(resetsAt, now) });
 }
 
+/** when a held message goes: "16:40" today, "Thu 09:00" on another day */
+export function holdTime(at: number, now = Date.now()): string {
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return clockTime(at);
+  return new Date(at).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
+}
+
 /** "updated just now" / "updated 2 min ago" / "updated 3 h ago" / "updated 2 d ago" */
 export function updatedAgoText(updatedAt: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - updatedAt) / 1000));
@@ -733,6 +900,23 @@ export function modelLimitText(m: ModelLimits, now = Date.now()): string {
   if (m.tone === 'extra') return tr('shared.limit.extraUsage');
   if (m.tone === 'out') return backInText(m.backAt, now);
   return `${m.left}%`;
+}
+
+/**
+ * The picker's badge for an agent whose every model is past a limit (a window over all its models used up, or its
+ * spending cap) and that doesn't carry on with credits: "Week limit · resets Thu 09:00", "Limit · resets 16:40" when
+ * the window's length isn't known, else "Limit reached". Undefined while any of its models can still answer.
+ */
+export function agentOutText(limits: ProviderLimits | undefined, now = Date.now()): string | undefined {
+  if (!limits || limits.status === 'unavailable' || limits.status === 'signed_out' || carriesOn(limits)) return undefined;
+  // `rest` covers every model only when no window is a model's own
+  const whole = limits.windows.some((w) => w.scope.kind !== 'all' && w.scope.kind !== 'rest') ? ['all'] : ['all', 'rest'];
+  const outs = limits.windows.filter((w) => whole.includes(w.scope.kind) && windowOut(w, now));
+  if (!outs.length) return limits.spendLimitReached ? tr('shared.limit.reached') : undefined;
+  const last = outs.reduce((a, b) => ((b.resetsAt ?? 0) > (a.resetsAt ?? 0) ? b : a));
+  if (!last.resetsAt || last.resetsAt <= now) return tr('shared.limit.reached');
+  const when = holdTime(last.resetsAt, now);
+  return last.minutes ? tr('shared.limit.windowResets', { window: windowLabel(last.minutes), when }) : tr('shared.limit.limitResets', { when });
 }
 
 /** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Claude included" stays */

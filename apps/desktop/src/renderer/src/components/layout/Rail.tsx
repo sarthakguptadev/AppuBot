@@ -1,61 +1,166 @@
+import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
-import { cloudText } from '@appubot/chat-core';
-import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, User, UserPlus } from '../ui/icons';
-import { FlatLogo, Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
-import { IS_MAC, shortcut } from '../../lib/platform';
-import { useHeldFor } from '../../lib/connectionQuiet';
-import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
-import { RAISED, RAISED_ON } from './Sidebar';
-import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
-import { addCloudComputer, addComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
+import type { Dashboard } from '@appubot/protocol';
+import { AppWindow, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
+import { PLATFORM } from '../../lib/platform';
+import { commandLabel } from '../../lib/keys';
+import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
+import { rpc } from '../../lib/gateway';
+import { useRemembered } from '../../lib/remembered';
 import { forgetCloud } from '../../features/cloud/cloudClient';
-import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport, openSupport } from '../../features/support/support';
+import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
+import { SUPPORT_EMAIL, emailSupport, openSupport } from '../../features/support/support';
+import { RELEASES } from '@appubot/chat-core';
+import { ALL_RELEASES_URL, openWhatsNew } from '../../features/whatsNew/WhatsNew';
+import { native } from '../../lib/native';
+import { helpMenuItems, problemReportMail } from './helpMenu';
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
-import { accountPlan } from './accountMenu';
+import { accountMenuItems, accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
+import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
+import { RAIL_PAGES, isRailPage, railPinned, railShown, setRailPin, useRailPins, type RailPageItem, type RailRule } from './railPages';
+import { UsageRings } from './UsageRings';
+import { useWindowEntry } from '../../features/dashboard/windowEntry';
 
 /**
- * The rail's round buttons: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
- * one while pressed and for what is on screen or open, the app's focus ring for the keyboard only.
+ * The rail's buttons, every one of them (RailButton), rounded squares: quiet on the window's coat (no fill at rest), a light
+ * fill under the pointer, the darker one while pressed and for what is on screen or open, the app's focus ring for the
+ * keyboard only. 36px, 6px apart.
  */
-const RAIL_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const RAIL_BUTTON = 'ab-press squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-/** a computer's status on its circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
-const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+/** the rail's icons: 20px, with a 1.67px line */
+const RAIL_ICON = { size: 20, strokeWidth: 2 } as const;
+/** a dot on a button's bottom-right corner, ringed in the window's colour like an avatar's presence dot */
+const RAIL_DOT = 'ab-dot pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
-/**
- * One computer in the rail: its icon in a circle, its name in the tooltip beside it. The one on screen is filled and
- * carries its connection's dot (green, or the attention colour once it has been down a while); a cloud computer on
- * hold or suspended carries the attention colour too, and so does a computer off screen with a bot waiting for the
- * person there (features/cloud/attention.ts), until it is put on screen. A click puts it on screen, Settings with it.
- */
-function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: boolean; down: boolean }) {
-  const t = useT();
-  const label = c.current && down ? `${c.name} · ${t('common.reconnecting')}` : c.needs ? `${c.name} · ${t('sidebar.needsYou')}` : c.name;
-  const dot = c.current ? (down ? 'bg-attention' : 'bg-success') : c.warn || c.needs ? 'bg-attention' : null;
+/** One rail button: its icon in a rounded square, its name in the tooltip beside it (`tip`, else its label); filled while `on`. */
+function RailButton({ label, tip = label, on, children, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & { label: string; tip?: string; on: boolean }) {
   return (
-    <Tooltip label={label} side="right" always>
-      <button
-        type="button"
-        aria-label={label}
-        aria-current={c.current || undefined}
-        disabled={c.pending}
-        onClick={() => pickComputer(c)}
-        className={cn(RAIL_BUTTON, c.current && RAIL_ON, c.pending && 'pointer-events-none')}
-      >
-        <ComputerIcon c={{ ...c, warn: false }} size={16} busy={switching && c.current && c.kind === 'cloud'} />
-        {dot && !c.pending ? <span aria-hidden data-dot={dot.slice(3)} className={cn(RAIL_DOT, dot)} /> : null}
+    <Tooltip label={tip} side="right" always>
+      <button type="button" aria-label={label} {...rest} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
+        {children}
       </button>
     </Tooltip>
   );
 }
 
 /**
- * Who is using AppuBot, at the rail's foot: their picture (or initials), signed in; else a person on a round fill. Its
- * name is in the tooltip. It opens the account menu, in three groups: the plan (Upgrade plan, not on the top plan;
- * Invite teammates, on a Work plan you run; how much is used lives in Settings › Usage), then AppuBot on your phone,
- * Support (a chat with us or an email) and Settings, then Log out.
+ * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
+ * filled, unless a page (the Dashboard, the Library, Planning, Usage) is open in its place. A click shows its view in the sidebar, and
+ * leaves the page.
+ */
+function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
+  const t = useT();
+  const label = t(tab.label);
+  return (
+    <RailButton
+      label={label}
+      on={on}
+      role="tab"
+      aria-selected={on}
+      onClick={() => { pickRailTab(tab.id); if (isRailPage(getState().mainPage)) setState({ mainPage: null }); }}
+      onContextMenu={contextMenu([
+        { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
+        { label: t('common.search'), icon: Search, shortcut: commandLabel('search'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+      ])}
+    >
+      <Icon icon={tab.icon} {...RAIL_ICON} />
+    </RailButton>
+  );
+}
+
+/** A page under the tabs (railPages.ts): a 36px rounded square, filled while the page is open; a right-click unpins it. */
+export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
+  const t = useT();
+  const label = t(item.label);
+  const openWindow = useWindowEntry();
+  return (
+    <RailButton
+      label={label}
+      on={on}
+      aria-pressed={on}
+      onClick={() => ui.openPage(item.page)}
+      onContextMenu={contextMenu([
+        ...(item.page === 'dashboard' && openWindow ? [{ label: t('dashboard.openWindow'), icon: AppWindow, onSelect: openWindow }] : []),
+        { label: t('sidebar.unpin'), icon: PinOff, onSelect: () => setRailPin(item.page, false) },
+      ])}
+    >
+      <Icon icon={item.icon} {...RAIL_ICON} />
+    </RailButton>
+  );
+}
+
+/** what the pages' own rules go by: the cards on the Dashboard (kept current by its change events) and the page open */
+function useRailRule(): RailRule {
+  const { data } = useRemembered<Dashboard>('dashboard', () => rpc('dashboard.get').catch(() => undefined));
+  const open = useStore((s) => s.mainPage);
+  return { dashboardCards: data?.cards.length ?? 0, open };
+}
+
+/**
+ * Every page, in the rail or not, each opening its page and with its pin at the row's end (toggling it keeps the menu
+ * open). Filled while the page open is one the rail doesn't show.
+ */
+function MoreButton({ rule, on }: { rule: RailRule; on: boolean }) {
+  const t = useT();
+  const pins = useRailPins((s) => s.pins);
+  const label = t('rail.more');
+  return (
+    <Menu
+      side="right"
+      anchorClassName="flex shrink-0"
+      items={RAIL_PAGES.map((item) => {
+        const name = t(item.label);
+        const pinned = railPinned(item.page, pins, rule);
+        return { label: name, icon: item.icon, onSelect: () => ui.openPage(item.page), pin: { on: pinned, label: t('rail.keep', { name }), onToggle: () => setRailPin(item.page, !pinned) } };
+      })}
+      trigger={(p) => (
+        <RailButton {...p} label={label} on={p['aria-expanded'] || on}>
+          <Icon icon={MoreHorizontal} {...RAIL_ICON} />
+        </RailButton>
+      )}
+    />
+  );
+}
+
+/**
+ * The support chat, over who is signed in: opens the chat panel, filled while it is open; a blue dot while a reply waits in
+ * it. A right-click opens the help menu (helpMenu.tsx): What's new and the latest releases, every update, the chat, email
+ * and a problem report.
+ */
+function SupportButton() {
+  const t = useT();
+  const open = useStore((s) => s.supportOpen);
+  const unread = useStore((s) => s.supportUnread) > 0;
+  const label = unread ? `${t('nav.account.chat')} · ${t('sidebar.unread')}` : t('nav.account.chat');
+  return (
+    <RailButton
+      label={label}
+      on={open}
+      aria-expanded={open}
+      onClick={openSupport}
+      onContextMenu={contextMenu(helpMenuItems({
+        releases: RELEASES,
+        openRelease: openWhatsNew,
+        openAllReleases: () => void native().openExternal(ALL_RELEASES_URL),
+        chat: openSupport,
+        email: emailSupport,
+        report: () => void native().openExternal(problemReportMail(SUPPORT_EMAIL, native().version, PLATFORM)),
+      }))}
+    >
+      <Icon icon={SupportBubble} {...RAIL_ICON} />
+      {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
+    </RailButton>
+  );
+}
+
+/**
+ * Who is using AppuBot, at the rail's foot: their picture (or initials) at the icons' size, signed in; else a person. Its
+ * name is in the tooltip; filled while its menu, Settings or Billing is open. A click or a right-click opens the account menu (accountMenu.ts `accountMenuItems`): Sign in
+ * and Create account while signed out; signed in, the plan's Upgrade and Invite where they apply, the account and
+ * Billing, and Log out last. How much is used lives in Settings › Usage.
  */
 function AccountButton() {
   const t = useT();
@@ -64,25 +169,32 @@ function AccountButton() {
   const email = view?.signedIn ? view.account?.email : undefined;
   const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
   const plan = accountPlan(view);
+  const signingIn = useCloud((s) => !!s.view?.signingIn);
+  const shown = useStore((s) => s.settingsSection !== null || s.billingOpen);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
     ui.openBilling(plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
-  const planRows: MenuItem[] = !supported ? [] : [
-    ...(plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),
-    ...(plan.inviteTeam ? [{ label: t('nav.account.invite'), icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
-  ];
-  const items: (MenuItem | 'separator')[] = [
-    ...planRows,
-    ...(planRows.length ? ['separator' as const] : []),
-    { label: t('nav.account.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: t('nav.account.support'), icon: Headset, onSelect: () => {}, items: [
-      { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
-      { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
-    ] },
-    { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
-    ...(view?.signedIn ? ['separator' as const, { label: t('nav.account.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
-  ];
+  const items = accountMenuItems({
+    signedIn: !!view?.signedIn,
+    supported,
+    signingIn,
+    plan,
+    ...(email && name ? { who: { label: name, leading: <PersonAvatar email={email} name={view?.account?.name} size={16} photoUrl={view?.account?.photoUrl} /> } } : {}),
+    on: {
+      signIn: () => void signInToCloud(),
+      createAccount: () => void signInToCloud({ signup: true }),
+      account: () => ui.openSettings('account'),
+      billing: () => ui.openBilling(),
+      upgrade,
+      invite: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)),
+      phone: () => ui.openModal({ kind: 'phone-app' }),
+      chat: openSupport,
+      email: emailSupport,
+      settings: () => ui.openSettings(),
+      logOut: () => { forgetCloud(); void signOutOfCloud(); },
+    },
+  });
   const label = name ? `${name}, ${t('common.settings')}` : t('common.settings');
   return (
     <Menu
@@ -91,58 +203,44 @@ function AccountButton() {
       className="mb-1 min-w-[228px]"
       items={items}
       trigger={(p) => (
-        <Tooltip label={name ?? t('common.settings')} side="right" always>
-          <button
-            {...p}
-            type="button"
-            aria-label={label}
-            // Connect apps' fill and edge (RAISED), so the foot's two controls read as a pair
-            className={cn('group/account ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, p['aria-expanded'] && RAISED_ON)}
-          >
-            {email ? (
-              <>
-                <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-                {/* over a picture: the same edge, and the hover and open shades laid on it */}
-                <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full group-hover/account:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] group-active/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] group-aria-expanded/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
-              </>
-            ) : <Icon icon={User} size={16} />}
-          </button>
-        </Tooltip>
+        <RailButton {...p} label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>
+          {email
+            ? <PersonAvatar email={email} name={view?.account?.name} size={RAIL_ICON.size} photoUrl={view?.account?.photoUrl} />
+            : <Icon icon={User} {...RAIL_ICON} />}
+        </RailButton>
       )}
     />
   );
 }
 
 /**
- * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top, drawn flat (under macOS's traffic
- * lights, which share the column's top), then every computer the app can switch to with the one on screen filled,
- * and Add a cloud computer where the person has no plan of their own (Add a computer, its dialog, for someone with a
- * plan where the account sells more of them); at the foot, who is signed in (Settings and the account in its menu). No words: each name is in its tooltip. The room between drags the window.
+ * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
+ * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights), the one picked filled, the pages
+ * pinned below them (railPages.ts) and the ⋯ with every page; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
+ * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
+ * window.
  */
 export function Rail() {
-  const t = useT();
-  const { computers, canAdd, canAddMore, switching } = useComputers();
-  const conn = useStore((s) => s.conn);
-  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the dot turns only once
-  // the connection has been down a while, or at once for a refusal that waiting can't fix
-  const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
+  const picked = useRailTab((s) => s.tab);
+  const page = useStore((s) => s.mainPage);
+  const pins = useRailPins((s) => s.pins);
+  const rule = useRailRule();
+  const shown = railShown(pins, rule);
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
-      <FlatLogo size={28} className="pointer-events-none select-none" />
-      <ul aria-label={t('nav.computers')} className="mt-[18px] flex flex-col items-center gap-2">
-        {computers.map((c) => <li key={c.key} className="flex"><ComputerButton c={c} switching={switching} down={down} /></li>)}
-        {canAdd || canAddMore ? (
-          <li className="flex">
-            <Tooltip label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} side="right" always>
-              <button type="button" aria-label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} onClick={canAddMore ? addComputer : addCloudComputer} className={RAIL_BUTTON}>
-                <Icon icon={Plus} size={16} />
-              </button>
-            </Tooltip>
-          </li>
-        ) : null}
-      </ul>
+    <div className="drag flex h-full shrink-0 flex-col items-center pt-[72px] pb-4" style={{ width: RAIL_WIDTH }}>
+      <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
+        {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !isRailPage(page)} />)}
+      </div>
+      <div className="mt-1.5 flex flex-col items-center gap-1.5">
+        {shown.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />)}
+        <MoreButton rule={rule} on={isRailPage(page) && !shown.some((x) => x.page === page)} />
+      </div>
       <div className="min-h-2 flex-1" />
-      <AccountButton />
+      <UsageRings />
+      <div className="flex flex-col items-center gap-1.5">
+        <SupportButton />
+        <AccountButton />
+      </div>
     </div>
   );
 }

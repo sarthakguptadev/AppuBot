@@ -12,6 +12,7 @@ import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
+import { registerDashboardWindowIpc, themeDashboardWindow } from './dashboardWindow';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
@@ -124,6 +125,7 @@ export async function openExternalSafe(url: string): Promise<void> {
 export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
   registerVoiceBarIpc();
+  registerDashboardWindowIpc();
   registerSupportChatIpc(core.ctx.log);
   ipcMain.handle('appubot:getGateway', () => ({
     url: `http://127.0.0.1:${core.gateway.port}`,
@@ -187,11 +189,13 @@ export function registerIpc(core: Core): void {
   ipcMain.handle('appubot:setTheme', (_e, t: 'system' | 'light' | 'dark') => {
     nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system';
     if (process.platform !== 'darwin') themeWindow(mainWindow());
+    themeDashboardWindow();
   });
   ipcMain.handle('appubot:getNativeTheme', () => nativeTheme.shouldUseDarkColors);
   nativeTheme.on('updated', () => {
     const w = mainWindow();
     if (process.platform !== 'darwin') themeWindow(w);
+    themeDashboardWindow();
     // every window: the main one and the menu bar's call bar
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('appubot:nativeTheme', nativeTheme.shouldUseDarkColors);
   });
@@ -201,6 +205,11 @@ export function registerIpc(core: Core): void {
     if (action === 'minimize') win.minimize();
     else if (action === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
     else if (action === 'close') win.close();
+  });
+  // Settings › Appearance › Interface size: the window's own zoom, which Chromium keeps for the next launch
+  ipcMain.on('appubot:zoom', (e, factor: unknown) => {
+    const f = Number(factor);
+    if (Number.isFinite(f)) e.sender.setZoomFactor(Math.min(2, Math.max(0.5, f)));
   });
   ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {
@@ -250,7 +259,7 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
     swept.set(computer, Date.now());
     files.sweep(Date.now(), copyBytes(capMb()), undefined, computer);
   };
-  ipcMain.handle('appubot:remoteFile', async (_e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string }) => {
+  ipcMain.handle('appubot:remoteFile', async (_e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string; quiet?: boolean }) => {
     const ref = req?.ref as RemoteFileRef;
     switch (req?.op) {
       case 'cached': return files.cached(ref);
@@ -274,7 +283,8 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
       }
       case 'download': {
         const p = files.copyTo(ref, app.getPath('downloads'));
-        shell.showItemInFolder(p);
+        // `quiet`: one of many (the Library's selection), shown in the folder once at the end
+        if (req.quiet !== true) shell.showItemInFolder(p);
         return p;
       }
       case 'forget': files.forget(typeof req.computer === 'string' ? req.computer : undefined); return null;

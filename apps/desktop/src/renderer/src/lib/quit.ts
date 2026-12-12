@@ -33,6 +33,13 @@ export function answerQuit(ok: boolean): void {
   native().answerQuit(p.id, ok);
 }
 
+/** The quit hint's first line: who is working, by name (the first two, then "and others"). */
+export function quitHintLine(names: readonly string[]): string {
+  const [a = '', b] = names;
+  if (b === undefined) return t('app.quitHint.one', { name: a });
+  return names.length === 2 ? t('app.quitHint.two', { a, b }) : t('app.quitHint.more', { a, b });
+}
+
 export function quitBody(working: number): string {
   const body = t('app.quit.body', { thisMachine: machineParams().thisMachine });
   return working ? `${tn('app.quit.working', working)} ${body}` : body;

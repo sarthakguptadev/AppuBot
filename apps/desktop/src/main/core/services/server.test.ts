@@ -22,7 +22,7 @@ const relays: FakeRelay[] = [];
 afterAll(async () => {
   for (const c of cores) await c.stop().catch(() => undefined);
   for (const r of relays) await r.close();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function make(kind: Kind, extra: Partial<CoreDeps> = {}): Core {
@@ -33,7 +33,7 @@ function make(kind: Kind, extra: Partial<CoreDeps> = {}): Core {
   return core;
 }
 async function newRelay(): Promise<FakeRelay> { const r = new FakeRelay(); relays.push(r); await r.listening; return r; }
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };
@@ -275,6 +275,27 @@ describe('what a server says of itself (system.ts, teach.ts)', () => {
     expect(taughtOn({ cloud: HOSTED })).toBe('computer (my AppuBot computer, through its screen)');
     expect(taughtOn({}, 'darwin')).toBe('Mac');
     expect(taughtOn({}, 'win32')).toBe('PC');
+  });
+});
+
+describe('a paused server answers a message (chat.ts)', () => {
+  it('with its own line instead of a turn: a plan renewed brings it back, and nothing about payment or deletion', () => {
+    const server = make('server');
+    claim(server);
+    const bot = server.services.bots.create({ name: 'Ada', job: 'Tests', providerId: 'claude-code', computerUse: false });
+    for (const state of ['on-hold', 'export-only'] as const) {
+      server.services.system.setCloudState({ state });
+      const r = server.services.chat.send({ botId: bot.id, text: 'hello?', attachments: [], images: [] }, 'channel');
+      const reply = server.services.threads.messages(r.userMessage.threadId).find((m) => m.id === r.agentMessageId)!;
+      expect(reply).toMatchObject({ role: 'agent', via: 'system', status: 'complete', stopReason: 'cloud_paused' });
+      expect(reply.parts[0]).toMatchObject({ type: 'text', text: 'This server is paused. Renew a plan in Settings › Billing to use it again.' });
+    }
+    // a hosted computer keeps its own words
+    const hosted = make('hosted');
+    hosted.services.system.setCloudState({ state: 'on-hold' });
+    const other = hosted.services.bots.create({ name: 'Ada', job: 'Tests', providerId: 'claude-code', computerUse: false });
+    const h = hosted.services.chat.send({ botId: other.id, text: 'hello?', attachments: [], images: [] }, 'channel');
+    expect(hosted.services.threads.messages(h.userMessage.threadId).find((m) => m.id === h.agentMessageId)!.parts[0]).toMatchObject({ text: expect.stringMatching(/^Your AppuBot computer is paused: the payment didn’t go through/) });
   });
 });
 

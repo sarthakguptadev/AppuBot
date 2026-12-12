@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileKind, fileKindLabel, fileRuns, fileTitle, viewKind, VIEW_TEXT_MAX } from '@appubot/chat-core';
+import { fileExtLabel, fileKind, fileKindLabel, fileRuns, fileTitle, libraryType, viewKind, VIEW_TEXT_MAX } from '@appubot/chat-core';
 
 const f = (name: string, mimeType: string, caption?: string) => ({ name, mimeType, ...(caption ? { caption } : {}) });
 
@@ -40,5 +40,32 @@ describe('what a file is, in the Files tab', () => {
     expect([v('report.pdf', 'application/pdf'), v('deck.pptx', 'application/octet-stream'), v('a.zip', 'application/zip')]).toEqual([null, null, null]);
     // a very large text file opens in its own app
     expect(v('big.log', 'text/plain', VIEW_TEXT_MAX + 1)).toBeNull();
+  });
+});
+
+describe("a Library item's type", () => {
+  const type = (kind: 'image' | 'video' | 'audio' | 'file', name: string, mimeType?: string) => libraryType({ kind, name, ...(mimeType ? { mimeType } : {}) });
+  it('sorts pictures, sound and clips, documents, code and spreadsheets, and leaves the rest as other', () => {
+    expect(type('image', 'shot.png')).toBe('image');
+    expect(type('video', 'demo.mp4')).toBe('media');
+    expect(type('audio', 'song.mp3')).toBe('media');
+    expect(type('file', 'clip.mov', 'video/quicktime')).toBe('media');
+    expect(type('file', 'take.flac')).toBe('media');
+    expect(type('file', 'Q3 summary.xlsx')).toBe('sheet');
+    expect(type('file', 'expenses.csv', 'text/csv')).toBe('sheet');
+    expect(type('file', 'report.pdf', 'application/pdf')).toBe('document');
+    expect(type('file', 'notes.md')).toBe('document');
+    expect(type('file', 'Lease.docx')).toBe('document');
+    expect(type('file', 'scan', 'application/pdf')).toBe('document');
+    expect(type('file', 'weekly.html', 'text/html')).toBe('document');
+    expect(type('file', 'parse.py')).toBe('code');
+    expect(type('file', 'config.yaml')).toBe('code');
+    expect(type('file', 'backup.zip', 'application/zip')).toBe('other');
+    expect(type('file', 'README')).toBe('other');
+  });
+
+  it('shows a short type from the name', () => {
+    expect(fileExtLabel('Q3 summary.xlsx')).toBe('XLSX');
+    expect(fileExtLabel('README')).toBe('');
   });
 });

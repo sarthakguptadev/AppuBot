@@ -7,6 +7,7 @@ into a before/after table.
 cd apps/desktop
 node bench/run.mjs after --against before      # all four benches (~15 min), then the table
 node bench/run.mjs quick --only renderer --renderer-runs 2
+node bench/renderer.mjs --only markdown --stream-tokens 4000    # a long reply streaming, its Markdown alone
 node bench/compare.mjs before after             # just the table
 ```
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CoreCtx, NotifyResult } from '../context';
-import { NotificationsService } from './notifications';
+import type { NotifyAbout } from '@appubot/protocol';
+import { NotificationsService, mutedKind } from './notifications';
 
-function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; access?: 'on' | 'off' }) {
+function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; access?: 'on' | 'off'; off?: NotifyAbout[] }) {
   const inApp: string[] = [];
   const native: string[] = [];
   const ctx = {
@@ -12,7 +13,7 @@ function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; 
       notificationAccess: async () => o.access ?? 'on',
     },
     bus: { emit: (_: string, p: { title: string }) => { inApp.push(p.title); } },
-    s: { settings: { get: () => ({ notifications: { desktop: o.desktop ?? true } }) } },
+    s: { settings: { get: () => ({ notifications: { desktop: o.desktop ?? true, ...(o.off ? { off: o.off } : {}) } }) } },
     log: { warn: () => undefined, info: () => undefined },
   } as unknown as CoreCtx;
   return { svc: new NotificationsService(ctx), inApp, native };
@@ -56,6 +57,25 @@ describe('NotificationsService.notify', () => {
   });
 });
 
+describe('kinds switched off for desktop notifications', () => {
+  it('leaves those kinds out of the OS notifications, as the desktop switch does', async () => {
+    const { svc, inApp, native } = setup({ focused: false, off: ['routine', 'channel'] });
+    svc.notify({ title: 'Report ready', about: 'routine' });
+    svc.notify({ title: 'Ada asks', about: 'question' });
+    svc.notify({ title: 'Update ready' });
+    await settle();
+    expect(native).toEqual(['Ada asks', 'Update ready']);
+    expect(inApp).toEqual(['Report ready']);
+  });
+
+  it('only mutes a notice that says what it is about', () => {
+    expect(mutedKind(['done'], 'done')).toBe(true);
+    expect(mutedKind(['done'], 'failed')).toBe(false);
+    expect(mutedKind(['done'], undefined)).toBe(false);
+    expect(mutedKind(undefined, 'done')).toBe(false);
+  });
+});
+
 describe('a clicked OS notification', () => {
   /** the service with the click of each OS notification kept, and what the window was asked to do */
   function clicks(o: { openChat?: boolean; failed?: boolean } = {}) {
@@ -69,6 +89,7 @@ describe('a clicked OS notification', () => {
         nativeNotify: async (_t: string, _b: string, onClick?: () => void) => { if (onClick) clicked.push(onClick); return o.failed ? { shown: false, error: 'denied' } : { shown: true }; },
         showApp: (threadId?: string) => { shown.push(threadId); },
         ...(o.openChat === false ? {} : { openChat: (to: unknown) => { opened.push(to); } }),
+        openWorkflow: (id: string) => { opened.push({ workflow: id }); },
       },
       bus: { emit: (_: string, p: { threadId?: string }) => { inApp.push(p); } },
       s: { settings: { get: () => ({ notifications: { desktop: true } }) } },
@@ -85,6 +106,14 @@ describe('a clicked OS notification', () => {
     clicked.forEach((f) => f());
     expect(opened).toEqual([{ computer: 'local', threadId: 'thr_1' }, { computer: 'local', groupId: 'grp_1' }]);
     expect(shown).toEqual([]);
+  });
+
+  it('opens the workflow of a notice about one (an approval waiting, a run that failed)', async () => {
+    const { svc, clicked, opened } = clicks();
+    svc.notify({ title: 'Morning brief', body: 'Waiting for your approval', workflow: 'wf_1' });
+    await settle();
+    clicked.forEach((f) => f());
+    expect(opened).toEqual([{ workflow: 'wf_1' }]);
   });
 
   it('names the cloud computer a notice came from, so the window switches to it first', async () => {

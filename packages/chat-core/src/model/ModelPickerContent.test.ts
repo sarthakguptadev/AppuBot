@@ -637,6 +637,29 @@ describe("buildModelPickerList", () => {
     expect(backend.subProviderSections).toBeNull();
   });
 
+  it("lists a signed-out agent's models, marked and with no jump key, only when asked to", () => {
+    const withModels = providerInstanceEntriesFor([
+      ...providers.filter((p) => p.instanceId !== CURSOR),
+      provider({ instanceId: "cursor", driver: "cursor", ...SIGNED_OUT, models: [model("composer", "Composer"), model("gpt-cursor", "GPT Cursor")] }),
+    ]);
+    const base = { instanceEntries: withModels, modelOptionsByInstance: optionsOf(withModels) };
+
+    expect(shown(buildModelPickerList(picker({ ...base, selectedInstanceId: CURSOR })))).toEqual([]);
+    expect(shown(buildModelPickerList(picker({ ...base, searchQuery: "composer" })))).toEqual([]);
+
+    const tab = buildModelPickerList(picker({ ...base, selectedInstanceId: CURSOR, canOpenProviderSetup: true, listSignedOutModels: true }));
+    expect(shown(tab)).toEqual(["cursor/composer", "cursor/gpt-cursor"]);
+    expect(modelRows(tab).map((row) => [row.signedOut, row.jumpIndex])).toEqual([[true, null], [true, null]]);
+    expect(tab.selectableUnavailableInstanceIds?.has(CURSOR)).toBe(true);
+
+    const search = buildModelPickerList(picker({ ...base, searchQuery: "gpt", listSignedOutModels: true }));
+    const cursorRow = modelRows(search).find((row) => row.model.instanceId === CURSOR);
+    expect(cursorRow).toMatchObject({ signedOut: true, jumpIndex: null });
+    expect(modelRows(search).filter((row) => row.model.instanceId === CODEX).every((row) => row.signedOut === undefined)).toBe(true);
+    // a switched-off agent stays out, signed out or not
+    expect(modelRows(search).some((row) => row.model.instanceId === COPILOT)).toBe(false);
+  });
+
   it("gives the jump keys to the first nine rows that can be picked, passing over models disabled here", () => {
     const many = providerInstanceEntriesFor([
       provider({

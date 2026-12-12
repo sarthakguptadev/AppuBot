@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
+import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -130,6 +130,7 @@ export class GroupsService {
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.folder !== undefined) { const folder = cleanFolderName(patch.folder); if (folder) next.folder = folder; else delete next.folder; }
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
     else if (patch.providerId !== undefined) {
@@ -304,7 +305,7 @@ export class GroupsService {
     // (not while the group works toward a goal on its own: then only its end is news)
     if (from.kind === 'bot' && !mentions.length && this.chatGoal(this.require(g.id), chatId)?.status !== 'active') {
       const bot = from.botId ? this.ctx.s.bots.get(from.botId) : undefined;
-      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? t('main.groups.aBot')}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
+      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? t('main.groups.aBot')}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, about: 'group', ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
     }
     // a goal on in this thread: the bots' messages count against its budget, and it, not the hop limit, ends the exchange
     let goalOn = false;
@@ -511,7 +512,7 @@ export class GroupsService {
       : t('main.groups.goalOnHold', { note: goal.note || t('main.groups.needsYou') }));
     this.ctx.s.notifications.notify({
       title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: g.name }),
-      body: (goal.note || goal.objective).slice(0, 300), groupId, level: status === 'done' ? 'success' : 'warning',
+      body: (goal.note || goal.objective).slice(0, 300), groupId, level: status === 'done' ? 'success' : 'warning', about: status === 'done' ? 'done' : 'question',
     });
     return goal;
   }

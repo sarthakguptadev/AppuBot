@@ -4,23 +4,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
 import { liveStepLabel, rosterTime, sidePreview, threadTitle } from '@appubot/chat-core';
-import { Pencil, RefreshCw, Square, Trash2 } from '../../components/ui/icons';
+import { Archive, Pencil, RefreshCw, Square, Trash2, Unarchive } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
+import { ModelGlyph } from '../providers/ModelPicker';
 import { useT } from '../../lib/i18n';
 
 /**
  * One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. A side
  * thread (`side`) sits one step in under its chat, ends its first line in its mark (after a count of those still going
  * under it), says on its second line what it reported or is doing (`sidePreview`), and on hover stops (while it goes)
- * or tries again (once it failed) instead of renaming.
+ * or tries again (once it failed) instead of renaming. `archive`: next to delete, it archives one that is done, or
+ * takes an archived one back out.
  */
-export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, onHover, onOpen, onRename, onRenamed }: {
+export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, archive, onHover, onOpen, onRename, onRenamed }: {
   t: Thread; active: boolean; onScreen: boolean; unread: boolean; waiting: boolean; now: number; renaming: boolean;
   side?: { mark: ThreadMark; under: number; live: boolean; failed: boolean };
   nested?: boolean;
+  archive?: 'archive' | 'unarchive';
   onHover: () => void; onOpen: () => void; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -47,6 +50,9 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
     return undefined;
   });
   const preview = side ? sidePreview(t, step) : shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
+  // the agent and model it runs on, under its time
+  const agent = useStore((s) => s.providers.find((p) => p.id === t.providerId));
+  const model = t.models.find((m) => m.id === t.modelId)?.name;
 
   return (
     <div
@@ -87,21 +93,32 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
-              {side ? (
-                <>
-                  <SideCount count={side.under} />
-                  <StatusMark mark={side.mark} />
-                </>
-              ) : (
-                <>
-                  {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-                  {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
-                  {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
-                </>
-              )}
-              <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
+              {/* where it stands and when: the hover actions take this place, so all of it gives way to them */}
+              <span className="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/thread:opacity-0">
+                {side ? (
+                  <>
+                    <SideCount count={side.under} />
+                    <StatusMark mark={side.mark} />
+                  </>
+                ) : (
+                  <>
+                    {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
+                    {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="ab-dot size-2 shrink-0 rounded-full bg-attention" /> : null}
+                    {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="ab-dot size-2 shrink-0 rounded-full bg-unread" /> : null}
+                  </>
+                )}
+                <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(t.updatedAt, now)}</time>
+              </span>
             </span>
-            <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className={cn('min-w-0 flex-1 truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
+              {agent || model ? (
+                <span data-thread-model className="flex max-w-[45%] shrink-0 items-center gap-1 text-note text-muted">
+                  {agent ? <ModelGlyph agent={agent} model={{ id: t.modelId, name: model }} size={12} className="shrink-0 opacity-80" /> : null}
+                  {model ? <span className="truncate">{model}</span> : null}
+                </span>
+              ) : null}
+            </span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
@@ -118,6 +135,15 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
                 <Button size="icon-xs" variant="plain" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
               </Tooltip>
             )}
+            {archive ? (
+              <Tooltip label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}>
+                <Button
+                  size="icon-xs" variant="plain" icon={archive === 'archive' ? Archive : Unarchive} tabIndex={-1}
+                  aria-label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}
+                  onClick={() => void call('threads.archive', { id: t.id, archived: archive === 'archive' })}
+                />
+              </Tooltip>
+            ) : null}
             <Tooltip label={tr('common.delete')}>
               <Button size="icon-xs" variant="plain" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger active:text-danger" />
             </Tooltip>

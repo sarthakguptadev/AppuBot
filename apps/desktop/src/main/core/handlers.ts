@@ -48,26 +48,32 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
-  'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.startSide',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
+  'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.archive', 'threads.startSide',
+  'chat.send', 'chat.cancel', 'chat.hold', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits', 'providers.limitsHistory',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
   // watching a bot's own browser (taking control of it stays with full access)
   'browser.status', 'browser.watch',
-  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
+  'routines.list', 'routines.runs', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.libraryPlaces', 'files.picture',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
+  // the Dashboard, to look at (moving cards and allowing their refreshes stay with full access and the computer)
+  'dashboard.get',
+  // Workflows, to look at (making, running and answering them stays with full access)
+  'workflows.list', 'workflows.runs', 'workflows.places', 'workflows.roles',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
+  'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs',
+  'agent.library.folders', 'agent.library.organize',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.threads.start', 'agent.threads.list', 'agent.threads.read', 'agent.threads.message', 'agent.threads.update', 'agent.threads.stop', 'agent.threads.wait', 'agent.threads.agents', 'agent.threads.report', 'agent.threads.ask',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -120,6 +126,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.managers.connect') deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
+      // a Dashboard card's refresh reads a URL or runs a command on the computer, again and again: allowed from its own window only
+      if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -138,6 +146,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // itself is named from its own window only
       if (method.startsWith('backup.') && cx.member) deny();
       if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
+      // a workflow's chat builds with the computer's own bots: the team's admins only
+      if (method.startsWith('workflows.chat.') && cx.member) deny();
       return;
     }
   }
@@ -273,10 +283,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return thread;
     }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
-    'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
+    'threads.warm': async (p) => {
+      if (p.retry) await s.chat.retryStart(p.botId, p.threadId);
+      else s.chat.warm(p.botId, p.threadId, { session: p.session });
+      return { ok: true as const };
+    },
     // side threads (services/tasks.ts): `unavailable` while this computer doesn't run them
     'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
     'threads.task': (p) => (s.tasks.on ? s.tasks.act(p.id, p.action) : sideThreadsOff()),
+    'threads.archive': (p) => s.threads.archive(p.id, p.archived),
     'threads.startSide': (p, cx) => (s.tasks.on ? s.tasks.startSide(p, cx.role === 'owner' ? 'desktop' : 'mobile') : sideThreadsOff()),
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
@@ -285,6 +300,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (!p.keepQueued) s.tasks.personStopped(p.threadId);
       return s.chat.cancel(p.threadId, { keepQueued: p.keepQueued });
     },
+    'chat.hold': (p, cx) => s.chat.answerHold(p, cx.role),
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
@@ -296,6 +312,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.catalog': (p) => ({ catalogs: s.providers.catalog.get(p.ids, p.refresh) }),
     'providers.choices': (p) => s.providers.choices(p.id),
     'providers.limits': (p, cx) => s.limits.request(scopeOf(cx), p.ids, p.refresh, cx.role === 'limited'),
+    'providers.limitsHistory': (p, cx) => ({ samples: s.limits.history(scopeOf(cx), p.ids, p.since) }),
     'providers.refresh': async (p, cx) => {
       const scope = scopeOf(cx);
       // Refresh all: profile folders new on this computer are added first, so this checks them too
@@ -475,6 +492,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'teach.input': (p) => s.teach.viewerInput(p),
 
     'routines.list': () => s.routines.list(),
+    'routines.runs': (p) => s.routines.runs(p.from, p.to),
     'routines.create': (p) => {
       const routine = s.routines.create(p);
       s.analytics.capture('routine_created', { deliver_to: routine.deliverTo });
@@ -515,6 +533,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'messengers.configure': (p) => s.messengers.configure(p),
     'messengers.remove': (p) => s.messengers.remove(p.id),
     'messengers.answer': (p) => s.messengers.answer(p),
+    'messengers.signIn': (p) => s.messengers.signIn(p),
+    'messengers.finishSignIn': (p) => s.messengers.finishSignIn(p),
 
     'apps.status': (_p, cx) => appsOf(cx).status(),
     'apps.signIn': (p, cx) => appsOf(cx).signIn(p.redirectUri),
@@ -549,6 +569,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'pairing.cancel': () => s.devices.cancelPairing(),
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
+    'files.library': (p) => s.search.library(p),
+    'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
+    'files.picture': (p) => s.search.picture(p.messageId, p.part),
+    'files.delete': (p) => s.files.remove(p.ids),
+    'files.saveToDownloads': (p) => s.files.saveToDownloads(p.id),
+    'files.folders': () => s.libraryFolders.list(),
+    'files.folderChange': (p) => s.libraryFolders.change(p.change),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
@@ -573,6 +600,39 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.createDocument': (p, cx) => s.documents.create(agentCtx(cx), p),
     'agent.queryData': (p, cx) => s.documents.query(agentCtx(cx), p),
     'agent.showDashboard': (p, cx) => s.documents.dashboard(agentCtx(cx), p),
+    'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
+    'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
+    'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
+    'workflows.list': () => s.workflows.list(),
+    'workflows.create': (p) => s.workflows.create(p),
+    'workflows.update': (p) => s.workflows.update(p.id, p.patch),
+    'workflows.delete': (p) => s.workflows.delete(p.id),
+    'workflows.versions': (p) => s.workflows.versions(p.id),
+    'workflows.version': (p) => s.workflows.version(p.id, p.versionId),
+    'workflows.restore': (p) => s.workflows.restore(p.id, p.versionId),
+    'workflows.folders': () => s.workflows.folders(),
+    'workflows.folder': (p) => s.workflows.folderAction(p),
+    'workflows.run': (p) => s.workflows.run(p.id, { input: p.input, dryRun: p.dryRun, from: p.from, only: p.only, replay: p.replay }),
+    'workflows.runs': (p) => s.workflows.runs(p.id, p.limit, p.before),
+    'workflows.stop': (p) => s.workflows.cancelRun(p.runId),
+    'workflows.retry': (p) => s.workflows.retry(p.runId),
+    'workflows.answer': (p) => s.workflows.answer(p),
+    'workflows.chat.get': (p) => s.workflowChat.get(p.id),
+    'workflows.chat.send': (p) => s.workflowChat.send(p),
+    'workflows.chat.stop': (p) => s.workflowChat.stopReply(p.id),
+    'workflows.chat.pick': (p) => s.workflowChat.pick(p.id, p.pick),
+    'workflows.places': () => s.workflows.places(),
+    'workflows.roles': (p) => s.messengers.roles(p.via),
+    'dashboard.get': () => s.dashboard.get(),
+    'dashboard.move': (p) => s.dashboard.move(p.id, p.before),
+    'dashboard.resize': (p) => s.dashboard.resize(p.id, p.w, p.h),
+    'dashboard.remove': (p) => s.dashboard.remove(p.id),
+    'dashboard.restore': (p) => s.dashboard.restore(p.id),
+    'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
+    'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
+    'dashboard.deny': (p) => s.dashboard.deny(p.id),
+    'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
+    'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
     'agent.transcribe': (p, cx) => s.agentBridge.transcribe(agentCtx(cx), p.path, p.language),
     'agent.speak': (p, cx) => s.agentBridge.speak(agentCtx(cx), p),
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),
@@ -591,6 +651,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.routines.create': (p, cx) => s.agentBridge.createRoutine(agentCtx(cx), p),
     'agent.routines.update': (p, cx) => s.agentBridge.updateRoutine(agentCtx(cx), p.id, p.patch),
     'agent.routines.delete': (p, cx) => s.agentBridge.deleteRoutine(agentCtx(cx), p.id),
+    'agent.workflows.list': () => s.workflowTools.list(),
+    'agent.workflows.get': (p) => s.workflowTools.get(p.id),
+    'agent.workflows.create': (p, cx) => s.workflowTools.create(agentCtx(cx), p),
+    'agent.workflows.update': (p, cx) => s.workflowTools.update(agentCtx(cx), p.id, p.patch),
+    'agent.workflows.edit': (p, cx) => s.workflowChat.edit(agentCtx(cx), p),
+    'agent.workflows.run': (p, cx) => s.workflowTools.run(agentCtx(cx), p),
+    'agent.workflows.runs': (p) => s.workflowTools.runs(p.id, p.limit),
+    'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
+    'agent.library.organize': (p, cx) => s.libraryTools.organize(agentCtx(cx), p),
     'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),
@@ -624,6 +693,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),
     'system.info': () => s.system.info(),
+    'system.load': () => s.machineLoad.read(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
     'system.testNotification': () => s.notifications.test(),
@@ -635,7 +705,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'promo.use': (p) => s.promo.useBot(p.botId, p.on),
     'system.checkForUpdate': () => s.appUpdate.check(),
     'system.installUpdate': () => s.appUpdate.install(),
-    'usage.summary': (p) => s.usage.summary(p.range, p.scope),
+    'usage.summary': (p) => s.usage.summary(p.range, p.scope, undefined, p.bot),
     'storage.summary': () => s.storage.summary(),
     'storage.clean': () => s.storage.clean(),
 
@@ -651,7 +721,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     // AppuBot Cloud: the Mac's account (owner only, see checkRole) and the cloud computer's export
     'cloudAccount.status': (p) => s.cloudAccount.status(p.refresh),
-    'cloudAccount.signIn': () => s.cloudAccount.startSignIn(),
+    'cloudAccount.signIn': (p) => s.cloudAccount.startSignIn(p),
     'cloudAccount.finishSignIn': (p) => s.cloudAccount.finishSignIn(p),
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
     'cloudAccount.checkout': (p) => s.cloudAccount.checkout(p),

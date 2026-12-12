@@ -20,6 +20,7 @@ import {
 } from '@appubot/protocol';
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { relayReached } from '../mode';
 import { RpcError, errMsg } from '../util';
 import { t, tn } from '../i18n';
 import { durationMs, pcmToWav, resample, wavDecode } from '../audio/pcm';
@@ -119,12 +120,15 @@ export class VoiceService {
    * Reads which models are on disk already, then fetches the ones the settings pick in the background
    * (2026-11-17, the owner's call: they download once AppuBot is installed, not when the mic is first pressed; the
    * apps only show the download to someone who asked for voice). A computer that only speaks gets its voice at once
-   * (nobody there has Settings › Voice to get it); elsewhere `VOICE_PREFETCH_DELAY_MS` after launch.
+   * (nobody there has Settings › Voice to get it); elsewhere `VOICE_PREFETCH_DELAY_MS` after launch. A person's own
+   * server (`relayReached`) downloads nothing at start: its voice comes with the first reading (`speak` fetches what is
+   * missing), or when an app asks (`prepare`, `download`).
    */
   start(): void {
     this.store.sweep();
     const { supported, speaks, reason } = this.runtime();
     if (!speaks) { this.ctx.log.info(`voice: unavailable (${reason})`); return; }
+    if (relayReached(this.ctx.deps)) { this.ctx.log.info('voice: on a server, the models download at first use'); return; }
     if (!supported) { this.ctx.log.info('voice: reads aloud only'); this.prepare(); return; }
     this.prefetchTimer = setTimeout(() => this.prefetch(), VOICE_PREFETCH_DELAY_MS);
     this.prefetchTimer.unref?.();

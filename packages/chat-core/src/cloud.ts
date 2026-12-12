@@ -123,8 +123,12 @@ export const CLOUD_ENDED_KEEP_DAYS = 1;
 /** "one day", "7 days" */
 export const keepDaysText = (days: number): string => tn('shared.cloud.keepDays', days);
 
-/** One line for the computer's state, or '' while it works (`ok`). */
-export function cloudStateText(state: CloudState): string {
+/**
+ * One line for the computer's state, or '' while it works (`ok`). `host: 'self'` (`CloudInfo.host`): a person's own
+ * server, paused while their plans have no place for it; nothing on it is ever deleted, so its line says only that.
+ */
+export function cloudStateText(state: CloudState, o: { host?: string } = {}): string {
+  if (state !== 'ok' && o.host === 'self') return t('shared.server.pausedReply');
   switch (state) {
     case 'ok': return '';
     case 'on-hold': return cloudText('onHold');
@@ -132,8 +136,9 @@ export function cloudStateText(state: CloudState): string {
   }
 }
 
-/** A short title for the state ("Payment on hold"), for a computer's card or its chat's notice. */
-export function cloudStateTitle(state: CloudState): string {
+/** A short title for the state ("Payment on hold"), for a computer's card or its chat's notice; a person's own server's is Paused. */
+export function cloudStateTitle(state: CloudState, o: { host?: string } = {}): string {
+  if (state !== 'ok' && o.host === 'self') return t('shared.server.paused');
   switch (state) {
     case 'ok': return '';
     case 'on-hold': return t('shared.cloud.onHoldTitle');

@@ -13,21 +13,24 @@
  * rollout (`noteTurnEnd` reads the newest line). API-key logins, Bedrock and Vertex have no plan limits:
  * `unavailable`, and the pickers show nothing for them.
  *
- * When it reads (per agent, never two at once, never within `MIN_GAP_MS` of the last read unless forced): the picker
+ * When it reads (per agent, never two at once, never within `MIN_GAP_MS` of the last read unless forced): at launch,
+ * each signed-in agent once its sign-in is known (`readSignedIn`; one signed in later, with the next poll), the picker
  * or Settings › Usage opening (`request {refresh: 'stale'}`: over `STALE_MS` old), `AFTER_TURN_MS` after a turn on
  * that agent ends, every `POLL_MS` while the app is in use (the window focused, or a bot ran within the quarter hour:
  * idle accounts aren't polled at night), `AFTER_RESET_MS` after a window's reset passes, and the Refresh button
  * (`force`). A failure keeps the last good numbers (marked `error`) and backs off `BACKOFF_MS`. Kept in
  * `<dataDir>/provider-limits.json` (0600; percentages, resets and plan names only), so the picker shows numbers at
- * launch before anything is read.
+ * launch before anything is read. A person's own server (`relayReached`) reads nothing by itself until first use: the
+ * polling starts when an app asks for limits or a bot's turn reports or ends, never at start.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, USAGE_TEXT_MAX, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
-import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
+import { addLimitSamples, agentDisplayName, heldWindow, limitsForModel, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { relayReached } from '../mode';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
 import { t } from '../i18n';
@@ -40,7 +43,7 @@ export const STALE_MS = 5 * 60_000;
 export const MIN_GAP_MS = 60_000;
 export const FORCE_GAP_MS = 10_000;
 export const AFTER_TURN_MS = 2 * 60_000;
-export const POLL_MS = 15 * 60_000;
+export const POLL_MS = 5 * 60_000;
 export const AFTER_RESET_MS = 30_000;
 export const BACKOFF_MS = 30 * 60_000;
 /** the app counts as in use this long after a turn ended */
@@ -54,6 +57,9 @@ const ANTIGRAVITY_USAGE_MIN = '1.4.1';
 const ANTIGRAVITY_TIMEOUT_MS = 60_000;
 /** Grok's process for one billing answer */
 const GROK_TIMEOUT_MS = 20_000;
+/** a custom agent's usage command: at most this often, and this long for its answer */
+export const CUSTOM_USAGE_GAP_MS = 5 * 60_000;
+const CUSTOM_USAGE_TIMEOUT_MS = 60_000;
 
 /** agents with plan limits, by their base or registry id (`kindOf`) */
 const AGENTS = new Set(['claude-code', 'codex', 'opencode', 'grok', 'cursor', 'kimi', 'antigravity-acp']);
@@ -66,7 +72,12 @@ interface Entry {
   fetchedAt?: number;
   failedAt?: number;
 }
-interface Stored { v: 1; entries: Record<string, ProviderLimits> }
+/** `alerted`: the limit alerts already sent (`limitAlerts`' keys), so a restart doesn't send them again */
+interface Stored { v: 1; entries: Record<string, ProviderLimits>; alerted?: string[] }
+/** `provider-limits-history.json`: `[providerId, windowId, ts, usedPercent]`, oldest first */
+interface StoredHistory { v: 1; samples: [string, string, number, number][] }
+/** how many sent alerts are remembered (the newest; a window's keys change when it resets) */
+const ALERTED_KEPT = 200;
 
 const keyOf = (scope: LoginScope, providerId: string): string => (scope ? `${scope}\u0000${providerId}` : providerId);
 const splitKey = (key: string): { scope: LoginScope; providerId: string } => {
@@ -76,6 +87,7 @@ const splitKey = (key: string): { scope: LoginScope; providerId: string } => {
 
 export class LimitsService {
   private entries = new Map<string, Entry>();
+  private alerted = new Set<string>();
   private inflight = new Map<string, Promise<void>>();
   private afterTurn = new Map<string, ReturnType<typeof setTimeout>>();
   private lastTurnAt = 0;
@@ -83,6 +95,15 @@ export class LimitsService {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private readonly fetch: LimitsFetch;
   private loaded = false;
+  /** how this computer's own logins' windows were used (`addLimitSamples`), oldest first; read from its file on first use */
+  private samples: LimitSample[] | null = null;
+  /** a person's own server: the polling waits for first use */
+  private onFirstUse = false;
+  /**
+   * Models an agent refused for a usage limit its meters don't show (`holdModel`): each shown as a window of its own
+   * until `until`, so the rings, the picker and the backups treat them as used up. Kept in memory only.
+   */
+  private held = new Map<string, { scope: LoginScope; providerId: string; model: { id: string; name?: string }; until: number; resetsAt?: number; timer: ReturnType<typeof setTimeout> }>();
 
   constructor(private ctx: CoreCtx) {
     this.fetch = { ...defaultLimitsFetch, ...(ctx.deps.limitsFetch ?? {}) };
@@ -98,22 +119,66 @@ export class LimitsService {
       const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Stored;
       if (raw?.v !== 1 || !raw.entries || typeof raw.entries !== 'object') return;
       for (const [key, limits] of Object.entries(raw.entries)) if (limits && typeof limits === 'object' && Array.isArray(limits.windows)) this.entries.set(key, { limits });
+      if (Array.isArray(raw.alerted)) for (const k of raw.alerted.slice(-ALERTED_KEPT)) if (typeof k === 'string') this.alerted.add(k);
     } catch (e) { this.ctx.log.warn('limits: could not read the saved plan limits', errMsg(e)); }
   }
 
   private save(): void {
     const entries: Record<string, ProviderLimits> = {};
     for (const [k, e] of this.entries) entries[k] = e.limits;
-    try { writeFileAtomic(this.file, JSON.stringify({ v: 1, entries } satisfies Stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the plan limits', errMsg(e)); }
+    const alerted = [...this.alerted].slice(-ALERTED_KEPT);
+    try { writeFileAtomic(this.file, JSON.stringify({ v: 1, entries, ...(alerted.length ? { alerted } : {}) } satisfies Stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the plan limits', errMsg(e)); }
+  }
+
+  private get historyFile(): string { return join(this.ctx.paths.dataDir, 'provider-limits-history.json'); }
+
+  private historyList(): LimitSample[] {
+    if (this.samples) return this.samples;
+    this.samples = [];
+    try {
+      if (!existsSync(this.historyFile)) return this.samples;
+      const raw = JSON.parse(readFileSync(this.historyFile, 'utf8')) as StoredHistory;
+      if (raw?.v !== 1 || !Array.isArray(raw.samples)) return this.samples;
+      for (const x of raw.samples) {
+        if (Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && typeof x[2] === 'number' && typeof x[3] === 'number') this.samples.push({ providerId: x[0], windowId: x[1], ts: x[2], usedPercent: x[3] });
+      }
+      this.samples.sort((a, b) => a.ts - b.ts);
+    } catch (e) { this.ctx.log.warn('limits: could not read the limit history', errMsg(e)); }
+    return this.samples;
+  }
+
+  private record(l: ProviderLimits, now = Date.now()): void {
+    const samples = this.historyList();
+    if (!addLimitSamples(samples, l, now)) return;
+    const stored: StoredHistory = { v: 1, samples: samples.map((x) => [x.providerId, x.windowId, x.ts, x.usedPercent]) };
+    try { writeFileAtomic(this.historyFile, JSON.stringify(stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the limit history', errMsg(e)); }
+  }
+
+  /** how this computer's own logins' windows were used (`providers.limitsHistory`), oldest first; another person's scope has none */
+  history(scope: LoginScope, ids?: string[], since?: number): LimitSample[] {
+    if (scope) return [];
+    return this.historyList().filter((x) => (since === undefined || x.ts >= since) && (!ids || ids.includes(x.providerId)));
   }
 
   start(): void {
     if (this.ticker) return;
-    this.ticker = setInterval(() => this.tick(), TICK_MS);
-    this.ticker.unref?.();
+    if (relayReached(this.ctx.deps)) { this.onFirstUse = true; return; }
+    this.poll();
+  }
+
+  /**
+   * Once the agents' sign-ins are known after launch (app.ts): read each signed-in agent's limits, so the rail's rings
+   * show within seconds rather than after the first turn or a visit to Usage. The usual gaps hold: an agent read
+   * recently, backing off or with fresh numbers isn't read again. A server still waits for its first use.
+   */
+  readSignedIn(scope: LoginScope = ''): Promise<void> {
+    if (this.onFirstUse) return Promise.resolve();
+    const signedIn = this.candidates(scope).filter((p) => isAppubotAi(p.id) || p.auth?.state === 'logged_in');
+    return Promise.allSettled(signedIn.map((p) => this.refreshOne(scope, p.id, false))).then(() => undefined);
   }
 
   stop(): void {
+    this.onFirstUse = false;
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     for (const t of this.afterTurn.values()) clearTimeout(t);
@@ -121,7 +186,8 @@ export class LimitsService {
   }
 
   /** what is known for a scope, without reading anything (the snapshot) */
-  list(scope: LoginScope = ''): ProviderLimits[] {
+  /** `held`: include the models held on a limit the meters don't show (`holdModel`) */
+  list(scope: LoginScope = '', held = true): ProviderLimits[] {
     this.load();
     const out: ProviderLimits[] = [];
     const ids = new Set(this.candidates(scope).map((p) => p.id));
@@ -130,7 +196,43 @@ export class LimitsService {
       if (s === scope && ids.has(providerId)) out.push(e.limits);
     }
     // the credit's numbers are always current (they come with every heartbeat)
-    return out.map((l) => (isAppubotAi(l.providerId) ? this.creditLimits(l.providerId) ?? l : l));
+    const list = out.map((l) => (isAppubotAi(l.providerId) ? this.creditLimits(l.providerId) ?? l : l));
+    return held ? this.withHeld(scope, list) : list;
+  }
+
+  /** each held model as a used-up window of its own, unless its agent's windows already say it's used up */
+  private withHeld(scope: LoginScope, list: ProviderLimits[], now = Date.now()): ProviderLimits[] {
+    const out = [...list];
+    for (const h of this.held.values()) {
+      if (h.scope !== scope || h.until <= now) continue;
+      const i = out.findIndex((l) => l.providerId === h.providerId);
+      const l = out[i];
+      if (l && limitsForModel(l, h.model, now)?.tone === 'out') continue;
+      const w = heldWindow(h.model, h.resetsAt);
+      if (l) out[i] = { ...l, windows: [...l.windows, w] };
+      else out.push({ providerId: h.providerId, status: 'live', windows: [w], updatedAt: now, source: 'live' });
+    }
+    return out;
+  }
+
+  /** A turn on this model was refused for a usage limit the meters don't show: it counts as used up until `until`. */
+  holdModel(scope: LoginScope, providerId: string, model: { id: string; name?: string }, until: number, resetsAt?: number): void {
+    const key = `${keyOf(scope, providerId)}\u0000${model.id}`;
+    clearTimeout(this.held.get(key)?.timer);
+    const timer = setTimeout(() => { if (this.held.get(key)?.timer === timer) this.releaseModel(scope, providerId, model.id); }, Math.max(0, until - Date.now()));
+    timer.unref?.();
+    this.held.set(key, { scope, providerId, model, until, ...(resetsAt ? { resetsAt } : {}), timer });
+    if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
+  }
+
+  /** it answered again, or its time passed: no longer held */
+  releaseModel(scope: LoginScope, providerId: string, modelId: string): void {
+    const key = `${keyOf(scope, providerId)}\u0000${modelId}`;
+    const h = this.held.get(key);
+    if (!h) return;
+    clearTimeout(h.timer);
+    this.held.delete(key);
+    if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
   }
 
   /**
@@ -138,6 +240,7 @@ export class LimitsService {
    * windows without the plan's name.
    */
   async request(scope: LoginScope, ids?: string[], refresh?: 'stale' | 'force', limited = false): Promise<{ limits: ProviderLimits[] }> {
+    this.used();
     this.load();
     if (refresh) {
       const wanted = this.candidates(scope).filter((p) => !ids || ids.includes(p.id));
@@ -151,6 +254,7 @@ export class LimitsService {
 
   /** Claude Code's word on its limits, from a running session (the runtime's `rateLimit` op) */
   noteRateLimit(providerId: string, scope: LoginScope, info: ClaudeRateLimitInfo, modelId?: string): void {
+    this.used();
     this.load();
     if (providerBase(providerId) !== 'claude-code' || isAppubotAi(providerId)) return;
     const key = keyOf(scope, providerId);
@@ -163,6 +267,7 @@ export class LimitsService {
 
   /** a turn on this agent ended: Codex wrote the bucket it used; every agent is read again a little later */
   noteTurnEnd(providerId: string, scope: LoginScope): void {
+    this.used();
     this.load();
     this.lastTurnAt = Date.now();
     const provider = this.candidates(scope).find((p) => p.id === providerId);
@@ -181,11 +286,24 @@ export class LimitsService {
 
   /* ---------------------------------------------------------------- internals */
 
+  /** a server's first use (an app's request, a bot's turn): the polling starts now */
+  private used(): void {
+    if (!this.onFirstUse) return;
+    this.onFirstUse = false;
+    this.poll();
+  }
+
+  private poll(): void {
+    if (this.ticker) return;
+    this.ticker = setInterval(() => this.tick(), TICK_MS);
+    this.ticker.unref?.();
+  }
+
   /** the agents whose limits are worth reading: installed and on, of a kind that has plan limits, or AppuBot AI */
   private candidates(scope: LoginScope): Provider[] {
     let list: Provider[] = [];
     try { list = this.ctx.s.providers.list(scope); } catch (e) { this.ctx.log.warn('limits: providers', errMsg(e)); }
-    return list.filter((p) => (p.installed && p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id))));
+    return list.filter((p) => (p.installed && p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id) || !!p.usageCommand)));
   }
 
   /** the home the scope's agents read their files from (a member's own on a team's computer) */
@@ -199,12 +317,38 @@ export class LimitsService {
   }
 
   private put(key: string, entry: Entry): void {
-    const before = JSON.stringify(this.entries.get(key)?.limits);
+    const prev = this.entries.get(key)?.limits;
+    const before = JSON.stringify(prev);
     this.entries.set(key, entry);
     if (JSON.stringify(entry.limits) === before) return;
+    if (!splitKey(key).scope) { this.record(entry.limits); this.alert(prev, entry.limits); }
     this.save();
     const { scope } = splitKey(key);
     if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
+  }
+
+  /**
+   * Tell the person when an agent's window passes 80% or 95% used, and (when asked for) when a used-up one is back:
+   * once per window until it resets, remembered across restarts. One that is switched off is still remembered as
+   * sent, so switching it on later doesn't bring old ones.
+   */
+  private alert(prev: ProviderLimits | undefined, next: ProviderLimits): void {
+    const alerts = limitAlerts(prev, next, this.alerted);
+    if (!alerts.length) return;
+    let on = { limits: true, limitBack: false };
+    try { const n = this.ctx.s.settings.get().notifications; on = { limits: n.limits !== false, limitBack: !!n.limitBack }; } catch { /* settings not read yet: the defaults */ }
+    const providers = this.ctx.s.providers.list('');
+    const p = providers.find((x) => x.id === next.providerId);
+    const agent = p ? agentDisplayName(p, providers) : next.providerId;
+    for (const a of alerts) {
+      for (const k of a.keys) this.alerted.add(k);
+      if (a.kind === 'used' && on.limits) {
+        const body = runsOutText(a.window, Date.now(), this.history('', [next.providerId]).filter((x) => x.windowId === a.window.id)) || resetText(a.window.resetsAt);
+        this.ctx.s.notifications.notify({ title: t('main.limits.alert.used', { agent, percent: a.percent!, window: a.window.label }), ...(body ? { body } : {}), level: a.percent! >= 95 ? 'error' : 'warning' });
+      } else if (a.kind === 'back' && on.limitBack) {
+        this.ctx.s.notifications.notify({ title: t('main.limits.alert.back', { agent, window: a.window.label }), level: 'success' });
+      }
+    }
   }
 
   private async tick(): Promise<void> {
@@ -220,6 +364,8 @@ export class LimitsService {
       const stale = now - e.limits.updatedAt > STALE_MS;
       if ((reset && inUse) || (poll && stale)) void this.refreshOne(scope, providerId, false).catch(() => undefined);
     }
+    // an agent signed in since launch, never read yet: read with the rest
+    if (poll) for (const p of this.candidates('')) if (!this.entries.has(keyOf('', p.id)) && p.auth?.state === 'logged_in') void this.refreshOne('', p.id, false).catch(() => undefined);
   }
 
   /** read one agent's limits unless read recently or backing off; never two reads of the same agent at once */
@@ -267,6 +413,14 @@ export class LimitsService {
       const now = () => Date.now();
       const unavailable = (message: string, source: ProviderLimits['source']) => this.put(key, { limits: { providerId, status: 'unavailable', message, windows: [], updatedAt: now(), source }, fetchedAt: startedAt });
       const webFetch = this.ctx.deps.fetch ?? fetch;
+      if (spec.usageCommand && !spec.builtin && !spec.registry) {
+        // a custom agent's own usage command: asked at most every 5 minutes, its answer shown as it is
+        if (prev?.fetchedAt && startedAt - prev.fetchedAt < CUSTOM_USAGE_GAP_MS) return;
+        const answer = (await this.sidePrompt(providerId, scope, spec.usageCommand, CUSTOM_USAGE_TIMEOUT_MS)).trim();
+        if (!answer) return fail(t('main.limits.noNumbers', { name: spec.name }));
+        this.put(key, { limits: { providerId, status: 'ok', windows: [], text: answer.slice(0, USAGE_TEXT_MAX), updatedAt: now(), source: 'none' }, fetchedAt: startedAt });
+        return;
+      }
       if (base === 'claude-code') {
         const cli = await adapterCli(spec, env);
         if (!cli) return fail(t('main.limits.notInstalled', { name: 'Claude Code' }));

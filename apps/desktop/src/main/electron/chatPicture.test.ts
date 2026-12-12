@@ -31,7 +31,7 @@ describe('the chat picture', async () => {
     h.picked = [];
     registerChatPictureIpc(dir);
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('tells a WebP from anything else', () => {
     expect(isWebp(webp())).toBe(true);

@@ -3,14 +3,17 @@
 // threads display on top"): it opens and closes the side panel, whose first tab lists the bot's threads, and a dot on
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
-import { useState, type FocusEvent } from 'react';
+import { useEffect, useState, type FocusEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
-import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, TitleTag, Tooltip, cn, contextMenu } from '../../components/ui';
+import { headerMenuItems } from './chatMenus';
+import { openFind } from './ThreadSearch';
 import { ChevronLeft, ChevronRight, GlobeSimple } from '../../components/ui/icons';
-import { openThread } from '../../lib/actions';
+import { openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
-import { useWorkMood } from '../../lib/workMood';
+import { useWorkKind, useWorkMood } from '../../lib/workMood';
+import { playBotAct } from '../../lib/botActs';
 import { useT } from '../../lib/i18n';
 
 /**
@@ -50,15 +53,20 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   // the thread on screen's state
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   const work = useWorkMood(bot.id, thread?.id);
+  const kind = useWorkKind(bot.id, thread?.id);
+  // its chat opens: the bot waves
+  const threadId = thread?.id;
+  useEffect(() => { if (threadId) playBotAct(bot.id, 'wave'); }, [threadId]);
   // under the pointer or keyboard focus (the chevron's own states, below): the avatar glances toward the chevron
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const onFocus = (e: FocusEvent<HTMLButtonElement>) => setFocused(e.currentTarget.matches(':focus-visible'));
   // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
-  const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
+  // a bot with a main thread: its threads carry their own marks in the lists, so none dots its header
+  const othersUnread = useStore((s) => !bot.mainThreadId && s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
-  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
+  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="ab-dot size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   return (
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
@@ -70,6 +78,17 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         <button
           type="button"
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
+          onContextMenu={contextMenu(headerMenuItems({
+            pinned: !!bot.pinned,
+            on: {
+              threads: () => ui.openRight('threads'),
+              settings: () => openBotDetails(bot.id),
+              rename: () => ui.openModal({ kind: 'rename-bot', botId: bot.id }),
+              pin: () => void setPinned(bot, !bot.pinned),
+              find: openFind,
+              copyId: () => void navigator.clipboard.writeText(bot.id),
+            },
+          }))}
           aria-label={t('chat.header.detailsOf', { name: bot.name })}
           aria-expanded={panelOpen}
           onPointerEnter={() => setHovered(true)}
@@ -83,10 +102,12 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
             size={24}
             compact
             mood={needsYou ? 'needs-you' : work ?? 'rest'}
+            work={kind}
             glance={hovered || focused ? (document.documentElement.dir === 'rtl' ? GLANCE_RTL : GLANCE) : null}
             className="ab-bot-calm"
           />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
+          <TitleTag title={bot.title} />
           {unreadDot}
           <span aria-hidden className={CRUMB_CHEVRON_SLOT}>
             <Icon icon={ChevronRight} size={18} className={CRUMB_CHEVRON} />

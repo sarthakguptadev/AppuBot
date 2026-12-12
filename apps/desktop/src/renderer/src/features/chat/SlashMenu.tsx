@@ -18,7 +18,7 @@ export const SlashMenu = memo(function SlashMenu({ items, active, onPick, onHove
   if (!items.length) return null;
   return (
     // past 8 commands it scrolls (half of the 9th shows), following the one picked with the arrow keys
-    <div role="listbox" aria-label={t('chat.commands')} className={cn(MENU_PANEL, 'absolute end-0 bottom-full start-0 z-20 mb-2 max-h-[282px] overflow-y-auto overscroll-contain')}>
+    <div role="listbox" aria-label={t('chat.commands')} data-side="top" className={cn(MENU_PANEL, 'absolute end-0 bottom-full start-0 z-20 mb-2 max-h-[282px] overflow-y-auto overscroll-contain')}>
       {items.map((c, i) => (
         <button
           key={c.name}

@@ -65,7 +65,7 @@ export function Welcome({ offer, onNext, onSignIn, signingIn }: {
           <Cta title={t('onboarding.continue')} onClick={onNext} />
           <button
             type="button" onClick={onSignIn} disabled={signingIn}
-            className="no-drag squircle flex h-9 items-center rounded-[10px] px-3 text-[15px] text-fg-2 hover:bg-surface-2 disabled:opacity-60"
+            className="no-drag ab-pill squircle flex h-9 items-center rounded-[10px] px-3 text-[15px] text-fg-2 hover:bg-surface-2 disabled:opacity-60"
           >
             <Trans k="onboarding.welcome.haveAccount" params={{ action: <span className="font-semibold text-fg">{signingIn ? t('onboarding.signingIn') : t('onboarding.signIn')}</span> }} />
           </button>

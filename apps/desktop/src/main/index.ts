@@ -34,14 +34,15 @@ import { createLinuxPowerHost, createPowerHost, createWindowsPowerHost } from '.
 import { svgToJpeg } from './electron/svgImage';
 import { printPdf, svgToPng } from './electron/documents';
 import { pageFont } from './electron/pageFont';
-import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchSystemQuit } from './electron/quit';
+import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchQuitKeys, watchSystemQuit } from './electron/quit';
 import { relaunchHidden } from './core/services/updateRestart';
 import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
 import { createTray } from './electron/tray';
 import { startFloating } from './electron/floatingViews';
+import { startAppIcon } from './electron/appIcon';
 import { computerName, onComputerName } from './electron/computerName';
-import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showChat, showMainWindow } from './electron/window';
+import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, onMainWindow, showChat, showMainWindow, showSettings, showWorkflow } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
@@ -179,6 +180,7 @@ async function main(): Promise<void> {
   let core: Core | null = null;
   let stopping = false;
   let stopFloating: (() => void) | null = null;
+  let stopAppIcon: (() => void) | null = null;
 
   app.on('second-instance', () => showMainWindow());
   app.on('activate', () => showMainWindow());
@@ -202,6 +204,7 @@ async function main(): Promise<void> {
     stopping = true;
     mainWindow()?.hide();
     stopFloating?.();
+    stopAppIcon?.();
     const c = core;
     void Promise.race([c.stop(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
       core = null;
@@ -244,6 +247,7 @@ async function main(): Promise<void> {
       if (err) throw new Error(err);
     },
     trashItem: (p) => shell.trashItem(p),
+    downloadsDir: () => app.getPath('downloads'),
     openPath: async (p) => {
       if (statSync(p).isDirectory()) {
         const err = await shell.openPath(p);
@@ -313,6 +317,8 @@ async function main(): Promise<void> {
     isAppFocused: () => { const w = mainWindow(); return !!w && w.isVisible() && !w.isMinimized() && w.isFocused(); },
     showApp: () => showMainWindow(),
     openChat: (to) => showChat(to),
+    openSettings: (section) => showSettings(section),
+    openWorkflow: (id) => showWorkflow(id),
     voiceCallOpen: () => voiceBarBot() !== null,
     windowHidden: () => { const w = mainWindow(); return !w || !w.isVisible() || w.isMinimized(); },
     // background computer use waits for the user to pause by it; not on Linux without X11, whose idle count (what
@@ -353,6 +359,7 @@ async function main(): Promise<void> {
   setCloudLinksCore(core);
   // the window first: its page loads in its own process while the menu and the tray are built here
   // started by the OS at login, or back from an update restart that began out of sight: stay in the menu bar / tray
+  onMainWindow((w) => watchQuitKeys(() => core, w));
   const win = createMainWindow({ hidden: openedAtLogin() || relaunchHidden(paths.dataDir, app.getVersion()) });
   traceMark('main:window-created');
   win.once('ready-to-show', () => traceMark('win:ready-to-show'));
@@ -368,9 +375,9 @@ async function main(): Promise<void> {
   stopFloating = startFloating(core, log);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
   onFirstHide(stillRunningHint);
-  // a dev run is Electron's own app: give its Dock our icon, the glass rendition on macOS's icon grid (dock-icon.png,
-  // make-icon.mjs); packaged, the bundle's Icon Composer icon draws itself. After the window: it takes ~60ms
-  if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'resources', 'dock-icon.png'));
+  // the icon picked in Settings › Appearance (a dev run's Dock gets our icon, not Electron's); packaged, the default
+  // is the bundle's own. After the window: setting the Dock's takes ~60ms
+  stopAppIcon = startAppIcon(core);
   // first launch (macOS hasn't asked yet): ask for notifications once the window is up, so the user sees why
   setTimeout(() => { void core?.ctx.s.notifications.askIfNotAsked().catch((e) => log.warn('asking for notifications failed', errMsg(e))); }, 2500);
   // Windows logoff or shutdown: Electron sends no before-quit and Windows ends the process shortly, so the window may

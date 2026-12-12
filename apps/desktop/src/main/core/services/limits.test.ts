@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -7,7 +7,9 @@ import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { lastRateLimitsLine, newestRollout } from './limits';
+import type { CloudDeps, CoreCtx } from '../context';
+import { HOSTED, serverCloud } from '../testing/serverCore';
+import { LimitsService, lastRateLimitsLine, newestRollout } from './limits';
 import type { LimitsFetch } from './limits/probes';
 import { codexRateLimitsOf } from './usageLogs';
 
@@ -66,7 +68,7 @@ describe('LimitsService', () => {
   });
   afterAll(async () => {
     await core.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     process.env.PATH = pathBefore;
   });
   const s = () => core.services;
@@ -202,5 +204,164 @@ describe('LimitsService', () => {
     const codex = s().limits.list().find((l) => l.providerId === 'codex')!;
     expect(codex.windows.find((w) => w.id === 'codex:primary')!.usedPercent).toBe(55);
     expect(codex.windows.find((w) => w.id === 'codex:secondary')!.usedPercent).toBe(40);
+  });
+
+  it('tells the person once when a window passes 80% and once at 95%, and keeps what it sent in its file (for a restart)', async () => {
+    const notify = vi.spyOn(s().notifications, 'notify');
+    try {
+      const resetsAt = Math.round((NOW + 2 * 3_600_000) / 1000);
+      const note = (utilization: number) => s().limits.noteRateLimit('claude-code', '', { status: 'allowed', unifiedWindows: { five_hour: { utilization, resetsAt } } }, 'claude-opus-5-5');
+      note(0.5);
+      expect(notify).not.toHaveBeenCalled();
+      note(0.85);
+      note(0.86);
+      expect(notify.mock.calls.map((c) => [c[0].title.replace(' (fake)', ''), c[0].level])).toEqual([['Claude Code has used 80% of its 5-hour limit', 'warning']]);
+      note(0.97);
+      expect(notify.mock.calls.map((c) => [c[0].title.replace(' (fake)', ''), c[0].level])).toEqual([['Claude Code has used 80% of its 5-hour limit', 'warning'], ['Claude Code has used 95% of its 5-hour limit', 'error']]);
+      const saved = JSON.parse(readFileSync(join(root, 'data', 'provider-limits.json'), 'utf8')) as { alerted?: string[] };
+      expect(saved.alerted?.filter((k) => k.startsWith(`claude-code|five_hour|${resetsAt * 1000}|`))).toHaveLength(2);
+    } finally {
+      notify.mockRestore();
+    }
+  });
+
+  it('sends no limit alert when they are switched off', async () => {
+    const notify = vi.spyOn(s().notifications, 'notify');
+    const was = s().settings.get().notifications;
+    await s().settings.update({ notifications: { ...was, limits: false } });
+    try {
+      s().limits.noteRateLimit('claude-code', '', { status: 'allowed', unifiedWindows: { five_hour: { utilization: 0.9, resetsAt: Math.round((NOW + 4 * 3_600_000) / 1000) } } }, 'claude-opus-5-5');
+      expect(notify).not.toHaveBeenCalled();
+    } finally {
+      await s().settings.update({ notifications: was });
+      notify.mockRestore();
+    }
+  });
+
+  it('keeps how each window was used in its own file, and answers it for this computer’s logins only', async () => {
+    const resetsAt = Math.round((NOW + 2 * 86_400_000) / 1000);
+    s().limits.noteRateLimit('claude-code', '', { status: 'allowed', unifiedWindows: { seven_day: { utilization: 0.31, resetsAt } } }, 'claude-opus-5-5');
+    const mine = s().limits.history('', ['claude-code']);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((x) => x.providerId === 'claude-code')).toBe(true);
+    expect(mine.filter((x) => x.windowId === 'seven_day').at(-1)?.usedPercent).toBe(31);
+    expect(s().limits.history('', undefined, Date.now() + 60_000)).toEqual([]);
+    expect(s().limits.history('person@example.com')).toEqual([]);
+    const saved = JSON.parse(readFileSync(join(root, 'data', 'provider-limits-history.json'), 'utf8')) as { v: number; samples: [string, string, number, number][] };
+    expect(saved.v).toBe(1);
+    expect(saved.samples.filter((x) => x[0] === 'claude-code' && x[1] === 'seven_day').at(-1)?.[3]).toBe(31);
+  });
+
+  it('asks a custom agent its usage command privately, at most every 5 minutes, and keeps the answer as it is', async () => {
+    const before = fake.reply;
+    fake.reply = async (text, sid) => (text === '/stats' ? 'Requests today: 412 of 2,000\nResets at midnight' : before ? before(text, sid) : undefined);
+    await s().providers.upsert({ id: 'qwen-code', name: 'Qwen Code', command: 'fake-qwen', args: [], env: {}, usageCommand: ' /stats ' });
+    await s().providers.refresh(['qwen-code']);
+    await s().limits.request('', ['qwen-code'], 'force');
+    expect(s().limits.list().find((l) => l.providerId === 'qwen-code')).toMatchObject({ status: 'ok', windows: [], text: 'Requests today: 412 of 2,000\nResets at midnight' });
+    const asked = () => fake.prompts.filter((p) => p.blocks.some((b) => b.type === 'text' && b.text === '/stats')).length;
+    expect(asked()).toBe(1);
+    const entry = (s().limits as unknown as { entries: Map<string, { fetchedAt?: number }> }).entries.get('qwen-code')!;
+    entry.fetchedAt = Date.now() - 60_000;
+    await s().limits.request('', ['qwen-code'], 'force');
+    expect(asked()).toBe(1);
+    // its switch keeps the command
+    await s().providers.upsert({ id: 'qwen-code', name: 'Qwen Code', command: 'fake-qwen', args: [], env: {}, enabled: true });
+    expect(s().providers.list().find((p) => p.id === 'qwen-code')?.usageCommand).toBe('/stats');
+    await s().providers.delete('qwen-code');
+    fake.reply = before;
+  });
+});
+
+describe('LimitsService on a person’s own server', () => {
+  const service = (cloud?: CloudDeps) => {
+    const dir = mkdtempSync(join(tmpdir(), 'appubot-limits-use-'));
+    const ctx = { deps: { cloud }, paths: { dataDir: dir }, log: silentLogger, bus: { emit: () => undefined }, s: { providers: { list: () => [] } } } as unknown as CoreCtx;
+    return { limits: new LimitsService(ctx), dir };
+  };
+  const polling = (run: (l: LimitsService) => void, cloud?: CloudDeps): number => {
+    vi.useFakeTimers();
+    const { limits, dir } = service(cloud);
+    try {
+      limits.start();
+      run(limits);
+      return vi.getTimerCount();
+    } finally {
+      limits.stop();
+      vi.useRealTimers();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  };
+
+  it('a Mac and an AppuBot Cloud computer poll from start, as before', () => {
+    expect(polling(() => undefined)).toBe(1);
+    expect(polling(() => undefined, { ...HOSTED })).toBe(1);
+    expect(polling(() => undefined, { ...HOSTED, host: 'a37' })).toBe(1);
+  });
+
+  it('a server reads no limits by itself until first use: an app asking, or a bot’s turn', () => {
+    expect(polling(() => undefined, serverCloud())).toBe(0);
+    expect(polling((l) => { void l.request(''); }, serverCloud())).toBe(1);
+    expect(polling((l) => { l.noteTurnEnd('opencode', ''); }, serverCloud())).toBe(1);
+    expect(polling((l) => { l.noteRateLimit('claude-code', '', { status: 'allowed' }); }, serverCloud())).toBe(1);
+    // the snapshot's list is no use: nothing starts
+    expect(polling((l) => { l.list(); }, serverCloud())).toBe(0);
+  });
+});
+
+describe('LimitsService at launch', () => {
+  const agent = (id: string, state?: 'logged_in' | 'logged_out' | 'unknown', extra: Record<string, unknown> = {}) =>
+    ({ id, name: id, installed: true, enabled: true, ...(state ? { auth: { state, checkedAt: NOW } } : {}), ...extra });
+  const providers = [
+    agent('codex', 'logged_in'), agent('claude-code', 'logged_in'), agent('grok', 'logged_out'), agent('cursor', 'unknown'), agent('kimi'),
+    agent('opencode', 'logged_in', { enabled: false }), agent('antigravity-acp', 'logged_in', { installed: false }), agent('claude-code@appubot-ai'),
+    agent('my-agent', 'logged_in'),
+  ];
+  const service = (cloud?: CloudDeps) => {
+    const dir = mkdtempSync(join(tmpdir(), 'appubot-limits-launch-'));
+    const ctx = { deps: { cloud, isAppFocused: () => true }, paths: { dataDir: dir }, log: silentLogger, bus: { emit: () => undefined }, s: { providers: { list: () => providers } } } as unknown as CoreCtx;
+    const limits = new LimitsService(ctx);
+    const read = vi.spyOn(limits as unknown as { refreshOne: (scope: string, id: string, force: boolean) => Promise<void> }, 'refreshOne').mockResolvedValue(undefined);
+    return { limits, read, dir };
+  };
+
+  it('reads each signed-in agent with plan limits once, within the usual gaps (never forced)', async () => {
+    const { limits, read, dir } = service();
+    try {
+      limits.start();
+      await limits.readSignedIn();
+      expect(read.mock.calls.map((c) => c[1]).sort()).toEqual(['claude-code', 'claude-code@appubot-ai', 'codex']);
+      expect(read.mock.calls.every((c) => c[0] === '' && c[2] === false)).toBe(true);
+    } finally {
+      limits.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it('reads nothing on a server until its first use', async () => {
+    const { limits, read, dir } = service(serverCloud());
+    try {
+      limits.start();
+      await limits.readSignedIn();
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      limits.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it('a later poll reads an agent signed in since launch that was never read', async () => {
+    vi.useFakeTimers();
+    const { limits, read, dir } = service();
+    try {
+      (limits as unknown as { entries: Map<string, unknown> }).entries.set('claude-code', { limits: { providerId: 'claude-code', status: 'ok', windows: [], updatedAt: Date.now(), source: 'claude' } });
+      limits.start();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(read.mock.calls.map((c) => c[1])).toEqual(['codex']);
+    } finally {
+      limits.stop();
+      vi.useRealTimers();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 });

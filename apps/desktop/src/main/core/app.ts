@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import type { CoreCtx, CoreDeps, Services } from './context';
 import { systemDirOf } from './context';
+import { relayReached } from './mode';
 import { Store, type StoredApps } from './store';
 import { EventBus } from './events';
 import { Auth } from './auth';
@@ -45,11 +46,17 @@ import { JsonFile } from './store';
 import { FilesService } from './services/files';
 import { AgentBridgeService } from './services/agentBridge';
 import { DocumentsService } from './services/documents';
+import { DashboardService } from './services/dashboard';
+import { WorkflowsService } from './services/workflows';
+import { WorkflowTools } from './services/workflowTools';
+import { WorkflowChatService } from './services/workflowChat';
+import { LibraryTools } from './services/libraryTools';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
 import { MemorySearchService } from './services/memorySearch';
 import { MessageSearchService } from './services/messageSearch';
+import { LibraryFoldersService } from './services/libraryFolders';
 import { TodayDigestService } from './services/todayDigest';
 import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
@@ -58,6 +65,8 @@ import { VaultService } from './services/vault';
 import { PasswordManagersService } from './services/passwordManagers';
 import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
+import { MachineLoad } from './services/machineLoad';
+import { MachineAlertsService } from './services/machineAlerts';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BackupService, applyPendingRestore } from './services/backup';
@@ -117,9 +126,12 @@ export function createCore(deps: CoreDeps): Core {
   s.liveCall = new LiveCallService(ctx);
   s.memory = new MemorySearchService(ctx);
   s.search = new MessageSearchService(ctx);
+  s.libraryFolders = new LibraryFoldersService(ctx);
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);
   s.storage = new StorageService(ctx);
+  s.machineLoad = new MachineLoad(ctx.paths.dataDir);
+  s.machineAlerts = new MachineAlertsService(ctx);
   s.characters = new CharactersService(ctx);
   s.skills = new SkillsService(ctx);
   s.providers = new ProvidersService(ctx);
@@ -157,6 +169,11 @@ export function createCore(deps: CoreDeps): Core {
   s.chat = new ChatService(ctx);
   s.agentBridge = new AgentBridgeService(ctx);
   s.documents = new DocumentsService(ctx);
+  s.dashboard = new DashboardService(ctx);
+  s.workflows = new WorkflowsService(ctx);
+  s.workflowTools = new WorkflowTools(ctx);
+  s.workflowChat = new WorkflowChatService(ctx);
+  s.libraryTools = new LibraryTools(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);
@@ -196,6 +213,8 @@ export function createCore(deps: CoreDeps): Core {
       // threads that were mid-turn when the app quit (a side thread's own state, `Thread.task`, is kept: TasksService
       // carries it on once it is up)
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
+      // every bot has its main thread (bots from before main threads get theirs now; their chats stay as they are)
+      for (const b of s.bots.list()) s.threads.mainFor(b.id);
       const retitled = s.threads.resetMemoryTitles();
       if (retitled) log.info(`threads: ${retitled} title(s) taken from memory turns reset`);
       // before anything that can fail: it also undoes lid mode a crashed run left on
@@ -218,6 +237,10 @@ export function createCore(deps: CoreDeps): Core {
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
+      s.dashboard.start();
+      s.workflows.start();
+      s.chat.restoreHolds();
+      s.workflowChat.start();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
@@ -230,20 +253,18 @@ export function createCore(deps: CoreDeps): Core {
         s.system.watchNetwork();
         // profile folders already on this computer (`~/.claude-*`, `~/.codex-*`…) become agents, checked with the rest
         try { s.providers.adoptFound(false); } catch (e) { log.warn('providers: looking for profiles failed', errMsg(e)); }
-        void s.providers.refreshQuiet();
-        // an AppuBot Cloud computer: Claude Code installs itself where it is missing (the launch bonus runs on it)
-        s.agentSetup.start();
+        const signIns = s.providers.refreshQuiet();
         // a person's own computer: the free Claude day, when one is on (services/promo.ts)
         s.promo.start();
-        // every computer: OpenCode, the agent that needs no account, installed where missing and made the default where it should be
-        s.freeAgent.start();
-        s.providerUpdates.start();
+        startAgentUpkeep(s, deps);
         s.appUpdate.start();
         s.analytics.start();
         s.storage.start();
+        s.machineAlerts.start();
         s.backup.start();
-        s.providers.warmChoices();
         s.limits.start();
+        // the plan limits of the agents signed in, once their sign-ins are known (the rail's rings show at launch)
+        void signIns.then(() => s.limits.readSignedIn());
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
         // check (or make) the bots' Composio sessions before their first turns need them
         void s.composio.warm();
@@ -277,6 +298,7 @@ export function createCore(deps: CoreDeps): Core {
       s.freeAgent.stop();
       s.appUpdate.stop();
       s.storage.stop();
+      s.machineAlerts.stop();
       s.backup.stop();
       s.characters.shutdown();
       await step('analytics', () => s.analytics.stop());
@@ -284,6 +306,9 @@ export function createCore(deps: CoreDeps): Core {
       s.limits.stop();
       await step('teach', () => s.teach.shutdown());
       await step('routines', () => s.routines.stop());
+      await step('dashboard', () => s.dashboard.stop());
+      await step('workflows', () => s.workflows.stop());
+      s.workflowChat.stop();
       s.groups.shutdown();
       s.desktopControl.shutdown();
       s.handoffs.shutdown();
@@ -312,4 +337,22 @@ export function createCore(deps: CoreDeps): Core {
     },
   };
   return core;
+}
+
+/**
+ * The agents' upkeep at start. On a Mac and an AppuBot Cloud computer: Claude Code installs itself where it is missing
+ * (an AppuBot Cloud computer: the launch bonus runs on it), OpenCode, the agent that needs no account, installs where
+ * missing and becomes the default where it should be, the agents' updates are checked shortly after launch and every
+ * hour, and their model lists are read in the background. A person's own server (`relayReached`) installs and updates
+ * no agent by itself and reads nothing at start: OpenCode is still made the default where it is there (the server image
+ * carries it), an agent installs when the person picks it (Install, or a turn on it), updates when they ask
+ * (`providers.checkUpdates`, `providers.update`), and its models are read when an app asks for them.
+ */
+export function startAgentUpkeep(s: Pick<Services, 'agentSetup' | 'freeAgent' | 'providerUpdates' | 'providers'>, deps: Pick<CoreDeps, 'cloud'>): void {
+  const ownServer = relayReached(deps);
+  if (!ownServer) s.agentSetup.start();
+  s.freeAgent.start();
+  if (ownServer) return;
+  s.providerUpdates.start();
+  s.providers.warmChoices();
 }

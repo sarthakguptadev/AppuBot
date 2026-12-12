@@ -25,7 +25,7 @@ describe('quirks', () => {
       expect(win).toMatch(/^powershell\.exe .* -File '.*agent-browser\.ps1' %s$/);
       expect(readFileSync(join(dir, 'agent-browser.ps1'), 'utf8')).toContain(AUTH_URL_MARK);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
     expect(capturedUrl(`${AUTH_URL_MARK}https://accounts.google.com/o/oauth2/v2/auth?a=1&b=2`)).toBe('https://accounts.google.com/o/oauth2/v2/auth?a=1&b=2');
     expect(capturedUrl(`${AUTH_URL_MARK}file:///etc/passwd`)).toBeUndefined();
@@ -62,7 +62,7 @@ describe('quirks', () => {
       expect(q.isQuestion!('interaction_42')).toBe(true);
       expect(q.isQuestion!('tool_1')).toBe(false);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

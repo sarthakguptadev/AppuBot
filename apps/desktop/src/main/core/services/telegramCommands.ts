@@ -13,10 +13,7 @@ const command = (name: string, group: CommandGroup) => ({ command: name, group, 
 
 /** What the "/" menu lists, in order (Telegram: a-z, 0-9 and _, 32 at most; descriptions 3-256 characters). */
 export const TELEGRAM_COMMANDS: readonly { command: string; description: string; group: CommandGroup }[] = [
-  command('new', 'Chats'),
-  command('chats', 'Chats'),
   command('stop', 'Chats'),
-  command('rename', 'Chats'),
   command('status', 'Settings'),
   command('model', 'Settings'),
   command('effort', 'Settings'),

@@ -473,6 +473,17 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'create_routine': return { verb: tr(k('shared.trail.proposedRoutine')) };
     case 'update_routine': return { verb: tr(k('shared.trail.changedRoutine')) };
     case 'delete_routine': return { verb: tr(k('shared.trail.deletedRoutine')) };
+    case 'dashboard_list_cards': return { verb: tr(k('shared.trail.lookedAtDashboard')) };
+    case 'dashboard_set_card': return { verb: tr(k('shared.trail.changedDashboard')), object: str('title') };
+    case 'dashboard_remove_card': return { verb: tr(k('shared.trail.removedDashboardCard')) };
+    case 'list_workflows': return { verb: tr(k('shared.trail.listedWorkflows')) };
+    case 'get_workflow': return { verb: tr(k('shared.trail.readWorkflow')) };
+    case 'create_workflow': return { verb: tr(k('shared.trail.proposedWorkflow')), object: str('name') };
+    case 'update_workflow': return { verb: tr(k('shared.trail.changedWorkflow')) };
+    case 'run_workflow': return { verb: tr(k(r.dry_run === true ? 'shared.trail.dryRanWorkflow' : 'shared.trail.ranWorkflow')) };
+    case 'list_workflow_runs': return { verb: tr(k('shared.trail.readWorkflowRuns')) };
+    case 'library_folders': return { verb: tr(k('shared.trail.readLibrary')) };
+    case 'library_organize': return { verb: tr(k('shared.trail.organizedLibrary')) };
     case 'vault_list': return { verb: tr(k('shared.trail.lookedInVault')) };
     case 'vault_fill': return { verb: tr(k('shared.trail.filledFromVault')) };
     case 'vault_key': return { verb: tr(k('shared.trail.usedVaultKey')) };

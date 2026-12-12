@@ -25,7 +25,7 @@ const phones: TestPhone[] = [];
 afterAll(async () => {
   for (const p of phones) p.close();
   for (const c of cores) await c.stop();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const CLOUD: CoreDeps['cloud'] = { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 };

@@ -7,7 +7,7 @@ import { Store } from './store';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-cites-')); mkdirSync(join(dir, 'threads'), { recursive: true }); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const MARK = 'citeturn0forecast0';
 const now = Date.now();

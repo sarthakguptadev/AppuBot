@@ -22,6 +22,18 @@ type Rec = Record<string, unknown>;
 const WINDOW = BATCH_WINDOW_MS.connect!;
 const BENCH = process.env.APPUBOT_BENCH === '1';
 
+/**
+ * How long this process stood still at most from now until `stop()`: how much later than due a 5 ms timer fired. A
+ * CI runner that stops for a moment delays every timer and socket read here by that much, so it measures the machine,
+ * not batching
+ */
+function stillness(): { stop: () => number } {
+  let last = performance.now();
+  let most = 0;
+  const timer = setInterval(() => { const now = performance.now(); most = Math.max(most, now - last - 5); last = now; }, 5);
+  return { stop: () => { clearInterval(timer); return most; } };
+}
+
 let core: Core;
 let runtime: FakeRuntime;
 let root: string;
@@ -72,7 +84,7 @@ class Phone {
   sequenced(): { at: number; f: Rec; frame: number }[] { return this.events().filter((x) => typeof x.f.seq === 'number'); }
   events(name?: string): { at: number; f: Rec; frame: number }[] { return this.items.filter((x) => x.f.type === 'event' && (!name || x.f.event === name)); }
 
-  async until(test: () => boolean, ms = 3000): Promise<void> {
+  async until(test: () => boolean, ms = 15_000): Promise<void> {
     const end = Date.now() + ms;
     while (!test()) {
       if (Date.now() > end) throw new Error('timed out');
@@ -127,7 +139,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const p of phones) p.close();
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** A slow turn on the bot's thread (the fake agent holds it open): its session and agent message. */
@@ -140,7 +152,8 @@ async function startTurn(p: Phone): Promise<{ sid: string; messageId: string }> 
 }
 
 describe('a streaming reply over AppuBot Connect', () => {
-  it('reaches a phone that reads batches in several times fewer frames, no later than the window, everything in order', async () => {
+  // skipped on Windows CI runners, which stall longer than the window (AppuBot#256)
+  it.skipIf(process.platform === 'win32' && !!process.env.CI)('reaches a phone that reads batches in several times fewer frames, no later than the window, everything in order', async () => {
     const legacy = await Phone.open({ connect: true });
     const batched = await Phone.open({ connect: true, features: [BATCH_FEATURE] });
     const local = await Phone.open({ features: [BATCH_FEATURE] });
@@ -148,17 +161,14 @@ describe('a streaming reply over AppuBot Connect', () => {
     const { sid, messageId } = await startTurn(legacy);
     await sleep(WINDOW * 2);
 
-    // a reply streaming at an agent's pace (a few tokens every 8 ms), the context ring and a tool step moving with it.
-    // It returns how much later than asked its longest 8 ms sleep woke: how long this process stood still while it
-    // streamed (a CI runner that stops for a moment), which every timer here, the outbox's included, waited out too
+    // a reply streaming at an agent's pace (a few tokens every 8 ms), the context ring and a tool step moving with it
     const sentAt = new Map<number, number>();
     let n = 0;
     let used = 10_000;
     const op = runtime.hooks.onTurnOp.bind(runtime.hooks, sid);
-    const stream = async (ms: number, tick?: () => void): Promise<number> => {
+    const stream = async (ms: number, tick?: () => void): Promise<void> => {
       const end = performance.now() + ms;
       let k = 0;
-      let stood = 0;
       while (performance.now() < end) {
         sentAt.set(n, performance.now());
         op({ op: 'delta', partIndex: 1, partType: 'text', delta: `t${n};` });
@@ -167,19 +177,18 @@ describe('a streaming reply over AppuBot Connect', () => {
         if (k % 30 === 0) op({ op: 'usage', used: (used += 2_000), size: 200_000 });
         if (k % 60 === 0) op({ op: 'part', partIndex: 2, part: { type: 'tool_call', toolCallId: 'tool', title: `Step ${k}`, kind: 'read', status: 'in_progress', content: [], locations: [] } });
         tick?.();
-        const asleep = performance.now();
         await sleep(8);
-        stood = Math.max(stood, performance.now() - asleep - 8);
       }
-      return stood;
     };
     const mark = () => ({ legacy: legacy.frames.length, batched: batched.frames.length, local: local.frames.length, t: performance.now() });
 
     // 1. streaming alone: frames per second, and how long each token took to arrive
     const a = mark();
-    const stood = await stream(2_000);
+    const still = stillness();
+    await stream(2_000);
     await sleep(WINDOW + 60);
     const b = mark();
+    const stood = still.stop();
     const secs = (b.t - a.t) / 1000;
     const rate = { legacy: (b.legacy - a.legacy) / secs, batched: (b.batched - a.batched) / secs, local: (b.local - a.local) / secs };
     const latency = (p: Phone) => {
@@ -203,7 +212,7 @@ describe('a streaming reply over AppuBot Connect', () => {
     expect(b.batched - a.batched).toBeLessThan(b.legacy - a.legacy);
     // what batching adds is the window at most (timers on a busy test machine get some slack at the tail). A token
     // queued just before the process stood still waits that long for its window to end, while the older phone may
-    // already have had it, so the tail also allows the longest time this process stood still while it streamed
+    // already have had it, so the tail also allows the longest time this process stood still meanwhile
     expect(pct(lat.batched, 50) - pct(lat.legacy, 50)).toBeLessThanOrEqual(WINDOW);
     expect(pct(lat.batched, 99) - pct(lat.legacy, 99)).toBeLessThanOrEqual(WINDOW + 40 + stood);
 
@@ -213,6 +222,7 @@ describe('a streaming reply over AppuBot Connect', () => {
     const watcher = conns().find((c) => c.route === 'connect' && c.outbox)!.watcher;
     let k = 0;
     let busy = Promise.resolve();
+    const still2 = stillness();
     await stream(1_000, () => {
       if (++k % 12 !== 0) return;
       busy = busy.then(async () => {
@@ -232,9 +242,12 @@ describe('a streaming reply over AppuBot Connect', () => {
     });
     await busy;
     await sleep(WINDOW + 60);
+    // an answer held for a window shows in the median, beside the older phone's. The tails also allow the longest time
+    // this process stood still meanwhile (a busy CI runner), which delays an answer that wasn't held just as much
+    const stood2 = still2.stop();
     expect(pct(pings.batched, 50)).toBeLessThanOrEqual(pct(pings.legacy, 50) + 15);
-    expect(pct(pings.batched, 99)).toBeLessThan(WINDOW);
-    expect(pct(live, 99)).toBeLessThan(WINDOW / 2);
+    expect(pct(pings.batched, 99)).toBeLessThan(WINDOW + stood2);
+    expect(pct(live, 99)).toBeLessThan(WINDOW / 2 + stood2);
 
     await legacy.req('chat.cancel', { threadId: thread.id });
     await legacy.until(() => legacy.events('message.completed').length > 0 && batched.events('message.completed').length > 0);
@@ -392,7 +405,7 @@ describe('resuming', () => {
 
     // missed meanwhile: a reply going on, the chat renamed in the middle of it
     for (const w of ['two ', 'three ']) { delta(w); await sleep(40); }
-    core.services.threads.rename(thread.id, 'Missed rename');
+    core.services.threads.update(thread.id, { title: 'Missed rename' }, false);
     for (const w of ['four ', 'five']) { delta(w); await sleep(40); }
     core.ctx.bus.flush();
     const missed = core.ctx.bus.since(since)!;

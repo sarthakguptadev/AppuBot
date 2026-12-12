@@ -1,7 +1,7 @@
 // Drawing the chat's background (ChatBackground.tsx) onto a canvas: the picture drawn at one pixel per dot (a
-// wallpaper whole, standing on the bottom edge; a picture of the person's own filling the box), dithered by wallpapers.ts, then scaled up
+// wallpaper whole, standing on the bottom edge; a picture of the person's own filling the box), dithered by chat-core chatBackground.ts, then scaled up
 // with no smoothing to whole device pixels; or the person's own picture as it is.
-import { BACKGROUND_DOT_PX, PICTURE_COLOURS, diffuse, paletteOf, toneBound, toneMap, toneMapRgb, wallpaperInks, type ChatBackground, type Rgb, type Wallpaper } from './wallpapers';
+import { BACKGROUND_DOT_PX, PICTURE_COLOURS, diffuse, pictureInks, toneBound, toneMap, toneMapRgb, wallpaperInks, type ChatBackground, type Rgb, type Wallpaper } from '@appubot/chat-core';
 
 const SOURCES = import.meta.glob<string>('./wallpapers/*.webp', { eager: true, query: '?url', import: 'default' });
 const decoded = new Map<string, Promise<ImageBitmap>>();
@@ -34,7 +34,7 @@ export interface BackgroundLook {
   dither: boolean;
   /** the wallpaper's source, or the person's own picture */
   picture: ImageBitmap | null;
-  /** Settings › Appearance › Dim (wallpapers.ts toneBound); none for Settings' small previews */
+  /** Settings › Appearance › Dim (chat-core toneBound); none for Settings' small previews */
   dim?: number;
   /** a dot's side in CSS px (Settings' small previews draw finer ones); the chat's by default */
   dotPx?: number;
@@ -72,7 +72,7 @@ export function drawChatBackground(canvas: HTMLCanvasElement, width: number, hei
   if (!gridCtx) return;
   cover(gridCtx, picture, cols, rows);
   const image = gridCtx.getImageData(0, 0, cols, rows);
-  const palette: readonly Rgb[] = (custom ? paletteOf(image.data, PICTURE_COLOURS) : wallpaperInks(look.background as Wallpaper, look.dark))
+  const palette: readonly Rgb[] = (custom ? pictureInks(image.data, PICTURE_COLOURS) : wallpaperInks(look.background as Wallpaper, look.dark))
     .map((c) => toneMapRgb(c, look.dark, bound));
   const source = new Uint8ClampedArray(image.data);
   toneMap(source, look.dark, bound);

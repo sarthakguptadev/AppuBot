@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Provider } from '@appubot/protocol';
-import { PROVIDER_MARKS, agentDisplayName, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode, modeText } from './providers';
+import { PROVIDER_MARKS, agentDisplayName, modelMarkId, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode, modeText, REGISTRY_MARKS } from './providers';
 import { effortText, shownEffortSteps } from './efforts';
 import { addTranslations, setLocale } from './i18n';
 import { TRANSLATIONS } from './i18n/translations';
@@ -9,10 +9,24 @@ type P = Pick<Provider, 'installed' | 'authStatus' | 'auth'>;
 const p = (x: Partial<P>): P => ({ installed: true, authStatus: 'unknown', ...x });
 
 describe('provider marks', () => {
+  it('has the brand marks of the registry agents it knows, in the brands’ colours', () => {
+    expect(Object.keys(REGISTRY_MARKS).sort()).toEqual(['gemini', 'kimi']);
+    expect(providerMark('gemini')?.color).toBe('#3186FF');
+    expect(providerMark('kimi')?.paths.map((p) => p.color)).toEqual(['#1783FF', undefined]);
+    expect(providerMark('goose')).toBeUndefined();
+  });
+
   it('has a mark for each built-in; only Claude keeps a brand colour', () => {
     expect(Object.keys(PROVIDER_MARKS).sort()).toEqual(['claude-code', 'codex', 'copilot', 'cursor', 'grok', 'opencode']);
     expect(providerMark('claude-code')?.color).toBe('#D97757');
     for (const id of ['codex', 'cursor', 'grok', 'copilot', 'opencode']) expect(providerMark(id)?.color).toBeUndefined();
+    // a model's maker's mark where its agent runs other makers' models, else the router's, else the agent's
+    expect(modelMarkId('opencode', { id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash (Free)' })).toBe('deepseek');
+    expect(modelMarkId('opencode', { id: 'opencode/nemotron-3.5-super-vl-free', name: 'Nemotron 3.5 Super VL (Free)' })).toBe('nvidia');
+    expect(modelMarkId('cursor', { id: 'claude-5.5-sonnet' })).toBe('claude-code');
+    expect(modelMarkId('opencode', { id: 'openrouter/mistralai/devstral' })).toBe('openrouter');
+    expect(modelMarkId('opencode', { id: 'opencode/big-pickle', name: 'Big Pickle' })).toBe('opencode');
+    for (const id of ['deepseek', 'nvidia', 'openrouter']) expect(providerMark(id)?.paths.length).toBe(1);
     for (const m of Object.values(PROVIDER_MARKS)) for (const path of m.paths) expect(path.d).toMatch(/^[Mm][\d\s.,a-zA-Z-]+$/);
     expect(providerMark('my-agent')).toBeUndefined();
   });

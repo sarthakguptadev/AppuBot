@@ -35,7 +35,7 @@ const MEMORY = ['# Memory - Kira', '', 'Durable facts.', '', '- [2026-02-09] Acc
 describe('the memory search index', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-memidx-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('follows MEMORY.md: embeds new facts once, re-embeds only edited lines, drops removed ones', async () => {
     const e = new WordsEmbedder();
@@ -104,7 +104,7 @@ describe('the memory search worker', () => {
     expect((e as unknown as { worker: unknown }).worker).toBeNull();
     expect(await e.embed([], 'query')).toEqual([]);
     e.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('pins the model it downloads', () => {
@@ -151,7 +151,7 @@ describe('a bot searching its memory', () => {
   afterAll(async () => {
     owner?.close();
     await core?.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   async function firstPrompt(text: string): Promise<{ threadId: string; prompt: string }> {
@@ -160,7 +160,7 @@ describe('a bot searching its memory', () => {
     const done = new Set<string>();
     const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
     const sent = await owner.call('chat.send', { threadId: thread.id, text });
-    await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+    await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true));
     off();
     const session = (await owner.call('threads.get', { id: thread.id })).thread.acpSessionId;
     return { threadId: thread.id, prompt: runtime.prompts.slice(start).filter((p) => p.sessionId === session).map((p) => p.blocks.map(textOf).join('\n')).join('\n') };
@@ -209,9 +209,9 @@ describe('a bot searching its memory', () => {
     const done = new Set<string>();
     const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
     const sent = await owner.call('chat.send', { threadId, text: 'on Thursday' });
-    await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+    await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true));
     off();
-    await vi.waitFor(() => expect(readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8')).toContain('Team calls happen on Zoom'), { timeout: 5000 });
+    await vi.waitFor(() => expect(readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8')).toContain('Team calls happen on Zoom'));
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('A1. [2026-03-01] Team calls happen on Google Meet.\nA2. [2026-10-01] Team calls happen on Google Meet now.');
     expect(asked[0]).not.toContain('Suresh');

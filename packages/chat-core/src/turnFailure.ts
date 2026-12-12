@@ -51,7 +51,8 @@ export function failureKind(error: string | undefined): FailureKind {
  * The failure as the card says it. `agentName`: what runs the bot ("Claude Code", "OpenCode"), named where it is the
  * thing to fix; `asked`: the turn answered a message of the user's, so it can be sent again.
  */
-export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean }): TurnFailure {
+/** `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
+export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean; fresh?: boolean }): TurnFailure {
   const kind = failureKind(error);
   const agent = who.agentName?.trim() || t('shared.turn.itsAi');
   const bot = who.botName;
@@ -66,6 +67,7 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
     case 'limit':
       return { ...base, title: t('shared.turn.limit.title', { agent }), body: t('shared.turn.limit.body'), fixes: ['model', ...retry] };
     case 'context':
+      if (who.fresh) return { ...base, title: t('shared.turn.context.title'), body: t('shared.turn.context.bodyMain', { bot }), fixes: [...retry, 'model'] };
       return { ...base, title: t('shared.turn.context.title'), body: t('shared.turn.context.body', { bot }), fixes: ['new-thread', 'model'] };
     case 'sign-in':
       return { ...base, title: t('shared.turn.signIn.title', { agent }), body: t('shared.turn.signIn.body', { bot }), fixes: ['agents', 'model', ...retry], agentsLabel: t('shared.turn.signIn') };

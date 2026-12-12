@@ -20,7 +20,7 @@ const roots: string[] = [];
 const cores: Core[] = [];
 afterAll(async () => {
   for (const c of cores) await c.stop().catch(() => undefined);
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function newRoot(): string { const r = mkdtempSync(join(tmpdir(), 'appubot-grant-')); roots.push(r); return r; }

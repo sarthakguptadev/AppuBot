@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import {
-  BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  BackupModelSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
+  SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
-import { ProviderLimitsSchema } from './limits';
+import { LimitSampleSchema, ProviderLimitsSchema } from './limits';
 import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
@@ -17,6 +17,10 @@ import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, Vau
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import { BackupEvents, BackupMethods } from './backup';
+import { DashboardEvents, DashboardMethods } from './dashboard';
+import { LibraryMethods } from './library';
+import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
+import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
@@ -68,6 +72,37 @@ export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE];
  * chat it can't tell apart from the person's own.
  */
 export const THREADS_FEATURE = 'threads';
+/**
+ * `watch`: a connection that only follows the computer's list of bots, for an app listing every computer's bots at
+ * once. Not in `GATEWAY_FEATURES`: only such a connection names it, and a computer that has it names it back. Such a
+ * connection gets its hello and `WATCH_EVENTS` alone, takes no requests, and never counts as a device using the
+ * computer: it isn't online in the device list, and a cloud computer sleeps as if it weren't there.
+ */
+export const WATCH_FEATURE = 'watch';
+/**
+ * what a watch connection hears after its hello: the bots, their chats and groups, who is working or waiting, the
+ * replies that leave a chat unread, a reply's parts as they come (what a working bot's picture shows it doing), the
+ * questions it asks and its notices
+ */
+export const WATCH_EVENTS: readonly string[] = [
+  'bot.updated', 'bot.deleted', 'thread.updated', 'thread.deleted', 'group.updated', 'group.removed',
+  'permission.requested', 'permission.resolved', 'message.completed',
+  'message.created', 'message.delta', 'message.part', 'question.asked', 'notification',
+];
+/**
+ * `watch-calls`: a computer that names it back takes `WATCH_METHODS` from a watch connection (one from before takes
+ * nothing): its person at that desk, and a bot's pin or place in the list (`bots.update` with `pinned` or `order`
+ * alone). None of them makes the connection a device using the computer.
+ */
+export const WATCH_CALLS_FEATURE = 'watch-calls';
+export const WATCH_METHODS: readonly string[] = ['devices.presence', 'bots.update'];
+/** the fields of a bot a watch connection may change (`bots.update`) */
+export const WATCH_BOT_FIELDS: readonly string[] = ['pinned', 'order'];
+/**
+ * `imessage`: a computer that names it in its hello has iMessage channels (a messenger of kind `imessage`, signed in
+ * with `messengers.signIn`); an app offers iMessage only on such a computer.
+ */
+export const IMESSAGE_FEATURE = 'imessage';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -185,10 +220,10 @@ const HistoryCursor = z.object({ id: Id, createdAt: Timestamp, role: z.enum(['us
  * and another bot's name/job/instructions wait for the user's "Allow" in the caller's chat.
  */
 export const AgentBotPatch = patchOf(BotSchema.pick({
-  name: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, fast: true, computerUse: true, chief: true,
+  name: true, title: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, fast: true, computerUse: true, chief: true,
 })).extend({ appsTurnOn: z.array(z.string()).optional(), appsTurnOff: z.array(z.string()).optional() });
 export const AgentBotSummarySchema = z.object({
-  id: Id, name: z.string(), job: z.string(), providerId: Id, /** its agent as the apps name it ("Claude Code · Work") */ agent: z.string(), isYou: z.boolean(),
+  id: Id, name: z.string(), title: z.string().optional(), job: z.string(), providerId: Id, /** its agent as the apps name it ("Claude Code · Work") */ agent: z.string(), isYou: z.boolean(),
   status: ThreadStatus, lastMessagePreview: z.string().optional(),
   /** a chief: may message every bot at once and leads its groups */
   chief: z.boolean().default(false),
@@ -285,7 +320,7 @@ export const Methods = {
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
    * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ title: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
@@ -378,7 +413,8 @@ export const Methods = {
    * thread (`currentChat`) takes turns that name no thread; a new one (`threads.start`) begins a fresh session that
    * knows only the bot's memory, which is what carries over. Telegram chats are threads of their own.
    */
-  'threads.list': { params: z.object({ botId: Id.optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
+  /** `side`: ignored (an app from before may still send it; it keeps only the side threads itself) */
+  'threads.list': { params: z.object({ botId: Id.optional(), side: z.boolean().optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
   /** kept for phones on older builds: returns the bot's current thread (made on first use), never a new one */
   'threads.create': { params: z.object({ botId: Id, title: z.string().optional(), cwd: z.string().optional() }), result: ThreadSchema },
   /**
@@ -435,11 +471,17 @@ export const Methods = {
    */
   'threads.tree': { params: z.object({ id: Id }), result: z.array(ThreadSchema) },
   'threads.task': { params: z.object({ id: Id, action: z.enum(['stop', 'retry', 'reopen']) }), result: ThreadSchema },
+  /** Archive a thread that isn't going (`Thread.archivedAt`), or take it out of Archived; never the main thread. */
+  'threads.archive': { params: z.object({ id: Id, archived: z.boolean() }), result: ThreadSchema },
   'threads.startSide': {
-    params: z.object({ parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional() }),
+    params: z.object({
+      parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional(),
+      /** ignored (an app from before may still send it) */
+      attachments: z.array(FileAttachmentSchema.pick({ id: true })).max(20).optional(),
+    }),
     result: ThreadSchema,
   },
-  'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional(), retry: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
 
   /* chat */
   /**
@@ -470,6 +512,15 @@ export const Methods = {
    * with nothing waiting it does nothing.
    */
   'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * A message on hold (`Thread.held`): `wait` keeps it until the limit resets; `send` moves the chat to `to` and
+   * sends it now, and `remember` lets the bot switch by itself from then on (`Bot.backupAsk` off, `to` added to its
+   * backups). Refused (`not_found`) when nothing is held there.
+   */
+  'chat.hold': {
+    params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }),
+    result: z.object({ ok: z.literal(true) }),
+  },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
   /**
@@ -506,12 +557,14 @@ export const Methods = {
    * `force`d (the Refresh button). `ids` narrows it. A `limited` phone gets the windows without the plan's name.
    */
   'providers.limits': { params: z.object({ ids: z.array(Id).optional(), refresh: z.enum(['stale', 'force']).optional() }).default({}), result: z.object({ limits: z.array(ProviderLimitsSchema) }) },
+  /** how the plan limits' windows were used (`LimitSampleSchema`), oldest first; `since` and `ids` narrow it. Absent from computers that predate it. */
+  'providers.limitsHistory': { params: z.object({ ids: z.array(Id).optional(), since: Timestamp.optional() }).default({}), result: z.object({ samples: z.array(LimitSampleSchema) }) },
   /**
    * re-checks install, version and login; `ids` limits it to some providers (the result is always the whole list).
    * `signIn`: an agent with no login check of its own (the ACP registry's) is started once to see whether its login works.
    */
   'providers.refresh': { params: z.object({ ids: z.array(Id).optional(), signIn: z.boolean().optional() }).default({}), result: z.array(ProviderSchema) },
-  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true }), result: ProviderSchema },
+  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }), result: ProviderSchema },
   'providers.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** `terminal`: the install line was opened in a terminal window, to finish there; else the install ran here and is over */
   'providers.install': { params: z.object({ id: Id }), result: z.object({ ok: z.boolean(), output: z.string(), terminal: z.boolean().optional() }) },
@@ -768,7 +821,9 @@ export const Methods = {
 
   /* routines */
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
-  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
+  /** the runs that started in [from, to), oldest first */
+  'routines.runs': { params: z.object({ from: Timestamp, to: Timestamp }), result: z.array(RoutineRunSchema) },
+  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true, once: true, timeZone: true, onLimit: true, onMissed: true, newThread: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
   'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'routines.runNow': { params: z.object({ id: Id }), result: ThreadSchema },
@@ -781,7 +836,7 @@ export const Methods = {
    * the agent, model and effort every member answers the group on; `providerId: ''` goes back to each bot's own (and
    * clears the other two), `modelId: ''` is the agent's default.
    */
-  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean() })) }), result: GroupSchema },
+  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), folder: z.string().max(FOLDER_NAME_MAX) })) }), result: GroupSchema },
   'groups.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the room's messages, newest last; `before`: older than this moment */
   'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
@@ -813,7 +868,7 @@ export const Methods = {
   /** someone who wrote without being allowed: let in (added to the allowed users and told) or turned away */
   'channels.answer': { params: z.object({ id: z.string().min(1), userId: z.string().min(1), allow: z.boolean() }), result: ChannelSchema },
 
-  /* the bots' Slack, Discord and WhatsApp accounts (one of each kind per bot) */
+  /* the bots' Slack, Discord, WhatsApp and iMessage accounts (one of each kind per bot) */
   'messengers.list': { params: Empty, result: z.array(MessengerSchema) },
   'messengers.add': { params: z.object({ kind: z.enum(MESSENGER_KINDS), botId: Id }), result: MessengerSchema },
   /**
@@ -825,8 +880,21 @@ export const Methods = {
     params: z.object({
       id: z.string().min(1), enabled: z.boolean().optional(), tokens: z.record(z.string(), z.string()).optional(), allowed: z.array(ChannelPersonSchema).optional(),
       mode: z.enum(WHATSAPP_MODES).optional(), signIn: z.object({ phone: z.string().optional() }).optional(),
+      /** iMessage: the user's own number (E.164) or Apple ID email, which the bot's line is assigned to */
+      handle: z.string().min(3).max(254).optional(),
     }),
     result: MessengerSchema,
+  },
+  /**
+   * iMessage signs in to the user's own Photon account in a browser. Without `redirectUri` the computer opens its own
+   * browser and its gateway page finishes it; a device signing in for a computer that isn't its own names its return
+   * address (`IMESSAGE_SIGNED_IN_LINK`, or the web app's page), opens `url` and hands back what came back with
+   * `messengers.finishSignIn`.
+   */
+  'messengers.signIn': { params: z.object({ id: z.string().min(1), redirectUri: z.string().min(1).max(500).optional() }), result: z.object({ url: z.string().optional() }) },
+  'messengers.finishSignIn': {
+    params: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }),
+    result: z.object({ ok: z.boolean(), messenger: MessengerSchema.optional() }),
   },
   /** disconnects it and forgets its tokens; its chats stay in the bot's threads */
   'messengers.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
@@ -1254,6 +1322,8 @@ export const Methods = {
   'settings.get': { params: Empty, result: SettingsSchema },
   'settings.update': { params: patchOf(SettingsSchema), result: SettingsSchema },
   'system.info': { params: Empty, result: SystemInfoSchema },
+  /** how busy the computer is (processor, memory, disk); absent from a computer that predates it */
+  'system.load': { params: Empty, result: SystemLoadSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },
   /** a test notification: `shown` once the OS took it, else `error` (macOS: AppuBot not allowed to notify) */
@@ -1275,7 +1345,7 @@ export const Methods = {
   /** close the day's offer ("Not now"), or its "it's over" note: not shown again for this day */
   'promo.dismiss': { params: Empty, result: z.object({ ok: z.literal(true) }) },
   /** how much the agents on this computer were used, from their own history, with an estimated API cost (Settings › Usage) */
-  'usage.summary': { params: z.object({ range: UsageRange.default('7d'), scope: UsageScope.default('all') }), result: UsageSummarySchema },
+  'usage.summary': { params: z.object({ range: UsageRange.default('7d'), scope: UsageScope.default('all'), bot: z.string().min(1).max(512).optional() }), result: UsageSummarySchema },
   /** how much room AppuBot's files, logs, voice models and downloaded agents take (Settings › Storage) */
   'storage.summary': { params: Empty, result: StorageSummarySchema },
   /** deletes what the storage settings say is too old now (and files no chat can show any more); the new summary */
@@ -1295,6 +1365,17 @@ export const Methods = {
 
   /* backups of everything on this computer (backup.ts) */
   ...BackupMethods,
+
+  /* the Dashboard: cards the bots keep, laid out by the person (dashboard.ts) */
+  ...DashboardMethods,
+
+  /* the Library: every file shared in the chats (library.ts) */
+  ...LibraryMethods,
+
+  /* Workflows: steps that run on their own (workflows.ts) */
+  ...WorkflowMethods,
+  ...AgentWorkflowMethods,
+  ...WorkflowChatMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1377,6 +1458,8 @@ export const Events = {
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema,
+  /** the Library's folders or which file is in which changed (read `files.folders` again) */
+  'library.folders': z.object({}),
   'settings.updated': SettingsSchema,
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */
@@ -1384,12 +1467,17 @@ export const Events = {
   /** a live call's words as they come, and its end (`liveCall.start`) */
   'liveCall.event': LiveCallEventSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
-  'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
   ...BrowserEvents,
   /* backups (backup.ts) */
   ...BackupEvents,
+  /* the Dashboard (dashboard.ts) */
+  ...DashboardEvents,
+  /* Workflows (workflows.ts) */
+  ...WorkflowEvents,
+  ...WorkflowChatEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

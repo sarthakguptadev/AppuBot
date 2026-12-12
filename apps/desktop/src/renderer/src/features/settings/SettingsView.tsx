@@ -34,10 +34,12 @@ import { TeamSection } from './sections/Team';
 import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
 import { ApiSection } from './sections/Api';
+import { KeyboardSection } from './sections/Keyboard';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
+import { landOn } from './landOn';
 
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700 (the owner's call
@@ -69,6 +71,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   transfer: TransferSection,
   import: ImportSection,
   api: ApiSection,
+  keyboard: KeyboardSection,
 };
 
 /*
@@ -234,13 +237,15 @@ function SettingsContent() {
 
   // each section starts at the top
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
-  // search results scroll their row into view once the section has rendered
+  // a search result: its row lands in the middle, lit for a moment, its control focused (landOn.ts)
   useEffect(() => {
     if (!target) return;
+    let stop = () => undefined as void;
     const frame = requestAnimationFrame(() => {
-      document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const el = document.getElementById(target);
+      if (el) stop = landOn(el, matchMedia('(prefers-reduced-motion: reduce)').matches);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); stop(); };
   }, [section, target]);
 
   return (
@@ -347,7 +352,7 @@ export function SettingsModal() {
   if (!open) return null;
   return (
     <div className="fixed inset-y-0 end-0 z-40 flex items-center justify-center p-6" style={{ insetInlineStart: RAIL_WIDTH }}>
-      <div aria-hidden className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
+      <div aria-hidden className={cn('ab-scrim absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
       <div
         ref={popup}
         role="dialog"
@@ -355,7 +360,7 @@ export function SettingsModal() {
         aria-label={t('common.settings')}
         tabIndex={-1}
         onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,100%)] w-[min(898px,100%)] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
+        className={cn(MODAL_SURFACE, 'ab-sheet settings-sheet no-drag relative flex h-[min(700px,100%)] w-[min(898px,100%)] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
       >
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}

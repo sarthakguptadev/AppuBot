@@ -34,7 +34,7 @@ function make(deps: { cloud?: CloudDeps }) {
 describe('the included credit on a cloud computer', () => {
   let core: Core; let root: string; let runtime: () => FakeRuntime;
   beforeAll(async () => { ({ core, root, runtime } = make({ cloud })); await core.start(); });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const s = () => core.services;
 
   it('starts with nothing: no agent, no status, an empty key for the heartbeat', () => {
@@ -162,7 +162,7 @@ describe('a computer whose first credit comes after the included Claude ended', 
       expect(s.bots.list().every((b) => b.providerId === 'claude-code')).toBe(true);
       s.credit.apply(credit());
       expect(s.settings.get().defaultProviderId).toBe('claude-code');
-    } finally { await core.stop(); rmSync(root, { recursive: true, force: true }); }
+    } finally { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   });
 });
 
@@ -176,6 +176,6 @@ describe('on a Mac', () => {
       expect(core.services.credit.env(APPUBOT_AI_PROVIDER_ID)).toBeUndefined();
       expect(core.services.providers.list().some((p) => p.id === APPUBOT_AI_PROVIDER_ID)).toBe(false);
       expect(existsSync(join(root, 'data', 'cloud-credit.json'))).toBe(false);
-    } finally { await core.stop(); rmSync(root, { recursive: true, force: true }); }
+    } finally { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   });
 });

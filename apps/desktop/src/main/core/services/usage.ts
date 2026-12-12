@@ -9,17 +9,19 @@
  *
  * Files are read lazily on the first summary and kept parsed per path; a file seen before is skipped when its size and
  * mtime are the same, and read on from where it stopped when it grew (the JSONL logs are only appended to; Gemini
- * CLI's older `.json` chats are rewritten whole, so they're read again whole). A database is read again (its last 31
- * days) when it or its WAL changed. Only files touched in the last 31 days are read, and only their records from then
+ * CLI's older `.json` chats are rewritten whole, so they're read again whole). A database is read again (its last year)
+ * when it or its WAL changed. Only files touched in the last year are read, and only their records from then
  * on are kept. Files are streamed in chunks, yielding to the event loop between them, so a first scan of gigabytes of
  * logs never blocks the gateway.
  */
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile, readdir, realpath, stat } from 'node:fs/promises';
 import type { Provider, UsageRange, UsageScope, UsageSummary } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
+import { writeFileAtomic } from '../store';
 import {
   KEEP_MS, MODEL_PRICES, botPlace, codexState, parseClaudeLine, parseCodexLine, parseGeminiFile, parseGeminiLine, parseGrokLine, parsePiLine, piState, summarize,
   type BotPlace, type CodexState, type PiState, type UsageRecord,
@@ -50,6 +52,8 @@ interface FileEntry {
 
 const isDb = (k: Kind): k is DbKind => k === 'opencode' || k === 'copilot';
 
+/** a session's mark in the index is renewed at most this often */
+const DAY = 86_400_000;
 const CHUNK = 1 << 20;
 /** yield to the event loop every this many bytes inside a big file */
 const YIELD_EVERY = 8 * CHUNK;
@@ -153,16 +157,67 @@ export class UsageService {
   private sourceFiles = new Map<string, string[]>();
   private scanning: Promise<Source[]> | null = null;
 
+  /** which chat each agent session ran for (`noteSession`), kept `KEEP_MS`; read from its file on first use */
+  private sessions: Map<string, { threadId: string; at: number }> | null = null;
+
   constructor(private ctx: CoreCtx) {}
 
-  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now()): Promise<UsageSummary> {
+  private get sessionsFile(): string { return join(this.ctx.paths.dataDir, 'usage-sessions.json'); }
+
+  private sessionIndex(): Map<string, { threadId: string; at: number }> {
+    if (this.sessions) return this.sessions;
+    this.sessions = new Map();
+    try {
+      if (existsSync(this.sessionsFile)) {
+        const raw = JSON.parse(readFileSync(this.sessionsFile, 'utf8')) as { v?: number; sessions?: Record<string, [string, number]> };
+        if (raw?.v === 1 && raw.sessions && typeof raw.sessions === 'object') {
+          for (const [id, v] of Object.entries(raw.sessions)) if (Array.isArray(v) && typeof v[0] === 'string' && typeof v[1] === 'number') this.sessions.set(id, { threadId: v[0], at: v[1] });
+        }
+      }
+    } catch (e) { this.ctx.log.warn('usage: could not read the session index', errMsg(e)); }
+    return this.sessions;
+  }
+
+  /**
+   * An agent session started or loaded for a chat (ChatService): its requests in the agent's logs count for that chat.
+   * Kept on this computer only (ids, never what was said), for as long as the logs are read; a session used again is
+   * kept on.
+   */
+  noteSession(sessionId: string, threadId: string, now = Date.now()): void {
+    const index = this.sessionIndex();
+    const was = index.get(sessionId);
+    if (was?.threadId === threadId && now - was.at < DAY) return;
+    index.set(sessionId, { threadId, at: now });
+    for (const [id, v] of index) if (now - v.at > KEEP_MS) index.delete(id);
+    const sessions: Record<string, [string, number]> = {};
+    for (const [id, v] of index) sessions[id] = [v.threadId, v.at];
+    try { writeFileAtomic(this.sessionsFile, JSON.stringify({ v: 1, sessions }), 0o600); } catch (e) { this.ctx.log.warn('usage: could not save the session index', errMsg(e)); }
+  }
+
+  /** session → chat: the index, then each chat's current session (which covers chats from before the index) */
+  /** which chat each agent session ran for, and the chats that are workflow steps */
+  private chatsBySession(): { chats: Map<string, string>; workflows: Set<string> } {
+    const chats = new Map<string, string>();
+    const workflows = new Set<string>();
+    for (const [id, v] of this.sessionIndex()) chats.set(id, v.threadId);
+    try {
+      for (const th of this.ctx.s.threads.list({ limit: 100_000 })) {
+        if (th.acpSessionId && !chats.has(th.acpSessionId)) chats.set(th.acpSessionId, th.id);
+        if (th.workflow) workflows.add(th.id);
+      }
+    } catch (e) { this.ctx.log.warn('usage: threads', errMsg(e)); }
+    return { chats, workflows };
+  }
+
+  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now(), bot?: string): Promise<UsageSummary> {
     const sources = await this.scan(now);
     const files = this.files;
     const records = (dir: string): Iterable<UsageRecord> => {
       const paths = this.sourceFiles.get(dir) ?? [];
       return (function* () { for (const p of paths) yield* files.get(p)?.records ?? []; })();
     };
-    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope);
+    const { chats, workflows } = this.chatsBySession();
+    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, chats, bot, workflows);
   }
 
   /** the agents' log folders that exist: the built-ins' own, then each profile's (one folder counts once) */

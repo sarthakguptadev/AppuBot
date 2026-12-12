@@ -52,21 +52,18 @@ describe('the account row', () => {
     return src.slice(from, src.indexOf('export function Rail'));
   };
 
-  it('wears Connect apps\' fill and edge, at rest, under the pointer and while its menu is open', () => {
-    expect(row()).toContain("RAISED, p['aria-expanded'] && RAISED_ON)");
+  it('is a rail button like the tabs, filled while its menu, Settings or Billing is open', () => {
+    expect(row()).toContain("<RailButton {...p} label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>");
+    expect(row()).toContain('s.settingsSection !== null || s.billingOpen');
+    expect(row()).not.toMatch(/RAISED|ab-pill|rounded-full/);
   });
 
   it('names the person in its tooltip, with no name beside the picture', () => {
-    expect(row()).toContain("<Tooltip label={name ?? t('common.settings')} side=\"right\" always>");
+    expect(row()).toContain("tip={name ?? t('common.settings')}");
     expect(row()).not.toMatch(/truncate text-copy/);
   });
 
-  it('draws the picture at the round buttons\' size, with their edge', () => {
-    const src = readFileSync(join(__dirname, 'Rail.tsx'), 'utf8');
-    const strip = /const RAIL_BUTTON = '[^']*size-\[(\d+)px\]/.exec(src)?.[1];
-    expect(strip).toBeTruthy();
-    expect(row()).toContain(`relative grid size-[${strip}px] shrink-0`);
-    expect(row()).toContain(`size={${strip}}`);
-    expect(row()).toContain('ab-edge pointer-events-none absolute inset-0 rounded-full');
+  it('draws the picture at the rail icons\' size', () => {
+    expect(row()).toContain('size={RAIL_ICON.size}');
   });
 });

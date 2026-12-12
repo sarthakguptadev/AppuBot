@@ -6,6 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, app, nativeTheme, screen, shell, type TitleBarOverlayOptions } from 'electron';
 import { dark, light } from '@appubot/theme';
+import { attachEditMenu } from './editMenu';
+import { frameMayNavigate } from './frameGuard';
 import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } from './windowBounds';
 
 let win: BrowserWindow | null = null;
@@ -54,6 +56,10 @@ export function onMainFullScreen(fn: (full: boolean) => void): () => void {
   fullScreenWatchers.add(fn);
   return () => { fullScreenWatchers.delete(fn); };
 }
+
+/** Each new main window, once made (quit.ts watches its keys). */
+const windowWatchers = new Set<(w: BrowserWindow) => void>();
+export function onMainWindow(fn: (w: BrowserWindow) => void): void { windowWatchers.add(fn); }
 
 /** Closing the window only hides it: the first time on Windows and Linux, a notification says AppuBot is still there. */
 let onHidden: (() => void) | null = null;
@@ -131,6 +137,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      // the window's own PDF reader, for PDFs opened in the Library's file viewer (a blob: address the page made)
+      plugins: true,
     },
   });
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
@@ -141,6 +149,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     if (headless) { win.setOpacity(0); win.setIgnoreMouseEvents(true); win.showInactive(); }
     else if (!opts.hidden) { shownOnce.add(win); if (startMaximized) win.maximize(); win.show(); }
   });
+  for (const fn of windowWatchers) fn(win);
   win.on('enter-full-screen', () => { for (const fn of fullScreenWatchers) fn(true); });
   win.on('leave-full-screen', () => { for (const fn of fullScreenWatchers) fn(false); });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {
@@ -156,6 +165,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
   win.on('closed', () => { win = null; });
   // Chromium keeps a zoom across launches (per origin): one left on the old ~110% default goes to 100%, once
   win.webContents.once('did-finish-load', () => { if (win) settleZoom(win); });
+  // Cut, Copy, Paste and spelling in fields; the app's own menus everywhere else (renderer ContextMenu.tsx)
+  attachEditMenu(win.webContents);
   // external links open in the browser, never in-app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
@@ -166,6 +177,10 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       e.preventDefault();
       if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     }
+  });
+  // a bot's page in a frame (a visual reply, a Dashboard card) can't send itself anywhere else (frameGuard.ts)
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && !frameMayNavigate(e.frame?.url, e.url)) e.preventDefault();
   });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) void win.loadURL(devUrl);
@@ -182,6 +197,20 @@ export interface ChatPlace { computer: string; threadId?: string; groupId?: stri
 export function showChat(to: ChatPlace): void {
   const w = showMainWindow();
   const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'chat', computer: to.computer, ...(to.threadId ? { id: to.threadId } : {}), ...(to.groupId ? { groupId: to.groupId } : {}) }); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+
+/** Brings the main window forward on a Settings section (a clicked notification's), once its page has loaded. */
+export function showSettings(section: string): void {
+  const w = showMainWindow();
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'settings', id: section }); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+
+/** Brings the main window forward on a workflow (a clicked notification's), once its page has loaded. */
+export function showWorkflow(id: string): void {
+  const w = showMainWindow();
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'workflow', id }); };
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 

@@ -8,7 +8,7 @@
  * before AppuBot pauses them.
  */
 import { z } from 'zod';
-import { GoalSchema, Id, Timestamp } from './entities';
+import { FOLDER_NAME_MAX, GoalSchema, Id, Timestamp } from './entities';
 
 /**
  * One of a group's threads: the room starts a new conversation (`groups.newChat`) the way a bot starts a new thread,
@@ -40,6 +40,8 @@ export const GroupSchema = z.object({
   leadId: Id.optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
   pinned: z.boolean().optional(),
+  /** the roster folder it is filed in, by name, like a bot's (`Bot.folder`); absent: none */
+  folder: z.string().max(FOLDER_NAME_MAX).optional().catch(undefined),
   lastMessagePreview: z.string().default(''),
   /** bots taking a turn on the room's latest messages right now */
   working: z.array(Id).default([]),

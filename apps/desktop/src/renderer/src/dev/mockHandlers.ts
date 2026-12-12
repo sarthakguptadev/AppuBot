@@ -2,18 +2,23 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
+import { Cron } from 'croner';
 import { createBackupHandlers } from './mockBackup';
+import { createDashboardHandlers } from './mockDashboard';
+import { createWorkflowHandlers } from './mockWorkflows';
+import { createWorkflowChatHandlers } from './mockWorkflowChat';
+import { createLibraryHandlers } from './mockLibrary';
 import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
-  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
+  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type RoutineRun, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
-import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
+import { GROUP_ID, mockGroupMessages, newThreadFor, planningState } from './mockData';
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
 import { createAppsHandlers } from './mockApps';
@@ -22,9 +27,9 @@ import { createVoiceHandlers } from './mockVoice';
 import { createBrowserHandlers } from './mockBrowser';
 import { createLiveCallHandlers } from './mockLiveCall';
 import { createCharacterHandlers } from './mockCharacters';
-import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
+import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
-import { mockLimits } from './mockLimits';
+import { mockLimitHistory, mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 
@@ -147,6 +152,31 @@ export function createHandlers(g: MockGateway): Handlers {
   };
   /** Where turns that name no thread go (the gateway's `threads.chatFor`): the bot's current thread, made on first use. */
   const chatFor = (botId: string): Thread => currentChat(g.db.threads, botId) ?? newThread(botId);
+  /** `?start=fail`: a new chat's agent won't start (the empty chat's card); Try again starts it */
+  let startFails = typeof location !== 'undefined' && new URLSearchParams(location.search).get('start') === 'fail';
+  /** an agent signed in (as main's providers read it after a sign-in), and its bots nobody has talked to say hello */
+  const signedIn = (id: string) => {
+    const prev = g.db.providers.find((x) => x.id === id);
+    if (!prev) return;
+    putProvider({ ...prev, authStatus: 'authenticated', lastError: undefined, auth: { state: 'logged_in', account: 's***@example.com', checkedAt: Date.now() } });
+    for (const b of g.db.bots.filter((x) => x.providerId === id)) greet(b.id);
+  };
+  /** like main's `ChatService.greet`: a bot nobody has talked to says hello once its agent is signed in and starts */
+  const greet = (botId: string) => {
+    const b = g.db.bots.find((x) => x.id === botId);
+    const p = b && g.db.providers.find((x) => x.id === b.providerId);
+    if (!b || !p || startFails || p.auth?.state === 'logged_out' || p.authStatus === 'needs_auth' || !p.installed || !p.enabled) return;
+    const t = chatFor(botId);
+    if ((g.messages[t.id] ?? []).length || t.startError) return;
+    const at = Date.now();
+    const hello: Message = { id: newId('msg'), threadId: t.id, role: 'agent', parts: [], status: 'streaming', via: 'system', createdAt: at, updatedAt: at };
+    g.addMessage(hello);
+    g.later(() => {
+      g.setMessagePart(t.id, hello.id, 0, { type: 'text', text: `Hi, I’m ${b.name}. What should I take off your plate first?` });
+      g.completeMessage(t.id, hello.id, 'complete');
+      g.patchThread(t.id, { lastMessagePreview: messagePreview(g.findMessage(t.id, hello.id)!) });
+    }, 900);
+  };
   const today = (): string => new Date().toISOString().slice(0, 10);
   /** the agent-only memory tools act as Appu */
   const memPath = (): string => `${bot(IDS.appu).workspace}/MEMORY.md`;
@@ -172,11 +202,23 @@ export function createHandlers(g: MockGateway): Handlers {
     return summarizing;
   };
 
+  const workflowHandlers = createWorkflowHandlers(g);
   return {
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
-    'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
+    // `&copies=1`: every cloud computer starts with a copy, as one opened here before has (the sidebar lists its bots)
+    'cloudAccount.cacheGet': async (p) => {
+      const key = p.computer ?? p.team ?? '';
+      const had = mockCloudCopies.get(key);
+      if (had || !new URLSearchParams(location.search).has('copies')) return had ?? null;
+      const { MockGateway } = await import('./MockGateway');
+      const db = new MockGateway({ cloud: true, hostName: mockHostOf(p) }).db;
+      const savedAt = Date.now() - 3_600_000;
+      const remembered = Object.fromEntries((['7d', '30d', '90d', '1y'] as const).map((range) => [`usage:${range}`, { at: savedAt, value: mockUsageSummary({ range, scope: 'bots' }, 0.45) }]));
+      return { data: JSON.stringify({ v: 1, savedAt, lists: { bots: db.bots, threads: db.threads, groups: [], remembered }, place: {}, outbox: [] }), savedAt };
+    },
     'cloudAccount.cacheSet': (p) => {
-      if (p.data) mockCloudCopies.set(p.team ?? '', { data: p.data, savedAt: Date.now() }); else mockCloudCopies.delete(p.team ?? '');
+      const key = p.computer ?? p.team ?? '';
+      if (p.data) mockCloudCopies.set(key, { data: p.data, savedAt: Date.now() }); else mockCloudCopies.delete(key);
       return OK;
     },
     // the mock has no gateway to frame a kept page from: its cloud pages show their "can't be shown" line
@@ -188,9 +230,13 @@ export function createHandlers(g: MockGateway): Handlers {
     'bots.create': (p) => {
       const now = Date.now();
       const slug = slugify(p.name);
-      const b = BotSchema.parse({ ...p, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
+      const { greet: hello, ...fields } = p;
+      const b = BotSchema.parse({ ...fields, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
       g.memory[b.id] = memoryTemplate(b.name);
-      return putBot(b);
+      const made = putBot(b);
+      chatFor(b.id);
+      if (hello) g.later(() => greet(b.id), 300);
+      return made;
     },
     'bots.update': (p) => {
       const prev = bot(p.id);
@@ -207,9 +253,15 @@ export function createHandlers(g: MockGateway): Handlers {
       ];
       const follows = (p.patch.follows ?? prev.follows)?.filter((k) => !own.includes(k));
       const next = BotSchema.parse({ ...prev, ...p.patch, ...global, ...(follows ? { follows } : {}), id: p.id, updatedAt: Date.now() });
-      // '' takes a character off
+      // '' takes a character off, or the bot out of its folder
       if (!next.characterId) delete next.characterId;
-      return putBot(next);
+      if (!next.folder) delete next.folder;
+      const put = putBot(next);
+      if (next.providerId !== prev.providerId) {
+        for (const t of g.db.threads.filter((x) => x.botId === next.id)) g.patchThread(t.id, { providerId: next.providerId, startError: undefined });
+        g.later(() => greet(next.id), 300);
+      }
+      return put;
     },
     'bots.delete': (p) => {
       bot(p.id);
@@ -297,9 +349,18 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'threads.tree': (p) => treeOf(g.db.threads, g.thread(p.id).id),
     'threads.task': (p) => g.setTask(p.id, p.action === 'stop' ? 'stopped' : 'working'),
+    'threads.archive': (p) => g.patchThread(p.id, { archivedAt: p.archived ? Date.now() : undefined }),
     'threads.startSide': () => { throw new GatewayError('unavailable', 'Side threads are not available in the mock yet'); },
-    'threads.warm': (p) => {
-      if (p.threadId) g.thread(p.threadId); else chatFor(p.botId);
+    'threads.warm': async (p) => {
+      const t = p.threadId ? g.thread(p.threadId) : chatFor(p.botId);
+      if (p.retry) {
+        await new Promise((r) => setTimeout(r, 900));
+        startFails = false;
+        g.patchThread(t.id, { startError: undefined });
+        greet(p.botId);
+      } else if (startFails && !(g.messages[t.id] ?? []).length) {
+        g.patchThread(t.id, { startError: { message: 'Agent process exited with code 1 before it was ready', providerId: t.providerId, at: Date.now() } });
+      }
       return OK;
     },
 
@@ -336,6 +397,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'chat.cancel': (p) => {
       g.thread(p.threadId);
       if (!g.runs.cancel(p.threadId)) g.patchThread(p.threadId, { status: 'idle' });
+      return OK;
+    },
+    'chat.hold': (p) => {
+      const th = g.thread(p.threadId);
+      if (!th.held) throw new Error('mock: nothing held');
+      g.patchThread(p.threadId, p.action === 'wait' ? { held: { ...th.held, waiting: true } } : { held: undefined });
       return OK;
     },
     'chat.answer': (p) => {
@@ -443,7 +510,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'providers.authenticate': (p) => {
       const prev = g.db.providers.find((x) => x.id === p.id);
       if (!prev) throw notFound('Provider');
-      g.later(() => putProvider({ ...prev, authStatus: 'authenticated', lastError: undefined, auth: { state: 'logged_in', account: 's***@example.com', checkedAt: Date.now() } }), 900);
+      g.later(() => signedIn(p.id), 900);
       return { ok: true, message: `Signed in to ${prev.name}.` };
     },
     'providers.setKeys': (p) => {
@@ -635,7 +702,23 @@ export function createHandlers(g: MockGateway): Handlers {
     },
 
     /* ---------- routines ---------- */
-    'routines.list': () => g.db.routines,
+    'routines.list': () => (planningState() === 'loading' ? new Promise<never>(() => undefined) : planningState() === 'error' ? Promise.reject(new GatewayError('unavailable', 'Not in the mock')) : g.db.routines),
+    // each on routine's past runs in the span from its schedule: every seventh one failed, the latest still going
+    'routines.runs': (p) => {
+      const now = Date.now();
+      const out: RoutineRun[] = [];
+      for (const r of g.db.routines) {
+        if (!r.enabled) continue;
+        let cron: Cron;
+        try { cron = new Cron(r.schedule.trim(), { paused: true }); } catch { continue; }
+        let at = cron.nextRun(new Date(p.from - 1));
+        for (let n = 0; at && at.getTime() < Math.min(p.to, now) && n < 400; n++, at = cron.nextRun(at)) {
+          const t = at.getTime();
+          out.push({ routineId: r.id, botId: r.botId, at: t, status: now - t < 60_000 ? 'running' : Math.floor(t / 60_000) % 7 === 3 ? 'failed' : 'succeeded' });
+        }
+      }
+      return out.sort((a, b) => a.at - b.at);
+    },
 
     // groups of bots (?groups=1 seeds one): a sent message gets a canned reply from the lead a moment later
     'groups.list': () => g.db.groups ?? [],
@@ -675,6 +758,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const next: Group = { ...prev, ...(p.patch.name !== undefined ? { name: p.patch.name } : {}), ...(p.patch.botIds ? { botIds: p.patch.botIds } : {}), updatedAt: Date.now() };
       if (p.patch.leadId !== undefined) { if (p.patch.leadId) next.leadId = p.patch.leadId; else delete next.leadId; }
       if (p.patch.pinned !== undefined) { if (p.patch.pinned) next.pinned = true; else delete next.pinned; }
+      if (p.patch.folder !== undefined) { if (p.patch.folder) next.folder = p.patch.folder; else delete next.folder; }
       if (p.patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
       else if (p.patch.providerId !== undefined) { if (p.patch.providerId !== prev.providerId) { delete next.modelId; delete next.effort; } next.providerId = p.patch.providerId; }
       if (p.patch.modelId !== undefined) { if (p.patch.modelId) next.modelId = p.patch.modelId; else delete next.modelId; }
@@ -728,7 +812,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'routines.create': (p) => {
       bot(p.botId);
       const now = Date.now();
-      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: now + 86_400_000, createdAt: now, updatedAt: now }));
+      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: p.once ?? now + 86_400_000, createdAt: now, updatedAt: now }));
     },
     'routines.update': (p) => {
       const prev = g.db.routines.find((r) => r.id === p.id);
@@ -793,6 +877,13 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'messengers.configure': (p) => {
       const prev = (g.db.messengers ?? []).find((m) => m.id === p.id)!;
+      if (p.handle !== undefined && prev.kind === 'imessage') {
+        // the line Photon assigns: its number, and Messages opened on it
+        const lined: Messenger = { ...prev, awaiting: undefined, signedIn: true, enabled: true, status: 'connected', error: undefined, handle: '+1 415 555 0188', link: 'sms:+14155550188' };
+        g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? lined : m));
+        g.emit('messenger.updated', lined);
+        return lined;
+      }
       if (p.signIn && prev.kind === 'whatsapp') {
         // a WhatsApp sign-in waits on the phone: a QR code to scan, or a code to type there
         const signing: Messenger = {
@@ -814,6 +905,18 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('messenger.updated', next);
       return next;
     },
+    // Photon's sign-in: the browser is skipped; a moment later the channel asks for the user's own number
+    'messengers.signIn': (p) => {
+      setTimeout(() => {
+        const prev = (g.db.messengers ?? []).find((m) => m.id === p.id);
+        if (!prev) return;
+        const next: Messenger = { ...prev, awaiting: 'handle', error: undefined };
+        g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? next : m));
+        g.emit('messenger.updated', next);
+      }, 900);
+      return {};
+    },
+    'messengers.finishSignIn': () => ({ ok: true }),
     'messengers.remove': (p) => {
       g.db.messengers = (g.db.messengers ?? []).filter((m) => m.id !== p.id);
       g.emit('messenger.removed', { id: p.id });
@@ -836,10 +939,15 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createLiveCallHandlers(g),
     ...createCharacterHandlers(g),
     ...createCloudHandlers(g),
-    ...createDeviceLoginHandlers(g),
+    ...createDeviceLoginHandlers(g, signedIn),
     ...createBackupHandlers(g),
+    ...createDashboardHandlers(g),
+    ...workflowHandlers,
+    ...createWorkflowChatHandlers(g, workflowHandlers),
+    ...createLibraryHandlers(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('library') : null),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
+    'providers.limitsHistory': (p = {}) => ({ samples: mockLimitHistory(g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers), p.since).filter((x) => !p.ids || p.ids.includes(x.providerId)) }),
     'storage.summary': () => MOCK_STORAGE,
     'storage.clean': () => ({ ...MOCK_STORAGE, cleanedAt: Date.now(), freedBytes: 0 }),
 
@@ -978,6 +1086,14 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.routines.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.routines.update': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.routines.delete': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.get': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.update': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.run': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.workflows.runs': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.library.folders': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.library.organize': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.bots.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.react': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.vault.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
@@ -1086,6 +1202,16 @@ export function createHandlers(g: MockGateway): Handlers {
       return next;
     },
     'system.info': () => ({ ...g.db.system, uptimeSec: g.db.system.uptimeSec + Math.round(performance.now() / 1000) }),
+    // `?machine=high`: the processor at its warning level and memory full; `?machine=none`: a computer from before the meter
+    'system.load': () => {
+      const q = new URLSearchParams(location.search).get('machine');
+      if (q === 'none') throw new Error('mock: no system.load');
+      const wave = (Math.sin(performance.now() / 9000) + 1) / 2;
+      const GB = 1024 ** 3;
+      return q === 'high'
+        ? { cpu: 0.96, cores: 10, memory: { used: 15.9 * GB, total: 16 * GB }, disk: { used: 470 * GB, total: 494 * GB } }
+        : { cpu: 0.18 + 0.1 * wave, cores: 10, memory: { used: 11.2 * GB, total: 16 * GB }, disk: { used: 312 * GB, total: 494 * GB } };
+    },
     'system.openPath': () => OK,
     'system.ping': () => ({ pong: true, ts: Date.now() }),
     'system.testNotification': () => ({ shown: true }),

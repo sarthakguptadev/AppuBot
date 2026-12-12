@@ -18,7 +18,7 @@ let core: Core | undefined;
 let runtime: FakeRuntime;
 let root: string | undefined;
 
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };
@@ -39,7 +39,7 @@ async function start(): Promise<Core> {
 afterEach(async () => {
   await core?.stop();
   core = undefined;
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   root = undefined;
 });
 

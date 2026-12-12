@@ -46,9 +46,10 @@ export function buildRoster<B extends Bot, T extends Thread>(
       }
       return {
         bot: b,
-        chat: currentChat(threads, b.id),
+        chat: (b.mainThreadId ? threads.find((t) => t.id === b.mainThreadId) : undefined) ?? currentChat(threads, b.id),
         latest,
-        unread: botThreads.some((t) => !!opts.unread[t.id]),
+        // a bot with a main thread: its own chat's (its threads carry their marks in the lists); else any of its chats
+        unread: b.mainThreadId ? !!opts.unread[b.mainThreadId] : botThreads.some((t) => !!opts.unread[t.id]),
         presence: presenceOf(botThreads, botThreads.some((t) => opts.waiting.has(t.id))),
       };
     });

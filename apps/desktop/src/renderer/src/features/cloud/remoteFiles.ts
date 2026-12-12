@@ -216,7 +216,7 @@ export function useFileProgress(file: Partial<Pick<FileAttachment, 'id' | 'url'>
 /* ---------- Open and Download ---------- */
 
 /** The browser engine saves bytes where main can't (it asks where). */
-function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
+export function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
   const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }));
   const a = document.createElement('a');
   a.href = href;
@@ -237,6 +237,22 @@ async function bring(ref: RemoteRef): Promise<{ path?: string; bytes?: Uint8Arra
   return loader.bring(ref, { wake: onScreen(ref) });
 }
 
+/** A file's bytes: from this computer's gateway, or brought over from the remote computer on screen. Throws when it can't. */
+export async function fileBytes(file: Partial<Pick<FileAttachment, 'id' | 'size'>> & Pick<FileAttachment, 'url' | 'name'>): Promise<Uint8Array> {
+  const ref = refFor(file);
+  if (!ref) {
+    const res = await fetch(fileUrl(file));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const got = await bring(ref);
+  if (got.bytes) return got.bytes;
+  const rf = native().remoteFile;
+  const read = typeof rf === 'function' ? await rf({ op: 'read', ref }) : null;
+  if (read instanceof Uint8Array) return read;
+  throw new Error(t('cloud.files.downloadFailedName', { name: file.name }));
+}
+
 /** Open on a remote computer: brought to this Mac (progress on its card), then opened in its own app. */
 export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<void> {
   const ref = refFor(file);
@@ -249,6 +265,20 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
   } catch (e) {
     pushToast({ level: 'error', title: t('cloud.files.openFailed', { name: file.name }), body: errorMessage(e) });
   }
+}
+
+/**
+ * One of many downloads from a remote computer (the Library's selection): brought here and put in Downloads without
+ * showing it; where it went (null where the browser saved it). Throws when it can't.
+ */
+export async function saveRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<string | null> {
+  const ref = refFor(file);
+  if (!ref) throw new Error(t('cloud.files.downloadFailedName', { name: file.name }));
+  const got = await bring(ref);
+  const rf = native().remoteFile;
+  if (got.path && typeof rf === 'function') return (await rf({ op: 'download', ref, quiet: true })) as string;
+  if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
+  return null;
 }
 
 /** Download on a remote computer: brought to this Mac, put in Downloads and shown there in Finder. */

@@ -3,7 +3,7 @@
  * maps any tool whose name starts with `computer_` to ToolKind 'computer'.
  */
 import { z } from 'zod';
-import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, DashboardTileSchema, DataSourcesSchema, DocumentFormat, machineName, SheetSpecSchema, SlideSpecSchema, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BOT_TITLE_MAX, BUILT_IN_THEMES, BotShape, DashboardTileSchema, DataSourcesSchema, DocumentFormat, machineName, SheetSpecSchema, SlideSpecSchema, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
 
 /*
  * Computer use works on app windows and leaves the user's own mouse pointer alone (AppuBot brings the window to the
@@ -459,7 +459,7 @@ const COLORS = BOT_COLORS.map((c, i) => `${BOT_COLOR_NAMES[i]} ${c}`).join(', ')
 
 export const botTools = {
   list_bots: {
-    description: 'List every bot on this ' + MACHINE + ', you included (isYou): id, name, job, the agent it runs on, and what each is doing now (status, last message). Use the ids with get_bot, update_bot and read_bot_history; names may repeat.',
+    description: 'List every bot on this ' + MACHINE + ', you included (isYou): id, name, title (its role on the team, when it has one), job, the agent it runs on, and what each is doing now (status, last message). Use the ids with get_bot, update_bot and read_bot_history; names may repeat.',
     input: z.object({}),
   },
   get_bot: {
@@ -467,10 +467,11 @@ export const botTools = {
     input: z.object({ bot_id: botId }),
   },
   update_bot: {
-    description: `Change a bot's setup: yourself (leave bot_id out) as you learn what the user wants, or another bot (bot_id from list_bots) when the user asks. Only the fields you send change. A bot's avatar is a small robot: its look is a shape and a colour (no emoji, no picture), or one of the user's own characters (get_bot lists them; only the user makes new ones, in the bot's settings). What gives a bot more power waits for the user's "Allow" on a card in your chat that lays each change out (what it was, what it becomes): turning computer use or an app on, Bypass permissions, running on another agent, and another bot's name, job or instructions (keep a job under 300 characters and instructions under 4000, so they can read all of it). Looks, models, efforts, fast mode, other modes and turning things off apply at once. instructions replace the bot's whole instructions: write them to the bot ("You …"), saying what the user wants, and keep what still applies. The bot's CLAUDE.md is rewritten at once; its agent picks the change up at the start of its next turn (a new agent starts a fresh session; its chats stay).`,
+    description: `Change a bot's setup: yourself (leave bot_id out) as you learn what the user wants, or another bot (bot_id from list_bots) when the user asks. Only the fields you send change. A bot's avatar is a small robot: its look is a shape and a colour (no emoji, no picture), or one of the user's own characters (get_bot lists them; only the user makes new ones, in the bot's settings). What gives a bot more power waits for the user's "Allow" on a card in your chat that lays each change out (what it was, what it becomes): turning computer use or an app on, Bypass permissions, running on another agent, and another bot's name, title, job or instructions (keep a job under 300 characters and instructions under 4000, so they can read all of it). Looks, models, efforts, fast mode, other modes and turning things off apply at once. instructions replace the bot's whole instructions: write them to the bot ("You …"), saying what the user wants, and keep what still applies. The bot's CLAUDE.md is rewritten at once; its agent picks the change up at the start of its next turn (a new agent starts a fresh session; its chats stay).`,
     input: z.object({
       bot_id: botId,
       name: z.string().min(1).max(60).optional(),
+      title: z.string().max(BOT_TITLE_MAX).optional().describe('Its title on the team, a small tag beside its name, e.g. "Team lead"; "" takes it off'),
       shape: z.enum(BotShape.options).optional().describe(`Avatar shape: ${SHAPES}`),
       character_id: z.string().optional().describe('A character id from get_bot\'s characters, worn instead of the shape; "" takes it off'),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe(`Avatar colour as #RRGGBB: ${COLORS}, or any other`),

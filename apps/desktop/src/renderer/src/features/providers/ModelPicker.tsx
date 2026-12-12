@@ -30,14 +30,14 @@ import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, FAST_MODE_OPTION_IDS, 
 import {
   DEFAULT_MODEL_PICKER_SETTINGS, adjacentModelPickerProvider, agentInstanceEntries, buildModelPickerList, columnControls, describeComposerEffort, describeModelPickerSidebarItem,
   effortText, getAppModelOptionsForInstance, getDisplayModelName, getTraitsSelection, getTriggerDisplayModelName, giftModelName, resolveModelPickerInitialState,
-  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens,
+  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, agentOutText, modelRowLimits, planLine, resetText, limitsForModel, modelLimitText, modelMarkId, providerInitials, providerLogin, providerMark, formatTokens,
   type MessageResolver, type ModelLimits, type ModelPickerInput, type ModelPickerRow, type ModelPickerTab, type ModelPickerViewState, type TraitsSelectionInput,
 } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, Star, Workflow, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Skeleton, Spinner, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { shortcut } from '../../lib/platform';
-import { useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
 import { refreshCatalog } from './useChoices';
 import { t, useT } from '../../lib/i18n';
@@ -61,6 +61,13 @@ export interface ModelPick {
 type Agent = Pick<Provider, 'id' | 'name'> & Partial<Provider>;
 
 /** An agent's mark: its logo, a registry agent's icon, else its initials. */
+/** A thread's model as a mark: its maker's where the set has one, else the router's, else its agent's (chat-core `modelMarkId`). */
+export function ModelGlyph({ agent, model, size = 15, className }: { agent: Agent; model?: { id?: string; name?: string }; size?: number; className?: string }) {
+  const id = modelMarkId(agent.id, model);
+  if (id !== agent.id && providerMark(id)) return <ProviderLogo id={id} size={size} className={cn('text-fg', className)} />;
+  return <AgentGlyph agent={agent} size={size} className={className} />;
+}
+
 export function AgentGlyph({ agent, size = 15, className }: { agent: Agent; size?: number; className?: string }) {
   if (providerMark(agent.id)) return <ProviderLogo id={agent.id} size={size} className={cn('text-fg', className)} />;
   if (agent.iconSvg) return <RegistryIcon svg={agent.iconSvg} size={size} className={cn('text-fg', className)} />;
@@ -85,12 +92,17 @@ function agentName(a: Agent, all: readonly Provider[]): string {
   return prof ? `${base} · ${prof}` : a.name;
 }
 
-/** Why an agent can't run a chat yet ("Not logged in", "Not installed", "Off"), else ''. */
+/** Why an agent can't run a chat yet ("Signed out", "Not installed", "Off"), else ''. */
 function unavailableWhy(a: Agent): string {
   if (a.installed === undefined) return '';
   if (a.enabled === false) return t('agents.model.off');
   const v = providerLogin(a as Provider);
-  return v.kind === 'not_installed' || v.kind === 'logged_out' ? v.label : '';
+  return v.kind === 'logged_out' ? t('agents.model.signedOut') : v.kind === 'not_installed' ? v.label : '';
+}
+
+/** Installed and on, but signed out: its models show, marked, and picking one is its sign-in. */
+function signedOut(a: Agent | undefined): boolean {
+  return !!a && a.installed !== undefined && a.enabled !== false && providerLogin(a as Provider).kind === 'logged_out';
 }
 
 /** "Codex (Not logged in)" */
@@ -510,7 +522,7 @@ function RailTip({ label, el }: { label: string; el: HTMLElement }) {
     <div
       role="tooltip"
       style={{ top: r.top + r.height / 2, ...(left ? { left: panel.left - 8, transform: 'translate(-100%, -50%)' } : { left: panel.right + 8, transform: 'translateY(-50%)' }) }}
-      className="glass-popover pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note leading-snug font-medium break-words text-fg"
+      className="glass-popover ab-tip pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note leading-snug font-medium break-words text-fg"
     >
       {label}
     </div>,
@@ -796,8 +808,9 @@ export function ModelPicker({
         const models = modelsOf.get(k.slice(0, i));
         return models ? [{ provider: ProviderInstanceId.make(k.slice(0, i)), model: findProviderModel(models, k.slice(i + 2))?.slug ?? k.slice(i + 2) }] : [];
       }),
-      // an agent that can't run yet is greyed in the rail and says why; setting it up is Settings' job
-      canOpenProviderSetup: false,
+      // a signed-out agent stays open in the rail with its models marked; picking one starts its sign-in (`signIn`)
+      canOpenProviderSetup: true,
+      listSignedOutModels: true,
     };
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `pickerInput` reads exactly these
@@ -1019,11 +1032,15 @@ export function ModelPicker({
    * (the level, speed, switches and context window kept for it, else its defaults), and the model it replaces keeps
    * the ones it had.
    */
+  /** A signed-out agent's sign-in, on its row in Settings › Agents (as a failed turn's Sign in starts it). */
+  const signIn = (id: string) => { setOpen(false); ui.signInToAgent(id); };
   const choose = (r: Row) => {
     if (r.kind === 'unset') { setOpen(false); if (!unset?.on) unset?.onReset(); return; }
     if (r.kind === 'legacy') { setView((v) => ({ ...v, expandedLegacyInstances: toggleModelPickerSection(v.expandedLegacyInstances, r.instanceId) })); return; }
     if (r.kind === 'subProvider') { setView((v) => ({ ...v, expandedSubProviderKeys: toggleModelPickerSection(v.expandedSubProviderKeys, r.key) })); return; }
     if (r.kind === 'model' && r.disabledReason) return;
+    if (r.kind === 'model' && r.signedOut) return signIn(r.model.instanceId);
+    if (r.kind === 'default' && signedOut(agents.find((a) => a.id === r.providerId))) return signIn(r.providerId);
     const pid: string = r.kind === 'model' ? r.model.instanceId : r.providerId;
     const mid = r.kind === 'model' ? r.model.slug : '';
     const otherAgent = pid !== providerId;
@@ -1191,10 +1208,12 @@ export function ModelPicker({
 
   const railItems = [
     { id: 'favorites', label: tr('agents.model.favourites'), disabled: false, mark: <Icon icon={Star} size={17} className={cn(tab === 'favorites' ? 'text-accent' : 'text-fg-2', '[&_path]:fill-current')} /> },
-    ...agents.map((a) => ({ id: a.id, label: agentTitle(a, providers), disabled: railDisabled(a.id), mark: <AgentMark agent={a} all={providers} size={18} /> })),
+    // an agent past its limit on every model says so in its name (tooltip and screen reader)
+    ...agents.map((a) => ({ id: a.id, label: [agentTitle(a, providers), agentOutText(limitsOf(a.id), now)].filter(Boolean).join(' · '), disabled: railDisabled(a.id), mark: <AgentMark agent={a} all={providers} size={18} /> })),
   ];
   const showRail = !searching && agents.length > 0;
   const why = tabAgent ? unavailableWhy(tabAgent) : '';
+  const tabSignedOut = !searching && signedOut(tabAgent);
   // what's left of a plan shows only for an agent that can run (a logged-out one has no usage to speak of)
   const hasPlanLine = !searching && tab !== 'favorites' && !!planLine(limitsOf(tab), now);
   // the rail names the agent; rows show its mark only where they mix agents (Favourites, a search)
@@ -1326,17 +1345,20 @@ export function ModelPicker({
                   >
                     {mixed && rowAgent ? <AgentMark agent={rowAgent} all={providers} size={15} inRow /> : null}
                     <span
-                      className={cn('min-w-0 truncate', model ? 'text-fg' : 'flex-1 text-fg-2', cur && 'font-medium', (lim?.tone === 'out' || (r.kind === 'model' && r.unavailable)) && 'opacity-60')}
+                      className={cn('min-w-0 truncate', model ? 'text-fg' : 'flex-1 text-fg-2', cur && 'font-medium', (lim?.tone === 'out' || (r.kind === 'model' && (r.unavailable || r.signedOut))) && 'opacity-60')}
                       onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? name : ''; }}
                     >
                       {name}
                       {mixed && rowAgent ? <span className="sr-only">, {agentName(rowAgent, providers)}</span> : null}
+                      {/* still pickable: a used-up model says so, and when it's back, even where the plan line carries the meter */}
+                      {lim?.tone === 'out' ? <span className="sr-only">, {[tr('chat.limit.out'), resetText(lim.backAt, now)].filter(Boolean).join(', ')}</span> : null}
                     </span>
                     {model ? (
                       <span className="flex min-w-0 flex-1 items-center gap-2">
                         {model.subProvider ? <span className="min-w-0 shrink truncate text-note text-muted">{model.subProvider}</span> : null}
                         {r.kind === 'model' && r.showNewBadge ? <span className="shrink-0 rounded-[4px] bg-[color-mix(in_srgb,var(--ab-accent)_16%,transparent)] px-1 text-[10px] leading-[14px] font-semibold tracking-wide text-accent uppercase">{tr('chat.transcript.new')}</span> : null}
                         {r.kind === 'model' && r.unavailable ? <span className="shrink-0 rounded-[4px] px-1 text-[10px] leading-[14px] text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('prefs.computer.unavailable')}</span> : null}
+                        {r.kind === 'model' && r.signedOut ? <span className="shrink-0 rounded-[4px] px-1 text-[10px] leading-[14px] text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('agents.model.signedOut')}</span> : null}
                       </span>
                     ) : null}
                     {cur ? <Icon icon={Check} size={14} className="shrink-0 text-accent" /> : null}
@@ -1363,6 +1385,12 @@ export function ModelPicker({
               })}
               {loading ? (
                 <Skeleton rows={[56, 42, 50, 36]} icon={false} className="px-0.5 pt-0.5" />
+              ) : tabSignedOut && tabAgent ? (
+                // a signed-out agent: its sign-in, under whatever of its models are known
+                <div className={cn('flex flex-col items-center justify-center gap-2 px-3 text-center text-ui text-muted', rows.length ? 'py-3' : 'flex-1')}>
+                  {rows.length ? null : <span>{agentTitle(tabAgent, providers)}</span>}
+                  <button type="button" onClick={() => signIn(tabAgent.id)} className={NOTE_BUTTON}>{tr('agents.model.signIn', { agent: agentName(tabAgent, providers) })}</button>
+                </div>
               ) : !rows.length || readError || (why && tabAgent?.id === providerId) ? (
                 <div className={cn('flex flex-col items-center justify-center gap-2 px-3 text-center text-ui text-muted', rows.length ? 'py-3' : 'flex-1')}>
                   {readError ? (

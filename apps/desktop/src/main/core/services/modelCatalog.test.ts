@@ -52,7 +52,7 @@ function setup(opts: { version?: string; failStart?: boolean; profiles?: string[
 }
 
 const dirs: string[] = [];
-afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 describe('model catalog', () => {
   it("reads every model's own levels in one session, and keeps them for the next launch", async () => {

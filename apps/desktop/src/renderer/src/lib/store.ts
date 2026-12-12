@@ -13,11 +13,11 @@ import { markOnce } from './perfMarks';
 export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
-/** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 35px circles. */
-export const RAIL_WIDTH = 60;
+/** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 36px buttons. */
+export const RAIL_WIDTH = 52;
 /** The Connect apps popup's two views. */
 export type AppsView = 'browse' | 'connected';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'global' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'backups';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'global' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'backups' | 'keyboard';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 /** a page Settings shows in place (Billing is a popup of its own: `ui.openBilling`) */
@@ -39,9 +39,13 @@ export type Modal =
   | { kind: 'cloud-devices'; team?: string; teamName?: string; message: string }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
-  | { kind: 'routine'; routineId?: string }
+  | { kind: 'routine'; routineId?: string; botId?: string }
   /** a group of bots: new, or one to edit (features/groups) */
   | { kind: 'group'; groupId?: string; /** a new group made from this bot's menu: it starts as the one member */ withBotId?: string }
+  /** a bot's new name, from its right-click (features/bots/RenameBotDialog.tsx) */
+  | { kind: 'rename-bot'; botId: string }
+  /** a sidebar folder's name: a new folder, or `name` renamed (features/folders/FolderDialog.tsx) */
+  | { kind: 'folder'; name?: string; onSave: (name: string) => Promise<void> }
   | { kind: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> };
 
 export interface Toast {
@@ -61,6 +65,8 @@ export interface Toast {
   ts: number;
   /** stays until acted on or closed (no timer) */
   sticky?: boolean;
+  /** how long it stays, when not its level's time */
+  life?: number;
   /** an agent's notice (its update): its logo leads instead of the level's icon */
   agentId?: string;
   /** something is running for it: a spinner in place of its buttons */
@@ -213,11 +219,15 @@ export interface AppState {
   appsOpen: boolean;
   /** what it shows: the directory, or the apps already connected */
   appsView: AppsView;
+  /** the one app the directory shows (an `appubot://apps/open` link), until a search, a category or the way back */
+  appsFocus: string | null;
+  /** that app's Add starts once it shows, unless it is connected already (an `appubot://apps/open` link) */
+  appsAdd: boolean;
   /** the Billing popup (the plan cards, the plan and its payments), over whatever is on screen, Settings too */
   billingOpen: boolean;
   /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
   billingTarget: string | null;
-  /** a setting row/group anchor to scroll to once the section shows (settings search) */
+  /** a setting row/group anchor to scroll to once the section shows (settings search); Settings › Usage opens the Usage page, which scrolls to it there */
   settingsTarget: string | null;
   /** an agent whose sign-in starts once Settings › Agents shows its row (a failed turn's Sign in: `ui.signInToAgent`) */
   agentSignIn: string | null;
@@ -237,8 +247,8 @@ export interface AppState {
   voiceMode: { botId: string; threadId: string | null } | null;
 }
 
-/** The pages that take the chat's place: what the bots did lately, and every chat searched. */
-export type MainPage = 'today' | 'search';
+/** The pages that take the chat's place: every chat searched, and the Dashboard. */
+export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'usage';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -264,13 +274,20 @@ function saveUnread(u: Record<string, Unread>): void {
 /** The element id of an agent's row in Settings › Agents (a settings target). */
 export const agentRowId = (providerId: string): string => `agent-${providerId}`;
 
-/** A bot's current thread: where turns that name no thread go, and what a bot opens on without a pick. */
-export function chatThreadFor(s: Pick<AppState, 'threads'>, botId: string | null): string | null {
-  return botId ? (currentChat(s.threads, botId)?.id ?? null) : null;
+/** A bot's main thread (`Bot.mainThreadId`) once this app has it: what opening the bot opens. */
+export function mainThreadOf(s: Pick<AppState, 'threads' | 'bots'>, botId: string | null): string | null {
+  const main = botId ? s.bots.find((b) => b.id === botId)?.mainThreadId : undefined;
+  return main && s.threads.some((t) => t.id === main) ? main : null;
+}
+
+/** A bot's current thread: where turns that name no thread go (its main thread), and what a bot opens on without a pick. */
+export function chatThreadFor(s: Pick<AppState, 'threads'> & { bots?: AppState['bots'] }, botId: string | null): string | null {
+  if (!botId) return null;
+  return (s.bots ? mainThreadOf({ threads: s.threads, bots: s.bots }, botId) : null) ?? currentChat(s.threads, botId)?.id ?? null;
 }
 
 /** The thread a bot shows: its pick while that still is one of its threads (a Telegram chat too), else its current one. */
-export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'>, botId: string | null): string | null {
+export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'> & { bots?: AppState['bots'] }, botId: string | null): string | null {
   if (!botId) return null;
   const pick = s.threadPick[botId];
   const t = pick ? s.threads.find((x) => x.id === pick) : undefined;
@@ -362,7 +379,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', billingOpen: false, billingTarget: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', appsFocus: null, appsAdd: false, billingOpen: false, billingTarget: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -410,7 +427,7 @@ export function hydrate(snap: Snapshot): void {
     const botIds = new Set(bots.map((b) => b.id));
     const selectedBotId = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : (snap.bots[0]?.id ?? null);
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick }, selectedBotId);
+    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
     const selectedGroupId = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
@@ -699,7 +716,7 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings and the Connect apps popup (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
@@ -708,6 +725,10 @@ export const ui = {
   /** Show Today or Search in place of the chat (Search asking for `query`). */
   openPage(page: MainPage, query?: string): void {
     setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
+  },
+  /** Close the page shown in the chat's place, back to the chat. */
+  closePage(): void {
+    setState({ mainPage: null });
   },
   /** Show one thread of a bot (a Telegram chat too): selects its bot and remembers it as the bot's pick. */
   openThread(threadId: string): void {
@@ -748,14 +769,15 @@ export const ui = {
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
   /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
-  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
-  closeApps(): void { setState({ appsOpen: false }); },
+  openApps(view: AppsView = 'browse', focus?: string, add = false): void { setState({ appsOpen: true, appsView: view, appsFocus: focus ?? null, appsAdd: !!focus && add }); },
+  closeApps(): void { setState({ appsOpen: false, appsFocus: null, appsAdd: false }); },
   /** The Billing popup, over Settings when it is open (its nav row, its search), scrolled to `target` if given. */
   openBilling(target?: string): void { setState({ billingOpen: true, billingTarget: target ?? null, appsOpen: false }); },
   closeBilling(): void { setState({ billingOpen: false, billingTarget: null }); },
   /** A Settings page; Billing (and the old Cloud page main still names) opens the Billing popup instead, Settings staying as it is. */
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
     if (section === 'billing' || section === 'cloud') { ui.openBilling(target); return; }
+    if (section === 'usage') { setState({ mainPage: 'usage', rightOpen: false, settingsSection: null, settingsTarget: target ?? null, appsOpen: false, billingOpen: false }); return; }
     setState({ settingsSection: section, settingsTarget: target ?? null, appsOpen: false, billingOpen: false, billingTarget: null });
   },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },

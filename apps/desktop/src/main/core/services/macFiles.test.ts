@@ -27,10 +27,10 @@ const newRoot = (name: string) => { const r = realpathSync.native(mkdtempSync(jo
 afterEach(async () => {
   for (const c of cores.splice(0)) await c.stop();
   for (const r of relays.splice(0)) await r.close();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

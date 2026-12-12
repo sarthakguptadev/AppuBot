@@ -1,6 +1,6 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
-import { createHmac, randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -72,6 +72,42 @@ export class FilesService {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption, ...(r.preview ? { preview: r.preview } : {}) };
   }
 
+  /**
+   * The Library's delete (`files.delete`): each file's stored copy to the bin (removed where there is none) and its
+   * record forgotten, so the Library leaves it out and its messages keep no file. A bot's own copy in its folder stays.
+   */
+  async remove(ids: string[]): Promise<{ deleted: string[]; failed: string[] }> {
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const id of ids) {
+      const rec = this.getRecord(id);
+      if (!rec) { failed.push(id); continue; }
+      try {
+        if (existsSync(rec.storedPath) && isUnder(real(rec.storedPath), this.filesDir)) {
+          const trash = this.ctx.deps.trashItem;
+          if (trash) await trash(rec.storedPath);
+          else rmSync(rec.storedPath, { force: true });
+        }
+        this.ctx.store.files.update((l) => l.filter((f) => f.id !== id));
+        deleted.push(id);
+      } catch {
+        failed.push(id);
+      }
+    }
+    return { deleted, failed };
+  }
+
+  /** A copy of a stored file in the Downloads folder under a free name (`files.saveToDownloads`): where it went. */
+  saveToDownloads(id: string): { path: string } {
+    const rec = this.getRecord(id);
+    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', t('main.files.gone', machineParams()));
+    const dir = this.ctx.deps.downloadsDir?.() ?? join(homedir(), 'Downloads');
+    mkdirSync(dir, { recursive: true });
+    const path = uniquePath(dir, safeName(rec.name) || basename(rec.storedPath));
+    copyFileSync(rec.storedPath, path);
+    return { path };
+  }
+
   list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {
     return this.ctx.store.files.get()
       .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId))
@@ -126,7 +162,7 @@ export class FilesService {
       this.ctx.s.channels.fileSent(messageId, att);
       botName = this.ctx.s.bots.get(this.ctx.s.threads.get(threadId)!.botId)?.name ?? botName;
     }
-    this.ctx.s.notifications.notify({ title: t('notify.files.sent', { name: botName }), body: caption ? `${name} - ${caption}` : name, threadId, level: 'success' });
+    this.ctx.s.notifications.notify({ title: t('notify.files.sent', { name: botName }), body: caption ? `${name} - ${caption}` : name, threadId, level: 'success', about: 'done' });
     return att;
   }
 
@@ -154,6 +190,33 @@ export class FilesService {
 
   pageViewKey(id: string): string {
     return createHmac('sha256', this.pageKey).update(id).digest('base64url');
+  }
+
+  /**
+   * A picture a tool returned (a screenshot the bot took) as a hidden file of its chat, so the message keeps a link
+   * (`/files/<id>`) instead of its base64. Named by its bytes: the same picture again (a tool call's updates repeat its
+   * whole content) is the same file. Null when it can't be written; the picture then stays in the message.
+   */
+  keepToolImage(data: string, mimeType: string, threadId: string): string | null {
+    const id = `file_tool${createHash('sha256').update(data).digest('hex').slice(0, 32)}`;
+    const url = `/files/${id}`;
+    const known = this.getRecord(id);
+    if (known && existsSync(known.storedPath)) return url;
+    try {
+      const bytes = Buffer.from(data, 'base64');
+      if (!bytes.length) return null;
+      const ext = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[mimeType] ?? 'png';
+      const dir = join(this.filesDir, id);
+      mkdirSync(dir, { recursive: true });
+      const name = `picture.${ext}`;
+      const storedPath = join(dir, name);
+      writeFileSync(storedPath, bytes);
+      if (!known) this.register({ id, name, mimeType, size: bytes.length, url, storedPath, threadId, createdAt: Date.now(), hidden: true });
+      return url;
+    } catch (e) {
+      this.ctx.log.warn('could not keep a tool’s picture as a file', String(e));
+      return null;
+    }
   }
 
   /** The gateway path a page loads from (`files.pageView`): only HTML pages AppuBot stored. */

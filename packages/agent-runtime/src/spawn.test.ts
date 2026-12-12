@@ -13,7 +13,7 @@ import { resolveAdapterBin } from './providers';
 import { terminalLaunch } from './terminals';
 
 const tmp = mkdtempSync(join(tmpdir(), 'appubot-spawn-'));
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('env merging', () => {
   it('drops the variables an agent must not inherit (a cloud computer’s tokens), case-insensitively on Windows', () => {
@@ -159,9 +159,10 @@ describe('killing a tree', () => {
     expect(taskkillCommand(7, {}).command).toBe('C:\\Windows\\System32\\taskkill.exe');
   });
   it.skipIf(process.platform === 'win32')('kills a child and what it started', async () => {
-    const child = spawn('/bin/sh', ['-c', 'sleep 30 & sleep 30; wait'], { detached: processGroup(), stdio: 'ignore' });
+    const child = spawn('/bin/sh', ['-c', 'sleep 30 & sleep 30 & echo started; wait'], { detached: processGroup(), stdio: ['ignore', 'pipe', 'ignore'] });
     const exited = new Promise<NodeJS.Signals | null>((r) => child.on('exit', (_c, s) => r(s)));
-    await new Promise((r) => setTimeout(r, 100));
+    // the whole tree is up (the shell, then both children) before it is killed, however slow this machine is
+    await new Promise((r) => child.stdout!.once('data', r));
     killTree(child, 'SIGTERM');
     expect(await exited).toBe('SIGTERM');
     // the group is gone: signalling it again fails (its other members may take a moment to be reaped)

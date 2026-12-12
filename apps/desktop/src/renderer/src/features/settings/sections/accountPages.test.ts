@@ -18,13 +18,6 @@ vi.mock('../../cloud/cloudAccount', async (orig) => {
   return { ...real, useCloud };
 });
 
-// this Mac's "Only in the cloud" (a zustand store too): read from here
-const macChoice = { chosen: false };
-vi.mock('../../cloud/cloudOnly', async (orig) => {
-  const real = await orig<typeof import('../../cloud/cloudOnly')>();
-  return { ...real, useCloudOnly: () => real.cloudOnlyOf(macChoice.chosen, cloudState.view as never, cloudState.supported) };
-});
-
 const STATES: MockCloudState[] = ['signed-out', 'no-plan', 'sold-out', 'provisioning', 'running', 'asleep', 'waking', 'on-hold', 'past-due', 'ending', 'scheduled', 'export-only', 'failed', 'suspended', 'team-admin', 'team-member', 'team-invite', 'personal-team'];
 // "cloud computer" only as a name ("your cloud computer"): the plan cards say the site's "…on a cloud computer"
 const GONE = /Awake this month|What woke it|Open desktop|Its bots|Show This|Refresh|AppuBot Cloud|(?:[Yy]our|[Tt]he|[Yy]our team’s) cloud computer|Cloud computer|Settings › Cloud/;
@@ -124,27 +117,13 @@ describe('account pages', async () => {
     expect(html).not.toContain('Delete…');
   });
 
-  it('Account: "Where your bots work" only for someone with a cloud computer that can work, or while it is on', async () => {
-    macChoice.chosen = false;
-    // the mock keeps one team for the whole run: the person's own computer alone here
-    const alone = (state: MockCloudState) => {
-      Object.assign(cloudState, { view: { ...mockCloudView(state), teams: [] }, supported: true, busy: {} });
-      return renderToStaticMarkup(createElement(AccountSection));
-    };
-    for (const state of ['running', 'asleep', 'past-due', 'ending'] as const) expect(alone(state), state).toContain('Where your bots work');
-    for (const state of ['signed-out', 'no-plan', 'provisioning', 'on-hold', 'export-only', 'suspended'] as const) expect(alone(state), state).not.toContain('Where your bots work');
-    // a team's computer that can work counts too
-    expect(render('team-member', AccountSection)).toContain('Where your bots work');
-    const off = alone('running').replace(/<[^>]+>/g, ' ');
-    expect(off).toMatch(/Only in the cloud/);
-    expect(off).toMatch(/Free · bots here work while it’s awake/);
-    // on: this computer's row says so; with the computer on hold the choice still shows, so it can be turned off
-    macChoice.chosen = true;
-    expect(alone('running').replace(/<[^>]+>/g, ' ')).toMatch(/Only in the cloud · its bots are paused here/);
-    const held = alone('on-hold').replace(/<[^>]+>/g, ' ');
-    expect(held).toContain('Where your bots work');
-    expect(held).toMatch(/runs its bots as before/);
-    macChoice.chosen = false;
+  it('Account: no choice of where bots work; this computer always runs its bots', () => {
+    for (const state of STATES) {
+      const html = render(state, AccountSection);
+      expect(html, state).not.toContain('Where your bots work');
+      expect(html, state).not.toContain('Only in the cloud');
+    }
+    expect(render('running', AccountSection).replace(/<[^>]+>/g, ' ')).toMatch(/Free · bots here work while it’s awake/);
   });
 
   it('Team: people, AI sign-ins for admins, the plan line', () => {

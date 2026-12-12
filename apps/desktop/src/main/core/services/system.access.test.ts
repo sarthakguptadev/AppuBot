@@ -32,7 +32,7 @@ const newRoot = () => { const r = mkdtempSync(join(tmpdir(), 'appubot-access-'))
 
 afterEach(async () => {
   for (const c of cores.splice(0)) await c.stop();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 class FakeLoginItem {

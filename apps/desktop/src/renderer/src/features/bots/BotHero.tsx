@@ -6,9 +6,10 @@
  * applies at once, so the avatar is its own preview. The name and the job turn into a field on a click: Enter or
  * leaving saves, Esc puts it back.
  */
-import { useEffect, useRef, useState } from 'react';
-import type { Bot } from '@appubot/protocol';
-import { BotAvatar, Popover, cn } from '../../components/ui';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BOT_TITLE_MAX, type Bot } from '@appubot/protocol';
+import { BotAvatar, Popover, TitleTag, cn } from '../../components/ui';
+import { useStore } from '../../lib/store';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
 import { useT } from '../../lib/i18n';
@@ -58,8 +59,8 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
   );
 }
 
-/** A line of the hero that is a field once clicked: the name, the job. */
-function InlineField({ value, placeholder, label, max, required, onSave, className }: {
+/** A line of the hero that is a field once clicked: the name, the title, the job. */
+function InlineField({ value, placeholder, label, max, required, onSave, className, shown }: {
   value: string;
   /** what an empty one reads (a job not written yet) */
   placeholder?: string;
@@ -70,6 +71,8 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
   onSave: (next: string) => void;
   /** the line's type, on both the text and the field */
   className: string;
+  /** how a value reads at rest, when not as plain text (the title's tag) */
+  shown?: (value: string) => ReactNode;
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
@@ -111,13 +114,15 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
       aria-label={t('bots.field.change', { label, value: value || placeholder || '' })}
       className={cn('no-drag squircle min-h-7 max-w-full rounded-control-sm px-2 py-0.5 text-center outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', className)}
     >
-      {value ? <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
+      {value ? shown ? shown(value) : <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
     </button>
   );
 }
 
 export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
   const t = useT();
+  // a computer from before titles drops them: no field there
+  const titles = useStore((s) => !!s.system?.botTitles);
   return (
     <div className="flex w-full flex-col items-center">
       <HeroAvatar bot={bot} working={working} />
@@ -131,6 +136,18 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('bots.renameFailed') })}
           className="font-display text-title font-medium tracking-heading text-fg"
         />
+        {titles || bot.title ? (
+          <InlineField
+            key={`title:${bot.id}`}
+            value={bot.title ?? ''}
+            placeholder={t('bots.title.placeholder')}
+            label={t('bots.title')}
+            max={BOT_TITLE_MAX}
+            onSave={(title) => void updateBot(bot, { title }, { errorTitle: t('bots.title.saveFailed') })}
+            shown={(v) => <TitleTag title={v} className="max-w-full" />}
+            className="text-note leading-snug text-muted"
+          />
+        ) : null}
         <InlineField
           key={`job:${bot.id}`}
           value={bot.job ?? ''}

@@ -13,6 +13,11 @@
  *   window ran for the cloud computer came back. The cloud holds the sign-in, so the window (whose second gateway client
  *   reaches it) hands it over with `apps.finishSignIn` (`appubot:appsSignedIn`); this Mac's own sign-in never comes
  *   here (it returns to the gateway's loopback page);
+ * - `appubot://imessage/signed-in?code=…&state=…` (protocol `IMESSAGE_SIGNED_IN_LINK`): Photon's sign-in for a bot's
+ *   iMessage, started for the cloud computer; the window hands it to that computer with `messengers.finishSignIn`;
+ * - `appubot://apps/open?app=<slug>`: Open in AppuBot on an app's page at appu.bot. The slug is the app's in the apps
+ *   directory (`gmail`, `microsoft_teams`); the window comes forward with Connect apps on that app alone, where nothing
+ *   is connected until the person presses Add. Any other path or slug is dropped;
  * - `appubot://directory/add?slug=…` (protocol `directoryLinkSlug`): Add to AppuBot on a directory page. The bot's
  *   file is fetched from https://appu.bot/directory/<slug>.appubot only (`directory.ts`), checked against the bot file's
  *   schema and shown in New bot's preview, where nothing is added until the person presses Add. Any other host, path or
@@ -42,11 +47,20 @@ export type AppsSignInReturn = { code: string; state: string } | { error: string
  * Composio's (URL-safe, base64 at most); anything that doesn't look like them is dropped, never passed on.
  */
 export function parseAppsLink(url: string): AppsSignInReturn | null {
+  return parseSignInLink(url, 'apps/signed-in');
+}
+
+/** An `appubot://imessage/signed-in` link (Photon's sign-in for a bot's iMessage) as what it carries; null for anything else. */
+export function parseImessageLink(url: string): AppsSignInReturn | null {
+  return parseSignInLink(url, 'imessage/signed-in');
+}
+
+function parseSignInLink(url: string, at: string): AppsSignInReturn | null {
   let u: URL;
   try { u = new URL(url); } catch { return null; }
   if (u.protocol !== 'appubot:') return null;
   const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
-  if (path !== 'apps/signed-in') return null;
+  if (path !== at) return null;
   const q = u.searchParams;
   const state = q.get('state');
   const okState = state && /^[\w-]{8,200}$/.test(state) ? state : null;
@@ -55,6 +69,17 @@ export function parseAppsLink(url: string): AppsSignInReturn | null {
   const error = q.get('error');
   if (error) return { error: error.replace(/[^\w .,:;'()-]/g, '').slice(0, 200) || 'refused', ...(okState ? { state: okState } : {}) };
   return null;
+}
+
+/** An `appubot://apps/open?app=<slug>` link as the app's slug; null for anything else (`apps/signed-in` too). */
+export function parseAppOpenLink(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'appubot:') return null;
+  const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (path !== 'apps/open') return null;
+  const slug = u.searchParams.get('app');
+  return slug && /^[a-z0-9_]{1,64}$/.test(slug) ? slug : null;
 }
 
 /** An `appubot://cloud/…` link as what it asks for; null for anything else (a pairing link, a typo, a forged path). */
@@ -103,18 +128,31 @@ function showCloudSettings(log: (msg: string) => void): void {
 export function handle(url: string, log: (msg: string) => void): void {
   log(`deep link: ${url.split('?')[0]}`);
   if (app.isReady()) showMainWindow();
-  const slug = directoryLinkSlug(url);
-  if (slug) {
+  const bot = directoryLinkSlug(url);
+  if (bot) {
     // the window opens New bot's preview at once (loading), then gets the file or the failure
     const open = () => {
-      sendToWindow('appubot:botFile', { slug }, log);
-      directoryBotForLink(slug).then(
-        (file) => sendToWindow('appubot:botFile', { slug, file }, log),
-        (e) => { log(`deep link: directory bot ${slug}: ${String(e)}`); sendToWindow('appubot:botFile', { slug, failed: true }, log); },
+      sendToWindow('appubot:botFile', { slug: bot }, log);
+      directoryBotForLink(bot).then(
+        (file) => sendToWindow('appubot:botFile', { slug: bot, file }, log),
+        (e) => { log(`deep link: directory bot ${bot}: ${String(e)}`); sendToWindow('appubot:botFile', { slug: bot, failed: true }, log); },
       );
     };
     if (app.isReady()) open();
     else void app.whenReady().then(open);
+    return;
+  }
+  const slug = parseAppOpenLink(url);
+  if (slug) {
+    const open = () => sendToWindow('appubot:navigate', { to: 'apps', id: slug }, log);
+    if (app.isReady()) open();
+    else void app.whenReady().then(open);
+    return;
+  }
+  const imessage = parseImessageLink(url);
+  if (imessage) {
+    if (app.isReady()) sendToWindow('appubot:imessageSignedIn', imessage, log);
+    else void app.whenReady().then(() => sendToWindow('appubot:imessageSignedIn', imessage, log));
     return;
   }
   const apps = parseAppsLink(url);

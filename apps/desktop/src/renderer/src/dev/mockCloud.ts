@@ -22,8 +22,10 @@
  * Add a computer adds one, set up a few seconds later; Rename, Change plan and Manage billing act on that one alone.
  * The person's own servers: `&servers=<n>` makes the account offer them (`servers` in its read) and list n of them, 0
  * to 5; without it the account offers none and nothing about them shows. `&serverslots=<n>`: the places their plans
- * include (default 2; at n or below, Add a computer's card says Upgrade); `&serverstate=online|offline|paused`: the
- * first one's state; `&servernames=a,b`; `&serverpaired=0`: this Mac isn't paired with them yet; `&on=server`: the
+ * include (default 2; at n or below, Add a computer's card says Upgrade); `&serverstate=online|slow|offline|paused`: the
+ * first one's state (slow: its last heartbeat 3½ minutes old), `&serverstates=online,slow,offline`: each one's in turn;
+ * `&servercheck=slow|fail|wait`: the check before one comes on screen answers in 2 s, finds no answer, or waits a
+ * minute (by default it answers in a moment); `&serverunread=<n>`: n chats with an unread reply on the first one; `&servernames=a,b`; `&serverpaired=0`: this Mac isn't paired with them yet; `&on=server`: the
  * first one on screen. Add a computer › Your own server › Set up: `&claim=waiting` (it waits), `found` (the server
  * answers at the first look), `expired` (the code runs out), `limit` (no place: the backend's refusal); by default the
  * server answers a few seconds in. Open adds it, Remove takes it off.
@@ -90,10 +92,19 @@ export function mockCloudState(): MockCloudState {
  * backend counted; this Mac's as one of its chats turning to waiting (MockGateway).
  */
 export const mockNeeds = (): string | null => q().get('needs');
+/** `&live=1`: the cloud computers run an image with watch connections (revision 31), and a bot on each is at work */
+export const mockLive = (): boolean => q().get('live') === '1';
+const liveVersion = (): { version?: number } => (mockLive() ? { version: 31 } : {});
 // (`&teamname=<name>`: the team by another name than Acme, a long one to see it cut in a narrow label)
 export const mockNeedsAt = (): number => Number(q().get('needsat')) || 1500;
 let noticed = false;
 const noticesOf = (base: number, kind: 'cloud' | 'team' | 'computer'): number => base + (noticed && mockNeeds() === kind ? 1 : 0);
+
+/** `&signedinto=<state>`: where a sign-in lands (a returning account's computers, `personal-team`), else no plan yet */
+const signedInto = (): MockCloudState => {
+  const s = q().get('signedinto') as MockCloudState | null;
+  return s && s !== 'signed-out' && STATES.includes(s) ? s : 'no-plan';
+};
 
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
@@ -185,7 +196,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
   const now = Date.now();
   const machine = {
     id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: ownHostName(),
-    shape: catalogPlan(currentPlan).shape,
+    shape: catalogPlan(currentPlan).shape, ...liveVersion(),
     nextWakeAt: now + 3 * H * 1000,
     recentWakes: [
       { at: now - 40 * 60_000, reason: 'telegram' as const },
@@ -233,7 +244,7 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
 
 /* ---------- the person's own servers ---------- */
 
-export interface MockServer { id: string; name: string; hostName: string; state: 'online' | 'offline' | 'paused'; paired: boolean; specs: { cpu: number; memoryMb: number; diskGb: number; os: string } }
+export interface MockServer { id: string; name: string; hostName: string; state: 'online' | 'offline' | 'paused'; late?: boolean; paired: boolean; specs: { cpu: number; memoryMb: number; diskGb: number; os: string } }
 /** null: the account offers none (servers are off); undefined: not read from the address yet */
 let serverDb: MockServer[] | null | undefined;
 const SERVER_NAMES = ['Hetzner box', 'Home server', 'Office rack', 'Lab box', 'Spare box'];
@@ -246,9 +257,11 @@ function serversDb(): MockServer[] | null {
   if (n === null) return (serverDb = null);
   const names = (q().get('servernames') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const first = q().get('serverstate');
+  const each = (q().get('serverstates') ?? '').split(',').map((s) => s.trim());
+  const stateOf = (i: number): string | null | undefined => each[i] || (i === 0 ? first : null);
   serverDb = Array.from({ length: Math.max(0, Math.min(5, Number(n) || 0)) }, (_, i): MockServer => ({
     id: `srv_mock_${i + 1}`, name: names[i] ?? SERVER_NAMES[i]!, hostName: SERVER_HOSTS[i]!,
-    state: i === 0 && (first === 'offline' || first === 'paused') ? first : 'online', paired: q().get('serverpaired') !== '0',
+    state: stateOf(i) === 'offline' || stateOf(i) === 'paused' ? stateOf(i) as 'offline' | 'paused' : 'online', late: stateOf(i) === 'slow', paired: q().get('serverpaired') !== '0',
     specs: i === 0 ? { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' } : { cpu: 2, memoryMb: 4096, diskGb: 40, os: 'Debian 12' },
   }));
   return serverDb;
@@ -259,7 +272,7 @@ export function mockServerView(x: MockServer): CloudWorkspaceView {
   return {
     id: x.id, name: x.name, kind: 'server', status: x.state === 'paused' ? 'on_hold' : 'active',
     computer: { state: x.state === 'paused' ? 'on-hold' : x.state === 'online' ? 'running' : 'stopped', noticeSeq: 0 },
-    server: { hostName: x.hostName, specs: x.specs, online: x.state !== 'offline', lastSeenAt: Date.now() - (x.state === 'offline' ? 3 * 3_600_000 : 30_000), version: '2026.1205.1' },
+    server: { hostName: x.hostName, specs: x.specs, online: x.state !== 'offline', lastSeenAt: Date.now() - (x.state === 'offline' ? 3 * 3_600_000 : x.late ? 210_000 : 30_000), version: '2026.1205.1' },
     paired: x.paired,
   };
 }
@@ -307,6 +320,12 @@ function ownHostName(): string {
   return computersDb() ? (ownRenamed ?? computerDisplayName({ person: mockPerson() })) : 'AppuBot computer';
 }
 
+/** The host name a cloud computer's mock gateway goes by, from what the window asks its saved copy by (`slotTarget`). */
+export function mockHostOf(p: { team?: string; computer?: string }): string {
+  if (p.computer) return computersDb()?.find((x) => x.id === p.computer)?.name ?? serversDb()?.find((x) => x.id === p.computer)?.hostName ?? p.computer;
+  return p.team ? (q().get('teamname') ?? 'Acme') : ownHostName();
+}
+
 /** One more computer of the person's own as the account lists it (`CloudAccountView.computers`). */
 export function mockComputerView(c: MockComputer): CloudWorkspaceView {
   const now = Date.now();
@@ -323,7 +342,7 @@ export function mockComputerView(c: MockComputer): CloudWorkspaceView {
     state: c.phase === 'on-hold' ? 'on-hold' : c.phase === 'asleep' ? 'asleep' : 'running', plan,
     noticeSeq: c.id === 'ws_mock_1' ? noticesOf(1, 'computer') : 1, credit: mockCredit(c.plan), awake: awake(8.5), fix: fixLine(), ...(repair ? { repair } : {}),
     ...(c.phase === 'on-hold' ? { exportUntil: now + DAY } : {}),
-    computer: { id: `cmp_${c.id}`, region: 'us', publicUrl: `https://${c.id.replace(/[^a-z0-9]/g, '')}q8p0w4rt7zb1c.agent37.app`, hostName: c.name, shape: p.shape, recentWakes: [] },
+    computer: { id: `cmp_${c.id}`, region: 'us', publicUrl: `https://${c.id.replace(/[^a-z0-9]/g, '')}q8p0w4rt7zb1c.agent37.app`, hostName: c.name, shape: p.shape, recentWakes: [], ...liveVersion() },
   };
   return {
     id: c.id, name: c.name, kind: 'cloud', status: c.phase === 'on-hold' ? 'on_hold' : c.phase === 'past-due' ? 'past_due' : c.phase === 'ending' ? 'cancelling' : 'active',
@@ -472,9 +491,9 @@ type DeviceLoginHandlers = Pick<Handlers, 'providers.deviceLogin.start' | 'provi
  * Agents' sign-ins run for a device elsewhere: Codex's link and code; Claude Code's link and a code pasted back, plus a
  * link that comes back to the computer (`relay`); any other agent only that one. Done ~1 s after the code or return.
  */
-export function createDeviceLoginHandlers(g: MockGateway): DeviceLoginHandlers {
+export function createDeviceLoginHandlers(g: MockGateway, signedIn?: (providerId: string) => void): DeviceLoginHandlers {
   const logins = new Map<string, DeviceLogin>();
-  const put = (l: DeviceLogin): DeviceLogin => { logins.set(l.id, l); g.emit('provider.login', l); return l; };
+  const put = (l: DeviceLogin): DeviceLogin => { logins.set(l.id, l); g.emit('provider.login', l); if (l.state === 'done') signedIn?.(l.id); return l; };
   return {
     'providers.deviceLogin.start': (p) => {
       const startedAt = Date.now();
@@ -549,9 +568,10 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   /** team actions answer at once and the view follows a moment later, as the core's `cloudAccount.updated` does */
   const teamAnswer = (team: CloudTeam): CloudTeam => { g.later(refresh, 200); return team; };
   return {
-    'cloudAccount.status': () => view,
-    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
-    'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
+    // a refresh reads afresh (a few seconds old at most), as main's service does
+    'cloudAccount.status': (p) => (p?.refresh ? (view = { ...view, readAt: Date.now() }) : view),
+    'cloudAccount.signIn': () => { move(signedInto(), 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
+    'cloudAccount.finishSignIn': () => { state = signedInto(); view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.checkout': (p) => {
       if (workPlan(p.plan)) {

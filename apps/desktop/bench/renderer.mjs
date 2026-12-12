@@ -1,7 +1,7 @@
 // Renderer bench: the renderer built for production in mock mode (VITE_APPUBOT_MOCK=1: the in-memory gateway of
 // src/renderer/src/dev, no Electron), served on 127.0.0.1 and driven in headless Chrome over the DevTools protocol.
 //
-//   node bench/renderer.mjs [--runs 5] [--json out.json] [--port 5299] [--no-build]
+//   node bench/renderer.mjs [--runs 5] [--json out.json] [--port 5299] [--no-build] [--only streaming|markdown] [--stream-tokens 1200]
 //
 // Scenarios (each on a fresh page; `?long=600` puts 600 messages with code blocks, tables and tool calls before
 // Appu's main chat, `?bench=1` adds window.__appubotBench, dev/mockBench.ts):
@@ -37,6 +37,13 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args
 const RUNS = Number(opt('--runs', '5'));
 const PORT = Number(opt('--port', '5299'));
 const LONG = 600;
+/**
+ * `--only streaming`: the streaming scenario alone; `--only markdown`: the same, its reply drawn on its own over the app
+ * (`ChatMarkdown` while streaming, the chat's own live view aside); `--stream-tokens`: how long the reply is
+ */
+const ONLY = opt('--only');
+const STREAM_TOKENS = Number(opt('--stream-tokens', '1200'));
+const STREAM_MS = (STREAM_TOKENS / 100) * 1000;
 
 async function buildMock(dir, minify) {
   await build({
@@ -86,7 +93,7 @@ const streaming = [];
 
 for (let run = 0; run < RUNS; run++) {
   // first-load, open the long chat, render all of it, heap
-  {
+  if (!ONLY) {
     const page = await openPage(`long=${LONG}&bot=bot_ledger`);
     results.bundleEvalMs.push(r1(await page.eval(`performance.getEntriesByName('appubot:bundle-evaluated')[0]?.startTime ?? -1`)));
     // load Appu's long chat once (its history pages), then go back to Ledger: the measured open has it in memory
@@ -109,7 +116,7 @@ for (let run = 0; run < RUNS; run++) {
     await page.closeTab();
   }
   // the load's blocking time (the long chat on screen, its code blocks highlighted), switching bots and Settings
-  {
+  if (!ONLY) {
     const page = await openPage(`long=${LONG}`);
     await sleep(1500);
     const tasks = await page.eval(`window.__longTasks`);
@@ -136,29 +143,40 @@ for (let run = 0; run < RUNS; run++) {
       const w = window; w.__lat = []; w.__frames = []; w.__loaf = [];
       new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__loaf.push({ d: e.duration, s: e.scripts.reduce((n, x) => n + x.duration, 0), b: e.blockingDuration }); }).observe({ type: 'long-animation-frame' });
       let last = 0; const frame = (t) => { if (w.__measure) { if (last) w.__frames.push(t - last); last = t; } else last = 0; requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+      // frames that drew new text into the reply streaming in
+      w.__textFrames = 0; let marked = false;
+      new MutationObserver((ms) => {
+        if (!w.__measure || marked) return;
+        if (!ms.some((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest?.('.is-streaming'))) return;
+        marked = true; requestAnimationFrame(() => { marked = false; w.__textFrames++; });
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
       addEventListener('keydown', (e) => { if (!w.__measure) return; const t0 = e.timeStamp; requestAnimationFrame(() => w.__lat.push(performance.now() - t0)); }, true);
       const ed = document.querySelector('[data-support-avoid] [contenteditable="true"], [data-support-avoid] textarea, [contenteditable="true"], textarea');
       ed.focus(); return !!ed;
     })()`);
+    await page.send('Performance.enable');
+    const metric = async () => Object.fromEntries((await page.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
     await page.eval(`window.__renderCounts.take(); window.__loaf.length = 0; window.__measure = true;`);
+    const m0 = await metric();
     const t0 = Date.now();
-    const done = page.eval(`window.__appubotBench.stream({ tokens: 1200, tps: 100 })`);
-    const keys = 'the quick brown fox jumps over the lazy dog '.repeat(4);
+    const done = page.eval(`window.__appubotBench.${ONLY === 'markdown' ? 'markdown' : 'stream'}({ tokens: ${STREAM_TOKENS}, tps: 100 })`);
+    const keys = 'the quick brown fox jumps over the lazy dog '.repeat(Math.ceil(STREAM_MS / 3500));
     let k = 0;
     await sleep(500);
-    while (Date.now() - t0 < 11_000 && k < keys.length) {
+    while (Date.now() - t0 < STREAM_MS - 1000 && k < keys.length) {
       const ch = keys[k++];
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, text: ch, unmodifiedText: ch, code: ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}` });
       await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, code: ch === ' ' ? 'Space' : `Key${ch.toUpperCase()}` });
       await sleep(80);
     }
     const streamed = await done;
+    const m1 = await metric();
     const out = await page.eval(`(() => { window.__measure = false; const f = window.__frames, l = window.__lat, a = window.__loaf;
-      return { frames: f.length, slowFrames: f.filter((d) => d > 34).length, worstFrameMs: Math.max(...f), lat: l, loaf: a.length, loafMs: a.reduce((n, x) => n + x.d, 0), loafScriptMs: a.reduce((n, x) => n + x.s, 0), loafBlockingMs: a.reduce((n, x) => n + x.b, 0), counts: window.__renderCounts.take() }; })()`);
+      return { textFrames: window.__textFrames, frames: f.length, slowFrames: f.filter((d) => d > 34).length, worstFrameMs: Math.max(...f), lat: l, loaf: a.length, loafMs: a.reduce((n, x) => n + x.d, 0), loafScriptMs: a.reduce((n, x) => n + x.s, 0), loafBlockingMs: a.reduce((n, x) => n + x.b, 0), counts: window.__renderCounts.take() }; })()`);
     const lat = [...out.lat].sort((a, b) => a - b);
     const typed = await page.eval(`(document.querySelector('[contenteditable="true"]')?.textContent ?? document.querySelector('textarea')?.value ?? '').length`);
     streaming.push({
-      streamMs: Math.round(streamed.ms), frames: out.frames, slowFrames: out.slowFrames, worstFrameMs: r1(out.worstFrameMs),
+      streamMs: Math.round(streamed.ms), scriptMs: Math.round((m1.ScriptDuration - m0.ScriptDuration) * 1000), taskMs: Math.round((m1.TaskDuration - m0.TaskDuration) * 1000), textFrames: out.textFrames, frames: out.frames, slowFrames: out.slowFrames, worstFrameMs: r1(out.worstFrameMs),
       longAnimationFrames: out.loaf, longAnimationFrameMs: Math.round(out.loafMs), loafScriptMs: Math.round(out.loafScriptMs), loafBlockingMs: Math.round(out.loafBlockingMs),
       keyLatencyP50: r1(lat[lat.length >> 1] ?? 0), keyLatencyP95: r1(lat[Math.floor(lat.length * 0.95)] ?? 0), keyLatencyMax: r1(lat.at(-1) ?? 0), keys: lat.length, typed,
       commits: out.counts.commits, renders: out.counts.renders, topRenders: out.counts.top.slice(0, 40), owners: out.counts.owners,
@@ -179,7 +197,7 @@ const report = {
   median: {
     loadTbtMs: med('loadTbtMs'), loadLongestTaskMs: med('loadLongestTaskMs'), bundleEvalMs: med('bundleEvalMs'), openThreadMs: med('openThreadMs'), renderAllMs: med('renderAllMs'), switchBotMs: med('switchBotMs'),
     settingsFirstMs: med('settingsFirstMs'), settingsAgainMs: med('settingsAgainMs'), heapMB: med('heapMB'), domNodes: med('domNodes'),
-    stream: Object.fromEntries(['frames', 'slowFrames', 'worstFrameMs', 'longAnimationFrames', 'longAnimationFrameMs', 'loafScriptMs', 'loafBlockingMs', 'keyLatencyP50', 'keyLatencyP95', 'keyLatencyMax', 'commits', 'renders'].map((k) => [k, sm(k)])),
+    stream: Object.fromEntries(['scriptMs', 'taskMs', 'textFrames', 'frames', 'slowFrames', 'worstFrameMs', 'longAnimationFrames', 'longAnimationFrameMs', 'loafScriptMs', 'loafBlockingMs', 'keyLatencyP50', 'keyLatencyP95', 'keyLatencyMax', 'commits', 'renders'].map((k) => [k, sm(k)])),
   },
   all: results,
   streaming,

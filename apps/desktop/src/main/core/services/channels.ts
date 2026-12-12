@@ -116,6 +116,20 @@ export class ChannelsService {
       .catch((e) => this.ctx.log.warn('telegram voice message failed', errMsg(e)));
   }
 
+  /**
+   * A workflow's text out on Telegram bot `id` into chat `chatId` (answering `replyTo`), or `emoji` on that message:
+   * 'off' when the bot is gone or switched off, 'down' when it isn't connected now; throws when Telegram refuses it.
+   */
+  async deliver(id: string, chatId: string, o: { text?: string; replyTo?: string; emoji?: string }): Promise<'ok' | 'off' | 'down'> {
+    const c = this.stored(id);
+    if (!c?.enabled) return 'off';
+    const r = this.runners.get(id);
+    if (!r || c.status !== 'running') return 'down';
+    const replyTo = o.replyTo && /^\d+$/.test(o.replyTo) ? Number(o.replyTo) : undefined;
+    if (o.emoji) { if (!replyTo) throw new Error(t('shared.workflow.send.needsMessage')); await r.react(chatId, replyTo, o.emoji); } else await r.sendText(chatId, o.text ?? '', replyTo);
+    return 'ok';
+  }
+
   /** a turn sent from Telegram: its reply goes back there */
   trackTurn(agentMessageId: string, t: TelegramTurn): void { this.telegramTurns.set(agentMessageId, t); }
 
@@ -222,24 +236,14 @@ export class ChannelsService {
     return { channel: made ?? null };
   }
 
-  /** every enabled channel with a token (none while "Only in the cloud" holds: `paused`) */
+  /** every enabled channel with a token */
   async start(): Promise<void> {
-    // this computer's Telegram bots stop while only the cloud is used, and start again as they were when it isn't
-    this.offCloudOnly ??= this.ctx.s.cloudAccount?.onCloudOnlyChange((on) => {
-      void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
-    }) ?? null;
-    if (this.paused()) return;
     // the bots' Slack and Discord accounts start and stop with Telegram's (here and on the cloud)
     await Promise.all([
       ...this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()),
       this.ctx.s.messengers.start().catch((e) => this.ctx.log.warn('messengers start failed', errMsg(e))),
     ]);
   }
-
-  private offCloudOnly: (() => void) | null = null;
-
-  /** "Only in the cloud" holds on this computer (settings.cloudOnly): its Telegram bots don't listen; nothing about them is changed */
-  paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
     await Promise.all([...[...this.runners.values()].map((r) => r.stop(markStopped)), this.ctx.s.messengers.stop(markStopped)]);

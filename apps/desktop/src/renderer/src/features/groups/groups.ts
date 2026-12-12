@@ -81,9 +81,10 @@ export async function createGroup(p: { name: string; botIds: string[]; leadId?: 
 /** Change a group; its model pick shows at once (and goes back if the computer refuses it). */
 export async function updateGroup(id: string, patch: MethodParams<'groups.update'>['patch']): Promise<Group | undefined> {
   const before = getState().groups.find((g) => g.id === id);
-  if (before && (patch.providerId !== undefined || patch.modelId !== undefined || patch.effort !== undefined || patch.pinned !== undefined)) {
+  if (before && (patch.providerId !== undefined || patch.modelId !== undefined || patch.effort !== undefined || patch.pinned !== undefined || patch.folder !== undefined)) {
     const next: Group = { ...before };
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.folder !== undefined) { if (patch.folder) next.folder = patch.folder; else delete next.folder; }
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
     else if (patch.providerId !== undefined) { if (patch.providerId !== before.providerId) { delete next.modelId; delete next.effort; } next.providerId = patch.providerId; }
     if (patch.modelId !== undefined) { if (patch.modelId) next.modelId = patch.modelId; else delete next.modelId; }

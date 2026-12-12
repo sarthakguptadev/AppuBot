@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ProviderLimits } from '@appubot/protocol';
-import { modelRowLimits } from './limits';
+import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
+import { clockTime } from './format';
+import { LIMIT_HISTORY_KEEP_MS, LIMIT_HISTORY_MAX, LIMIT_SAMPLE_GAP_MS, addLimitSamples, agentOutText, heldWindow, limitResetFromText, modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
-  resetText, shortReset, updatedAgoText, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
+  agentWindows, limitAlerts, resetText, holdTime, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
 } from './limits';
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0); // 6 Nov 2026 12:00 UTC
@@ -256,6 +257,11 @@ describe('words', () => {
     expect(updatedAgoText(NOW - 10_000, NOW)).toBe('updated just now');
     expect(updatedAgoText(NOW - 5 * H, NOW)).toBe('updated 5 h ago');
   });
+  it('a held message’s time: the clock today, the weekday too on another day', () => {
+    const noon = new Date(2026, 10, 6, 12, 0).getTime();
+    expect(holdTime(noon + 2 * H, noon)).toBe(clockTime(noon + 2 * H));
+    expect(holdTime(noon + 2 * 24 * H, noon)).toMatch(/^\w{3} /);
+  });
   it('names a window’s models and the sources', () => {
     const l = limitsFromClaudeUsage('claude-code', { subscription_type: 'pro', rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: null }, seven_day_opus: { utilization: 2, resets_at: null } } }, NOW);
     const models = [{ id: 'default', name: 'Default (recommended)', description: 'Opus 5.5' }, { id: 'claude-opus-5-5', name: 'Opus 5.5' }, { id: 'claude-opus-4-8', name: 'Opus 4.8' }, { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' }];
@@ -361,5 +367,199 @@ describe('the Grok, Cursor, Kimi and Antigravity readers', () => {
   it('names every source', () => {
     const at = (providerId: string, source: ProviderLimits['source']): ProviderLimits => ({ providerId, status: 'ok', windows: [{ id: 'w', label: 'Week', usedPercent: 1, scope: { kind: 'all' } }], updatedAt: NOW, source });
     expect(limitsSourcesText([at('grok', 'grok'), at('cursor', 'cursor'), at('kimi', 'kimi'), at('antigravity-acp', 'antigravity')])).toBe('Read from Grok, Cursor, Kimi and Google with your own sign-in.');
+  });
+});
+
+describe('pace', () => {
+  const week = (usedPercent: number, resetsIn: number, extra: Partial<LimitWindow> = {}): LimitWindow =>
+    ({ id: 'w', label: 'Week', minutes: 7 * 24 * 60, usedPercent, resetsAt: NOW + resetsIn, scope: { kind: 'all' }, ...extra });
+
+  it('is how much of the window’s time has gone', () => {
+    expect(windowPace(week(0, 7 * 24 * H), NOW)).toBe(0);
+    expect(windowPace(week(0, 3.5 * 24 * H), NOW)).toBe(0.5);
+    expect(windowPace(week(0, 24 * H), NOW)).toBeCloseTo(6 / 7);
+  });
+
+  it('is unknown without a length or a reset, or once the reset has passed', () => {
+    expect(windowPace({ minutes: undefined, resetsAt: NOW + H }, NOW)).toBeUndefined();
+    expect(windowPace({ minutes: 300, resetsAt: undefined }, NOW)).toBeUndefined();
+    expect(windowPace(week(10, -1), NOW)).toBeUndefined();
+  });
+
+  it('says when a window runs out at its rate so far, only before its reset', () => {
+    // half the week gone, 80% used: the rest (20%) goes in a quarter of the time so far
+    const fast = week(80, 3.5 * 24 * H);
+    expect(runsOutAt(fast, NOW)).toBe(NOW + Math.round(3.5 * 24 * H * 0.25));
+    expect(runsOutText(fast, NOW)).toBe('Runs out in ~21h');
+    // half gone, 40% used: lasts past the reset
+    expect(runsOutAt(week(40, 3.5 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutText(week(40, 3.5 * 24 * H), NOW)).toBe('');
+  });
+
+  it('says nothing early in a window, when nothing is used, or once it is out', () => {
+    expect(runsOutAt(week(30, 6.5 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(0, 2 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(100, 2 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(60, 2 * 24 * H, { status: 'rejected' }), NOW)).toBeUndefined();
+  });
+
+  it('evens the average rate with the recent one from the window’s samples', () => {
+    // half the week gone, 50% used: 1% per 3.36h on average, lasting to the reset
+    const w = week(50, 3.5 * 24 * H);
+    expect(runsOutAt(w, NOW)).toBeUndefined();
+    // but 20% went in the last day: the evened rate runs out first
+    const lately: LimitSample[] = [{ providerId: 'claude-code', windowId: w.id, ts: NOW - 24 * H, usedPercent: 30 }];
+    const average = 50 / (3.5 * 24 * H);
+    const recent = 20 / (24 * H);
+    expect(runsOutAt(w, NOW, lately)).toBe(Math.round(NOW + 50 / ((average + recent) / 2)));
+    expect(runsOutText(w, NOW, lately)).not.toBe('');
+    // nothing used lately: half the average rate
+    const busy = week(80, 3.5 * 24 * H);
+    const idle: LimitSample[] = [{ providerId: 'claude-code', windowId: busy.id, ts: NOW - 24 * H, usedPercent: 80 }];
+    expect(runsOutAt(busy, NOW, idle)).toBe(Math.round(NOW + 20 / (80 / (3.5 * 24 * H) / 2)));
+  });
+
+  it('keeps the average when the samples are too new, from before the window, or from before a reset', () => {
+    const w = week(80, 3.5 * 24 * H);
+    const plain = runsOutAt(w, NOW);
+    const at = (ts: number, usedPercent: number): LimitSample[] => [{ providerId: 'claude-code', windowId: w.id, ts, usedPercent }];
+    expect(runsOutAt(w, NOW, at(NOW - H, 70))).toBe(plain);
+    expect(runsOutAt(w, NOW, at(NOW - 4 * 24 * H, 10))).toBe(plain);
+    expect(runsOutAt(w, NOW, at(NOW - 24 * H, 95))).toBe(plain);
+  });
+});
+
+describe('limit history', () => {
+  const limits = (used: Record<string, number>, o: Partial<ProviderLimits> = {}): ProviderLimits => ({
+    providerId: 'claude-code', status: 'ok', updatedAt: NOW, source: 'claude',
+    windows: Object.entries(used).map(([id, usedPercent]) => ({ id, label: id, minutes: 300, usedPercent, resetsAt: NOW + 2 * H, scope: { kind: 'all' as const } })),
+    ...o,
+  });
+  const Q = LIMIT_SAMPLE_GAP_MS;
+  const start = Math.floor(NOW / Q) * Q;
+
+  it('adds a sample for each window whose use changed', () => {
+    const h: LimitSample[] = [];
+    expect(addLimitSamples(h, limits({ five_hour: 10, seven_day: 40 }), start)).toBe(true);
+    expect(addLimitSamples(h, limits({ five_hour: 10, seven_day: 40 }), start + Q)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 12, seven_day: 40 }), start + Q)).toBe(true);
+    expect(h).toEqual([
+      { providerId: 'claude-code', windowId: 'five_hour', ts: start, usedPercent: 10 },
+      { providerId: 'claude-code', windowId: 'seven_day', ts: start, usedPercent: 40 },
+      { providerId: 'claude-code', windowId: 'five_hour', ts: start + Q, usedPercent: 12 },
+    ]);
+  });
+
+  it('keeps one sample per window per quarter hour, and a reset beside it', () => {
+    const h: LimitSample[] = [];
+    addLimitSamples(h, limits({ five_hour: 10 }), start);
+    addLimitSamples(h, limits({ five_hour: 14 }), start + 60_000);
+    addLimitSamples(h, limits({ five_hour: 18 }), start + 120_000);
+    expect(h).toEqual([{ providerId: 'claude-code', windowId: 'five_hour', ts: start + 120_000, usedPercent: 18 }]);
+    addLimitSamples(h, limits({ five_hour: 1 }), start + 180_000);
+    expect(h.map((x) => x.usedPercent)).toEqual([18, 1]);
+  });
+
+  it('skips failed and signed-out reads, and windows whose reset has passed', () => {
+    const h: LimitSample[] = [];
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'error' }), start)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'signed_out' }), start)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }), NOW + 3 * H)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'live' }), start)).toBe(true);
+  });
+
+  it('drops samples past 31 days, and the oldest past its size', () => {
+    const h: LimitSample[] = [{ providerId: 'codex', windowId: 'w', ts: start - LIMIT_HISTORY_KEEP_MS - 1, usedPercent: 5 }];
+    addLimitSamples(h, limits({ five_hour: 10 }), start);
+    expect(h.map((x) => x.providerId)).toEqual(['claude-code']);
+    const full: LimitSample[] = Array.from({ length: LIMIT_HISTORY_MAX }, (_, i) => ({ providerId: 'codex', windowId: 'w', ts: start - H + i, usedPercent: i }));
+    addLimitSamples(full, limits({ five_hour: 10 }), start);
+    expect(full).toHaveLength(LIMIT_HISTORY_MAX);
+    expect(full[0]!.usedPercent).toBe(1);
+    expect(full.at(-1)).toMatchObject({ providerId: 'claude-code', usedPercent: 10 });
+  });
+});
+
+describe('limit alerts', () => {
+  const lim = (windows: LimitWindow[], extra: Partial<ProviderLimits> = {}): ProviderLimits => ({ providerId: 'codex', status: 'ok', windows, updatedAt: NOW, source: 'codex', ...extra });
+  const win = (id: string, usedPercent: number, extra: Partial<LimitWindow> = {}): LimitWindow => ({ id, label: id, minutes: 300, usedPercent, resetsAt: NOW + H, scope: { kind: 'all' }, ...extra });
+  const sent = (alerts: ReturnType<typeof limitAlerts>) => new Set(alerts.flatMap((a) => a.keys));
+
+  it('tells once when a window passes 80% used, then once at 95%', () => {
+    expect(limitAlerts(undefined, lim([win('5h', 79)]), new Set(), NOW)).toEqual([]);
+    const at80 = limitAlerts(undefined, lim([win('5h', 82)]), new Set(), NOW);
+    expect(at80.map((a) => [a.kind, a.percent])).toEqual([['used', 80]]);
+    expect(limitAlerts(undefined, lim([win('5h', 90)]), sent(at80), NOW)).toEqual([]);
+    const at95 = limitAlerts(undefined, lim([win('5h', 96)]), sent(at80), NOW);
+    expect(at95.map((a) => [a.kind, a.percent])).toEqual([['used', 95]]);
+    expect(limitAlerts(undefined, lim([win('5h', 100)]), new Set([...sent(at80), ...sent(at95)]), NOW)).toEqual([]);
+  });
+
+  it('a jump past both sends the 95 alone and remembers both', () => {
+    const a = limitAlerts(undefined, lim([win('5h', 97)]), new Set(), NOW);
+    expect(a.map((x) => x.percent)).toEqual([95]);
+    expect(limitAlerts(undefined, lim([win('5h', 97)]), sent(a), NOW)).toEqual([]);
+  });
+
+  it('tells again in the next window, once it has reset', () => {
+    const first = limitAlerts(undefined, lim([win('5h', 85)]), new Set(), NOW);
+    expect(limitAlerts(undefined, lim([win('5h', 85, { resetsAt: NOW + 6 * H })]), sent(first), NOW).map((a) => a.percent)).toEqual([80]);
+  });
+
+  it('leaves a single model’s own cap out when a window counts all the models', () => {
+    const spark = win('spark', 99, { scope: { kind: 'models', slugs: ['spark'] } });
+    expect(limitAlerts(undefined, lim([win('5h', 10), spark]), new Set(), NOW)).toEqual([]);
+    expect(agentWindows(lim([spark])).map((w) => w.id)).toEqual(['spark']);
+  });
+
+  it('says nothing for numbers kept from a failed read', () => {
+    expect(limitAlerts(undefined, lim([win('5h', 99)], { status: 'error' }), new Set(), NOW)).toEqual([]);
+  });
+
+  it('tells when a used-up window is back, once', () => {
+    const prev = lim([win('5h', 100, { status: 'rejected' })]);
+    const next = lim([win('5h', 3, { resetsAt: NOW + 5 * H })]);
+    const back = limitAlerts(prev, next, new Set(), NOW).filter((a) => a.kind === 'back');
+    expect(back).toHaveLength(1);
+    expect(limitAlerts(prev, next, sent(back), NOW).filter((a) => a.kind === 'back')).toEqual([]);
+    // the same numbers again, their reset passed but not read anew: not back yet
+    const passed = lim([win('5h', 100, { resetsAt: NOW - 1, status: 'rejected' })]);
+    expect(limitAlerts(passed, passed, new Set(), NOW).filter((a) => a.kind === 'back')).toEqual([]);
+  });
+});
+
+describe('agentOutText', () => {
+  const win = (over: Partial<LimitWindow>): LimitWindow => ({ id: 'w', label: 'Week', minutes: 10_080, usedPercent: 40, resetsAt: NOW + 3 * H, scope: { kind: 'all' }, ...over });
+  const lim = (windows: LimitWindow[], over: Partial<ProviderLimits> = {}): ProviderLimits => ({ providerId: 'p', status: 'ok', windows, updatedAt: NOW, source: 'claude', ...over });
+  it('names the window and its reset once every model is past it', () => {
+    const at = NOW + 3 * H;
+    expect(agentOutText(lim([win({ usedPercent: 100, resetsAt: at })]), NOW)).toBe(`Week limit · resets ${holdTime(at, NOW)}`);
+    expect(agentOutText(lim([win({ usedPercent: 100, minutes: undefined, resetsAt: at })]), NOW)).toBe(`Limit · resets ${holdTime(at, NOW)}`);
+    expect(agentOutText(lim([win({ usedPercent: 100, resetsAt: undefined })]), NOW)).toBe('Limit reached');
+    expect(agentOutText(lim([win({})], { spendLimitReached: true }), NOW)).toBe('Limit reached');
+  });
+  it('says nothing while a model can still answer, or the agent carries on with credits', () => {
+    expect(agentOutText(lim([win({})]), NOW)).toBeUndefined();
+    expect(agentOutText(lim([win({ usedPercent: 100 })], { credits: true }), NOW)).toBeUndefined();
+    const rest = win({ usedPercent: 100, scope: { kind: 'rest' } });
+    expect(agentOutText(lim([rest, win({ id: 'm', scope: { kind: 'models', slugs: ['spark'] } })]), NOW)).toBeUndefined();
+    expect(agentOutText(lim([rest]), NOW)).toMatch(/^Week limit/);
+  });
+});
+
+describe('a model held on a limit its meters don’t show', () => {
+  it('reads the reset an error names', () => {
+    const local = new Date(2026, 10, 6, 10, 0).getTime();
+    expect(limitResetFromText('Claude AI usage limit reached|1765432100', local)).toBe(1765432100_000);
+    expect(limitResetFromText("You've hit your limit · resets 3pm", local)).toBe(new Date(2026, 10, 6, 15, 0).getTime());
+    expect(limitResetFromText('limit reached, resets at 9:30 am', local)).toBe(new Date(2026, 10, 7, 9, 30).getTime());
+    expect(limitResetFromText('Rate limited', local)).toBeUndefined();
+  });
+
+  it('is a used-up window of its own for that model only', () => {
+    const l: ProviderLimits = { providerId: 'p', status: 'ok', windows: [heldWindow({ id: 'opus', name: 'Opus 5.5' }, NOW + H)], updatedAt: NOW, source: 'live' };
+    expect(l.windows[0]).toMatchObject({ label: 'Limit · Opus 5.5', models: 'Opus 5.5', usedPercent: 100, resetsAt: NOW + H });
+    expect(limitsForModel(l, { id: 'opus' }, NOW)).toMatchObject({ tone: 'out', backAt: NOW + H });
+    expect(limitsForModel(l, { id: 'sonnet' }, NOW)).toBeUndefined();
   });
 });

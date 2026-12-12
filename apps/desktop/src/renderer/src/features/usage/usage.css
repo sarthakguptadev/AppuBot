@@ -1,0 +1,33 @@
+/* The Usage page's series colours: one per agent (Codex, Claude, Grok, then the others in order), in both themes. */
+.usage-page {
+  --usage-lilac: #8f7cf0;
+  --usage-claude: #d97757;
+  --usage-cyan: #2fa9c9;
+  --usage-pink: #e0679f;
+  --usage-green: #3aa466;
+  --usage-amber: #d99a28;
+  --usage-blue: #4683e8;
+}
+.dark .usage-page {
+  --usage-lilac: #b0a2fa;
+  --usage-claude: #e3896a;
+  --usage-cyan: #63c8e2;
+  --usage-pink: #f08cbc;
+  --usage-green: #5cc98a;
+  --usage-amber: #f0bd55;
+  --usage-blue: #78acf8;
+}
+
+/* a table too wide for the page scrolls sideways, fading at the edge it hides */
+.usage-scroll { scrollbar-width: none; }
+.usage-scroll::-webkit-scrollbar { display: none; }
+.usage-scroll[data-fade~='start'] { mask-image: linear-gradient(to right, transparent, #000 24px); }
+.usage-scroll[data-fade~='end'] { mask-image: linear-gradient(to left, transparent, #000 24px); }
+.usage-scroll[data-fade~='start'][data-fade~='end'] { mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+
+/* a breakdown tab's table comes in */
+@keyframes usage-in {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
+}
+.usage-in { animation: usage-in 150ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .usage-in { animation: none; } }

@@ -22,6 +22,7 @@ import { usePageSrc } from '../chat/PagePart';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { openInApp } from './FileViewer';
+import type { ChatRef } from '../library/library';
 import { ClipPlayer } from './ClipPlayer';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
@@ -164,7 +165,7 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
  * messages in the chat) right under it, playing, here in the panel: never a window of its own. A second press folds it
  * away. One plays at a time in the whole window; the bot's colour lights it.
  */
-function AudioRow({ f }: { f: FileAttachment }) {
+export function AudioRow({ f, actions }: { f: FileAttachment; actions?: ReactNode }) {
   useT();
   const src = useFileSrc(f);
   const color = useStore((s) => selectSelectedBot(s)?.color);
@@ -187,6 +188,7 @@ function AudioRow({ f }: { f: FileAttachment }) {
           </span>
         </button>
         <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
+          {actions}
           {remote ? (
             <Tooltip label={t('chat.media.download')}>
               <Button variant="ghost" size="icon-sm" icon={Download} aria-label={t('files.download', { name: f.name })} onClick={() => void downloadRemoteFile(f)} />
@@ -220,11 +222,14 @@ function AudioRow({ f }: { f: FileAttachment }) {
   );
 }
 
-/** A document or a sound: its name, kind and size, with Open and where it is kept under the pointer. */
-function FileRow({ f }: { f: FileAttachment }) {
+/**
+ * A document or a sound: its name, kind and size, with Open and where it is kept under the pointer. `chat` and
+ * `actions`: a page of many chats' files (the Library) adds its Go to chat, here and in the viewer.
+ */
+export function FileRow({ f, chat, actions }: { f: FileAttachment; chat?: ChatRef; actions?: ReactNode }) {
   // in the app where it can be shown (text, Markdown, a table), else in its own app
   useT();
-  const open = () => openInApp(f);
+  const open = () => openInApp(f, chat);
   // a remote computer's file: Download (into this Mac's Downloads) instead of showing it in Finder
   const remote = useRemoteComputer();
   const busy = progressLabel(useFileProgress(f));
@@ -244,6 +249,7 @@ function FileRow({ f }: { f: FileAttachment }) {
       </button>
       {/* under the pointer only, and taking no room until then: the row runs to the panel's edge */}
       <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
+        {actions}
         <Tooltip label={t('chat.media.open')}>
           <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('files.open', { name: f.name })} onClick={open} />
         </Tooltip>

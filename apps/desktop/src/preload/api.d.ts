@@ -43,7 +43,8 @@ export interface AppuBotDesktopApi {
    * process older than the window (a dev reload): the window then keeps the bytes in memory and the browser saves them.
    */
   remoteFile?(req:
-    | { op: 'cached' | 'open' | 'download'; ref: RemoteFileRef }
+    | { op: 'cached' | 'open'; ref: RemoteFileRef }
+    | { op: 'download'; ref: RemoteFileRef; quiet?: boolean }
     | { op: 'read'; ref: RemoteFileRef }
     | { op: 'save'; ref: RemoteFileRef; bytes: Uint8Array }
     | { op: 'forget'; computer?: string }): Promise<string | Uint8Array | null>;
@@ -77,6 +78,8 @@ export interface AppuBotDesktopApi {
   onNativeTheme(cb: (dark: boolean) => void): () => void;
   getNativeTheme(): Promise<boolean>;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  /** the window's zoom, 1 for 100% (Settings › Appearance › Interface size; the View menu's zoom is the same one) */
+  zoom: { get(): number; set(factor: number): void };
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;
@@ -99,6 +102,8 @@ export interface AppuBotDesktopApi {
   onQuitRequest(cb: (req: { id: number; working: number }) => void): () => void;
   /** Main stopped waiting for that request (no ack in time, the window hung, or the app is stopping): drop its dialog. */
   onQuitCancel(cb: (id: number) => void): () => void;
+  /** ⌘Q while a bot works (macOS): the hint to show over the window, null once it goes */
+  onQuitHint(cb: (hint: { botIds: string[]; working: number } | null) => void): () => void;
   quitAck(id: number): void;
   answerQuit(id: number, ok: boolean): void;
   /** The menu bar's call bar (`?view=voicebar`): its content size, so the window fits it with its bottom edge kept. */
@@ -118,6 +123,8 @@ export interface AppuBotDesktopApi {
   floatShow(show: boolean): void;
   /** Opens a bot (or the new bot dialog) in the main window, in front of the app in use. */
   openInApp(to: { botId: string } | { newBot: true }): void;
+  /** the main window only: the Dashboard in a window of its own (electron/dashboardWindow.ts), or the open one brought forward */
+  openDashboardWindow(): void;
   /** The push-to-talk panel is done (sent, cancelled, or left): it hides until the shortcut comes again. */
   talkHide(): void;
   /** The push-to-talk shortcut was pressed: `fresh` when it just opened the panel, else while the panel is up. */
@@ -137,14 +144,20 @@ export interface AppuBotDesktopApi {
   /**
    * The menu bar menu opens a place in the window: Settings, the support chat or a bot. A clicked notification opens
    * its chat (`chat`: `id` the thread, or `groupId` a group's room) on the computer it is on (`computer`: `local`,
-   * `cloud`, `cloud:<team>`), which the window switches to first.
+   * `cloud`, `cloud:<team>`), which the window switches to first. An `appubot://apps/open` link opens Connect apps
+   * on one app (`apps`: `id` its slug).
    */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat'; id?: string; computer?: string; groupId?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow'; id?: string; computer?: string; groupId?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.
    */
   onAppsSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
+  /**
+   * Photon's sign-in for a bot's iMessage, started for the cloud computer, came back to `appubot://imessage/signed-in`
+   * (main checked the link): hand it to the cloud with `messengers.finishSignIn`.
+   */
+  onImessageSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
   /** The main window's voice mode started: an open menu bar call hangs up through its own end path. */
   endVoiceBar(): void;
 }

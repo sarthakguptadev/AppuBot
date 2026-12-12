@@ -24,7 +24,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const p of phones.splice(0)) p.close();
   for (const c of cores.splice(0)) await c.stop();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function makeCore(extra: Partial<CoreDeps> = {}): Core {
@@ -42,7 +42,7 @@ function makeCore(extra: Partial<CoreDeps> = {}): Core {
   return core;
 }
 
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

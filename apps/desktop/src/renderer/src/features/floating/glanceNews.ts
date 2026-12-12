@@ -18,7 +18,7 @@ import type { Bot, Message, PermissionRequest } from '@appubot/protocol';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { IN_FRONT_KEY, useStore } from '../../lib/store';
-import { besideChatInFront, newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
+import { besideChatInFront, chatsToLoad, newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
 
 /** the main window's unread marks (lib/store.ts) */
 const UNREAD_KEY = 'appubot:unread:v1';
@@ -51,6 +51,8 @@ export interface BotCell extends Cell {
   fresh: boolean;
   /** its newest activity, for the time when it is idle */
   lastAt: number;
+  /** a message of it waits on a usage limit (`Thread.held`): when the limit resets, 0 when not known */
+  heldUntil?: number;
 }
 
 export interface Glance {
@@ -167,8 +169,9 @@ export function useGlance(seed?: GlanceSeed): Glance {
   }, []);
 
   // a thread waiting on a question needs its messages to show the question
+  const asked = useRef(new Set<string>());
   useEffect(() => {
-    for (const th of threads) if (th.status === 'waiting' && th.source !== 'group' && !convo[th.id]?.loaded) void loadConversation(th.id);
+    for (const id of chatsToLoad(threads, convo, asked.current)) void loadConversation(id);
   }, [threads, convo]);
 
   const glance = useMemo(() => {
@@ -227,7 +230,8 @@ export function useGlance(seed?: GlanceSeed): Glance {
         const last = lastMessage(messagesOf(running.id));
         state = workState(last?.role === 'agent' && last.status === 'streaming' ? botWorkMood(last.parts) : undefined);
       } else if (freshBots.has(bot.id)) state = 'replied';
-      return { bot, botId: bot.id, name: bot.name, state, at: top?.at ?? lastAt, asks: mine.length, busy: !!running, fresh: freshBots.has(bot.id), lastAt };
+      const held = own.find((th) => th.held)?.held;
+      return { bot, botId: bot.id, name: bot.name, state, at: top?.at ?? lastAt, asks: mine.length, busy: !!running, fresh: freshBots.has(bot.id), lastAt, ...(held ? { heldUntil: held.until ?? 0 } : {}) };
     });
 
     return { cells: rankCells(cells), wakes: besideChatInFront(rankWakes([...asks, ...news]), inFront), asks: besideChatInFront(rankWakes(asks), inFront) };

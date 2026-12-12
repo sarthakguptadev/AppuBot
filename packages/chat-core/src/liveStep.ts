@@ -73,3 +73,15 @@ export function liveStepLabel(parts: readonly Part[]): string | undefined {
   }
   return undefined;
 }
+
+/** The step a live turn did before the one it is on now (its newest call with plain words that says something else), for a second line. */
+export function previousStepLabel(parts: readonly Part[]): string | undefined {
+  const now = liveStepLabel(parts);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]!;
+    if (p.type !== 'tool_call' || isMemoryTool(p)) continue;
+    const label = stepLabel(p);
+    if (label && label !== now) return label;
+  }
+  return undefined;
+}

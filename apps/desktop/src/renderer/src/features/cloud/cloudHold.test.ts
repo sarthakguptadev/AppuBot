@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_MS, IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
+import { AWAY_MS, IDLE_CLOSE_MS, OFF_SCREEN_MS, holdLeftMs, holdsCloud } from './cloudHold';
 
 const M = 60_000;
 
@@ -22,5 +22,12 @@ describe('cloudHold: when the desktop keeps the cloud computer connected', () =>
   it('the values: 5 min behind, 30 min in front', () => {
     expect(IDLE_CLOSE_MS).toBe(5 * M);
     expect(AWAY_MS).toBe(30 * M);
+  });
+  it('off screen (All with another computer on screen, or another one picked): a minute after it left, window in front or not', () => {
+    expect(OFF_SCREEN_MS).toBe(M);
+    expect(holdsCloud({ visible: true, focused: true, sinceLookMs: OFF_SCREEN_MS - 1, onScreen: false })).toBe(true);
+    expect(holdsCloud({ visible: true, focused: true, sinceLookMs: OFF_SCREEN_MS, onScreen: false })).toBe(false);
+    expect(holdLeftMs({ visible: true, focused: true, sinceLookMs: 10_000, onScreen: false })).toBe(OFF_SCREEN_MS - 10_000);
+    expect(holdsCloud({ visible: false, focused: true, sinceLookMs: 0, onScreen: false })).toBe(false);
   });
 });

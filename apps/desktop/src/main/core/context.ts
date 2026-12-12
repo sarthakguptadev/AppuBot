@@ -25,12 +25,18 @@ import type { GoalsService } from './services/goals';
 import type { TasksService } from './services/tasks';
 import type { ChannelsService } from './services/channels';
 import type { MessengersService } from './services/messengers';
+import type { PhotonOrigins } from './services/photon';
 import type { ComposioService } from './services/composio';
 import type { ComposioConnect } from './services/composioConnect';
 import type { RemoteMcp } from './services/mcpRemote';
 import type { FilesService } from './services/files';
 import type { AgentBridgeService } from './services/agentBridge';
 import type { DocumentsService } from './services/documents';
+import type { DashboardService } from './services/dashboard';
+import type { WorkflowsService } from './services/workflows';
+import type { WorkflowTools } from './services/workflowTools';
+import type { WorkflowChatService } from './services/workflowChat';
+import type { LibraryTools } from './services/libraryTools';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -48,6 +54,7 @@ import type { CodexCli, LiveCallService } from './services/liveCall';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
 import type { MessageSearchService } from './services/messageSearch';
+import type { LibraryFoldersService } from './services/libraryFolders';
 import type { TodayDigestService } from './services/todayDigest';
 import type { UsageService } from './services/usage';
 import type { LimitsService } from './services/limits';
@@ -62,6 +69,8 @@ import type { OutsideApiService } from './services/outsideApi';
 import type { MacFilesService } from './services/macFiles';
 import type { ControlBarHost, DesktopControlService } from './services/desktopControl';
 import type { StorageService } from './services/storage';
+import type { MachineLoad } from './services/machineLoad';
+import type { MachineAlertsService } from './services/machineAlerts';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BackupService } from './services/backup';
@@ -232,6 +241,8 @@ export interface CoreDeps {
   keychainItem?: (service: string) => boolean;
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
+  /** where Photon (a bot's iMessage) answers; tests point it at a stand-in */
+  photon?: PhotonOrigins;
   /** override the client for apps on their own servers (tests) */
   remoteMcp?: () => RemoteMcp;
   /** Show a path in Finder: folders open, files are revealed (never launched). Falls back to openExternal(file://). */
@@ -240,6 +251,8 @@ export interface CoreDeps {
   openFile?: (path: string) => Promise<void> | void;
   /** moves a file to the OS's Trash (Electron `shell.trashItem`): the old version of a file a bot on another computer replaced (`macLink.put`) */
   trashItem?: (path: string) => Promise<void>;
+  /** the person's Downloads folder (Electron `app.getPath('downloads')`; absent: ~/Downloads) */
+  downloadsDir?: () => string;
   /** shows a notification; resolves with whether the OS took it (`error` says why not) */
   nativeNotify: (title: string, body: string, onClick?: () => void) => Promise<NotifyResult> | void;
   /** whether the OS shows AppuBot's notifications (absent: `unknown`) */
@@ -297,6 +310,10 @@ export interface CoreDeps {
    * (`local`: this one; `cloud`: the person's own cloud computer; `cloud:<team>`: a team's), switching to it first.
    */
   openChat?: (to: { computer: string; threadId?: string; groupId?: string }) => void;
+  /** a notification about a setting was clicked: the window comes forward on that Settings section */
+  openSettings?: (section: string) => void;
+  /** a notification about a workflow was clicked: the window comes forward on it in Workflows */
+  openWorkflow?: (id: string) => void;
   /** a voice call from the menu bar is open (`electron/voiceBar.ts`): a downloaded update doesn't restart meanwhile */
   voiceCallOpen?: () => boolean;
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */
@@ -357,6 +374,10 @@ export interface CoreDeps {
   sideThreads?: boolean;
   /** how long after the core starts side threads carry on (10 s; tests shorten it) */
   taskResumeMs?: number;
+  /** how long after a goal's or a side thread's turn AppuBot sends it on (`GOAL_GAP_MS`, 1.5 s; tests shorten it) */
+  goalGapMs?: number;
+  /** how long a workflow step waits before each try again (tests: short; default `WORKFLOW_RETRY_WAIT_MS`) */
+  workflowRetryMs?: readonly number[];
   /** each step of a side thread's report once it is on disk (tests: one that throws stops the report there, as a crash would) */
   taskStep?: (step: 'reported' | 'posted' | 'woke', id: string) => void;
   /**
@@ -419,7 +440,7 @@ export interface Services {
   /** side threads: chats a bot starts for parts of a task, and their reports (`services/tasks.ts`) */
   tasks: TasksService;
   channels: ChannelsService;
-  /** the bots' Slack and Discord accounts (`services/messengers.ts`); started and stopped with `channels` */
+  /** the bots' Slack, Discord, WhatsApp and iMessage accounts (`services/messengers.ts`); started and stopped with `channels` */
   messengers: MessengersService;
   composio: ComposioService;
   /** the connected apps of a login scope (a team member's own on a team's computer; `''` is `composio`) */
@@ -438,6 +459,15 @@ export interface Services {
   agentBridge: AgentBridgeService;
   /** documents (PDF, Word, Excel, PowerPoint), queries over data files and dashboards for the bots */
   documents: DocumentsService;
+  /** the Dashboard: the cards the bots keep and their refreshes (`services/dashboard.ts`) */
+  dashboard: DashboardService;
+  /** Workflows: steps that run on their own, and their runs (`services/workflows.ts`) */
+  workflows: WorkflowsService;
+  /** a bot's workflow tools, with the person's Allow (`services/workflowTools.ts`) */
+  workflowTools: WorkflowTools;
+  /** a workflow's chat: a bot changes the board from plain words (`services/workflowChat.ts`) */
+  workflowChat: WorkflowChatService;
+  libraryTools: LibraryTools;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;
@@ -454,6 +484,8 @@ export interface Services {
   memory: MemorySearchService;
   /** search across every chat's messages (`services/messageSearch.ts`) */
   search: MessageSearchService;
+  /** the Library's folders (`services/libraryFolders.ts`) */
+  libraryFolders: LibraryFoldersService;
   /** the morning notification of what the bots did (`services/todayDigest.ts`) */
   digest: TodayDigestService;
   usage: UsageService;
@@ -466,6 +498,9 @@ export interface Services {
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;
+  /** how busy this computer is (the Usage page's machine meter) */
+  machineLoad: MachineLoad;
+  machineAlerts: MachineAlertsService;
   characters: CharactersService;
   /** "Download my bots" on an AppuBot Cloud computer (a zip over the channel) */
   cloudExport: CloudExportService;

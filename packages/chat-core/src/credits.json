@@ -129,21 +129,6 @@
   },
   {
     "kind": "code",
-    "name": "dithercn",
-    "by": "Leo",
-    "url": "https://github.com/opencoredev/dithercn",
-    "used": "The look of Home's dotted bar chart: a solid cap over a body that thins toward the axis, and the picked bar filling in denser.",
-    "files": [
-      "apps/desktop/src/renderer/src/features/home/dither.ts"
-    ],
-    "license": "MIT",
-    "holders": [
-      "2026 Leo",
-      "2026 Shadcn Labs"
-    ]
-  },
-  {
-    "kind": "code",
     "name": "Silero VAD",
     "by": "Silero Team",
     "url": "https://github.com/snakers4/silero-vad",
@@ -191,6 +176,13 @@
   },
   {
     "kind": "asset",
+    "name": "Caveat",
+    "by": "Impallari Type",
+    "url": "https://github.com/googlefonts/caveat",
+    "used": "The handwritten notes on Planning's first-run board (@fontsource-variable/caveat 5.3.1, latin). SIL Open Font License 1.1, Copyright 2014 The Caveat Project Authors."
+  },
+  {
+    "kind": "asset",
     "name": "Simple Icons",
     "by": "Simple Icons contributors",
     "url": "https://github.com/simple-icons/simple-icons",
@@ -223,6 +215,17 @@
     "by": "Hugeicons",
     "url": "https://hugeicons.com",
     "used": "The icons across both apps (its free set)."
+  },
+  {
+    "kind": "asset",
+    "name": "LobeHub Icons",
+    "by": "LobeHub",
+    "url": "https://github.com/lobehub/lobe-icons",
+    "used": "The Gemini, Kimi, DeepSeek, NVIDIA and OpenRouter marks (their SVG paths, in packages/chat-core/src/providers.ts).",
+    "license": "MIT",
+    "holders": [
+      "2023 LobeHub"
+    ]
   },
   {
     "kind": "service",

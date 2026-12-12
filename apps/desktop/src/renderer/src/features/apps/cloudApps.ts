@@ -56,7 +56,7 @@ export async function startCloudSignIn(): Promise<void> {
 }
 
 /** Waits until `client` has said hello, opening it if it is closed. */
-function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
+export function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
   if (client.state === 'connected') return Promise.resolve();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { off(); reject(new Error(tr('apps.cloud.noAnswer'))); }, ms);

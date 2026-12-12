@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { binaryIn, installFreeAgent, linkPath, openCodePackage, packageUrl, readPackageRecord } from './freeAgentInstall';
 
 const roots: string[] = [];
-afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 describe('which package', () => {
   it('names OpenCode 2’s build for the platform; x64 takes the baseline one', () => {

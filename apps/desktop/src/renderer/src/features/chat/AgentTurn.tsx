@@ -8,8 +8,11 @@
 // reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Bot, Message, Part } from '@appubot/protocol';
-import { BotAvatar, cn } from '../../components/ui';
+import { stripCitations, stripMarkdown, type Bot, type Message, type Part } from '@appubot/protocol';
+import { BotAvatar, cn, contextMenu } from '../../components/ui';
+import { replyMenuItems } from './chatMenus';
+import { selectedQuote, sendQuote } from './QuoteSelection';
+import { reactTo } from './Reactions';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
@@ -28,7 +31,7 @@ import { MessageActions } from './MessageActions';
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkMood, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood,
+  botWorkKind, botWorkMood, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood, type BotWork,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
@@ -39,6 +42,9 @@ import { Trans } from '../../lib/Trans';
 
 /** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
+/** the working row stays under a reply that just came in this long, then folds away (index.css .chat-working-leave) */
+export const WORKING_LINGER_MS = 500;
+const WORKING_LEAVE_MS = 240;
 
 interface Ctx {
   settled: boolean;
@@ -263,10 +269,12 @@ const workingStates = () => ({
  * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
  * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
  */
-const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood }: {
+const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, work }: {
   threadId: string; since: number;
   /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
   mood?: BotMood;
+  /** on a tool step, what it is about (chat-core botWorkKind) */
+  work?: BotWork;
   /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */
   botId?: string;
   /** what the bot is doing now, in plain words */
@@ -286,12 +294,27 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
       label={label}
-      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} />}
+      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} work={work} />}
       iconSize={26}
       time={<LiveElapsed since={since} />}
     />
   );
 });
+
+/** True for a moment after a turn stops streaming: the working row lingers under the reply, then folds away. */
+export function useWorkingLeave(streaming: boolean): boolean {
+  const [leaving, setLeaving] = useState(false);
+  const was = useRef(streaming);
+  useEffect(() => {
+    const ended = was.current && !streaming;
+    was.current = streaming;
+    if (!ended) { if (streaming) setLeaving(false); return; }
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), WORKING_LINGER_MS + WORKING_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [streaming]);
+  return leaving;
+}
 
 function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx; ended: boolean; answers: boolean; trail: boolean }) {
   const list = useMemo(() => chunkWork(answers ? voiceFirst(liveAnswerParts(msg.parts)) : msg.parts.map((part, index) => ({ part, index }))), [msg.parts, answers]);
@@ -300,12 +323,13 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
   const run = useMemo(() => (themed && answers ? bubbleRun(list) : undefined), [themed, answers, list]);
   const step = useMemo(() => (answers && !msg.from ? liveStepLabel(msg.parts) : undefined), [answers, msg.from, msg.parts]);
   const mood = useMemo(() => (msg.from ? undefined : botWorkMood(msg.parts)), [msg.from, msg.parts]);
+  const work = useMemo(() => (msg.from ? undefined : botWorkKind(msg.parts)), [msg.from, msg.parts]);
   return (
     <div className="flex flex-col">
       {ended || answers ? null : <WorkingHeader since={msg.createdAt} />}
       {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
       {/* with the work trail on, its status line above says the bot is working */}
-      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} /> : <ThinkingRow />}
+      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} work={work} /> : <ThinkingRow />}
     </div>
   );
 }
@@ -418,6 +442,23 @@ function useSettlePhase(streaming: boolean): Phase {
   return phase;
 }
 
+/** A reply's right-click (chatMenus.ts): its words copied as text or as Markdown, Quote for a selection, React ›. */
+function replyMenu(msg: Message) {
+  const markdown = stripCitations(layoutTurn(msg.parts).answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((s) => s.trim()).join('\n\n'));
+  const quote = selectedQuote(msg.threadId);
+  return replyMenuItems({
+    text: !!markdown.trim(),
+    quote: !!quote,
+    reacted: reactionBy(msg, 'user') ?? null,
+    on: {
+      copy: () => void navigator.clipboard.writeText(stripMarkdown(markdown)),
+      copyMarkdown: () => void navigator.clipboard.writeText(markdown),
+      quote: () => sendQuote(msg.threadId, quote),
+      react: (emoji) => void reactTo(msg, emoji),
+    },
+  });
+}
+
 export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
   const streaming = msg.status === 'streaming';
   // the answers view, always: `settings.chatView`'s "everything" layout is no longer the desktop's (its switch was
@@ -433,6 +474,8 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   else endRef.current ??= msg.updatedAt;
   const endAt = endRef.current ?? msg.updatedAt;
   const live = phase === 'live' || phase === 'hold';
+  // with the work trail on, its status line says the bot is working, and there is no row to leave
+  const leaving = useWorkingLeave(streaming) && answers && !(trail && !msg.from);
   // a hand-off's answer is the bot's that gave it (`Message.from`), not the chat's own bot's
   const botId = msg.from?.botId ?? useStore.getState().threads.find((t) => t.id === msg.threadId)?.botId;
   const bots = useStore((s) => s.bots);
@@ -451,7 +494,7 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   // `data-quotable`: text selected in a reply can be quoted into the next message (QuoteSelection);
   // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
   return (
-    <div data-quotable data-image-gallery className="contents">
+    <div data-quotable data-image-gallery className="contents" onContextMenu={contextMenu(() => replyMenu(msg))}>
       {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
       {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
       {live
@@ -461,6 +504,11 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
             <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
           </HandoffAnswer>
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
+      {leaving && !live ? (
+        <div className="chat-working-leave" aria-hidden>
+          <div><BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={msg.from ? undefined : liveStepLabel(msg.parts)} mood={msg.from ? undefined : botWorkMood(msg.parts)} work={msg.from ? undefined : botWorkKind(msg.parts)} /></div>
+        </div>
+      ) : null}
     </div>
   );
 });

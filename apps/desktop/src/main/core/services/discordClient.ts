@@ -10,6 +10,7 @@ import { discordChunks, discordInviteUrl } from '@appubot/chat-core';
 import type { Button, MessengerFace, MessengerTransport, OutFile, Place, TransportDeps } from './messengers';
 import { SignInError } from './messengers';
 import { t } from '../i18n';
+import type { WorkflowRole } from '@appubot/protocol';
 
 const API = 'https://discord.com/api/v10';
 /** guilds, guild messages, direct messages, message content */
@@ -22,7 +23,7 @@ const EYES = encodeURIComponent('👀');
 interface DUser { id: string; username: string; global_name?: string | null; bot?: boolean }
 interface DMessage {
   id: string; channel_id: string; guild_id?: string; author: DUser; content: string;
-  mentions?: { id: string }[]; attachments?: { url: string; filename: string; content_type?: string; size?: number }[];
+  mentions?: { id: string }[]; member?: { roles?: string[] }; attachments?: { url: string; filename: string; content_type?: string; size?: number }[];
 }
 
 export class DiscordClient implements MessengerTransport {
@@ -162,7 +163,7 @@ export class DiscordClient implements MessengerTransport {
         return new Uint8Array(await r.arrayBuffer());
       },
     }));
-    this.deps.events.message({ place: { conv: m.channel_id, replyTo: m.id }, user: { id: m.author.id, name: m.author.global_name || m.author.username }, text, files });
+    this.deps.events.message({ place: { conv: m.channel_id, replyTo: m.id }, user: { id: m.author.id, name: m.author.global_name || m.author.username }, text, files, ...(m.member?.roles ? { roles: m.member.roles } : {}) });
   }
 
   private async onInteraction(d: any): Promise<void> {
@@ -196,6 +197,17 @@ export class DiscordClient implements MessengerTransport {
     return j;
   }
 
+  /** the roles of the servers the bot is in (the first 20), highest first, without @everyone and the bots' own */
+  async roles(): Promise<WorkflowRole[]> {
+    const guilds = (await this.rest('GET', '/users/@me/guilds?limit=200') as { id: string; name: string }[] | null) ?? [];
+    const out: WorkflowRole[] = [];
+    for (const g of guilds.slice(0, 20)) {
+      const list = (await this.rest('GET', `/guilds/${g.id}/roles`) as { id: string; name: string; position: number; managed?: boolean }[] | null) ?? [];
+      for (const r of list.filter((x) => x.id !== g.id && !x.managed).sort((a, b) => b.position - a.position)) out.push({ id: r.id, name: r.name, ...(guilds.length > 1 ? { server: g.name } : {}) });
+    }
+    return out;
+  }
+
   async sendText(p: Place, md: string): Promise<void> {
     let first = true;
     for (const content of discordChunks(md)) {
@@ -215,6 +227,10 @@ export class DiscordClient implements MessengerTransport {
 
   async finishButtons(p: Place, ref: string, md: string): Promise<void> {
     await this.rest('PATCH', `/channels/${p.conv}/messages/${ref}`, { content: discordChunks(md)[0] ?? '', components: [] });
+  }
+
+  async react(p: Place, emoji: string): Promise<void> {
+    await this.rest('PUT', `/channels/${p.conv}/messages/${p.replyTo}/reactions/${encodeURIComponent(emoji)}/@me`);
   }
 
   working(p: Place, on: boolean): void {

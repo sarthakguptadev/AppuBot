@@ -18,6 +18,7 @@
 }
 .ab-bot :is(.ab-bot-look, .ab-bot-dot) { transform-box: fill-box; transform-origin: center; }
 .ab-bot :is(.ab-bot-joy, .ab-bot-body, .ab-bot-tilt) { transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }
+.ab-bot .ab-bot-act { transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }
 /* pressed (itself, or the row/button it leads): squished down, springing back on release */
 .ab-bot { transform-origin: 50% 100%; transition: scale 0.5s cubic-bezier(0.34, 2.1, 0.55, 1); }
 :is(.ab-bot:active, :where(button, a, [role='button'], [role='option']):active > .ab-bot) {
@@ -26,6 +27,8 @@
 }
 /* `ab-bot-calm`: no squish under the pointer and no looking at it (the chat header's capsule); its moods still move */
 .ab-bot.ab-bot-calm { scale: none; transition: none; }
+/* scrolled out of sight (BotAvatar.tsx watches it: data-watched, and data-seen while on screen): its loops hold still */
+.ab-bot[data-watched]:not([data-seen]) :is(.ab-bot-body, .ab-bot-dot) { animation-play-state: paused !important; }
 .ab-bot[data-still] *, .ab-bot[data-still] { animation: none !important; transition: none !important; }
 .ab-bot[data-still] { scale: none; }
 /* no motion: the dots hold still, the middle one lit */
@@ -38,8 +41,10 @@
 
 /* The drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size (botSolid.ts). */
 .ab-bot-stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
-.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
+.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-act, .ab-bot-part, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
 .ab-bot-svg { display: block; }
+/* the body and face over its moving parts (each a positioned layer of its own, behind it) */
+.ab-bot-shape > .ab-bot-svg { position: relative; }
 /* a body too light for a light surface: a hairline round its outline */
 .ab-bot-hull.ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
 .ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }

@@ -10,7 +10,7 @@ import { useAppearancePrefs, usePaintedPalette } from '../../lib/appearance';
 import { useChatPicture } from '../../lib/chatPicture';
 import { useIsDark } from '../../lib/theme';
 import { drawChatBackground, wallpaperSource, type BackgroundLook } from './chatBackgroundCanvas';
-import { DIM_DEFAULT, placement, scrimAt, type Size, type Wallpaper } from './wallpapers';
+import { DIM_DEFAULT, placement, scrimAt, type Size, type Wallpaper } from '@appubot/chat-core';
 
 /** how long a resize rests before the dots are worked out again */
 const SETTLE_MS = 160;

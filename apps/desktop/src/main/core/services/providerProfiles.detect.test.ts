@@ -10,7 +10,7 @@ import { silentLogger } from '../util';
 import { claudeKeychainServices, findProfiles } from './providerProfiles';
 
 const root = mkdtempSync(join(tmpdir(), 'appubot-detect-'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const folder = (path: string, files: string[] = []): string => {
   mkdirSync(path, { recursive: true });

@@ -19,11 +19,11 @@ export const threadActiveAt = (t: ActiveFields): number => t.lastActiveAt ?? t.c
  * (`Thread.task`) never is. Shared by
  * the desktop core (`threads.chatFor`), the desktop UI and mobile.
  */
-export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { task?: unknown }>(threads: readonly T[], botId: string): T | undefined {
+export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { task?: unknown; workflow?: unknown }>(threads: readonly T[], botId: string): T | undefined {
   let best: T | undefined;
   for (const t of threads) {
-    // a side thread (`Thread.task`) belongs to the chat that started it, never the bot's current one
-    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.task) continue;
+    // a side thread (`Thread.task`) belongs to the chat that started it, and a workflow step's to its run: never the bot's current one
+    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.task || t.workflow) continue;
     if (!best) { best = t; continue; }
     const a = threadActiveAt(t);
     const b = threadActiveAt(best);

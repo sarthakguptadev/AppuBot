@@ -20,22 +20,25 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { CLIENT_FEATURES, GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
-import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
+import { IS_WEB } from '../../lib/platform';
+import { dismissToast, getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
-import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
-import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
-import { cloudOnlyNow } from './cloudOnly';
+import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
+import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, serverState, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
+import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
+import { loadMacRemembered, readRemembered, type RememberedMap } from '../../lib/rememberedData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
+import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 
 export { IDLE_CLOSE_MS };
@@ -68,6 +71,8 @@ const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
 /** Whether this launch will most likely end on a cloud computer: the splash then stays up until it has (`placing`). */
 function expectsCloudAtLaunch(): boolean {
   if (isSideView()) return false;
+  // the web build has no computer of its own: it always opens on a cloud computer when there is one
+  if (IS_WEB) return true;
   try { return !!savedCloudComputer(localStorage.getItem(LAST_COMPUTER_KEY)) || localStorage.getItem(LAUNCHED_ON_CLOUD_KEY) === '1'; } catch { return false; }
 }
 
@@ -136,6 +141,8 @@ function dropBlobs(): void {
 export type ClientInfo = (CloudConnection | CloudServerConnection) & { team?: string };
 let made: { info: ClientInfo; client: GatewayLike; offs: (() => void)[]; fetch: typeof fetch | null } | null = null;
 let cipherSet = false;
+/** how long a watch connection waits for its hello (an awake computer answers in seconds) */
+const WATCH_CONNECT_TIMEOUT_MS = 20_000;
 /** the dev mock's stand-in for the cloud computer (VITE_APPUBOT_MOCK) */
 let factory: ((info: ClientInfo) => GatewayLike) | null = null;
 export function setCloudClientFactory(fn: ((info: ClientInfo) => GatewayLike) | null): void { factory = fn; }
@@ -161,9 +168,10 @@ export function blobPieces(blob: Blob): BodySource {
  * The cloud's GatewayLike: GatewayClient over the channel, with files and uploads through it too. A cloud computer's
  * channel runs straight to its public port (a sleeping one is woken by it, so its first answer may take minutes); a
  * server's runs through AppuBot Connect's relay to its room (`connect://<room>`), never asleep, so the ordinary
- * timeouts apply.
+ * timeouts apply. `watch`: a connection that only follows the computer's list (watchList.ts), which never waits for a
+ * computer to wake: the computer was awake when it was opened.
  */
-export function makeClient(info: ClientInfo): GatewayLike {
+export function makeClient(info: ClientInfo, o: { watch?: boolean } = {}): GatewayLike {
   if (!cipherSet) {
     // AES-GCM through WebCrypto (native speed); the renderer has no node:crypto
     const c = webCryptoChannelCipher();
@@ -176,10 +184,11 @@ export function makeClient(info: ClientInfo): GatewayLike {
   const log = (...args: unknown[]) => console.warn('[cloud]', ...args);
   let session: () => RelaySession;
   let client: GatewayClient;
+  const features = o.watch ? [...CLIENT_FEATURES, WATCH_FEATURE] : CLIENT_FEATURES;
   if ('room' in info) {
     const room = info.room;
     session = () => relaySession({ connectId: room, macKey });
-    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features: CLIENT_FEATURES, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
+    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
   } else {
     const url = cloudDirectUrl(info.publicUrl);
     session = () => directSession({ url, macKey, cloud: true });
@@ -187,9 +196,9 @@ export function makeClient(info: ClientInfo): GatewayLike {
       baseUrl: info.publicUrl,
       token: info.token,
       device,
-      features: CLIENT_FEATURES,
+      features,
       // a sleeping computer is woken by the connection itself: its first answer may take minutes
-      connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
+      connectTimeoutMs: o.watch ? WATCH_CONNECT_TIMEOUT_MS : CLOUD_READY_TIMEOUT_MS + 10_000,
       callTimeoutMs: 60_000,
       openSocket: (u) => session().openSocket(pathOfUrl(u)),
       log,
@@ -244,9 +253,11 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
   }
   if (!info) throw new Error(t('cloud.view.notReady'));
   const client = factory ? factory(info) : makeClient(info);
+  const key = placeKey('cloud', team);
   const offs = [
     client.onAny((event, payload) => {
-      if (activeComputer() !== 'cloud') return;
+      // off screen and still open (the hold's last minutes): its list in the sidebar follows it (rosters.ts)
+      if (activeComputer() !== 'cloud') { followRoster(key, event, payload); return; }
       const hello = (event as string) === 'hello';
       if (hello) {
         useCloudLink.setState({ ready: true, error: undefined });
@@ -260,6 +271,7 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
     client.onState((state, err) => {
       const was = useCloudLink.getState().conn;
       useCloudLink.setState({ conn: state, error: err });
+      if (state !== 'connected' && activeComputer() !== 'cloud') stopFollowing(key);
       if (activeComputer() === 'cloud') setState({ conn: state, connError: err });
       // a computer that refuses this Mac (or speaks another version) takes nothing: what waits shows "Not sent"
       if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? t('cloud.view.refusedMessage'));
@@ -283,7 +295,7 @@ let presenceTimer: ReturnType<typeof setInterval> | null = null;
 let presenceClient: GatewayLike | null = null;
 
 /** at this Mac: main's word (window in front, or the keyboard or mouse used lately, unlocked); an older main, the window's focus */
-async function atThisMac(): Promise<boolean> {
+export async function atThisMac(): Promise<boolean> {
   const ask = native().atComputer;
   if (ask) return ask().catch(() => false);
   return document.visibilityState !== 'hidden' && (typeof document.hasFocus !== 'function' || document.hasFocus());
@@ -334,6 +346,7 @@ export function forgetCloud(): void {
   // signed out (or the computer deleted): nothing of the cloud computers stays in this window
   copies.clear();
   dropSendsFor(null);
+  dropRosters((k) => k !== MAC);
   if (!made) return;
   dropClient();
   useCloudLink.setState({ conn: 'idle', ready: false, error: undefined, team: undefined });
@@ -344,11 +357,12 @@ export function forgetTeamCloud(team: string): void {
   const key = cloudCacheKey(team);
   copies.delete(key);
   dropSendsFor(key);
+  dropRosters((k) => k === placeKey('cloud', team));
   if (made?.info.team !== team) return;
   forgetCloud();
-  // only in the cloud: on to another cloud computer that can work, rather than this Mac
-  const next = cloudOnlyNow();
-  const other = next.inEffect ? next.usable.find((u) => u.team !== team) : undefined;
+  // the web build has no bots of its own: on to another cloud computer that can work
+  const c = useCloud.getState();
+  const other = IS_WEB && c.supported !== false ? workingClouds(c.view).find((u) => u.team !== team) : undefined;
   if (other) void switchComputer('cloud', other.team);
 }
 
@@ -359,6 +373,8 @@ export function forgetTeamCloud(team: string): void {
 function swapPlace(from: string, to: string, copy?: RestoredComputer | null): void {
   const s = getState();
   places[from] = { selectedBotId: s.selectedBotId, threadPick: s.threadPick };
+  // the sidebar goes on listing its bots (rosters.ts)
+  keepRoster(from, s);
   if (from === 'local') localCopy = keepInMemory(s);
   else saveCopyNow();
   const back = places[to];
@@ -400,6 +416,15 @@ async function readCopy(team?: string): Promise<RestoredComputer | null> {
     }
   }
   return json ? restoreComputer(json) : null;
+}
+
+/**
+ * A computer's screens' last answers (lib/remembered.ts) while it isn't on screen: a cloud computer's or server's from
+ * its saved copy (this run's, else the one on disk), this Mac's from where it keeps them. Nothing is woken or asked.
+ */
+export async function rememberedOn(c: { kind: 'local' | 'cloud'; team?: string }): Promise<RememberedMap> {
+  if (c.kind === 'local') return loadMacRemembered();
+  return readRemembered((await readCopy(c.team))?.state.remembered);
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -447,12 +472,30 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view']): void {
     servers: view.servers && view.computers ? ownServers(view).map((c) => c.id) : null,
   }, keys);
   for (const key of gone) { copies.delete(key); dropSendsFor(key); }
+  if (gone.length) dropRosters((k) => gone.some((g) => placeKey('cloud', teamOfCacheKey(g) ?? undefined) === k));
   // one more computer of the person's own that the account no longer lists (its plan ended and it was deleted): off the screen
   const extra = computerOfSlot(made?.info.team);
   if (extra && view.signedIn && view.readAt && !view.error && view.computers && !view.computers.some((c) => c.id === extra)) forgetTeamCloud(made!.info.team!);
   // a server the account no longer lists while servers are on (it was removed): off the screen
   const server = serverOfSlot(made?.info.team);
   if (server && view.signedIn && view.readAt && !view.error && view.servers && !ownServers(view).some((c) => c.id === server)) forgetTeamCloud(made!.info.team!);
+}
+
+/** the computers whose saved copy was read for the sidebar this run (rosters.ts) */
+const rostersRead = new Set<string>();
+
+/**
+ * The sidebar's list of each cloud computer or server that isn't on screen and has none yet: its saved copy, read on
+ * this Mac (never the backend or the computer, so nothing wakes). One with no copy lists nothing until it is opened.
+ */
+export function loadRosters(computers: readonly { key: string; kind: 'local' | 'cloud'; team?: string; current: boolean; pending: boolean }[]): void {
+  for (const c of computers) {
+    if (c.kind !== 'cloud' || c.current || c.pending || rostersRead.has(c.key) || useRosters.getState().lists[c.key]) continue;
+    rostersRead.add(c.key);
+    void readCopy(c.team).then((copy) => {
+      if (copy && !useRosters.getState().lists[c.key] && screenComputerKey() !== c.key) keepRoster(c.key, copy.state, false, { copy: true });
+    });
+  }
 }
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
@@ -513,6 +556,17 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       return;
     }
     useCloudLink.setState({ switching: true, error: undefined });
+    // a server paired already must answer through the relay first, or the person stays where they are (serverCheck.ts);
+    // a paused one goes on screen for its notice, and an unpaired one's pairing goes through the relay itself
+    if (server && serverState(server) !== 'paused') {
+      const info = await cloudConnection(team).catch(() => null);
+      if (info && 'room' in info && !(await checkServer(server.id, info))) {
+        useCloudLink.setState({ switching: false });
+        const id = `server-check-${server.id}`;
+        pushToast({ id, title: server.name, body: t('shared.server.noAnswer'), level: 'error', actions: [{ label: t('cloud.tryAgain'), primary: true, onClick: () => { dismissToast(id); void switchComputer('cloud', team); } }] });
+        return;
+      }
+    }
     // from another cloud computer: its copy is saved before its client goes
     if (from === 'cloud') saveCopyNow();
     let client: GatewayLike;
@@ -534,7 +588,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     setState({ conn: client.state === 'idle' || client.state === 'closed' ? 'connecting' : client.state });
     // the first time this computer is on screen here: what it is, so a fresh one doesn't read as the app reset
     const welcomeKey = cloudCacheKey(team);
-    if (!server && !cloudWelcomedKeys().includes(welcomeKey)) {
+    if (!server && !IS_WEB && !cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
       ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}), ...(extra ? { name: extra.name } : {}) });
     }
@@ -576,8 +630,8 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let lastLookAt = 0;
 
 /** the window as the hold rules see it (tests and the mock have no focus: a document without `hasFocus` counts as in front) */
-function holdState(): { visible: boolean; focused: boolean; sinceLookMs: number } {
-  return { visible: document.visibilityState !== 'hidden', focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true, sinceLookMs: Date.now() - lastLookAt };
+function holdState(): HoldState {
+  return { visible: document.visibilityState !== 'hidden', focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true, sinceLookMs: Date.now() - lastLookAt, ...(activeComputer() === 'cloud' ? {} : { onScreen: false }) };
 }
 
 /** Looks again when the hold would run out as things stand: closes the socket then, or waits on. */
@@ -661,6 +715,16 @@ async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS
   });
 }
 
+/** A watch connection's client (watchList.ts): only follows the computer's list; the dev mock's stand-in under VITE_APPUBOT_MOCK. */
+export function watchClient(info: ClientInfo): GatewayLike {
+  return factory ? factory(info) : makeClient(info, { watch: true });
+}
+
+/** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
+export function heldComputer(): string | null {
+  return made && made.client.state !== 'idle' && made.client.state !== 'closed' ? placeKey('cloud', made.info.team) : null;
+}
+
 /** The cloud client if made (for the agents' sign-in, which listens to its events). */
 export function cloudClientIfAny(): GatewayLike | null { return cloudGateway(); }
 
@@ -679,6 +743,26 @@ let reopened = false;
 /** how long a launch waits behind the splash for its cloud computer: past it this computer shows, and the cloud one when it comes */
 const LAUNCH_WAIT_MS = 4000;
 
+/**
+ * Runs `fn` once the window has settled on its computer: hydrated, not being put on a cloud computer at launch nor
+ * switching, and a cloud computer's bots (or their saved copy) on screen. Moving onto a computer closes what was open
+ * (Connect apps, Settings), so a link that arrives with a cold launch waits for it. At once when settled already.
+ */
+export function whenPlaced(fn: () => void): void {
+  const placed = (): boolean => {
+    const l = useCloudLink.getState();
+    return getState().hydrated && !l.placing && !l.switching && (l.computer === 'local' || l.ready || l.cached);
+  };
+  if (placed()) { fn(); return; }
+  const check = (): void => {
+    if (!placed()) return;
+    offLink();
+    offStore();
+    setTimeout(fn, 0);
+  };
+  const offLink = useCloudLink.subscribe(check);
+  const offStore = useStore.subscribe(check);
+}
 /**
  * Once per launch: onto a cloud computer whenever the person has one that can work, whichever computer was on screen
  * when AppuBot was last used (chat-core `launchComputer`: the cloud computer used last, else their own before a
@@ -707,7 +791,7 @@ async function openLaunchComputer(): Promise<void> {
   if (activeComputer() !== 'local') return;
   const view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
-  const target = launchComputer(saved, { chosen: cloudOnlyNow().chosen, usable: workingClouds(view) });
+  const target = launchComputer(saved, workingClouds(view));
   if (!target) return;
   // nothing in the way: the person hasn't gone anywhere yet in the moments this took
   if (activeComputer() !== 'local' || getState().settingsSection || getState().modal) return;

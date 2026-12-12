@@ -116,6 +116,18 @@ export function cronToHuman(expr: string): string {
   if (num.test(min) && hour === '*' && dom === '*' && mon === '*' && dow === '*') return min === '0' ? t('shared.schedule.everyHour') : t('shared.schedule.everyHourAt', { minute: min.padStart(2, '0') });
   const everyHour = /^\*\/(\d+)$/.exec(hour);
   if (num.test(min) && everyHour && dom === '*' && mon === '*' && dow === '*') return tn('shared.schedule.everyHours', Number(everyHour[1]));
+  // every N hours between two hours, on some days: "Every 2 hours, 9 AM–5 PM, weekdays"
+  const span = /^(?:\*|(\d{1,2})-(\d{1,2}))(?:\/(\d{1,2}))?$/.exec(hour);
+  const minStep = /^\*\/(\d+)$/.exec(min);
+  if ((num.test(min) || (minStep && !span?.[3])) && span && dom === '*' && mon === '*' && (span[1] !== undefined || dow !== '*')) {
+    const every = Number(span[3] ?? 1);
+    let what = minStep ? tn('shared.schedule.everyMinutes', Number(minStep[1]))
+      : every === 1 ? (min === '0' ? t('shared.schedule.everyHour') : t('shared.schedule.everyHourAt', { minute: min.padStart(2, '0') })) : tn('shared.schedule.everyHours', every);
+    if (span[1] !== undefined) what = t('shared.schedule.between', { what, from: hourOf(Number(span[1])), to: hourOf(Number(span[2])) });
+    const days = dayNames(dow);
+    if (dow !== '*' && days) return t('shared.schedule.onDays', { what, days: dow === '1-5' ? t('shared.schedule.weekdays') : joinList(days) });
+    if (dow === '*') return what;
+  }
   if (num.test(min) && num.test(hour) && mon === '*') {
     const time = at(hour, min);
     if (dom === '*' && dow === '*') return t('shared.schedule.everyDayAt', { time });
@@ -135,7 +147,39 @@ export function cronToHuman(expr: string): string {
     }
     if (num.test(dom) && dow === '*') return t('shared.schedule.monthlyAt', { day: dom, time });
   }
+  // once a year: "Every year on Mar 15 at 9:00 AM"
+  if (num.test(min) && num.test(hour) && num.test(dom) && num.test(mon) && dow === '*' && Number(mon) >= 1 && Number(mon) <= 12) {
+    const date = new Date(2000, Number(mon) - 1, Number(dom)).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' });
+    return t('shared.schedule.yearlyAt', { date, time: at(hour, min) });
+  }
   return expr;
+}
+
+/** an hour of the day as a clock shows it (9 AM, 17:00) */
+function hourOf(h: number): string {
+  const twelve = new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', ...clockHours() }).resolvedOptions().hourCycle?.startsWith('h1');
+  const d = new Date(2000, 0, 1, h);
+  return twelve ? d.toLocaleTimeString(intlLocale(), { hour: 'numeric', ...clockHours() }) : d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
+}
+
+/** a cron day-of-week list as short day names, Monday first (null when it isn't a plain list) */
+function dayNames(dow: string): string[] | null {
+  if (!/^[\d,-]+$/.test(dow)) return null;
+  const days = new Set<number>();
+  for (const part of dow.split(',')) {
+    const r = /^(\d)-(\d)$/.exec(part);
+    if (r) for (let d = Number(r[1]); d <= Number(r[2]); d++) days.add(d % 7);
+    else if (/^\d$/.test(part)) days.add(Number(part) % 7);
+    else return null;
+  }
+  return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(shortDayName);
+}
+
+/** A routine's schedule in words: a one-off's day and time ("Once on Jan 10, 2031 at 4:00 PM"), else its cron's. */
+export function routineScheduleText(r: { schedule: string; once?: number | null }): string {
+  if (r.once == null) return cronToHuman(r.schedule);
+  const date = new Date(r.once).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
+  return t('shared.schedule.onceAt', { date, time: clockTime(r.once) });
 }
 
 /** Sidebar stamp (the bot roster's): today → clock time, yesterday → "Yesterday", this week → weekday, this year → "23 Oct", else M/D/YY. */

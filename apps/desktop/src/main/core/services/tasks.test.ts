@@ -20,6 +20,8 @@ import { RESUME_PROMPT } from './updateRestart';
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** how long after its start a core picks up side threads from before (`taskResumeMs`) */
+const RESUME_MS = 200;
 const startParams = (p: Partial<MethodParams<'agent.threads.start'>> & { title: string }) => Methods['agent.threads.start'].params.parse({ brief: `Do: ${p.title}`, ...p });
 
 /** a core on `dataDir` with side threads on, its fake agent answering through `script` */
@@ -27,28 +29,33 @@ interface Rig { core: Core; runtime: FakeRuntime; bot: Bot; pushes: { kind: stri
 type Script = (text: string, threadId: string, rig: Rig) => string | undefined | Promise<string | undefined>;
 
 async function rig(dataDir: string, script: Script, deps: Partial<CoreDeps> = {}): Promise<Rig> {
-  let runtime!: FakeRuntime;
   const root = join(dataDir, '..');
+  // the agent answers through `script` from its first prompt: after a restart, side threads carry on `taskResumeMs`
+  // after the start, which a slow start passes before it returns
+  const r = { pushes: [], prompts: [] } as unknown as Rig;
   const core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
-    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+    runtime: (hooks) => {
+      const runtime = new FakeRuntime(hooks);
+      runtime.crashOn = null;
+      runtime.reply = (text, sid) => {
+        const th = core.services.threads.list({ limit: 10_000 }).find((t) => t.acpSessionId === sid);
+        if (!th) return 'ok';
+        r.prompts.push({ threadId: th.id, text });
+        return script(text, th.id, r);
+      };
+      return (r.runtime = runtime);
+    },
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
-    computerBackends: () => [], helperTransport: () => null, sideThreads: true, taskResumeMs: 200, ...deps,
+    computerBackends: () => [], helperTransport: () => null, sideThreads: true, taskResumeMs: RESUME_MS, ...deps,
   });
-  await core.start();
-  await core.services.providers.refresh();
-  runtime.crashOn = null;
-  const bot = core.services.bots.list()[0]!;
-  const r: Rig = { core, runtime, bot, pushes: [], prompts: [] };
+  r.core = core;
+  Object.defineProperty(r, 'bot', { get: () => core.services.bots.list()[0]!, enumerable: true });
   const notify = core.services.notifications.notify.bind(core.services.notifications);
   core.services.notifications.notify = (o) => { if (o.push) r.pushes.push({ kind: o.push.kind, threadId: o.threadId }); notify(o); };
-  runtime.reply = (text, sid) => {
-    const th = core.services.threads.list({ limit: 10_000 }).find((t) => t.acpSessionId === sid);
-    if (!th) return 'ok';
-    r.prompts.push({ threadId: th.id, text });
-    return script(text, th.id, r);
-  };
+  await core.start();
+  await core.services.providers.refresh();
   return r;
 }
 
@@ -89,10 +96,12 @@ describe('side threads', () => {
       }
       return onChat(text, id);
     });
+    // the core's own resume of side threads has run before a test starts one (as on the cloud computer below)
+    await sleep(200);
   });
   afterAll(async () => {
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('two side threads report; the chat is woken once with both, and that reply notifies', async () => {
@@ -116,6 +125,18 @@ describe('side threads', () => {
     expect(r.pushes.some((p) => p.threadId === a.threadId || p.threadId === b.threadId)).toBe(false);
     // a side thread never became the bot's current chat
     expect(r.core.services.threads.get(a.threadId)?.lastActiveAt).toBe(0);
+  }, 30_000);
+
+  it('shows the brief alone in the side thread, while its agent also reads where it comes from', async () => {
+    const root = chat();
+    const a = start(root.id, 'Linux distros', { brief: 'Compare the best Linux distros' });
+    await until(() => state(r.core, a.threadId) === 'done');
+    const first = r.core.services.threads.messages(a.threadId, { limit: 5 })[0]!;
+    expect(first.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')).toBe('Compare the best Linux distros');
+    expect(r.core.services.threads.get(a.threadId)?.lastMessagePreview ?? '').not.toContain('A side thread');
+    const prompt = r.prompts.find((p) => p.threadId === a.threadId && isBrief(p.text))!.text;
+    expect(prompt).toContain('# Linux distros');
+    expect(prompt.endsWith('Compare the best Linux distros')).toBe(true);
   }, 30_000);
 
   it('the turn that starts side threads is no result yet: no notice until the wake after the last report', async () => {
@@ -418,7 +439,7 @@ describe('side threads across restarts', () => {
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-tasks-restart-')); });
   afterAll(async () => {
     for (const x of made) await x.core.stop().catch(() => undefined);
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   for (const step of ['reported', 'posted', 'woke'] as const) {
@@ -431,6 +452,9 @@ describe('side threads across restarts', () => {
         return parentScript(text, id, x);
       }, { taskStep: (s) => { if (s === step && !crashed) { crashed = true; if (step === 'woke') hang = true; else throw new Error(`crash at ${s}`); } } });
       made.push(a);
+      // its own pass at start goes first (a timer set later for as long fires after it): run after the crash below, it
+      // would carry the report on before the restart this test is about
+      await sleep(RESUME_MS);
       const root = a.core.services.threads.create({ botId: a.bot.id });
       const child = a.core.services.tasks.agentStart({ botId: a.bot.id, threadId: root.id }, startParams({ title: `Child ${step}` }));
       if (step === 'woke') await until(() => a.prompts.some((p) => p.threadId === root.id && isWake(p.text)));
@@ -500,10 +524,13 @@ describe('side threads on an AppuBot Cloud computer', () => {
       }
       return (await chats.get(id)?.()) ?? 'ok';
     }, { cloud: { publicUrl: '', controlToken: 'c', backendUrl: 'https://cloud.test', backendToken: 'b', maxLiveSessions: 2 } });
+    // the core's own resume of side threads (`taskResumeMs` after it starts) has run before a test starts one: else it
+    // can send a side thread on at once, in place of its next turn later
+    await sleep(200);
   });
   afterAll(async () => {
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('a side thread refused an agent waits queued, and starts once a chat lets one go', async () => {
@@ -573,7 +600,7 @@ describe('side threads at the gateway', () => {
   afterAll(async () => {
     for (const c of clients) c.close();
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('an app that did not name threads sees none of them; one that did sees them all', async () => {

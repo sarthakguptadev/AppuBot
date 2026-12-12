@@ -43,7 +43,7 @@ async function start(): Promise<{ core: Core; runtime: FakeRuntime }> {
 beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'appubot-endpoints-')); });
 afterAll(async () => {
   for (const c of cores) await c.stop().catch(() => undefined);
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('model endpoint helpers', () => {

@@ -1,4 +1,4 @@
-/** Brand tiles for the services in Settings (Tailscale, Telegram, Slack, Discord, WhatsApp, the password managers), sized and framed like the agents' ProviderMark. */
+/** Brand tiles for the services in Settings (Tailscale, Telegram, Slack, Discord, WhatsApp, iMessage, the password managers), sized and framed like the agents' ProviderMark. */
 import slackLogo from '../../assets/app-logos/slack.svg';
 import { cn } from '../../components/ui';
 
@@ -71,6 +71,21 @@ export function WhatsAppMark({ size = 36, bare, className }: { size?: number; ba
     <span className={cn(f.className, className)} style={{ width: size, height: size }}>
       <svg viewBox="0 0 24 24" width={f.glyph} height={f.glyph} aria-hidden>
         <path d={WHATSAPP} fill="#25D366" />
+      </svg>
+    </span>
+  );
+}
+
+/** iMessage's speech bubble (simple-icons, CC0) on its green square; the bubble is a cut-out, filled white underneath. */
+const IMESSAGE_BUBBLE = 'M12 4.154a8.809 7.337 0 0 1 8.809 7.338A8.809 7.337 0 0 1 12 18.828a8.809 7.337 0 0 1-2.492-.303A8.656 7.337 0 0 1 5.93 19.93a9.929 7.337 0 0 0 1.54-2.155 8.809 7.337 0 0 1-4.279-6.283A8.809 7.337 0 0 1 12 4.154';
+
+export function IMessageMark({ size = 36, bare, className }: { size?: number; bare?: boolean; className?: string }) {
+  const f = frame(bare, size, 0.6);
+  return (
+    <span className={cn(f.className, className)} style={{ width: size, height: size }}>
+      <svg viewBox="0 0 24 24" width={f.glyph} height={f.glyph} aria-hidden>
+        <rect width="24" height="24" rx="5.285" fill="#34DA50" />
+        <path d={IMESSAGE_BUBBLE} fill="#fff" />
       </svg>
     </span>
   );

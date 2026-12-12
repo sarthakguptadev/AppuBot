@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { computerDisplayName, computerSlot, ownServers, repairActive, fixOffer, serverSpecsText, serverState, type ServerState } from '@appubot/chat-core';
 import type { CloudAccountView, CloudComputer, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
-import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
+import { ChevronDown, ChevronRight, LogOut } from '../../../components/ui/icons';
 import {
   Badge, Button, Icon, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Spinner, cn, type BadgeTone,
 } from '../../../components/ui';
@@ -10,16 +10,15 @@ import { machineParams, t, tn, useT } from '../../../lib/i18n';
 import { useMacName } from '../../../lib/macName';
 import { ui } from '../../../lib/store';
 import { fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
-import { forgetCloud, switchComputer, useCloudLink } from '../../cloud/cloudClient';
-import { setCloudOnly, useCloudOnly } from '../../cloud/cloudOnly';
+import { forgetCloud } from '../../cloud/cloudClient';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
-import { CloudTile, MacTile, RowIcon, ServerTile } from '../../cloud/PlanParts';
+import { CloudTile, MacTile, ServerTile } from '../../cloud/PlanParts';
 import { RemoveServerDialog } from '../../cloud/RemoveServer';
 import { FixComputerGroup } from '../../cloud/FixComputer';
 import { cloudPhase, computerAsView, extraComputers, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
+import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup } from './shared';
 
 /*
@@ -146,7 +145,6 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
   const personal = view.signedIn && hasPersonalPlan(view) && phase !== 'deleted';
   const teams = view.signedIn ? (view.teams ?? []) : [];
   const macName = useMacName();
-  const cloudOnly = useCloudOnly().inEffect;
   return (
     <SettingsGroup title={ACCOUNT_COMPUTERS_TITLE}>
       {personal ? (
@@ -170,72 +168,8 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
       <ComputerRow
         tile={<MacTile size={36} />}
         name={macName}
-        line={cloudOnly ? t('cloud.account.macLine.cloudOnly') : t('cloud.account.macLine')}
+        line={t('cloud.account.macLine')}
       />
-    </SettingsGroup>
-  );
-}
-
-/**
- * Where your bots work (2026-11-15): "Only in the cloud" or "Cloud and this Mac", for someone with a cloud computer
- * that can work (and always while it is on, so it can be turned off from either computer). Only in the cloud, this Mac
- * leaves the switchers, its routines and Telegram bots pause and AppuBot opens on the cloud computer; nothing is
- * deleted, and turning it off brings it all back as it was (features/cloud/cloudOnly.ts, chat-core `cloudOnly.ts`).
- */
-function WhereGroup() {
-  const t = useT();
-  const c = useCloudOnly();
-  const macName = useMacName();
-  const onMac = useCloudLink((s) => s.computer !== 'cloud');
-  const [busy, setBusy] = useState(false);
-  if (!c.offered) return null;
-  const pick = async (cloudOnly: boolean) => {
-    if (busy || cloudOnly === c.chosen) return;
-    setBusy(true);
-    const saved = await setCloudOnly(cloudOnly);
-    setBusy(false);
-    // turned on from this Mac's screen: over to the cloud computer at once (Settings stays open)
-    const to = c.usable[0];
-    if (saved && cloudOnly && onMac && to) void switchComputer('cloud', to.team);
-  };
-  const cards = [
-    { on: true, icon: Cloud, title: t('cloud.account.cloudOnly'), line: t('cloud.account.cloudOnly.line', { mac: macName }) },
-    { on: false, icon: Laptop, title: t('cloud.account.both', machineParams()), line: t('cloud.account.both.line') },
-  ];
-  const note = c.chosen && !c.inEffect
-    ? t('cloud.account.note.waiting', { mac: macName })
-    : t('cloud.account.note', machineParams());
-  return (
-    <SettingsGroup title={ACCOUNT_WHERE_TITLE} bare>
-      <div role="radiogroup" aria-label={ACCOUNT_WHERE_TITLE} className="grid gap-2.5 sm:grid-cols-2">
-        {cards.map((o) => {
-          const on = o.on === c.chosen;
-          return (
-            <button
-              key={o.title}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={busy}
-              onClick={() => void pick(o.on)}
-              className={cn(
-                'ab-press squircle relative flex cursor-pointer flex-col items-start gap-2.5 rounded-card p-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] disabled:cursor-default',
-                on ? 'bg-[color-mix(in_srgb,var(--ab-accent)_8%,var(--ab-surface))] shadow-[inset_0_0_0_2px_var(--ab-accent)]'
-                  : 'bg-surface shadow-raised hover:shadow-raised-hover',
-              )}
-            >
-              <RowIcon><Icon icon={o.icon} size={16} /></RowIcon>
-              {on && busy ? <Spinner size={14} className="absolute top-4 end-4 text-muted" />
-                : <span aria-hidden className={cn('absolute top-4 end-4 size-4 rounded-full border-[1.5px]', on ? 'border-[5px] border-accent' : 'border-[color-mix(in_srgb,var(--ab-fg)_25%,transparent)]')} />}
-              <span>
-                <span className="block text-copy font-semibold text-fg">{o.title}</span>
-                <span className="mt-1 block text-ui leading-5 text-muted">{o.line}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-note leading-5 text-muted">{note}</p>
     </SettingsGroup>
   );
 }
@@ -302,7 +236,6 @@ export function AccountSection() {
       <YouGroup view={view} />
       {view.signedIn ? <InvitesGroup view={view} /> : null}
       <ComputersGroup view={view} />
-      <WhereGroup />
     </div>
   );
 }

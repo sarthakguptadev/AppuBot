@@ -9,7 +9,7 @@
  * computer is on screen (`useAppUpdate` reads this Mac's).
  */
 import { ArrowDown, RefreshCw } from '../../components/ui/icons';
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon, contextMenu } from '../../components/ui';
 import { useAppUpdate } from '../../lib/thisMac';
 import { restartToUpdate } from './restartToUpdate';
 import { useT } from '../../lib/i18n';
@@ -65,7 +65,7 @@ export function UpdateRow() {
   if (update?.state === 'ready') {
     return (
       <div className="shrink-0 px-2 pt-1.5">
-        <div className={CARD}>
+        <div className={CARD} onContextMenu={contextMenu([{ label: t('update.restart'), icon: RefreshCw, onSelect: () => void restartToUpdate(update.version) }])}>
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
             <Icon icon={RefreshCw} size={14} />
           </span>

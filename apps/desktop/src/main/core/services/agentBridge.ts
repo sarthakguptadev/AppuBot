@@ -8,7 +8,7 @@ import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
 import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
-import { cleanBotName } from './bots';
+import { cleanBotName, cleanBotTitle } from './bots';
 import { validateCron } from './routines';
 import { machineParams, t } from '../i18n';
 
@@ -80,6 +80,12 @@ export class AgentBridgeService {
     return { answer: o?.answer ?? null };
   }
 
+  /** Allow or Don't allow in the caller's chat; anything but Allow refuses, saying `what` didn't happen (as "the X was not made"). */
+  async allow(a: AgentContext, question: string, what: string): Promise<void> {
+    const { answer } = await this.ask(a, question, [ALLOW(), DONT_ALLOW()], 600);
+    if (!allows(answer)) throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so ${what}. Don't do it another way.`);
+  }
+
   /** A form card (`ask_form`): the user fills it in and sends it, or turns it down. */
   async askForm(a: AgentContext, p: MethodParams<'agent.askForm'>): Promise<MethodResult<'agent.askForm'>> {
     const ids = new Set<string>();
@@ -126,7 +132,7 @@ export class AgentBridgeService {
       this.ctx.s.chat.setWaiting(a.threadId, true);
       this.ctx.bus.emit('question.asked', { threadId: a.threadId, messageId, questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) });
       this.ctx.s.notifications.notify({
-        title, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
+        title, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question', about: 'question',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: q.question },
       });
     });
@@ -230,7 +236,7 @@ export class AgentBridgeService {
 
   notify(a: AgentContext, title: string, body: string): { ok: true } {
     const bot = this.bot(a);
-    this.ctx.s.notifications.notify({ title: title || bot.name, body, threadId: a.threadId, level: 'info', push: { kind: 'done', botId: bot.id, botName: bot.name, title: title || bot.name, text: body } });
+    this.ctx.s.notifications.notify({ title: title || bot.name, body, threadId: a.threadId, level: 'info', about: 'done', push: { kind: 'done', botId: bot.id, botName: bot.name, title: title || bot.name, text: body } });
     return { ok: true };
   }
 
@@ -347,7 +353,7 @@ export class AgentBridgeService {
     return this.ctx.s.bots.list().map((b) => {
       const chat = currentChat(threads, b.id);
       return {
-        id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
+        id: b.id, name: b.name, ...(b.title ? { title: b.title } : {}), job: b.job, providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
         status: chat?.status ?? 'idle', ...(chat?.lastMessagePreview ? { lastMessagePreview: chat.lastMessagePreview } : {}), chief: b.chief,
       };
     });
@@ -566,7 +572,7 @@ export class AgentBridgeService {
   /**
    * Through \`bots.update\`, so its CLAUDE.md, the UIs and its session follow (its agent picks the rest up next turn).
    * The user says yes first, in the caller's chat, to what grants abilities (computer use or apps turned on, a higher
-   * approval level, another agent) and to another bot's name, job or instructions (that bot's orders); looks, models,
+   * approval level, another agent) and to another bot's name, title, job or instructions (that bot's orders); looks, models,
    * efforts, fast mode, modes and turning things off apply at once.
    */
   async updateBot(a: AgentContext, id: string | undefined, patch: MethodParams<'agent.bots.update'>['patch']): Promise<MethodResult<'agent.bots.update'>> {
@@ -626,6 +632,8 @@ export class AgentBridgeService {
     const changes: FormChange[] = [];
     const none = (s: string | undefined) => s?.trim() || t('main.agentBridge.none');
     if (other && p.name !== undefined && p.name !== bot.name) changes.push({ label: t('main.agentBridge.label.name'), value: p.name, was: bot.name, grants: false });
+    if (p.title !== undefined) p.title = cleanBotTitle(p.title);
+    if (other && p.title !== undefined && p.title !== (bot.title ?? '')) changes.push({ label: t('main.agentBridge.label.title'), value: none(p.title), was: none(bot.title), grants: false });
     if (other && p.job !== undefined && p.job !== bot.job) changes.push({ label: t('main.agentBridge.label.job'), value: none(p.job), was: none(bot.job), grants: false });
     if (other && p.instructions !== undefined && p.instructions !== bot.instructions) changes.push({ label: t('main.agentBridge.label.instructions'), value: none(p.instructions), was: none(bot.instructions), grants: false });
     if (p.computerUse === true && !bot.computerUse) changes.push({ label: t('main.agentBridge.label.computerUse'), value: t('main.agentBridge.computerUseOn', machineParams()), was: t('main.agentBridge.off'), grants: true });

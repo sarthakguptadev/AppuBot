@@ -67,7 +67,7 @@ class FakeHost implements PowerHost {
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-power-')); });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 function setup(o: { host?: FakeHost | null; power?: Partial<Settings['power']> } = {}) {
   const host = o.host === undefined ? new FakeHost() : (o.host ?? undefined);
@@ -486,7 +486,7 @@ describe('power helpers', () => {
 
   it.skipIf(process.platform !== 'darwin')('the login agent restores only for markers from before this boot, then removes itself', () => {
     const markerDir = join(dir, 'Application Support');
-    rmSync(markerDir, { recursive: true, force: true });
+    rmSync(markerDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     spawnSync('/bin/mkdir', ['-p', markerDir]);
     const plist = join(dir, 'agent.plist');
     const done = join(dir, 'restored');

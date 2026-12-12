@@ -1,17 +1,20 @@
-import { t as tr, tn, useT } from '../../lib/i18n';
+import { t as tr, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
-import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
-import { isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
-import { MoreHorizontal, Pencil, RefreshCw, Square, SquarePen, Trash2 } from '../ui/icons';
-import { Button, Menu, Spinner, cn, type MenuItem } from '../ui';
-import { call, deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
+import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread, type ThreadHold } from '@appubot/protocol';
+import { holdTime, isGoing, isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
+import { Clock, MoreHorizontal, RefreshCw, Square, Trash2 } from '../ui/icons';
+import { Button, Icon, Menu, Spinner, cn, contextMenu, type MenuItem } from '../ui';
+import { useNow } from '../../lib/hooks';
+import { threadMenuItems } from './rowMenus';
+import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
-import { upsertThreads, useStore } from '../../lib/store';
+import { ui, upsertThreads, useStore } from '../../lib/store';
+import { actOn } from '../../features/cloud/awayActions';
+import { openOnComputer } from '../../features/cloud/openOn';
 
 /** threads an expanded bot shows at first, and how many more each "Show more" adds */
 const THREADS_SHOWN = 5;
-const THREADS_MORE = 10;
 /** a side thread that just finished keeps its place this long while its check draws, then goes under Show more */
 export const LANDING_MS = 1400;
 
@@ -24,7 +27,6 @@ const STILL: Transition = { duration: 0 };
  */
 const ROW = 'no-drag flex h-[30px] w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui leading-normal outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NESTED = 'ps-[22px]';
-const ROW_HOVER = 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
@@ -72,9 +74,9 @@ export function StatusMark({ mark, fresh }: { mark: ThreadMark; fresh?: boolean 
   const cell = (label: string, child: ReactNode) => <span role="img" aria-label={label} data-mark={mark} className="grid size-[11px] shrink-0 place-items-center">{child}</span>;
   switch (mark) {
     case 'working': return cell(tr('shared.roster.working'), <Spinner size={11} className="text-fg-2" />);
-    case 'waiting': return cell(tr('sidebar.needsYou'), <span className="task-halo relative size-[7px] rounded-full bg-attention" />);
+    case 'waiting': return cell(tr('sidebar.needsYou'), <span className="ab-dot task-halo relative size-[7px] rounded-full bg-attention" />);
     case 'blocked': return cell(tr('sidebar.task.blocked'), <span className={cn('task-halo relative size-[7px] rounded-full', QUIET)} />);
-    case 'unread': return cell(tr('sidebar.unread'), <span className="size-[7px] rounded-full bg-unread" />);
+    case 'unread': return cell(tr('sidebar.unread'), <span className="ab-dot size-[7px] rounded-full bg-unread" />);
     case 'queued': return cell(tr('sidebar.task.queued'), <span className="task-breathe size-[8px] rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_50%,transparent)]" />);
     case 'stopped': return cell(tr('sidebar.task.stopped'), <span className={cn('size-[7px] rounded-[2px]', QUIET)} />);
     case 'failed': return cell(tr('sidebar.task.failed'), <span className={cn('size-[7px] rounded-full bg-danger', fresh && 'task-nudge')} />);
@@ -122,35 +124,37 @@ function useArrivals(all: readonly Thread[], botId: string): ReadonlyMap<string,
 /**
  * A bot's threads, opening under its row (chat-core `listedThreads`): its chats by latest activity, each followed by
  * its side threads that are still going (one step in), a chat with live ones on top; each row ending in where it
- * stands, or else when it was last active. Then "Show more" while there are more: finished side threads (under their
- * own chat) and older chats, ten at a time. The open thread always shows, however far down it is. Opening it brings the
- * bot's whole list in (the snapshot carries 200 threads in all).
+ * stands, or else when it was last active. Only what is still going: finished side threads and older chats are in
+ * the side panel's Threads tab (Archived). Opening it brings the bot's whole list in (the snapshot carries 200 threads
+ * in all).
  */
-export function BotThreads({ bot }: { bot: Bot }) {
+/** What a bot's list in the sidebar shows: its threads still going (one just finished keeps its place a moment, `landing`). */
+export function sidebarRows<T extends Thread>(all: readonly T[], bot: Pick<Bot, 'id' | 'mainThreadId'>, landing?: ReadonlySet<string>): ListedThread<T>[] {
+  return listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, main: bot.mainThreadId }).filter((r) => !r.hidden);
+}
+
+/** a bot on a computer not on screen: its list (rosters.ts) and its approvals, by the computer's key */
+export interface AwayThreads { key: string; threads: readonly Thread[]; asks?: readonly { threadId: string }[] }
+
+export function BotThreads({ bot, away }: { bot: Bot; away?: AwayThreads }) {
   const tr = useT();
   const reduced = !!useReducedMotion();
-  const all = useStore((s) => s.threads);
-  const onScreenId = useStore((s) => s.selectedThreadId);
+  const here = useStore((s) => s.threads);
+  const all = away ? away.threads : here;
+  const onScreenId = useStore((s) => (away ? null : s.selectedThreadId));
   const unread = useStore((s) => s.unread);
-  const pending = useStore((s) => s.pendingPermissions);
+  const pendingHere = useStore((s) => s.pendingPermissions);
+  const pending = away ? away.asks ?? [] : pendingHere;
   const arrived = useArrivals(all, bot.id);
   const landing = useMemo(() => new Set([...arrived].filter(([, s]) => s === 'done').map(([id]) => id)), [arrived]);
-  /** rows from behind Show more on screen, in its order */
-  const [more, setMore] = useState(0);
-  /** rows from here on (of those behind Show more) came with the last "Show more": they come in one after another */
-  const [arrivedFrom, setArrivedFrom] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const rows = useMemo(() => listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, open: more > 0 }), [all, bot.id, landing, more]);
-  const behind = useMemo(() => rows.filter((r) => r.hidden).map((r) => r.thread.id), [rows]);
-  const shown = useMemo(() => {
-    const out = new Set(behind.slice(0, more));
-    return rows.filter((r) => !r.hidden || out.has(r.thread.id) || r.thread.id === onScreenId);
-  }, [rows, behind, more, onScreenId]);
-  const left = behind.filter((id, i) => i >= more && id !== onScreenId).length;
+  const shown = useMemo(() => sidebarRows(all, bot, landing), [all, bot, landing]);
 
+  // a computer not on screen: its list is what it said (its watch keeps it), and nothing is asked of it
   useEffect(() => {
+    if (away) return;
     void rpc('threads.list', { botId: bot.id, limit: 200 }).then((l) => upsertThreads(l)).catch(() => undefined);
-  }, [bot.id]);
+  }, [bot.id, !away]);
 
   return (
     <motion.div
@@ -163,8 +167,6 @@ export function BotThreads({ bot }: { bot: Bot }) {
       <ul className="mt-0.5 mb-2 ms-[44px] flex flex-col" aria-label={tr('nav.botThreads', { name: bot.name })}>
         <AnimatePresence initial={false}>
           {shown.map(({ thread: t, nested }) => {
-            const at = behind.indexOf(t.id);
-            const delay = at < 0 ? 0 : Math.max(0, Math.min(at - arrivedFrom, 9)) * 0.028;
             const state = {
               onScreen: t.id === onScreenId,
               unread: !!unread[t.id],
@@ -180,7 +182,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
                 initial={reduced ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0, height: 'auto' }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                transition={reduced ? STILL : { ...SPRING, opacity: { duration: 0.18, delay }, y: { ...SPRING, delay } }}
+                transition={reduced ? STILL : { ...SPRING, opacity: { duration: 0.18 } }}
                 className="relative overflow-hidden"
               >
                 <ThreadRow
@@ -188,23 +190,14 @@ export function BotThreads({ bot }: { bot: Bot }) {
                   state={state}
                   side={t.task ? { mark: sideMark(t, all, state), under: liveUnder(all, t.id), fresh: arrived.has(t.id) } : undefined}
                   nested={nested}
+                  awayKey={away?.key}
+                  archivable={!!bot.mainThreadId && t.id !== bot.mainThreadId}
                   renaming={renaming === t.id} onRename={() => setRenaming(t.id)} onRenamed={() => setRenaming(null)}
                 />
               </motion.li>
             );
           })}
         </AnimatePresence>
-        {left > 0 ? (
-          <motion.li layout={reduced ? false : 'position'} transition={reduced ? STILL : SPRING}>
-            <button
-              type="button"
-              onClick={() => { setArrivedFrom(more); setMore(Math.min(behind.length, more + THREADS_MORE)); }}
-              className={cn(ROW, ROW_HOVER, 'h-7 text-muted/80 hover:text-fg-2')}
-            >
-              {tn('nav.botThreads.more', Math.min(THREADS_MORE, left))}
-            </button>
-          </motion.li>
-        ) : null}
       </ul>
     </motion.div>
   );
@@ -216,12 +209,18 @@ export function BotThreads({ bot }: { bot: Bot }) {
  * a count of the side threads still going under it; its actions stop it while it goes, try a failed one again, or
  * delete it (and everything under it).
  */
-function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
+function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, awayKey, archivable }: {
   t: Thread; state: RowState;
+  /** it may be archived, as the Threads tab offers it: the bot keeps a main chat (its list groups) and this isn't it */
+  archivable: boolean;
   side?: { mark: ThreadMark; under: number; fresh: boolean };
   nested?: boolean;
   renaming: boolean; onRename: () => void; onRenamed: () => void;
+  /** its computer isn't on screen: opening it or acting on it puts that one on screen first (features/cloud/awayActions.ts) */
+  awayKey?: string;
 }) {
+  /** the action on this chat, on its own computer */
+  const there = (fn: () => unknown) => (awayKey ? void actOn(awayKey, { threadId: t.id }, fn) : void fn());
   const tr = useT();
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -233,7 +232,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
     setDraft(threadTitle(t));
     requestAnimationFrame(() => input.current?.select());
   }, [renaming]);
-  const save = () => { if (ended.current) return; ended.current = true; const v = draft; onRenamed(); void renameThread(t.id, v); };
+  const save = () => { if (ended.current) return; ended.current = true; const v = draft; onRenamed(); there(() => renameThread(t.id, v)); };
   const cancel = () => { ended.current = true; onRenamed(); };
 
   if (renaming) {
@@ -258,15 +257,30 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
   }
 
   const title = threadTitle(t);
+  const task = taskState(t);
+  const open = () => (awayKey ? void openOnComputer(awayKey, { threadId: t.id }) : void openThread(t.id));
+  const items = threadMenuItems({
+    side: side ? { live: isLiveState(task), failed: task === 'failed' } : undefined,
+    unread: state.unread,
+    onScreen: state.onScreen,
+    archive: !archivable || isGoing(t) ? undefined : t.archivedAt ? 'unarchive' : 'archive',
+    on: {
+      open,
+      rename: onRename,
+      markRead: () => ui.markRead(t.id),
+      markUnread: () => ui.markUnread(t.id),
+      stop: () => there(() => call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })),
+      retry: () => there(() => call('threads.task', { id: t.id, action: 'retry' })),
+      archive: () => there(() => call('threads.archive', { id: t.id, archived: !t.archivedAt })),
+      remove: () => there(() => deleteThread(t.id)),
+    },
+  });
   return (
-    <div
-      className="group/thread relative"
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-thread-actions]')?.click(); }}
-    >
+    <div className="group/thread relative" onContextMenu={contextMenu(items)}>
       <button
         type="button"
         aria-current={state.onScreen || undefined}
-        onClick={() => void openThread(t.id)}
+        onClick={open}
         title={title}
         className={cn(ROW, nested && ROW_NESTED, state.onScreen ? ROW_ON : 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none group-hover/thread:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]')}
       >
@@ -286,21 +300,36 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
               <SideCount count={side.under} />
               <StatusMark mark={side.mark} fresh={side.fresh} />
             </>
-          ) : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
+          ) : t.held ? <LimitChip held={t.held} /> : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 flex -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
         <Menu
           trigger={(p) => <Button {...p} size="icon-xs" variant="plain" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="size-[22px]" />}
-          items={side ? sideActions(t) : [
-            { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
-            { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(t.botId) },
-            'separator',
-            { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => deleteThread(t.id) },
-          ]}
+          items={items}
         />
       </span>
     </div>
+  );
+}
+
+/** when a held message goes (`Thread.held`): "16:40" today, "Thu 09:00" on another day; undefined while not known */
+const heldTime = (held: ThreadHold, now: number): string | undefined => (held.until && held.until > now ? holdTime(held.until, now) : undefined);
+
+/** a row's line while its message waits on a usage limit: "Waiting for limit · 16:40" */
+export function heldLine(held: ThreadHold, now = Date.now()): string {
+  const time = heldTime(held, now);
+  return time ? tr('sidebar.hold.line', { time }) : tr('sidebar.hold.lineLater');
+}
+
+/** A row whose message waits on a usage limit: a small grey chip with a clock and when it goes ("Limit" while not known). */
+export function LimitChip({ held }: { held: ThreadHold }) {
+  const now = useNow();
+  return (
+    <span title={heldLine(held, now)} className="ab-pill inline-flex h-4 shrink-0 items-center gap-[3px] rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] ps-1 pe-1.5 text-[10.5px] leading-none font-medium tabular-nums text-muted">
+      <Icon icon={Clock} size={10} className="shrink-0" />
+      {heldTime(held, now) ?? tr('sidebar.hold.limit')}
+    </span>
   );
 }
 
@@ -322,10 +351,10 @@ export function wholeList(all: readonly Thread[], botId: string, sideThreads: bo
 }
 
 /** A side thread's actions: Stop while it goes (it and everything under it), Try again once it failed, Delete. */
-export function sideActions(t: Thread): (MenuItem | 'separator')[] {
+export function sideActions(t: Thread, there: (fn: () => unknown) => void = (fn) => void fn()): (MenuItem | 'separator')[] {
   const s = taskState(t);
-  const act = (action: 'stop' | 'retry') => void call('threads.task', { id: t.id, action }, { errorTitle: action === 'stop' ? tr('composer.stopFailed') : undefined });
+  const act = (action: 'stop' | 'retry') => there(() => call('threads.task', { id: t.id, action }, { errorTitle: action === 'stop' ? tr('composer.stopFailed') : undefined }));
   const first: (MenuItem | 'separator')[] = isLiveState(s) ? [{ label: tr('composer.stop'), icon: Square, onSelect: () => act('stop') }]
     : s === 'failed' ? [{ label: tr('chat.failure.retry'), icon: RefreshCw, onSelect: () => act('retry') }] : [];
-  return [...first, ...(first.length ? ['separator' as const] : []), { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => deleteThread(t.id) }];
+  return [...first, ...(first.length ? ['separator' as const] : []), { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => there(() => deleteThread(t.id)) }];
 }

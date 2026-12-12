@@ -3,29 +3,47 @@
  * last message, time, unread dot and state; a click opens it, and it renames in place or deletes (asked first) on
  * hover (the header switcher's own row, `ThreadRow`). A bot keeps its chat: side threads come from the bot, so the tab
  * has no New thread. Where the computer has side threads, it lists them as the sidebar does (chat-core
- * `listedThreads`): the chat on top with its side threads still going one step in under it, then "Show N more" for
- * finished side threads and older chats.
+ * `listedThreads`) in three groups (chat-core `threadGroups`): In progress (still going or waiting on someone, each
+ * with its own still going one step in under it), open whenever the tab shows; Done (finished, stopped or failed, each
+ * with Archive on hover) and Archived (what the person archived, with Unarchive), closed then.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { isLiveTask, listedThreads, liveUnder, taskState, type ListedThread } from '@appubot/chat-core';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { THREAD_GROUPS, THREAD_GROUPS_OPEN, isGoing, isLiveTask, listedThreads, liveUnder, taskState, threadGroups, type ListedThread, type ThreadGroup } from '@appubot/chat-core';
 import type { Thread } from '@appubot/protocol';
-import { MessageSquare } from '../../components/ui/icons';
-import { EmptyState, cn } from '../../components/ui';
-import { ROW_HOVER } from '../../components/layout/PanelChrome';
+import { ChevronRight, MessageSquare } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { sideMark, wholeList } from '../../components/layout/ThreadList';
-import { openThread } from '../../lib/actions';
+import { call, openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
 import { ThreadRow } from './ThreadSwitcher';
-import { tn, useT } from '../../lib/i18n';
+import { useT } from '../../lib/i18n';
 
-/**
- * The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`), the rows behind Show more marked
- * `hidden` until `more`, then in tree order; else every chat, as before side threads.
- */
-export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, more: boolean): ListedThread<Thread>[] {
-  return sideThreads ? listedThreads(all, botId, { open: more }) : wholeList(all, botId, false);
+/** The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`) in tree order; else every chat, as before side threads. */
+export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, main?: string): ListedThread<Thread>[] {
+  return sideThreads || main ? listedThreads(all, botId, { open: true, main }) : wholeList(all, botId, false);
+}
+
+
+/** A group's row: its name, how many it holds, and a chevron that turns as it opens; `action` at its end. */
+function GroupRow({ label, count, open, onToggle, action }: { label: string; count: number; open: boolean; onToggle: () => void; action?: ReactNode }) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        data-thread-group
+        className="squircle flex h-11 w-full items-center gap-2 rounded-row bg-surface-2 px-3.5 text-start outline-none transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      >
+        <span className="truncate text-copy font-medium text-fg">{label}</span>
+        <span className="shrink-0 text-copy tabular-nums text-muted">{count}</span>
+        <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare motion-reduce:transition-none rtl:-scale-x-100', open && 'rotate-90')} />
+      </button>
+      {action ? <span className="absolute inset-y-0 end-1.5 flex items-center">{action}</span> : null}
+    </div>
+  );
 }
 
 export function ThreadsPanel() {
@@ -37,11 +55,13 @@ export function ThreadsPanel() {
   const pending = useStore((s) => s.pendingPermissions);
   const botId = bot?.id;
   const sideThreads = useStore((s) => s.sideThreads);
-  /** the rows behind Show more are on screen */
-  const [more, setMore] = useState(false);
-  const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, more) : []), [all, botId, sideThreads, more]);
-  const shown = useMemo(() => (more ? rows : rows.filter((r) => !r.hidden || r.thread.id === onScreenId)), [rows, more, onScreenId]);
-  const left = rows.length - shown.length;
+  const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, bot?.mainThreadId) : []), [all, botId, sideThreads, bot?.mainThreadId]);
+  const grouped = sideThreads || !!bot?.mainThreadId;
+  const groups = useMemo(() => threadGroups(rows), [rows]);
+  const [open, setOpen] = useState<Record<ThreadGroup, boolean>>(THREAD_GROUPS_OPEN);
+  // two or more threads at work: Stop all, on In progress's row
+  const working = useMemo(() => groups.progress.filter((r) => r.thread.task && isLiveTask(r.thread)).map((r) => r.thread), [groups]);
+  const stopAll = () => { for (const k of working) void call('threads.task', { id: k.id, action: 'stop' }, { errorTitle: t('composer.stopFailed') }); };
   const waiting = useMemo(() => new Set(pending.map((p) => p.threadId)), [pending]);
   const now = useNow();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -49,10 +69,30 @@ export function ThreadsPanel() {
   // the bot's whole list (the snapshot carries 200 threads in all), as the header's switcher asks on opening
   useEffect(() => {
     setRenaming(null);
-    setMore(false);
+    setOpen(THREAD_GROUPS_OPEN);
     if (!botId) return;
     rpc('threads.list', { botId, limit: 200 }).then((list) => upsertThreads(list)).catch(() => undefined);
   }, [botId]);
+
+  const row = ({ thread: t, nested }: ListedThread<Thread>) => {
+    const state = { unread: !!unread[t.id], waiting: t.status === 'waiting' || waiting.has(t.id), working: t.status === 'running' };
+    return (
+      <ThreadRow
+        key={t.id}
+        t={t} now={now}
+        active={false} onScreen={t.id === onScreenId} unread={state.unread}
+        waiting={state.waiting}
+        side={t.task ? { mark: sideMark(t, all, state), under: liveUnder(all, t.id), live: isLiveTask(t), failed: taskState(t) === 'failed' } : undefined}
+        nested={nested}
+        archive={!grouped || t.id === bot?.mainThreadId || isGoing(t) ? undefined : t.archivedAt ? 'unarchive' : 'archive'}
+        renaming={renaming === t.id}
+        onHover={() => undefined}
+        onOpen={() => void openThread(t.id)}
+        onRename={() => setRenaming(t.id)}
+        onRenamed={() => setRenaming(null)}
+      />
+    );
+  };
 
   if (!bot) return <EmptyState title={t('chat.threads.noBot')} body={t('chat.threads.pickBot')} />;
 
@@ -60,38 +100,25 @@ export function ThreadsPanel() {
     <div className="flex h-full flex-col">
       {/* room under the last row for the support bubble in the window's corner */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
-        {shown.length ? (
-          <div role="listbox" aria-label={t('chat.threads.label', { name: bot.name })}>
-            {shown.map(({ thread: t, nested }) => {
-              const state = { unread: !!unread[t.id], waiting: t.status === 'waiting' || waiting.has(t.id), working: t.status === 'running' };
-              return (
-              <ThreadRow
-                key={t.id}
-                t={t} now={now}
-                active={false} onScreen={t.id === onScreenId} unread={state.unread}
-                waiting={state.waiting}
-                side={t.task ? { mark: sideMark(t, all, state), under: liveUnder(all, t.id), live: isLiveTask(t), failed: taskState(t) === 'failed' } : undefined}
-                nested={nested}
-                renaming={renaming === t.id}
-                onHover={() => undefined}
-                onOpen={() => void openThread(t.id)}
-                onRename={() => setRenaming(t.id)}
-                onRenamed={() => setRenaming(null)}
-              />
-              );
-            })}
-            {left > 0 ? (
-              <button
-                type="button"
-                onClick={() => setMore(true)}
-                className={cn('squircle flex h-8 w-full items-center rounded-row px-2.5 text-start text-ui text-muted outline-none hover:text-fg-2', ROW_HOVER)}
-              >
-                {tn('nav.botThreads.more', left)}
-              </button>
-            ) : null}
-          </div>
+        {rows.length ? (
+          grouped ? (
+            <div className="flex flex-col gap-1.5">
+              {THREAD_GROUPS.map(([k, label]) => groups[k].length ? (
+                <section key={k}>
+                  <GroupRow
+                    label={t(label)} count={groups[k].length} open={open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                    action={k === 'progress' && working.length >= 2 ? <Button size="sm" variant="plain" onClick={stopAll}>{t('chat.task.stopAll')}</Button> : undefined}
+                  />
+                  {open[k] ? <div role="listbox" aria-label={t(label)} className="py-1">{groups[k].map(row)}</div> : null}
+                </section>
+              ) : null)}
+            </div>
+          ) : (
+            <div role="listbox" aria-label={t('chat.threads.label', { name: bot.name })}>{rows.map(row)}</div>
+          )
         ) : (
-          <EmptyState icon={MessageSquare} title={t('chat.threads.none')} body={t('chat.threads.firstMessage', { name: bot.name })} />
+          // with a main thread, the bot starts threads itself (a computer from before: your first message makes one)
+          <EmptyState icon={MessageSquare} title={t('chat.threads.none')} body={bot.mainThreadId ? undefined : t('chat.threads.firstMessage', { name: bot.name })} />
         )}
       </div>
     </div>

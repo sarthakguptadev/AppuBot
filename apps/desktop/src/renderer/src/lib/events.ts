@@ -1,12 +1,16 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { remember } from './remembered';
+import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
+import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
+import { openWorkflow } from '../features/workflows/madeToast';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
+import { LONG_TURN_MS, playBotAct } from './botActs';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -15,6 +19,20 @@ const liveCallListeners = new Set<(e: P<'liveCall.event'>) => void>();
 export function onLiveCallEvent(fn: (e: P<'liveCall.event'>) => void): () => void {
   liveCallListeners.add(fn);
   return () => { liveCallListeners.delete(fn); };
+}
+
+const turnListeners = new Set<(threadId: string, botId: string | undefined) => void>();
+/** A reply finished on this computer (the Usage page reads its numbers again). */
+export function onTurnDone(fn: (threadId: string, botId: string | undefined) => void): () => void {
+  turnListeners.add(fn);
+  return () => { turnListeners.delete(fn); };
+}
+
+const folderListeners = new Set<() => void>();
+/** The Library's folders changed on this computer, here or elsewhere (`features/library/useFolders.ts`). */
+export function onLibraryFolders(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => { folderListeners.delete(fn); };
 }
 
 function stub(threadId: string, messageId: string): () => Message {
@@ -49,6 +67,9 @@ export function applyEvent(event: EventName | 'hello', payload: unknown): void {
   layOverStore();
 }
 
+/** The bot whose chat a thread is. */
+const botOfThread = (threadId: string): string | undefined => getState().threads.find((t) => t.id === threadId)?.botId;
+
 function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
   switch (event) {
     case 'hello':
@@ -60,7 +81,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* ---------- bots ---------- */
     case 'bot.updated': {
       const bot = payload as P<'bot.updated'>;
+      const made = getState().hydrated && !getState().bots.some((b) => b.id === bot.id);
       setState((s) => ({ bots: upsertBy(s.bots, bot, byId), selectedBotId: s.selectedBotId ?? bot.id }));
+      if (made) playBotAct(bot.id, 'appear');
       return;
     }
     case 'character.updated': {
@@ -137,7 +160,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'message.reactions': {
       const d = payload as P<'message.reactions'>;
+      const was = getState().convo[d.threadId]?.byId[d.messageId];
+      const before = was?.reactions?.find((r) => r.by === 'user')?.emoji;
+      const now = d.reactions.find((r) => r.by === 'user')?.emoji;
       updateMessage(d.threadId, d.messageId, (m) => { m.reactions = d.reactions; });
+      const botId = was?.role === 'agent' ? (was.from?.botId ?? botOfThread(d.threadId)) : undefined;
+      if (botId && now && now !== before) playBotAct(botId, /❤|♥|😍|🥰|💕|💖|💗|💘|💞|😘/u.test(now) ? 'love' : 'nod');
       return;
     }
     case 'message.completed': {
@@ -160,6 +188,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const seen = chatInFront(s, document.hasFocus()) === d.threadId;
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
+      const reply = conv?.byId[d.messageId];
+      const botId = reply?.from?.botId ?? botOfThread(d.threadId);
+      for (const fn of turnListeners) fn(d.threadId, botId);
+      if (botId && d.status === 'error') playBotAct(botId, 'sad');
+      else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', threadId: d.threadId });
       }
@@ -264,6 +297,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       } else if (t.status === 'error') {
         pushToast({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
       }
+      return;
+    }
+
+    case 'library.folders': {
+      for (const l of folderListeners) l();
       return;
     }
 
@@ -373,6 +411,30 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'backup.status':
       remember('backup', payload);
       return;
+    case 'dashboard.updated':
+      remember('dashboard', payload);
+      return;
+    case 'workflow.updated':
+      workflowUpdated(payload as P<'workflow.updated'>);
+      return;
+    case 'workflow.deleted':
+      workflowDeleted((payload as P<'workflow.deleted'>).id);
+      return;
+    case 'workflow.run':
+      workflowRun(payload as P<'workflow.run'>);
+      return;
+    case 'workflow.folders':
+      workflowFolders(payload);
+      return;
+    case 'workflow.versions':
+      workflowVersions(payload as P<'workflow.versions'>);
+      return;
+    case 'workflow.chat':
+      workflowChatUpdated(payload);
+      return;
+    case 'workflow.chat.edit':
+      workflowChatEdited(payload as P<'workflow.chat.edit'>);
+      return;
     case 'notification': {
       const n = payload as P<'notification'>;
       // main sends a notice here only while the app is in front, or when its OS notification couldn't go out. A
@@ -384,7 +446,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (n.kind && toastHere(s)) return;
       // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
       if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
-      pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}) });
+      // a workflow's (an approval waiting, a run that failed): Open goes to it
+      const wf = n.workflowId;
+      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf); } }] } : {}) });
       return;
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */

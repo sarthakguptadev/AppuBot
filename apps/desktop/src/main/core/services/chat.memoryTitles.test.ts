@@ -32,7 +32,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const get = (id: string): Thread => core.services.threads.require(id);
@@ -40,14 +40,19 @@ const get = (id: string): Thread => core.services.threads.require(id);
 async function say(threadId: string, text: string): Promise<void> {
   runtime.reply = () => 'Hello.';
   const { agentMessageId } = core.services.chat.send({ threadId, text, attachments: [], images: [] });
-  await vi.waitFor(() => expect(core.services.threads.messages(threadId).find((m) => m.id === agentMessageId)?.status).toBe('complete'), { timeout: 5000 });
+  await vi.waitFor(() => expect(core.services.threads.messages(threadId).find((m) => m.id === agentMessageId)?.status).toBe('complete'));
   await vi.waitFor(() => expect(get(threadId).status).toBe('idle'));
   runtime.reply = null;
 }
 
 describe('a chat’s title and the memory turns in it', () => {
-  it('takes the agent’s title before any memory turn', async () => {
-    const t = core.services.threads.chatFor(bot.id);
+  it('takes the agent’s title before any memory turn; the bot\'s main thread keeps its name', async () => {
+    const main = core.services.threads.chatFor(bot.id);
+    await say(main.id, 'hello');
+    runtime.hooks.onTurnOp(get(main.id).acpSessionId!, { op: 'title', title: 'Hello there' });
+    expect(get(main.id).title).toBe(bot.name);
+    const t = core.services.chat.startThread(bot.id);
+    expect(t.id).not.toBe(main.id);
     await say(t.id, 'plan a trip to Goa');
     runtime.hooks.onTurnOp(get(t.id).acpSessionId!, { op: 'title', title: 'Goa trip plan' });
     expect(get(t.id).title).toBe('Goa trip plan');

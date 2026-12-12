@@ -10,7 +10,7 @@
  * updates carry a turn's usage per model with xAI's own cost; OpenCode's assistant messages and Pi's entries may carry
  * a cost of their own (zero means unknown). Gemini CLI's and Copilot's readers are AppuBot's own.
  */
-import type { UsageAgentRow, UsageBucket, UsageModelRow, UsageRange, UsageScope, UsageSummary, UsageTotals } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, type UsageAgentRow, type UsageBucket, type UsageModelRow, type UsageRange, type UsageScope, type UsageSummary, type UsageTotals } from '@appubot/protocol';
 
 /** One model request, as read from a log. */
 export interface UsageRecord {
@@ -33,6 +33,8 @@ export interface UsageRecord {
   costUsd?: number;
   /** model calls it stands for (Grok logs a whole turn at once); 1 when absent */
   requests?: number;
+  /** the agent's session it ran in (Claude Code's `sessionId`, a Codex rollout's id): a chat's, when AppuBot started it */
+  session?: string;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
@@ -102,6 +104,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
     cacheWrite,
     cacheWrite1h: Math.min(cacheWrite, num(split?.ephemeral_1h_input_tokens)),
     ...botPlace(rec.cwd, botsRoot),
+    ...(typeof rec.sessionId === 'string' && rec.sessionId ? { session: rec.sessionId } : {}),
   };
   if (id || req) r.key = `claude:${id ?? ''}:${req ?? ''}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -114,6 +117,8 @@ export interface CodexState {
   model: string;
   bot: boolean;
   dir?: string;
+  /** the rollout's own id (its first `session_meta`): the ACP session's */
+  session?: string;
   sawMeta: boolean;
   /** the last request's counts (an older event without totals repeated as is is a re-emission) */
   lastSig?: string;
@@ -141,7 +146,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
   if (!rec || !p) return null;
   if (rec.type === 'session_meta') {
     // only the first: a forked session copies its parent's meta after its own
-    if (!state.sawMeta) { state.sawMeta = true; const at = botPlace(p.cwd, botsRoot); state.bot = at.bot; state.dir = at.dir; }
+    if (!state.sawMeta) { state.sawMeta = true; const at = botPlace(p.cwd, botsRoot); state.bot = at.bot; state.dir = at.dir; if (typeof p.id === 'string' && p.id) state.session = p.id; }
     return null;
   }
   if (rec.type === 'turn_context') {
@@ -170,6 +175,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
     cacheWrite1h: 0,
     bot: state.bot,
     ...(state.dir ? { dir: state.dir } : {}),
+    ...(state.session ? { session: state.session } : {}),
   };
 }
 
@@ -582,24 +588,46 @@ function localMidnight(now: number, daysBack = 0): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysBack).getTime();
 }
 
-/** where a range starts: today's local midnight, or that of 6 / 29 days before */
+/** how many calendar days a range covers, today included */
+export const RANGE_DAYS: Readonly<Record<UsageRange, number>> = { today: 1, '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
+
+/** where a range starts: the local midnight of its first day */
 export function rangeStart(range: UsageRange, now: number): number {
-  return localMidnight(now, range === 'today' ? 0 : range === '7d' ? 6 : 29);
+  return localMidnight(now, RANGE_DAYS[range] - 1);
 }
 
-/** the starts of the range's hours (today) or days, oldest first */
+/** how a range is cut into bars: by the hour (today), day (up to 45 days), week (up to 120) or month */
+export function rangeBucket(range: UsageRange): UsageSummary['bucket'] {
+  const days = RANGE_DAYS[range];
+  return range === 'today' ? 'hour' : days <= 45 ? 'day' : days <= 120 ? 'week' : 'month';
+}
+
+/** the starts of the range's bars, oldest first: the range's own start, then each hour, day, Monday or 1st after it */
 export function bucketStarts(range: UsageRange, now: number): number[] {
   const from = rangeStart(range, now);
+  const d = new Date(from);
   const out: number[] = [];
-  if (range === 'today') {
-    const d = new Date(from);
+  const bucket = rangeBucket(range);
+  if (bucket === 'hour') {
     for (let h = 0; h < 24; h++) out.push(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).getTime());
+  } else if (bucket === 'day') {
+    for (let i = RANGE_DAYS[range] - 1; i >= 0; i--) out.push(localMidnight(now, i));
+  } else if (bucket === 'week') {
+    out.push(from);
+    // the Monday after the first day (getDay: Sunday is 0)
+    let next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (((8 - d.getDay()) % 7) || 7));
+    while (next.getTime() <= now) { out.push(next.getTime()); next = new Date(next.getFullYear(), next.getMonth(), next.getDate() + 7); }
   } else {
-    const days = range === '7d' ? 7 : 30;
-    for (let i = days - 1; i >= 0; i--) out.push(localMidnight(now, i));
+    out.push(from);
+    let next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    while (next.getTime() <= now) { out.push(next.getTime()); next = new Date(next.getFullYear(), next.getMonth() + 1, 1); }
   }
   return out;
 }
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+/** a moment's local day as YYYY-MM-DD */
+export const localDay = (ts: number): string => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 
 const zero = (): UsageTotals => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0, costUsd: 0, cacheSavingsUsd: 0, unpricedTokens: 0, requests: 0 });
 
@@ -615,20 +643,39 @@ const byCost = (a: UsageTotals, b: UsageTotals): number => b.costUsd - a.costUsd
 /** One agent's records (a provider id and its name for people). */
 export interface AgentRecords { id: string; name: string; records: Iterable<UsageRecord> }
 
-/** Adds up the records inside the range; each dedupe key counts once over all agents. */
-export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all'): UsageSummary {
+/** how many chats a summary lists, most cost first */
+export const USAGE_CHATS = 20;
+
+/**
+ * Adds up the records inside the range; each dedupe key counts once over all agents. `chats`: which chat each agent
+ * session ran for (the session index, usage.ts), so a record of a known session counts for its chat too. `workflows`:
+ * the chats of workflow steps, whose records count for the Workflows row (`USAGE_WORKFLOWS_DIR`) instead of the bot's.
+ */
+export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all', chats?: ReadonlyMap<string, string>, bot?: string, workflows?: ReadonlySet<string>): UsageSummary {
+  const dirOf = (r: UsageRecord): string | undefined => {
+    const threadId = r.session && workflows?.size ? chats?.get(r.session) : undefined;
+    return threadId && workflows!.has(threadId) ? USAGE_WORKFLOWS_DIR : r.dir;
+  };
   const from = rangeStart(range, now);
+  const perDay = new Map<string, { date: string; tokens: number; costUsd: number; cacheRead: number }>();
+  const sessions = new Set<string>();
+  let loose = 0;
+  let since: number | undefined;
   const starts = bucketStarts(range, now);
-  const series: UsageBucket[] = starts.map((start) => ({ start, tokens: 0, costUsd: 0 }));
+  const series: UsageBucket[] = starts.map((start) => ({ start, tokens: 0, costUsd: 0, cacheRead: 0 }));
   const totals = zero();
   const byBots = { tokens: 0, costUsd: 0 };
-  const perBot = new Map<string, { dir: string; tokens: number; costUsd: number; series: number[] }>();
+  const perBot = new Map<string, { dir: string; tokens: number; costUsd: number; series: number[]; cacheRead: number; output: number }>();
+  const perChat = new Map<string, { threadId: string; tokens: number; costUsd: number; last: number; cacheRead: number; output: number }>();
   const models = new Map<string, UsageModelRow>();
   const agentRows: UsageAgentRow[] = [];
+  const agentSeries: { id: string; tokens: number[]; costUsd: number[]; cacheRead: number[] }[] = [];
   const seen = new Set<string>();
   for (const a of agents) {
     const row: UsageAgentRow = { id: a.id, name: a.name, ...zero() };
+    const own = { id: a.id, tokens: starts.map(() => 0), costUsd: starts.map(() => 0), cacheRead: starts.map(() => 0) };
     for (const r of a.records) {
+      if (r.ts <= now && (since === undefined || r.ts < since) && (scope !== 'bots' || r.bot) && (bot === undefined || dirOf(r) === bot)) since = r.ts;
       if (r.ts < from || r.ts > now) continue;
       if (r.key) {
         if (seen.has(r.key)) continue;
@@ -636,6 +683,8 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       }
       // after the key, so a copy logged twice counts as the first one did, as with everything
       if (scope === 'bots' && !r.bot) continue;
+      const dir = r.bot ? dirOf(r) : undefined;
+      if (bot !== undefined && dir !== bot) continue;
       const priced = r.costUsd !== undefined || priceOf(r.model, table) !== undefined;
       const cost = costOf(r, table);
       const savings = cacheSavingsOf(r, table);
@@ -653,26 +702,44 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       let i = starts.length - 1;
       while (i > 0 && starts[i]! > r.ts) i--;
       const b = series[i]!;
-      b.tokens += tokens; b.costUsd += cost;
-      if (r.bot && r.dir) {
-        let row = perBot.get(r.dir);
-        if (!row) perBot.set(r.dir, (row = { dir: r.dir, tokens: 0, costUsd: 0, series: starts.map(() => 0) }));
-        row.tokens += tokens; row.costUsd += cost; row.series[i]! += tokens;
+      b.tokens += tokens; b.costUsd += cost; b.cacheRead! += r.cacheRead;
+      own.tokens[i]! += tokens; own.costUsd[i]! += cost; own.cacheRead[i]! += r.cacheRead;
+      const date = localDay(r.ts);
+      let day = perDay.get(date);
+      if (!day) perDay.set(date, (day = { date, tokens: 0, costUsd: 0, cacheRead: 0 }));
+      day.tokens += tokens; day.costUsd += cost; day.cacheRead += r.cacheRead;
+      if (r.session) sessions.add(`${a.id}:${r.session}`); else loose++;
+      if (dir) {
+        let row = perBot.get(dir);
+        if (!row) perBot.set(dir, (row = { dir, tokens: 0, costUsd: 0, series: starts.map(() => 0), cacheRead: 0, output: 0 }));
+        row.tokens += tokens; row.costUsd += cost; row.series[i]! += tokens; row.cacheRead += r.cacheRead; row.output += r.output;
+      }
+      const threadId = r.session ? chats?.get(r.session) : undefined;
+      if (threadId) {
+        let c = perChat.get(threadId);
+        if (!c) perChat.set(threadId, (c = { threadId, tokens: 0, costUsd: 0, last: r.ts, cacheRead: 0, output: 0 }));
+        c.tokens += tokens; c.costUsd += cost; c.last = Math.max(c.last, r.ts); c.cacheRead += r.cacheRead; c.output += r.output;
       }
     }
-    if (row.requests) agentRows.push(row);
+    if (row.requests) { agentRows.push(row); agentSeries.push(own); }
   }
   return {
     range, scope, from, to: now, totals, byBots,
-    bucket: range === 'today' ? 'hour' : 'day',
+    bucket: rangeBucket(range),
     series,
     models: [...models.values()].sort(byCost),
     agents: agentRows.sort(byCost),
+    agentSeries,
     bots: [...perBot.values()].sort((x, y) => y.tokens - x.tokens),
+    ...(chats ? { chats: [...perChat.values()].sort((x, y) => (y.costUsd - x.costUsd) || (y.tokens - x.tokens)).slice(0, USAGE_CHATS) } : {}),
     sources: agents.map((a) => ({ id: a.id, name: a.name })),
     pricesAsOf: PRICES_AS_OF,
+    days: [...perDay.values()].sort((x, y) => (x.date < y.date ? -1 : 1)),
+    sessions: sessions.size + loose,
+    ...(since !== undefined ? { since } : {}),
+    ...(bot !== undefined ? { bot } : {}),
   };
 }
 
 /** how far back a log is worth reading: the longest range plus a day's slack */
-export const KEEP_MS = 31 * DAY_MS;
+export const KEEP_MS = 366 * DAY_MS;

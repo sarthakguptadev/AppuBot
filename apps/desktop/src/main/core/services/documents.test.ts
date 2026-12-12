@@ -50,7 +50,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const lastParts = () => core.services.threads.messages(thread.id, { limit: 50 }).flatMap((m) => m.parts);

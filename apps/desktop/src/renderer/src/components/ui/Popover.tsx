@@ -21,7 +21,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
   label?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -44,6 +44,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       setPos({
         top: Math.min(Math.max(top, EDGE), Math.max(EDGE, vh - EDGE - h)),
         left: Math.min(Math.max(left, EDGE), Math.max(EDGE, vw - EDGE - w)),
+        up,
       });
     };
     place();
@@ -56,15 +57,18 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
 
   useEffect(() => {
     if (!open) return;
+    // a panel opened from this one (portaled after it) keeps this one open, and takes Esc first
+    const inner = () => [...document.querySelectorAll('[data-ab-popover],[role="menu"]')].filter((p) => p !== panel.current && !!panel.current && !!(panel.current.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING));
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!panel.current?.contains(t) && !anchor.current?.contains(t)) close.current();
+      if (!panel.current?.contains(t) && !anchor.current?.contains(t) && !inner().some((p) => p.contains(t))) close.current();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || inner().length) return;
       e.preventDefault(); e.stopPropagation();
       close.current();
-      anchor.current?.querySelector<HTMLElement>('button')?.focus();
+      const a = anchor.current;
+      (a?.matches('button, [tabindex]') ? a : a?.querySelector<HTMLElement>('button'))?.focus();
     };
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey, true);
@@ -76,10 +80,12 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
     <div
       ref={panel}
       role="dialog"
+      data-ab-popover=""
       aria-label={label}
       // placed off-screen until measured (not hidden: its search field takes focus as it opens)
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}
-      className={cn('glass-popover squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', className)}
+      data-side={pos?.up ? 'top' : undefined}
+      className={cn('glass-popover ab-pop squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', className)}
     >
       {children}
     </div>,

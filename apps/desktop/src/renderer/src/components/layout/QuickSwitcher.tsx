@@ -1,11 +1,13 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, ChartArea, Brain, CalendarClock, Check, ChevronRight, GraduationCap, LayoutDashboard, Library, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
-import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
+import { PanelTabs } from '../ui/PanelTabs';
+import { openBot, openThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
+import { chordLabel, chordOf, commandLabel } from '../../lib/keys';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
 import { macCall, updateMacSettings } from '../../lib/thisMac';
@@ -18,13 +20,16 @@ import { startVoice } from '../../features/voice/useVoiceConversation';
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
+import { useComputers } from '../../features/cloud/ComputerMenu';
+import { useRosters } from '../../features/cloud/rosters';
+import { openOnComputer } from '../../features/cloud/openOn';
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
 import { t, useLocale, useT } from '../../lib/i18n';
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
-type PageId = 'theme' | 'model' | 'effort' | 'new-thread' | 'settings';
+type PageId = 'theme' | 'model' | 'effort' | 'settings';
 
 interface Row {
   /** what a pick remembers it by: `bot:<id>`, `thread:<id>`, `action:<id>`, `theme:dark`… */
@@ -78,6 +83,12 @@ const THREAD_LIMIT = 12;
 const SETTINGS_LIMIT = 6;
 /** chats found by their messages, under the rest */
 const MESSAGE_LIMIT = 8;
+/** the filters at the field's end: everything, or one kind of result (with no limit to how many) */
+type PaletteFilter = 'all' | 'bots' | 'groups' | 'threads' | 'messages';
+const FILTERS: PaletteFilter[] = ['all', 'bots', 'groups', 'threads', 'messages'];
+const FILTER_LABEL = {
+  all: 'nav.palette.filter.all', bots: 'nav.palette.group.bots', groups: 'nav.palette.group.groups', threads: 'nav.palette.group.threads', messages: 'nav.palette.filter.messages',
+} as const satisfies Record<PaletteFilter, string>;
 /** how long a search runs with nothing found before grey rows stand in for its results */
 const SKELETON_AFTER_MS = 120;
 
@@ -116,11 +127,6 @@ function pages(botId: string | null): Record<PageId, Page | null> {
       title: t('nav.palette.effort'), icon: Zap, placeholder: t('nav.palette.effort.placeholder'), nested: (x) => t('nav.palette.effort.nested', { value: x }),
       rows: efforts.map((e) => pick(`effort:${e.id}`, e.name, () => void setThreadEffort(thread, e.id), { icon: Zap, checked: thread.effortId === e.id })),
     } : null,
-    // "New thread in…", in AppuBot's terms: with any bot
-    'new-thread': s.bots.length > 1 ? {
-      title: t('nav.palette.newThreadWith'), icon: SquarePen, placeholder: t('nav.palette.newThreadWith.placeholder'), nested: (x) => t('nav.palette.newThreadWith.nested', { name: x }),
-      rows: s.bots.map((b) => pick(`new-thread:${b.id}`, b.name, () => void startThread(b.id), { bot: b, sub: b.job, checked: b.id === botId })),
-    } : null,
     settings: {
       title: t('common.settings'), icon: Settings, placeholder: t('nav.palette.settings.placeholder'),
       rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, verb: 'Open' })),
@@ -143,11 +149,13 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     return p ? [{ key: `page:${id}`, icon: p.icon, label, page: id, verb: 'Open', ...(words ? { find: [keywords(words)] } : {}) }] : [];
   };
   return [
-    ...(botId ? [a('new-thread', SquarePen, t('sidebar.newThread'), () => void startThread(botId), shortcut('N'))] : []),
-    ...page('new-thread', t('nav.palette.action.newThreadWith'), 'chat start'),
     a('new-bot', Plus, t('sidebar.newBot'), () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
-    a('today', House, t('today.title'), () => ui.openPage('today'), undefined, 'home dashboard today inbox digest feed needs done usage bots'),
     ...(canSearchMessages() ? [a('search', Search, t('common.search'), () => ui.openPage('search'), undefined, 'find messages chats')] : []),
+    a('dashboard', LayoutDashboard, t('dashboard.title'), () => ui.openPage('dashboard'), undefined, 'cards charts numbers board widgets'),
+    a('library', Library, t('library.title'), () => ui.openPage('library'), undefined, 'files pictures photos images videos clips documents attachments media'),
+    a('planning', CalendarClock, t('planning.title'), () => ui.openPage('planning'), undefined, 'calendar schedule routines agenda week month'),
+    a('workflows', Workflow, t('workflows.title'), () => ui.openPage('workflows'), undefined, 'workflow automation steps runs approval schedule'),
+    a('usage', ChartArea, t('settings.page.usage'), () => ui.openPage('usage'), undefined, 'limits plan tokens cost spend quota'),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
     ...page('model', t('nav.palette.action.model'), 'agent llm'),
@@ -167,7 +175,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('email-support', Mail, t('nav.palette.action.supportEmail', { email: 'sarthak@appubot.com' }), emailSupport, undefined, 'help contact feedback bug problem mail'),
     a('whats-new', Sparkles, t('settings.page.whats-new'), openWhatsNew, undefined, 'changelog release notes'),
     a('update', RefreshCw, t('nav.palette.action.update'), () => void macCall('system.checkForUpdate', {}, { errorTitle: t('nav.palette.action.updateFailed') }), undefined, 'upgrade version'),
-    a('settings', Settings, t('common.settings'), () => ui.openSettings(), shortcut(','), 'preferences options'),
+    a('settings', Settings, t('common.settings'), () => ui.openSettings(), commandLabel('settings'), 'preferences options'),
     ...page('settings', t('nav.palette.action.settingsPage'), 'preferences options'),
   ];
 }
@@ -209,7 +217,7 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
  * an action (voice, find, background mode…), open a setting, or pick from a sub-page (theme, the chat's model and
  * effort, a new thread with another bot, a settings page).
  *
- * Reworked on 2026-11-24: 576 wide, 420 at most, rows of 36, a footer of keys; matching
+ * Reworked on 2026-11-24: 640 wide (room for the filters), 420 at most, rows of 36, a footer of keys; matching
  * and ranking (paletteSearch.ts) with the matched words in semibold; Recent rows (paletteRecent.ts);
  * sub-pages (Backspace on an empty field or Escape goes back, Tab or Enter goes in) and its shortcuts inside the
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
@@ -229,10 +237,16 @@ function Palette({ onClose }: { onClose: () => void }) {
   const groups = useStore((s) => (s.groupsSupported ? s.groups : null));
   const convo = useStore((s) => s.convo);
   const theme = useStore((s) => macSettingsOf(s)?.theme);
+  // the other computers' bots, as the sidebar lists them (features/cloud/rosters.ts): found here too, opened on their computer
+  const { computers } = useComputers();
+  const rosters = useRosters((s) => s.lists);
+  const away = computers.length > 1 ? computers.filter((c) => !c.current && rosters[c.key]).map((c) => ({ c, r: rosters[c.key]! })) : [];
+  const awayKey = away.map(({ c }) => c.key).join(' ');
   const [q, setQ] = useState('');
   // the sub-pages gone into, each with the query it left behind (back restores it)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
+  const [filter, setFilter] = useState<PaletteFilter>('all');
   const [picks] = useState<PalettePick[]>(loadPicks);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -265,7 +279,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, locale]);
   const page = pageId ? sub[pageId] : null;
 
-  const view = useMemo<Group[]>(() => {
+  const sections = useMemo<Group[]>(() => {
     const n = foldQuery(query);
     const botName = (id: string) => bots.find((x) => x.id === id)?.name ?? '';
     // a sub-page: its rows, the search narrowing them
@@ -276,7 +290,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     }
 
     // ⌘1…⌘9 open the n-th bot (MainLayout): its row says so
-    const botRows: Row[] = buildRoster(bots, threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest }) => {
+    const botRows: Row[] = buildRoster(bots, threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest }): Row => {
       const last = preview(latest);
       const at = bots.findIndex((y) => y.id === x.id);
       return {
@@ -284,7 +298,14 @@ function Palette({ onClose }: { onClose: () => void }) {
         find: [keywords(x.job), keywords(last, 0.4)], run: () => openBot(x.id), verb: 'Open',
         ...(at >= 0 && at < 9 ? { hint: shortcut(String(at + 1)) } : {}),
       };
-    });
+    }).concat(away.flatMap(({ c, r }) => buildRoster(r.bots, r.threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest, chat }): Row => {
+      const last = preview(latest);
+      return {
+        key: `bot:${c.key}/${x.id}`, bot: x, label: x.name, sub: `${c.short} · ${last || x.job}`, time: last ? latest?.updatedAt : undefined,
+        find: [keywords(x.job), keywords(last, 0.4), keywords(c.name, 0.3)], verb: 'Open',
+        run: () => void openOnComputer(c.key, { botId: x.id, ...(chat ? { threadId: chat.id } : {}) }),
+      };
+    })));
     // rooms by name or a member's, newest activity first
     const groupRows: Row[] = [...(groups ?? [])]
       .sort((x, y) => (y.lastActiveAt ?? y.createdAt) - (x.lastActiveAt ?? x.createdAt))
@@ -326,7 +347,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       [
         { group: { id: 'bots', label: tr('nav.palette.group.bots'), limit: Infinity }, items: botRows },
         { group: { id: 'groups', label: tr('nav.palette.group.groups'), limit: Infinity }, items: groupRows },
-        { group: { id: 'threads', label: tr('nav.palette.group.threads'), limit: THREAD_LIMIT }, items: threadRows },
+        { group: { id: 'threads', label: tr('nav.palette.group.threads'), limit: filter === 'threads' ? Infinity : THREAD_LIMIT }, items: threadRows },
         { group: { id: 'actions', label: tr('nav.palette.group.actions'), limit: Infinity }, items: [...actionRows, ...nestedRows] },
         { group: { id: 'settings', label: tr('common.settings'), limit: SETTINGS_LIMIT }, items: settingRows() },
       ],
@@ -341,6 +362,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     // In messages (a search of the messages this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
     // searched on the computer, every chat: each chat once, at its best match, then the whole list on the Search page
+    const messageLimit = filter === 'messages' ? Infinity : MESSAGE_LIMIT;
     if (canSearchMessages()) {
       if (remote?.query !== query.trim() || !remote.hits.length) return out;
       const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
@@ -348,7 +370,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       const messageRows: Row[] = [];
       for (const h of remote.hits) {
         const t = threads.find((x) => x.id === h.threadId);
-        if (!t || seen.has(t.id) || listed.has(`thread:${t.id}`) || messageRows.length >= MESSAGE_LIMIT) continue;
+        if (!t || seen.has(t.id) || listed.has(`thread:${t.id}`) || messageRows.length >= messageLimit) continue;
         seen.add(t.id);
         messageRows.push({
           ...threadRow(t, botName(t.botId), true), time: h.createdAt, run: () => void openMessage(t.id, h.messageId),
@@ -378,13 +400,17 @@ function Palette({ onClose }: { onClose: () => void }) {
       if (best) found.push(best);
     }
     found.sort((a, b) => b.quality - a.quality || b.at - a.at);
-    const messageRows: Row[] = found.slice(0, MESSAGE_LIMIT).map((f) => ({
+    const messageRows: Row[] = found.slice(0, messageLimit).map((f) => ({
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
     return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote, rosters, awayKey, filter]);
 
+  // one kind of result: that section alone (a sub-page has no filters)
+  const filters = page ? [] : FILTERS.filter((f) => f !== 'groups' || !!groups);
+  const view = useMemo(() => (filter === 'all' || page ? sections : sections.filter((g) => g.id === filter)), [sections, filter, page]);
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
+  const pickFilter = (f: PaletteFilter) => { setFilter(f); setActive(0); input.current?.focus(); };
   // the list changes under the highlight as chats move: it stays in range
   const at = Math.min(active, Math.max(0, rows.length - 1));
   const current = rows[at];
@@ -431,8 +457,9 @@ function Palette({ onClose }: { onClose: () => void }) {
       return;
     }
     // an action's own shortcut (⌘N, ⌘F, ⌘,) runs it from here too, whatever the list shows
-    if (cmd && e.key.length === 1) {
-      const hit = actions(selectedBotId, sub).find((r) => r.hint && r.hint.slice(-1).toLowerCase() === e.key.toLowerCase());
+    const pressed = chordOf(e);
+    if (pressed && (pressed.mod || pressed.alt)) {
+      const hit = actions(selectedBotId, sub).find((r) => r.hint === chordLabel(pressed));
       if (hit) { e.preventDefault(); choose(hit); return; }
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -446,6 +473,11 @@ function Palette({ onClose }: { onClose: () => void }) {
     } else if (e.key === 'Tab' && !e.shiftKey && current?.page) {
       e.preventDefault();
       enter(current.page);
+    } else if (e.key === 'Tab' && filters.length) {
+      // Tab and ⇧Tab go round the filters (Tab into a row's sub-page comes first)
+      e.preventDefault();
+      const i = Math.max(0, filters.indexOf(filter));
+      pickFilter(filters[(i + (e.shiftKey ? -1 : 1) + filters.length) % filters.length]!);
     } else if ((e.key === 'Backspace' && q === '' && stack.length) || (e.key === 'Escape' && stack.length)) {
       // the dialog would close on Escape: a sub-page goes back instead
       e.preventDefault();
@@ -461,7 +493,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       hideClose
       label={tr('nav.palette.label')}
-      className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(576px,calc(100vw-48px))] self-start"
+      className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(640px,calc(100vw-48px))] self-start"
       bodyClassName="flex flex-col overflow-hidden p-0!"
     >
       <div className="hairline-b flex shrink-0 items-center gap-2.5 px-4">
@@ -489,6 +521,11 @@ function Palette({ onClose }: { onClose: () => void }) {
           aria-activedescendant={current ? `${listId}-${at}` : undefined}
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
+        {filters.length ? (
+          <div className="-me-1.5 shrink-0">
+            <PanelTabs small items={filters.map((f) => ({ id: f, label: tr(FILTER_LABEL[f]) }))} value={filter} onChange={pickFilter} />
+          </div>
+        ) : null}
       </div>
       <div ref={list} id={listId} role="listbox" aria-label={tr('settings.results')} aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {(slow ? [] : view).map((g) => (
@@ -543,7 +580,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
       {/* the footer: the keys the list answers to */}
-      <PaletteFooter verb={slow || !current ? undefined : tr(VERB_KEY[current.verb])} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? tr('common.back') : tr('common.close')} />
+      <PaletteFooter verb={slow || !current ? undefined : tr(VERB_KEY[current.verb])} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? tr('common.back') : tr('common.close')} filter={filters.length > 0} />
     </Dialog>
   );
 }

@@ -10,7 +10,7 @@ import { AnalyticsService, agentKind } from './analytics';
 interface Sent { url: string; body: { api_key: string; batch: { event: string; properties: Record<string, unknown>; timestamp: string }[] } }
 
 let dir = '';
-afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true }); dir = ''; });
+afterEach(() => { if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); dir = ''; });
 
 function setup(o: { version?: string; saved?: Record<string, unknown>; config?: boolean; fail?: () => boolean } = {}) {
   dir ||= mkdtempSync(join(tmpdir(), 'appubot-analytics-'));

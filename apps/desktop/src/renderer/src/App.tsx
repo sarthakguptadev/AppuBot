@@ -6,6 +6,7 @@ import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
 import { Toaster } from './features/notifications/Toaster';
 import { TooltipHost } from './components/ui/Tooltip';
+import { ContextMenuHost } from './components/ui/ContextMenu';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
 import { watchThisMac } from './lib/thisMac';
@@ -16,12 +17,12 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
-import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
+import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openOnComputer } from './features/cloud/openOn';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
-import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
+import { openWorkflow } from './features/workflows/madeToast';
 import { useBotFilePreview } from './features/bots/botFileActions';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
@@ -41,7 +42,12 @@ export default function App() {
     if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
-    if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
+    const ready = () => getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
+    if (to === 'settings') { if (ready()) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
+    else if (to === 'workflow') { if (id && ready()) openWorkflow(id); }
+    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it (a link that launched the app
+    // waits until the window is on its computer: getting there closes the dialog)
+    else if (to === 'apps') whenPlaced(() => { if (ready()) ui.openApps('browse', id, true); });
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
   }), []);
@@ -70,8 +76,6 @@ export default function App() {
     // quietly: a device that may not change settings (a limited one) just leaves it for another
     void rpc('settings.update', { onboarded: true }).catch(() => undefined);
   }, [cloudReady, onboarded, cloudKey]);
-  // this Mac's "Only in the cloud", whichever computer is on screen (features/cloud/cloudOnly.ts)
-  useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // a computer off screen with a bot waiting for the person: the rail marks it (from this Mac's first hello on)
@@ -88,8 +92,7 @@ export default function App() {
     window.addEventListener('pointerdown', note, true);
     return () => { window.removeEventListener('keydown', note, true); window.removeEventListener('pointerdown', note, true); };
   }, []);
-  // the computer used last comes back on screen at launch (the cloud computer, for someone who works there; always,
-  // only in the cloud)
+  // the computer used last comes back on screen at launch (the cloud computer, for someone who works there)
   useEffect(() => { if (hydrated && !isVoiceBarView()) void reopenLastComputer(); }, [hydrated]);
 
   return (
@@ -100,6 +103,7 @@ export default function App() {
       {hydrated ? <UpdateRequired /> : null}
       <Toaster />
       <TooltipHost />
+      <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>
   );

@@ -1,14 +1,16 @@
 /**
  * Threads: CRUD, message storage, auto titles, status transitions. A bot has many threads, each its own agent
- * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
- * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
+ * session (ChatService); its main thread (`Bot.mainThreadId`, `chatFor`) is where the person talks to it and takes
+ * turns that name no thread; the others are threads it started and chats from before it had one. `history` still
+ * reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
-import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
+import { ThreadSchema, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
+import { NEW_THREAD_TITLE, isDefaultThreadTitle, isGoing, isLiveTask } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
-import { notFound } from '../util';
+import { RpcError, notFound } from '../util';
+import { t } from '../i18n';
 
 /** The title a thread gets until its first message names it (older versions called it "New chat"). */
 export const DEFAULT_TITLE = NEW_THREAD_TITLE;
@@ -30,6 +32,10 @@ export interface CreateThreadOptions {
   source?: Thread['source']; routineId?: string; channel?: string; groupId?: string; groupChatId?: string;
   /** a side thread's task (`TasksService`): it never becomes its bot's current chat */
   task?: ThreadTask;
+  /** a workflow step's thread (`WorkflowsService`): it never becomes its bot's current chat either */
+  workflow?: Thread['workflow'];
+  /** another agent, model and effort than the bot's (a workflow step's model) */
+  model?: { providerId?: string; modelId?: string; effort?: string };
 }
 
 export class ThreadsService {
@@ -44,9 +50,35 @@ export class ThreadsService {
       .slice(0, o.limit ?? 100);
   }
 
-  /** The bot's current thread (started or sent to last, Telegram chats aside), created on first use. */
+  /** The bot's main thread, made the first time it's needed: where turns that name no thread go. */
   chatFor(botId: string): Thread {
-    return currentChat(this.store.list(), botId) ?? this.create({ botId });
+    return this.mainFor(botId);
+  }
+
+  /** The bot's main thread (`Bot.mainThreadId`), when it has one here. */
+  mainOf(botId: string): Thread | undefined {
+    const id = this.ctx.s.bots.get(botId)?.mainThreadId;
+    return id ? this.store.get(id) : undefined;
+  }
+
+  /**
+   * The bot's main thread, made when it has none: a new bot, a bot from before main threads (its chats stay as they
+   * are, listed as its threads), or one whose main thread is gone. It starts empty, with the bot's memory.
+   */
+  mainFor(botId: string): Thread {
+    const had = this.mainOf(botId);
+    if (had) return had;
+    const bot = this.ctx.s.bots.require(botId);
+    const main = this.create({ botId, title: bot.name });
+    this.ctx.s.bots.setMain(botId, main.id);
+    this.ctx.log.info(`bot ${bot.name}: main thread ${main.id}`);
+    return main;
+  }
+
+  /** Whether `id` is its bot's main thread (never renamed or deleted on its own). */
+  isMain(id: string): boolean {
+    const th = this.store.get(id);
+    return !!th && this.ctx.s.bots.get(th.botId)?.mainThreadId === id;
   }
 
   /** All of a bot's threads but Telegram chats. */
@@ -89,7 +121,7 @@ export class ThreadsService {
   markActive(id: string, at = Date.now()): Thread {
     const t = this.require(id);
     // a group thread or a side thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either)
-    if (t.source === 'group' || t.task) return t;
+    if (t.source === 'group' || t.task || t.workflow) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -103,29 +135,30 @@ export class ThreadsService {
   create(o: CreateThreadOptions): Thread {
     const bot = this.ctx.s.bots.require(o.botId);
     const now = Date.now();
+    const providerId = o.model?.providerId ?? bot.providerId;
     // The agent only reports its models/modes once a session starts (the first message). Until then a new chat
     // borrows them from the latest chat on the same provider, so the composer's pickers show from the start and a
     // pick made now is applied when the session starts.
     const known = this.list()
-      .filter((t) => t.providerId === bot.providerId && (t.models.length || t.modes.length))
+      .filter((t) => t.providerId === providerId && (t.models.length || t.modes.length))
       .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    const fromBot = known?.botId === bot.id;
-    const modelId = bot.modelId ?? (fromBot ? known.modelId : undefined);
+    const fromBot = known?.botId === bot.id && !o.model?.providerId;
+    const modelId = o.model?.providerId ? o.model.modelId : bot.modelId ?? (fromBot ? known.modelId : undefined);
     const thread = ThreadSchema.parse({
       id: newId('thr'),
       botId: bot.id,
       title: o.title?.trim() || DEFAULT_TITLE,
-      providerId: bot.providerId,
+      providerId,
       cwd: o.cwd || bot.workspace,
       status: 'idle',
-      modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
+      modeId: o.model?.providerId ? undefined : bot.modeId ?? (fromBot ? known.modeId : undefined),
       modelId,
       modes: known?.modes ?? [],
       models: known?.models ?? [],
-      effortId: bot.effort,
-      efforts: this.knownEfforts(bot.providerId, modelId),
+      effortId: o.model?.providerId ? o.model.effort ?? '' : bot.effort,
+      efforts: this.knownEfforts(providerId, modelId),
       fast: bot.fast,
-      ...(bot.modelOptions?.length ? { modelOptions: bot.modelOptions } : {}),
+      ...(bot.modelOptions?.length && !o.model?.providerId ? { modelOptions: bot.modelOptions } : {}),
       fastAvailable: known?.fastAvailable ?? false,
       commands: known?.commands ?? [],
       source: o.source ?? 'desktop',
@@ -134,11 +167,12 @@ export class ThreadsService {
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
       ...(o.task ? { task: o.task } : {}),
+      ...(o.workflow ? { workflow: o.workflow } : {}),
       createdAt: now,
       updatedAt: now,
       // a thread started now is its bot's current one; a group thread or a side thread never is: 0, which older apps
       // (whose currentChat knows neither) sort last, so they never open one as the bot's chat
-      lastActiveAt: o.source === 'group' || o.task ? 0 : now,
+      lastActiveAt: o.source === 'group' || o.task || o.workflow ? 0 : now,
     });
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);
@@ -165,17 +199,32 @@ export class ThreadsService {
   /** Patch + persist + emit `thread.updated`. */
   update(id: string, patch: Partial<Thread>, touch = true): Thread {
     const prev = this.require(id);
-    const next: Thread = { ...prev, ...patch, id, updatedAt: touch ? Date.now() : prev.updatedAt };
+    // an archived thread that goes again leaves Archived
+    const going = patch.status === 'running' || patch.status === 'waiting' || (!!patch.task && isLiveTask({ task: patch.task }));
+    const next: Thread = { ...prev, ...patch, ...(going && prev.archivedAt ? { archivedAt: undefined } : {}), id, updatedAt: touch ? Date.now() : prev.updatedAt };
     this.store.put(next);
     this.ctx.bus.emit('thread.updated', next);
     return next;
   }
 
   /** A rename isn't activity: the thread keeps its place in the lists. */
-  rename(id: string, title: string): Thread { return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false); }
+  rename(id: string, title: string): Thread {
+    if (this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
+    return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false);
+  }
 
-  async delete(id: string): Promise<{ ok: true }> {
+  /** Into Archived once it's done, or back out; not the main thread, nor one still going. Not activity either. */
+  archive(id: string, archived: boolean): Thread {
+    const th = this.require(id);
+    if (this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
+    if (archived && isGoing(th)) throw new RpcError('invalid_params', t('main.threads.cantNow'));
+    return this.update(id, { archivedAt: archived ? th.archivedAt ?? Date.now() : undefined }, false);
+  }
+
+  /** `withBot`: its bot is being deleted, main thread and all. */
+  async delete(id: string, o: { withBot?: boolean } = {}): Promise<{ ok: true }> {
     this.require(id);
+    if (!o.withBot && this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
     // the side threads it started go with it (`TasksService`)
     await this.ctx.s.tasks?.beforeDelete(id);
     await this.ctx.s.chat.closeThread(id);
@@ -243,7 +292,8 @@ export class ThreadsService {
     return { partIndex };
   }
 
-  touchMessage(threadId: string): void { this.store.scheduleSave(threadId); }
+  /** a message changed; `streaming`: text coming in, saved less often (`ThreadStoreOptions.streamingSaveMs`) */
+  touchMessage(threadId: string, o: { streaming?: boolean } = {}): void { this.store.scheduleSave(threadId, o); }
   flush(threadId: string): void { this.store.flushThread(threadId); }
   /** The thread (its file and the index) on disk now, before what depends on it (a side thread's state, `TasksService`). */
   persist(threadId: string): void { this.store.flushThread(threadId); this.store.flushIndex(); }

@@ -21,7 +21,7 @@ import {
   Eraser, FileText, FolderOpen, Globe, House, ImageIcon, KeyRound, Laptop, MessageCircle, Search, Settings, ShieldCheck, Smartphone, Sparkles,
   Terminal, Users, Wrench, X, Zap, type IconComponent,
 } from '../../components/ui/icons';
-import { Button, Dialog, Icon, Logo, cn, useDialogOpen } from '../../components/ui';
+import { Button, Dialog, Icon, Logo, cn, useDialogOpen, contextMenu } from '../../components/ui';
 import { macSystemOf, useStore } from '../../lib/store';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
@@ -66,7 +66,8 @@ interface WhatsNewState {
 }
 
 const useWhatsNew = create<WhatsNewState>()(() => {
-  const card = whatsNewToShow(ALL, installed(), readSeen());
+  // the web build has no install to announce: a new version there is a page load, not an update
+  const card = import.meta.env.VITE_APPUBOT_WEB === '1' && !PREVIEW ? undefined : whatsNewToShow(ALL, installed(), readSeen());
   return { card, view: PREVIEW_MODE === 'open' ? card?.version ?? null : null };
 });
 
@@ -144,7 +145,13 @@ export function WhatsNewCard() {
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="shrink-0 px-2 pt-1.5"
         >
-          <div className="group relative">
+          <div
+            className="group relative"
+            onContextMenu={contextMenu([
+              { label: t('whatsNew.see'), icon: ArrowRight, onSelect: () => useWhatsNew.setState({ view: card.version }) },
+              { label: t('whatsNew.dismiss'), icon: X, onSelect: markWhatsNewSeen },
+            ])}
+          >
             <button
               type="button"
               onClick={() => useWhatsNew.setState({ view: card.version })}

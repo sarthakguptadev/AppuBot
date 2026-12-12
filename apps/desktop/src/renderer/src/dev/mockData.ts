@@ -7,8 +7,9 @@ import {
   SettingsSchema, TASK_STATES,
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
-  type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread,
+  type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread, type ThreadHold,
   type Group, type GroupMessage, type TaskState,
+  BotShape,
 } from '@appubot/protocol';
 import type { RightTab, SettingsSection } from '../lib/store';
 import { buildMessages } from './mockMessages';
@@ -22,11 +23,9 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 /* ---------- URL switches ---------- */
 export interface MockOptions {
   onboarded: boolean;
-  /** `?main=today` opens Today, `?main=search&q=…` Search with that query */
-  main?: 'today' | 'search';
+  /** `?main=search&q=…` opens Search with that query; `?main=dashboard` the Dashboard (`&dashboard=empty|ask`, dev/mockDashboard.ts); `?main=library` the Library (`&library=empty`, dev/mockLibrary.ts); `?main=planning` Planning; `?main=workflows` Workflows (`&workflows=empty`, dev/mockWorkflows.ts); `?main=usage` Usage */
+  main?: 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'usage';
   search?: string;
-  /** `?cloudonly=1`: this Mac's "Only in the cloud" is on (Settings › Account › Where your bots work) */
-  cloudOnly?: boolean;
   theme?: 'light' | 'dark';
   panel?: RightTab;
   /** `?page=apps` opens the Connect apps popup, `?page=connected` on its connected apps */
@@ -51,6 +50,8 @@ export interface MockOptions {
   /** `?groups=film`: the launch film's group instead: five bots (Appu leading), a launch day's conversation with
    * @mentions, a group goal on, one member working */
   groupsFilm: boolean;
+  /** `?folders=1`: the sidebar's folders, Scout, Pixel and Echo in Marketing, Ledger in Ops, and Personal empty */
+  folders: boolean;
   /** signed in to Composio (`?apps=onboarding` starts signed out) */
   appsKey: boolean;
   /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
@@ -67,6 +68,10 @@ export interface MockOptions {
   threadList: boolean;
   /** `?tasks=1`: Appu's current chat started side threads, in every state (one with two of its own), and the computer names `threads` */
   tasks: boolean;
+  /** `?main=1`: Appu has a main thread (`Bot.mainThreadId`) that started three threads; `?main=upgrade`: Appu's first look after the upgrade (a fresh main thread, its old chats listed as threads) */
+  mainThread?: 'on' | 'upgrade';
+  /** `?main=1&done=1`: every thread main started is done */
+  threadsDone?: boolean;
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -115,6 +120,11 @@ export interface MockOptions {
    */
   limits?: MockLimitsState;
   /**
+   * `?held=1|wait`: Appu's chat has its last message on hold at Claude Code's usage limit (`Thread.held`), until the
+   * five-hour window's reset with `?limits=out` (no time known otherwise); `wait`: the person chose to wait
+   */
+  held?: 'on' | 'wait';
+  /**
    * `?agents=signin`: a fresh Windows PC's Agents page: Claude Code installed but signed out (its logins as the runtime
    * lists them, the subscription first), Codex not installed (AppuBot downloads it itself); `?agents=installing`: Codex
    * being installed
@@ -125,6 +135,8 @@ export interface MockOptions {
   /** `?palette=<id>`: this computer's theme; `?customtheme=1`: a theme a bot designed (Harbor) is saved too */
   palette?: string;
   customTheme?: boolean;
+  /** `?agenttext=1`: a custom agent with a usage command that has answered it */
+  agentText?: boolean;
 }
 
 /** a theme a bot designed from "navy and brass, like a harbour at night" */
@@ -135,7 +147,7 @@ const HARBOR = {
 };
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser'];
-const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'global', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api', 'backups'];
+const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'global', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api', 'backups', 'keyboard'];
 
 /** What a mock bot takes from Settings › Global: each value that is Global's (`Bot.follows`). */
 export function mockFollows(b: Bot, s: Settings): string[] {
@@ -149,9 +161,8 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
-    main: (['today', 'search'] as const).find((x) => x === q.get('main')),
+    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : q.get('main') === 'workflows' ? 'workflows' :  q.get('main') === 'usage' ? 'usage' : undefined,
     search: q.get('q') ?? undefined,
-    cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
     page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : undefined,
@@ -165,6 +176,7 @@ export function readOptions(): MockOptions {
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',
+    folders: q.get('folders') === '1',
     appsKey: q.get('apps') !== 'onboarding',
     appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
@@ -173,6 +185,8 @@ export function readOptions(): MockOptions {
     unread: q.get('unread') === '1',
     threadList: q.get('threadlist') === '1',
     tasks: q.get('tasks') === '1',
+    mainThread: q.get('main') === '1' ? 'on' : q.get('main') === 'upgrade' ? 'upgrade' : undefined,
+    threadsDone: q.get('done') === '1',
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
@@ -188,10 +202,12 @@ export function readOptions(): MockOptions {
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
     profile: q.get('profile')?.trim() || undefined,
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
+    held: q.get('held') === 'wait' ? 'wait' : q.get('held') === '1' ? 'on' : undefined,
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
     grok: q.get('grok') === 'on',
     palette: q.get('palette') ?? undefined,
     customTheme: q.get('customtheme') === '1',
+    agentText: q.get('agenttext') === '1',
   };
 }
 
@@ -249,19 +265,29 @@ export function mockGroupMessages(film = false): GroupMessage[] {
 /* ---------- entities ---------- */
 const bots: Bot[] = [
   {
-    id: IDS.appu, slug: 'appu', name: 'Appu', emoji: '🪔', color: '#F28327', shape: 'circle', job: 'Your teammate on this Mac',
+    id: IDS.appu, slug: 'appu', name: 'Appu', title: 'Team lead', emoji: '🪔', color: '#F28327', shape: 'circle', job: 'Your teammate on this Mac',
     instructions: 'You are Appu, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/AppuBot/appu/invoices.',
     providerId: 'claude-code', modelId: 'sonnet', modeId: 'auto', effort: 'medium', fast: false, workspace: APPU_WS, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: true, chief: true, passwordVaults: ['onepassword:work'],
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
   },
   {
-    id: IDS.ledger, slug: 'ledger', name: 'Ledger', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
+    id: IDS.ledger, slug: 'ledger', name: 'Ledger', title: 'Finance', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
     instructions: 'You keep the books for AppGrowthKit. Categorise expenses, track GST and prepare monthly summaries.',
     // the bookkeeper has no business in the code
     providerId: 'codex', modelId: 'opus', modeId: 'auto', effort: 'high', fast: false, workspace: LEDGER_WS, computerUse: false, autoApprove: 'never', appsOff: ['github'], pinned: false, chief: false,
     createdAt: ago(21 * DAY), updatedAt: ago(5 * DAY),
   },
 ];
+
+/** a chat's last message on hold at Claude Code's usage limit (`?held`) */
+function mockHeld(list: readonly Message[], held: 'on' | 'wait', limits: MockLimitsState | undefined): ThreadHold {
+  const mine = [...list].reverse().find((m) => m.role === 'user');
+  return {
+    messageId: mine?.id ?? 'msg_held', providerId: 'claude-code', modelId: 'sonnet', since: Date.now() - 2 * MIN,
+    ...(limits === 'out' ? { until: Date.now() + 3 * HOUR + 10 * MIN } : {}),
+    ...(held === 'wait' ? { waiting: true } : {}),
+  };
+}
 
 function thread(p: Pick<Thread, 'id' | 'botId' | 'title'> & Partial<Thread>): Thread {
   const bot = bots.find((b) => b.id === p.botId) ?? bots[0]!;
@@ -342,6 +368,12 @@ const providers: Provider[] = [
   },
 ];
 
+/** `?agenttext=1`: a custom agent with a usage command (its answer: `mockLimits`) */
+const QWEN: Provider = {
+  id: 'qwen-code', name: 'Qwen Code', description: '', command: 'qwen', args: ['--acp'], env: {}, icon: 'bot', builtin: false, enabled: true,
+  installed: true, authStatus: 'authenticated', authMethods: [], capabilities: ACP_CAPS, canLogOut: false, keysSaved: [], usageCommand: '/stats',
+};
+
 const devices: Device[] = [
   { id: 'dev_iphone', name: "Sarthak's iPhone", platform: 'ios', role: 'full', pairedAt: ago(18 * DAY), lastSeenAt: ago(MIN), lastIp: '100.101.12.44', tailscaleUser: 'sarthak@github', online: true, route: 'tailscale', appVersion: '2026.10.31', pushOn: true },
   { id: 'dev_pixel', name: 'Pixel 8', platform: 'android', role: 'limited', pairedAt: ago(9 * DAY), lastSeenAt: ago(2 * DAY), lastIp: '192.168.1.42', online: false, route: 'lan' },
@@ -360,6 +392,15 @@ function nextAt(hour: number, days: number[]): number {
   return T0 + DAY;
 }
 
+/** Planning's preview state (`?planning=empty|loading|error`) */
+export const planningState = (): 'empty' | 'loading' | 'error' | undefined => {
+  const v = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('planning') : null;
+  return v === 'empty' || v === 'loading' || v === 'error' ? v : undefined;
+};
+
+/** a one-off `days` from today at `hour`, with its minute as a cron */
+const onceIn = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return { once: d.getTime(), schedule: `0 ${hour} ${d.getDate()} ${d.getMonth() + 1} *` }; };
+
 const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
@@ -373,6 +414,15 @@ const routines: Routine[] = [
     schedule: '0 10 * * 1', enabled: true, deliverTo: 'thread', lastRunAt: ago(7 * DAY), nextRunAt: nextAt(10, [1]), lastThreadId: IDS.ledgerChat,
     createdAt: ago(20 * DAY), updatedAt: ago(20 * DAY),
   },
+  // Planning's preview (`?main=planning`): a fuller month
+  ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('main') === 'planning' ? [
+    { id: 'rt_gst', botId: IDS.ledger, name: 'GSTR-1 draft', prompt: 'Draft this month’s GSTR-1 from the sales sheet.', schedule: '0 11 8 * *', enabled: true, deliverTo: 'thread', createdAt: ago(60 * DAY), updatedAt: ago(60 * DAY) },
+    { id: 'rt_backup', botId: IDS.appu, name: 'Back up the photo library', prompt: 'Copy new photos to the backup drive.', schedule: '30 7 * * 0,3', enabled: true, deliverTo: 'notify', createdAt: ago(40 * DAY), updatedAt: ago(40 * DAY) },
+    { id: 'rt_build', botId: IDS.appu, name: 'Watch the build', prompt: 'Check the CI run and tell me if it failed.', schedule: '*/15 9-18 * * 1-5', enabled: true, deliverTo: 'notify', createdAt: ago(10 * DAY), updatedAt: ago(10 * DAY) },
+    { id: 'rt_invoices', botId: IDS.ledger, name: 'Chase unpaid invoices', prompt: 'List invoices past due and draft reminders.', schedule: '0 10 * * 2', enabled: false, deliverTo: 'notify', createdAt: ago(30 * DAY), updatedAt: ago(30 * DAY) },
+    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', timeZone: 'Asia/Kolkata', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+    { id: 'rt_tax', botId: IDS.ledger, name: 'Advance tax reminder', prompt: 'Work out this quarter’s advance tax and remind me to pay it.', ...onceIn(2, 15), onMissed: 'once', enabled: true, deliverTo: 'notify', createdAt: ago(2 * DAY), updatedAt: ago(2 * DAY) },
+  ] satisfies Routine[] : []),
 ];
 
 const channels: Channel[] = [
@@ -441,9 +491,13 @@ export const computerStatus: ComputerStatus = {
 };
 
 const system: SystemInfo = {
+  botShapes: [...BotShape.options],
   backupModels: true,
+  heldMessages: true,
   globalDefaults: true,
   groupPins: true,
+  botTitles: true,
+  rosterFolders: true,
   messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
@@ -550,11 +604,11 @@ export function buildSeed(opts: MockOptions): Seed {
   const messages = buildMessages(opts);
   // Appu has four threads (the current one last sent to), Ledger one, plus a Telegram chat of Ledger's (on its own)
   const threads: Thread[] = [
-    thread({ id: IDS.main, botId: IDS.appu, title: opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}) }),
+    thread({ id: IDS.main, botId: IDS.appu, title: opts.mainThread === 'on' ? 'Appu' : opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}), ...(opts.held ? { held: mockHeld(messages[IDS.main] ?? [], opts.held, opts.limits) } : {}) }),
     thread({ id: IDS.appuScreens, botId: IDS.appu, title: 'Tidy the Desktop screenshots', createdAt: ago(DAY + 2 * HOUR + MIN), lastActiveAt: ago(DAY + 2 * HOUR) }),
     thread({ id: IDS.appuGoa, botId: IDS.appu, title: 'Goa trip in December', createdAt: ago(3 * DAY + HOUR + MIN), lastActiveAt: ago(3 * DAY + HOUR) }),
     thread({ id: IDS.appuDaily, botId: IDS.appu, title: 'Everyday errands', createdAt: ago(40 * DAY), lastActiveAt: ago(4 * DAY) }),
-    thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
+    thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: opts.mainThread === 'on' ? 'idle' : 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
@@ -574,6 +628,7 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
     ...(opts.tasks ? taskThreads() : []),
+    ...(opts.mainThread === 'on' ? mainThreads(opts.threadsDone) : opts.mainThread === 'upgrade' ? [thread({ id: MAIN_NEW, botId: IDS.appu, title: 'Appu', createdAt: ago(MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
@@ -593,10 +648,11 @@ export function buildSeed(opts: MockOptions): Seed {
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   if (opts.custom) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { modelId: 'opus', effortId: 'high' });
   const settings = SettingsSchema.parse({
-    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {}, cloudOnly: !!opts.cloudOnly,
+    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {},
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),
+    ...(opts.folders ? { rosterFolders: ['Marketing', 'Ops', 'Personal'] } : {}),
     // Settings › Global: Appu is on it, Ledger has a model of its own (`?custom=1`: Appu too)
     defaultModelId: 'sonnet', defaultEffort: 'medium', defaultModeId: 'auto',
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
@@ -610,27 +666,30 @@ export function buildSeed(opts: MockOptions): Seed {
   return {
     snapshot: stressSnapshot({
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
+        : opts.folders && (b.id === IDS.ledger || FILM_BOTS.some((f) => f.id === b.id)) ? { ...b, folder: b.id === IDS.ledger ? 'Ops' : 'Marketing' }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
+        : opts.mainThread && b.id === IDS.appu ? { ...b, pinned: false, mainThreadId: opts.mainThread === 'on' ? IDS.main : MAIN_NEW }
         : (opts.threadList || opts.tasks) && b.id === IDS.appu ? { ...b, pinned: false }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' }
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
         : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
       threads,
-      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : []), ...(opts.agentText ? [QWEN] : [])],
       pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],
       computer,
       settings,
       system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
       devices: devices.map((d) => ({ ...d })),
-      routines: routines.map((r) => ({ ...r })),
+      // `?planning=empty|loading|error`: Planning with no routines, still reading them, or unable to
+      routines: planningState() ? [] : routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
       channels: opts.noChannels ? [] : channels.map((c) => ({ ...c })),
       messengers: opts.noChannels ? [] : messengers.map((m) => ({ ...m })),
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
-      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers.map((p) => withGrok(p, opts.grok)), ...(prof ? [prof.provider] : [])]) }),
+      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers.map((p) => withGrok(p, opts.grok)), ...(prof ? [prof.provider] : []), ...(opts.agentText ? [QWEN] : [])]) }),
     }),
     messages,
   };
@@ -642,6 +701,7 @@ const TASK_MODELS: Record<string, { id: string; name: string }[]> = {
   'claude-code': [{ id: 'sonnet', name: 'Sonnet 5.5' }, { id: 'haiku', name: 'Haiku 5' }],
   grok: [{ id: 'grok-5', name: 'Grok 5' }],
   cursor: [{ id: 'composer-2', name: 'Composer 2' }],
+  opencode: [{ id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash (Free)' }, { id: 'opencode/nemotron-3.5-super-vl-free', name: 'Nemotron 3.5 Super VL (Free)' }],
 };
 
 /**
@@ -676,4 +736,30 @@ export function taskThreads(): Thread[] {
     side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code', report: ['done', 'Two changes apply from 1 October: SaaS stays at 18%, and courier services move from 18% to 12%. Kaveri Logistics invoices need the new rate.'] }),
     side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor', report: ['done', 'Acme pays ₹4.2 L a quarter, net 30, with GST on top; the contract renews on 1 April unless either side gives 60 days’ notice.'] }),
   ];
+}
+
+/** `?main=upgrade`: the main thread the upgrade gave Appu, nothing said in it yet */
+export const MAIN_NEW = 'th_appu_main';
+
+/** `?main=1`: the threads Appu's main thread started: three laptops being researched, and Croma's offers, done */
+export function mainThreads(allDone = false): Thread[] {
+  const root = IDS.main;
+  const side = (id: string, title: string, state: string, at: number, agent: string, brief: string, report?: string, said?: string): Thread => thread({
+    id, botId: IDS.appu, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!, ...(said ? { lastMessagePreview: said } : {}),
+    status: threadStatusOf(state as TaskState), createdAt: at, updatedAt: at + 2 * MIN, lastActiveAt: 0,
+    task: {
+      parentId: root, rootId: root, depth: 1, state, brief, by: 'bot', maxTurns: 30, turns: report ? 5 : 2,
+      live: 0, total: 0, startedAt: at, ...(report ? { endedAt: at + 3 * MIN, report: { status: 'done', summary: report, at: at + 3 * MIN } } : {}),
+    },
+  });
+  const ended = (t: Thread): Thread => (allDone && t.task && t.task.state !== 'done' ? { ...t, status: 'idle', task: { ...t.task, state: 'done', endedAt: t.task.startedAt + 4 * MIN } } : t);
+  return ([
+    side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.', undefined, 'Searching the web for “MacBook Air M5 DaVinci Resolve 4K export”'),
+    side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'done', ago(12 * MIN) + 1_000, 'opencode', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.', '₹94,990 at Croma; exports a 10-minute 4K timeline in about 6 minutes in Resolve, with a 2.8K OLED and around 11 hours of battery.'),
+    // started before the chat showed a brief alone: its first message still carries its agent's preface
+    { ...side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'opencode', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.', undefined, '(A side thread, started by "Appu". You have up to 30 turns; finish with report_to_parent.) # Lenovo Yoga Slim 7x Price, 4K export times in DaVinci Resolve'), modelId: 'opencode/nemotron-3.5-super-vl-free' },
+    side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
+    // done, and archived by the person
+    { ...side('th_lap_list', 'Laptop shortlist under ₹1 lakh', 'done', ago(3 * 60 * MIN), 'codex', 'A shortlist of laptops under ₹1 lakh that edit 4K video well.', 'Three fit: MacBook Air 15″ (M5), ASUS Zenbook 14 OLED and Lenovo Yoga Slim 7x.'), archivedAt: ago(2 * 60 * MIN) },
+  ]).map(ended);
 }

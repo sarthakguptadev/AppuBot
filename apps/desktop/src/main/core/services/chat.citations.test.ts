@@ -35,7 +35,7 @@ async function turn(ops: TurnOp[], ends: 'end_turn' | 'cancelled' | 'max_tokens'
   runtime.replyEnds = ends;
   const from = events.length;
   const { agentMessageId } = core.services.chat.send({ threadId: thread.id, text: 'summarise the report', attachments: [], images: [] });
-  await vi.waitFor(() => expect(events.slice(from).some((e) => e.event === 'message.completed' && e.payload.messageId === agentMessageId)).toBe(true), { timeout: 5000 });
+  await vi.waitFor(() => expect(events.slice(from).some((e) => e.event === 'message.completed' && e.payload.messageId === agentMessageId)).toBe(true));
   await idle();
   runtime.reply = null;
   runtime.replyEnds = 'end_turn';
@@ -58,7 +58,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const MARK = (...turns: string[]) => `\uE200cite${turns.map((t) => `\uE202${t}`).join('')}\uE201`;

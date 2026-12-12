@@ -106,6 +106,9 @@ export const AuthMethodSchema = z.object({
 });
 export type AuthMethod = z.infer<typeof AuthMethodSchema>;
 
+/** the longest usage command a custom agent can have */
+export const USAGE_COMMAND_MAX = 256;
+
 export const ProviderSchema = z.object({
   id: Id,                                  // 'claude-code' | 'codex' | 'cursor' | 'grok' | 'copilot' | 'opencode' | custom
   name: z.string(),
@@ -117,6 +120,8 @@ export const ProviderSchema = z.object({
   builtin: z.boolean().default(false),
   enabled: z.boolean().default(true),
   installHint: z.string().optional(),      // e.g. "npm i -g @zed-industries/claude-code-acp"
+  /** a custom agent's usage command (`/usage`), sent to it privately at most every 5 minutes; its answer is `ProviderLimits.text` */
+  usageCommand: z.string().max(USAGE_COMMAND_MAX).optional(),
   installed: z.boolean().default(false),
   /** `providers.install` is installing the agent on the computer right now (its own download or its maker's installer) */
   installing: z.boolean().optional(),
@@ -190,7 +195,7 @@ export type SlashCommand = z.infer<typeof SlashCommandSchema>;
 /* ---------- bots ---------- */
 /** Body of a bot's blob avatar (a coloured shape with two eyes, see the desktop/mobile BotAvatar). */
 // apps from before 2026-11-18 know only the first eight and draw any other as the circle (chat-core `botAvatarLook`)
-export const BotShape = z.enum(['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop', 'egg', 'ghost', 'flower', 'shield', 'octagon', 'heart', 'diamond', 'bell', 'mushroom', 'bear']);
+export const BotShape = z.enum(['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop', 'egg', 'ghost', 'flower', 'shield', 'octagon', 'heart', 'diamond', 'bell', 'mushroom', 'bear', 'cat', 'star', 'robot']);
 export type BotShape = z.infer<typeof BotShape>;
 /** the eight shapes every computer takes; one from before 2026-11-18 refuses any other (`SystemInfo.botShapes` says) */
 export const BOT_SHAPES_V1: readonly BotShape[] = ['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop'];
@@ -247,6 +252,11 @@ export const BotThreadsSchema = z.object({
 });
 export type BotThreads = z.infer<typeof BotThreadsSchema>;
 
+/** how long a bot's title may be (`Bot.title`) */
+export const BOT_TITLE_MAX = 40;
+/** how long a roster folder's name may be (`Bot.folder`, `Group.folder`, `Settings.rosterFolders`) */
+export const FOLDER_NAME_MAX = 40;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -255,6 +265,8 @@ export const BotSchema = z.object({
   color: z.string().overwrite(currentBotColor).default(BOT_COLORS[1]),
   shape: BotShape.default('circle'),
   job: z.string().default(''),            // one-line primary job
+  /** its title on the team ("Team lead"), a small tag beside its name; absent: none. Older computers leave it out. */
+  title: z.string().max(BOT_TITLE_MAX).optional().catch(undefined),
   instructions: z.string().default(''),   // system prompt / CLAUDE.md body
   providerId: Id,
   modelId: z.string().optional(),
@@ -279,6 +291,13 @@ export const BotSchema = z.object({
   appsOff: z.array(z.string()).default([]),
   /** pinned to the top of the roster, as a tile (the app's right-click menu; any device sees it) */
   pinned: z.boolean().default(false),
+  /** the roster folder it is filed in, by the folder's name (`Settings.rosterFolders`); absent: none. Older computers leave it out. */
+  folder: z.string().max(FOLDER_NAME_MAX).optional().catch(undefined),
+  /**
+   * Its place in the roster, dragged there in the app (chat-core `botOrder.ts`): the roster lists bots by this key, and
+   * one without it by when it was made. Absent until the bot is first moved, and on computers that predate it.
+   */
+  order: z.number().finite().optional().catch(undefined),
   /**
    * A chief bot may message every bot at once (`message_bots`) and leads the groups it is in: the user's messages to a
    * group go to it, and its messages to the group reach every member. Any bot may message another bot one to one.
@@ -305,6 +324,12 @@ export const BotSchema = z.object({
    * leave it out.
    */
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Whether a message waits for the person's pick when the bot's model hits its usage limit (`Thread.held`) instead
+   * of going to a backup by itself. Absent: it asks when the bot has no backups and switches when it has some. Older
+   * computers leave it out (`heldMessages`).
+   */
+  backupAsk: z.boolean().optional(),
   /** password manager vaults whose logins this bot may use (`passwordVaultRef`); absent or empty: none */
   passwordVaults: z.array(z.string()).optional(),
   /**
@@ -317,6 +342,11 @@ export const BotSchema = z.object({
   follows: z.array(z.string()).optional(),
   /** side threads' settings from before they were the computer's (`BotThreadsSchema`); read by none now. Unreadable: absent. */
   threads: BotThreadsSchema.optional().catch(undefined),
+  /**
+   * The bot's main thread: the one chat the person talks to it in, which starts and follows its threads. Opening the bot
+   * opens it; it is never listed, deleted, renamed or archived. Absent: an older computer, where every chat is a chat.
+   */
+  mainThreadId: Id.optional().catch(undefined),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -440,6 +470,25 @@ export const ThreadFallbackSchema = z.object({
 });
 export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
 
+/**
+ * A person's message that hasn't started because the model it would go to hit its usage limit: it waits for the
+ * person to send it to another model (`chat.hold`), or for the limit to reset, checked again at `until` plus
+ * `HOLD_GRACE_MS` (every `HOLD_RECHECK_MS` while no reset time is known). `waiting`: the person chose to wait.
+ */
+export const ThreadHoldSchema = z.object({
+  messageId: Id,
+  providerId: Id,
+  modelId: z.string().optional(),
+  until: Timestamp.optional(),
+  since: Timestamp,
+  waiting: z.boolean().optional(),
+});
+export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
+/** how long after a limit's reset a held message is checked again */
+export const HOLD_GRACE_MS = 30_000;
+/** how often a held message is checked again while no reset time is known */
+export const HOLD_RECHECK_MS = 15 * 60_000;
+
 export const ThreadSchema = z.object({
   id: Id,
   botId: Id,
@@ -477,6 +526,13 @@ export const ThreadSchema = z.object({
   goal: GoalSchema.optional(),
   /** on a backup model, and what it goes back to (absent: on its own model) */
   fallback: ThreadFallbackSchema.optional(),
+  /** a message waiting on a usage limit (absent: none; older computers never hold one) */
+  held: ThreadHoldSchema.optional().catch(undefined),
+  /**
+   * Its agent couldn't start for it ahead of a first message (`threads.warm`): the agent's words, the agent it was and
+   * when. Gone once a session starts. Absent on older computers.
+   */
+  startError: z.object({ message: z.string(), providerId: Id, at: Timestamp }).optional().catch(undefined),
   /**
    * AppuBot has asked its agent about the bot's memory here, in turns nobody sees. The agent titles a session from
    * everything said in it, those prompts too, so its titles for this thread are no longer taken.
@@ -491,10 +547,20 @@ export const ThreadSchema = z.object({
    */
   lastActiveAt: Timestamp.optional(),
   /**
+   * When the person archived it (`threads.archive`), once it was done: the Threads tab lists it under Archived. Taken
+   * off when it goes again. Absent: not archived, or an older computer.
+   */
+  archivedAt: Timestamp.optional().catch(undefined),
+  /**
    * A side thread's task (`ThreadTaskSchema`): absent on every other thread. A side thread is never its bot's current
    * one (`lastActiveAt` stays 0, like a group's). Unreadable: absent.
    */
   task: ThreadTaskSchema.optional().catch(undefined),
+  /**
+   * A workflow step's thread (workflows.ts): the workflow and the run it is for. Like a side thread it is never its
+   * bot's current one. Unreadable: absent.
+   */
+  workflow: z.object({ id: Id, runId: Id }).optional().catch(undefined),
 });
 export type Thread = z.infer<typeof ThreadSchema>;
 
@@ -504,7 +570,8 @@ export const ToolStatus = z.enum(['pending', 'in_progress', 'completed', 'failed
 export const DiffContentSchema = z.object({ type: z.literal('diff'), path: z.string(), oldText: z.string().nullable(), newText: z.string() });
 export const TerminalContentSchema = z.object({ type: z.literal('terminal'), terminalId: z.string(), output: z.string().optional(), exitCode: z.number().nullable().optional() });
 export const TextContentSchema = z.object({ type: z.literal('text'), text: z.string() });
-export const ImageContentSchema = z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string(), /* base64 */ uri: z.string().optional() });
+/** `url`: AppuBot keeps a big picture as a file of the chat (gateway-relative `/files/<id>`), and `data` is empty then */
+export const ImageContentSchema = z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string(), /* base64 */ uri: z.string().optional(), url: z.string().optional() });
 export const ResourceLinkSchema = z.object({ type: z.literal('resource_link'), uri: z.string(), name: z.string(), mimeType: z.string().optional(), title: z.string().optional(), size: z.number().optional() });
 export const ToolContentSchema = z.discriminatedUnion('type', [TextContentSchema, ImageContentSchema, ResourceLinkSchema, DiffContentSchema, TerminalContentSchema]);
 export type ToolContent = z.infer<typeof ToolContentSchema>;
@@ -726,6 +793,8 @@ export const PartSchema = z.discriminatedUnion('type', [
     model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
     /** a side thread's report in the thread that started it (`TaskReportRefSchema`); `text` holds its summary. Unreadable: absent. */
     task: TaskReportRefSchema.optional().catch(undefined),
+    /** the threads this turn started, in order; `text` names them for apps that don't read this. Unreadable: absent. */
+    started: z.object({ threadIds: z.array(Id).min(1) }).optional().catch(undefined),
   }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
@@ -892,6 +961,15 @@ export type Device = z.infer<typeof DeviceSchema>;
 export const PushKindSchema = z.enum(['done', 'needs-you', 'failed']);
 export type PushKind = z.infer<typeof PushKindSchema>;
 export const PUSH_KINDS: readonly PushKind[] = PushKindSchema.options;
+
+/**
+ * What a bot's notice is about, for the desktop's own switches (Settings › General › Notifications): needing the
+ * person (a question, an approval) or news (a finished reply, a failure, a routine's result, a reply to a channel, a
+ * group's message). Notices about AppuBot itself (updates, storage, plan limits) have none and follow the switches made for them.
+ */
+export const NotifyAboutSchema = z.enum(['question', 'approval', 'done', 'failed', 'routine', 'channel', 'group']);
+export type NotifyAbout = z.infer<typeof NotifyAboutSchema>;
+export const NOTIFY_ABOUT: readonly NotifyAbout[] = NotifyAboutSchema.options;
 
 /**
  * A phone's registration for notifications on one computer (`devices.setPush`): its Firebase Cloud Messaging token,
@@ -1173,10 +1251,34 @@ export const RoutineSchema = z.object({
   schedule: z.string(),          // cron expression (5 or 6 fields)
   enabled: z.boolean().default(true),
   deliverTo: z.enum(['thread', 'notify']).default('notify'),
+  /**
+   * A one-off: it runs once at this time, then switches off. `schedule` holds the same minute as a cron (month and
+   * day), so an app that doesn't know `once` still reads a schedule. Null in a patch makes it repeat again.
+   */
+  once: Timestamp.nullable().optional(),
+  /** the time zone its schedule is read in (an IANA name); none: the computer's own */
+  timeZone: z.string().optional(),
+  /** a run due while its model is at its usage limit (and no backup can answer): wait and run after the reset (none: wait), or skip it */
+  onLimit: z.enum(['wait', 'skip']).optional(),
+  /** a run due while the computer was off or asleep: skip it (none: skip; a one-off: run), or run it once when back */
+  onMissed: z.enum(['skip', 'once']).optional(),
+  /** each run in a chat of its own instead of the bot's current chat */
+  newThread: z.boolean().optional(),
   lastRunAt: Timestamp.optional(), nextRunAt: Timestamp.optional(), lastThreadId: Id.optional(),
   createdAt: Timestamp, updatedAt: Timestamp,
 });
 export type Routine = z.infer<typeof RoutineSchema>;
+/**
+ * One run of a routine, as the computer keeps it (its newest runs): when it started, the chat it ran in, and how it
+ * went (its reply still going, done, failed, stopped, or skipped while the computer was paused).
+ */
+export const RoutineRunSchema = z.object({
+  routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
+  status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+  /** started by hand (Run now), not at its time */
+  manual: z.boolean().optional(),
+});
+export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**
@@ -1204,7 +1306,7 @@ export type Channel = z.infer<typeof ChannelSchema>;
  * The chat services a bot can have accounts on besides Telegram (Telegram keeps `ChannelSchema`, which apps from before
  * read). An app shows only the kinds it knows.
  */
-export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp'] as const;
+export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp', 'imessage'] as const;
 export type MessengerKind = (typeof MESSENGER_KINDS)[number];
 /**
  * How a bot uses a WhatsApp number: `dedicated`, a number of its own that people message (an allowed list, like Slack);
@@ -1239,6 +1341,8 @@ export const MessengerSchema = z.object({
   /** WhatsApp sign-in in progress: the QR code's text for the phone to scan, or the code to type on the phone */
   qr: z.string().optional(),
   pairingCode: z.string().optional(),
+  /** iMessage: signed in to Photon, waiting for the user's own number or Apple ID (the line is assigned to it) */
+  awaiting: z.enum(['handle']).optional().catch(undefined),
   allowed: z.array(ChannelPersonSchema).default([]),
   pending: z.array(ChannelRequestSchema).default([]),
 });
@@ -1273,6 +1377,10 @@ export type AppsStatus = z.infer<typeof AppsStatusSchema>;
  * and the window hands them to the cloud with `apps.finishSignIn`. This computer's own sign-in keeps its loopback page.
  */
 export const APPS_SIGNED_IN_LINK = 'appubot://apps/signed-in';
+/** where Photon's sign-in for a bot's iMessage comes back to in the desktop app (a computer that isn't this one) */
+export const IMESSAGE_SIGNED_IN_LINK = 'appubot://imessage/signed-in';
+/** the path Photon's sign-in comes back to: the gateway's page here, the web app's at appu.bot/app */
+export const IMESSAGE_SIGNED_IN_PATH = '/imessage/signed-in';
 
 /** How a toolkit signs in: OAuth in a browser window, an API key, nothing at all, or only through Composio's page. */
 export const AppAuthKind = z.enum(['oauth', 'api_key', 'none', 'other']);
@@ -1329,13 +1437,33 @@ export type ThemeTones = z.infer<typeof ThemeTonesSchema>;
 export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name: z.string().min(1).max(32), light: ThemeTonesSchema, dark: ThemeTonesSchema });
 export type CustomTheme = z.infer<typeof CustomThemeSchema>;
 
+/** The app icons to pick from (Settings › Appearance › App icon): the default and the ones drawn for it. */
+export const APP_ICONS = ['default', 'dark', 'christmas', 'newYear'] as const;
+export const AppIconSchema = z.enum(APP_ICONS);
+export type AppIcon = z.infer<typeof AppIconSchema>;
+
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
 /** A voice of a live call (`settings.voice.liveVoice`): a plain name on the wire (Codex lists its own); '' is Codex's own. */
 export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
 
+/** the Usage machine meter's and the machine notifications' levels, in percent (0: off) */
+export const MACHINE_ALERTS = { cpu: 95, memory: 90, disk: 90 } as const;
+export const MachineAlertsSchema = z.object({
+  cpu: z.number().int().min(0).max(100).default(MACHINE_ALERTS.cpu),
+  memory: z.number().int().min(0).max(100).default(MACHINE_ALERTS.memory),
+  disk: z.number().int().min(0).max(100).default(MACHINE_ALERTS.disk),
+});
+export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
+
 export const SettingsSchema = z.object({
+  /**
+   * The sidebar's folders, in their order (dragged there in the app). A folder stays while empty; only removing it
+   * drops its name. A name a bot or group is filed under (`Bot.folder`, `Group.folder`) and missing here still shows,
+   * after these. Absent: none yet, and on computers that predate folders.
+   */
+  rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional().catch(undefined),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   /**
    * This computer's app theme: a built-in one's id or one of `customThemes` (absent: `appubot`), and the themes
@@ -1343,6 +1471,8 @@ export const SettingsSchema = z.object({
    */
   palette: z.string().max(48).optional(),
   customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
+  /** This computer's app icon (the Dock's, the window's and the taskbar's); absent or one this version doesn't know: the default. */
+  appIcon: AppIconSchema.optional().catch(undefined),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),
@@ -1354,6 +1484,13 @@ export const SettingsSchema = z.object({
   defaultModeId: z.string().default('bypassPermissions'),
   /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Switching accounts at a usage limit, per agent (`claude-code`, `codex`…): when the account a turn runs on is at
+   * its limit, the turn carries on with the same model on the agent's next signed-in plan account, in `order`
+   * (accounts left out of it follow in the app's order), before any backup model. `off`: never. Absent: on, in the
+   * app's order. Older computers leave it out.
+   */
+  accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
   /**
    * Who may reach the gateway. bind `tailscale`: tailnet peers (checked with `tailscale whois` when
    * requireTailscalePeer) and, with allowLan, peers on the local network (private addresses), so a paired phone on
@@ -1373,8 +1510,12 @@ export const SettingsSchema = z.object({
   computer: z.object({ enabled: z.boolean().default(true), liveView: z.boolean().default(true), agentCursor: z.boolean().default(true), background: z.boolean().default(true), frameQuality: z.number().min(0.2).max(1).default(0.6), maxFrameWidth: z.number().default(1280), requireApprovalForFirstAction: z.boolean().default(true), liveQuality: LiveQuality.default('auto') }).default({ enabled: true, liveView: true, agentCursor: true, background: true, frameQuality: 0.6, maxFrameWidth: 1280, requireApprovalForFirstAction: true, liveQuality: 'auto' }),
   /** unused for now, like Bot.autoApprove: every permission the agent asks for waits for the user */
   approvals: z.object({ policy: z.enum(['ask', 'safe_auto', 'auto']).default('safe_auto'), fallback: z.enum(['deny', 'allow']).default('deny'), timeoutSec: z.number().default(600) }).default({ policy: 'safe_auto', fallback: 'deny', timeoutSec: 600 }),
-  /** `digest`: one notification each morning with what the bots did and what waits on you (absent: off) */
-  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional() }).default({ desktop: true, mobile: true }),
+  /**
+   * `digest`: one notification each morning with what the bots did and what waits on you (absent: off). `limits`: one
+   * when an agent's plan limit passes 80% and 95% used (absent: on). `limitBack`: one when a used-up limit resets
+   * (absent: off). `off`: the kinds of bot news this computer's desktop notifications leave out (absent: none).
+   */
+  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional(), limits: z.boolean().optional(), limitBack: z.boolean().optional(), off: z.array(NotifyAboutSchema).optional() }).default({ desktop: true, mobile: true }),
   /** start AppuBot (hidden, in the menu bar or tray) when the user logs in; turned on at the first launch */
   launchAtLogin: z.boolean().default(true),
   /**
@@ -1384,14 +1525,6 @@ export const SettingsSchema = z.object({
    */
   power: z.object({ keepAwake: z.boolean().default(true), lidClosed: z.boolean().default(false) }).default({ keepAwake: true, lidClosed: false }),
   onboarded: z.boolean().default(false),
-  /**
-   * "Only in the cloud" (Settings › Account › Where your bots work): this Mac or PC stops being a place bots work while
-   * the person has an AppuBot computer that can work (chat-core `cloudOnlyInEffect`): its routines don't fire, its
-   * Telegram bots stop listening, its tray lists no bots to call and the window leaves it out of the computer switchers
-   * and opens on the cloud computer. Nothing is deleted or switched off in any record: turned off (or with no cloud
-   * computer that can work) everything here runs as before. An AppuBot computer ignores it.
-   */
-  cloudOnly: z.boolean().default(false),
   /**
    * What a chat shows of a bot's turn, on the Mac and the phone alike: `answers` (the default) only its replies and
    * what it asks or sends you, like a messaging bot; `everything` also its reasoning, tool calls and steps.
@@ -1444,7 +1577,13 @@ export const SettingsSchema = z.object({
      * in MB: the least recently shown go first (`CLOUD_COPY_MB` choices in Settings › Storage).
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
-  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+    /**
+     * Alert levels for this computer, in percent (0: off): a notification when the processor stays busy, or memory
+     * or the data disk fills, past its level (services/machineAlerts.ts). The Usage page's machine meter turns
+     * warning colour at the same levels.
+     */
+    alerts: MachineAlertsSchema.default(MACHINE_ALERTS),
+  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, alerts: MACHINE_ALERTS }),
   /**
    * What the desktop app puts on the screen outside its window (Settings › General › On your screen). `talk`: a
    * shortcut that works in every app (`talkShortcut`, an Electron accelerator; empty: the platform's default) and
@@ -1751,13 +1890,33 @@ export const SystemInfoSchema = z.object({
   transfer: TransferTakesSchema.optional(),
   /** it keeps a group's pin (`groups.update {pinned}`): absent from computers that predate it, where the apps don't offer Pin */
   groupPins: z.boolean().optional(),
+  /** it keeps a bot's title (`Bot.title`): absent from computers that predate it, where the apps don't offer one */
+  botTitles: z.boolean().optional(),
+  /** it keeps the sidebar's folders (`Bot.folder`, `Group.folder`, `Settings.rosterFolders`): absent from computers that predate them */
+  rosterFolders: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
   backupModels: z.boolean().optional(),
+  /** it holds a message whose model hit its usage limit (`Thread.held`, `chat.hold`, `Bot.backupAsk`): absent from computers that predate it */
+  heldMessages: z.boolean().optional(),
   /** its bots take their model and permissions from Settings › Global (`Bot.follows`): absent from computers that predate it */
   globalDefaults: z.boolean().optional(),
   /** it searches every chat's messages (`search.messages`): absent from computers that predate it */
   messageSearch: z.boolean().optional(),
+  /** the time zone its clock runs in, which routines are scheduled in (an IANA name): absent from computers that predate it */
+  timeZone: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;
+
+/** How busy the computer is right now: the Usage page's machine meter. */
+export const SystemLoadSchema = z.object({
+  /** the processor's busy share since the last read (0–1) */
+  cpu: z.number().min(0).max(1),
+  cores: z.number().int().positive(),
+  /** memory in use (on macOS: app memory, wired and compressed), in bytes */
+  memory: z.object({ used: z.number().nonnegative(), total: z.number().positive() }),
+  /** the disk AppuBot's data is on, when it could be read */
+  disk: z.object({ used: z.number().nonnegative(), total: z.number().positive() }).optional(),
+});
+export type SystemLoad = z.infer<typeof SystemLoadSchema>;

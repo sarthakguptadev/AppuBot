@@ -8,8 +8,8 @@ import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, typ
 import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
-import { Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { Code, Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
+import { BotAvatar, Button, Icon, Menu, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -108,6 +108,14 @@ function MessageDetails({ m }: { m: GroupMessage }) {
   );
 }
 
+/** A room message's right-click: its words as text or as Markdown. */
+function roomMessageMenu(m: GroupMessage, copy: 'chat.message.copyMessage' | 'chat.message.copyReply'): MenuItems {
+  return [
+    { label: t(copy), icon: Copy, onSelect: () => void navigator.clipboard.writeText(stripMarkdown(m.text)) },
+    { label: t('ctx.copyMarkdown'), icon: Code, onSelect: () => void navigator.clipboard.writeText(m.text) },
+  ];
+}
+
 /**
  * One room message, in the bubbles of a chat with one bot (`SENT_BUBBLE`, `REPLY_BUBBLE` and its run corners): yours
  * at the right in the group's colour; each bot's at the left, its picture beside the first bubble of its run and its
@@ -131,7 +139,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
     return (
       // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
       // can set --ab-fg for its own text without its fill following it
-      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', gap)} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
+      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', gap)} onContextMenu={contextMenu(roomMessageMenu(m, 'chat.message.copyMessage'))} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
         <MessageDetails m={m} />
         {themed ? (
           // the Messages theme: the theme's own bubble, the run's last one with the tail
@@ -153,7 +161,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   }
   const name = groupAuthorName(m.from);
   return (
-    <div className={cn('group/msg flex w-full items-start gap-2 px-1', bot && 'bot-accent', gap)} style={bot ? (botAccentVars(bot.color) as React.CSSProperties) : undefined}>
+    <div className={cn('group/msg flex w-full items-start gap-2 px-1', bot && 'bot-accent', gap)} onContextMenu={contextMenu(roomMessageMenu(m, 'chat.message.copyReply'))} style={bot ? (botAccentVars(bot.color) as React.CSSProperties) : undefined}>
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">

@@ -3,6 +3,7 @@ import type { Message, Part } from '@appubot/protocol';
 import {
   SESSION_GAP_MS, compareMessages, conversationPreface, conversationSeparators, conversationTurns, historyPage,
   selectRecentTurns, separatorLabel, transcriptText,
+  wroteSince,
 } from './conversation';
 import { setClockStyle } from './format';
 
@@ -57,16 +58,18 @@ describe('separatorLabel (day and gap separators)', () => {
   beforeEach(() => setClockStyle('12h'));
   afterEach(() => setClockStyle('auto'));
 
-  it('marks the first message, a new day and a gap of 4 hours or more', () => {
+  it('marks the first message, a new day and a gap of an hour or more', () => {
     expect(separatorLabel(at(2026, 8, 16, 13, 54), null, now)).toBe('Sun, Aug 16 1:54 PM');
     expect(separatorLabel(at(2026, 8, 16, 14, 0), at(2026, 8, 16, 13, 54), now)).toBeNull();
     expect(separatorLabel(at(2026, 8, 16, 18, 0), at(2026, 8, 16, 14, 0), now)).toBe('Sun, Aug 16 6:00 PM');
     expect(separatorLabel(at(2026, 8, 16, 14, 0) + SESSION_GAP_MS - 1, at(2026, 8, 16, 14, 0), now)).toBeNull();
+    expect(separatorLabel(at(2026, 8, 16, 15, 0), at(2026, 8, 16, 14, 0), now)).toBe('Sun, Aug 16 3:00 PM');
     expect(separatorLabel(at(2026, 8, 17, 0, 5), at(2026, 8, 16, 23, 50), now)).toBe('Mon, Aug 17 12:05 AM');
   });
 
-  it('says Today for today and adds the year for another one', () => {
+  it('says Today and Yesterday by name, and adds the year for another one', () => {
     expect(separatorLabel(at(2026, 10, 13, 9, 2), null, now)).toBe('Today 9:02 AM');
+    expect(separatorLabel(at(2026, 10, 12, 16, 43), null, now)).toBe('Yesterday 4:43 PM');
     expect(separatorLabel(at(2025, 12, 31, 12, 30), null, now)).toBe('Wed, Dec 31, 2025 12:30 PM');
   });
 
@@ -78,7 +81,7 @@ describe('separatorLabel (day and gap separators)', () => {
 
   it('labels a whole list', () => {
     const list = [at(2026, 10, 12, 9), at(2026, 10, 12, 9, 5), at(2026, 10, 13, 9)].map((t) => ({ createdAt: t }));
-    expect(conversationSeparators(list, now)).toEqual(['Mon, Oct 12 9:00 AM', null, 'Today 9:00 AM']);
+    expect(conversationSeparators(list, now)).toEqual(['Yesterday 9:00 AM', null, 'Today 9:00 AM']);
   });
 });
 
@@ -160,5 +163,14 @@ describe('transcriptText voice parts', () => {
     expect(transcriptText(msg('user', 1, [voice]))).toBe('[a voice message]');
     expect(transcriptText(msg('agent', 1, [voice]))).toBe('[read aloud]');
     expect(transcriptText(msg('agent', 1, [text('Sure.'), voice]))).toBe('Sure.');
+  });
+});
+
+describe("a chat's NEW line", () => {
+  const m = (id: string, role: 'user' | 'agent') => ({ id, role });
+  it('stays until you write in the chat after it', () => {
+    expect(wroteSince([m('a', 'user'), m('b', 'agent'), m('c', 'agent')], 'b')).toBe(false);
+    expect(wroteSince([m('a', 'user'), m('b', 'agent'), m('c', 'user')], 'b')).toBe(true);
+    expect(wroteSince([m('a', 'user')], 'gone')).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -204,7 +204,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 beforeEach(() => {
@@ -681,10 +681,18 @@ describe('scrolling until a row shows', () => {
     win.glide = 1200;
     await look();
     acted.length = 0;
-    // with the waits as they are outside the tests
+    // with the waits as they are outside the tests, on the fake clock: the glide and the waits for it to end go by
+    // their own timers, never by how busy this machine is
     const settle = core.services.computer.settleMs;
     core.services.computer.settleMs = null;
-    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat).finally(() => { core.services.computer.settleMs = settle; });
+    vi.useFakeTimers();
+    const batch = core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
+    let settled = false;
+    void batch.finally(() => { settled = true; }).catch(() => undefined);
+    while (!settled) await vi.advanceTimersToNextTimerAsync();
+    vi.useRealTimers();
+    core.services.computer.settleMs = settle;
+    const r = await batch;
     expect(r).toMatchObject({ ok: true, done: 2 });
     // one short turn to measure by and the way there (a line more or less to end on the row), none of it gone twice
     expect(Math.abs(lines() - 280)).toBeLessThanOrEqual(1);

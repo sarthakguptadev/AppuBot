@@ -60,7 +60,7 @@ describe('when a downloaded update restarts AppuBot', () => {
 describe('the resume file', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-resume-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   afterEach(() => removeResumeFile(dir));
 
   const work: ResumeThread[] = [{ threadId: 'thr_a', interrupted: 'msg_a', via: 'desktop', queued: ['msg_q'] }, { threadId: 'thr_b', queued: ['msg_b'] }];
@@ -107,7 +107,7 @@ class FakeUpdater implements AppUpdaterHost {
 describe('AppUpdateService restarting by itself', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-restart-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   afterEach(() => { vi.useRealTimers(); removeResumeFile(dir); rmSync(join(dir, 'update-attempt.json'), { force: true }); });
 
   function setup(o: { busy?: number; work?: ResumeThread[]; call?: boolean; hidden?: boolean; version?: string; focused?: { now: boolean } } = {}) {
@@ -308,7 +308,7 @@ describe('the chats after a restart for an update', () => {
 
   afterAll(async () => {
     await core.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('lists the turn running and the messages waiting behind it, not AppuBot\'s own turns', async () => {

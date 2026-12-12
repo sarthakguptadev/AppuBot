@@ -1,7 +1,7 @@
 /**
  * "Chat with Sarthak", the support chat: Chatwoot's chat in a panel at the bottom left of the window (`SupportWidget`;
  * Chatwoot's chat page is main's own view laid over the panel, electron/supportChat.ts, so Chatwoot's script never runs
- * in this window, which holds the gateway's owner token). Opened from the account menu's Support, the quick switcher,
+ * in this window, which holds the gateway's owner token). Opened from the rail's Chat with us, the account menu's Support, the quick switcher,
  * Settings › About, the Help menu and the tray.
  */
 import type { SupportUser } from '@appubot/protocol';

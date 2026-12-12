@@ -33,8 +33,8 @@ export function Marked({ text, ranges }: { text: string; ranges?: SearchRange[] 
   return splitByRanges(text, ranges).map((p, i) => (p.hit ? <mark key={i} className="bg-transparent font-semibold text-fg">{p.text}</mark> : p.text));
 }
 
-/** The keys the list answers to: ↑↓ Navigate, ↵ and what Enter does, then Escape's (and any other) keys. */
-export function PaletteFooter({ verb, escKeys, escLabel }: { verb?: string; escKeys: string[]; escLabel: string }) {
+/** The keys the list answers to: ↑↓ Navigate, ↵ and what Enter does, Tab Filter (with filters), then Escape's (and any other) keys. */
+export function PaletteFooter({ verb, escKeys, escLabel, filter }: { verb?: string; escKeys: string[]; escLabel: string; filter?: boolean }) {
   const t = useT();
   return (
     <div className="flex shrink-0 items-center gap-3 bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-4 py-2.5 text-note font-medium text-muted">
@@ -44,6 +44,7 @@ export function PaletteFooter({ verb, escKeys, escLabel }: { verb?: string; escK
         {t('nav.palette.navigate')}
       </span>
       {verb ? <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>↵</Kbd>{verb}</span> : null}
+      {filter ? <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>tab</Kbd>{t('nav.palette.filter')}</span> : null}
       <span className="flex items-center gap-1.5">{escKeys.map((k) => <Kbd key={k} className={FOOTER_KEY}>{k}</Kbd>)}{escLabel}</span>
     </div>
   );

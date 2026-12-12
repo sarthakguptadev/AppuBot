@@ -1,5 +1,5 @@
 /**
- * What Slack, Discord and WhatsApp need from a bot's reply: Slack's own markup ("mrkdwn") and WhatsApp's, messages cut
+ * What Slack, Discord, WhatsApp and iMessage need from a bot's reply: Slack's own markup ("mrkdwn") and WhatsApp's, messages cut
  * to each service's length with code blocks closed and reopened across the cut, and the links that set a bot up there
  * (Slack's create-an-app page filled in from a manifest, Discord's add-to-a-server page).
  */
@@ -10,6 +10,8 @@ export const SLACK_CHUNK = 3500;
 export const DISCORD_CHUNK = 1900;
 /** WhatsApp folds long messages behind "Read more"; this keeps each part readable. */
 export const WHATSAPP_CHUNK = 4000;
+/** iMessage has no markup and no hard limit; this keeps each bubble readable. */
+export const IMESSAGE_CHUNK = 3000;
 
 export const SLACK_BOT_TOKEN = /^xoxb-[A-Za-z0-9-]{20,}$/;
 export const SLACK_APP_TOKEN = /^xapp-[A-Za-z0-9-]{20,}$/;
@@ -197,6 +199,51 @@ function whatsappLine(line: string): string {
 /** The reply as WhatsApp messages in its markup, each at most max characters. */
 export function whatsappChunks(md: string, max = WHATSAPP_CHUNK): string[] {
   return pack(lines(md, whatsappLine, () => OPEN, (s) => s), max);
+}
+
+/** Inline Markdown on one line → plain text (iMessage draws no markup): marks dropped, links as text and address. */
+export function plainInline(src: string): string {
+  const held: string[] = [];
+  const hold = (s: string): string => `\u0000${held.push(s) - 1}\u0000`;
+  let s = src
+    .replace(/(`+)([^`\n]|[^`\n][\s\S]*?[^`\n])\1(?!`)/g, (_, _t, code: string) => hold(code.trim() || code))
+    .replace(/!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, (all, text: string, url: string) => {
+      const label = stripMarks(text);
+      if (!/^(https?:|mailto:)/i.test(url)) return hold(label || all);
+      return hold(!label || label === url ? url : `${label} (${url})`);
+    })
+    .replace(/<((?:https?|mailto):[^>\s]+)>/g, (_, url: string) => hold(url));
+  s = s
+    .replace(/\*\*\*(?=\S)([^*\n]*?\S)\*\*\*/g, '$1')
+    .replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '$1')
+    .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1$2')
+    .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1$2')
+    .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1$2')
+    .replace(/~~(?=\S)([^\n]*?\S)~~/g, '$1');
+  for (let i = 0; i < 4 && s.includes('\u0000'); i++) s = s.replace(/\u0000(\d+)\u0000/g, (_, n: string) => held[Number(n)] ?? '');
+  return s;
+}
+
+function plainLine(line: string): string {
+  const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  if (h) return plainInline(h[1]!);
+  if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) return '──────────';
+  const q = /^\s{0,3}>\s?(.*)$/.exec(line);
+  if (q) return `“${plainInline(q[1]!)}”`;
+  const li = /^(\s*)[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
+  if (li) {
+    const indent = '    '.repeat(Math.floor(li[1]!.replace(/\t/g, '  ').length / 2));
+    const mark = li[2] === undefined ? '•' : li[2] === ' ' ? '☐' : '☑';
+    return `${indent}${mark} ${plainInline(li[3]!)}`;
+  }
+  return plainInline(line.replace(/\s+$/, ''));
+}
+
+/** The reply as iMessage bubbles in plain text (code shown as it is, without fences), each at most max characters. */
+export function imessageChunks(md: string, max = IMESSAGE_CHUNK): string[] {
+  return pack(lines(md, plainLine, () => OPEN, (s) => s), max)
+    .map((c) => c.split('\n').filter((l) => l.trim() !== OPEN).join('\n').trim())
+    .filter(Boolean);
 }
 
 /** The reply as Discord messages (Discord reads Markdown itself; tables become code blocks), each at most \`max\`. */

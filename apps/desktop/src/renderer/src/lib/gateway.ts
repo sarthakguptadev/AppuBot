@@ -21,10 +21,17 @@ export interface GatewayLike {
   upload?(file: Blob, name: string): Promise<FileAttachment>;
   /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
   serverFeatures?: readonly string[];
+  /** what this connection may do on the computer (its hello's `role`; null before it) */
+  role?: 'owner' | 'full' | 'limited' | null;
 }
 
 /** what this window reads beyond the protocol, named to every computer it connects to: side threads (`Thread.task`) */
 export const CLIENT_FEATURES: readonly string[] = [THREADS_FEATURE];
+
+/** What this window may do on the computer on screen: `owner` (the computer itself, or its owner), `full`, or `limited` (look only). */
+export function connectionRole(): 'owner' | 'full' | 'limited' | null {
+  try { return gateway().role ?? null; } catch { return null; }
+}
 
 /** The computer on screen named `feature` in its hello. */
 export function serverHas(feature: string): boolean {
@@ -78,6 +85,10 @@ export function initGateway(): Promise<GatewayLike> {
     if (import.meta.env.VITE_APPUBOT_MOCK === '1') {
       const { createMockGateway } = await import('../dev/MockGateway');
       client = createMockGateway();
+    } else if (import.meta.env.VITE_APPUBOT_WEB === '1') {
+      // the web build: no Mac of its own, the account and the window's settings in the tab (web/webCore.ts)
+      const { createWebCore } = await import('../web/webCore');
+      client = createWebCore();
     } else {
       const api = native();
       const g = await api.getGateway();
@@ -109,6 +120,12 @@ export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, o
 /** Stores a file in AppuBot (`POST /api/files`, not copied into any bot's inbox): a spoken message's recording. */
 export function upload(file: Blob, name: string): Promise<FileAttachment> {
   return uploadTo(gateway(), file, name);
+}
+
+/** Whether the computer on screen can store a file sent to it (`upload`). */
+export function canUpload(): boolean {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  return !!g && (!!g.upload || g instanceof GatewayClient);
 }
 
 /** Stores a file on one computer (`POST /api/files`): the one a queued message goes to (lib/outbox.ts). */

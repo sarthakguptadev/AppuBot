@@ -1,13 +1,15 @@
 /**
- * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|apikey|none`, default a healthy set).
+ * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|held|apikey|none`, default a healthy set;
+ * `held`: Opus 5.5 refused a turn for a limit Claude Code's meters don't show).
  * Claude Code on Max with a tight Opus week and a low Fable week; Codex on Plus running low with Codex-Spark used
  * up; OpenCode without a Go plan; a `?profile=` Claude profile on Pro with its 5-hour window used up; Grok on
  * SuperGrok, Cursor on Premium (one weekly window each) and Antigravity's two quota groups, where those agents are on.
  */
-import type { Provider, ProviderLimits } from '@appubot/protocol';
+import { heldWindow } from '@appubot/chat-core';
+import type { LimitSample, Provider, ProviderLimits } from '@appubot/protocol';
 import { HOUR, MIN, ago } from './mockIds';
 
-export const MOCK_LIMITS_STATES = ['low', 'out', 'apikey', 'none'] as const;
+export const MOCK_LIMITS_STATES = ['low', 'out', 'held', 'apikey', 'none'] as const;
 export type MockLimitsState = (typeof MOCK_LIMITS_STATES)[number];
 
 const DAY = 24 * HOUR;
@@ -33,6 +35,7 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
         { id: 'seven_day', label: 'Week', minutes: 10080, usedPercent: 19, resetsAt: week, scope: { kind: 'all' } },
         { id: 'model:opus', label: 'Week · Opus', minutes: 10080, usedPercent: 66, resetsAt: week, scope: { kind: 'family', families: ['opus'] } },
         { id: 'model:fable', label: 'Week · Fable', minutes: 10080, usedPercent: 88, resetsAt: week, scope: { kind: 'family', families: ['fable'] } },
+        ...(state === 'held' ? [heldWindow({ id: 'opus', name: 'Opus 5.5' }, now + 2 * HOUR + 35 * MIN)] : []),
       ],
       extra: { enabled: state !== 'out', usedUsd: 12.4, limitUsd: 50, currency: 'USD' },
     };
@@ -63,6 +66,8 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
       out.push({ providerId: p.id, status: 'unavailable', message: 'Your own providers: no plan limits', windows: [], updatedAt, source: 'opencode-go' });
     } else if (p.id === 'grok') {
       out.push({ providerId: p.id, plan: 'SuperGrok', status: 'ok', updatedAt, source: 'grok', windows: [{ id: 'grok:period', label: 'Week', minutes: 10080, usedPercent: 6, resetsAt: now + 5 * DAY + 6 * HOUR, scope: { kind: 'all' } }] });
+    } else if (p.usageCommand) {
+      out.push({ providerId: p.id, status: 'ok', windows: [], text: 'Requests today: 412 of 2,000\nTokens this month: 8.3M\nResets at midnight (UTC+8)', updatedAt, source: 'none' });
     } else if (p.id === 'cursor') {
       out.push({ providerId: p.id, plan: 'Premium', status: 'ok', updatedAt, source: 'cursor', windows: [{ id: 'cursor:total', label: 'Week', minutes: 10080, usedPercent: 7, resetsAt: now + 4 * DAY + 20 * HOUR, scope: { kind: 'all' } }] });
     } else if (p.id === 'antigravity-acp' || p.registry?.id === 'antigravity-acp') {
@@ -80,4 +85,43 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
     }
   }
   return out;
+}
+
+/**
+ * A month of readings for the limits' windows (`providers.limitsHistory`): each past window filled through the waking
+ * hours to a peak of its own, the current one up to its use now, a sample a quarter hour at most.
+ */
+export function mockLimitHistory(limits: readonly ProviderLimits[], since = Date.now() - 31 * DAY): LimitSample[] {
+  const now = Date.now();
+  const STEP = 15 * MIN;
+  const out: LimitSample[] = [];
+  const awake = (t: number) => { const h = new Date(t).getHours(); return h >= 9 && h < 23 ? 1 : 0.05; };
+  for (const l of limits) {
+    if (l.status !== 'ok' && l.status !== 'live') continue;
+    for (const w of l.windows) {
+      if (!w.minutes || !w.resetsAt || w.resetsAt <= now) continue;
+      const period = w.minutes * MIN;
+      const first = w.resetsAt - period;
+      const start = Math.floor(since / STEP) * STEP;
+      const steps: { t: number; k: number; cum: number }[] = [];
+      const totals = new Map<number, number>();
+      for (let t = start; t <= now; t += STEP) {
+        const k = Math.floor((t - first) / period);
+        const cum = (totals.get(k) ?? 0) + awake(t);
+        totals.set(k, cum);
+        steps.push({ t, k, cum });
+      }
+      const nowCum = totals.get(0) ?? 1;
+      let last: number | undefined;
+      for (const { t, k, cum } of steps) {
+        const seed = Math.abs(Math.sin((k + 3) * 12.9898 + w.id.length * 78.233)) % 1;
+        const peak = w.minutes <= 300 ? (seed < 0.35 ? 0 : 20 + seed * 80) : 30 + seed * 60;
+        const u = Math.round(k >= 0 ? (w.usedPercent * cum) / nowCum : (peak * cum) / (totals.get(k) ?? 1));
+        if (u === last) continue;
+        out.push({ providerId: l.providerId, windowId: w.id, ts: t, usedPercent: u });
+        last = u;
+      }
+    }
+  }
+  return out.sort((a, b) => a.ts - b.ts);
 }

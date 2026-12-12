@@ -8,8 +8,8 @@
  * so both bots move alike. Pure TS on purpose: tsconfig.node.json includes it.
  */
 import {
-  BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_LOOPS, BOT_MORPH, BOT_MOTION as M, BOT_POSES,
-  type BotMood, type BotTrack, type MotionEase, type MotionValue,
+  BOT_ACTS, BOT_BREATH, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_DOZE, BOT_EASE_CSS, BOT_LOOPS, BOT_MORPH, BOT_MOTION as M, BOT_PART_LOOPS, BOT_POSES, BOT_WORK_MOTION,
+  type BotAct, type BotMood, type BotPartName, type BotTrack, type BotWork, type MotionEase, type MotionValue,
 } from '@appubot/chat-core';
 
 /** The custom properties botAvatar.css and the overlay page use (the overlay puts them on :root). */
@@ -17,13 +17,18 @@ export const BOT_MOTION_VARS: Readonly<Record<`--ab-${string}`, string | number>
   '--ab-sweep': `${M.sweep}ms`, '--ab-boing': `${M.boing}ms`,
 };
 
+/** How many phases the on-screen loops (breathing, parts, a tool step's kind) start from (--ab-beat). */
+const BEATS = 4;
+
 /**
  * Each bot's own variety, from its seed (chat-core motionSeed, 0..1): its tempo (--ab-tempo, 0.88..1.12) on top of
- * where in each loop it starts (--ab-seed). So a row of bots never moves in step.
+ * where in each loop it starts (--ab-seed). So a row of bots never moves in step. The loops that run whenever a bot
+ * is on screen (livelier, below) start instead from one of BEATS phases (--ab-beat) at one tempo: each bot looping
+ * on a clock of its own cost the page about twice as much for a screen of resting bots, measured.
  */
-export function botVariety(seed: number): Record<'--ab-seed' | '--ab-tempo', number> {
+export function botVariety(seed: number): Record<'--ab-seed' | '--ab-tempo' | '--ab-beat', number> {
   const s = Math.min(1, Math.max(0, seed));
-  return { '--ab-seed': s, '--ab-tempo': +(0.88 + 0.24 * ((s * 7.31) % 1)).toFixed(3) };
+  return { '--ab-seed': s, '--ab-tempo': +(0.88 + 0.24 * ((s * 7.31) % 1)).toFixed(3), '--ab-beat': Math.floor(s * BEATS) / BEATS };
 }
 
 /** CSS curves matching chat-core's motionEase. */
@@ -50,9 +55,13 @@ function keyframes(name: string, t: BotTrack): string {
   return '@keyframes ' + name + '{' + body.join('') + '}';
 }
 
-/** Loops run at the avatar's tempo from its own point in each (--ab-seed × the track's length); one-shots run once. */
-const run = (name: string, t: BotTrack, loop: boolean) => {
+/**
+ * Loops run at the avatar's tempo from its own point in each (--ab-seed × the track's length), or (`beat`) at one
+ * tempo from its phase (--ab-beat); one-shots run once.
+ */
+const run = (name: string, t: BotTrack, loop: boolean | 'beat') => {
   if (!loop) return name + ' ' + t.ms + 'ms linear both';
+  if (loop === 'beat') return name + ' ' + t.ms + 'ms linear calc(var(--ab-beat,0) * -' + t.ms + 'ms) infinite';
   return name + ' calc(' + t.ms + 'ms * var(--ab-tempo,1)) linear calc(var(--ab-seed,0) * -' + t.ms + 'ms) infinite';
 };
 
@@ -96,15 +105,39 @@ function morph(frames: string[]): string[] {
   return rules;
 }
 
-/** Each track of a set on its own layer: one animation list per layer. */
-function layers(at: string, prefix: string, tracks: readonly BotTrack[], loop: boolean, frames: string[]): string[] {
+/** Each track of a set on its own layer (`target`: another element for it): one animation list per layer. */
+function layers(at: string, prefix: string, tracks: readonly BotTrack[], loop: boolean | 'beat', frames: string[], target?: string): string[] {
   const byLayer = new Map<string, string[]>();
   for (const t of tracks) {
     const name = prefix + '-' + t.layer + '-' + t.prop;
     frames.push(keyframes(name, t));
     byLayer.set(t.layer, [...(byLayer.get(t.layer) ?? []), run(name, t, loop)]);
   }
-  return [...byLayer].map(([layer, list]) => at + ' .ab-bot-' + layer + '{animation:' + list.join(',') + '}');
+  return [...byLayer].map(([layer, list]) => at + ' ' + (target ?? '.ab-bot-' + layer) + '{animation:' + list.join(',') + '}');
+}
+
+/**
+ * The livelier motion (chat-core, 2026-12-10). The loops run only on an avatar on screen (data-seen, which BotAvatar.tsx
+ * keeps from an IntersectionObserver), so bots scrolled away cost nothing: breathing at rest (BOT_BREATH), dozing after
+ * a long quiet (data-doze, BOT_DOZE), each kind of tool step (data-work, BOT_WORK_MOTION) and the parts that move on
+ * their own (BOT_PART_LOOPS). An act (data-act, BOT_ACTS) plays once on its own layer.
+ */
+function livelier(frames: string[]): string[] {
+  const seen = '.ab-bot[data-seen]';
+  const rules = [
+    ...layers(seen + "[data-mood='rest']:not([data-doze])", 'ab-bot-k-breath', BOT_BREATH, 'beat', frames),
+    ...layers(seen + "[data-mood='rest'][data-doze]", 'ab-bot-k-doze', BOT_DOZE, 'beat', frames),
+  ];
+  for (const [work, m] of Object.entries(BOT_WORK_MOTION) as [BotWork, (typeof BOT_WORK_MOTION)[BotWork]][]) {
+    rules.push(...layers(seen + "[data-mood='tool'][data-work='" + work + "']", 'ab-bot-k-work-' + work, m.body, 'beat', frames));
+  }
+  for (const [part, tracks] of Object.entries(BOT_PART_LOOPS) as [BotPartName, readonly BotTrack[]][]) {
+    rules.push(...layers(seen, 'ab-bot-k-part-' + part, tracks, 'beat', frames, '.ab-bot-part-' + part));
+  }
+  for (const [act, m] of Object.entries(BOT_ACTS) as [BotAct, (typeof BOT_ACTS)[BotAct]][]) {
+    rules.push(...layers(".ab-bot[data-act='" + act + "']", 'ab-bot-k-act-' + act, m.tracks, false, frames));
+  }
+  return rules;
 }
 
 function build(): string {
@@ -114,6 +147,7 @@ function build(): string {
     rules.push(...layers(".ab-bot[data-mood='" + mood + "']", 'ab-bot-k-' + mood, all, true, frames));
   }
   rules.push(...layers('.ab-bot[data-cheer]', 'ab-bot-k-cheer', BOT_CHEER, false, frames));
+  rules.push(...livelier(frames));
   return [...frames, ...rules].join('\n');
 }
 

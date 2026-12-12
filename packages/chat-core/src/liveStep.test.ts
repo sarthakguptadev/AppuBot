@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Part } from '@appubot/protocol';
 import type { ToolCallPart } from './toolText';
-import { liveStepLabel, stepLabel } from './liveStep';
+import { liveStepLabel, previousStepLabel, stepLabel } from './liveStep';
 
 let n = 0;
 const tool = (kind: ToolCallPart['kind'], extra: Partial<ToolCallPart> = {}): ToolCallPart => ({
@@ -51,5 +51,18 @@ describe('the live step of a turn', () => {
     expect(liveStepLabel([hn, text('On it', true)])).toBe('Reading news.ycombinator.com');
     expect(liveStepLabel([hn, text('  ')])).toBe('Reading news.ycombinator.com');
     expect(liveStepLabel([{ type: 'thought', text: 'Let me see' }])).toBe('Thinking');
+  });
+});
+
+describe('the step before', () => {
+  it('is the newest call that says something other than the step now', () => {
+    const web = tool('fetch', { title: 'WebSearch', rawInput: { query: 'launch news' } });
+    const page = tool('fetch', { title: 'Fetch', rawInput: { url: 'https://example.com/a' } });
+    const again = tool('fetch', { title: 'Fetch', rawInput: { url: 'https://example.com/b' } });
+    expect(previousStepLabel([])).toBeUndefined();
+    expect(previousStepLabel([web])).toBeUndefined();
+    expect(previousStepLabel([web, page])).toBe('Searching the web for “launch news”');
+    expect(previousStepLabel([web, page, again])).toBe('Searching the web for “launch news”');
+    expect(previousStepLabel([web, page, text('Here they are')])).toBe('Reading example.com');
   });
 });

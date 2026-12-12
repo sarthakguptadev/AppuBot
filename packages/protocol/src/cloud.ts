@@ -1111,7 +1111,7 @@ export const CloudGatewayMethods = {
   /** the view as last read (and a fresh read when `refresh`) */
   'cloudAccount.status': { params: z.object({ refresh: z.boolean().optional() }), result: CloudAccountViewSchema },
   /** starts the browser sign-in (PKCE): opens `appu.bot/app/sign-in` and waits for the deep link */
-  'cloudAccount.signIn': { params: z.object({}), result: z.object({ url: z.string().url(), state: z.string() }) },
+  'cloudAccount.signIn': { params: z.object({ signup: z.boolean().optional() }).default({}), result: z.object({ url: z.string().url(), state: z.string() }) },
   /** the deep link came back (`appubot://cloud/signed-in?code&state`); main calls this itself */
   'cloudAccount.finishSignIn': { params: z.object({ code: z.string(), state: z.string() }), result: CloudAccountViewSchema },
   'cloudAccount.signOut': { params: z.object({}), result: ok },

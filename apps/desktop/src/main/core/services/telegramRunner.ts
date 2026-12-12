@@ -13,7 +13,7 @@ import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
 import { machineParams, t } from '../i18n';
 import type { TurnCompleted } from './chat';
-import { agentMenu, agentName, chatsMenu, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
+import { agentMenu, agentName, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
 import { GETME_RETRY_MS, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
@@ -80,8 +80,6 @@ export class TelegramRunner {
     await this.stop(false);
     const c = this.stored();
     if (!c.enabled || !c.token) return;
-    // only in the cloud: not listening here until that stops holding (ChannelsService.start runs it again then)
-    if (this.svc.paused()) { await this.stop(true); return; }
     // tests give the core a fetch of their own (`deps.fetch`): Telegram's API goes through it too
     const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch } : {}) } });
     try {
@@ -324,10 +322,8 @@ export class TelegramRunner {
     if (stopped) { await cx.reply(`⚠️ ${stopped.message}`); return true; }
     const choices = (t: Thread) => s.providers.choices(t.providerId).catch(() => ({ models: [], efforts: [], modes: [] }));
     switch (cmd) {
-      case 'new': s.chat.startThread(bot.id); await say(`✨ ${t('telegram.reply.newChat')}`); break;
       case 'stop': this.stopTyping(chatId); await s.chat.cancel(this.threadFor()); await say(`⏹ <b>${t('telegram.reply.stopped')}</b>`); break;
       case 'status': await say(statusText(bot, this.thread(), s.providers.list())); break;
-      case 'chats': await this.sendMenu(chatId, chatsMenu(this.thread(), s.threads.conversationThreads(bot.id))); break;
       case 'model': {
         // a chat whose agent hasn't started yet: the lists that agent gave before
         const th = this.thread();
@@ -364,12 +360,6 @@ export class TelegramRunner {
         break;
       }
       case 'routines': await this.sendMenu(chatId, routinesMenu(bot, s.routines.list())); break;
-      case 'rename': {
-        if (!arg) { await say(t('telegram.reply.renameHow', { example: `<code>/rename ${esc(t('telegram.reply.renameExample'))}</code>` })); break; }
-        const th = s.threads.rename(this.threadFor(), arg);
-        await say(`✏️ ${t('telegram.reply.renamed', { title: `<b>${esc(th.title)}</b>` })}`);
-        break;
-      }
     }
     return true;
   }
@@ -489,7 +479,7 @@ export class TelegramRunner {
         this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
         await cx.reply(t('telegram.pair.private', machineParams()));
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
-        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info' });
+        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info', about: 'channel' });
       }
       return;
     }
@@ -505,6 +495,10 @@ export class TelegramRunner {
       await this.clearButtons(chatId, q.messageId);
       try { this.ctx.s.agentBridge.answer(q.id, text); return; } catch { /* question expired: treat as a new message */ }
     }
+
+    // a workflow listening here takes it, and the bot doesn't answer it too
+    const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || cx.from.username || userId;
+    if (text && !hasMedia(m) && this.ctx.s.workflows.messageIn({ service: 'telegram', via: this.id, conv: chatId, convName: 'title' in cx.chat ? cx.chat.title : who, replyTo: String(m.message_id), who, text })) return;
 
     // an album arrives as one message per photo or file: they go to the bot together
     const group = m.media_group_id ? `${chatId}:${m.media_group_id}` : undefined;
@@ -644,6 +638,13 @@ export class TelegramRunner {
         await api.sendMessage(chatId, htmlToPlain(html), { link_preview_options: { is_disabled: true }, ...reply });
       }
     }
+  }
+
+  /** `emoji` on message `messageId` in chat `chatId` (Telegram's heart is the plain one) */
+  async react(chatId: string, messageId: number, emoji: string): Promise<void> {
+    const api = this.tg?.api;
+    if (!api) throw new Error(t('telegram.error.generic'));
+    await api.setMessageReaction(chatId, messageId, [{ type: 'emoji', emoji: emoji.replace('\uFE0F', '') as never }]);
   }
 
   /** A file the bot sent, as Telegram's own kind of message (photo, audio, voice, video…), else as a document. */

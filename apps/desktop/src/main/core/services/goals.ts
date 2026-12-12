@@ -71,7 +71,7 @@ export class GoalsService {
       const text = note.trim() || g.objective;
       this.ctx.s.notifications.notify({
         title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: bot.name }),
-        body: text.slice(0, 300), threadId, level: status === 'done' ? 'success' : 'warning',
+        body: text.slice(0, 300), threadId, level: status === 'done' ? 'success' : 'warning', about: status === 'done' ? 'done' : 'question',
         push: { kind: status === 'done' ? 'done' : 'needs-you', botId: bot.id, botName: bot.name, text: text.slice(0, 300) },
       });
     }
@@ -144,7 +144,7 @@ export class GoalsService {
   }
 
   /** The goal's next turn, `ms` from now, if it's still on and the chat is free then. */
-  private schedule(threadId: string, ms = GOAL_GAP_MS): void {
+  private schedule(threadId: string, ms = this.ctx.deps.goalGapMs ?? GOAL_GAP_MS): void {
     this.unschedule(threadId);
     const timer = setTimeout(() => {
       this.timers.delete(threadId);

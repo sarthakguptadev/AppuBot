@@ -1,7 +1,7 @@
 /**
  * The morning digest (Settings › General › Daily digest): once a day, at the first check after 9 in the morning, one
  * notification with how many chats need the person and how many bots finished something in the last day (chat-core
- * `todayItems`, the Today page's rule). Nothing goes out on a day with nothing to say, or with the switch off.
+ * `todayItems`). Nothing goes out on a day with nothing to say, or with the switch off.
  */
 import { join } from 'node:path';
 import { todayCounts, todayItems } from '@appubot/chat-core';

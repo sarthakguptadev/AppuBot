@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { UsageSummarySchema, type Provider } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, UsageSummarySchema, type Provider } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { checkRole } from '../handlers';
 import { silentLogger } from '../util';
@@ -127,6 +127,66 @@ describe('summarize', () => {
     expect(rangeStart('7d', NOW)).toBe(new Date(2026, 9, 22).getTime());
   });
 
+  it('buckets 90 days by the week from Monday and a year by the month', () => {
+    // 28 Oct 2026 is a Wednesday: 90 days start on 31 Jul (a Friday), the first whole week on Monday 3 Aug
+    const weeks = bucketStarts('90d', NOW);
+    expect(weeks[0]).toBe(new Date(2026, 6, 31).getTime());
+    expect(weeks[1]).toBe(new Date(2026, 7, 3).getTime());
+    expect(weeks.at(-1)).toBe(new Date(2026, 9, 26).getTime());
+    expect(weeks.slice(1).every((w) => new Date(w).getDay() === 1)).toBe(true);
+    const months = bucketStarts('1y', NOW);
+    expect(months[0]).toBe(new Date(2025, 9, 29).getTime());
+    expect(months[1]).toBe(new Date(2025, 10, 1).getTime());
+    expect(months.at(-1)).toBe(new Date(2026, 9, 1).getTime());
+    expect(months).toHaveLength(13);
+    expect(summarize([], '90d', NOW).bucket).toBe('week');
+    expect(summarize([], '1y', NOW).bucket).toBe('month');
+    expect(summarize([], '30d', NOW).bucket).toBe('day');
+  });
+
+  it('lists the days used, counts sessions, says since when, and keeps to one bot when asked', () => {
+    const recs = [
+      rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000, bot: true, dir: 'rivet', session: 's1' }),
+      rec({ key: 'b', ts: new Date(2026, 9, 28, 10).getTime(), input: 2_000, bot: true, dir: 'rivet', session: 's1' }),
+      rec({ key: 'c', ts: new Date(2026, 9, 26, 10).getTime(), input: 4_000, bot: true, dir: 'pixel', session: 's2' }),
+      rec({ key: 'd', ts: new Date(2026, 9, 26, 11).getTime(), input: 8_000, bot: true, dir: 'rivet' }),
+      rec({ key: 'e', ts: new Date(2026, 8, 1, 11).getTime(), input: 16, bot: true, dir: 'rivet' }), // before the range
+    ];
+    const all = summarize([{ id: 'claude-code', name: 'Claude Code', records: recs }], '7d', NOW, undefined, 'bots');
+    expect(UsageSummarySchema.parse(all)).toBeTruthy();
+    expect(all.days).toEqual([
+      { date: '2026-10-26', tokens: 12_000, costUsd: expect.any(Number), cacheRead: 0 },
+      { date: '2026-10-28', tokens: 3_000, costUsd: expect.any(Number), cacheRead: 0 },
+    ]);
+    expect(all.sessions).toBe(3);
+    expect(all.since).toBe(new Date(2026, 8, 1, 11).getTime());
+    expect(all.bot).toBeUndefined();
+    const rivet = summarize([{ id: 'claude-code', name: 'Claude Code', records: recs }], '7d', NOW, undefined, 'bots', undefined, 'rivet');
+    expect(rivet.bot).toBe('rivet');
+    expect(rivet.totals.tokens).toBe(11_000);
+    expect(rivet.days?.map((d) => d.date)).toEqual(['2026-10-26', '2026-10-28']);
+    expect(rivet.sessions).toBe(2);
+  });
+
+  it('counts workflow steps’ turns as Workflows, apart from the bots that ran them', () => {
+    const recs = [
+      rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000, bot: true, dir: 'rivet', session: 'chat' }),
+      rec({ key: 'b', ts: new Date(2026, 9, 28, 10).getTime(), input: 2_000, bot: true, dir: 'rivet', session: 'step' }),
+      rec({ key: 'c', ts: new Date(2026, 9, 27, 10).getTime(), input: 4_000, bot: true, dir: 'pixel', session: 'step2' }),
+    ];
+    const chats = new Map([['chat', 't1'], ['step', 'w1'], ['step2', 'w2']]);
+    const flows = new Set(['w1', 'w2']);
+    const agents = [{ id: 'claude-code', name: 'Claude Code', records: recs }];
+    const all = summarize(agents, '7d', NOW, undefined, 'bots', chats, undefined, flows);
+    expect(all.bots?.map((b) => [b.dir, b.tokens])).toEqual([[USAGE_WORKFLOWS_DIR, 6_000], ['rivet', 1_000]]);
+    expect(all.totals.tokens).toBe(7_000);
+    const only = summarize(agents, '7d', NOW, undefined, 'bots', chats, USAGE_WORKFLOWS_DIR, flows);
+    expect(only.totals.tokens).toBe(6_000);
+    expect(only.days?.map((d) => d.date)).toEqual(['2026-10-27', '2026-10-28']);
+    expect(summarize(agents, '7d', NOW, undefined, 'bots', chats, 'rivet', flows).totals.tokens).toBe(1_000);
+    expect(summarize(agents, '7d', NOW, undefined, 'bots', chats, 'rivet').totals.tokens).toBe(3_000);
+  });
+
   it('adds up totals, days, models and agents, counts a key once and leaves out what’s outside the range', () => {
     const claude = [
       rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000_000, bot: true }),
@@ -191,7 +251,7 @@ describe('summarize', () => {
 describe('readJsonLines', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-usage-lines-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('hands over marked lines, leaves a half-written last line for later and reads on from an offset', async () => {
     const f = join(dir, 'a.jsonl');
@@ -248,7 +308,7 @@ describe('UsageService', () => {
     } as unknown as CoreCtx;
     service = new UsageService(ctx);
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads every agent’s and profile’s logs into one summary', async () => {
     // the fixtures are stamped relative to NOW (files' own mtimes are the real clock's, never older than NOW's 31 days)
@@ -418,7 +478,7 @@ describe('models of the other agents', () => {
 describe('SQLite readers', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-usage-db-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads OpenCode’s both tables once per message while it writes (WAL), and its older JSON files', async () => {
     const root = join(dir, 'opencode');
@@ -504,7 +564,7 @@ describe('UsageService with every agent', () => {
     } as unknown as CoreCtx;
     service = new UsageService(ctx);
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads Grok, OpenCode, Copilot, Gemini CLI and Pi into one summary', async () => {
     const s = await service.summary('30d', 'all', NOW);
@@ -514,5 +574,85 @@ describe('UsageService with every agent', () => {
     expect(s.byBots.tokens).toBe(2100 + 220);
     // read again unchanged: the same
     expect((await service.summary('30d', 'all', NOW)).totals).toEqual(s.totals);
+  });
+});
+
+describe('the chart by agent', () => {
+  const rec = (o: Partial<UsageRecord>): UsageRecord => ({ ts: NOW - 1000, model: 'claude-sonnet-4-6', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, bot: true, ...o });
+
+  it('gives each agent that was used its tokens and cost per bucket, adding up to the series', () => {
+    const s = summarize([
+      { id: 'claude-code', name: 'Claude Code', records: [rec({ input: 1_000_000 }), rec({ input: 500_000, ts: NOW - 2 * 86_400_000 })] },
+      { id: 'codex', name: 'Codex', records: [rec({ output: 200_000, model: 'gpt-5.5' })] },
+      { id: 'grok', name: 'Grok', records: [] },
+    ], '7d', NOW);
+    expect(UsageSummarySchema.parse(s)).toBeTruthy();
+    expect(s.agentSeries?.map((a) => a.id)).toEqual(['claude-code', 'codex']);
+    for (const [i, b] of s.series.entries()) {
+      expect(s.agentSeries!.reduce((n, a) => n + a.tokens[i]!, 0)).toBe(b.tokens);
+      expect(s.agentSeries!.reduce((n, a) => n + a.costUsd[i]!, 0)).toBeCloseTo(b.costUsd);
+    }
+    expect(s.agentSeries![0]!.tokens.reduce((n, v) => n + v, 0)).toBe(1_500_000);
+  });
+});
+
+describe('use by chat', () => {
+  const withSession = (line: string, sessionId: string): string => JSON.stringify({ ...JSON.parse(line), sessionId });
+  const rec = (o: Partial<UsageRecord>): UsageRecord => ({ ts: NOW - 1000, model: 'claude-sonnet-4-6', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, bot: true, ...o });
+
+  it('reads the session a request ran in from Claude Code’s and Codex’s logs', () => {
+    expect(parseClaudeLine(withSession(claudeLine({}), 'sess-1'))?.session).toBe('sess-1');
+    expect(parseClaudeLine(claudeLine({}))?.session).toBeUndefined();
+    const state = codexState();
+    const recs = codexLines('/x').map((l) => parseCodexLine(l, state)).filter((r): r is UsageRecord => !!r);
+    expect(recs.length).toBeGreaterThan(0);
+    expect(recs.every((r) => r.session === 's1')).toBe(true);
+  });
+
+  it('adds up each chat’s part by its sessions, most cost first, and leaves out sessions of no known chat', () => {
+    const chats = new Map([['a1', 'th_a'], ['a2', 'th_a'], ['b1', 'th_b']]);
+    const s = summarize([{ id: 'claude-code', name: 'Claude Code', records: [
+      rec({ session: 'a1', input: 1_000_000, ts: NOW - 5000 }),
+      rec({ session: 'a2', input: 1_000_000, ts: NOW - 2000 }),
+      rec({ session: 'b1', output: 1_000_000 }),
+      rec({ session: 'zz', output: 5_000_000 }),
+      rec({ input: 9 }),
+    ] }], '7d', NOW, undefined, 'bots', chats);
+    expect(UsageSummarySchema.parse(s)).toBeTruthy();
+    expect(s.chats?.map((c) => [c.threadId, c.tokens])).toEqual([['th_b', 1_000_000], ['th_a', 2_000_000]]);
+    expect(s.chats?.find((c) => c.threadId === 'th_a')?.last).toBe(NOW - 2000);
+    expect(summarize([], '7d', NOW).chats).toBeUndefined();
+  });
+
+  it('lists at most 20 chats', () => {
+    const chats = new Map(Array.from({ length: 30 }, (_, i) => [`s${i}`, `th_${i}`] as const));
+    const s = summarize([{ id: 'codex', name: 'Codex', records: Array.from({ length: 30 }, (_, i) => rec({ session: `s${i}`, input: (i + 1) * 1000 })) }], '7d', NOW, undefined, 'bots', chats);
+    expect(s.chats).toHaveLength(20);
+    expect(s.chats![0]!.threadId).toBe('th_29');
+  });
+
+  it('keeps which chat a session ran for in its file, and knows each chat’s current session besides', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-usage-chats-'));
+    try {
+      const home = join(root, 'home');
+      const bots = join(home, 'AppuBot');
+      const dir = join(home, '.claude', 'projects', '-Users-me-AppuBot-appu');
+      mkdirSync(dir, { recursive: true });
+      mkdirSync(join(root, 'data'));
+      writeFileSync(join(dir, 's.jsonl'), [
+        withSession(claudeLine({ id: 'm1', req: 'r1', cwd: join(bots, 'appu') }), 'sess-old'),
+        withSession(claudeLine({ id: 'm2', req: 'r2', cwd: join(bots, 'appu') }), 'sess-now'),
+      ].join('\n') + '\n');
+      const ctx = (threads: { id: string; acpSessionId?: string }[]) => ({
+        deps: { homeDir: home }, paths: { botsRoot: bots, dataDir: join(root, 'data') }, log: silentLogger,
+        s: { providers: { list: () => [{ id: 'claude-code', name: 'Claude Code' }] }, threads: { list: () => threads } },
+      } as unknown as CoreCtx);
+      new UsageService(ctx([])).noteSession('sess-old', 'th_1', NOW);
+      // a new run reads the index from its file
+      const s = await new UsageService(ctx([{ id: 'th_2', acpSessionId: 'sess-now' }])).summary('30d', 'bots', NOW);
+      expect(s.chats?.map((c) => c.threadId).sort()).toEqual(['th_1', 'th_2']);
+    } finally {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 });

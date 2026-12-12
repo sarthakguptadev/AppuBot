@@ -3,12 +3,14 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldAlert, WrapText, type IconComponent } from '../../components/ui/icons';
-import { CachedImg, Icon, cn } from '../../components/ui';
+import { CachedImg, Icon, addContextMenu, cn, contextMenu } from '../../components/ui';
+import { codeMenuItems, linkMenuItems, pictureMenuItems } from './chatMenus';
+import { copyImageOrSay } from './copyImage';
 import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
@@ -19,13 +21,16 @@ import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/str
 import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
-import { galleryProps, openGalleryAt } from './imageGallery';
+import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { useT } from '../../lib/i18n';
+import { streamBlocks } from './streamBlocks';
+import { readTable, tableCsv, tableMarkdown } from './tableCopy';
 
-export function CopyButton({ text, className, label: own, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
+export function CopyButton({ text, className, label: own, iconOnly, describe }: { text: string; className?: string; label?: string; iconOnly?: boolean; describe?: string }) {
   const t = useT();
   const label = own ?? t('chat.markdown.copy');
+  const name = describe ?? label;
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -40,8 +45,8 @@ export function CopyButton({ text, className, label: own, iconOnly }: { text: st
     <button
       type="button"
       onClick={copy}
-      aria-label={done ? t('chat.markdown.copied') : label}
-      title={done ? t('chat.markdown.copied') : label}
+      aria-label={done ? t('chat.markdown.copied') : name}
+      title={done ? t('chat.markdown.copied') : name}
       className={cn('ab-pill inline-flex items-center gap-1 rounded-md text-muted hover:text-fg', iconOnly ? 'size-6 justify-center' : 'px-1.5 py-1 text-note', className)}
     >
       <Icon icon={done ? Check : Copy} size={iconOnly ? 12 : 14} />
@@ -52,6 +57,8 @@ export function CopyButton({ text, className, label: own, iconOnly }: { text: st
 
 /** Whether the markdown around a code block is still streaming (code blocks throttle re-highlighting). */
 const StreamingCtx = createContext(false);
+/** Where a ```chart block may draw as a chart (a Dashboard text card): its drawing, or null to show the block as code. */
+export const ChartFenceCtx = createContext<((code: string) => ReactNode) | null>(null);
 
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
@@ -84,21 +91,58 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
   const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
   const code = hastText(codeEl ?? node).replace(/\n$/, '');
+  const drawChart = useContext(ChartFenceCtx);
+  const chart = drawChart && fence?.toLowerCase() === 'chart' ? drawChart(code) : null;
+  return chart ?? <CodeView code={code} fence={fence} className="chat-markdown-codeblock" />;
+}
+
+/**
+ * Whether a code frame's lines run past its width (inside `wrapper`): read while `watch`, as the block or its code
+ * changes size; kept as it was while not watched (soft wrap on hides the overflow it is there for).
+ */
+function useOverflowsX(wrapper: RefObject<HTMLElement | null>, watch: boolean, code: string): boolean {
+  const [over, setOver] = useState(false);
+  useLayoutEffect(() => {
+    if (!watch) return;
+    const view = wrapper.current?.querySelector<HTMLElement>('[data-slot="code-block-viewport"]');
+    if (!view) return;
+    const read = () => setOver(view.scrollWidth > view.clientWidth + 1);
+    read();
+    // the block's own size, and its code drawn again (highlighting lands after the text it replaces)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    ro?.observe(view);
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+    mo?.observe(view, { childList: true, subtree: true });
+    return () => { ro?.disconnect(); mo?.disconnect(); };
+  }, [wrapper, watch, code]);
+  return over;
+}
+
+/**
+ * Code in the app's frame (language label, line numbers, soft wrap, copy), highlighted by Shiki; `mermaid` draws as a
+ * diagram once it isn't streaming, with its source a click away. `label` replaces the language in the header (a
+ * filename); `wrapped` starts with soft wrap on.
+ */
+export function CodeView({ code, fence, label, wrapped = false, className }: { code: string; fence?: string; label?: string; wrapped?: boolean; className?: string }) {
   const t = useT();
-  const [wrap, setWrap] = useState(false);
+  const [wrap, setWrap] = useState(wrapped);
   // ```mermaid draws as a diagram once the reply stops streaming; until then, or if it can't be drawn, it's code
   const streaming = useContext(StreamingCtx);
   const diagram = useMermaid(code, fence?.toLowerCase() === 'mermaid' && !streaming);
   const [source, setSource] = useState(false);
   const drawn = diagram?.ok && !source ? diagram.svg : null;
+  // soft wrap is offered once a line runs past the block's width (and while it's on, to turn it off)
+  const frame = useRef<HTMLDivElement>(null);
+  const overflows = useOverflowsX(frame, !wrap && !drawn, code);
   return (
+    <div ref={frame} className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => void navigator.clipboard.writeText(code) }))}>
     <CodeFrame
       code={code}
-      label={fence || 'text'}
+      label={label || fence || 'text'}
       wrap={wrap}
       // a drawn diagram isn't lines of code
       showLineNumbers={!drawn}
-      className="chat-markdown-codeblock"
+      className={className}
       actions={(
         <>
           {diagram?.ok ? (
@@ -106,7 +150,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
               <Icon icon={Code} size={14} />
             </CodeHeaderButton>
           ) : null}
-          {drawn ? null : (
+          {drawn || !(wrap || overflows) ? null : (
             <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={wrap ? t('chat.markdown.wrapOff') : t('chat.markdown.wrapOn')}>
               <Icon icon={WrapText} size={14} />
             </CodeHeaderButton>
@@ -117,6 +161,28 @@ function CodeBlock({ node }: { node?: HastNode }) {
     >
       {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
+    </div>
+  );
+}
+
+/**
+ * A reply's table: a rounded frame that scrolls sideways when its columns (112px at least each) outgrow the bubble,
+ * and under it two quiet buttons that copy it whole, as Markdown or as CSV, once the reply has stopped streaming.
+ */
+function ChatTable({ node, children }: { node?: HastNode; children?: ReactNode }) {
+  const t = useT();
+  const streaming = useContext(StreamingCtx);
+  const table = useMemo(() => (node ? readTable(node) : null), [node]);
+  return (
+    <div className="chat-markdown-table">
+      <div className="chat-markdown-table__scroll" style={{ '--table-cols': table?.head.length || 1 } as CSSProperties}><table>{children}</table></div>
+      {table?.head.length && !streaming ? (
+        <div className="chat-markdown-table__actions">
+          <CopyButton text={tableMarkdown(table)} label="Markdown" describe={t('chat.markdown.copyTableMd')} />
+          <CopyButton text={tableCsv(table)} label="CSV" describe={t('chat.markdown.copyTableCsv')} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -149,13 +215,14 @@ const components: Components = {
       href={href}
       title={href}
       onClick={(e) => { e.preventDefault(); if (href && /^(https?:|mailto:)/.test(href)) void native().openExternal(href); }}
+      onContextMenu={href ? contextMenu(linkMenuItems(href, { open: () => void native().openExternal(href), copy: () => void navigator.clipboard.writeText(href.replace(/^mailto:/, '')) })) : undefined}
     >
       {children}
     </a>
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
-  table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
+  table: ({ node, children }) => <ChatTable node={node as HastNode | undefined}>{children}</ChatTable>,
   p: ({ node, children }) => <p dir={blockDirection(node)}>{children}</p>,
   h1: ({ node, children }) => <h1 dir={blockDirection(node)}>{children}</h1>,
   h2: ({ node, children }) => <h2 dir={blockDirection(node)}>{children}</h2>,
@@ -165,10 +232,18 @@ const components: Components = {
   h6: ({ node, children }) => <h6 dir={blockDirection(node)}>{children}</h6>,
   ul: ({ node, children }) => <ul dir={blockDirection(node)}>{children}</ul>,
   ol: ({ node, children }) => <ol dir={blockDirection(node)}>{children}</ol>,
+  li: ({ node, children }) => <li dir={blockDirection(node)}>{children}</li>,
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)
   img: ({ src, alt, title }) => (typeof src === 'string' && /^(https?:|data:image\/)/.test(src)
-    ? <CachedImg src={src} alt={alt ?? ''} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt} />
+    ? <CachedImg
+        src={src} alt={alt ?? ''} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt}
+        onContextMenu={(e: MouseEvent<HTMLImageElement>) => {
+          const el = e.currentTarget;
+          addContextMenu(e, pictureMenuItems({ view: true, open: false, save: null, on: { view: () => openGalleryOn(el), open: () => {}, copy: () => copyImageOrSay(src), reveal: () => {}, download: () => {} } }));
+          if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => void navigator.clipboard.writeText(src) }));
+        }}
+      />
     : null),
 };
 
@@ -212,27 +287,52 @@ export type MarkdownVariant = 'assistant' | 'user' | 'muted';
  */
 const TREES_MAX = 600;
 const trees = new MemoryLru<ReactElement>(TREES_MAX);
+/** the settled blocks of replies streaming in (`StreamingMarkdown`), apart so they never push out finished messages' trees */
+const BLOCK_TREES_MAX = 300;
+const blockTrees = new MemoryLru<ReactElement>(BLOCK_TREES_MAX);
 
 /**
  * The tree for a finished text: parsed now on a miss, the kept one on a hit. With maths on, a text holding some is
  * typeset once KaTeX is here; until then it reads as written and isn't kept (it is parsed again once KaTeX comes).
  */
-export function markdownTree(text: string, math: boolean): ReactElement {
+export function markdownTree(text: string, math: boolean, cache = trees): ReactElement {
   const typeset = math && hasMath(text);
   const key = `${typeset ? 'm' : 'p'}:${contentHash(text)}`;
-  const hit = trees.get(key);
+  const hit = cache.get(key);
   if (hit) return hit;
   if (typeset && !mathPlugins) return ReactMarkdown({ children: text, remarkPlugins, components });
   const tree = typeset && mathPlugins
     ? ReactMarkdown({ children: text, remarkPlugins: mathPlugins.remark, rehypePlugins: mathPlugins.rehype, components })
     : ReactMarkdown({ children: text, remarkPlugins, components });
-  trees.set(key, tree);
+  cache.set(key, tree);
   return tree;
 }
 
 /**
- * Chat markdown. While `streaming`, text is revealed at a steady adaptive cadence (not in network clumps),
- * the markdown re-parse is deferred/coalesced by React, and code blocks re-highlight on a throttle.
+ * A reply streaming in: its blocks that are done (`streamBlocks`) come from their kept trees, the same elements every
+ * frame, so React skips them; only the last block, the one still growing, is parsed and drawn again. The page holds the
+ * same elements as the whole text parsed at once.
+ */
+export function StreamingMarkdown({ text, math }: { text: string; math: boolean }): ReactElement {
+  const blocks = streamBlocks(text);
+  const last = blocks.length - 1;
+  const live = blocks[last]!;
+  const typeset = math && hasMath(live);
+  return (
+    <>
+      {blocks.map((b, i) => (i < last ? <Fragment key={i}>{markdownTree(b, math, blockTrees)}</Fragment> : null))}
+      {typeset && mathPlugins ? (
+        <ReactMarkdown key={last} remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{live}</ReactMarkdown>
+      ) : (
+        <ReactMarkdown key={last} remarkPlugins={remarkPlugins} components={components}>{live}</ReactMarkdown>
+      )}
+    </>
+  );
+}
+
+/**
+ * Chat markdown. While `streaming`, text is revealed at a steady adaptive cadence (not in network clumps), only its
+ * last block is parsed again (`StreamingMarkdown`), deferred/coalesced by React, and code blocks re-highlight on a throttle.
  */
 export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, variant = 'assistant', className }: {
   text: string; streaming?: boolean; variant?: MarkdownVariant; className?: string;
@@ -254,13 +354,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   return (
     <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
-        {isStreaming ? (
-          typeset && mathPlugins ? (
-            <ReactMarkdown remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{rendered}</ReactMarkdown>
-          ) : (
-            <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{rendered}</ReactMarkdown>
-          )
-        ) : tree}
+        {isStreaming ? <StreamingMarkdown text={rendered} math={math} /> : tree}
       </StreamingCtx.Provider>
     </div>
   );

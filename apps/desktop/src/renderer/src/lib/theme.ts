@@ -51,8 +51,8 @@ export function useThemeSync(): void {
 
   // glass needs the native vibrancy that only the macOS Electron window has; data-platform places the window chrome
   useEffect(() => {
-    document.documentElement.dataset.platform = native().platform;
-    const glass = !!(window as Partial<Window>).appubot && native().platform === 'darwin';
+    document.documentElement.dataset.platform = import.meta.env.VITE_APPUBOT_WEB === '1' ? 'web' : native().platform;
+    const glass = !!(window as Partial<Window>).appubot && native().platform === 'darwin' && import.meta.env.VITE_APPUBOT_WEB !== '1';
     document.documentElement.dataset.glass = glass ? 'on' : 'off';
   }, []);
 }

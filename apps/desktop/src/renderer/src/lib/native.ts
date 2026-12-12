@@ -28,6 +28,11 @@ const fallback: AppuBotDesktopApi = {
   },
   getNativeTheme: async () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   windowControl: () => undefined,
+  // the dev preview's page: the same size steps as CSS zoom, for this visit only
+  zoom: {
+    get: () => (typeof document === 'undefined' ? 1 : Number(document.documentElement.style.zoom) || 1),
+    set: (f) => { if (typeof document !== 'undefined') document.documentElement.style.zoom = f === 1 ? '' : String(f); },
+  },
   openTerminal: async () => undefined,
   openSystemSettings: async () => undefined,
   requestMicrophone: async () => { previewMic = 'granted'; return 'granted'; },
@@ -38,6 +43,7 @@ const fallback: AppuBotDesktopApi = {
   relaunch: () => window.location.reload(),
   onQuitRequest: () => () => undefined,
   onQuitCancel: () => () => undefined,
+  onQuitHint: () => () => undefined,
   quitAck: () => undefined,
   answerQuit: () => undefined,
   voiceBarSize: () => undefined,
@@ -49,6 +55,7 @@ const fallback: AppuBotDesktopApi = {
   floatIgnore: () => undefined,
   floatShow: () => undefined,
   openInApp: () => undefined,
+  openDashboardWindow: () => undefined,
   talkHide: () => undefined,
   onTalkKey: () => () => undefined,
   // the browser preview: this platform's default, given
@@ -64,6 +71,7 @@ const fallback: AppuBotDesktopApi = {
   onEndVoice: () => () => undefined,
   onNavigate: () => () => undefined,
   onAppsSignedIn: () => () => undefined,
+  onImessageSignedIn: () => () => undefined,
   endVoiceBar: () => undefined,
 };
 

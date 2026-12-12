@@ -3,8 +3,8 @@ import { BotSchema, MessageSchema, SettingsSchema, ThreadSchema, currentChat, ty
 import { buildRoster } from './roster';
 import { todayItems } from './today';
 import {
-  childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
-  sidePreview, taskContinuePrompt, taskState, threadStatusOf, treeOf,
+  childrenOf, hiddenThreadLine, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
+  sidePreview, taskBriefPreface, taskContinuePrompt, taskState, threadGroups, threadStatusOf, treeOf,
 } from './sideThreads';
 
 const T0 = 1_760_000_000_000;
@@ -146,6 +146,53 @@ describe("an open bot's list", () => {
   });
 });
 
+describe("a bot with a main thread: its list", () => {
+  const main = chat('main');
+  const kids = [
+    side('k-work', 'main', 'working'), side('k-wait', 'main', 'waiting'), side('k-done', 'main', 'done', { task: { parentId: 'main', rootId: 'main', depth: 1, state: 'done', brief: '', startedAt: T0, endedAt: T0 + 500 } as Thread['task'] }),
+  ];
+  const deep = [side('k-work-1', 'k-work', 'working', {}, 2), side('k-work-2', 'k-work', 'done', {}, 2)];
+  // chats from before the main thread: one still running, one waiting on the person, two done with
+  const older = [chat('o-run', { status: 'running', lastActiveAt: T0 - 50 }), chat('o-ask', { status: 'waiting', lastActiveAt: T0 - 60 }), chat('o-1', { lastActiveAt: T0 + 400 }), chat('o-2', { lastActiveAt: T0 - 90 })];
+  const all = [main, ...kids, ...deep, ...older];
+  const ids = (rows: { thread: Thread }[]) => rows.map((r) => r.thread.id);
+
+  it('never lists the main thread; what is still going on top, strongest first (then newest), each with its own under it', () => {
+    const rows = listedThreads(all, 'bot_a', { main: 'main' });
+    expect(ids(rows)).not.toContain('main');
+    const top = rows.filter((r) => !r.hidden);
+    expect(ids(top)).toEqual(['o-ask', 'k-wait', 'o-run', 'k-work', 'k-work-1']);
+    expect(top.filter((r) => r.nested).map((r) => r.thread.id)).toEqual(['k-work-1']);
+  });
+
+  it('puts everything else behind Show more, latest first, and opened, in place', () => {
+    const rows = listedThreads(all, 'bot_a', { main: 'main' });
+    expect(ids(rows.filter((r) => r.hidden))).toEqual(['k-work-2', 'k-done', 'o-1', 'o-2']);
+    expect(ids(listedThreads(all, 'bot_a', { main: 'main', open: true }))).toEqual(['o-ask', 'k-wait', 'o-run', 'k-work', 'k-work-1', 'k-work-2', 'k-done', 'o-1', 'o-2']);
+  });
+
+  it('groups the list: In progress (going), Done, and Archived (what the person archived), each one step in only under its own group', () => {
+    const failed = side('k-fail', 'main', 'failed');
+    const shelved = side('k-arch', 'main', 'done', { archivedAt: T0 + 900 });
+    // archived, then going again: In progress
+    const back = side('k-back', 'main', 'working', { archivedAt: T0 + 900 });
+    const g = threadGroups(listedThreads([...all, failed, shelved, back], 'bot_a', { main: 'main', open: true }));
+    expect(ids(g.progress)).toEqual(['o-ask', 'k-wait', 'k-back', 'o-run', 'k-work', 'k-work-1']);
+    expect(ids(g.done).sort()).toEqual(['k-done', 'k-fail', 'k-work-2', 'o-1', 'o-2']);
+    expect(ids(g.archived)).toEqual(['k-arch']);
+    expect(g.progress.find((r) => r.thread.id === 'k-work-1')!.nested).toBe(true);
+    expect(g.done.find((r) => r.thread.id === 'k-work-2')!.nested).toBe(false);
+     // one that just finished stays in In progress while its check draws
+    expect(ids(threadGroups(listedThreads(all, 'bot_a', { main: 'main', open: true }), new Set(['k-done'])).progress)).toContain('k-done');
+  });
+
+  it('opens the bot on its main thread in the roster', () => {
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0, mainThreadId: 'main' });
+    const [row] = buildRoster([bot], all, { unread: {}, waiting: new Set() });
+    expect(row!.chat?.id).toBe('main');
+  });
+});
+
 describe('roster and Home', () => {
   it("never previews a side thread's words on the bot's row, but its attention counts", () => {
     const main = chat('main', { lastMessagePreview: 'On it.' });
@@ -154,6 +201,17 @@ describe('roster and Home', () => {
     const [row] = buildRoster([bot], [main, s], { unread: {}, waiting: new Set() });
     expect(row!.latest?.id).toBe('main');
     expect(row!.presence).toBe('needs-you');
+  });
+
+  it("marks a bot with a main thread unread only for its main thread, never for its threads' replies", () => {
+    const main = chat('main');
+    const s = side('s', 'main', 'done');
+    const older = chat('older');
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0, mainThreadId: 'main' });
+    expect(buildRoster([bot], [main, s, older], { unread: { s: 'm1', older: true }, waiting: new Set() })[0]!.unread).toBe(false);
+    expect(buildRoster([bot], [main, s, older], { unread: { main: 'm2' }, waiting: new Set() })[0]!.unread).toBe(true);
+    // a bot from before main threads: any of its chats
+    expect(buildRoster([{ ...bot, mainThreadId: undefined }], [main, older], { unread: { older: true }, waiting: new Set() })[0]!.unread).toBe(true);
   });
 
   it("lists a side thread on Home only while it needs the person", () => {
@@ -165,6 +223,25 @@ describe('roster and Home', () => {
   });
 });
 
+describe('the thread lines a chat draws', () => {
+  const going = side('l-go', 'main', 'working');
+  const ended = side('l-end', 'main', 'done');
+  const failed = side('l-fail', 'main', 'failed');
+  const started = (ids: string[]) => ({ parts: [{ type: 'system', text: 'Started', started: { threadIds: ids } }] });
+
+  it('never draws a report: its agent answers in its own words', () => {
+    expect(hiddenThreadLine({ parts: [{ type: 'system', text: 'Done', task: { threadId: 'l-end' } }] }, [ended])).toBe(true);
+    expect(hiddenThreadLine({ parts: [{ type: 'text', text: 'Hi' }] }, [ended])).toBe(false);
+  });
+
+  it('keeps a Started line while one of its threads still goes, and drops it once none does', () => {
+    expect(hiddenThreadLine(started(['l-go', 'l-end']), [going, ended])).toBe(false);
+    expect(hiddenThreadLine(started(['l-end', 'l-fail']), [ended, failed])).toBe(true);
+    // its threads gone (deleted): nothing left to show
+    expect(hiddenThreadLine(started(['l-gone']), [going])).toBe(true);
+  });
+});
+
 describe('what the agents are told', () => {
   it('guides a chat, and a side thread on how to finish', () => {
     const g = renderThreadsGuide({ depthLeft: 2, atOnce: 3, perTask: 20, side: false });
@@ -173,6 +250,11 @@ describe('what the agents are told', () => {
     expect(g).toContain('wait_threads');
     expect(g).toContain('2 levels deeper');
     expect(g).not.toContain('report_to_parent');
+    // the main thread splits a big job on its own, and keeps one-step asks
+    expect(g).toContain("Don't wait to be asked for threads");
+    expect(g).toContain('two or more parts that can be worked on apart');
+    expect(g).toContain('Do it yourself, right there, when it is one step');
+    expect(g).not.toContain('answer them there');
     const s = renderThreadsGuide({ depthLeft: 0, atOnce: 3, perTask: 20, side: true });
     expect(s).toContain('report_to_parent');
     expect(s).toContain("can't start side threads");
@@ -183,6 +265,7 @@ describe('what the agents are told', () => {
     expect(b).toContain('# Vendors');
     expect(b).toContain('"October GST"');
     expect(b.endsWith('List them.')).toBe(true);
+    expect(b).toBe(`${taskBriefPreface({ title: 'Vendors', from: 'October GST', depthLeft: 1, maxTurns: 30 })}\nList them.`);
     expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 1 })).toContain('turn 4 of 30');
     expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 2 })).toContain('without a report');
     expect(taskContinuePrompt({ turns: 29, maxTurns: 30, quiet: 0 })).toContain('Only 1 turn left');
@@ -220,7 +303,9 @@ describe("a side thread's line in the lists", () => {
     const working = withTask('working', { brief: '## Task\nFind the March invoices' }, { lastMessagePreview: 'Found 31 in **Gmail**' });
     expect(sidePreview(working, 'Reading invoices.csv')).toBe('Reading invoices.csv');
     expect(sidePreview(working)).toBe('Found 31 in Gmail');
-    expect(sidePreview(withTask('working', { brief: '## Task\nFind the March invoices' }))).toBe('Task Find the March invoices');
+    expect(sidePreview(withTask('working', { brief: '## Task\nFind the March invoices\nfrom Gmail' }))).toBe('Find the March invoices');
+    // its first message from before the chat showed the brief alone: never the agent's preface
+    expect(sidePreview(withTask('working', { brief: 'Compare Linux distros' }, { lastMessagePreview: '(A side thread, started by "Sprout". You have up to 15 turns; finish with report_to_parent.) # Distros Compare Linux distros' }))).toBe('Compare Linux distros');
     // a report from before a retry is not what it is doing now
     expect(sidePreview(withTask('working', { brief: 'Try again', ...report('failed', 'old') }))).toBe('Try again');
     expect(sidePreview(withTask('queued', { brief: 'Wait for a slot' }))).toBe('Wait for a slot');

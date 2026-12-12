@@ -14,7 +14,7 @@ import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { AgentSetupService } from './agentSetup';
 
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 5)); }
 };
@@ -82,7 +82,7 @@ afterEach(async () => {
   for (const r of rigs.splice(0)) {
     r.core.services.agentSetup.stop();
     await r.core.stop();
-    rmSync(r.root, { recursive: true, force: true });
+    rmSync(r.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

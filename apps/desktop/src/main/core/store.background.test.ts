@@ -6,7 +6,7 @@ import { Store } from './store';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-background-')); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const saved = (settings: unknown) => {
   writeFileSync(join(dir, 'settings.json'), JSON.stringify(settings));

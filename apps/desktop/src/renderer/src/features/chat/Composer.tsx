@@ -10,16 +10,18 @@ import { useT } from '../../lib/i18n';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
-import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
-import { isSendKey } from '../../lib/appearance';
+import { appearanceNow, isSendKey } from '../../lib/appearance';
+import { PLATFORM } from '../../lib/platform';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
+import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
@@ -39,7 +41,11 @@ const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
-import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
+import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { DROP_EVENT, type DropRequest } from './DropZone';
+import { pasteAsFile } from './pasteFile';
+import { glideHeight } from './heightGlide';
+import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -82,11 +88,13 @@ function sentPrompts(threadId: string | undefined): string[] {
 }
 
 /** Quotes picked from the bot's replies, then what you typed: Markdown quotes, so the bot sees exactly what you meant. */
-export function withQuotes(quotes: string[], text: string): string {
-  if (!quotes.length) return text;
-  const block = quotes.map((q) => q.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')).join('\n\n');
-  return text.trim() ? `${block}\n\n${text}` : block;
+/** the keys that send, as Send's tooltip shows them ("↵", "⌘↵", "Ctrl+↵"), or for aria-keyshortcuts */
+function sendKeys(aria = false): string {
+  const mod = appearanceNow().sendKey === 'mod-enter';
+  if (aria) return mod ? (PLATFORM === 'darwin' ? 'Meta+Enter' : 'Control+Enter') : 'Enter';
+  return mod ? (PLATFORM === 'darwin' ? '⌘↵' : 'Ctrl+↵') : '↵';
 }
+
 
 /** what a file is called on its tile: "PDF", "DOCX" (its extension), else nothing */
 const extOf = (name: string): string => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase() ?? '';
@@ -147,7 +155,11 @@ function BlobPreview({ file }: { file: globalThis.File }) {
 function Tile({ onRemove, label, children }: { onRemove: () => void; label: string; children: React.ReactNode }) {
   const t = useT();
   return (
-    <div className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2" title={label}>
+    <div
+      className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2"
+      title={label}
+      onContextMenu={contextMenu([{ label: t('ctx.remove'), icon: X, onSelect: onRemove }])}
+    >
       {children}
       <button type="button" aria-label={t('chat.composer.remove', { name: label })} onClick={onRemove} className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
         <Icon icon={X} size={11} />
@@ -167,17 +179,6 @@ export const SEND = cn(
   'chat-send ab-press ab-pill squircle flex shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)]',
   'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)] disabled:opacity-20',
 );
-
-/** How wide a line of text runs in the field's own font (one line, no wrapping). */
-let measure: CanvasRenderingContext2D | null = null;
-function textWidth(text: string, el: HTMLElement): number {
-  measure ??= document.createElement('canvas').getContext('2d');
-  if (!measure) return 0;
-  const s = getComputedStyle(el);
-  measure.font = s.font;
-  measure.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
-  return measure.measureText(text).width + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
-}
 
 /** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
 function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
@@ -267,7 +268,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
-  useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
+  // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts)
+  const extras = useRef<DraftExtras>({ images, paths, files, quotes });
+  extras.current = { images, paths, files, quotes };
+  useEffect(() => {
+    const kept = draftExtras(draftKey);
+    setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
+    recall.current = null;
+    if (autoFocus) ta.current?.focus();
+    return () => keepDraftExtras(draftKey, extras.current);
+  }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
   useEffect(() => {
     const onQuote = (e: Event) => {
@@ -280,6 +290,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     window.addEventListener(QUOTE_EVENT, onQuote);
     return () => window.removeEventListener(QUOTE_EVENT, onQuote);
   }, [thread?.id]);
+  // files dropped on the chat around it (DropZone)
+  const addDropped = useRef<(files: globalThis.File[]) => void>(() => undefined);
+  useEffect(() => {
+    const onDrop = (e: Event) => {
+      const d = (e as CustomEvent<DropRequest>).detail;
+      if (d.draftKey === draftKey) { addDropped.current(d.files); ta.current?.focus(); }
+    };
+    window.addEventListener(DROP_EVENT, onDrop);
+    return () => window.removeEventListener(DROP_EVENT, onDrop);
+  }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
 
   // the "/" menu of the agent's commands is off (owner's call, 2026-11-07): a "/" is just text, and a typed command
@@ -311,12 +331,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** where the menu floats: over the @ itself, from the composer's left and bottom */
   const box = useRef<HTMLDivElement>(null);
   /**
-   * the draft runs past one line (or carries attachments or quotes): the buttons drop to a row under it. Back to one
-   * line once the text would fit the one-line field again (its width kept from the last one-line layout, so the wider
-   * field doesn't flip it back and forth at the edge).
+   * the draft runs past one line (or carries attachments or quotes): the buttons drop to a row under it. It stays
+   * that way until the draft is emptied, so deleting a few words never flips it back and forth at the wrap edge.
    */
   const [tall, setTall] = useState(false);
-  const oneLineWidth = useRef(0);
   const [menuAt, setMenuAt] = useState({ left: 0, bottom: 0 });
   const open = mentions.length > 0;
   useLayoutEffect(() => {
@@ -334,19 +352,33 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     if (!el) return;
     const multi = text.includes('\n') || images.length + paths.length + files.length + quotes.length > 0;
     if (!tall) {
-      oneLineWidth.current = el.clientWidth;
       if (multi || (text && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5)) setTall(true);
       return;
     }
-    if (!multi && textWidth(text, el) <= oneLineWidth.current - 8) setTall(false);
+    if (!multi && !text) setTall(false);
   }, [text, images.length, paths.length, files.length, quotes.length, tall]);
+
+  const pill = useRef<HTMLDivElement>(null);
+  /** the pill's height when it last settled (a window resize changes it too) */
+  const settled = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (el) settled.current = glideHeight(el, settled.current);
+  }, [text, tall, images.length, paths.length, files.length, quotes.length, docked]);
+  useEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => { if (!el.style.height) settled.current = el.getBoundingClientRect().height; });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
 
   const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
   // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
-  const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
+  const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
@@ -405,7 +437,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const attachFiles = useCallback((picked: string[]) => { setPaths((cur) => Array.from(new Set([...cur, ...picked]))); }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    // mid-word in an input method: Windows ones say so only by keyCode 229, so Enter never sends half a word
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (mentions.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setMentionActive((a) => (a + 1) % mentions.length); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); setMentionActive((a) => (a - 1 + mentions.length) % mentions.length); return; }
@@ -421,6 +454,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (e.key === 'Escape') { e.preventDefault(); setText(text + ' '); return; }
     }
     if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // a list: a new line starts its next item, Tab and Shift+Tab nest the items selected
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const edit = e.key === 'Enter' ? continueList(el.value, el.selectionStart, el.selectionEnd) : nestList(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+      if (edit) { e.preventDefault(); applyDraftEdit(el, edit); setCaret(edit.selStart); return; }
+    }
     // ↑ in an empty box (or on an unedited recalled prompt's first line) brings back what you sent, ↓ comes forward
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !images.length && !paths.length && !files.length) {
       const el = e.currentTarget;
@@ -478,9 +517,13 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     else pushToast({ title: t('chat.composer.imageFailed'), body: t('chat.composer.imageFailedBody'), level: 'error' });
   };
 
+  addDropped.current = (picked) => { void addFiles(picked); };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length) { e.preventDefault(); void addFiles(files); }
+    if (files.length) { e.preventDefault(); void addFiles(files); return; }
+    // a long paste goes in as a text file, the draft keeps what you typed
+    const long = plain ? null : pasteAsFile(e.clipboardData.getData('text/plain'), t('chat.composer.pasted'));
+    if (long) { e.preventDefault(); setFiles((cur) => [...cur, long]); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
@@ -495,8 +538,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
         <MentionMenu items={mentions} active={mentionActive} at={menuAt} onPick={pickBot} onHover={setMentionActive} />
         {/* the pill: + (files) at the left, the editor, then the mic (dictation) and send (or voice mode) at the right */}
         <div
+          ref={pill}
           className={cn(
-            'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[border-radius,border-color] duration-200 ease-rare',
+            'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[height,border-radius,border-color] duration-300 ease-rare motion-reduce:duration-[120ms]',
             dragging && 'border-accent',
             docked && 'rounded-t-md border-t-transparent',
           )}
@@ -545,6 +589,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             <textarea
               dir="auto"
               ref={ta}
+              data-composer
               value={text}
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
@@ -588,9 +633,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (
-            <button type="button" aria-label={t('composer.send')} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
-              <Icon icon={ArrowUp} size={15} />
-            </button>
+            <Tooltip label={t('composer.send')} keys={sendKeys()} side="top">
+              <button type="button" aria-label={t('composer.send')} aria-keyshortcuts={sendKeys(true)} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
+                <Icon icon={ArrowUp} size={15} />
+              </button>
+            </Tooltip>
           )}
           </div>
         </div>

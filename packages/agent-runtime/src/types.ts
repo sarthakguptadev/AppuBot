@@ -27,6 +27,8 @@ export interface ProviderSpec {
   registry?: { id: string; version: string };
   /** the registry's monochrome SVG icon */
   iconSvg?: string;
+  /** a custom agent's usage command (AppuBot's bookkeeping; the runtime ignores it) */
+  usageCommand?: string;
   /**
    * A profile of a built-in (protocol ProviderProfileSchema): it runs `of`'s command with `home` as its config folder
    * (`PROFILE_HOME_ENV`); its id is `<of>@<slug>`.
@@ -96,7 +98,7 @@ export interface CreateSessionOptions extends LoginEnv {
   /**
    * The bot runs side threads through AppuBot's own tools (`start_thread`): the agent's built-in subagents are off,
    * so parallel work becomes side threads the person sees, not background agents only the agent knows of. Claude Code
-   * takes it per session (its `Agent`/`Task` tools disallowed); Codex and OpenCode have theirs off for every session
+   * takes it per session (its `Agent`, `Task` and `Workflow` tools disallowed); Codex and OpenCode have theirs off for every session
    * (`providerRuntimeEnv`, the desktop's OpenCode config).
    */
   noSubagents?: boolean;

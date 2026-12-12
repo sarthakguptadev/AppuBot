@@ -100,7 +100,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
-      <div className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
+      <div className={cn('ab-scrim absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
       <div
         ref={ref}
         role="dialog"
@@ -110,7 +110,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
         aria-label={title ? undefined : label}
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
-        className={cn(MODAL_SURFACE, 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
+        className={cn(MODAL_SURFACE, 'ab-sheet no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
           // Settings' page header, a step down: the title in the system face, semibold, its line under it

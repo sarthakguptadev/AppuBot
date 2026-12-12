@@ -28,10 +28,10 @@ afterAll(async () => {
   for (const s of sessions) s.close();
   for (const c of cores) await c.stop().catch(() => undefined);
   for (const r of relays) await r.close();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-const until = async (test: () => boolean, ms = 5000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

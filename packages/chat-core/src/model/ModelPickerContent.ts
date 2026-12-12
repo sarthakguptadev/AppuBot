@@ -50,6 +50,8 @@ export type ModelPickerItem = {
   continuationGroupKey?: string | undefined;
   isLegacy?: boolean | undefined;
   isUnavailable?: boolean | undefined;
+  /** Its agent is signed out: the model is listed, marked, and picks nothing until the agent signs in. */
+  isSignedOut?: boolean | undefined;
 };
 
 /** A starred model: the instance it belongs to and its slug. */
@@ -91,6 +93,16 @@ export function shouldIncludeModelPickerOption(input: {
     input.entry.instanceId === input.activeInstanceId &&
     input.option.slug === input.activeModel &&
     input.option.isUnavailable === true
+  );
+}
+
+/** Installed and switched on, but signed out: its models are listed (marked) where the picker lists them. */
+export function isSignedOutInstance(entry: ProviderInstanceEntry): boolean {
+  return (
+    entry.enabled &&
+    entry.installed &&
+    entry.snapshot.auth.status === "unauthenticated" &&
+    !isProviderInstancePickerReady(entry)
   );
 }
 
@@ -167,6 +179,8 @@ export interface ModelPickerInput {
   readonly canOpenProviderSetup: boolean;
   /** Why a model cannot be picked here, when it cannot. */
   readonly getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
+  /** A signed-out agent's models are listed, marked `isSignedOut` (and never a jump key's), instead of left out. */
+  readonly listSignedOutModels?: boolean;
 }
 
 /** What the open picker keeps between renders. */
@@ -334,6 +348,8 @@ export type ModelPickerRow =
       showInstanceBadge: boolean;
       showNewBadge: boolean;
       unavailable: boolean;
+      /** Its agent is signed out (`listSignedOutModels`): shown marked, and picking it is the agent's sign-in. */
+      signedOut?: true;
       /** 0…8 for the rows a jump key reaches, else null. */
       jumpIndex: number | null;
       disabledReason: string | null;
@@ -407,16 +423,18 @@ export function buildModelPickerList(input: ModelPickerInput & ModelPickerViewSt
       if (!entry) {
         continue;
       }
+      const signedOut = input.listSignedOutModels === true && isSignedOutInstance(entry);
       for (const model of models) {
         const key = modelPickerModelKey(instanceId, model.slug);
         if (
           seenKeys.has(key) ||
-          !shouldIncludeModelPickerOption({
-            entry,
-            option: model,
-            activeInstanceId: input.activeInstanceId,
-            activeModel: activeModelSlug,
-          })
+          (!signedOut &&
+            !shouldIncludeModelPickerOption({
+              entry,
+              option: model,
+              activeInstanceId: input.activeInstanceId,
+              activeModel: activeModelSlug,
+            }))
         ) {
           continue;
         }
@@ -429,6 +447,7 @@ export function buildModelPickerList(input: ModelPickerInput & ModelPickerViewSt
           ...(model.badge ? { badge: model.badge } : {}),
           ...(model.isLegacy ? { isLegacy: true } : {}),
           ...(model.isUnavailable ? { isUnavailable: true } : {}),
+          ...(signedOut ? { isSignedOut: true } : {}),
           instanceId,
           driverKind: entry.driverKind,
           instanceDisplayName: entry.displayName,
@@ -639,7 +658,7 @@ export function buildModelPickerList(input: ModelPickerInput & ModelPickerViewSt
       : [];
 
   const modelJumpModelKeys = visibleModels
-    .filter((model) => !getModelDisabledReason?.(model.instanceId, model.slug))
+    .filter((model) => !model.isSignedOut && !getModelDisabledReason?.(model.instanceId, model.slug))
     .slice(0, MODEL_PICKER_JUMP_COUNT)
     .map((model) => modelPickerModelKey(model.instanceId, model.slug));
   const allItemKeys = ((): string[] => [
@@ -726,6 +745,7 @@ export function buildModelPickerList(input: ModelPickerInput & ModelPickerViewSt
         showInstanceBadge: badgedInstanceIds.has(model.instanceId),
         showNewBadge: model.badge === "new",
         unavailable: model.isUnavailable === true,
+        ...(model.isSignedOut ? { signedOut: true as const } : {}),
         jumpIndex: jumpIndex >= 0 ? jumpIndex : null,
         disabledReason: getModelDisabledReason?.(model.instanceId, model.slug) ?? null,
       },

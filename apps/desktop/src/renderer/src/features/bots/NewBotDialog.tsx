@@ -17,7 +17,7 @@
  * on that preview (`useBotFilePreview`).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, botShapesOf, type BotFile } from '@appubot/protocol';
+import { BOT_COLORS, BOT_TITLE_MAX, botShapesOf, type BotFile } from '@appubot/protocol';
 import { botFileAgent, randomBotName, type BotFileAgent } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
@@ -42,6 +42,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const providers = useStore((s) => s.providers);
   const settings = useStore((s) => s.settings);
   const [name, setName] = useState(() => randomBotName(botNames()));
+  // its title on the team ("Team lead"), where the computer keeps one; its first chat's questions fit it
+  const [title, setTitle] = useState('');
+  const titles = useStore((s) => !!s.system?.botTitles);
   // only the shapes the computer on screen takes (one from before 2026-11-18 refuses the newer ones)
   const listed = useStore((s) => s.system?.botShapes);
   const shapes = useMemo(() => botShapesOf({ botShapes: listed }), [listed]);
@@ -72,6 +75,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (!open) return;
     setName(randomBotName(botNames()));
+    setTitle('');
     setLook(randomLook(botShapesOf(getState().system)));
     setCharacterId('');
     setTab('bot');
@@ -121,7 +125,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     e?.preventDefault();
     // a name emptied by hand is "New Bot", and the bot asks what to call it in its first chat
     // shows at once (lib/actions.ts takes it back with an error if the computer refuses); the bot greets and sets itself up
-    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), greet: true });
+    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(titles && title.trim() ? { title: title.replace(/\s+/g, ' ').trim() } : {}), greet: true });
     close();
   };
 
@@ -184,6 +188,16 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
               <Icon icon={Dice} size={16} />
             </button>
           </div>
+          {titles ? (
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t('bots.title.placeholder')}
+              aria-label={t('bots.title')}
+              maxLength={BOT_TITLE_MAX}
+              className="ab-pill squircle mt-0.5 h-7 w-[14rem] shrink-0 rounded-control-sm bg-transparent px-3 text-center text-ui text-fg-2 outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
+            />
+          ) : null}
 
           {charactersOn ? <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
           {/* one height for the three tabs, so the dialog never changes size between them (the shapes scroll inside it

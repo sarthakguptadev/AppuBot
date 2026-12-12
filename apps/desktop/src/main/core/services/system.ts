@@ -172,10 +172,14 @@ export class SystemService {
       // what a transfer may send here: the gateway's uploads and the channel's request bodies, the smaller
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
       groupPins: true,
+      botTitles: true,
+      rosterFolders: true,
       botShapes: [...BotShape.options],
       backupModels: true,
+      heldMessages: true,
       globalDefaults: true,
       messageSearch: true,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }
 

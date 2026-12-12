@@ -5,7 +5,7 @@ import { besideChatInFront } from './glanceModel';
 // The island at the top of the screen shows whether AppuBot's window is hidden, open or in front; only the chat the
 // person is reading (on screen in the focused window) is left out, since they have it in front of them already.
 
-const screen = (selectedThreadId: string | null, more: Partial<{ settingsSection: string; mainPage: 'today' }> = {}) => ({
+const screen = (selectedThreadId: string | null, more: Partial<{ settingsSection: string; mainPage: 'search' }> = {}) => ({
   threads: [], groups: [], selectedBotId: 'b1', selectedThreadId, selectedGroupId: null, settingsSection: null, mainPage: null, ...more,
 }) as unknown as Parameters<typeof chatInFront>[0];
 
@@ -34,9 +34,9 @@ describe('the island while the app is open', () => {
     expect(inFront).toBe('chat-a');
     expect(shown(inFront)).toEqual(['n:chat-b']);
   });
-  it('shows the chat again once Settings, Home or search covers it', () => {
+  it('shows the chat again once Settings or search covers it', () => {
     expect(chatInFront(screen('chat-a', { settingsSection: 'general' }), true)).toBeNull();
-    expect(chatInFront(screen('chat-a', { mainPage: 'today' }), true)).toBeNull();
+    expect(chatInFront(screen('chat-a', { mainPage: 'search' }), true)).toBeNull();
     expect(chatInFront(screen(null), true)).toBeNull();
   });
 });

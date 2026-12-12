@@ -7,18 +7,22 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { conversationSeparators, foldRoutineRuns, isMemoryNotice, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
-import { ArrowDown } from '../../components/ui/icons';
+import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
+import { ArrowDown, ArrowUp } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { connectionDropped } from '../../lib/actions';
-import { getState, mergeConversation, pushToast, rowKeyOf, useStore } from '../../lib/store';
+import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
 import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
-import { t, useT } from '../../lib/i18n';
+import type { BubbleSpot } from './Bubble';
+import { sentRuns } from './sentRuns';
+import { ScrollRail } from './ScrollRail';
+import { clearOfToasts, repliesFrom, unreadPlace } from './unreadAbove';
+import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -49,32 +53,38 @@ const isLocalSend = (m: Message | undefined) => m?.role === 'user' && m.via === 
 export function Separator({ label }: { label: string }) {
   return (
     <div role="separator" aria-label={label} className="chat-separator mt-4 mb-3 flex items-center justify-center px-1 first:mt-0">
-      <span className="shrink-0 text-xs text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
+      <span className="shrink-0 text-[13px] leading-4 text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
     </div>
   );
 }
 
 /**
  * Where the replies you haven't seen begin: a hairline across the column with NEW in the accent (the bot's colour),
- * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`).
+ * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`). As it comes, the
+ * word settles in and its hairlines draw outward from it (index.css `chat-new-*`).
  */
 export function NewDivider() {
   useT();
   return (
     <div role="separator" aria-label={t('chat.transcript.new')} className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
-      <span aria-hidden className="h-px flex-1 bg-accent/45" />
-      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
-      <span aria-hidden className="h-px flex-1 bg-accent/45" />
+      <span aria-hidden className="chat-new-line h-px flex-1 bg-accent/45" />
+      <span className="chat-new-word shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
+      <span aria-hidden className="chat-new-line h-px flex-1 bg-accent/45" />
     </div>
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
+  /** a message of yours: where it sits in a run of them (the run's bubbles sit 2px apart) */
+  spot?: BubbleSpot | null;
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
+  /** a message that turned up while the chat is open (not one it opened with or paged in): it eases in (index.css) */
+  arriving?: boolean;
 }) {
   const msg = useStore((s) => s.convo[threadId]?.byId[id]);
+  const [enter] = useState(arriving);
   // a message of yours the bot hasn't read yet because it is still on the job before it (only the chat's last few can be)
   const waiting = useStore((s) => {
     const c = s.convo[threadId];
@@ -89,9 +99,9 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     <>
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
-      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && (spot === 'first' || spot === 'middle' ? 'pb-0.5' : 'pb-3.5'), enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} spot={spot ?? undefined} />}
       </div>
     </>
   );
@@ -111,6 +121,18 @@ function foldItems(threadId: string, visible: readonly string[], separators: rea
 }
 const foldSignature = (items: readonly TranscriptItem[]) => items.map((x) => (x.kind === 'message' ? x.key : `${x.key}#${x.ids.length}#${x.routine.name}`)).join('|');
 
+const finishedCount = (c: { ids: readonly string[]; byId: Record<string, Message | undefined> } | undefined): number => {
+  let n = 0;
+  if (c) for (const id of c.ids) if (c.byId[id]?.role === 'agent' && c.byId[id]?.status === 'complete') n++;
+  return n;
+};
+
+/** the bot's replies among `ids` that have finished */
+function finishedReplies(threadId: string, ids: readonly string[]): Set<string> {
+  const byId = getState().convo[threadId]?.byId ?? {};
+  return new Set(ids.filter((id) => byId[id]?.role === 'agent' && byId[id]?.status === 'complete'));
+}
+
 /** Distance from the end that still counts as "at the end": following resumes within a pixel. */
 const AT_END_PX = 1;
 /** The arrow appears once you've been away from the end this long (debounced, so a flick doesn't flash it). */
@@ -119,7 +141,10 @@ const SHOW_JUMP_DELAY_MS = 150;
 const PROGRAMMATIC_SCROLL_MS = 200;
 /** the glide to a message you just sent; the message itself is there at once */
 export const SEND_GLIDE_MS = 160;
+/** the glide to a message picked on the scroll rail */
+export const RAIL_GLIDE_MS = 320;
 
+const stopFrame = (frame: { current: number | null }) => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } };
 const distanceFromEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
@@ -141,6 +166,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const [limit, setLimit] = useState(WINDOW);
   const [paging, setPaging] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  /** the replies already finished when the reader left the end: any that finish after are new to them, and the arrow counts them */
+  const seen = useRef<ReadonlySet<string> | null>(null);
+  if (!showJump) seen.current = null;
+  else seen.current ??= finishedReplies(threadId, ids);
+  // while away, how many replies have finished: a number, so the list draws again only when one finishes
+  useStore((s) => (showJump ? finishedCount(s.convo[threadId]) : -1));
+  const fresh = seen.current ? [...finishedReplies(threadId, ids)].filter((id) => !seen.current!.has(id)).length : 0;
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -170,22 +202,38 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const unreadFrom = useStore((s) => { const u = s.unread[threadId]; return typeof u === 'string' ? u : null; });
   const [newFrom, setNewFrom] = useState(unreadFrom);
   if (unreadFrom && !newFrom) setNewFrom(unreadFrom);
+  // once you write in the chat after it, what came before is read: the line goes
+  const wrote = useStore((s) => {
+    const c = newFrom ? s.convo[threadId] : undefined;
+    return !!c && wroteSince(c.ids.map((id) => c.byId[id]!).filter(Boolean), newFrom!);
+  });
+  if (wrote && newFrom && !unreadFrom) setNewFrom(null);
   /** ids present when the chat first loaded (or paged in): a later one you sent from here brings the end back into view */
   const known = useRef<Set<string> | null>(null);
   if (!known.current && loaded) known.current = new Set(ids);
 
   const start = Math.max(0, ids.length - limit);
+  // the thread lines that don't show: a side thread's report, and a Started line once its threads are all done
+  const hiddenSig = useStore((s) => {
+    const byId = s.convo[threadId]?.byId;
+    return byId ? ids.slice(start).filter((id) => byId[id]?.via === 'system' && hiddenThreadLine(byId[id]!, s.threads)).join(' ') : '';
+  });
   // a memory line an older computer still adds (memory works quietly now) never shows
   const visible = useMemo(() => {
     const byId = getState().convo[threadId]?.byId ?? {};
-    return ids.slice(start).filter((id) => { const m = byId[id]; return !m || !isMemoryNotice(m); });
-  }, [threadId, ids, start]);
+    const hidden = new Set(hiddenSig.split(' '));
+    return ids.slice(start).filter((id) => { const m = byId[id]; return !m || (!isMemoryNotice(m) && !hidden.has(id)); });
+  }, [threadId, ids, start, hiddenSig]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
   const separators = useMemo(() => {
     const byId = getState().convo[threadId]?.byId ?? {};
     return conversationSeparators(visible.map((id) => byId[id] ?? { createdAt: 0 }));
   }, [threadId, visible]);
+  const runs = useMemo(() => {
+    const byId = getState().convo[threadId]?.byId ?? {};
+    return sentRuns(visible.map((id) => byId[id]), separators);
+  }, [threadId, visible, separators]);
   // only worked out when a routine's prompt is among the rows (most chats have none)
   const folding = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
@@ -198,11 +246,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   );
 
   const glideFrame = useRef<number | null>(null);
+  const railFrame = useRef<number | null>(null);
   const toBottom = useCallback((smooth = false) => {
     const el = scroller.current;
     if (!el) return;
     const now = performance.now();
     // a glide under way keeps going to the end as it moves (rows still landing under the sent message)
+    stopFrame(railFrame);
     if (glideFrame.current !== null && !smooth) { programmaticUntil.current = Math.max(programmaticUntil.current, now + PROGRAMMATIC_SCROLL_MS); return; }
     if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current);
     glideFrame.current = null;
@@ -220,7 +270,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     };
     glideFrame.current = requestAnimationFrame(step);
   }, []);
-  useEffect(() => () => { if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current); }, []);
+  useEffect(() => () => { if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current); stopFrame(railFrame); }, []);
 
   const hideJump = useCallback(() => {
     clearTimeout(jumpTimer.current);
@@ -245,6 +295,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   /** A gesture takes the scroll from auto-follow (only when there is anything to scroll). */
   const detach = useCallback(() => {
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
+    stopFrame(railFrame);
     glideNext.current = false;
     programmaticUntil.current = 0;
     const el = scroller.current;
@@ -377,7 +428,33 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     // a detached reader who scrolls back down to the very end follows again; layout never detaches
     if (!follow.current && !gesture.current && nearEnd(el)) resume(false);
     if (el.scrollTop <= PRELOAD_PX) nearTop();
+    checkNew();
   };
+
+  /** The rail's tick: the chat glides to that message, its top a little under the view's top, and stops following. */
+  const goTo = useCallback((id: string) => {
+    const el = scroller.current;
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (!el || !row) return;
+    detach();
+    const from = el.scrollTop;
+    const to = Math.min(el.scrollHeight - el.clientHeight, Math.max(0, row.getBoundingClientRect().top - el.getBoundingClientRect().top + from - 16));
+    const start = performance.now();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) <= 1) {
+      programmaticUntil.current = start + PROGRAMMATIC_SCROLL_MS;
+      el.scrollTop = to;
+      release();
+      return;
+    }
+    programmaticUntil.current = start + RAIL_GLIDE_MS + PROGRAMMATIC_SCROLL_MS;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - start) / RAIL_GLIDE_MS));
+      el.scrollTop = from + (to - from) * (1 - (1 - p) ** 3);
+      railFrame.current = p < 1 ? requestAnimationFrame(step) : null;
+      if (p >= 1) release();
+    };
+    railFrame.current = requestAnimationFrame(step);
+  }, [detach, release]);
 
   const onJump = () => {
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
@@ -517,6 +594,46 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     row.scrollIntoView({ block: 'center' });
   }, [jumpAsked, items]);
 
+  // unread replies above the view (the chat opened at its end, or you scrolled down past them): a pill at the top
+  // says how many; it takes you to the first, or marks them read. Gone for good once the first has been in view.
+  const newCount = useStore((s) => {
+    const c = newFrom ? s.convo[threadId] : undefined;
+    return c ? repliesFrom(c.ids.map((id) => c.byId[id]), newFrom!) : 0;
+  });
+  const [newAbove, setNewAbove] = useState(false);
+  const newSeen = useRef<string | null>(null);
+  const checkNew = () => {
+    const el = scroller.current;
+    if (!newFrom || !el || !loaded || newSeen.current === newFrom) { setNewAbove(false); return; }
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(newFrom)}"]`);
+    const place = unreadPlace(row ? row.getBoundingClientRect() : null, el.getBoundingClientRect());
+    // (seen only where the chat has settled: at its end, or wherever you scrolled it; not on the way there as it opens)
+    if (place === 'seen' && (!follow.current || nearEnd(el))) newSeen.current = newFrom;
+    setNewAbove(place === 'above');
+  };
+  useLayoutEffect(checkNew);
+  const showNew = () => {
+    const id = newFrom;
+    if (!id) return;
+    newSeen.current = id;
+    setNewAbove(false);
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (row) { goTo(id); return; }
+    const all = getState().convo[threadId]?.ids ?? EMPTY;
+    const at = all.indexOf(id);
+    if (at < 0) return;
+    detach();
+    jumpTo.current = id;
+    setLimit((l) => Math.max(l, all.length - at + 2));
+    setJumpAsked((n) => n + 1);
+  };
+  const readNew = () => {
+    if (newFrom) newSeen.current = newFrom;
+    setNewAbove(false);
+    setNewFrom(null);
+    ui.markRead(threadId);
+  };
+
   // a growth has been drawn (and anchored): the next one may go; still near the top (a short history, a reader
   // waiting there), it follows at once. The observer's word only counts with the position checked (`nearTop`): it
   // reports a frame late, and as an edge only, so the scroll handler checks too.
@@ -553,8 +670,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           {loading ? <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div> : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
-          {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} />
+          {items.map((item, n) => (item.kind === 'message' ? (
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}
@@ -570,6 +687,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div aria-hidden className="h-11 shrink-0" />
         </div>
       </div>
+      <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
+      {newAbove && newCount ? <UnreadPill count={newCount} onShow={showNew} onRead={readNew} /> : null}
       {wallpaper ? null : (
         <>
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-[var(--ab-content)] to-transparent', !edges.top && 'opacity-0')} />
@@ -587,17 +706,66 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         <button
           type="button"
           onClick={onJump}
-          aria-label={t('chat.transcript.scrollDown')}
+          aria-label={fresh ? tn('chat.transcript.newReplies', fresh) : t('chat.transcript.scrollDown')}
           aria-hidden={!showJump}
           tabIndex={showJump ? 0 : -1}
           className={cn(
-            'chat-round ab-pill squircle flex size-8 items-center justify-center rounded-control border border-border bg-popover text-fg backdrop-blur-md',
-            // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
-            'hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
+            'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
+            // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
+            fresh
+              ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+              // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
+              : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
             showJump ? 'pointer-events-auto' : 'pointer-events-none',
           )}
         >
           <Icon icon={ArrowDown} size={14} className="size-3.5" />
+          {fresh ? <span className="tabular-nums">{tn('chat.transcript.newReplies', fresh)}</span> : null}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Unread replies above the view: under the header, centred on the chat's column like the arrow at the bottom, and
+ * under the toasts when one is up where it would sit (they keep the window's top right).
+ */
+function UnreadPill({ count, onShow, onRead }: { count: number; onShow: () => void; onRead: () => void }) {
+  useT();
+  const pill = useRef<HTMLDivElement>(null);
+  const [drop, setDrop] = useState(0);
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const stack = document.querySelector<HTMLElement>('[data-toast-stack]');
+    const place = () => {
+      // where it sits on its own: its row's top (the pill itself may be on its way down)
+      const r = el.getBoundingClientRect();
+      const top = el.parentElement!.getBoundingClientRect().top;
+      setDrop(clearOfToasts({ left: r.left, right: r.right, top, bottom: top + r.height }, stack ? stack.getBoundingClientRect() : null));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    if (stack) watch.observe(stack);
+    watch.observe(el);
+    window.addEventListener('resize', place);
+    return () => { watch.disconnect(); window.removeEventListener('resize', place); };
+  }, []);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-3 pe-5.5">
+      <div
+        ref={pill}
+        style={drop ? { transform: `translateY(${drop}px)` } : undefined}
+        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+      >
+        <button type="button" onClick={onShow} className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+          <Icon icon={ArrowUp} size={14} className="size-3.5 shrink-0" />
+          <span className="truncate tabular-nums">{tn('chat.transcript.newReplies', count)}</span>
+        </button>
+        <span aria-hidden className="h-4 w-px shrink-0 bg-current opacity-30" />
+        <button type="button" onClick={onRead} className="ab-pill squircle flex h-7 shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+          {t('ctx.markRead')}
         </button>
       </div>
     </div>

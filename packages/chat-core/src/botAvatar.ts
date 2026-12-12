@@ -7,7 +7,7 @@
  * botMotion.ts.
  */
 import type { BotShape } from '@appubot/protocol';
-import { BOT_BASE } from './botMotion';
+import { BOT_BASE, type BotPartName } from './botMotion';
 import { characterBox, type CharacterFigure } from './characters';
 import { CHIEF_BADGE, chiefBadgeSvg } from './chiefBadge';
 
@@ -65,6 +65,53 @@ const octagon: Pt[] = Array.from({ length: 8 }, (_, i) => {
   return [50 + 46 * Math.cos(t), 50 + 46 * Math.sin(t)] as const;
 });
 
+/** A point `r` from corner `b` toward `a` (a rounded corner's start or end). */
+const toward = (b: Pt, a: Pt, r: number): Pt => {
+  const len = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const k = Math.min(r, len / 2) / len;
+  return [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k];
+};
+/** The corner at `b` (coming from `a`, going to `c`) rounded by `r`: a line to its start and a quadratic round it. */
+const corner = (a: Pt, b: Pt, c: Pt, r: number): string => {
+  const p = toward(b, a, r);
+  const q = toward(b, c, r);
+  return `L${f(p[0])} ${f(p[1])}Q${f(b[0])} ${f(b[1])} ${f(q[0])} ${f(q[1])}`;
+};
+
+/* The cat: a round head (an ellipse) with two pointed ears, their outer foot on the head's side, their inner foot on its top. */
+const CAT = { cx: 50, cy: 58, rx: 41, ry: 35, tip: 7 } as const;
+const catY = (x: number) => CAT.cy - CAT.ry * Math.sqrt(Math.max(0, 1 - ((x - CAT.cx) / CAT.rx) ** 2));
+const catEar = (side: -1 | 1): [Pt, Pt, Pt] => {
+  const x = (v: number) => (side < 0 ? v : 100 - v);
+  return [[x(14), catY(14)], [x(19), 8], [x(42), catY(42)]];
+};
+function catBody(): string {
+  const [lo, lt, li] = catEar(-1);
+  const [ro, rt, ri] = catEar(1);
+  return `M${f(lo[0])} ${f(lo[1])}${corner(lo, lt, li, CAT.tip)}L${f(li[0])} ${f(li[1])}`
+    + `A${CAT.rx} ${CAT.ry} 0 0 1 ${f(ri[0])} ${f(ri[1])}${corner(ri, rt, ro, CAT.tip)}L${f(ro[0])} ${f(ro[1])}`
+    + `A${CAT.rx} ${CAT.ry} 0 1 1 ${f(lo[0])} ${f(lo[1])}Z`;
+}
+/** One ear on its own (the moving part): its sides carried on into the head, so it never shows a gap as it turns. */
+function catEarPart(side: -1 | 1): string {
+  const [o, t, i] = catEar(side);
+  const sink = (p: Pt): Pt => [p[0] + (p[0] - t[0]) * 0.22, p[1] + (p[1] - t[1]) * 0.22];
+  return roundedPolygon([sink(o), t, sink(i)], CAT.tip);
+}
+
+/* The star: five round points, plump enough to wear the visor. */
+const STAR = { cx: 50, cy: 54, outer: 47, inner: 27, r: 9 } as const;
+const starPoints: Pt[] = Array.from({ length: 10 }, (_, i) => {
+  const t = (Math.PI / 5) * i - Math.PI / 2;
+  const r = i % 2 ? STAR.inner : STAR.outer;
+  return [STAR.cx + r * Math.cos(t), STAR.cy + r * Math.sin(t)] as const;
+});
+
+/* The robot: a rounded box with a bolt on each side and an antenna (a stalk and a ball) on top. */
+const ROBOT_HEAD = 'M28 30H72A16 16 0 0 1 88 46V53H91A3 3 0 0 1 94 56V68A3 3 0 0 1 91 71H88V78A16 16 0 0 1 72 94H28A16 16 0 0 1 12 78V71H9A3 3 0 0 1 6 68V56A3 3 0 0 1 9 53H12V46A16 16 0 0 1 28 30Z';
+const ROBOT_BODY = 'M28 30H47.5V17.6A6.5 6.5 0 1 1 52.5 17.6V30H72A16 16 0 0 1 88 46V53H91A3 3 0 0 1 94 56V68A3 3 0 0 1 91 71H88V78A16 16 0 0 1 72 94H28A16 16 0 0 1 12 78V71H9A3 3 0 0 1 6 68V56A3 3 0 0 1 9 53H12V46A16 16 0 0 1 28 30Z';
+const ROBOT_ANTENNA = 'M47.5 34V17.6A6.5 6.5 0 1 1 52.5 17.6V34Z';
+
 export const BOT_BODY: Readonly<Record<BotShape, string>> = {
   circle: 'M6 50A44 44 0 1 1 94 50A44 44 0 1 1 6 50Z',
   // stored as `squircle` (older bots); drawn as a blob so it reads apart from `square`
@@ -87,6 +134,36 @@ export const BOT_BODY: Readonly<Record<BotShape, string>> = {
   mushroom: 'M8 54A42 38 0 0 1 92 54Q92 62 84 62H67V84A9 9 0 0 1 58 93H42A9 9 0 0 1 33 84V62H16Q8 62 8 54Z',
   // a round face with two round ears, traced as one outline: left ear, the top of the head, right ear, then round the face
   bear: 'M15 39A14 14 0 1 1 37 22.5Q50 19 63 22.5A14 14 0 1 1 85 39A42 38 0 1 1 15 39Z',
+  // 2026-12-10: three more, each with parts that move (BOT_PARTS)
+  cat: catBody(),
+  star: roundedPolygon(starPoints, STAR.r),
+  robot: ROBOT_BODY,
+};
+
+/** A part of a body that moves on its own (botMotion.ts BOT_PART_LOOPS): its outline and the point it turns round. */
+export interface BotPart {
+  name: BotPartName;
+  d: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * Bodies with moving parts: the body without them (`hull`, empty when the whole body is the part) and each part. A
+ * drawing that moves draws the hull and the parts in the body's colour; a still one draws BOT_BODY, which is all of it
+ * at rest, so every place that draws a bot (the phone, the site, Telegram's photo) shows the whole shape as it is.
+ */
+export const BOT_PARTS: Readonly<Partial<Record<BotShape, { hull: string; parts: readonly BotPart[] }>>> = {
+  cat: {
+    hull: `M${CAT.cx - CAT.rx} ${CAT.cy}A${CAT.rx} ${CAT.ry} 0 1 1 ${CAT.cx + CAT.rx} ${CAT.cy}A${CAT.rx} ${CAT.ry} 0 1 1 ${CAT.cx - CAT.rx} ${CAT.cy}Z`,
+    parts: [
+      { name: 'ear-l', d: catEarPart(-1), x: 29, y: 36 },
+      { name: 'ear-r', d: catEarPart(1), x: 71, y: 36 },
+    ],
+  },
+  robot: { hull: ROBOT_HEAD, parts: [{ name: 'antenna', d: ROBOT_ANTENNA, x: 50, y: 32 }] },
+  star: { hull: '', parts: [{ name: 'points', d: roundedPolygon(starPoints, STAR.r), x: STAR.cx, y: STAR.cy }] },
+  flower: { hull: '', parts: [{ name: 'petals', d: scallop(50, 50, 40, 8, 5), x: 50, y: 50 }] },
 };
 
 /** Where the visor sits on each body (its centre) and how big it is there. */
@@ -109,6 +186,9 @@ const FACE: Readonly<Record<BotShape, { x?: number; y: number; s: number }>> = {
   bell: { y: 50, s: 0.84 },
   mushroom: { y: 44, s: 0.94 },
   bear: { y: 61, s: 0.94 },
+  cat: { y: 62, s: 0.9 },
+  star: { y: 58, s: 0.7 },
+  robot: { y: 62, s: 0.9 },
 };
 
 function rgb(hex: string): [number, number, number] | null {
@@ -195,6 +275,8 @@ export interface BotAvatarLook {
   glass: readonly [string, string];
   eyes: readonly [RoundRect, RoundRect];
   eye: string;
+  /** a body with moving parts (BOT_PARTS): the body without them and each part; `body` is still all of it at rest */
+  parts?: { hull: string; parts: readonly BotPart[] };
 }
 
 /**
@@ -249,6 +331,7 @@ export function botAvatarLook(figure: BotFigure, color: string): BotAvatarLook {
     glass: BOT_FLAT ? [FLAT_VISOR, FLAT_VISOR] : ['#2B2D34', '#0D0E11'],
     eyes: [eye(-BOT_FACE.eye.dx), eye(BOT_FACE.eye.dx)],
     eye: mixHex(color, '#ffffff', BOT_FACE.eye.mix),
+    ...(typeof figure === 'string' && BOT_PARTS[figure] && body === BOT_BODY[figure] ? { parts: BOT_PARTS[figure] } : {}),
   };
 }
 

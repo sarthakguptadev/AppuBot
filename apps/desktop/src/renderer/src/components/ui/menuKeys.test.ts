@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuTarget, radioTarget } from './menuKeys';
+import { menuTarget, radioTarget, typeAheadTarget } from './menuKeys';
 
 describe('menuTarget', () => {
   it('steps down and wraps to the first item', () => {
@@ -46,5 +46,33 @@ describe('radioTarget', () => {
     expect(radioTarget('Enter', 0, 3)).toBeNull();
     expect(radioTarget('a', 0, 3)).toBeNull();
     expect(radioTarget('ArrowRight', 0, 0)).toBeNull();
+  });
+});
+
+describe('typeAheadTarget', () => {
+  const labels = ['Rename', 'Pin', 'Move to folder', 'Mute', 'Delete', ''];
+
+  it('jumps to the first item after the focused one that starts with the letter', () => {
+    expect(typeAheadTarget(labels, -1, 'm')).toBe(2);
+    expect(typeAheadTarget(labels, 0, 'd')).toBe(4);
+    expect(typeAheadTarget(labels, 0, 'D')).toBe(4);
+  });
+
+  it('moves on to the next one when the same letter is typed again, around the end', () => {
+    expect(typeAheadTarget(labels, 2, 'm')).toBe(3);
+    expect(typeAheadTarget(labels, 2, 'mm')).toBe(3);
+    expect(typeAheadTarget(labels, 3, 'm')).toBe(2);
+  });
+
+  it('stays on the focused item while a longer word still matches it', () => {
+    expect(typeAheadTarget(labels, 2, 'mo')).toBe(2);
+    expect(typeAheadTarget(labels, 2, 'mu')).toBe(3);
+    expect(typeAheadTarget(labels, 2, 'move to')).toBe(2);
+  });
+
+  it('finds nothing for no match, a blank or an empty menu', () => {
+    expect(typeAheadTarget(labels, 0, 'x')).toBeNull();
+    expect(typeAheadTarget(labels, 0, ' ')).toBeNull();
+    expect(typeAheadTarget([], -1, 'a')).toBeNull();
   });
 });

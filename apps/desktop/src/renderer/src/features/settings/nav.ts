@@ -1,11 +1,11 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsGear, SettingsGlobe, SettingsHistory, SettingsInfo,
+  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsGear, SettingsGlobe, SettingsHistory, SettingsInfo, SettingsKeyboard,
   SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
-import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
+import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
 
@@ -83,6 +83,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('import', SettingsDownload),
   page('general', SettingsGear),
   page('appearance', SettingsSun),
+  page('keyboard', SettingsKeyboard),
   page('computer', SettingsMonitor),
   page('permissions', SettingsShield),
   page('devices', SettingsDevices),
@@ -118,8 +119,8 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('connections', 'devices'),
   // scripts and MCP clients on the computer reaching the bots (the computer's own window only: SettingsView)
   row('connections', 'api'),
-  // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it
-  row('connections', 'transfer'),
+  // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it (none in a browser)
+  ...(IS_WEB ? [] : [row('connections', 'transfer')]),
   // bots from another assistant (Grok Bot, dots, Muse…): a prompt to send it, then the file it answers with
   row('connections', 'import'),
   // how the computer behaves; Computer use only where it exists, Permissions on every system
@@ -130,6 +131,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('computer', 'backups'),
   // the app itself
   row('app', 'appearance'),
+  row('app', 'keyboard'),
   row('app', 'about'),
   row('app', 'whats-new'),
 ];
@@ -156,6 +158,7 @@ export const openAtLoginTitle = (): string => t('general.openAtLogin');
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
 export const themeTitle = (): string => t('appearance.theme');
+export const appIconTitle = (): string => t('appearance.appIcon');
 export const chatBackgroundTitle = (): string => t('appearance.chatBackground');
 export const glassOpacityTitle = (): string => t('appearance.glassOpacity');
 export const mathTitle = (): string => t('appearance.math');
@@ -163,6 +166,8 @@ export const sendShortcutTitle = (): string => t('appearance.sendShortcut');
 export const clockTitle = (): string => t('appearance.clock');
 export const animatedBackgroundTitle = (): string => t('appearance.animatedBackground');
 export const tooltipsTitle = (): string => t('appearance.tooltips');
+export const interfaceSizeTitle = (): string => t('appearance.interfaceSize');
+export const soundsTitle = (): string => t('appearance.sounds');
 export const shapeTitle = (): string => t('appearance.shape');
 /** "Chat shows": the bot's replies alone, or its work too (Appearance › Chats; the words General's hidden row had) */
 export const chatShowsTitle = (): string => t('general.chatShows');
@@ -209,16 +214,15 @@ export let READ_WITH_TITLE = '';
 /** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
 export let PERMISSIONS_TITLE = '';
 /** Settings › Usage's groups */
-export let USAGE_LIMITS_TITLE = '';
 export let USAGE_TITLE = '';
-export let USAGE_ACTIVITY_TITLE = '';
 export let USAGE_BY_MODEL_TITLE = '';
 export let USAGE_BY_AGENT_TITLE = '';
+export let USAGE_BY_BOT_TITLE = '';
+export let USAGE_BY_CHAT_TITLE = '';
+export let USAGE_BREAKDOWN_TITLE = '';
 /** Settings › Account's groups */
 export let ACCOUNT_YOU_TITLE = '';
 export let ACCOUNT_COMPUTERS_TITLE = '';
-/** the "Only in the cloud" / "Cloud and this Mac" choice (shown to people with a cloud computer that can work) */
-export let ACCOUNT_WHERE_TITLE = '';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export let FIX_COMPUTER_TITLE = '';
 /** the Billing popup's groups (found by Settings' search, which opens the popup at them) */
@@ -275,14 +279,14 @@ function readTitles(): void {
   HEAR_WITH_TITLE = t('prefs.title.voice.hearWith');
   READ_WITH_TITLE = t('prefs.title.voice.readWith');
   PERMISSIONS_TITLE = t('settings.page.permissions');
-  USAGE_LIMITS_TITLE = t('prefs.title.usage.limits');
   USAGE_TITLE = t('prefs.title.usage.used');
-  USAGE_ACTIVITY_TITLE = t('prefs.title.usage.activity');
   USAGE_BY_MODEL_TITLE = t('prefs.title.usage.byModel');
   USAGE_BY_AGENT_TITLE = t('prefs.title.usage.byAgent');
+  USAGE_BY_BOT_TITLE = t('prefs.title.usage.byBot');
+  USAGE_BY_CHAT_TITLE = t('prefs.title.usage.byChat');
+  USAGE_BREAKDOWN_TITLE = t('prefs.title.usage.breakdown');
   ACCOUNT_YOU_TITLE = t('prefs.title.account.signedIn');
   ACCOUNT_COMPUTERS_TITLE = t('prefs.title.account.computers');
-  ACCOUNT_WHERE_TITLE = t('prefs.title.account.where');
   FIX_COMPUTER_TITLE = t('prefs.title.account.fix');
   BILLING_PLAN_TITLE = t('prefs.title.billing.plan');
   BILLING_PLANS_TITLE = t('prefs.title.billing.plans');
@@ -335,8 +339,9 @@ const key = (k: string) => (): string => t(k);
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', colorSchemeTitle, 'prefs.kw.colorScheme'),
   entry('appearance', themeTitle, 'prefs.kw.background'),
+  ...(IS_WEB ? [] : [entry('appearance', appIconTitle, 'prefs.kw.appIcon')]),
   entry('appearance', chatBackgroundTitle, 'prefs.kw.chatBackground'),
-  ...(IS_MAC ? [
+  ...(MAC_WINDOW ? [
     entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
     entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),
   ] : []),
@@ -347,6 +352,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', clockTitle, 'prefs.kw.clock'),
   entry('appearance', animatedBackgroundTitle, 'prefs.kw.animatedBackground'),
   entry('appearance', tooltipsTitle, 'prefs.kw.tooltips'),
+  ...(IS_WEB ? [] : [entry('appearance', interfaceSizeTitle, 'prefs.kw.interfaceSize')]),
+  entry('appearance', soundsTitle, 'prefs.kw.sounds'),
   entry('appearance', shapeTitle, 'prefs.kw.shape'),
   entry('general', key('general.language.title'), 'prefs.kw.language'),
   entry('general', keepAwakeTitle, 'prefs.kw.keepAwake'),
@@ -379,7 +386,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   // "cloud" stays a keyword (people search for it), never a name
   entry('account', () => ACCOUNT_YOU_TITLE, 'prefs.kw.accountYou'),
   entry('account', () => ACCOUNT_COMPUTERS_TITLE, 'prefs.kw.accountComputers'),
-  entry('account', () => ACCOUNT_WHERE_TITLE, 'prefs.kw.accountWhere'),
   entry('account', () => FIX_COMPUTER_TITLE, 'prefs.kw.fixComputer'),
   entry('billing', () => BILLING_PLAN_TITLE, 'prefs.kw.billingPlan'),
   entry('billing', () => BILLING_PLANS_TITLE, 'prefs.kw.billingPlans'),
@@ -404,9 +410,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),
   entry('vault', () => VAULT_TITLE, 'prefs.kw.vault'),
   entry('apps', () => CONNECTORS_TITLE, 'prefs.kw.connectors'),
-  entry('usage', () => USAGE_LIMITS_TITLE, 'prefs.kw.usageLimits'),
   entry('usage', () => USAGE_TITLE, 'prefs.kw.usageUsed'),
-  entry('usage', () => USAGE_ACTIVITY_TITLE, 'prefs.kw.usageActivity'),
   entry('usage', () => USAGE_BY_MODEL_TITLE, 'prefs.kw.usageByModel'),
   entry('usage', () => USAGE_BY_AGENT_TITLE, 'prefs.kw.usageByAgent'),
   entry('about', key('prefs.about.version'), 'prefs.kw.version'),
@@ -433,4 +437,5 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('backups', () => BACKUPS_TITLE, 'prefs.kw.backups'),
   entry('backups', () => BACKUPS_SAVED_TITLE, 'prefs.kw.backupsSaved'),
   entry('voice', () => VOICE_STORAGE_TITLE, 'prefs.kw.voiceStorage'),
-];
+  // a browser has no Mac to carry bots from (Transfer isn't in its settings)
+].filter((e) => !IS_WEB || e.section !== 'transfer');

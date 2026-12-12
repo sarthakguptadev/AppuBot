@@ -2,9 +2,10 @@
  * The chat's wallpapers (Settings › Appearance › Chat background): landscapes painted in code
  * (scripts/chat-wallpapers/scenes.js, a 2D canvas each, in a dark and a light version) and kept smooth as WebPs the app
  * bundles, with the few colours each is dithered into (k-means over its pixels). The app dithers them itself, on the
- * chat pane's own grid of dots, so every dot is whole device pixels at any size and scale (features/chat/wallpapers.ts).
+ * chat pane's own grid of dots, so every dot is whole device pixels at any size and scale (chat-core chatBackground.ts).
  *   CHROME_PATH=<chrome> node scripts/make-chat-wallpapers.mjs
- * Writes src/renderer/src/features/chat/wallpapers/<scene>.<dark|light>.webp and wallpaperInks.ts beside them.
+ * Writes src/renderer/src/features/chat/wallpapers/<scene>.<dark|light>.webp, and the inks to chat-core's
+ * chatBackgroundInks.ts.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -48,7 +49,7 @@ try {
   tab.close();
   browser.close();
   const body = Object.entries(inks).map(([id, v]) => `  ${id}: {\n    dark: ${JSON.stringify(v.dark).replace(/"/g, "'").replace(/,/g, ', ')},\n    light: ${JSON.stringify(v.light).replace(/"/g, "'").replace(/,/g, ', ')},\n  },`).join('\n');
-  writeFileSync(join(outDir, 'wallpaperInks.ts'), `// Written by scripts/make-chat-wallpapers.mjs: the colours each wallpaper is dithered into, darkest first.\nexport const WALLPAPER_INKS = {\n${body}\n} as const;\n`);
+  writeFileSync(join(here, '../../../packages/chat-core/src/chatBackgroundInks.ts'), `// Written by apps/desktop/scripts/make-chat-wallpapers.mjs: the colours each wallpaper is dithered into, darkest first.\nexport const WALLPAPER_INKS = {\n${body}\n} as const;\n`);
 } finally {
   await chrome.stop();
   server.close();

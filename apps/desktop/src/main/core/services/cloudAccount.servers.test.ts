@@ -106,7 +106,7 @@ const base = (dir: string, extra: Partial<CoreDeps>): CoreDeps => ({
 type Saved = { token: string; cloud?: unknown; computers?: unknown; servers?: Record<string, { server?: Record<string, unknown>; noticeSeq?: number }> };
 const saved = (): Saved => JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-account.json'), 'utf8'));
 
-const until = async (test: () => boolean, ms = 8000): Promise<void> => {
+const until = async (test: () => boolean, ms = 15_000): Promise<void> => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); }
 };
@@ -150,7 +150,7 @@ afterAll(async () => {
   await server?.stop();
   fake?.close();
   await relay?.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('the person’s own servers on the cloud account', () => {

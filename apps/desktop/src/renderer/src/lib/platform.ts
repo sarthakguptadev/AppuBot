@@ -6,6 +6,10 @@ import { t } from '@appubot/chat-core';
 
 export const PLATFORM = native().platform;
 export const IS_MAC = PLATFORM === 'darwin';
+/** the web build (appu.bot/app): a browser tab, with no window chrome of its own and no Mac of its own */
+export const IS_WEB = import.meta.env.VITE_APPUBOT_WEB === '1';
+/** the desktop app's own macOS window: traffic lights at its top left, vibrancy behind it (never a browser tab) */
+export const MAC_WINDOW = IS_MAC && !IS_WEB;
 /** "Mac", "PC" or "computer" */
 export const MACHINE = machineName(PLATFORM);
 /** "this Mac", "this PC", "this computer" */

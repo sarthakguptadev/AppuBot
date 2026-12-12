@@ -1,6 +1,6 @@
 /**
- * The support chat: a panel at the bottom left of the window, over the sidebar's foot, opened from the account menu's
- * Support › Chat with us (and the quick switcher, Settings › About, the Help menu and the tray). There is no floating
+ * The support chat: a panel at the bottom left of the window, over the sidebar's foot, opened from the rail's Chat with us,
+ * the account menu's Support › Chat with us (and the quick switcher, Settings › About, the Help menu and the tray). There is no floating
  * bubble (the owner's call, 2026-11-27). The panel here is only a frame: main lays Chatwoot's chat page over it as a view
  * of its own (electron/supportChat.ts), shown once the frame has finished opening and hidden (kept loaded) when it
  * closes. Escape or a press anywhere else in the window closes it.
@@ -13,9 +13,9 @@ import { setState, useStore } from '../../lib/store';
 import { closeSupport, supportUser } from './support';
 import { t } from '../../lib/i18n';
 
-/** the panel's place: the sidebar's own inset from the left, and just above its foot (the account row) */
+/** the panel's place: the sidebar's own inset from the left, and just above the rail's Chat with us */
 const LEFT = 8;
-const BOTTOM = 62;
+const BOTTOM = 105;
 const PANEL_W = 380;
 const PANEL_H = 600;
 const PANEL_MIN_H = 260;

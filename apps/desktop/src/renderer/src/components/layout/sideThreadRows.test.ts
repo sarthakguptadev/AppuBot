@@ -1,7 +1,8 @@
 /**
  * An open bot's list with side threads (chat-core `listedThreads`): each chat followed by its side threads that aren't
  * done, one step in, strongest first (waiting on you, failed, blocked, working, queued, stopped), the chat with live ones
- * on top; a row with live side threads of its own counts them before its mark; finished ones wait behind Show more.
+ * on top; a row with live side threads of its own counts them before its mark; finished ones and older chats are left
+ * to the side panel's Archived, with no Show more.
  * Marks: the spinner, the attention dot with its halo (grey while blocked), a breathing ring, a small square, the
  * danger dot, a check. A side thread's actions: Stop while it goes, Try again once failed, Delete.
  */
@@ -55,8 +56,9 @@ describe('an open bot with side threads', async () => {
     expect(rows(html).map((r) => r.id)).toEqual(['main', 'k-wait', 'k-fail', 'k-block', 'k-work', 'k-queued', 'k-stop', 'c1']);
     expect(rows(html).filter((r) => r.nested).map((r) => r.id)).toEqual(['k-wait', 'k-fail', 'k-block', 'k-work', 'k-queued', 'k-stop']);
     expect(html).toContain('ps-[22px]');
-    // finished side threads and older chats behind Show more
-    expect(html).toContain('Show 4 more');
+    // finished side threads and older chats are not in the sidebar, and nothing waits behind a Show more
+    expect(html).not.toContain('k-done');
+    expect(html).not.toMatch(/Show \d+ more/);
     // only a chat's own side threads have rows
     expect(html).not.toContain('k-work-1');
   });
@@ -89,10 +91,18 @@ describe('an open bot with side threads', async () => {
     expect(html).not.toContain('Show');
   });
 
-  it('keeps the open thread in sight, even a finished side thread behind Show more', () => {
+  it('lists nothing for an upgraded bot whose only chat is from before main, and never main itself', () => {
+    const withMain = { ...bot, mainThreadId: 'main2' };
+    setState({ threads: [chat('hello'), chat('main2', 'Appu')], selectedThreadId: 'main2', unread: {}, pendingPermissions: [] } as never);
+    const html = renderToStaticMarkup(createElement(BotThreads, { bot: withMain }));
+    expect(rows(html)).toEqual([]);
+    expect(html).not.toMatch(/Show \d+ more/);
+  });
+
+  it('lists only what is still going, even while a finished side thread is open', () => {
     const html = render(all, { selectedThreadId: 'k-done' });
-    expect(rows(html).map((r) => r.id)).toContain('k-done');
-    expect(markOf(html, 'k-done')).toBe('done');
+    expect(rows(html).map((r) => r.id)).not.toContain('k-done');
+    expect(markOf(html, 'k-wait')).toBe('waiting');
   });
 
   it('draws each mark, a check drawing in and a failure nudging only as they land', () => {
