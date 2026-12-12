@@ -11,6 +11,7 @@ import { Check, ChevronDown, Pencil, ShieldQuestion, Sparkles, Zap, type IconCom
 import { Icon, MENU_ICON_SIZE, MENU_ICON_STROKE, MENU_ITEM_IDLE, MENU_ITEM_TALL, Popover, cn } from '../../components/ui';
 import { CHROME_TRIGGER, FIELD_TRIGGER } from './ModelPicker';
 import { useChoices } from './useChoices';
+import { confirm } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
 
 const LEVEL_ICON: Record<ApprovalLevel, IconComponent> = { ask: ShieldQuestion, edits: Pencil, auto: Sparkles, full: Zap };
@@ -59,6 +60,13 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
     </>
   );
 
+  // Full access is turned on only after a yes
+  const pick = (id: string) => {
+    const go = () => onChange(generic ? genericModeId(id) : id);
+    if (permissionModeKind(id) !== 'full') { go(); return; }
+    confirm({ title: tr('bots.fullAccess.title'), body: tr('bots.fullAccess.body'), confirmLabel: tr('bots.fullAccess.turnOn'), danger: true, onConfirm: go });
+  };
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
@@ -99,7 +107,7 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
                 role="menuitemradio"
                 aria-checked={on}
                 autoFocus={on || (!current && i === 0)}
-                onClick={() => { setOpen(false); if (!on) onChange(generic ? genericModeId(m.id) : m.id); }}
+                onClick={() => { setOpen(false); if (!on) pick(m.id); }}
                 className={cn(MENU_ITEM_TALL, MENU_ITEM_IDLE)}
               >
                 <Icon icon={iconOf(m.id)} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className="mt-0.5 text-muted" />

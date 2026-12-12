@@ -4,7 +4,7 @@
  * which a change made by hand turns into the bot's own (`ownAfter`).
  */
 import { toOfferedMode } from '@appubot/agent-runtime';
-import { BOT_FOLLOWS, type Bot, type BotFollow, type Settings } from '@appubot/protocol';
+import { BOT_FOLLOWS, LEVEL_MODE_ID, approvalLevel, type Bot, type BotFollow, type Settings } from '@appubot/protocol';
 
 type Patch = Partial<Pick<Bot, 'providerId' | 'modelId' | 'effort' | 'fast' | 'modelOptions' | 'modeId'>>;
 
@@ -56,6 +56,22 @@ export function ownAfter(prev: readonly string[], patch: Patch & { follows?: str
     if (!FIELDS[k].some((f) => patch[f] !== undefined)) return true;
     return k === 'model' ? sameModel(next, s) : sameMode(next, s);
   });
+}
+
+/**
+ * New bots start on Ask: a computer whose default was Full access moves it to Ask, once. Its bots keep the level they
+ * have (one that followed Settings' Full access keeps it as its own), and those at Full access that `hearsOthers`
+ * (a routine or a channel brings them other people's words) are listed to be asked once whether to switch.
+ */
+export function moveToAsk(s: Settings, bots: readonly Bot[], hearsOthers: (botId: string) => boolean): { settings: Settings; bots: Bot[] } {
+  if (s.askDefault) return { settings: s, bots: [...bots] };
+  const wasFull = approvalLevel(s.defaultModeId) === 'full';
+  const full = (b: Bot) => approvalLevel(b.modeId) === 'full' || (!b.modeId && wasFull);
+  const nudge = bots.filter((b) => full(b) && hearsOthers(b.id)).map((b) => b.id);
+  return {
+    settings: { ...s, askDefault: true, ...(wasFull ? { defaultModeId: LEVEL_MODE_ID.ask } : {}), ...(nudge.length ? { askNudge: nudge } : {}) },
+    bots: wasFull ? bots.map((b) => (b.follows?.includes('mode') ? { ...b, follows: b.follows.filter((k) => k !== 'mode') } : b)) : [...bots],
+  };
 }
 
 /** The keys `patch.follows` takes back from the bot's own: their values become Settings'. */

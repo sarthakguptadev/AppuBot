@@ -1,17 +1,17 @@
-// Back and forward through the chats opened in this window, like a browser's history: the last 50 places (a bot's
-// chat, a thread inside it, or a group's room). Opening a chat after going back drops what was ahead. Back from a
-// full page (Dashboard, Library…) first returns to the chat under it.
+// Back and forward through the places opened in this window, like a browser's history: the last 50 (a bot's chat, a
+// thread inside it, a group's room, or a page in the chat's place: Dashboard, Library…). Opening one after going back
+// drops what was ahead.
 
-/** Where the chat on screen is: a bot's thread, or a group's room. */
-export interface Place { botId: string | null; groupId: string | null; threadId: string | null }
+/** What is on screen: a page (`page`), else a bot's thread or a group's room. */
+export interface Place { page?: string | null; botId: string | null; groupId: string | null; threadId: string | null }
 
 export interface History { back: readonly Place[]; forward: readonly Place[] }
 
 export const HISTORY_MAX = 50;
 export const EMPTY_HISTORY: History = { back: [], forward: [] };
 
-export const samePlace = (a: Place, b: Place): boolean => a.botId === b.botId && a.groupId === b.groupId && a.threadId === b.threadId;
-const blank = (p: Place): boolean => !p.botId && !p.groupId && !p.threadId;
+export const samePlace = (a: Place, b: Place): boolean => (a.page ?? null) === (b.page ?? null) && ((a.page ?? null) !== null || (a.botId === b.botId && a.groupId === b.groupId && a.threadId === b.threadId));
+const blank = (p: Place): boolean => !p.page && !p.botId && !p.groupId && !p.threadId;
 
 /** The person went from `from` to `to` themselves: `from` goes on the back list, and nothing is ahead any more. */
 export function visit(h: History, from: Place, to: Place): History {

@@ -728,6 +728,8 @@ export default {
   'main.botBundle.apps_other': 'Daar gebruikte hij {apps}. Apps worden per computer en per persoon gekoppeld: koppel ze hier (Apps) zodat hij ze kan blijven gebruiken.',
   'main.botBundle.secretsStayed': 'De aanmeldingen in de Kluis en de sleutels van de agents zijn gebleven waar ze waren: die reizen nooit mee.',
   'main.botBundle.unpackFailed': 'De bot uitpakken is mislukt: {error}',
+  'main.botBundle.askLevel': 'Daar had hij volledige toegang: hier begint hij op Vragen.',
+  'main.botBundle.agentSettings': 'Zijn agentinstellingen (hooks, MCP-servers) zijn daar gebleven.',
   // updates
   'main.appUpdate.unknownError': 'Onbekende fout',
   'main.appUpdate.noRelease': 'Nog geen versie gepubliceerd.',

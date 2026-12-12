@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': '移動元では {apps} を使っていました。アプリはコンピューターと人ごとに接続します: 引き続き使うには、ここで接続してください（アプリ）。',
   'main.botBundle.secretsStayed': '保管庫のログイン情報とエージェントのキーは元の場所に残りました: これらは移動しません。',
   'main.botBundle.unpackFailed': 'ボットの展開に失敗しました: {error}',
+  'main.botBundle.askLevel': '移動元ではフルアクセスでした。ここでは確認から始まります。',
+  'main.botBundle.agentSettings': 'エージェントの設定（フック、MCPサーバー）は移動元に残りました。',
   // updates
   'main.appUpdate.unknownError': '不明なエラー',
   'main.appUpdate.noRelease': 'まだリリースが公開されていません。',

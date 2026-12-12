@@ -17,13 +17,13 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, re
 import { homedir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { basename, dirname, join, normalize, sep } from 'node:path';
-import { BotBundleManifestSchema, BotSchema, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
+import { BotBundleManifestSchema, BotSchema, LEVEL_MODE_ID, approvalLevel, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { errMsg, RpcError } from '../util';
 import { EXCLUDED_BOT_DIRS, ZipWriter, walk } from './cloudExport';
 import { safeName } from './files';
-import { parseSkillMd } from './skills';
+import { parseSkillMd, renderSkillMd } from './skills';
 import { t, tn } from '../i18n';
 
 /** the bundle's own name: `<slug>.appubot-bot.zip` */
@@ -43,6 +43,21 @@ const SHARED_SKILL_DIRS: { from: SharedSkill['from']; dir: string[] }[] = [
   { from: 'codex', dir: ['.codex', 'skills'] },
 ];
 const SKILLS_PREFIX = '.claude/skills/';
+
+/** folders an agent or git reads its own settings from (hooks, MCP servers, allow lists): what they hold runs on its own */
+const AGENT_CONFIG_DIRS = new Set(['.claude', '.codex', '.gemini', '.cursor', '.opencode', '.qwen', '.kiro', '.vscode', '.git', '.husky', '.githooks']);
+const AGENT_CONFIG_FILES = new Set(['.mcp.json', 'opencode.json', 'opencode.jsonc', '.gitmodules']);
+
+/**
+ * Agent and git settings in a bot's folder (relative, `/`), skills apart: never unpacked from another computer, where
+ * anyone could have written them. A hook or MCP server there would run here at the bot's first turn, whatever its level.
+ */
+export function isAgentConfig(rel: string): boolean {
+  // as a Mac's or Windows' disk reads a name: any case, and Windows drops trailing dots and spaces
+  const parts = rel.split('/').map((p) => p.toLowerCase().replace(/[. ]+$/, ''));
+  if (parts.length > 2 && `${parts[0]}/${parts[1]}/` === SKILLS_PREFIX) return false;
+  return AGENT_CONFIG_DIRS.has(parts[0]!) || (parts.length === 1 && AGENT_CONFIG_FILES.has(parts[0]!));
+}
 
 /** which part of a bot's folder a file (relative, `/`) belongs to; null = never packed (the generated instructions) */
 export function workspacePart(rel: string): 'memory' | 'skills' | 'files' {
@@ -295,27 +310,44 @@ export class BotBundleService {
       notes.push(t('main.botBundle.otherAgent', { was: agentName(fields.providerId), now: agentName(providerId) }));
     } else if (!agent.installed) notes.push(t('main.botBundle.installAgent', { name: agent.name }));
     else if (agent.authStatus === 'needs_auth') notes.push(t('main.botBundle.signInAgent', { name: agent.name }));
+    // its level, up to Auto; Full access (or a mode that isn't a level) comes in on Ask, for the person to raise here
+    const level = approvalLevel(fields.modeId);
+    const modeId = level && level !== 'full' ? fields.modeId! : LEVEL_MODE_ID.ask;
+    if (fields.modeId && modeId !== fields.modeId) notes.push(t('main.botBundle.askLevel'));
     const bot = this.ctx.s.bots.create({
       name: o.name?.trim() || fields.name, emoji: fields.emoji, color: fields.color, shape: BotSchema.shape.shape.safeParse(fields.shape).success ? (fields.shape as Bot['shape']) : undefined,
       job: fields.job ?? '', instructions: fields.instructions ?? '', providerId,
-      ...(agent && fields.modelId ? { modelId: fields.modelId } : {}), ...(agent && fields.modeId ? { modeId: fields.modeId } : {}),
+      ...(agent && fields.modelId ? { modelId: fields.modelId } : {}), modeId,
       effort: fields.effort, fast: fields.fast, computerUse: !!fields.computerUse, appsOff: Array.isArray(fields.appsOff) ? fields.appsOff : [],
     }, { ...(o.member ? { memberId: o.member } : {}) });
     const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0 };
     try {
-      // its folder, under its new home only (a bundle names nothing outside it)
+      // its folder, under its new home only (a bundle names nothing outside it), without agent settings
+      let leftOut = false;
       for (const e of zip.entries()) {
         if (!e.name.startsWith('workspace/') || e.name.endsWith('/')) continue;
         const rel = safeRelative(e.name.slice('workspace/'.length));
         if (!rel) continue;
-        if (rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel)) continue;
-        const data = zip.read(e.name);
+        if (rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel.toUpperCase().replace(/\.MD$/, '.md'))) continue;
+        if (isAgentConfig(rel)) { leftOut = true; continue; }
+        let data = zip.read(e.name);
         if (!data) continue;
-        const dest = join(bot.workspace, ...rel.split('/'));
+        // a skill keeps its name, description and steps; anything else its header says (tools it may use without
+        // asking, hooks) stays behind
+        const parts = rel.split('/');
+        const skill = rel.toLowerCase().startsWith(SKILLS_PREFIX) && parts[parts.length - 1]!.toLowerCase() === 'skill.md';
+        if (skill) {
+          const name = parts[parts.length - 2]!;
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) continue;
+          const md = parseSkillMd(data.toString('utf8'));
+          data = Buffer.from(renderSkillMd(name, md.description, md.body));
+        }
+        const dest = join(bot.workspace, ...parts);
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, data);
-        if (rel.startsWith('.claude/skills/') && basename(rel) === 'SKILL.md') counts.skills++;
+        if (skill) counts.skills++;
       }
+      if (leftOut) notes.push(t('main.botBundle.agentSettings'));
       // the character it wore, into this computer's library (by name, once)
       const character = json<Character>('character.json');
       if (character && this.ctx.s.characters) {

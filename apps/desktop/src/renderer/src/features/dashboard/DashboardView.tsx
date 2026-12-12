@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardE
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
 import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { openBot, toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
@@ -86,7 +86,7 @@ export function DashboardView() {
   const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   return (
-    <PageFrame title={t('dashboard.title')} className="dash-board" actions={<WindowButton />}>
+    <PageFrame title={t('dashboard.title')} className="dash-board" lead={isSideView() ? undefined : <PageHistoryNav />} actions={<WindowButton />}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <Notice text={t('dashboard.empty')} />
           : !data && failed ? <Notice text={t('dashboard.loadFailed')} /> : null}

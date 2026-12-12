@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': 'Di sana bot ini memakai {apps}. Aplikasi terhubung per komputer dan per orang: hubungkan di sini (Aplikasi) agar bot tetap bisa memakainya.',
   'main.botBundle.secretsStayed': 'Login di Brankas dan kunci agen tetap di tempatnya: semua itu tidak pernah ikut dipindahkan.',
   'main.botBundle.unpackFailed': 'Gagal membongkar bot: {error}',
+  'main.botBundle.askLevel': 'Di sana ia punya akses penuh: di sini ia mulai di Tanya.',
+  'main.botBundle.agentSettings': 'Pengaturan agennya (hook, server MCP) tetap di sana.',
   // updates
   'main.appUpdate.unknownError': 'Kesalahan tidak diketahui',
   'main.appUpdate.noRelease': 'Belum ada rilis yang diterbitkan.',

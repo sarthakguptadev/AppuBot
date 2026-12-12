@@ -12,7 +12,7 @@ import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay, windowButtonsAt } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
-import { dashboardWindow, registerDashboardWindowIpc, themeDashboardWindow } from './dashboardWindow';
+import { dashboardWindow, registerDashboardWindowIpc, themeDashboardWindow, tintDashboardButtons } from './dashboardWindow';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
@@ -113,6 +113,10 @@ function themeWindow(w: BrowserWindow | null): void {
   if (!w) return;
   w.setBackgroundColor(themeBackground());
   try { w.setTitleBarOverlay(titleBarOverlay()); } catch { /* no overlay on this window */ }
+}
+
+function tintWindowButtons(w: BrowserWindow, color: string, height?: number): void {
+  try { w.setTitleBarOverlay({ ...titleBarOverlay(), color, ...(height ? { height } : {}) }); } catch { /* no overlay on this window */ }
 }
 
 export async function openExternalSafe(url: string): Promise<void> {
@@ -218,6 +222,14 @@ export function registerIpc(core: Core): void {
     if (process.platform !== 'darwin' || !win || (win !== mainWindow() && win !== dashboardWindow())) return;
     win.setWindowButtonPosition(windowButtonsAt(e.sender.getZoomFactor()));
     e.sender.send('appubot:fullScreen', win.isFullScreen());
+  });
+  // Windows and Linux: the window buttons on the colour of the strip under them, as the page reports it
+  ipcMain.on('appubot:windowTint', (e, color: string, height: number) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (process.platform === 'darwin' || !win || !/^#[0-9a-f]{6}$/i.test(String(color))) return;
+    const tall = Number.isInteger(height) && height >= 24 && height <= 160 ? height : undefined;
+    if (win === mainWindow()) tintWindowButtons(win, color, tall);
+    else if (win === dashboardWindow()) tintDashboardButtons(color, tall);
   });
   ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {

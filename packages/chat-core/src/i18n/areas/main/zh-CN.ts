@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': '它在原处使用 {apps}。应用按电脑和人分别连接：请在这里（应用）连接，它才能继续使用。',
   'main.botBundle.secretsStayed': '保险库的登录信息和智能体的密钥留在原处：它们从不迁移。',
   'main.botBundle.unpackFailed': '解包机器人失败：{error}',
+  'main.botBundle.askLevel': '它在那边是完全访问：在这里从询问开始。',
+  'main.botBundle.agentSettings': '它的代理设置（钩子、MCP 服务器）留在了原处。',
   // updates
   'main.appUpdate.unknownError': '未知错误',
   'main.appUpdate.noRelease': '尚未发布任何版本。',

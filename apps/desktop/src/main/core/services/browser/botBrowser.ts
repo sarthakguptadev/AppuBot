@@ -17,6 +17,7 @@
  *   MAX_OPEN run at once: the one used longest ago that nobody uses closes for a new one. A deleted bot's profile goes.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import type { Readable, Writable } from 'node:stream';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import type { BotBrowserSummary, BrowserAction, BrowserActResult, BrowserTab, BrowserView, LiveInput } from '@appubot/protocol';
@@ -25,7 +26,7 @@ import type { Watcher } from '../liveView';
 import { errMsg, RpcError } from '../../util';
 import { t } from '../../i18n';
 import { Cdp } from './cdp';
-import { browserCandidates, devtoolsUrl, downloadPlatform, ensureDownloaded, launchArgs, plainUserAgent, sandboxRefused } from './chromium';
+import { browserCandidates, downloadPlatform, ensureDownloaded, launchArgs, plainUserAgent, sandboxRefused } from './chromium';
 import { keyEvent } from './keys';
 import { renderSnapshot, signInBlocked, type AXNode } from './snapshot';
 
@@ -197,18 +198,17 @@ export class BotBrowser {
       mkdirSync(profile, { recursive: true });
       // a browser of ours that stopped without closing leaves its lock; no other program uses this folder
       for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) rmSync(join(profile, f), { force: true });
-      let url: string;
+      let cdp: Cdp;
       try {
-        ({ proc, url } = await this.spawn(bin, profile));
+        ({ proc, cdp } = await this.spawn(bin, profile));
       } catch (e) {
         if (!(e instanceof SandboxRefused) || this.host.noSandbox) throw e;
         // this Linux lets no browser without an AppArmor profile of its own make a sandbox: start it without one
         this.host.noSandbox = true;
         this.host.ctx.log.warn('bot browser: the sandbox is refused here; starting without it');
-        ({ proc, url } = await this.spawn(bin, profile));
+        ({ proc, cdp } = await this.spawn(bin, profile));
       }
       const p = proc;
-      const cdp = await Cdp.open(url);
       this.proc = proc;
       this.cdp = cdp;
       p.once('exit', () => this.ended());
@@ -241,25 +241,35 @@ export class BotBrowser {
     }
   }
 
-  /** starts the browser's process; answers it with its DevTools address once it listens */
-  private spawn(bin: string, profile: string): Promise<{ proc: ChildProcess; url: string }> {
-    const p = spawn(bin, launchArgs(profile, { platform: process.platform, container: this.host.container, noSandbox: this.host.noSandbox }), { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  /**
+   * starts the browser's process and talks to it over its own pipes (`--remote-debugging-pipe`: no debugging port, so
+   * no other program on the computer can drive it or read its sign-ins); answers once the browser does
+   */
+  private spawn(bin: string, profile: string): Promise<{ proc: ChildProcess; cdp: Cdp }> {
+    const p = spawn(bin, launchArgs(profile, { platform: process.platform, container: this.host.container, noSandbox: this.host.noSandbox }), { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
+    const cdp = Cdp.pipe(p.stdio[3] as Writable, p.stdio[4] as Readable);
     return new Promise((done, fail) => {
       let out = '';
-      const timer = setTimeout(() => { p.kill(); fail(new Error('the browser did not start in time: ' + out.slice(-300).trim())); }, 45_000);
+      let settled = false;
+      const end = (e?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (!e) { done({ proc: p, cdp }); return; }
+        cdp.close();
+        if (p.exitCode === null) p.kill('SIGKILL');
+        fail(e);
+      };
+      const timer = setTimeout(() => end(new Error('the browser did not start in time: ' + out.slice(-300).trim())), 45_000);
       p.stderr!.setEncoding('utf8');
       p.stderr!.on('data', (d: string) => {
         out = (out + d).slice(-20_000);
         // it goes on to crash, which can take its crash reporter long: start again without the sandbox at once
-        if (sandboxRefused(out)) { clearTimeout(timer); p.kill('SIGKILL'); fail(new SandboxRefused()); return; }
-        const url = devtoolsUrl(out);
-        if (url) { clearTimeout(timer); done({ proc: p, url }); }
+        if (sandboxRefused(out)) end(new SandboxRefused());
       });
-      p.once('error', (e) => { clearTimeout(timer); fail(e); });
-      p.once('exit', (code) => {
-        clearTimeout(timer);
-        fail(sandboxRefused(out) ? new SandboxRefused() : new Error('the browser stopped as it started (' + code + '): ' + out.slice(-300).trim()));
-      });
+      p.once('error', (e) => end(e));
+      p.once('exit', (code) => end(sandboxRefused(out) ? new SandboxRefused() : new Error('the browser stopped as it started (' + code + '): ' + out.slice(-300).trim())));
+      cdp.send('Browser.getVersion', {}, undefined, 45_000).then(() => end(), () => undefined);
     });
   }
 

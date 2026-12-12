@@ -1,6 +1,7 @@
-// Moving between chats from the keyboard and the mouse (MainLayout.tsx): back and forward through the chats opened
-// (chatHistory.ts), and the previous or next chat in the sidebar's list.
-import { getState, ui, useStore, type AppState } from '../../lib/store';
+// Moving between chats and pages from the keyboard, the mouse and the top bar's arrows (MainLayout.tsx, PageHeader.tsx):
+// back and forward through the places opened (chatHistory.ts), and the previous or next chat in the sidebar's list.
+import { useSyncExternalStore } from 'react';
+import { getState, ui, useStore, type AppState, type MainPage } from '../../lib/store';
 import { EMPTY_HISTORY, samePlace, step, visit, type History, type Place } from './chatHistory';
 
 /** ⌘[ and ⌘] on a Mac, Alt+← and Alt+→ elsewhere (mirrored when the interface reads right to left) */
@@ -32,39 +33,53 @@ export function chatRowAt<T>(rows: readonly T[], current: (row: T) => boolean, b
   return rows[at + by];
 }
 
-export const placeOf = (s: Pick<AppState, 'selectedBotId' | 'selectedGroupId' | 'selectedThreadId'>): Place => ({
-  botId: s.selectedBotId, groupId: s.selectedGroupId, threadId: s.selectedGroupId ? null : s.selectedThreadId,
+export const placeOf = (s: Pick<AppState, 'mainPage' | 'selectedBotId' | 'selectedGroupId' | 'selectedThreadId'>): Place => ({
+  page: s.mainPage, botId: s.selectedBotId, groupId: s.selectedGroupId, threadId: s.selectedGroupId ? null : s.selectedThreadId,
 });
 
 let history: History = EMPTY_HISTORY;
 let moving = false;
 let watching: (() => void) | null = null;
+const heard = new Set<() => void>();
+const changed = (h: History): void => { history = h; for (const f of heard) f(); };
 
-/** Starts keeping the history of this window's chats (once). */
+/** Starts keeping the history of this window's chats and pages (once). */
 export function watchChatHistory(): () => void {
   watching ??= useStore.subscribe((s, prev) => {
     const to = placeOf(s);
     const from = placeOf(prev);
     if (samePlace(to, from) || moving) return;
-    history = visit(history, from, to);
+    changed(visit(history, from, to));
   });
-  return () => { watching?.(); watching = null; history = EMPTY_HISTORY; };
+  return () => { watching?.(); watching = null; changed(EMPTY_HISTORY); };
 }
 
-const exists = (s: AppState) => (p: Place): boolean => (p.groupId ? s.groups.some((g) => g.id === p.groupId)
+const exists = (s: AppState) => (p: Place): boolean => (p.page ? true : p.groupId ? s.groups.some((g) => g.id === p.groupId)
   : p.threadId ? s.threads.some((t) => t.id === p.threadId) : !!p.botId && s.bots.some((b) => b.id === p.botId));
 
-/** Back or forward one chat. Back from a full page first shows the chat under it. */
+/** Whether a step back (or forward) has somewhere to go. */
+export const canGoHistory = (dir: 'back' | 'forward', s: AppState = getState()): boolean => !!step(history, placeOf(s), dir, exists(s));
+
+/** The top bar's arrows: whether each has somewhere to go, kept up as the history and the place on screen change. */
+export function useHistoryCan(): { back: boolean; forward: boolean } {
+  const h = useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, () => history);
+  const can = useStore((s) => `${+!!step(h, placeOf(s), 'back', exists(s))}${+!!step(h, placeOf(s), 'forward', exists(s))}`);
+  return { back: can[0] === '1', forward: can[1] === '1' };
+}
+
+/** Back or forward one place: a chat, or a page in the chat's place. */
 export function goHistory(dir: 'back' | 'forward'): void {
   const s = getState();
-  if (dir === 'back' && s.mainPage) { ui.closePage(); return; }
-  const next = step(history, placeOf(s), dir, exists(s));
+  const here = placeOf(s);
+  const next = step(history, here, dir, exists(s));
   if (!next) return;
-  history = next.history;
+  changed(next.history);
   const { to } = next;
   moving = true;
   try {
-    if (to.groupId) {
+    if (to.page) ui.openPage(to.page as MainPage);
+    else if (s.mainPage && samePlace(to, { ...here, page: null })) ui.closePage();
+    else if (to.groupId) {
       if (to.botId && to.botId !== s.selectedBotId) ui.selectBot(to.botId);
       ui.selectGroup(to.groupId);
     } else if (to.threadId) ui.openThread(to.threadId);

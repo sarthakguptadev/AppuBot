@@ -742,6 +742,8 @@ export default {
   'main.botBundle.apps_other': 'Там він користувався {apps}. Застосунки під’єднуються окремо для кожного комп’ютера й людини: під’єднайте їх тут (розділ «Застосунки»), щоб бот і далі міг ними користуватися.',
   'main.botBundle.secretsStayed': 'Дані входу зі Сховища та ключі агентів залишилися на місці: вони ніколи не переносяться.',
   'main.botBundle.unpackFailed': 'Не вдалося розпакувати бота: {error}',
+  'main.botBundle.askLevel': 'Там він мав повний доступ: тут він починає з «Питати».',
+  'main.botBundle.agentSettings': 'Налаштування його агента (хуки, MCP-сервери) лишилися там.',
   // updates
   'main.appUpdate.unknownError': 'Невідома помилка',
   'main.appUpdate.noRelease': 'Ще немає опублікованих версій.',

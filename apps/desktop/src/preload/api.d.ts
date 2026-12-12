@@ -83,8 +83,10 @@ export interface AppuBotDesktopApi {
   /**
    * macOS: `place` puts the window's traffic lights on the top bar's centre line at the page's zoom (asked again when
    * the zoom changes); `onFullScreen` hears the window going in and out of full screen, where they are hidden.
+   * Windows and Linux: `tint` paints the window buttons' area the colour of the strip under it (`#rrggbb`), as tall as
+   * that strip (px at 100%; 0 keeps the window's own height).
    */
-  windowChrome: { place(): void; onFullScreen(cb: (full: boolean) => void): () => void };
+  windowChrome: { place(): void; tint(color: string, height: number): void; onFullScreen(cb: (full: boolean) => void): () => void };
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;

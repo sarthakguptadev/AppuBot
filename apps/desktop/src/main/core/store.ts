@@ -12,13 +12,13 @@
 import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, LibraryFolder, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, BotSchema, LibraryFolderSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, LEVEL_MODE_ID, BotSchema, LibraryFolderSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { Logger } from './util';
 import { silentLogger } from './util';
-import { followsOf } from './services/globalDefaults';
+import { followsOf, moveToAsk } from './services/globalDefaults';
 
 let tmpCounter = 0;
 /**
@@ -621,10 +621,10 @@ export class Store {
       const r = raw as { voice?: unknown } | null;
       const p = SettingsSchema.safeParse(r && typeof r === 'object' && r.voice ? { ...r, voice: tidyVoiceSettings(r.voice) } : raw);
       // the chat shows answers only for now (the switch is hidden in both apps): a saved "everything" goes back
-      // permissions are Auto or Bypass only: an older default of Ask permissions (or anything else) becomes Auto
+      // a default level the agent doesn't offer becomes its own of the same level; none is Ask
       return p.success
         ? {
-          ...p.data, chatView: 'answers', defaultModeId: toOfferedMode(p.data.defaultProviderId, p.data.defaultModeId) || 'bypassPermissions',
+          ...p.data, chatView: 'answers', defaultModeId: toOfferedMode(p.data.defaultProviderId, p.data.defaultModeId) || LEVEL_MODE_ID.ask,
           // AppuBot AI (the launch bonus) as the default agent: Sonnet or Haiku only
           ...(p.data.defaultProviderId === APPUBOT_AI_PROVIDER_ID && p.data.defaultModelId && !creditModelAllowed(p.data.defaultModelId) ? { defaultModelId: '' } : {}),
         }
@@ -633,7 +633,7 @@ export class Store {
     // bots saved by older versions get the fields added since (each as its default)
     this.bots = new JsonFile<Bot[]>(f('bots.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).map((b: unknown) => {
       const p = BotSchema.safeParse(b);
-      // a bot on a mode AppuBot no longer offers (Ask permissions…) moves to Auto
+      // a bot on a mode its agent doesn't offer moves to that agent's own of the same level
       if (!p.success) return b as Bot;
       const bot = creditTidyBot({ ...p.data, modeId: toOfferedMode(p.data.providerId, p.data.modeId) });
       // a bot from before Settings › Global follows each value that is Settings' already (so it works as it did)
@@ -659,6 +659,14 @@ export class Store {
       return { rev: typeof r?.rev === 'number' ? r.rev : 0, folders, placed: r?.placed && typeof r.placed === 'object' ? r.placed : {} };
     });
     this.threads = new ThreadStore(dataDir, log);
+    // new bots start on Ask: once, on a computer from before (`moveToAsk`)
+    if (!this.settings.get().askDefault) {
+      const on = (l: unknown): { botId?: string; enabled?: boolean }[] => (Array.isArray(l) ? l : []).filter((x) => x?.enabled && x.botId);
+      const hears = new Set([...on(this.routines.get()), ...on(this.channels.get()), ...on(this.messengers.get())].map((x) => x.botId));
+      const moved = moveToAsk(this.settings.get(), this.bots.get(), (id) => hears.has(id));
+      this.bots.update(() => moved.bots);
+      this.settings.update(() => moved.settings);
+    }
   }
 
   flush(): void {

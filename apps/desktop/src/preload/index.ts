@@ -41,6 +41,7 @@ const api: AppuBotDesktopApi = {
   zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   windowChrome: {
     place: () => ipcRenderer.send('appubot:windowChrome'),
+    tint: (color, height) => ipcRenderer.send('appubot:windowTint', color, height),
     onFullScreen: (cb) => {
       const h = (_e: unknown, full: boolean) => cb(full);
       ipcRenderer.on('appubot:fullScreen', h);

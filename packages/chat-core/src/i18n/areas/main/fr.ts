@@ -715,6 +715,8 @@ export default {
   'main.botBundle.apps_other': 'Il utilisait {apps} là-bas. Les applications se connectent par ordinateur et par personne : connectez-les ici (Applications) pour qu’il continue de les utiliser.',
   'main.botBundle.secretsStayed': 'Les identifiants du Coffre et les clés des agents sont restés où ils étaient : ils ne voyagent jamais.',
   'main.botBundle.unpackFailed': 'Le dépaquetage du bot a échoué : {error}',
+  'main.botBundle.askLevel': 'Il avait l’accès complet là-bas : ici, il démarre sur Demander.',
+  'main.botBundle.agentSettings': 'Ses réglages d’agent (hooks, serveurs MCP) sont restés là-bas.',
   'main.appUpdate.unknownError': 'Erreur inconnue',
   'main.appUpdate.noRelease': 'Aucune version publiée pour l’instant.',
   'main.appUpdate.offline': 'Pas de connexion à GitHub.',

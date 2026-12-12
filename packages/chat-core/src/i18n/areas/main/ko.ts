@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': '원래 컴퓨터에서는 {apps}을(를) 썼습니다. 앱은 컴퓨터와 사람마다 연결됩니다. 계속 쓰려면 여기서 연결하세요(앱).',
   'main.botBundle.secretsStayed': '금고의 로그인 정보와 에이전트 키는 원래 자리에 남았습니다. 이것들은 옮겨지지 않습니다.',
   'main.botBundle.unpackFailed': '봇을 풀지 못했습니다: {error}',
+  'main.botBundle.askLevel': '그곳에서는 전체 접근이었습니다. 여기서는 묻기로 시작합니다.',
+  'main.botBundle.agentSettings': '에이전트 설정(훅, MCP 서버)은 그곳에 남았습니다.',
   // updates
   'main.appUpdate.unknownError': '알 수 없는 오류',
   'main.appUpdate.noRelease': '아직 게시된 릴리스가 없습니다.',

@@ -715,6 +715,8 @@ export default {
   'main.botBundle.apps_other': 'Dort hat er {apps} genutzt. Apps werden pro Computer und Person verbunden: Verbinde sie hier (Apps), damit er sie weiter nutzen kann.',
   'main.botBundle.secretsStayed': 'Die Anmeldungen aus dem Tresor und die Schlüssel der Agenten sind geblieben, wo sie waren: Sie werden nie übertragen.',
   'main.botBundle.unpackFailed': 'Das Entpacken des Bots ist fehlgeschlagen: {error}',
+  'main.botBundle.askLevel': 'Dort hatte er vollen Zugriff: Hier startet er mit Fragen.',
+  'main.botBundle.agentSettings': 'Seine Agent-Einstellungen (Hooks, MCP-Server) sind dort geblieben.',
   'main.appUpdate.unknownError': 'Unbekannter Fehler',
   'main.appUpdate.noRelease': 'Noch keine Version veröffentlicht.',
   'main.appUpdate.offline': 'Keine Verbindung zu GitHub.',

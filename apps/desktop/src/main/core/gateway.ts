@@ -44,6 +44,7 @@ import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
 import { gateEvent, gateThreads } from './sideThreadsGate';
+import { checkAgentCall, checkMemberCall, filterResult, filterSnapshot, seesEvent, seesThread, type Caller } from './memberAccess';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { getLocale, isRtl } from '@appubot/chat-core';
@@ -521,6 +522,7 @@ export class Gateway {
       if (!form.file) { void drop(); return c.json({ error: 'Expected multipart field "file"' }, 400); }
       const threadId = a.kind === 'agent' ? a.agent.threadId : form.fields.threadId || undefined;
       if (threadId && !this.ctx.s.threads.get(threadId)) { void drop(); return c.json({ error: 'Unknown thread' }, 404); }
+      if (threadId && a.kind === 'device' && !seesThread(this.ctx, threadId, this.callerOf(a))) { void drop(); return c.json({ error: 'Unknown thread' }, 404); }
       try {
         return c.json(files.adopt(filePath, form.file.name || 'upload', form.file.type, threadId));
       } catch (e) {
@@ -582,6 +584,8 @@ export class Gateway {
       c.set('authed', true);
       const rec = this.ctx.s.files.getRecord(c.req.param('id'));
       if (!rec || !existsSync(rec.storedPath)) return c.json({ error: 'Not found' }, 404);
+      // a team member's device: files of the chats it may read
+      if (a.kind === 'device' && rec.threadId && !seesThread(this.ctx, rec.threadId, this.callerOf(a))) return c.json({ error: 'Not found' }, 404);
       const size = statSync(rec.storedPath).size;
       const ascii = rec.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
       const disp = c.req.query('download') ? 'attachment' : 'inline';
@@ -915,7 +919,7 @@ export class Gateway {
     this.ctx.bus.flush();
     let snapshot;
     try {
-      snapshot = buildSnapshot(this.ctx, conn.role, conn.features);
+      snapshot = filterSnapshot(this.ctx, buildSnapshot(this.ctx, conn.role, conn.features), { role: conn.role, ...(conn.member ? { member: conn.member } : {}) });
       if (this.ctx.deps.validate) snapshot = SnapshotSchema.parse(snapshot);
       // a paired device gets threads without their slash commands (`threads.commands` when it needs them)
       if (a.kind === 'device') snapshot = { ...snapshot, threads: snapshot.threads.map(leanThread) };
@@ -974,8 +978,11 @@ export class Gateway {
       if (cx.role !== 'agent' && ACTIVITY_METHODS.has(m)) this.ctx.s.appUpdate.noteActivity();
       const parsed = Methods[m].params.safeParse(p.data.params ?? {});
       if (!parsed.success) return fail('invalid_params', parsed.error.issues.map((i) => `${i.path.join('.') || 'params'}: ${i.message}`).join('; '), parsed.error.issues);
+      // a team's computer: a member's device reaches only their own bots and shared ones (memberAccess.ts)
+      checkMemberCall(this.ctx, m, parsed.data, cx);
+      if (cx.agent) checkAgentCall(this.ctx, m, parsed.data, cx.agent.botId);
       const handler = this.handlers[m] as (params: unknown, cx: CallCtx) => unknown;
-      let result = await handler(parsed.data, cx);
+      let result = filterResult(this.ctx, m, await handler(parsed.data, cx), cx);
       if (this.ctx.deps.validate) {
         const r = Methods[m].result.safeParse(result);
         if (!r.success) {
@@ -1104,7 +1111,13 @@ export class Gateway {
   /** Whether `conn` gets an event: anything about a side thread only when it named `threads` (sideThreadsGate.ts). */
   private shows(conn: Conn, e: Pick<BusEvent, 'event' | 'payload'>): boolean {
     if (conn.watch && !WATCH_EVENTS.includes(e.event)) return false;
+    if (conn.member && !seesEvent(this.ctx, e.event, e.payload, { role: conn.role, member: conn.member })) return false;
     return gateEvent(e.event, e.payload, conn.features, (id) => this.ctx.s.tasks.isSideThread(id)) !== undefined;
+  }
+
+  /** who a paired device is, for what a team member reaches (memberAccess.ts): only on a team's computer */
+  private callerOf(a: { role: string; device: { memberId?: string } }): Caller {
+    return { role: a.role, ...(a.device.memberId && this.publicDoor ? { member: a.device.memberId } : {}) };
   }
 
   /** An event's payload as `conn` gets it: a paired device's threads come without their slash commands. */

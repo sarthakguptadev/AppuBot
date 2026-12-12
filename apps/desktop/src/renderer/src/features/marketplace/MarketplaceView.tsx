@@ -8,7 +8,7 @@ import type { DirectoryBot, MarketSkill } from '@appubot/protocol';
 import { AlertCircle, Search } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
 import { categoryChips, filterBots, filterSkills, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
@@ -56,6 +56,7 @@ export function MarketplaceView() {
     <PageFrame
       title={t('marketplace.title')}
       className="mk-root"
+      lead={<PageHistoryNav />}
       actions={(
         <>
           <Kinds value={tab} onChange={setMarketTab} />

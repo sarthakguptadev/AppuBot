@@ -49,6 +49,18 @@ describe('chat history', () => {
     expect(h.back[0]).toEqual(bot('b19'));
   });
 
+  it('keeps the pages opened in the chat\'s place as places of their own', () => {
+    const page = (name: string, under = bot('ada')): Place => ({ ...under, page: name });
+    const h = walk(bot('ada'), page('usage'), page('library'), bot('ben'));
+    const back1 = step(h, bot('ben'), 'back', all)!;
+    expect(back1.to).toEqual(page('library'));
+    const back2 = step(back1.history, back1.to, 'back', all)!;
+    expect(back2.to).toEqual(page('usage'));
+    expect(step(back2.history, back2.to, 'back', all)!.to).toEqual(bot('ada'));
+    // a page is the same place whatever chat is under it
+    expect(step(walk(bot('ada'), page('usage')), page('usage', bot('ben')), 'back', all)!.to).toEqual(bot('ada'));
+  });
+
   it('records nothing for staying put or for the first chat shown', () => {
     expect(visit(EMPTY_HISTORY, bot('ada'), bot('ada'))).toBe(EMPTY_HISTORY);
     expect(visit(EMPTY_HISTORY, none, bot('ada'))).toBe(EMPTY_HISTORY);

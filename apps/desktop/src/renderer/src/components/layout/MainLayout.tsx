@@ -12,6 +12,7 @@ import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
+import { useAskNudge } from '../../features/bots/askNudge';
 import { ReconnectBanner } from './Connection';
 import { preloadDialogs } from './ModalHost';
 import { RightPanel } from './RightPanel';
@@ -155,6 +156,7 @@ export function MainLayout() {
   useChatInFront();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
+  useAskNudge();
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame

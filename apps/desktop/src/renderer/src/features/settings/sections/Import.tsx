@@ -9,7 +9,7 @@ import {
   IMPORT_SOURCES, IMPORT_TEXT_MAX, ImportError, importMemoryText, importName, importPrompt, importSource, importSummary, parseImport,
   type ImportBot, type ImportFile,
 } from '@appubot/chat-core';
-import { BOT_COLORS, BOT_SHAPES_V1, type Bot } from '@appubot/protocol';
+import { BOT_COLORS, BOT_SHAPES_V1, LEVEL_MODE_ID, type Bot } from '@appubot/protocol';
 import { BotAvatar, Button, Checkbox, Icon, Spinner, cn } from '../../../components/ui';
 import { AlertTriangle, ClipboardPaste, RotateCw, Upload } from '../../../components/ui/icons';
 import { CodeFrame } from '../../../components/rare/CodeBlock';
@@ -113,7 +113,7 @@ export function ImportSection() {
       setRow(i, { status: 'running', step: t('prefs.import.step.bot') });
       const name = importName(bot.name, taken);
       taken.push(name);
-      const made: Bot = await rpc('bots.create', { name, job: bot.job, instructions: bot.instructions, providerId, ...lookFor(i) });
+      const made: Bot = await rpc('bots.create', { name, job: bot.job, instructions: bot.instructions, providerId, modeId: LEVEL_MODE_ID.ask, ...lookFor(i) });
       if (bot.memory.length) {
         setRow(i, { status: 'running', step: t('prefs.import.step.memory') });
         await rpc('bots.memory.set', { id: made.id, memory: importMemoryText(name, bot.memory, new Date().toISOString().slice(0, 10)) })

@@ -728,6 +728,8 @@ export default {
   'main.botBundle.apps_other': 'সেখানে এটি {apps} ব্যবহার করত। অ্যাপ প্রতিটি কম্পিউটার ও ব্যক্তির জন্য আলাদাভাবে সংযুক্ত হয়: সেগুলো ব্যবহার চালিয়ে যেতে এখানে সংযুক্ত করুন (অ্যাপ)।',
   'main.botBundle.secretsStayed': 'ভল্টের লগইন ও এজেন্টদের কী যেখানে ছিল সেখানেই আছে: এগুলো কখনো স্থানান্তর হয় না।',
   'main.botBundle.unpackFailed': 'বট আনপ্যাক করা ব্যর্থ হয়েছে: {error}',
+  'main.botBundle.askLevel': 'ওখানে এর পূর্ণ অ্যাক্সেস ছিল: এখানে এটি জিজ্ঞাসা দিয়ে শুরু হয়।',
+  'main.botBundle.agentSettings': 'এর এজেন্ট সেটিংস (হুক, MCP সার্ভার) ওখানেই রয়ে গেছে।',
   // updates
   'main.appUpdate.unknownError': 'অজানা ত্রুটি',
   'main.appUpdate.noRelease': 'এখনো কোনো রিলিজ প্রকাশিত হয়নি।',

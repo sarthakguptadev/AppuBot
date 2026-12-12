@@ -4,9 +4,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
+import { BotAvatar, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer, rpc } from '../../lib/gateway';
@@ -191,9 +191,9 @@ export function PlanningView() {
       title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
       className="planning-page"
-      lead={narrow || !empty ? (
+      lead={(
         <>
-          {narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
+          <PageHistoryNav />
           {empty ? null : (
             <div className="page-top-nav no-drag">
               <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
@@ -205,7 +205,7 @@ export function PlanningView() {
             </div>
           )}
         </>
-      ) : undefined}
+      )}
       tabs={empty ? undefined : (
         <ViewTabs
           label={t('planning.title')}

@@ -742,6 +742,8 @@ export default {
   'main.botBundle.apps_other': 'Tam używał: {apps}. Aplikacje łączy się osobno dla każdego komputera i osoby: połącz je tutaj (Aplikacje), by mógł dalej z nich korzystać.',
   'main.botBundle.secretsStayed': 'Loginy z Sejfu i klucze agentów zostały tam, gdzie były: nigdy nie są przenoszone.',
   'main.botBundle.unpackFailed': 'Nie udało się rozpakować bota: {error}',
+  'main.botBundle.askLevel': 'Tam miał pełny dostęp: tutaj zaczyna od Pytaj.',
+  'main.botBundle.agentSettings': 'Jego ustawienia agenta (hooki, serwery MCP) zostały tam.',
   // updates
   'main.appUpdate.unknownError': 'Nieznany błąd',
   'main.appUpdate.noRelease': 'Nie opublikowano jeszcze żadnej wersji.',

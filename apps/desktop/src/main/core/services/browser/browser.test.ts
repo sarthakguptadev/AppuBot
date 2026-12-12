@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { describeStep, normalizeUrl } from './botBrowser';
-import { browserCandidates, devtoolsUrl, downloadPlatform, downloadedBinary, launchArgs, plainUserAgent, sandboxRefused } from './chromium';
+import { browserCandidates, downloadPlatform, downloadedBinary, launchArgs, plainUserAgent, sandboxRefused } from './chromium';
 import { keyEvent } from './keys';
 import { renderSnapshot, shortUrl, signInBlocked, type AXNode } from './snapshot';
 
@@ -48,9 +48,15 @@ describe('starting it', () => {
     expect(launchArgs('/p', { platform: 'darwin', container: false })).toContain('--use-mock-keychain');
   });
 
+  it('drives the browser over its own pipes, never a debugging port another program could reach', () => {
+    for (const platform of ['darwin', 'linux', 'win32'] as const) {
+      const args = launchArgs('/p', { platform, container: platform === 'linux' });
+      expect(args).toContain('--remote-debugging-pipe');
+      expect(args.some((a) => a.startsWith('--remote-debugging-port') || a.startsWith('--remote-debugging-address'))).toBe(false);
+    }
+  });
+
   it('reads the browser\u2019s first lines', () => {
-    expect(devtoolsUrl('x\nDevTools listening on ws://127.0.0.1:4321/devtools/browser/abc\n')).toBe('ws://127.0.0.1:4321/devtools/browser/abc');
-    expect(devtoolsUrl('nothing')).toBeNull();
     expect(sandboxRefused('[0101/1:FATAL:zygote_host_impl_linux.cc] No usable sandbox! ...')).toBe(true);
     expect(sandboxRefused('fine')).toBe(false);
     expect(plainUserAgent('Mozilla/5.0 HeadlessChrome/159.0.0.0 Safari/537.36')).toBe('Mozilla/5.0 Chrome/159.0.0.0 Safari/537.36');
