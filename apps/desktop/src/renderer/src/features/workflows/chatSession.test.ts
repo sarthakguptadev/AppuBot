@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
 import { chatEntries, messageText, shownMessage, undoBlocked, withNote, workingOn, type ChatCard } from './chatSession';
-import { placeTools } from './chatLayout';
+import { clearOfZoom, placeTools } from './chatLayout';
 import { followStep } from './chatCamera';
 import { matchLanes, planMove, pointAt, splitLanes } from './cursorMotion';
 
@@ -51,6 +51,16 @@ describe('making room for the chat', () => {
   });
   it('lifts the panel when there is no room', () => {
     expect(placeTools({ left: 0, right: 700, width: 700 }, 300, 220, { left: 310, right: 690, covers: true })).toEqual({ shift: 0, lifted: true });
+  });  it('keeps the tools clear of the zoom bar', () => {
+    expect(clearOfZoom({ shift: 0, lifted: false }, area, 300, 220, { left: 900, right: 1190, covers: false })).toEqual({ shift: 0, lifted: false });
+    expect(clearOfZoom({ shift: 0, lifted: false }, area, 300, 480, { left: 900, right: 1190, covers: false })).toEqual({ shift: 40, lifted: false });
+  });
+  it('lifts the minimised panel at the smallest window and moves the tools off the zoom bar', () => {
+    const narrow = { left: 52, right: 956, width: 904 };
+    const card = { left: 727, right: 946, covers: false };
+    const p = placeTools(narrow, 472, 309, card);
+    expect(p).toEqual({ shift: 0, lifted: true });
+    expect(clearOfZoom(p, narrow, 472, 309, card)).toEqual({ shift: 51, lifted: true });
   });
 });
 

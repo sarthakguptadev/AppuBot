@@ -21,7 +21,8 @@ export function toolsPlacement(stage: HTMLElement, panel: HTMLElement, goal: Mor
   const cover = edges.covers ? Math.max(0, Math.round(area.right - edges.left)) : 0;
   const tools = stage.querySelector<HTMLElement>('[data-wf-tools]');
   if (!bars || !tools) return { shift: 0, lifted: false, compact: false, cover };
-  return { ...placeTools(area, tools.offsetWidth, stage.querySelector('[data-wf-zoom]')?.getBoundingClientRect().right ?? area.left, edges), compact: edges.covers, cover };
+  const zoomRight = stage.querySelector('[data-wf-zoom]')?.getBoundingClientRect().right ?? area.left;
+  return { ...clearOfZoom(placeTools(area, tools.offsetWidth, zoomRight, edges), area, tools.offsetWidth, zoomRight, edges), compact: edges.covers, cover };
 }
 
 /** the tools bar (centred in `area`, `width` wide) against the panel's edges: its shift, or the panel lifted */
@@ -33,6 +34,18 @@ export function placeTools(area: { left: number; right: number; width: number },
   const end = card.left - gap;
   if (end - start < width) return { shift: 0, lifted: centre + width / 2 > card.left };
   return { shift: Math.round((start + end) / 2 - centre), lifted: false };
+}
+
+/**
+ * The tools bar where `p` puts it, kept clear of the zoom bar on its left: in a narrow window it moves right just
+ * enough, and the panel lifts when that takes the bar under it.
+ */
+export function clearOfZoom(p: { shift: number; lifted: boolean }, area: { left: number; right: number; width: number }, width: number, zoomRight: number, card: Edges): { shift: number; lifted: boolean } {
+  const gap = Math.max(0, area.right - card.right);
+  const left = area.left + area.width / 2 - width / 2 + p.shift;
+  const push = Math.ceil(zoomRight + gap - left);
+  if (push <= 0) return p;
+  return { shift: p.shift + push, lifted: p.lifted || left + push + width + gap > card.left };
 }
 
 const GROW_MS = 300;

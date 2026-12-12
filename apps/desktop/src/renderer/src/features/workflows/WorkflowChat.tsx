@@ -361,7 +361,8 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
     setLifted(p.lifted);
     tell(p);
   }, [morph]);
-  useLayoutEffect(() => {
+  // after mounting, not in a layout effect: the board's box, around this panel, has no ref yet while those run
+  useEffect(() => {
     const el = panel.current;
     const stage = latest.current.s.stage();
     if (!el || !stage) return;
