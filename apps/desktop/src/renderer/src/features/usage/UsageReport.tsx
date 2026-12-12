@@ -257,8 +257,10 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
           </div>
           <div className="relative mt-2.5 flex h-4" aria-hidden style={{ marginInlineStart: yWidth }}>
             {data.series.map((b, i) => (
-              <span key={b.start} className={cn(MUTED, 'min-w-0 flex-1 overflow-visible whitespace-nowrap text-center leading-4')}>
-                {(data.series.length - 1 - i) % every === 0 ? xLabel(b.start) : ''}
+              <span key={b.start} className="relative min-w-0 flex-1">
+                {(data.series.length - 1 - i) % every === 0 ? (
+                  <span className={cn(MUTED, 'absolute top-0 whitespace-nowrap leading-4', i === data.series.length - 1 ? 'end-0' : i === 0 ? 'start-0' : 'left-1/2 -translate-x-1/2')}>{xLabel(b.start)}</span>
+                ) : null}
               </span>
             ))}
           </div>
