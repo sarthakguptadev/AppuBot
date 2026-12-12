@@ -273,15 +273,15 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           { value: 'once', label: t('planning.create.onMissed.once') },
         ]} />
         <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-[length:var(--plan-text-md)] font-medium">{t('planning.create.newThread')}</span>
+          <span className="text-[length:var(--page-text-md)] font-medium">{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
         {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => close.current()} className="plan-top-btn h-8 px-3">
+          <button type="button" onClick={() => close.current()} className="page-top-btn">
             {t('common.cancel')}
           </button>
-          <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--plan-text-md)]">
+          <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--page-text-md)]">
             {saving ? <Spinner size={13} /> : null}
             {t('routines.dialog.create')}
           </button>
