@@ -51,7 +51,8 @@ describe('making room for the chat', () => {
   });
   it('lifts the panel when there is no room', () => {
     expect(placeTools({ left: 0, right: 700, width: 700 }, 300, 220, { left: 310, right: 690, covers: true })).toEqual({ shift: 0, lifted: true });
-  });  it('keeps the tools clear of the zoom bar', () => {
+  });
+  it('keeps the tools clear of the zoom bar', () => {
     expect(clearOfZoom({ shift: 0, lifted: false }, area, 300, 220, { left: 900, right: 1190, covers: false })).toEqual({ shift: 0, lifted: false });
     expect(clearOfZoom({ shift: 0, lifted: false }, area, 300, 480, { left: 900, right: 1190, covers: false })).toEqual({ shift: 40, lifted: false });
   });
