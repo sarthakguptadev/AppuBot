@@ -14,6 +14,11 @@
 .usage-cta:focus-visible { box-shadow: 0 0 0 2px var(--page-canvas), 0 0 0 3.5px var(--page-fg); }
 .usage-top-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--page-line); }
 
+/* a narrow top bar: the machine meter gives up its percentages first, then its icons, then hides, before a picker is cut short */
+@container page-actions (max-width: 527px) { .usage-meter-pct { display: none; } }
+@container page-actions (max-width: 439px) { .usage-meter-icon { display: none; } }
+@container page-actions (max-width: 419px) { .usage-page [data-page-drop] { display: none; } }
+
 /* the page: cards (radius 16, a 1px ring) on the canvas; inside them, panels (radius 10) whose rows part on a hairline */
 .usage-canvas { background: var(--page-canvas); }
 .usage-card { min-width: 0; padding: var(--page-s-6); border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); }
