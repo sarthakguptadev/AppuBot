@@ -9,7 +9,8 @@ import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
 import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
 import { Button, Spinner } from '../../components/ui';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -146,14 +147,17 @@ export function WorkflowsView() {
     const id = takeWanted((x) => known.has(x));
     if (id) pick(id);
   }, [known, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the arrows step through the workflows opened here first, then on to the window's own places (the page before)
+  const app = useHistoryCan();
   const go = (by: -1 | 1) => {
     const next = step(trail, by, openIds);
     const id = next?.ids[next.at];
-    if (!next || !id) return;
+    if (!next || !id) { goHistory(by < 0 ? 'back' : 'forward'); return; }
     setTrail(next);
     setTabs(openTab(drawn, id), id);
   };
-  const canGo = { back: canStep(trail, -1, openIds), forward: canStep(trail, 1, openIds) };
+  const own = { back: canStep(trail, -1, openIds), forward: canStep(trail, 1, openIds) };
+  const canGo = { back: own.back || app.back, forward: own.forward || app.forward };
 
   // + opens a new blank workflow in a new tab at the end of the row; nothing is saved yet
   const newTab = () => {
@@ -227,10 +231,10 @@ export function WorkflowsView() {
   };
 
   // a new workflow's start offers the one before it, a step back
-  const before = !current && canGo.back ? step(trail, -1, openIds) : null;
+  const before = !current && own.back ? step(trail, -1, openIds) : null;
   const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
 
-  if (old) return <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
+  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
   return (
@@ -238,7 +242,7 @@ export function WorkflowsView() {
       title={t('workflows.title')}
       titleHidden
       className="wf-root"
-      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : undefined}
+      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : <PageHistoryNav />}
       actions={<div ref={setActionsAt} className="contents" />}
     >
       {shown ? (

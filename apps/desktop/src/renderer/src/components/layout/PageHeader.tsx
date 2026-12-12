@@ -3,6 +3,7 @@ import { HEADER_STRIP } from '../../features/chat/ChatHeader';
 import { Icon, Tooltip, cn } from '../ui';
 import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
 import { useT } from '../../lib/i18n';
+import { goHistory, useHistoryCan } from './chatNav';
 
 /**
  * A page in the chat's place that the rail doesn't open (Search): the chat header's strip, empty, so the
@@ -48,6 +49,15 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
       <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
     </section>
   );
+}
+
+/**
+ * back and forward in the top bar's lead, through the places opened in the window (chats and pages, chatNav.ts); `back`
+ * first steps back inside the page (a file open over Library) while it has somewhere to go
+ */
+export function PageHistoryNav({ back }: { back?: () => void }) {
+  const can = useHistoryCan();
+  return <PageNav canBack={!!back || can.back} canForward={can.forward} onBack={back ?? (() => goHistory('back'))} onForward={() => goHistory('forward')} />;
 }
 
 /** back and forward in the top bar's lead */

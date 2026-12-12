@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { threadTitle, updatedAgoText } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type UsageSummary } from '@appubot/protocol';
-import { ArrowLeft, Download, RefreshCw } from '../../components/ui/icons';
+import { Download, RefreshCw } from '../../components/ui/icons';
 import { Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
 import { IS_WEB } from '../../lib/platform';
@@ -167,7 +167,7 @@ export function UsagePage() {
       title={<>{t('settings.page.usage')}{narrow ? <span className="text-[var(--page-muted)]"> / {computer.name}</span> : null}</>}
       titleRef={title}
       className="usage-page"
-      lead={narrow ? <button type="button" aria-label={t('common.back')} className="usage-top-icon no-drag" data-rtl-mirror onClick={() => ui.closePage()}><Icon icon={ArrowLeft} size={17} /></button> : null}
+      lead={<PageHistoryNav />}
       actions={(
         <>
           <MachineMeter />
