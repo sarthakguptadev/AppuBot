@@ -17,6 +17,7 @@ import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { ChatMarkdown } from './Markdown';
+import { copyText } from './copyImage';
 import { MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
@@ -24,7 +25,6 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
-import { copyText } from './copyImage';
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
