@@ -42,6 +42,8 @@ export interface ProbeOptions {
   env: NodeJS.ProcessEnv;
   cwd: string;
   timeoutMs?: number;
+  /** the person's own OS user it runs as (`LoginEnv.runAs`): it reads their agent's settings */
+  runAs?: { uid: number; gid: number };
 }
 
 export interface GoProbeResult { status: number; body: unknown }
@@ -89,7 +91,7 @@ function onLines(child: ChildProcess, fn: (line: string) => void): void {
 
 function spawnProbe(o: ProbeOptions, args: string[]): ChildProcess {
   const l = launchSpec(o.cli, args, process.platform, o.env);
-  return spawn(l.command, l.args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(l.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
+  return spawn(l.command, l.args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(l.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}), ...(o.runAs ? { uid: o.runAs.uid, gid: o.runAs.gid } : {}) });
 }
 
 /** a child's stderr, for the error message when it answers nothing */

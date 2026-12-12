@@ -75,6 +75,20 @@ export function applyLoginHome(env: NodeJS.ProcessEnv, home: string, profileVars
   return out;
 }
 
+/** the starting process's own session: its user's name, runtime folder, buses and agents, nothing to another OS user */
+const SESSION_ENV = ['USER', 'LOGNAME', 'MAIL', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SSH_AUTH_SOCK', 'GPG_AGENT_INFO', 'SUDO_COMMAND', 'SUDO_GID', 'SUDO_HOME', 'SUDO_UID', 'SUDO_USER'];
+
+/**
+ * The env of a process started as another OS user (`RunAs`) with `home` its home: without the starting process's
+ * session, and with `HOME` and the XDG folders in `home`. A browser handed the starter's config or runtime folder
+ * can't even start (its crash reporter can't). The programs it names (`PATH`, an agent's executable) stay.
+ */
+export function userEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && !SESSION_ENV.includes(k)) out[k] = v;
+  return Object.assign(out, loginHomeEnv(home));
+}
+
 /** An env value by name, case-insensitively on Windows. */
 function envGet(env: NodeJS.ProcessEnv, name: string, platform: Platform): string | undefined {
   if (platform !== 'win32') return env[name];

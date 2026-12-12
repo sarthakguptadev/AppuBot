@@ -27,7 +27,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PROFILE_HOME_ENV, USAGE_TEXT_MAX, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
-import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
+import { adapterCli, applyLoginHome, getPathString, mergeEnv, userEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
 import { addLimitSamples, agentDisplayName, heldWindow, limitsForModel, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { relayReached } from '../mode';
@@ -409,7 +409,9 @@ export class LimitsService {
       if (!spec) return fail(t('main.limits.notSetUp'));
       const base = kindOf(spec);
       const env = await this.envFor(spec, scope);
-      const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
+      const cwd = this.probeDir(scope);
+      mkdirSync(cwd, { recursive: true });
+      const runAs = this.ctx.s.logins.loginEnv(scope).runAs ? { runAs: this.ctx.s.logins.loginEnv(scope).runAs } : {};
       const now = () => Date.now();
       const unavailable = (message: string, source: ProviderLimits['source']) => this.put(key, { limits: { providerId, status: 'unavailable', message, windows: [], updatedAt: now(), source }, fetchedAt: startedAt });
       const webFetch = this.ctx.deps.fetch ?? fetch;
@@ -424,7 +426,7 @@ export class LimitsService {
       if (base === 'claude-code') {
         const cli = await adapterCli(spec, env);
         if (!cli) return fail(t('main.limits.notInstalled', { name: 'Claude Code' }));
-        const res = await this.fetch.claude({ cli, env, cwd });
+        const res = await this.fetch.claude({ cli, env, cwd, ...runAs });
         let limits = limitsFromClaudeUsage(providerId, res, now());
         if (limits.status === 'unavailable') {
           // a long-lived token (`claude setup-token`) can't read the plan's numbers; what its sessions say still counts
@@ -439,7 +441,7 @@ export class LimitsService {
       if (base === 'codex') {
         const cli = await adapterCli(spec, env);
         if (!cli) return fail(t('main.limits.notInstalled', { name: 'Codex' }));
-        const res = await this.fetch.codex({ cli, env, cwd });
+        const res = await this.fetch.codex({ cli, env, cwd, ...runAs });
         const limits = limitsFromCodex(providerId, res, now());
         if (!limits.windows.length) return fail(t('main.limits.noNumbers', { name: 'Codex' }));
         this.put(key, { limits, fetchedAt: startedAt });
@@ -499,8 +501,14 @@ export class LimitsService {
    * One prompt in a session of the agent's own (in `agent-probe`, no chat, no bridge: `ChatService.listenSession`
    * gets its text, its permission requests are refused), closed after the answer: Antigravity's `/usage`.
    */
+  /** where an agent asked about its limits runs: a person run as their own OS user, in their home */
+  private probeDir(scope: LoginScope): string {
+    const home = this.ctx.s.logins.userOf(scope)?.home;
+    return home ? join(home, '.appubot', 'agent-probe') : join(this.ctx.paths.dataDir, 'agent-probe');
+  }
+
   private async sidePrompt(providerId: string, scope: LoginScope, text: string, timeoutMs: number): Promise<string> {
-    const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
+    const cwd = this.probeDir(scope);
     mkdirSync(cwd, { recursive: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('the agent took too long to answer')), timeoutMs); });
@@ -533,7 +541,9 @@ export class LimitsService {
     const base = this.ctx.deps.homeDir ? { PATH: process.env.PATH, HOME: this.ctx.deps.homeDir } : process.env;
     const env = mergeEnv([withPath(base, await getPathString()), spec.env, this.ctx.s.providers.secretEnv(spec.id, scope)]);
     const home = this.ctx.s.logins.homeOf(scope);
-    return home ? applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), !!spec.profile) : env;
+    if (!home) return env;
+    const own = applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), !!spec.profile);
+    return this.ctx.s.logins.userOf(scope) ? userEnv(own, home) : own;
   }
 
   /** the folder of Codex rollouts for an agent in a scope (`<CODEX_HOME>/sessions`) */

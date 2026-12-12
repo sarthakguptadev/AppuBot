@@ -31,7 +31,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path';
 import type { DeviceLogin } from '@appubot/protocol';
 import { providerBase } from '@appubot/protocol';
-import { spawnCommand } from '@appubot/agent-runtime';
+import { spawnCommand, userEnv } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { errMsg, RpcError } from '../util';
 import { checkReturn, deliverReturn, loopbackReturn, type LoopbackReturn } from './authReturn';
@@ -180,9 +180,12 @@ export class DeviceLoginService {
     const run = blank(cmd.token ? 'token' : 'cli');
     this.runs.set(id, run);
     const real = withPty(cmd);
-    const browser = here ? {} : this.catchLinks(run);
+    const browser = here ? {} : this.catchLinks(run, scope);
     try {
-      run.child = spawnCommand(real.command, real.args, { env: { ...process.env, ...real.env, ...browser, NO_COLOR: '1', TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'pipe'] });
+      const runAs = this.ctx.s.logins.loginEnv(scope).runAs;
+      const env = { ...process.env, ...real.env, ...browser, NO_COLOR: '1', TERM: 'dumb' };
+      const home = this.ctx.s.logins.homeOf(scope);
+      run.child = spawnCommand(real.command, real.args, { env: runAs && home ? userEnv(env, home) : env, stdio: ['pipe', 'pipe', 'pipe'], ...(runAs ? { uid: runAs.uid, gid: runAs.gid, cwd: home } : {}) });
     } catch (e) {
       this.end(run, 'failed', t('main.deviceLogin.startFailed', { error: errMsg(e) }));
       return run.login;
@@ -258,16 +261,20 @@ export class DeviceLoginService {
    * The env that makes a CLI login hand its page here: `BROWSER` is a script writing the link to the run's own file,
    * read every `URLS_POLL_MS`. Windows has no such script: its agents print their links, which are read instead.
    */
-  private catchLinks(run: Run): Record<string, string> {
+  private catchLinks(run: Run, scope = ''): Record<string, string> {
     if (process.platform === 'win32') return { BROWSER: 'rundll32' };
     try {
-      const dir = join(this.ctx.paths.dataDir, 'login-links');
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      // a person run as their own OS user: in their home, which they and this process share by its group
+      const own = this.ctx.s.logins.loginEnv(scope).runAs;
+      const dir = own ? join(this.ctx.s.logins.homeOf(scope)!, '.appubot', 'login-links') : join(this.ctx.paths.dataDir, 'login-links');
+      const [dirMode, exeMode, fileMode] = own ? [0o2770, 0o750, 0o660] : [0o700, 0o700, 0o600];
+      mkdirSync(dir, { recursive: true, mode: dirMode });
       const script = join(dir, 'browser.sh');
-      if (!existsSync(script) || readFileSync(script, 'utf8') !== BROWSER_SCRIPT) writeFileSync(script, BROWSER_SCRIPT, { mode: 0o700 });
-      chmodSync(script, 0o700);
+      if (!existsSync(script) || readFileSync(script, 'utf8') !== BROWSER_SCRIPT) writeFileSync(script, BROWSER_SCRIPT, { mode: exeMode });
+      chmodSync(script, exeMode);
       run.urlsFile = join(dir, `${randomUUID()}.txt`);
-      writeFileSync(run.urlsFile, '', { mode: 0o600 });
+      writeFileSync(run.urlsFile, '', { mode: fileMode });
+      chmodSync(run.urlsFile, fileMode);
       run.urlsTimer = setInterval(() => this.readLinks(run), URLS_POLL_MS);
       run.urlsTimer.unref?.();
       return { BROWSER: script, APPUBOT_LOGIN_URLS: run.urlsFile };

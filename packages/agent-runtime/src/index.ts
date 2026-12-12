@@ -7,7 +7,7 @@ import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk';
 import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorMessage } from './errors';
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
-import { applyLoginHome, mergeEnv, withPath, withoutEnv } from './spawn';
+import { applyLoginHome, mergeEnv, userEnv, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli, noteLoginRefused, noteLoginWorked } from './login';
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
@@ -31,7 +31,7 @@ export * from './learnedModelOptions';
 export * from './agentModels';
 export {
   applyLoginHome, cmdLaunch, cmdLine, cmdShimTarget, directExecutable, escapeCmdArg, executableNames, killGroup, killTree, launchSpec, mergeEnv,
-  pathKey, processGroup, spawnCommand, taskkillCommand, whichSync, withPath, withoutEnv, type Launch,
+  pathKey, processGroup, spawnCommand, taskkillCommand, userEnv, whichSync, withPath, withoutEnv, type Launch,
 } from './spawn';
 
 /** How long an agent's own sign-in (`login`) may take: the user finishes it in the browser. */
@@ -81,7 +81,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   /** the process env of an agent under a person's logins (`LoginEnv`): their home, and their saved keys */
   function withLogin(env: NodeJS.ProcessEnv, spec: ProviderSpec, login: LoginEnv | undefined): NodeJS.ProcessEnv {
     if (!login?.loginHome) return env;
-    return applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), !!spec.profile);
+    const own = applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), !!spec.profile);
+    return login.runAs ? userEnv(own, login.loginHome) : own;
   }
 
   async function buildSpawnSpec(spec: ProviderSpec, extraEnv: Record<string, string> | undefined, login?: LoginEnv): Promise<SpawnSpec> {
@@ -89,7 +90,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
     const base: NodeJS.ProcessEnv = withPath(hostEnv(), PATH);
     const runtimeEnv = await providerRuntimeEnv(spec, base);
     const quirks = quirksFor(spec);
-    const ctx = quirks && quirkCtx(spec, dataDir);
+    const ctx = quirks && quirkCtx(spec, ownDataDir(login));
     if (quirks && ctx && !scratched.has(spec.id)) {
       scratched.add(spec.id);
       clearScratch(quirks, ctx);
@@ -102,14 +103,19 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
         throw new ProviderNotInstalledError(spec.id, adapterCliName(spec.id) ?? spec.command, spec.installHint);
       }
       Object.assign(env, nodeEnv());
-      return { command: nodeExecutable, args: [...spec.args], env };
+      return { command: nodeExecutable, args: [...spec.args], env, ...(login?.runAs ? { runAs: login.runAs } : {}) };
     }
     const resolved = await resolveExecutable(spec.command);
     if (!resolved) {
       patchStatus(spec.id, { installed: false, authStatus: 'not_installed' });
       throw new ProviderNotInstalledError(spec.id, spec.command, spec.installHint);
     }
-    return { command: resolved, args: [...spec.args], env };
+    return { command: resolved, args: [...spec.args], env, ...(login?.runAs ? { runAs: login.runAs } : {}) };
+  }
+
+  /** where an agent's own scratch folders go: a person run as their own OS user keeps them in their home */
+  function ownDataDir(login: LoginEnv | undefined): string {
+    return login?.runAs && login.loginHome ? join(login.loginHome, '.appubot') : dataDir;
   }
 
   function onInitialized(providerId: string, init: InitializeResponse): void {
@@ -133,7 +139,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   async function handshakeSession(spec: ProviderSpec, login?: LoginEnv, extra?: { env?: Record<string, string>; openAuthUrl?: (url: string) => void }): Promise<AgentSession> {
     const spawnSpec = await buildSpawnSpec(spec, extra?.env, login);
     const own = extra?.openAuthUrl;
-    return new AgentSession(spec, spawnSpec, { providerId: spec.id, cwd: homedir() }, { ...hooks, ...(own ? { openAuthUrl: (_id: string, url: string) => own(url), catchSignInLinks: true } : {}), onSessionState: () => {}, onTurnOp: () => {} }, {
+    return new AgentSession(spec, spawnSpec, { providerId: spec.id, cwd: login?.runAs && login.loginHome ? login.loginHome : homedir() }, { ...hooks, ...(own ? { openAuthUrl: (_id: string, url: string) => own(url), catchSignInLinks: true } : {}), onSessionState: () => {}, onTurnOp: () => {} }, {
       onInitialized: (init) => onInitialized(spec.id, init),
       onAuthRequired: () => {},
       onExit: () => {},
@@ -319,9 +325,9 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const spec = getSpec(providerId);
       // a sign-in made for another device: its page is caught (`BROWSER`, else what the agent prints) and handed over,
       // never opened here
-      const session = await handshakeSession(spec, login, onAuthUrl ? { env: { BROWSER: captureBrowser(dataDir) }, openAuthUrl: onAuthUrl } : undefined);
+      const session = await handshakeSession(spec, login, onAuthUrl ? { env: { BROWSER: captureBrowser(ownDataDir(login)) }, openAuthUrl: onAuthUrl } : undefined);
       hooks.log('info', `[${spec.id}] signing in with ${methodId}${login?.loginScope ? ` (${login.loginScope})` : ''}`);
-      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, dataDir), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
+      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, ownDataDir(login)), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
       await session.login(methodId, timeoutMs);
       patchStatus(spec.id, { installed: true, authStatus: 'authenticated', lastError: undefined });
     },
@@ -365,7 +371,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const PATH = await getPathString();
       const cli = await providerCli(spec, nodeExecutable);
       const env = withLogin(mergeEnv([withPath(hostEnv(), PATH), spec.env, hooks.secretEnv?.(spec.id, login.loginScope)]), spec, login);
-      const result = await checkLogin(providerBase(spec.id), cli, env).catch(() => undefined);
+      const result = await checkLogin(providerBase(spec.id), cli && login.runAs ? { ...cli, runAs: login.runAs } : cli, env).catch(() => undefined);
       return result ? { ...result, checkedAt: Date.now() } : undefined;
     },
 
@@ -385,7 +391,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const cli = await providerCli(spec, nodeExecutable);
       if (!cli) return { ok: false, message: `${spec.name} is not installed.` };
       const PATH = await getPathString();
-      const res = await logoutCli(providerBase(providerId), cli, withLogin(mergeEnv([withPath(hostEnv(), PATH), spec.env]), spec, login));
+      const res = await logoutCli(providerBase(providerId), login?.runAs ? { ...cli, runAs: login.runAs } : cli, withLogin(mergeEnv([withPath(hostEnv(), PATH), spec.env]), spec, login));
       // a person's own logout leaves the computer's status alone
       if (res.ok && !login?.loginHome) markLoggedOut(providerId);
       return res;

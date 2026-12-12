@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   cmdLaunch, cmdLine, directExecutable, escapeCmdArg, executableNames, hasDir, killTree, launchSpec, mergeEnv, parseCmdShim,
-  pathKey, processGroup, taskkillCommand, whichSync, withPath, withoutEnv,
+  pathKey, processGroup, taskkillCommand, userEnv, whichSync, withPath, withoutEnv,
 } from './spawn';
 import { commonDirs } from './path';
 import { ghConfigDir } from './login';
@@ -194,5 +194,22 @@ describe('platform paths', () => {
   it('starts the bundled adapters where they are installed', () => {
     expect(resolveAdapterBin('@agentclientprotocol/claude-agent-acp')?.bin).toMatch(/claude-agent-acp[\\/]dist[\\/]index\.js$/);
     expect(resolveAdapterBin('@agentclientprotocol/codex-acp')?.bin).toMatch(/codex-acp[\\/]/);
+  });
+});
+
+describe('userEnv', () => {
+  it('gives a process started as another user its own home and none of the starter’s session', () => {
+    const env = userEnv({
+      HOME: '/home/node', USER: 'node', LOGNAME: 'node', XDG_RUNTIME_DIR: '/run/user/1000', XDG_CONFIG_HOME: '/home/node/.config',
+      DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', NPM_CONFIG_PREFIX: '/home/node/.local', LANG: 'C.UTF-8',
+      CODEX_HOME: '/home/node/.appubot-members/m2001/.codex', PATH: '/home/node/.local/bin:/home/node/.appubot-members/m2001/.local/bin:/usr/bin',
+    }, '/home/node/.appubot-members/m2001');
+    expect(env).toEqual({
+      NPM_CONFIG_PREFIX: '/home/node/.local', LANG: 'C.UTF-8', CODEX_HOME: '/home/node/.appubot-members/m2001/.codex',
+      PATH: '/home/node/.local/bin:/home/node/.appubot-members/m2001/.local/bin:/usr/bin',
+      HOME: '/home/node/.appubot-members/m2001', XDG_CONFIG_HOME: '/home/node/.appubot-members/m2001/.config',
+      XDG_DATA_HOME: '/home/node/.appubot-members/m2001/.local/share', XDG_STATE_HOME: '/home/node/.appubot-members/m2001/.local/state',
+      XDG_CACHE_HOME: '/home/node/.appubot-members/m2001/.cache',
+    });
   });
 });

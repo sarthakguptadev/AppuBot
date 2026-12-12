@@ -20,8 +20,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { userEnv } from '@appubot/agent-runtime';
 import type { BotBrowserSummary, BrowserAction, BrowserActResult, BrowserTab, BrowserView, LiveInput } from '@appubot/protocol';
-import type { CoreCtx } from '../../context';
+import type { CoreCtx, MemberUser } from '../../context';
 import type { Watcher } from '../liveView';
 import { errMsg, RpcError } from '../../util';
 import { t } from '../../i18n';
@@ -246,7 +247,11 @@ export class BotBrowser {
    * no other program on the computer can drive it or read its sign-ins); answers once the browser does
    */
   private spawn(bin: string, profile: string): Promise<{ proc: ChildProcess; cdp: Cdp }> {
-    const p = spawn(bin, launchArgs(profile, { platform: process.platform, container: this.host.container, noSandbox: this.host.noSandbox }), { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
+    const user = this.host.userOf(this.botId);
+    const p = spawn(bin, launchArgs(profile, { platform: process.platform, container: this.host.container, noSandbox: this.host.noSandbox }), {
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
+      ...(user ? { uid: user.uid, gid: user.gid, cwd: user.home, env: userEnv(process.env, user.home) } : {}),
+    });
     const cdp = Cdp.pipe(p.stdio[3] as Writable, p.stdio[4] as Readable);
     return new Promise((done, fail) => {
       let out = '';
@@ -918,7 +923,17 @@ export class BotBrowsers {
     });
   }
 
-  profileDir(botId: string): string { return join(this.ctx.paths.dataDir, 'browsers', 'profiles', botId); }
+  /** the OS user a bot's browser runs as: its person's own, where the host keeps people apart that way (CoreDeps.memberUsers) */
+  userOf(botId: string): MemberUser | undefined {
+    const bot = this.ctx.s.bots.get(botId);
+    const logins = this.ctx.s.logins as CoreCtx['s']['logins'] | undefined;
+    return bot && logins ? logins.userOf(logins.scopeOfBot(bot)) : undefined;
+  }
+  /** its profile (its sign-ins): in its person's own home when it runs as them, so no one else can read it */
+  profileDir(botId: string): string {
+    const user = this.userOf(botId);
+    return user ? join(user.home, '.appubot', 'browser', botId) : join(this.ctx.paths.dataDir, 'browsers', 'profiles', botId);
+  }
   workspace(botId: string): string | undefined { return this.ctx.s.bots.get(botId)?.workspace; }
   downloadsDir(botId: string): string | undefined { const w = this.workspace(botId); return w ? join(w, 'Downloads') : undefined; }
 

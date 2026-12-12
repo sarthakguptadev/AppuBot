@@ -3,8 +3,8 @@
  * memory (MEMORY.md: what it keeps across its threads; the generator never writes over it, only makes it when missing).
  */
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { BOT_COLORS, BOT_TITLE_MAX, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
   ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
@@ -431,6 +431,7 @@ export class BotsService {
       updatedAt: now,
     });
     if (!bot.title) delete bot.title;
+    bot.workspace = this.folderFor(bot);
     // a character from the library, or none
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
     // it follows Settings › Global where it was made with Settings' values
@@ -496,8 +497,9 @@ export class BotsService {
     const follows = opts.global ? (prev.follows ?? []) : ownAfter(followed, patch, next, st);
     if (prev.follows || ask.follows) next.follows = follows;
     else delete next.follows;
-    // workspace & slug are fixed after creation (renaming a bot keeps its folder)
-    next.workspace = prev.workspace;
+    // workspace & slug are fixed after creation (renaming a bot keeps its folder); a bot given to another person goes
+    // to their home where each is an OS user of their own
+    next.workspace = (next.memberId ?? '') === (prev.memberId ?? '') ? prev.workspace : this.relocate(next, prev.workspace);
     next.slug = prev.slug;
     this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
     // the launch gift remembers what a bot used before it was put on the gift (services/promo.ts)
@@ -542,9 +544,62 @@ export class BotsService {
     this.ctx.s.dashboard.forgetBot(id);
     this.ctx.store.bots.update((l) => l.filter((b) => b.id !== id));
     this.ctx.s.memory?.forget(id);
-    if (deleteWorkspace && bot.workspace.startsWith(this.ctx.paths.botsRoot)) rmSync(bot.workspace, { recursive: true, force: true });
+    if (deleteWorkspace && (bot.workspace.startsWith(this.ctx.paths.botsRoot) || this.placed(bot.workspace))) rmSync(bot.workspace, { recursive: true, force: true });
     this.ctx.bus.emit('bot.deleted', { id });
     return { ok: true };
+  }
+
+  /**
+   * Where a bot's folder belongs: where its scope runs as an OS user of its own (`CoreDeps.memberUsers`, a team's cloud
+   * computer), in that user's home (`<home>/AppuBot/<folder>`), out of reach of every other user, the computer's own
+   * included; else in the bots' folder.
+   */
+  private folderFor(bot: Bot, name = basename(bot.workspace)): string {
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const user = this.ctx.s.logins.userOf(scope);
+    // a person whose user can't be had right now (their homes aren't right): it stays where it is
+    if (!user && scope && this.ctx.deps.memberUsers && dirname(bot.workspace) !== this.ctx.paths.botsRoot) return bot.workspace;
+    return join(user ? join(user.home, 'AppuBot') : this.ctx.paths.botsRoot, name);
+  }
+
+  /** a folder this computer made for a bot: in the bots' folder or in a person's home */
+  private placed(dir: string): boolean {
+    return dirname(dir) === this.ctx.paths.botsRoot || (!!this.ctx.deps.memberUsers && basename(dirname(dir)) === 'AppuBot');
+  }
+
+  /** the bot's folder (at `from`) moved to where it belongs now (`folderFor`); where it was when it can't be */
+  private relocate(bot: Bot, from = bot.workspace): string {
+    const to = this.folderFor(bot, basename(from));
+    if (to === from || !this.ctx.deps.memberUsers || !this.placed(from)) return from;
+    try {
+      if (existsSync(to)) throw new Error(`${to} is there already`);
+      const scope = this.ctx.s.logins.scopeOfBot(bot);
+      mkdirSync(dirname(to), { recursive: true });
+      if (dirname(to) !== this.ctx.paths.botsRoot) this.ctx.s.logins.share(dirname(to), scope);
+      if (existsSync(from)) renameSync(from, to);
+      this.ctx.s.logins.shareTree(to, scope);
+      this.ctx.log.info(`bots: ${bot.id}'s folder moved to ${to}`);
+      return to;
+    } catch (e) {
+      this.ctx.log.warn(`bots: could not move ${bot.id}'s folder to ${to}`, String(e));
+      return from;
+    }
+  }
+
+  /**
+   * Every bot's folder where it belongs (`folderFor`): at start, and when a team's computer starts or stops sorting
+   * logins by person. Nothing changes where people aren't OS users of their own.
+   */
+  placeAll(): void {
+    if (!this.ctx.deps.memberUsers) return;
+    for (const bot of this.list()) {
+      const workspace = this.relocate(bot);
+      if (workspace === bot.workspace) continue;
+      const next = { ...bot, workspace };
+      this.ctx.store.bots.update((l) => l.map((b) => (b.id === bot.id ? next : b)));
+      this.scaffold(next, false);
+      this.ctx.bus.emit('bot.updated', next);
+    }
   }
 
   /**
@@ -555,6 +610,10 @@ export class BotsService {
     const ws = bot.workspace;
     try {
       for (const d of ['', 'inbox', 'outbox', '.claude/skills', '.agents']) mkdirSync(join(ws, d), { recursive: true });
+      // a person run as their own OS user works in it as its group (CoreDeps.memberUsers)
+      const scope = this.ctx.s.logins.scopeOfBot(bot);
+      if (dirname(ws) !== this.ctx.paths.botsRoot) this.ctx.s.logins.share(dirname(ws), scope);
+      for (const d of ['', 'inbox', 'outbox', '.claude', '.claude/skills', '.agents']) this.ctx.s.logins.share(join(ws, d), scope);
       const link = join(ws, '.agents', 'skills');
       let linkExists = false;
       try { lstatSync(link); linkExists = true; } catch { /* missing */ }

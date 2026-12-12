@@ -3,7 +3,7 @@
  * status. The runtime checks each CLI's own login (agent-runtime login.ts) on every refresh; after "Log in" opens
  * Terminal, the provider is re-checked every few seconds until the login lands (or a few minutes pass).
  */
-import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, isFreeAgent, PROFILE_HOME_ENV, catalogModel, ProviderSchema, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
@@ -739,6 +739,7 @@ export class ProvidersService {
         : free
           ? await (this.ctx.deps.freeAgentInstall ?? installFreeAgent)({ ...this.ctx.s.freeAgent.installPaths(), ...fetchOpt, log }).catch(failed)
           : await (this.ctx.deps.nativeInstall ?? installNativeAgent)(route.agent, { dir: this.nativeDir(route.agent), home: this.ctx.deps.homeDir ?? homedir(), ...fetchOpt, log }).catch(failed);
+      this.openTools();
       await this.refresh([spec.id]).catch((e) => this.ctx.log.warn(`providers: re-checking ${spec.id} failed`, errMsg(e)));
       const installed = !!this.statuses.get(spec.id)?.installed;
       if (!installed) this.ctx.log.warn(`providers: installing ${spec.id} failed`, r.output.slice(-500));
@@ -749,6 +750,27 @@ export class ProvidersService {
     this.installs.set(spec.id, job);
     emit();
     return job;
+  }
+
+  /**
+   * Where each person is an OS user of their own (`CoreDeps.memberUsers`): the agents installed here (`nativeDir`,
+   * OpenCode's, and what installers put in the home's `.local`) readable and runnable by them, every folder above only
+   * passable. Links are left as they are. Nothing elsewhere.
+   */
+  openTools(): void {
+    if (!this.ctx.deps.memberUsers || process.platform === 'win32') return;
+    const home = this.ctx.deps.homeDir ?? homedir();
+    const data = this.ctx.paths.dataDir;
+    const open = (p: string, all: boolean): void => {
+      let st;
+      try { st = lstatSync(p); } catch { return; }
+      if (st.isSymbolicLink()) return;
+      try { chmodSync(p, st.mode | (st.isDirectory() || st.mode & 0o111 ? 0o005 : 0o004)); } catch { return; }
+      if (all && st.isDirectory()) for (const e of readdirSync(p)) open(join(p, e), true);
+    };
+    const pass = (p: string) => { try { if (lstatSync(p).isDirectory()) chmodSync(p, lstatSync(p).mode | 0o001); } catch { /* not there */ } };
+    for (const p of [home, data, join(home, '.local'), join(home, '.local', 'share'), join(home, '.local', 'share', 'uv')]) pass(p);
+    for (const p of [join(data, 'agents'), join(data, 'free-agent'), join(home, '.local', 'bin'), join(home, '.local', 'lib'), join(home, '.local', 'share', 'pipx'), join(home, '.local', 'share', 'uv', 'tools')]) open(p, true);
   }
 
   /** where AppuBot keeps the programs it downloads for an agent (OpenCode's: `FreeAgentService.installPaths`) */

@@ -4,6 +4,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cmdLaunch, comspec, killTree, launchSpec, mergeEnv, pathKey, processGroup, whichSync, type Launch } from './spawn';
+import type { RunAs } from './types';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import type {
@@ -35,6 +36,8 @@ export interface TerminalManagerOptions {
   cwd: string;
   /** base env for spawned commands (already includes the login PATH) */
   env: NodeJS.ProcessEnv;
+  /** the OS user the session's agent runs as: its commands too (never what a command's request asks for) */
+  runAs?: RunAs;
   onOutput(terminalId: string, chunk: string): void;
   onExit?(terminalId: string, status: ExitStatus): void;
 }
@@ -99,6 +102,7 @@ export class TerminalManager {
         detached: processGroup(),
         windowsHide: true,
         ...(run.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
+        ...(this.opts.runAs ? { uid: this.opts.runAs.uid, gid: this.opts.runAs.gid } : {}),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) {

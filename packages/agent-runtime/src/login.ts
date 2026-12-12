@@ -23,6 +23,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { ProviderAuth } from '@appubot/protocol';
 import { killTree, processGroup, spawnCommand } from './spawn';
+import type { RunAs } from './types';
 
 /** A login check's answer (the runtime stamps `checkedAt`). */
 export type Login = Omit<ProviderAuth, 'checkedAt'>;
@@ -32,6 +33,8 @@ export interface CliInvocation {
   command: string;
   args: string[];
   env?: Record<string, string>;
+  /** the OS user it runs as (`LoginEnv.runAs`) */
+  runAs?: RunAs;
 }
 
 export interface CliResult {
@@ -349,7 +352,7 @@ function compact(l: Login): Login {
 /* ------------------------------------------------------------------ running */
 
 /** Run a CLI with no stdin, capped output and a hard timeout (the whole process group is killed). */
-export function runCli(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number): Promise<CliResult> {
+export function runCli(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, runAs?: RunAs): Promise<CliResult> {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
@@ -362,7 +365,7 @@ export function runCli(command: string, args: string[], env: NodeJS.ProcessEnv, 
     };
     let child: ReturnType<typeof spawnCommand>;
     try {
-      child = spawnCommand(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env, detached: processGroup() });
+      child = spawnCommand(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env, detached: processGroup(), ...(runAs ? { uid: runAs.uid, gid: runAs.gid } : {}) });
     } catch (e) {
       resolve({ code: null, stdout: '', stderr: '', error: e instanceof Error ? e.message : String(e) });
       return;
@@ -412,7 +415,7 @@ export function ghConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = 
 }
 
 function run(cli: CliInvocation, sub: string[], env: NodeJS.ProcessEnv, timeoutMs: number, extraEnv: Record<string, string> = {}): Promise<CliResult> {
-  return runCli(cli.command, [...cli.args, ...sub], { ...env, ...cli.env, ...extraEnv }, timeoutMs);
+  return runCli(cli.command, [...cli.args, ...sub], { ...env, ...cli.env, ...extraEnv }, timeoutMs, cli.runAs);
 }
 
 const TIMEOUT = { claude: 15_000, codex: 8_000, cursor: 10_000, opencode: 10_000 } as const;

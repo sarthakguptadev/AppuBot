@@ -209,6 +209,12 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.applyCustom();
       s.providers.migrateRetired();
       s.bots.ensureDefault();
+      // where each person is an OS user of their own: their files and their bots' folders moved to them, now and
+      // whenever the team's computer starts or stops sorting logins by person
+      s.logins.adopt();
+      s.bots.placeAll();
+      s.providers.openTools();
+      if (ctx.deps.memberUsers) s.system.onCloudState((info, prev) => { if (info.logins !== prev?.logins) s.bots.placeAll(); });
       traceMark('core:stores');
       // threads that were mid-turn when the app quit (a side thread's own state, `Thread.task`, is kept: TasksService
       // carries it on once it is up)

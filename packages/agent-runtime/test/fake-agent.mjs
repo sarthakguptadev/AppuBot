@@ -2,6 +2,7 @@
 // Minimal ACP agent over stdio for tests. Uses the SDK's AgentSideConnection.
 import { AgentSideConnection, PROTOCOL_VERSION, RequestError, ndJsonStream } from '@agentclientprotocol/sdk';
 import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 
 const SIGN_IN = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&state=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2F';
@@ -249,6 +250,21 @@ class FakeAgent {
     const sid = params.sessionId;
     const s = this.sessions.get(sid);
     const text = params.prompt.filter((b) => b.type === 'text').map((b) => b.text).join('');
+
+    // who the agent runs as and what it can read: `probe:{"read":["/a"],"list":["/b"]}` answers JSON
+    if (text.startsWith('probe:')) {
+      const { readFileSync, readdirSync } = await import('node:fs');
+      const ask = JSON.parse(text.slice(6));
+      const tryIt = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.code || String(e); } };
+      const out = {
+        uid: process.getuid?.(), gid: process.getgid?.(), home: process.env.HOME, cwd: process.cwd(),
+        read: Object.fromEntries((ask.read ?? []).map((f) => [f, tryIt(() => readFileSync(f))])),
+        list: Object.fromEntries((ask.list ?? []).map((d) => [d, tryIt(() => readdirSync(d))])),
+        write: Object.fromEntries((ask.write ?? []).map((f) => [f, tryIt(() => writeFileSync(f, 'x'))])),
+      };
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify(out) } });
+      return { stopReason: 'end_turn' };
+    }
 
     if (text.startsWith('env:')) {
       await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${process.env[text.slice(4)] ?? '(unset)'}${s.resumed ? ' resumed' : ''}` } });

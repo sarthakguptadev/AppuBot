@@ -69,7 +69,17 @@ export type McpServer = McpServerStdio | McpServerHttp;
  * (`PROFILE_HOME_ENV`) cleared so its default under that home applies (a profile keeps its own folder); and a `loginScope`
  * the host's `secretEnv` hook keys its saved API keys by. Absent: the computer's own logins, as on a Mac.
  */
-export interface LoginEnv { loginHome?: string; loginScope?: string }
+export interface LoginEnv {
+  loginHome?: string;
+  loginScope?: string;
+  /**
+   * The person's own OS user, where the host runs each person's agents as one (a team's cloud computer): every process
+   * started under this login (the agent, its terminals, its login and logout commands) runs as it. Absent: as this process.
+   */
+  runAs?: RunAs;
+}
+/** an OS user a process starts as */
+export interface RunAs { uid: number; gid: number }
 
 export interface CreateSessionOptions extends LoginEnv {
   providerId: string;

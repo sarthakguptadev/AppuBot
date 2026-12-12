@@ -69,6 +69,7 @@ import type {
   PromptBlock,
   PromptResult,
   ProviderSpec,
+  RunAs,
   RuntimeHooks,
   SessionInfo,
   TurnOp,
@@ -87,6 +88,8 @@ export interface SpawnSpec {
   command: string;
   args: string[];
   env: NodeJS.ProcessEnv;
+  /** the OS user the agent and its terminals run as (`LoginEnv.runAs`) */
+  runAs?: RunAs;
 }
 
 export interface AgentSessionEvents {
@@ -275,6 +278,7 @@ export class AgentSession {
     this.terminals = new TerminalManager({
       cwd: opts.cwd,
       env: spawnSpec.env,
+      ...(spawnSpec.runAs ? { runAs: spawnSpec.runAs } : {}),
       onOutput: (terminalId, chunk) => {
         this.assembler.appendTerminalOutput(terminalId, chunk);
         this.emitOp({ op: 'terminal_output', terminalId, chunk });
@@ -300,6 +304,7 @@ export class AgentSession {
       env: this.spawnSpec.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: processGroup(),
+      ...(this.spawnSpec.runAs ? { uid: this.spawnSpec.runAs.uid, gid: this.spawnSpec.runAs.gid } : {}),
     });
     this.child = child;
     if (child.pid !== undefined) this.info.pid = child.pid;

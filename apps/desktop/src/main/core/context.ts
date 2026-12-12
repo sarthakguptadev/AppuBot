@@ -189,6 +189,9 @@ export interface ScreenFrame {
   cursor?: { x: number; y: number };
 }
 
+/** a person's own OS user: its ids, and the home folder it owns (with this process's group access) */
+export interface MemberUser { uid: number; gid: number; home: string }
+
 export interface CoreDeps {
   paths: CorePaths;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
@@ -235,6 +238,12 @@ export interface CoreDeps {
   nativeInstall?: typeof installNativeAgent;
   /** override how the ACP registry's npm / Python packages are installed (tests) */
   packageRunner?: Partial<PackageRunner>;
+  /**
+   * A team's cloud computer whose host runs each person's agents as an OS user of their own (`services/logins.ts`): the
+   * user and home of a login scope (`member:<id>`, `member:unassigned`); none for the computer's own scope. Absent:
+   * everything runs as this process's user, as on a Mac.
+   */
+  memberUsers?: (scope: string) => MemberUser | undefined;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
   /** whether a macOS Keychain item with this service name exists (`providerProfiles.ts`'s `keychainItem`), swapped in tests */
