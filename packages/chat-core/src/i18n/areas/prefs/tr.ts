@@ -794,6 +794,7 @@ export default {
   "prefs.kw.mcp": "mcp sunucu claude desktop cursor codex araçlar",
   "prefs.kw.replyLanguage": "dil yanıt cevap yazmak botlar küresel",
   "prefs.title.usage.totals": "Toplamlar",
+  "prefs.title.usage.limits": "Plan sınırları",
   "prefs.usage.allBots": "Tüm botlar",
   "prefs.usage.metric": "Ölçü",
   "prefs.usage.period.90d": "90 gün",

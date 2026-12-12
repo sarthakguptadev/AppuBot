@@ -8,7 +8,7 @@ import { Icon, Tooltip, cn } from '../../components/ui';
 import { CodeView } from '../chat/Markdown';
 import { MermaidSvg, useMermaid } from '../chat/MermaidDiagram';
 import { fileUrl } from '../../lib/gateway';
-import { HeldTip, Tip, keyStep, ringSlice, seriesColor, unitFormat, useSize } from './charts';
+import { HeldTip, Tip, keyStep, ringSlice, seriesColor, unitFormat, useSize } from '../../components/charts/charts';
 import { useT } from '../../lib/i18n';
 import { formatNumber } from './dashboardLayout';
 

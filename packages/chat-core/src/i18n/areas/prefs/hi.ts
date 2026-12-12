@@ -794,6 +794,7 @@ export default {
   "prefs.kw.mcp": "mcp सर्वर claude desktop cursor codex टूल",
   "prefs.kw.replyLanguage": "भाषा जवाब लिखना बॉट ग्लोबल",
   "prefs.title.usage.totals": "कुल योग",
+  "prefs.title.usage.limits": "प्लान की सीमाएँ",
   "prefs.usage.allBots": "सभी बॉट",
   "prefs.usage.metric": "माप",
   "prefs.usage.period.90d": "90 दिन",

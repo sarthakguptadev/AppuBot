@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp 服务器 claude desktop cursor codex 工具",
   "prefs.kw.replyLanguage": "语言 回复 回答 写 机器人 全局",
   "prefs.title.usage.totals": "总计",
+  "prefs.title.usage.limits": "套餐限额",
   "prefs.usage.allBots": "所有机器人",
   "prefs.usage.metric": "度量",
   "prefs.usage.period.90d": "90 天",

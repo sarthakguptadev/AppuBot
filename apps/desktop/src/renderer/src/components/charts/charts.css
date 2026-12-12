@@ -1,0 +1,131 @@
+/* The charts (charts.tsx, chartsMore.tsx), on the Dashboard and anywhere else a .chart-box holds one: eight series colours
+   (the Dashboard's; a .chart-box sets its own --chart-1..8), then the lines, bands and tooltip around them */
+.dash-board {
+  --chart-1: #2f74c9; --chart-2: #c64d1d; --chart-3: #148a61; --chart-4: #6f62d6;
+  --chart-5: #a86f00; --chart-6: #c4336b; --chart-7: #0f8aa6; --chart-8: #d03b3b;
+}
+:is(.dash-board, .chart-box) {
+  --dash-dim: #8e8e93;
+  --dash-hover: color-mix(in srgb, #000 3.5%, transparent);
+  --dash-gridline-c: color-mix(in srgb, #000 7%, transparent);
+  --dash-cross-c: color-mix(in srgb, #000 28%, transparent);
+  --dash-track: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+}
+.dark .dash-board {
+  --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #9085e9;
+  --chart-5: #c98500; --chart-6: #d55181; --chart-7: #2aa3bd; --chart-8: #e0524f;
+}
+.dark :is(.dash-board, .chart-box) {
+  --dash-dim: #6a6a6a;
+  --dash-hover: color-mix(in srgb, #fff 4%, transparent);
+  --dash-gridline-c: color-mix(in srgb, #fff 7%, transparent);
+  --dash-cross-c: color-mix(in srgb, #fff 32%, transparent);
+  --dash-track: color-mix(in srgb, var(--ab-fg) 10%, transparent);
+}
+.dash-gridline { stroke: var(--dash-gridline-c); stroke-width: 1; stroke-dasharray: 4 4; shape-rendering: crispEdges; }
+.dash-gridline.dash-solid { stroke-dasharray: none; shape-rendering: auto; }
+.dash-baseline { stroke: color-mix(in srgb, var(--ab-fg) 16%, transparent); stroke-width: 1; shape-rendering: crispEdges; }
+.dash-cross { stroke: var(--dash-cross-c); stroke-width: 1; shape-rendering: crispEdges; }
+.dash-band { fill: var(--dash-hover); }
+.dash-area { opacity: 0.2; }
+.dark .dash-area { opacity: 0.28; mix-blend-mode: screen; }
+.dash-legend-item:hover, .dash-legend-item:focus-visible { background: var(--dash-hover); }
+.dash-plot:focus-visible { outline: 1px solid var(--ab-muted); outline-offset: 4px; border-radius: 4px; }
+.dash-tip {
+  min-width: 140px;
+  max-width: 260px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--page-fg);
+  background: var(--page-glass);
+  backdrop-filter: var(--page-blur-clear);
+  -webkit-backdrop-filter: var(--page-blur-clear);
+  box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08);
+  animation: dash-tip-in 120ms ease-out;
+}
+.dash-tip { transition: opacity 120ms ease-out; }
+.dash-tip-out { opacity: 0; }
+/* a hovered line or area: the rest of it fades back, the stretch around the point stays lit */
+.dash-hovering > .dash-line { opacity: 0.3; }
+.dash-hovering > .dash-area { opacity: 0.6; }
+.dash-tip-title { padding: 8px 12px; font-weight: 500; box-shadow: inset 0 -1px 0 var(--page-bar-ring); }
+@keyframes dash-tip-in { from { opacity: 0; } }
+/* a chart's intro as its card first appears: lines and areas draw on, bars grow one after another, the donut sweeps
+   round, the gauge's notches fill, the heatmap comes in row by row and a plan's tasks one after another over 2.6s; a
+   radar's rings and spokes spring out before each series sweeps round, a scatter's points pop in from left to right,
+   and a sankey's flows draw on before its nodes grow and its names fade in */
+@property --dash-sweep { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+.dash-reveal { animation: dash-reveal 1150ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.dash-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: dash-grow 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-grow { from { transform: scaleY(0); } }
+.dash-grow-x { transform-box: fill-box; transform-origin: 0 50%; animation: dash-grow-x 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-grow-x { from { transform: scaleX(0); } }
+.dash-sweep { mask-image: conic-gradient(#000 var(--dash-sweep), transparent 0); animation: dash-sweep 1100ms 100ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-sweep { from { --dash-sweep: 0deg; } to { --dash-sweep: 360deg; } }
+.dash-notch { animation: dash-notch 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes dash-notch { from { opacity: 0; transform: scale(0.6); } }
+.dash-fade { animation: dash-fade 420ms ease-out both; }
+@keyframes dash-fade { from { opacity: 0; } }
+.dash-ring { transform-box: view-box; animation: dash-ring 600ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes dash-ring { from { opacity: 0; transform: scale(0); } }
+.dash-dot-in { transform-box: fill-box; transform-origin: center; animation: dash-dot-in 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes dash-dot-in { from { opacity: 0; transform: scale(0); } }
+.dash-node-in { transform-box: fill-box; transform-origin: center; animation: dash-node-in 400ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-node-in { from { opacity: 0; transform: scaleY(0); } }
+/* reduced motion: no intros and no transitions in the charts (the cards' slide and settle are skipped in DashboardView) */
+@media (prefers-reduced-motion: reduce) {
+  :is(.dash-board, .chart-box) :is(.dash-reveal, .dash-grow, .dash-grow-x, .dash-sweep, .dash-notch, .dash-fade, .dash-ring, .dash-dot-in, .dash-node-in, .dash-gantt-in *) { animation: none !important; }
+  :is(.dash-board, .chart-box) :is(.dash-plot, .dash-plot *, svg, svg *), .dash-card { transition: none !important; }
+}
+
+/* the gantt (chartsMore.tsx): a framed grid of the task names, the days and the bars, dragged through time */
+.dash-gantt { --gantt-edge: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
+.dash-gantt-frame { position: relative; display: grid; border: 1px solid var(--gantt-edge); border-radius: var(--page-r-row); overflow: hidden; }
+.dash-gantt-corner { grid-area: 1 / 1; display: flex; align-items: flex-end; padding: 0 12px 12px; border-inline-end: 1px solid var(--gantt-edge); border-bottom: 1px solid var(--gantt-edge); font-size: 13px; line-height: 18px; color: var(--ab-muted); }
+.dash-gantt-head { grid-area: 1 / 2; position: relative; z-index: 2; border-bottom: 1px solid var(--gantt-edge); overflow: hidden; }
+.dash-gantt-month { position: absolute; top: 8px; padding-inline-start: 8px; font-size: 13px; line-height: 18px; color: var(--ab-muted); white-space: nowrap; pointer-events: none; }
+.dash-gantt-today { position: absolute; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 4px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ab-fg) 18%, transparent); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; outline: none;
+  background: color-mix(in srgb, var(--ab-fg) calc(var(--open) * 100%), var(--dash-card)); color: color-mix(in srgb, var(--dash-card) calc(var(--open) * 100%), var(--ab-fg)); }
+.dash-gantt-today:focus-visible { outline: 1px solid var(--ab-muted); outline-offset: 2px; }
+.dash-gantt-chevron { display: grid; place-items: center; transition: rotate 200ms ease-out; }
+.dash-gantt-today-date { overflow: hidden; max-width: calc((1 - var(--open)) * 64px); font-weight: 400; opacity: calc((1 - var(--open)) * 0.7); }
+.dash-gantt-labels { grid-area: 2 / 1; border-inline-end: 1px solid var(--gantt-edge); }
+.dash-gantt-label { display: flex; align-items: center; height: 44px; padding: 0 12px; font-size: 13px; line-height: 18px; color: var(--ab-fg); transition: opacity 200ms ease-in-out; }
+.dash-gantt-body { grid-area: 2 / 2; position: relative; overflow: hidden; outline: none; cursor: grab; touch-action: pan-y; user-select: none; }
+.dash-gantt-body:focus-visible { outline: 1px solid var(--ab-muted); outline-offset: -1px; }
+.dash-gantt-panning .dash-gantt-body { cursor: grabbing; }
+.dash-gantt-band { position: absolute; inset-inline: 0; top: 0; height: 44px; background: var(--dash-hover); opacity: 0; transition: opacity 200ms ease-out; pointer-events: none; }
+.dash-gantt-weekend { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ab-fg) 4%, transparent); pointer-events: none; }
+.dash-gantt-line { position: absolute; top: 0; bottom: 0; width: 1px; pointer-events: none; background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.dash-gantt-line.dash-week { background: color-mix(in srgb, var(--ab-fg) 8%, transparent); }
+.dash-gantt-line.dash-month { background: color-mix(in srgb, var(--ab-fg) 13%, transparent); }
+.dash-gantt-row { position: absolute; inset-inline: 0; height: 44px; transition: opacity 200ms ease-in-out; }
+.dash-gantt-track { position: absolute; top: 50%; height: 26px; translate: 0 -50%; border-radius: 8px; background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.dash-gantt-bar { position: absolute; top: 50%; height: 20px; translate: 0 -50%; border-radius: 5px; transition: box-shadow 200ms ease-out; }
+.dash-gantt-bar.dash-on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 25%, transparent); }
+.dash-gantt-off { position: absolute; top: 50%; display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 8px; translate: 0 -50%; border: 1px solid var(--gantt-edge); border-radius: 999px; background: var(--dash-card); font-size: 12px; line-height: 16px; color: var(--ab-muted); white-space: nowrap; pointer-events: none; }
+.dash-gantt-off.dash-before { inset-inline-start: 8px; }
+.dash-gantt-off.dash-after { inset-inline-end: 8px; }
+.dash-gantt-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--ab-fg) 24%, transparent); opacity: 0; transition: opacity 200ms ease-out; pointer-events: none; }
+.dash-gantt-foot-corner { grid-area: 3 / 1; border-top: 1px solid var(--gantt-edge); border-inline-end: 1px solid var(--gantt-edge); }
+.dash-gantt-foot { grid-area: 3 / 2; position: relative; border-top: 1px solid var(--gantt-edge); }
+.dash-gantt-ticks { position: absolute; inset: 0; overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.dash-gantt-tick { position: absolute; top: 50%; translate: -50% -50%; font-size: 12px; line-height: 16px; color: var(--ab-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash-gantt-tick.dash-week { color: var(--ab-fg); font-weight: 500; }
+.dash-gantt-pill { position: absolute; top: 50%; z-index: 1; translate: -50% -50%; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--ab-fg); color: var(--ab-bg); font-size: 13px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
+.dash-gantt-over { grid-area: 1 / 2 / 3 / 3; position: relative; z-index: 1; overflow: hidden; pointer-events: none; }
+.dash-gantt-now { position: absolute; top: 52px; bottom: 0; width: 1px; background: color-mix(in srgb, var(--ab-fg) 70%, transparent); }
+:is(.dash-gantt-band, .dash-gantt-cross, .dash-gantt-pill).dash-on { opacity: 1; }
+.dash-gantt :is(.dash-gantt-label, .dash-gantt-row).dash-dimmed { opacity: 0.4; }
+/* the gantt drawing in: month names rise, the names slide in, each row wipes open, the days and the today button fade */
+.dash-gantt-in .dash-gantt-month { animation: dash-gantt-rise 500ms ease-out both; }
+.dash-gantt-in .dash-gantt-label { animation: dash-gantt-slide 600ms ease-out both; }
+.dash-gantt-in .dash-gantt-row { animation: dash-gantt-wipe 1100ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+.dash-gantt-in .dash-gantt-ticks { animation: dash-fade 600ms ease-out 600ms both; }
+.dash-gantt-in .dash-gantt-today { animation: dash-fade 400ms ease-out 500ms both; }
+@keyframes dash-gantt-rise { from { opacity: 0; translate: 0 4px; } }
+@keyframes dash-gantt-slide { from { opacity: 0; translate: -4px 0; } }
+@keyframes dash-gantt-wipe { from { clip-path: inset(-30% 100% -30% 0); } to { clip-path: inset(-30% 0 -30% 0); } }

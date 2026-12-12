@@ -794,6 +794,7 @@ export default {
   "prefs.kw.mcp": "mcp সার্ভার claude desktop cursor codex টুল",
   "prefs.kw.replyLanguage": "ভাষা উত্তর লেখা বট সার্বিক",
   "prefs.title.usage.totals": "মোট হিসাব",
+  "prefs.title.usage.limits": "প্ল্যানের সীমা",
   "prefs.usage.allBots": "সব বট",
   "prefs.usage.metric": "মাপ",
   "prefs.usage.period.90d": "৯০ দিন",

@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp máy chủ claude desktop cursor codex công cụ",
   "prefs.kw.replyLanguage": "ngôn ngữ trả lời viết bot toàn cục",
   "prefs.title.usage.totals": "Tổng",
+  "prefs.title.usage.limits": "Giới hạn gói",
   "prefs.usage.allBots": "Tất cả bot",
   "prefs.usage.metric": "Đơn vị",
   "prefs.usage.period.90d": "90 ngày",

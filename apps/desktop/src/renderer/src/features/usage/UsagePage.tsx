@@ -19,6 +19,7 @@ import { usageCsv, usageCsvName } from './usageCsv';
 import { useUsageFocus } from './usageFocus';
 import { useElsewhere } from './useElsewhere';
 import { MachineMeter } from './MachineMeter';
+import { PlanLimits } from './PlanLimits';
 import { UsagePicker } from './UsagePicker';
 import { UsageReport } from './UsageReport';
 import { USAGE_PERIODS, folderName, tooOld, type UsageMetric, type UsagePeriod } from './usageView';
@@ -200,6 +201,7 @@ export function UsagePage() {
               ))}
             </div>
           ) : null}
+          <PlanLimits compact={narrow} />
           {!data ? (
             failed || error ? (
               <UsageNotice>

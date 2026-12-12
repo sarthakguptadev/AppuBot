@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp server claude desktop cursor codex alat",
   "prefs.kw.replyLanguage": "bahasa balasan menjawab menulis bot global",
   "prefs.title.usage.totals": "Total",
+  "prefs.title.usage.limits": "Batas paket",
   "prefs.usage.allBots": "Semua bot",
   "prefs.usage.metric": "Ukuran",
   "prefs.usage.period.90d": "90 hari",

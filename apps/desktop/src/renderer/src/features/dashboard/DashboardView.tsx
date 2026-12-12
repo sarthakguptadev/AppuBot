@@ -22,7 +22,7 @@ import { IS_WEB } from '../../lib/platform';
 import { t as tr, useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
 import { reloadCard } from './cardFrame';
-import { useSize } from './charts';
+import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
 import './dashboard.css';
 

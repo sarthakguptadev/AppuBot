@@ -1,15 +1,16 @@
-// The Dashboard's charts, drawn as SVG at the card's own size: lines and areas on smooth curves, bars (grouped,
-// stacked, or sideways), a donut with its list, a radar, a funnel and a scatter (flows, candles and plans are in
-// chartsMore.tsx). Series take the board's eight
-// chart colours (dashboard.css). Two or more series get a legend that hides and shows them; the plot steps through
-// its points under the pointer or the arrow keys, with a frosted tooltip, and a hidden table reads it to screen readers.
+// The charts (the Dashboard's cards, the Usage page), drawn as SVG at the card's own size: lines and areas on smooth
+// curves, bars (grouped, stacked, or sideways), a donut with its list, a radar, a funnel and a scatter (flows, candles
+// and plans are in chartsMore.tsx). Series take the eight chart colours (charts.css). Two or more series get a legend
+// that hides and shows them; the plot steps through its points under the pointer or the arrow keys, with a frosted
+// tooltip, and a hidden table reads it to screen readers.
 import { Component, cloneElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
-import { cn } from '../../components/ui';
+import { cn } from '../ui';
 import { useT } from '../../lib/i18n';
 import { Candles, Gantt, Sankey } from './chartsMore';
 import { BOUNCY, SOFT, useHeld, useMorph, useSpring, type Spring } from './motion';
+import './charts.css';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -460,11 +461,17 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
             )}
           </Glide>
         ) : null}
-        {short.map((l, i) => {
-          if (!labelled.has(i) || (pill && Math.abs(xAt(i) - pill.x) < (pill.w + textW(l)) / 2 + 4)) return null;
-          const anchor = bar || n === 1 ? 'middle' : i === 0 ? 'start' : xAt(i) + textW(l) / 2 > width ? 'end' : 'middle';
-          return <text key={i} x={xAt(i)} y={height - 6} textAnchor={anchor} className={AXIS}>{l}</text>;
-        })}
+        {(() => {
+          let end = -Infinity;
+          return short.map((l, i) => {
+            if (!labelled.has(i) || (pill && Math.abs(xAt(i) - pill.x) < (pill.w + textW(l)) / 2 + 4)) return null;
+            const anchor = bar || n === 1 ? 'middle' : i === 0 ? 'start' : xAt(i) + textW(l) / 2 > width ? 'end' : 'middle';
+            const from = anchor === 'start' ? xAt(i) : anchor === 'end' ? xAt(i) - textW(l) : xAt(i) - textW(l) / 2;
+            if (from < end + 8) return null;
+            end = from + textW(l);
+            return <text key={i} x={xAt(i)} y={height - 6} textAnchor={anchor} className={AXIS}>{l}</text>;
+          });
+        })()}
         {pill ? (
           <g>
             <rect x={pill.x - pill.w / 2} y={height - 22} width={pill.w} height={20} rx={10} className="fill-[var(--ab-fg)]" />

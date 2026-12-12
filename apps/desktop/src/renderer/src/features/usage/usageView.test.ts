@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageSummary } from '@appubot/protocol';
-import { agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, modelAgent, niceTicks, nothingPriced, percent1, seriesColors, shownTokens, tooOld } from './usageView';
+import { agentTotals, byMetric, chartStacks, compact, folderName, formatCost, hitRate, modelAgent, nothingPriced, percent1, seriesColors, shownTokens, tooOld } from './usageView';
 
 const totals = (o: Partial<UsageSummary['totals']> = {}) => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0, costUsd: 0, cacheSavingsUsd: 0, unpricedTokens: 0, requests: 0, ...o });
 
@@ -18,8 +18,6 @@ describe('amounts', () => {
     expect(compact(1_154_320, 'en-US')).toBe('1.15M');
     expect(compact(28_224, 'en-US')).toBe('28.22K');
     expect(compact(950, 'en-US')).toBe('950');
-    expect(axisCost(1200, 'en-US')).toBe('$1.2K');
-    expect(axisCost(25, 'en-US')).toBe('$25.00');
     expect(percent1(0.4234, 'en-US')).toBe('42.3%');
   });
 
@@ -74,21 +72,6 @@ describe('agents and colours', () => {
     expect(modelAgent('gpt-5.5')).toBe('codex');
     expect(modelAgent('grok-4.7-build')).toBe('grok');
     expect(modelAgent('mystery-1')).toBeUndefined();
-  });
-});
-
-describe('the chart', () => {
-  it('steps the axis in round numbers past the top', () => {
-    expect(niceTicks(0)).toEqual([0]);
-    expect(niceTicks(97)).toEqual([0, 25, 50, 75, 100]);
-    expect(niceTicks(4.2)).toEqual([0, 2, 4, 6]);
-    expect(niceTicks(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
-  });
-
-  it('labels every nth bar so labels keep 24px apart', () => {
-    expect(labelEvery(7, 700, 40)).toBe(1);
-    expect(labelEvery(30, 600, 40)).toBe(4);
-    expect(labelEvery(0, 600, 40)).toBe(1);
   });
 });
 

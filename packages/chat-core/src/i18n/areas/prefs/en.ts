@@ -874,6 +874,7 @@ export const en = {
   'prefs.kw.apiKeys': 'api key token script http curl automation integration',
   'prefs.kw.mcp': 'mcp server claude desktop cursor codex model context protocol tools',
   'prefs.title.usage.totals': 'Totals',
+  'prefs.title.usage.limits': 'Plan limits',
   'prefs.usage.allBots': 'All bots',
   'prefs.usage.metric': 'Measure',
   'prefs.usage.period.90d': '90 days',

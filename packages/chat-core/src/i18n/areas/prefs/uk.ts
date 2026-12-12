@@ -832,6 +832,7 @@ export default {
   "prefs.kw.mcp": "mcp сервер claude desktop cursor codex інструменти",
   "prefs.kw.replyLanguage": "мова відповідь відповідати писати боти глобальні",
   "prefs.title.usage.totals": "Підсумки",
+  "prefs.title.usage.limits": "Ліміти тарифу",
   "prefs.usage.allBots": "Усі боти",
   "prefs.usage.metric": "Показник",
   "prefs.usage.period.90d": "90 днів",

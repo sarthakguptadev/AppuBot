@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
-import { Icon, cn } from '../../components/ui';
-import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
+import { Icon, cn } from '../ui';
+import { ChevronLeft, ChevronRight } from '../ui/icons';
+import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../ui/Tabs';
 import { useT } from '../../lib/i18n';
 import { reducedMotion, useMorph, useSpring } from './motion';
 import { Glide, HeldTip, Tip, dateLabels, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';

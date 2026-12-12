@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp サーバー claude desktop cursor codex ツール",
   "prefs.kw.replyLanguage": "言語 返信 回答 書く ボット グローバル",
   "prefs.title.usage.totals": "合計",
+  "prefs.title.usage.limits": "プランの上限",
   "prefs.usage.allBots": "すべてのボット",
   "prefs.usage.metric": "指標",
   "prefs.usage.period.90d": "90日",

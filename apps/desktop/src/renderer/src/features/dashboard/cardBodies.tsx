@@ -7,7 +7,7 @@ import { Icon, cn } from '../../components/ui';
 import { ChartFenceCtx, ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
-import { Chart, ChartGuard } from './charts';
+import { Chart, ChartGuard } from '../../components/charts/charts';
 import { formatNumber } from './dashboardLayout';
 import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';

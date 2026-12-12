@@ -41,10 +41,6 @@ export function formatCost(n: number, locale?: string): string {
 /** every model used in the range has no price: no cost to show, rather than $0.00 */
 export const nothingPriced = (data: Pick<UsageSummary, 'models'>): boolean => data.models.length > 0 && data.models.every((m) => !m.priced);
 
-/** a cost on the chart's axis: the cost format ("$25.00"), compact from $1,000 ("$1.2K") */
-export const axisCost = (n: number, locale?: string): string =>
-  n >= 1000 ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n) : formatCost(n, locale);
-
 /** "1.15M", "28.22K", "950": compact with at most two decimals */
 export const compact = (n: number, locale?: string): string =>
   new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }).format(Math.max(0, n));
@@ -103,7 +99,7 @@ export function byMetric<T extends { tokens: number; costUsd: number; cacheRead?
   });
 }
 
-/** each agent's part of each bar for the metric, agents with the most tokens over the range first */
+/** each agent's line on the chart for the metric, agents with the most tokens over the range first */
 export function chartStacks(data: UsageSummary, metric: UsageMetric): { key: string; values: number[] }[] {
   const rows = new Map<string, { key: string; values: number[]; tokens: number }>();
   for (const a of data.agentSeries ?? []) {
@@ -117,24 +113,6 @@ export function chartStacks(data: UsageSummary, metric: UsageMetric): { key: str
     rows.set(key, row);
   }
   return [...rows.values()].filter((r) => r.values.some((v) => v > 0)).sort((a, b) => b.tokens - a.tokens).map(({ key, values }) => ({ key, values }));
-}
-
-/** about five round steps from 0 up past `max` */
-export function niceTicks(max: number, count = 5): number[] {
-  if (!(max > 0)) return [0];
-  const raw = max / (count - 1);
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = ([1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag);
-  const top = Math.ceil(max / step) * step;
-  const out: number[] = [];
-  for (let v = 0; v <= top + step / 1e6; v += step) out.push(Number(v.toPrecision(12)));
-  return out;
-}
-
-/** which bars get a label: every `n`th so labels are at least `gap` px apart, the newest always */
-export function labelEvery(bars: number, width: number, label: number, gap = 24): number {
-  if (bars <= 0 || width <= 0) return 1;
-  return Math.max(1, Math.ceil((label + gap) / (width / bars)));
 }
 
 /** whether the computer answered with this page's numbers (one from before them can't filter or show days) */

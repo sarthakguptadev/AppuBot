@@ -794,6 +794,7 @@ export default {
   "prefs.kw.mcp": "mcp server claude desktop cursor codex strumenti",
   "prefs.kw.replyLanguage": "lingua risposta rispondere scrivere bot globale",
   "prefs.title.usage.totals": "Totali",
+  "prefs.title.usage.limits": "Limiti del piano",
   "prefs.usage.allBots": "Tutti i bot",
   "prefs.usage.metric": "Misura",
   "prefs.usage.period.90d": "90 giorni",

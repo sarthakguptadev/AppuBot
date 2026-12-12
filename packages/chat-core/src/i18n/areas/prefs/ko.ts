@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp 서버 claude desktop cursor codex 도구",
   "prefs.kw.replyLanguage": "언어 답장 답변 쓰기 봇 전역",
   "prefs.title.usage.totals": "합계",
+  "prefs.title.usage.limits": "요금제 한도",
   "prefs.usage.allBots": "모든 봇",
   "prefs.usage.metric": "기준",
   "prefs.usage.period.90d": "90일",

@@ -775,6 +775,7 @@ export default {
   "prefs.kw.mcp": "mcp เซิร์ฟเวอร์ claude desktop cursor codex เครื่องมือ",
   "prefs.kw.replyLanguage": "ภาษา ตอบกลับ เขียน บอท ส่วนกลาง",
   "prefs.title.usage.totals": "ยอดรวม",
+  "prefs.title.usage.limits": "ขีดจำกัดของแผน",
   "prefs.usage.allBots": "บอททั้งหมด",
   "prefs.usage.metric": "หน่วยวัด",
   "prefs.usage.period.90d": "90 วัน",

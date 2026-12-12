@@ -1,15 +1,16 @@
-import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { intlLocale, threadTitle } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type Bot, type UsageSummary, type UsageTotals } from '@appubot/protocol';
 import { ChevronDown, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import { tn, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
+import { Chart, ChartGuard } from '../../components/charts/charts';
 import { ProviderLogo } from '../providers/providerLogos';
 import { BreakdownTabs } from './BreakdownTabs';
 import { USAGE_BREAKDOWN_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_TITLE, settingAnchorId } from '../settings/nav';
 import {
-  OTHER_COLOR, agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, metricOf, modelAgent, niceTicks, nothingPriced, percent1,
+  OTHER_COLOR, agentTotals, byMetric, chartStacks, compact, folderName, formatCost, hitRate, metricOf, modelAgent, nothingPriced, percent1,
   seriesColors, shownTokens, unused, whole, type UsageMetric,
 } from './usageView';
 
@@ -120,68 +121,34 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
 
 const CHART_H = 300;
 
-const longDate = (ts: number) => new Date(ts).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const pad = (n: number) => String(n).padStart(2, '0');
+/** a bucket's start as the chart's date label (local day, or day and hour) */
+const bucketLabel = (ts: number, hour: boolean) => {
+  const d = new Date(ts);
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return hour ? `${day}T${pad(d.getHours())}:00` : day;
+};
 
+/** the range as the Dashboard's line chart: one smooth line per agent in its colour, with the legend and hover card */
 function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metric: UsageMetric; colors: Colors; onViewDaily: () => void }) {
   const t = useT();
   const locale = intlLocale();
   const providers = useStore((s) => s.providers);
   const stacks = useMemo(() => chartStacks(data, metric), [data, metric]);
-  // no split by agent from the computer: one series in the accent
-  const single = !stacks.length;
-  const totals = data.series.map((b, i) => (single ? metricOf(metric, b) : stacks.reduce((s, x) => s + (x.values[i] ?? 0), 0)));
-  const max = Math.max(0, ...totals);
-  const ticks = niceTicks(max);
-  const top = ticks.at(-1) || 1;
-  const yLabel = (v: number) => (metric === 'cost' ? axisCost(v, locale) : compact(v, locale));
-  const valueText = (v: number) => (metric === 'cost' ? formatCost(v, locale) : t('prefs.usage.tokens', { tokens: whole(v, locale) }));
-  const [hover, setHover] = useState<number | null>(null);
-  const plot = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = plot.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-  const xLabel = (ts: number) => (data.bucket === 'month'
-    ? new Date(ts).toLocaleDateString(locale, { month: 'short' })
-    : data.bucket === 'hour'
-      ? new Date(ts).toLocaleTimeString(locale, { hour: 'numeric' })
-      : new Date(ts).toLocaleDateString(locale, { month: 'short', day: 'numeric' }));
-  const every = labelEvery(data.series.length, width, Math.max(...data.series.map((b) => xLabel(b.start).length)) * 7);
-  const tipTitle = (ts: number) => (data.bucket === 'week'
-    ? t('prefs.usage.weekOf', { date: new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })
-    : data.bucket === 'month'
-      ? new Date(ts).toLocaleDateString(locale, { month: 'long', year: 'numeric' })
-      : data.bucket === 'hour'
-        ? new Date(ts).toLocaleString(locale, { hour: 'numeric', day: 'numeric', month: 'long' })
-        : longDate(ts));
   const title = t(`prefs.usage.chart.${metric}.${data.bucket}`);
   const name = (key: string) => providers.find((p) => p.id === key)?.name ?? data.agents.find((a) => a.id === key)?.name.split(' · ')[0] ?? key;
-  const onKey = (e: KeyboardEvent) => {
-    const n = data.series.length;
-    if (!n) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const step = (e.key === 'ArrowRight') !== (document.dir === 'rtl') ? 1 : -1;
-      setHover((h) => Math.min(n - 1, Math.max(0, h === null ? (step > 0 ? 0 : n - 1) : h + step)));
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault();
-      setHover(e.key === 'Home' ? 0 : n - 1);
-    } else if (e.key === 'Escape' && hover !== null) {
-      e.preventDefault();
-      e.stopPropagation();
-      setHover(null);
-    }
-  };
-  const h = hover === null ? null : data.series[hover];
-  const rows = h && hover !== null
-    ? (single ? [] : stacks.map((s) => ({ key: s.key, value: s.values[hover] ?? 0 })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value))
-    : [];
-  const yWidth = Math.max(...ticks.map((v) => yLabel(v).length)) * 7 + 4;
+  // no split by agent from the computer: one line, the total, in the accent
+  const lines = stacks.length
+    ? stacks.map((s) => ({ name: name(s.key), values: s.values, color: colors.get(s.key) ?? OTHER_COLOR }))
+    : [{ name: t('prefs.usage.total'), values: data.series.map((b) => metricOf(metric, b)), color: 'var(--page-accent)' }];
+  const max = Math.max(0, ...lines.flatMap((l) => l.values));
+  const chart = useMemo(() => ({
+    type: 'line' as const,
+    labels: data.series.map((b) => bucketLabel(b.start, data.bucket === 'hour')),
+    series: lines.map((l) => ({ name: l.name, values: l.values })),
+    ...(metric === 'cost' ? { unit: 'USD' } : {}),
+  }), [data, metric, stacks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const palette = Object.fromEntries(lines.map((l, i) => [`--chart-${i + 1}`, l.color])) as CSSProperties;
   return (
     <section className="usage-card flex flex-col">
       <div className="flex h-7 items-center justify-between gap-4 ps-1">
@@ -189,79 +156,12 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
         {data.days ? <button type="button" className="usage-top-btn -me-1 text-[13px] text-[var(--page-muted)] hover:text-[var(--page-fg)]" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</button> : null}
       </div>
       {max <= 0 ? (
-        <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>{metric === 'cost' && nothingPriced(data) ? t('prefs.usage.noPrice') : valueText(0)}</div>
+        <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>
+          {metric === 'cost' && nothingPriced(data) ? t('prefs.usage.noPrice') : metric === 'cost' ? formatCost(0, locale) : t('prefs.usage.tokens', { tokens: whole(0, locale) })}
+        </div>
       ) : (
-        <div
-          role="group"
-          tabIndex={0}
-          aria-label={title}
-          aria-description={t('prefs.usage.chartNote')}
-          onKeyDown={onKey}
-          onBlur={() => setHover(null)}
-          className="relative mt-4 rounded-[10px] outline-none focus-visible:shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--page-fg)_45%,transparent)]"
-        >
-          <div className="flex" style={{ height: CHART_H }}>
-            <div className="relative shrink-0" style={{ width: yWidth }} aria-hidden>
-              {ticks.map((v) => (
-                <span key={v} className={cn(MUTED, 'absolute end-2 translate-y-1/2 tabular-nums leading-none')} style={{ bottom: `${(v / top) * 100}%` }}>{yLabel(v)}</span>
-              ))}
-            </div>
-            <div ref={plot} className="relative min-w-0 flex-1" onMouseLeave={() => setHover(null)}>
-              {ticks.map((v) => (
-                <div key={v} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-[var(--page-hairline)]" style={{ bottom: `${(v / top) * 100}%` }} />
-              ))}
-              <div className="absolute inset-0 flex">
-                {data.series.map((b, i) => {
-                  const sum = totals[i] ?? 0;
-                  return (
-                    <div key={b.start} className={cn('relative flex h-full min-w-0 flex-1 items-end justify-center', hover === i && 'rounded-[6px] bg-[var(--page-hover)]')} onMouseEnter={() => setHover(i)}>
-                      <div className="flex w-[76%] max-w-7 flex-col-reverse overflow-hidden rounded-t-[4px]" style={{ height: `${(sum / top) * 100}%` }}>
-                        {single
-                          ? <div className="h-full w-full bg-accent" />
-                          : stacks.map((s) => {
-                            const v = s.values[i] ?? 0;
-                            return v > 0 ? <div key={s.key} className="w-full shrink-0" style={{ flexGrow: v, flexBasis: 0, background: colors.get(s.key) ?? OTHER_COLOR }} /> : null;
-                          })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {h && hover !== null ? (
-                <div
-                  role="status"
-                  className="page-glass pointer-events-none absolute top-2 z-10 min-w-48 rounded-[12px] p-3 text-[13px] tabular-nums text-[var(--page-fg)]"
-                  style={hover < data.series.length / 2 ? { left: `calc(${((hover + 1) / data.series.length) * 100}% + 8px)` } : { right: `calc(${((data.series.length - hover) / data.series.length) * 100}% + 8px)` }}
-                >
-                  <div className="font-semibold">{tipTitle(h.start)}</div>
-                  {rows.length ? (
-                    <div className="mt-2 flex flex-col gap-1.5">
-                      {rows.map((r) => (
-                        <div key={r.key} className="flex items-center gap-2">
-                          <Mark id={r.key} size={14} />
-                          <span className="min-w-0 flex-1 truncate">{name(r.key)}</span>
-                          <span className="shrink-0">{valueText(r.value)}</span>
-                        </div>
-                      ))}
-                      {rows.length >= 2 ? (
-                        <div className="mt-0.5 flex items-center gap-2 pt-1.5 text-[var(--page-muted)] shadow-[inset_0_1px_0_var(--page-hairline)]">
-                          <span className="flex-1">{t('prefs.usage.total')}</span>
-                          <span className="shrink-0">{valueText(totals[hover] ?? 0)}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : <div className="mt-1.5">{valueText(totals[hover] ?? 0)}</div>}
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <div className="relative mt-2.5 flex h-4" aria-hidden style={{ marginInlineStart: yWidth }}>
-            {data.series.map((b, i) => (
-              <span key={b.start} className={cn(MUTED, 'min-w-0 flex-1 overflow-visible whitespace-nowrap text-center leading-4')}>
-                {(data.series.length - 1 - i) % every === 0 ? xLabel(b.start) : ''}
-              </span>
-            ))}
-          </div>
+        <div className="chart-box mt-3" style={{ height: CHART_H, ...palette }}>
+          <ChartGuard><Chart data={chart} title={title} /></ChartGuard>
         </div>
       )}
     </section>

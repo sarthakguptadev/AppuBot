@@ -870,6 +870,7 @@ export default {
   "prefs.kw.mcp": "mcp خادم claude desktop cursor codex أدوات",
   "prefs.kw.replyLanguage": "لغة الرد الكتابة الإجابة الروبوتات شامل",
   "prefs.title.usage.totals": "الإجماليات",
+  "prefs.title.usage.limits": "حدود الخطة",
   "prefs.usage.allBots": "كل الروبوتات",
   "prefs.usage.metric": "المقياس",
   "prefs.usage.period.90d": "90 يومًا",
