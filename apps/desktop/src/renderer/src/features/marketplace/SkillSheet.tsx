@@ -1,7 +1,7 @@
 // A Marketplace skill before Add: what it does, who made it and its licence, and the bot it goes to (the one on
 // screen to start; the bots that have it say Added). Add has the computer fetch it from its source (`skills.install`)
 // into that bot's skills.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, BookOpen, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard, Spinner } from '../../components/ui';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
@@ -12,6 +12,7 @@ import { refreshSkills, useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
 import { skillKey } from '../skills/SkillsPanel';
 import { botsWithSkill, skillSheetState } from './marketplaceStore';
+import { Art, useSkillLook } from './CardArt';
 
 /** a computer from before `skills.install` answers this */
 export const tooOld = (e: unknown): boolean => (e instanceof GatewayError && e.code === 'unknown_method') || /unknown[_ ]method/i.test(e instanceof Error ? e.message : '');
@@ -68,7 +69,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
     body = (
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-          <span className="mk-skill-tile" style={{ '--mk-tone': skill.color } as CSSProperties} aria-hidden><Icon icon={BookOpen} size={24} /></span>
+          <SkillTile slug={skill.slug} color={skill.color} />
           <div className="min-w-0 flex-1">
             <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{skill.name}</div>
             {skill.author.name ? <div dir="auto" className="truncate text-ui text-muted">{t('bots.preview.by', { name: skill.author.name })}</div> : null}
@@ -135,4 +136,10 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       <div className="min-h-[220px]">{body}</div>
     </Dialog>
   );
+}
+
+/** the skill's gradient, with a book on it */
+function SkillTile({ slug, color }: { slug: string; color: string }) {
+  const { seed, look } = useSkillLook(slug, color);
+  return <Art seed={seed} look={look} tile><Icon icon={BookOpen} size={24} className="mk-art-icon" /></Art>;
 }

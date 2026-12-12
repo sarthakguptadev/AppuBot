@@ -1,7 +1,7 @@
 // A Marketplace bot before Add: its file from appu.bot, shown as New bot shows one (BotFilePreview: the person's own
 // agent and model, Ask, its apps, routines paused). Add makes it and opens its chat (botFileActions.ts). Once a bot was
 // added from it, the sheet opens that bot's chat instead of making a second one.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { BotFile } from '@appubot/protocol';
 import { botFileAgent, type BotFileAgent } from '@appubot/chat-core';
 import { Button, Dialog } from '../../components/ui';
@@ -11,6 +11,7 @@ import { useStore } from '../../lib/store';
 import { openBot } from '../../lib/actions';
 import { botsFromMarket } from './marketplaceStore';
 import { BotFilePreview } from '../bots/BotFilePreview';
+import { Art, useBotLook } from './CardArt';
 import { addFromBotFile, type BotFilePreviewState } from '../bots/botFileActions';
 
 export function BotSheet({ slug, onClose }: { slug: string | null; onClose: () => void }) {
@@ -68,8 +69,14 @@ export function BotSheet({ slug, onClose }: { slug: string | null; onClose: () =
       )}
     >
       <div className="min-h-[220px]">
-        {preview ? <BotFilePreview preview={preview} agent={agent} onAgent={setAgent} computerUse={computerUse} onComputerUse={setComputerUse} /> : null}
+        {preview ? <BotFilePreview preview={preview} agent={agent} onAgent={setAgent} computerUse={computerUse} onComputerUse={setComputerUse} face={(face) => <BotTile slug={slug ?? ''} color={preview.file?.look.color ?? ''}>{face}</BotTile>} /> : null}
       </div>
     </Dialog>
   );
+}
+
+/** the bot's face on its gradient */
+function BotTile({ slug, color, children }: { slug: string; color: string; children: ReactNode }) {
+  const look = useBotLook(slug, color);
+  return <Art seed={slug} look={look} tile>{children}</Art>;
 }

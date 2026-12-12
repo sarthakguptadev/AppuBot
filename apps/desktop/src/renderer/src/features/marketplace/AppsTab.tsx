@@ -10,7 +10,8 @@ import { Button, EmptyState, Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AllAppsLink, ConnectedApps, ConnectedLink, Problem, Trouble } from '../apps/ConnectedApps';
-import { AppAction, AppLogo } from '../apps/AppRow';
+import { AppAction } from '../apps/AppRow';
+import { AppArt } from './CardArt';
 import { RECOMMENDED, clearCatalogCache, loadConnections, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps } from '../apps/appsData';
 import { Card, CategoryChips, Loading } from './MarketCard';
 import { clearMarketSearch, openMarketSheet, setMarketAppsView, useMarketplace } from './marketplaceStore';
@@ -143,7 +144,7 @@ function AppCard({ toolkit: a, category }: { toolkit: AppToolkit; category: stri
       name={a.name}
       line={a.description || a.slug}
       meta={category}
-      thumb={<AppLogo toolkit={a} size={56} />}
+      thumb={<AppArt toolkit={a} />}
       onOpen={() => openMarketSheet({ kind: 'app', slug: a.slug })}
       action={<AppCardAction toolkit={a} />}
     />

@@ -4,7 +4,7 @@
 // it in; a bot's or skill's own Add opens the same sheet, an app's connects it; a bot already added from here, or a
 // skill a bot has, says Added, with those bots. A site Add opens a sheet here too (marketplaceStore.ts), so nothing is
 // added before Add.
-import { useEffect, useMemo, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, type KeyboardEvent } from 'react';
 import type { Bot, DirectoryBot, MarketSkill } from '@appubot/protocol';
 import { AlertCircle, Search } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Tooltip, cn } from '../../components/ui';
@@ -18,6 +18,7 @@ import { botsFromMarket, botsWithSkill, categoryChips, clearMarketSearch, filter
 import { AppSheet } from './AppSheet';
 import { AppsTab } from './AppsTab';
 import { BotSheet } from './BotSheet';
+import { Art, SkillName, useBotLook, useSkillLook } from './CardArt';
 import { Card, CategoryChips, Loading } from './MarketCard';
 import { SkillSheet } from './SkillSheet';
 import './marketplace.css';
@@ -137,13 +138,13 @@ function BotCard({ bot: b }: { bot: DirectoryBot }) {
   const bots = useStore((st) => st.bots);
   const on = useMemo(() => botsFromMarket(bots, b.slug), [bots, b.slug]);
   const open = () => openMarketSheet({ kind: 'bot', slug: b.slug });
+  const look = useBotLook(b.slug, b.look.color);
   return (
     <Card
       name={b.name}
       line={b.description}
       meta={b.author.name ? t('bots.preview.by', { name: b.author.name }) : ''}
-      style={{ '--mk-tone': b.look.color } as CSSProperties}
-      thumb={<BotAvatar shape={b.look.shape} color={b.look.color} size={56} still />}
+      thumb={<Art seed={b.slug} look={look}><BotAvatar shape={b.look.shape} color={b.look.color} size={50} still /></Art>}
       onOpen={open}
       action={on.length ? <Added bots={on} label={on.map((x) => x.name).join(', ')} onOpen={open} /> : undefined}
     />
@@ -159,13 +160,13 @@ function SkillCard({ skill: s }: { skill: MarketSkill }) {
     return bots.filter((b) => ids.includes(b.id));
   }, [bots, skills, s.slug]);
   const open = () => openMarketSheet({ kind: 'skill', slug: s.slug });
+  const art = useSkillLook(s.slug, s.color);
   return (
     <Card
       name={s.name}
       line={s.line}
       meta={s.author.name ? t('bots.preview.by', { name: s.author.name }) : ''}
-      style={{ '--mk-tone': s.color } as CSSProperties}
-      thumb={<span className="mk-skill-name">{s.name}</span>}
+      thumb={<Art seed={art.seed} look={art.look}><SkillName name={s.name} /></Art>}
       onOpen={open}
       action={on.length ? <Added bots={on} label={t('marketplace.added', { name: on.map((b) => b.name).join(', ') })} onOpen={open} /> : undefined}
     />
