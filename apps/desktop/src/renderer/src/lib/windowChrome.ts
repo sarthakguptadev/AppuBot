@@ -27,10 +27,10 @@ export function watchWindowChrome(): () => void {
   return () => { off(); window.removeEventListener('resize', check); };
 }
 
-/** The opaque colour the page shows at a point: the backgrounds under it, painted bottom up. */
-function colourAt(x: number, y: number, paint: CanvasRenderingContext2D): string | null {
+/** The opaque colour the page shows at an element: the backgrounds under it, painted bottom up. */
+function colourAt(hit: Element, paint: CanvasRenderingContext2D): string | null {
   const layers: string[] = [];
-  for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
+  for (let el: Element | null = hit; el; el = el.parentElement) {
     const c = getComputedStyle(el).backgroundColor;
     if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)') continue;
     layers.push(c);
@@ -62,10 +62,15 @@ function watchButtonTint(): () => void {
     const bar = (navigator as Navigator & { windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay;
     const area = bar?.visible ? bar.getTitlebarAreaRect() : null;
     const x = area && area.x > innerWidth - area.right ? area.x / 2 : innerWidth - 4;
-    const color = colourAt(x, 4, paint);
-    if (!color || color === sent) return;
-    sent = color;
-    api.windowChrome.tint(color);
+    const hit = document.elementFromPoint(x, 4);
+    const color = hit && colourAt(hit, paint);
+    if (!color) return;
+    // a rail page's top bar is shorter than the chat's header: the buttons stay inside it, off the page under it
+    const strip = hit.closest('.page-top');
+    const height = strip ? Math.round(strip.getBoundingClientRect().bottom * api.zoom.get()) : 0;
+    if (color + height === sent) return;
+    sent = color + height;
+    api.windowChrome.tint(color, height);
   };
   const soon = (): void => { if (!frame) frame = requestAnimationFrame(check); };
   const seen = new MutationObserver(soon);

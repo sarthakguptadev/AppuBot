@@ -28,10 +28,10 @@ export function themeDashboardWindow(): void {
 }
 
 /** Windows and Linux: its window buttons on the colour of the strip under them (the page reports it). */
-export function tintDashboardButtons(color: string): void {
+export function tintDashboardButtons(color: string, height?: number): void {
   const w = dashboardWindow();
   if (!w || process.platform === 'darwin') return;
-  try { w.setTitleBarOverlay({ ...titleBarOverlay(), height: HEADER, color }); } catch { /* no overlay on this window */ }
+  try { w.setTitleBarOverlay({ ...titleBarOverlay(), height: height ?? HEADER, color }); } catch { /* no overlay on this window */ }
 }
 
 /** Opens the Dashboard's window, or brings the open one forward. */
