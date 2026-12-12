@@ -12,6 +12,7 @@ import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSe
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { t as tr } from './i18n';
 import { drafts } from '../features/chat/attachments';
+import { botTab, closeChatTab } from '../components/layout/chatTabs';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -435,8 +436,10 @@ export function deleteBot(bot: { id: string; name: string }, opts: { body: strin
     title: tr('app.deleteBot.title', { name: bot.name }), body: opts.body, confirmLabel: opts.confirmLabel, danger: true,
     onConfirm: () => {
       const s = getState();
-      // another bot on screen meanwhile (the next one in the roster)
-      if (s.selectedBotId === bot.id) {
+      // its chat on screen: its tab closes, so the tab beside it shows (none left: no chat open); behind a room or a
+      // page, the next bot in the roster takes its place
+      if (s.selectedBotId === bot.id && s.selectedGroupId === null && !s.mainPage) closeChatTab(botTab(bot.id));
+      else if (s.selectedBotId === bot.id) {
         const next = s.bots.find((b) => b.id !== bot.id);
         if (next) ui.selectBot(next.id); else setState({ selectedBotId: null, selectedThreadId: null });
       }

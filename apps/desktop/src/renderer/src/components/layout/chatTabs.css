@@ -1,0 +1,25 @@
+/* The chat's open bots and rooms as tabs in its top bar (ChatTabs.tsx), on page.css's .page-tab: the one on screen
+   joined to the chat under it, the others rounded rectangles that take the light fill under the pointer and the darker
+   one while their menu is open. Each tab is as wide as its name up to 200px; past the bar's room they shrink to 120px,
+   names cut short, then the row scrolls sideways and fades at an end with more past it. The row reaches 11px past its
+   ends so the joined tab's curved feet show there. */
+/* the row takes the bar's room up to its actions, beyond the 720px a page's tabs stop at, keeping 40px of it to drag the window by */
+.page-tab-row:has(> .chat-tabs) { max-width: none; margin-inline-end: 40px; }
+.chat-tabs { position: relative; display: flex; align-self: stretch; align-items: flex-end; min-width: 0; }
+.chat-tabs-list { display: flex; align-items: flex-end; gap: 4px; min-width: 0; height: 100%; margin-inline: -11px; padding-inline: 11px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.chat-tabs-list::-webkit-scrollbar { display: none; }
+.chat-tabs-list[data-more-before] { mask-image: linear-gradient(to right, transparent 4px, #000 32px); }
+.chat-tabs-list[data-more-after] { mask-image: linear-gradient(to left, transparent 4px, #000 32px); }
+.chat-tabs-list[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent 4px, #000 32px, #000 calc(100% - 32px), transparent calc(100% - 4px)); }
+.chat-tabs .chat-tab { flex: 0 1 auto; width: max-content; min-width: 120px; max-width: 200px; padding-inline: 6px 4px; cursor: default; transition: transform var(--page-slow) var(--page-ease); }
+.chat-tabs .chat-tab[aria-selected='true'] { padding-inline: 10px 6px; }
+.chat-tabs .chat-tab:not([aria-selected='true'])[data-menu-open] { background: var(--page-pressed); color: var(--page-fg); }
+.chat-tab-title { flex: 1 1 auto; }
+.chat-tab-close { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: var(--page-muted); opacity: 0; transition: opacity var(--page-fast) var(--page-ease); }
+.chat-tab:is(:hover, :focus-visible, [aria-selected='true'], [data-menu-open]) .chat-tab-close { opacity: 1; }
+.chat-tab-close:hover { background: var(--page-hover); color: var(--page-fg); }
+.chat-tab-close:active { background: var(--page-pressed); }
+.chat-tabs-list[data-dragging] .chat-tab { transition: none; }
+.chat-tabs-list[data-dragging] .chat-tab:not([data-dragged]) { transition: transform var(--page-slow) var(--page-ease); }
+.chat-tab[data-dragged] { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .chat-tabs .chat-tab, .chat-tab-close { transition: none; } }

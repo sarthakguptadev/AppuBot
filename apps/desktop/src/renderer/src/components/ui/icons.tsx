@@ -13,7 +13,7 @@ import { BrowserIcon } from '@hugeicons/core-free-icons';
 import { Store01Icon } from '@hugeicons/core-free-icons';
 import { AlarmClockIcon } from '@hugeicons/core-free-icons';
 import { Bug01Icon } from '@hugeicons/core-free-icons';
-import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
+import { SidebarLeftIcon, SidebarRightIcon } from '@hugeicons/core-free-icons';
 import { DecimalsArrowRightIcon, HashtagIcon, LeftToRightListBulletIcon, PackageIcon, RadioButtonIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
 import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
@@ -218,6 +218,7 @@ export const Plug = createIcon(Plug01Icon, 'Plug');
 export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
 // the Dashboard page: four tiles, a tall and a short one in each column (Connect apps is three and a plus)
 export const SidebarLeft = createIcon(SidebarLeftIcon, 'SidebarLeft');
+export const SidebarRight = createIcon(SidebarRightIcon, 'SidebarRight');
 export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
 // the Library page: pictures stacked on one another
 export const Library = createIcon(Album02Icon, 'Library');

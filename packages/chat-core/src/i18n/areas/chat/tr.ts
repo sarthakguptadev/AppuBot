@@ -28,6 +28,8 @@ export default {
   'chat.header.hideDetails': 'Ayrıntıları gizle',
   'chat.header.botDetails': 'Bot ayrıntıları',
   'chat.header.detailsOf': '{name} ayrıntıları',
+  'chat.tabs.list': 'Açık sohbetler',
+  'chat.tabs.none': 'Açık sohbet yok',
   'chat.context.theBot': 'Bot',
   'chat.context.compactFailed': 'Sohbet sıkıştırılamadı',
   'chat.context.full': 'Bağlam %{pct} dolu',

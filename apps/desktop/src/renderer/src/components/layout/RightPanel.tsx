@@ -79,7 +79,7 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
 }
 
 /**
- * The bot's panel beside its chat, opened and closed by the bot's name in the chat header, and the one place a bot is
+ * The bot's panel beside its chat, opened and closed by the side panel's button at the chat bar's end (⌥⌘B), and the one place a bot is
  * set up (there is no editor dialog). No bar: ✕ in a clear strip (the window drags by it), then the bot's avatar, name
  * and job, each changed where it stands (features/bots/BotHero.tsx), with the tabs in words under them (Threads, the
  * first and the one the header opens; Computer on a remote computer; Advanced, with its own row under it: Details,

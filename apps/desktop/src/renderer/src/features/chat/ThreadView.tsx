@@ -99,6 +99,8 @@ export function ThreadView() {
   const bot = useStore(selectSelectedBot);
   const overPicture = useChatBackgroundOn();
   const panelOpen = useStore((s) => s.rightOpen);
+  // every chat's tab closed while bots or rooms remain: none is open, rather than the first bot's welcome
+  const anyChat = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
   const thread = useStore(selectSelectedThread);
   const threads = useStore((s) => s.threads);
   const allPending = useStore((s) => s.pendingPermissions);
@@ -196,6 +198,16 @@ export function ThreadView() {
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
 
+  if (!bot && anyChat) {
+    return (
+      <div className={chatFrame(panelOpen)}>
+        <PageTop title={t('chat.tabs.none')} titleHidden lead={<PageHistoryNav />} />
+        <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
+          <EmptyState className="flex-1 pb-20" title={t('chat.tabs.none')} />
+        </div>
+      </div>
+    );
+  }
   if (!bot) {
     return (
       <div className={chatFrame(panelOpen)}>

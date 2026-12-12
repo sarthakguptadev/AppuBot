@@ -32,6 +32,8 @@ export default {
   'chat.header.hideDetails': 'Ukryj szczegóły',
   'chat.header.botDetails': 'Szczegóły bota',
   'chat.header.detailsOf': 'Szczegóły: {name}',
+  'chat.tabs.list': 'Otwarte czaty',
+  'chat.tabs.none': 'Brak otwartego czatu',
   'chat.context.theBot': 'Bot',
   'chat.context.compactFailed': 'Nie udało się skompaktować czatu',
   'chat.context.full': 'Kontekst zapełniony w {pct}%',

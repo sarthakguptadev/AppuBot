@@ -26,6 +26,8 @@ export default {
   'chat.header.hideDetails': '세부 정보 숨기기',
   'chat.header.botDetails': '봇 세부 정보',
   'chat.header.detailsOf': '{name} 세부 정보',
+  'chat.tabs.list': '열린 채팅',
+  'chat.tabs.none': '열린 채팅 없음',
   'chat.context.theBot': '봇',
   'chat.context.compactFailed': '채팅을 압축할 수 없습니다',
   'chat.context.full': '컨텍스트 {pct}% 사용',

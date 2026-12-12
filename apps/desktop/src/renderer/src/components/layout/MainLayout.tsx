@@ -3,7 +3,9 @@ import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
-import { chordMatches, commandChord, type KeyCommand } from '../../lib/keys';
+import { chordMatches, closeTabKey, commandChord, tabStepKey, type KeyCommand } from '../../lib/keys';
+import { closeChatTab, cycleChatTab, tabsNow, watchChatTabs } from './chatTabs';
+import { toggleBotPanel } from '../../features/chat/ChatHeader';
 import { chatInFront, getState, saveChatInFront, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
@@ -55,6 +57,13 @@ function useShortcuts(): void {
   });
   // ⌘B / Ctrl+B folds the sidebar to its strip of avatars, or opens it again (an editor's own ⌘B, bold, comes first)
   useHotkey((e) => is(e, 'sidebar'), () => toggleSidebar());
+  // the chats open as tabs (chatTabs.ts): ⌥⌘B opens or closes the bot's side panel; ⌘W (Ctrl+F4 off a Mac) closes the
+  // tab on screen; Control+Tab and Control+Shift+Tab step through them. Only while a chat is on screen and nothing
+  // else holds the keys
+  useEffect(watchChatTabs, []);
+  useHotkey((e) => is(e, 'panel') && free() && chatOnScreen() && !getState().selectedGroupId && !!getState().selectedBotId, () => toggleBotPanel());
+  useHotkey((e) => closeTabKey(e) && free() && chatOnScreen(), () => { const on = tabsNow().on; if (on) closeChatTab(on); });
+  useHotkey((e) => !!tabStepKey(e) && free() && chatOnScreen(), (e) => cycleChatTab(tabStepKey(e)!));
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];
@@ -81,6 +90,8 @@ function useShortcuts(): void {
 
 /** no dialog or menu holds the keys */
 const free = (): boolean => !isDialogOpen() && !document.querySelector('[role=menu]');
+/** a bot's chat or a room is on screen: no page in its place, Settings shut */
+const chatOnScreen = (): boolean => { const s = getState(); return !s.mainPage && s.settingsSection === null; };
 
 /** a text field or editor that has something typed in it */
 function typedIn(target: EventTarget | null): boolean {

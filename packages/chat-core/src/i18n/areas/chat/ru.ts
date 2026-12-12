@@ -32,6 +32,8 @@ export default {
   'chat.header.hideDetails': 'Скрыть подробности',
   'chat.header.botDetails': 'О боте',
   'chat.header.detailsOf': 'Подробнее: {name}',
+  'chat.tabs.list': 'Открытые чаты',
+  'chat.tabs.none': 'Нет открытых чатов',
   'chat.context.theBot': 'Бот',
   'chat.context.compactFailed': 'Не удалось сжать чат',
   'chat.context.full': 'Контекст заполнен на {pct}%',

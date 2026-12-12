@@ -3,7 +3,7 @@ import { Button, Tooltip, cn } from '../../../components/ui';
 import { RotateCcw } from '../../../components/ui/icons';
 import { useT } from '../../../lib/i18n';
 import {
-  KEY_COMMANDS, chordLabel, chordOf, chordString, commandKeys, fixedKeys, keysClash, setCommandKeys, useCommandKeys, usableChord,
+  KEY_COMMANDS, chordLabel, chordOf, chordString, commandKeys, fixedKeys, keysClash, setCommandKeys, tabKeyLabel, useCommandKeys, usableChord,
   type FixedKey, type KeyCommand,
 } from '../../../lib/keys';
 import { IS_MAC } from '../../../lib/platform';
@@ -13,11 +13,12 @@ import { SettingRow, SettingsGroup } from './shared';
 function useKeyNames() {
   const t = useT();
   const command: Record<KeyCommand, string> = {
-    search: t('common.search'), newBot: t('sidebar.newBot'), sidebar: t('prefs.keys.sidebar'), composer: t('prefs.keys.composer'),
+    search: t('common.search'), newBot: t('sidebar.newBot'), sidebar: t('prefs.keys.sidebar'), panel: t('prefs.keys.panel'), composer: t('prefs.keys.composer'),
     settings: t('common.settings'), keyboard: t('settings.page.keyboard'),
   };
   const fixed: Record<FixedKey, string> = {
     back: t('common.back'), forward: t('prefs.keys.forward'), prevChat: t('prefs.keys.prevChat'), nextChat: t('prefs.keys.nextChat'),
+    closeTab: t('workflows.tabs.close'), nextTab: t('prefs.keys.nextTab'), prevTab: t('prefs.keys.prevTab'),
     jumpToBot: t('prefs.keys.jumpToBot'), zoomIn: t('prefs.keys.zoomIn'), zoomOut: t('prefs.keys.zoomOut'), actualSize: t('prefs.keys.actualSize'),
     quit: t('nav.quit.button'),
   };
@@ -51,7 +52,7 @@ export function KeyboardSection() {
       <SettingsGroup title={t('prefs.keys.fixed')}>
         {fixedKeys().map((f) => (
           <SettingRow key={f.id} title={names.fixed[f.id]}>
-            <span className="pe-3 text-ui text-fg-2">{f.id === 'jumpToBot' ? `${chordLabel(f.keys)}–${chordLabel('mod+9')}` : chordLabel(f.keys)}</span>
+            <span className="pe-3 text-ui text-fg-2">{f.id === 'jumpToBot' ? `${chordLabel(f.keys)}–${chordLabel('mod+9')}` : f.id === 'nextTab' || f.id === 'prevTab' ? tabKeyLabel(f.id === 'prevTab') : chordLabel(f.keys)}</span>
           </SettingRow>
         ))}
       </SettingsGroup>

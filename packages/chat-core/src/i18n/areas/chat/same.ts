@@ -9,7 +9,7 @@ export const same: Partial<Record<LocaleCode, string[]>> = {
   de: ['chat.plan.title'],
   es: ['chat.plan.title'],
   fr: ['chat.plan.title'],
-  nl: ['chat.plan.title'],
+  nl: ['chat.plan.title', 'chat.tabs.list'],
   pl: ['chat.plan.title'],
   tr: ['chat.plan.title'],
 };

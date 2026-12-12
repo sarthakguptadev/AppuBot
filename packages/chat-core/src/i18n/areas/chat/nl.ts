@@ -28,6 +28,8 @@ export default {
   'chat.header.hideDetails': 'Details verbergen',
   'chat.header.botDetails': 'Botdetails',
   'chat.header.detailsOf': 'Details van {name}',
+  'chat.tabs.list': 'Open chats',
+  'chat.tabs.none': 'Geen chat geopend',
   'chat.context.theBot': 'De bot',
   'chat.context.compactFailed': 'Kon de chat niet comprimeren',
   'chat.context.full': 'Context {pct}% vol',

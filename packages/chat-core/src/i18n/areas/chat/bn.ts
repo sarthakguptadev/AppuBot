@@ -28,6 +28,8 @@ export default {
   'chat.header.hideDetails': 'বিস্তারিত লুকান',
   'chat.header.botDetails': 'বটের বিস্তারিত',
   'chat.header.detailsOf': '{name}-এর বিস্তারিত',
+  'chat.tabs.list': 'খোলা চ্যাট',
+  'chat.tabs.none': 'কোনো চ্যাট খোলা নেই',
   'chat.context.theBot': 'বট',
   'chat.context.compactFailed': 'চ্যাট ছোট করা যায়নি',
   'chat.context.full': 'কনটেক্সট {pct}% ভরা',

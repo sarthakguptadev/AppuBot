@@ -1,5 +1,5 @@
 // A group's room (features/groups): the bots' conversation with each other and the user. The header is the chat's
-// (the group's picture and name, which open its settings, its thread ▾ once it has a name; ⋯ New thread, Delete), then one
+// (the group's picture and name in its tab among the chats open; ⋯ its threads, New thread, Settings, Delete), then one
 // thread's messages spaced as a chat's (yours at the right; each bot's at the left in grouped bubbles, its avatar beside
 // the run's last one, who and when behind a ⋯; AppuBot's notes centred), who is working in this thread (a row per
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
@@ -8,8 +8,8 @@ import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, typ
 import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
-import { Code, Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Icon, Menu, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { Code, Copy, Monitor, MoreHorizontal, Settings, SquarePen, Trash2, Users } from '../../components/ui/icons';
+import { BotAvatar, Icon, Menu, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -30,6 +30,8 @@ import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
 import { PageHistoryNav, PageTop, chatFrame } from '../../components/layout/PageHeader';
+import { ChatTabs } from '../../components/layout/ChatTabs';
+import { groupTab } from '../../components/layout/chatTabsModel';
 import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
@@ -46,27 +48,17 @@ function chatName(c: GroupChat): string {
 
 function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
   const tr = useT();
-  const allBots = useStore((s) => s.bots);
-  const members = group.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const panelOpen = useStore((s) => s.rightOpen);
   // the computer's screen is the one thing the side panel has for a room (a remote computer's)
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const chats = groupChats(group);
   return (
-    // the chat's own header (ChatHeader): the top bar, the group in the joined tab, and at the end its ⋯, which also
-    // lists the room's threads
+    // the chat's own header (ChatHeader): the top bar, the chats open as tabs (the group in the joined one), and at the
+    // end its ⋯, which also lists the room's threads and opens its settings
     <PageTop
       title={group.name}
       lead={<PageHistoryNav />}
-      tabs={
-        <Tooltip label={tr('groups.view.settings')} side="bottom">
-          <button type="button" data-joined="" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={tr('groups.view.settingsAria', { name: group.name })} className="page-tab">
-            <span className="page-tab-shape" aria-hidden />
-            <GroupTile members={members} size={20} bare />
-            <span className="page-tab-title max-w-[16rem]">{group.name}</span>
-          </button>
-        </Tooltip>
-      }
+      tabs={<ChatTabs here={groupTab(group.id)} />}
       actions={
         <Menu
           trigger={(p) => <button {...p} type="button" aria-label={tr('groups.view.actions')} className="page-top-icon"><Icon icon={MoreHorizontal} size={17} /></button>}
@@ -77,6 +69,7 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
               'separator' as const,
             ] : []),
             { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
+            { label: tr('groups.view.settings'), icon: Settings, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
             ...(remote ? [{ label: panelOpen ? tr('groups.view.hideScreen') : tr('groups.view.showScreen'), icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
             'separator' as const,
             { label: tr('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },

@@ -26,6 +26,8 @@ export default {
   'chat.header.hideDetails': '隐藏详情',
   'chat.header.botDetails': '机器人详情',
   'chat.header.detailsOf': '{name} 的详情',
+  'chat.tabs.list': '已打开的聊天',
+  'chat.tabs.none': '没有打开的聊天',
   'chat.context.theBot': '机器人',
   'chat.context.compactFailed': '无法压缩对话',
   'chat.context.full': '上下文已用 {pct}%',

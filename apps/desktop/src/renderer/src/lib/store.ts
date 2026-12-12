@@ -412,16 +412,25 @@ export function upsertThread(t: Thread): void {
 }
 
 /* ---------- hydrate from hello snapshot ---------- */
+type OpeningPick = (lists: { bots: readonly Bot[]; groups: readonly Group[] }) => { botId: string | null; groupId: string | null } | undefined;
+let openingPick: OpeningPick | null = null;
+/** Who picks the chat a computer's hello opens on when none is on screen (the chat's tabs); unset, its first bot. */
+export function setOpeningPick(pick: OpeningPick | null): void { openingPick = pick; }
+
 export function hydrate(snap: Snapshot): void {
   markOnce('appubot:hydrated');
   setState((s) => {
     // a chat or bot shown here before the computer has made it (lib/actions.ts) stays until its own id comes
     const bots = [...snap.bots, ...s.bots.filter((b) => isLocalCopy(b.id))];
     const botIds = new Set(bots.map((b) => b.id));
-    const selectedBotId = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : (snap.bots[0]?.id ?? null);
+    const keptBot = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : null;
+    const keptGroup = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
+    // no chat on screen: the one the computer opens on (its tab on screen last), else its first bot
+    const pick = keptBot || keptGroup ? undefined : openingPick?.({ bots, groups: snap.groups ?? [] });
+    const selectedBotId = keptBot ?? (pick ? pick.botId : (snap.bots[0]?.id ?? null));
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
     const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
-    const selectedGroupId = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
+    const selectedGroupId = keptGroup ?? pick?.groupId ?? null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
       hydrated: true,
@@ -687,6 +696,8 @@ export function pushToast(t: Omit<Toast, 'id' | 'ts'> & { id?: string }): string
 /** the computer on screen, by the rail's key (features/cloud/cloudClient.ts tells: it knows which team's) */
 let toastComputer: (() => string) | null = null;
 export function setToastComputer(fn: (() => string) | null): void { toastComputer = fn; }
+/** The computer on screen's key (cloudClient's screenComputerKey, set with setToastComputer): this Mac's until it's set. */
+export const computerOnScreen = (): string => toastComputer?.() ?? 'local';
 export function dismissToast(id: string): void {
   setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 }

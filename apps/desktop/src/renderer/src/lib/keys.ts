@@ -9,32 +9,57 @@ import { IS_MAC } from './platform';
 /** keys as `mod+shift+e`: mod is ⌘ on macOS and Ctrl elsewhere (either works, as before) */
 export interface Chord { mod: boolean; alt: boolean; shift: boolean; key: string }
 
-export type KeyCommand = 'search' | 'newBot' | 'sidebar' | 'composer' | 'settings' | 'keyboard';
+export type KeyCommand = 'search' | 'newBot' | 'sidebar' | 'panel' | 'composer' | 'settings' | 'keyboard';
 
 export const KEY_COMMANDS: readonly { id: KeyCommand; keys: string }[] = [
   { id: 'search', keys: 'mod+k' },
   { id: 'newBot', keys: 'mod+shift+e' },
   { id: 'sidebar', keys: 'mod+b' },
+  { id: 'panel', keys: 'mod+alt+b' },
   { id: 'composer', keys: 'shift+escape' },
   { id: 'settings', keys: 'mod+,' },
   { id: 'keyboard', keys: 'mod+/' },
 ];
 
-export type FixedKey = 'back' | 'forward' | 'prevChat' | 'nextChat' | 'jumpToBot' | 'zoomIn' | 'zoomOut' | 'actualSize' | 'quit';
+export type FixedKey = 'back' | 'forward' | 'prevChat' | 'nextChat' | 'closeTab' | 'nextTab' | 'prevTab' | 'jumpToBot' | 'zoomIn' | 'zoomOut' | 'actualSize' | 'quit';
 
-/** the shortcuts that can't be changed, as the page lists them (Jump to bot stands for ⌘1…⌘9) */
+/**
+ * the shortcuts that can't be changed, as the page lists them (Jump to bot stands for ⌘1…⌘9). The chat's tabs close with
+ * ⌘W on a Mac and Ctrl+F4 elsewhere, where Ctrl+W hides the window; they step with Control+Tab on every system (on a
+ * Mac that's ⌃, not ⌘: `tabKeyLabel`).
+ */
 export function fixedKeys(mac = IS_MAC): { id: FixedKey; keys: string }[] {
   return [
     { id: 'back', keys: mac ? 'mod+[' : 'alt+arrowleft' },
     { id: 'forward', keys: mac ? 'mod+]' : 'alt+arrowright' },
     { id: 'prevChat', keys: 'alt+shift+arrowup' },
     { id: 'nextChat', keys: 'alt+shift+arrowdown' },
+    { id: 'closeTab', keys: mac ? 'mod+w' : 'mod+f4' },
+    { id: 'nextTab', keys: 'mod+tab' },
+    { id: 'prevTab', keys: 'mod+shift+tab' },
     { id: 'jumpToBot', keys: 'mod+1' },
     { id: 'zoomIn', keys: 'mod+=' },
     { id: 'zoomOut', keys: 'mod+-' },
     { id: 'actualSize', keys: 'mod+0' },
     { id: 'quit', keys: 'mod+q' },
   ];
+}
+
+/** Control+Tab and Control+Shift+Tab as written: ⌃⇥ and ⌃⇧⇥ on a Mac (the Chord's mod there is ⌘) */
+export function tabKeyLabel(back: boolean, mac = IS_MAC): string {
+  return mac ? (back ? '⌃⇧⇥' : '⌃⇥') : chordLabel(back ? 'mod+shift+tab' : 'mod+tab', false);
+}
+
+/** Control+Tab (Shift: back) steps through the chat's tabs */
+export function tabStepKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): -1 | 1 | undefined {
+  if (e.key !== 'Tab' || !e.ctrlKey || e.metaKey || e.altKey) return undefined;
+  return e.shiftKey ? -1 : 1;
+}
+
+/** ⌘W on a Mac, Ctrl+F4 elsewhere: close the chat's tab on screen */
+export function closeTabKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac = IS_MAC): boolean {
+  if (e.altKey || e.shiftKey) return false;
+  return mac ? e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'w' : e.ctrlKey && !e.metaKey && e.key === 'F4';
 }
 
 /** keys taken by the system or the text fields (copy, paste, undo…), with no row of their own */
