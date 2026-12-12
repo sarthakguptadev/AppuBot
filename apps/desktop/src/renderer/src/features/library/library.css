@@ -15,7 +15,8 @@ html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important
   --lib-canvas: #f7f7f8; --lib-card: #ffffff; --lib-card-ring: #e6e6e9; --lib-panel: #f3f3f5;
   --lib-glass: rgba(255, 255, 255, 0.76); --lib-bar-ring: #e3e3e6;
   --lib-fg: #141414; --lib-fg-2: #2e2e31; --lib-muted: #6b6b70;
-  --lib-r-card: 16px; --lib-h-sm: 28px; --lib-text-md: 14px;
+  --lib-tool-on: #ececef;
+  --lib-r-card: 16px; --lib-h-sm: 28px; --lib-h-md: 32px; --lib-text-md: 14px;
   --lib-normal: 160ms; --lib-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --lib-blur-clear: blur(16px) saturate(1.6);
   --lib-hover: color-mix(in srgb, var(--lib-fg) 6%, transparent);
@@ -29,7 +30,7 @@ html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important
 }
 .dark .lib-root {
   --lib-canvas: #0d0d0d; --lib-card: #1a1a1a; --lib-card-ring: #1f1f1f; --lib-panel: #242424;
-  --lib-glass: rgba(33, 33, 33, 0.76); --lib-bar-ring: #262626;
+  --lib-glass: rgba(33, 33, 33, 0.76); --lib-bar-ring: #262626; --lib-tool-on: #2c2c2c;
   --lib-fg: #f5f5f5; --lib-fg-2: #d6d6d6; --lib-muted: #979797;
 }
 .page-frame.lib-root, .dark .page-frame.lib-root { --page-canvas: var(--lib-canvas); }
