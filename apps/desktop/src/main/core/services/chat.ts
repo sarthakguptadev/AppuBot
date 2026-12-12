@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, type ApprovalLevel } from '@appubot/protocol';
+import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, unreadStop, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Provider, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, asksFirst, backupsOf, holdTime, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, failureLine, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -2364,8 +2364,17 @@ export class ChatService {
    * Stop (`chat.cancel`): the running turn ends, and every turn waiting behind it with it. `keepQueued`: only the
    * running turn ends, so a message waiting behind it is read now ("Stop and read now"); nothing happens when none waits.
    */
-  async cancel(threadId: string, o: { keepQueued?: boolean } = {}): Promise<{ ok: true }> {
+  async cancel(threadId: string, o: { keepQueued?: boolean; messageId?: string } = {}): Promise<{ ok: true; removed?: boolean }> {
     this.ctx.s.threads.require(threadId);
+    // one message taken back while it waits behind the job in hand: the job goes on, the message stays unread
+    if (o.messageId) {
+      const run = this.runs.get(threadId);
+      const at = run ? run.queue.findIndex((j) => j.userMsg?.id === o.messageId) : -1;
+      if (!run || at < 0) return { ok: true, removed: false };
+      const [job] = run.queue.splice(at, 1);
+      this.markUnread(threadId, job!);
+      return { ok: true, removed: true };
+    }
     if (o.keepQueued) {
       const waiting = this.runs.get(threadId);
       if (waiting?.inflight && waiting.queue.length) this.interrupt(waiting);
@@ -2381,20 +2390,27 @@ export class ChatService {
       run.held = undefined;
       this.ctx.s.threads.update(threadId, { held: undefined }, false);
     }
-    for (const job of run.queue.splice(0)) {
-      const now = Date.now();
-      const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason: 'cancelled', via: job.via, createdAt: now, updatedAt: now };
-      this.ctx.s.threads.addMessage(msg);
-      this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason: 'cancelled' });
-      // a queued turn someone waits on (a group's, a bot's message) ends here too
-      this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
-    }
+    for (const job of run.queue.splice(0)) this.markUnread(threadId, job);
     if (!run.inflight) return { ok: true };
     run.cancelled = true;
     for (const [id, p] of this.pending) if (p.req.threadId === threadId) this.resolvePermission(id, null, 'cancelled');
     this.ctx.s.agentBridge.cancelQuestions(threadId);
     if (run.sessionId) await this.ctx.runtime.cancel(run.sessionId).catch((e) => this.ctx.log.warn('runtime.cancel failed', errMsg(e)));
     return { ok: true };
+  }
+
+  /**
+   * A queued turn that won't run (a Stop, or its message taken back): its reply is an empty cancelled one that marks the
+   * message as never read (protocol `unreadMark`), so the chat can say so and offer to send it again.
+   */
+  private markUnread(threadId: string, job: Job): void {
+    const now = Date.now();
+    const stopReason = job.userMsg ? unreadStop(job.userMsg.id) : 'cancelled';
+    const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason, via: job.via, createdAt: now, updatedAt: now };
+    this.ctx.s.threads.addMessage(msg);
+    this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason });
+    // a queued turn someone waits on (a group's, a bot's message) ends here too
+    this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
   }
 
   /** End the running turn (the queue stays and runs next). */

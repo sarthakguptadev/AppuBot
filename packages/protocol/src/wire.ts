@@ -103,6 +103,11 @@ export const WATCH_BOT_FIELDS: readonly string[] = ['pinned', 'order'];
  * with `messengers.signIn`); an app offers iMessage only on such a computer.
  */
 export const IMESSAGE_FEATURE = 'imessage';
+/**
+ * `unsend`: a computer that names it takes back one message still waiting for a busy bot (`chat.cancel` with
+ * `messageId`); an app offers Edit and Unsend on such a message only there (one from before would stop everything).
+ */
+export const UNSEND_FEATURE = 'unsend';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -511,7 +516,12 @@ export const Methods = {
    * and what waits behind it runs next (the chat's "Stop and read now" under a message a busy bot hasn't read yet);
    * with nothing waiting it does nothing.
    */
-  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * `messageId` (a computer that names `UNSEND_FEATURE`): only that message, while it still waits for the bot to finish
+   * the job before it, is taken back; nothing else stops. `removed` says whether it was (it may have been read by then).
+   * A message taken back, or dropped by a Stop, stays in the chat as one the bot never read (`unreadMark`).
+   */
+  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional(), messageId: Id.optional() }), result: z.object({ ok: z.literal(true), removed: z.boolean().optional() }) },
   /**
    * A message on hold (`Thread.held`): `wait` keeps it until the limit resets; `send` moves the chat to `to` and
    * sends it now, and `remember` lets the bot switch by itself from then on (`Bot.backupAsk` off, `to` added to its

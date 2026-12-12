@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Bot, Message, Thread } from '@appubot/protocol';
+import { unreadMark, type Bot, type Message, type Thread } from '@appubot/protocol';
 import { waitingSends } from '@appubot/chat-core';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -152,6 +152,29 @@ describe('a message sent while the bot works', () => {
     expect(runtime.prompts.length).toBe(prompts);
     expect(messages().find((m) => m.id === slow.id)?.status).toBe('cancelled');
     expect(messages().find((m) => m.id === sent.agentMessageId)).toMatchObject({ status: 'cancelled', parts: [] });
+    // the message it dropped is marked as never read
+    expect(unreadMark(messages().find((m) => m.id === sent.agentMessageId)!)).toBe(sent.userMessage.id);
+  });
+
+  it('can be taken back while it waits: the job goes on, the message is marked unread, and the next one still runs', async () => {
+    runtime.reply = (t) => (t.includes('second') ? 'Got the second one.' : undefined);
+    const prompts = await startSlowTurn();
+    const slow = messages().at(-1)!;
+    const first = send('first, with a typo');
+    const second = send('second thought');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await core.services.chat.cancel(thread.id, { messageId: first.userMessage.id })).toEqual({ ok: true, removed: true });
+    // nothing else stopped
+    expect(messages().find((m) => m.id === slow.id)?.status).toBe('streaming');
+    expect(unreadMark(messages().find((m) => m.id === first.agentMessageId)!)).toBe(first.userMessage.id);
+    expect(waitingSends(messages())).toEqual([second.userMessage.id]);
+    runtime.finishSlow(session());
+    await vi.waitFor(() => expect(runtime.prompts.length).toBe(prompts + 1));
+    await idle();
+    expect(promptText(prompts)).toBe('second thought');
+    expect(text(messages().at(-1))).toBe('Got the second one.');
+    // read by now: nothing to take back
+    expect(await core.services.chat.cancel(thread.id, { messageId: second.userMessage.id })).toEqual({ ok: true, removed: false });
   });
 
   it('still ends a turn that is itself waiting for the user: what they wrote is the answer it gets', async () => {

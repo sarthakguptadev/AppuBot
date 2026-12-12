@@ -37,7 +37,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_FEATURE, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, WATCH_BOT_FIELDS, WATCH_CALLS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, WATCH_METHODS, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_FEATURE, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, UNSEND_FEATURE, WATCH_BOT_FIELDS, WATCH_CALLS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, WATCH_METHODS, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
@@ -935,7 +935,7 @@ export class Gateway {
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: [...GATEWAY_FEATURES, WATCH_FEATURE, WATCH_CALLS_FEATURE, IMESSAGE_FEATURE, ...(this.ctx.s.tasks.on ? [THREADS_FEATURE] : [])], snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: [...GATEWAY_FEATURES, WATCH_FEATURE, WATCH_CALLS_FEATURE, IMESSAGE_FEATURE, UNSEND_FEATURE, ...(this.ctx.s.tasks.on ? [THREADS_FEATURE] : [])], snapshot,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier

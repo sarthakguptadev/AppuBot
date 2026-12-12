@@ -7,7 +7,7 @@
  *
  * Pure: the apps keep the messages and call these.
  */
-import type { Message, Part } from '@appubot/protocol';
+import { unreadMark, type Message, type Part } from '@appubot/protocol';
 import { t } from './i18n';
 
 export const LOCAL_PREFIX = 'local:';
@@ -155,15 +155,32 @@ export const WAITING_QUIET_MS = 1200;
  */
 export function waitingSends(messages: readonly Message[]): string[] {
   const out: string[] = [];
+  const unread = new Set<string>();
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
     if (m.role === 'user') {
-      if (!isLocalId(m.id) && m.via !== 'routine' && m.via !== 'bot') out.unshift(m.id);
+      if (!isLocalId(m.id) && m.via !== 'routine' && m.via !== 'bot' && !unread.has(m.id)) out.unshift(m.id);
       continue;
     }
+    // one taken back while it waited (or dropped by a Stop): it won't be read, and the others still wait
+    const mark = unreadMark(m);
+    if (mark) { unread.add(mark); continue; }
     // another bot's answer to a task handed to it from this chat is not this bot's turn
     if (m.from) continue;
     return m.status === 'streaming' && !isLocalId(m.id) ? out : [];
   }
   return [];
+}
+
+/**
+ * Your messages the bot never read: dropped by a Stop while they waited behind the job in hand, or taken back
+ * (protocol `unreadMark`). The chat says so under each, with Send again.
+ */
+export function unreadSends(messages: readonly Message[]): string[] {
+  const out: string[] = [];
+  for (const m of messages) {
+    const mark = unreadMark(m);
+    if (mark) out.push(mark);
+  }
+  return out;
 }

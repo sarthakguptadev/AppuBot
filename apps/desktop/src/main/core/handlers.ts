@@ -307,9 +307,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
     'chat.cancel': (p) => {
-      // the person's Stop stops the chat's side threads too (a side thread's: everything under it)
-      if (!p.keepQueued) s.tasks.personStopped(p.threadId);
-      return s.chat.cancel(p.threadId, { keepQueued: p.keepQueued });
+      // the person's Stop stops the chat's side threads too (a side thread's: everything under it); taking one message
+      // back stops nothing
+      if (!p.keepQueued && !p.messageId) s.tasks.personStopped(p.threadId);
+      return s.chat.cancel(p.threadId, { keepQueued: p.keepQueued, messageId: p.messageId });
     },
     'chat.hold': (p, cx) => s.chat.answerHold(p, cx.role),
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),

@@ -7,7 +7,7 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
-import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
+import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
 import { Icon, contextMenu } from '../../components/ui';
 import { sentMenuItems } from './chatMenus';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
@@ -25,6 +25,7 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
+import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -83,18 +84,37 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
  * in hand so it is read now (`chat.cancel` `keepQueued`; the composer's Stop would drop the message too). The look is
  * `SendState`'s.
  */
-function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string }) {
+function WaitsForBot({ msg, botName }: { msg: Message; botName?: string }) {
   useT();
   const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), WAITING_QUIET_MS);
     return () => clearTimeout(timer);
   }, []);
   if (!shown) return null;
+  // while it hasn't been read it can still change: taken back into the composer, or taken back (a computer from
+  // before can't take one message back)
+  const unsend = canUnsend();
+  const act = (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); void fn().finally(() => setBusy(false)); };
   return (
     <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName ? t('chat.send.botReadsLater', { name: botName }) : t('chat.send.yourBotReadsLater')}</span>
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{t('chat.send.stopAndRead')}</button>
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{t('chat.send.stopAndRead')}</button>
+      {unsend && editable(msg) ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => editWaiting(msg))}>{t('chat.send.edit')}</button> : null}
+      {unsend ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => unsendWaiting(msg))}>{t('chat.send.unsend')}</button> : null}
+    </div>
+  );
+}
+
+/** Under a message the bot never read (a Stop dropped it, or it was taken back): it says so, with Send again. */
+function NotRead({ msg }: { msg: Message }) {
+  useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+      <span className="inline-flex items-center gap-1"><Icon icon={EyeOff} size={11} />{t('chat.send.notRead')}</span>
+      <button type="button" disabled={busy} className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => { setBusy(true); void sendAgain(msg).finally(() => setBusy(false)); }}>{t('chat.send.sendAgain')}</button>
     </div>
   );
 }
@@ -109,7 +129,15 @@ export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18p
 /** a run of your messages: the corners where two of its bubbles meet are tighter */
 const SENT_CORNERS: Record<BubbleSpot, string> = { only: '', first: 'rounded-ee-[6px]', middle: 'rounded-e-[6px]', last: 'rounded-se-[6px]' };
 
-export const UserMessage = memo(function UserMessage({ msg, botName, waiting, spot = 'only' }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean; /** where it sits in a run of your messages */ spot?: BubbleSpot }) {
+export const UserMessage = memo(function UserMessage({ msg, botName, waiting, notRead, spot = 'only' }: {
+  msg: Message; botName?: string;
+  /** the bot is still on the job before it and reads it after (`WaitsForBot`) */
+  waiting?: boolean;
+  /** the bot never read it: a Stop dropped it, or it was taken back (`NotRead`) */
+  notRead?: boolean;
+  /** where it sits in a run of your messages */
+  spot?: BubbleSpot;
+}) {
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   useT();
@@ -192,7 +220,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, sp
             {themed ? <ReactionChip msg={msg} by="bot" botName={botName} /> : null}
           </div>
         ) : null}
-        {pending && look ? <SendState q={pending} look={look} /> : waiting ? <WaitsForBot threadId={msg.threadId} botName={botName} /> : null}
+        {pending && look ? <SendState q={pending} look={look} /> : waiting ? <WaitsForBot msg={msg} botName={botName} /> : notRead ? <NotRead msg={msg} /> : null}
       </div>
     </div>
   );

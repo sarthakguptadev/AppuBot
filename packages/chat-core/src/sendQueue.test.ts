@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
-import { SENDING_QUIET_MS, absorbLocals, copyOfReply, dropReply, localMessages, localTime, replyIdOf, sendLook, settleLocal, waitingSends } from './sendQueue';
+import { SENDING_QUIET_MS, absorbLocals, copyOfReply, dropReply, localMessages, localTime, replyIdOf, sendLook, settleLocal, unreadSends, waitingSends } from './sendQueue';
+import { unreadStop } from '@appubot/protocol';
 
 const real = (id: string, role: 'user' | 'agent', text = '', extra: Partial<Message> = {}): Message =>
   ({ id, threadId: 't1', role, parts: text ? [{ type: 'text', text }] : [], status: role === 'agent' ? 'streaming' : 'complete', via: 'desktop', createdAt: 200, updatedAt: 200, ...extra }) as Message;
@@ -115,5 +116,24 @@ describe('messages waiting for the bot to finish', () => {
   it('look past another bot’s answer to a task handed to it from this chat', () => {
     const ledger = { from: { botId: 'bot_ledger', name: 'Ledger' }, via: 'bot' as const, status: 'complete' as const };
     expect(waitingSends([real('u1', 'user', 'do the job'), real('a1', 'agent', 'working'), real('u2', 'user', 'mine'), real('a2', 'agent', 'Ledger’s answer', ledger)])).toEqual(['u2']);
+  });
+
+  it('leave out one taken back, and the others still wait', () => {
+    const mark = real('m2', 'agent', '', { status: 'cancelled', stopReason: unreadStop('u2') });
+    expect(waitingSends([real('u1', 'user', 'do the job'), real('a1', 'agent', 'working'), real('u2', 'user', 'typo'), real('u3', 'user', 'fixed'), mark])).toEqual(['u3']);
+  });
+});
+
+describe('messages the bot never read', () => {
+  it('are the ones a Stop dropped or that were taken back, each by its own mark', () => {
+    const list = [
+      real('u1', 'user', 'do the job'), real('a1', 'agent', 'half', { status: 'cancelled', stopReason: 'cancelled' }),
+      real('u2', 'user', 'and this'), real('u3', 'user', 'and that'),
+      real('m3', 'agent', '', { status: 'cancelled', stopReason: unreadStop('u3') }), real('m2', 'agent', '', { status: 'cancelled', stopReason: unreadStop('u2') }),
+    ];
+    expect(unreadSends(list)).toEqual(['u3', 'u2']);
+    // a stopped turn with words, or a plain cancelled one, marks nothing
+    expect(unreadSends(list.slice(0, 2))).toEqual([]);
+    expect(unreadSends([real('x', 'agent', '', { status: 'cancelled', stopReason: 'cancelled' })])).toEqual([]);
   });
 });
