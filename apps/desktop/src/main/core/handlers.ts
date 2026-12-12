@@ -1,6 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, computerUseSupported, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import { treeOf } from '@appubot/chat-core';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
@@ -189,6 +189,17 @@ function extForMime(mime: string | undefined): string {
 function agentCtx(cx: CallCtx): AgentContext {
   if (!cx.agent) throw new RpcError('forbidden', 'Only agent sessions may call agent.* methods');
   return cx.agent;
+}
+
+/**
+ * Throws `forbidden` for a bot's computer step while computer use is off for it: its own switch, the computer's, a
+ * side thread started without the computer, or a computer that has none (the bridge then offers no computer tools).
+ */
+function checkAgentComputer(ctx: CoreCtx, a: AgentContext): void {
+  const s = ctx.s;
+  const bot = s.bots.get(a.botId);
+  if (bot?.computerUse && s.settings.get().computer.enabled && computerUseSupported(process.platform) && s.threads.get(a.threadId)?.task?.tools?.computer !== false) return;
+  throw new RpcError('forbidden', `${bot?.name ?? 'This bot'} can't use the computer. The user can turn computer use on in the bot's settings.`);
 }
 
 /** what a side-thread method answers on a computer that doesn't run them yet */
@@ -403,10 +414,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     // the app's own ask re-checks the grants (macOS applies a new one without a restart); a bot gets what is known
     'computer.status': (_p, cx) => (cx.agent ? s.computer.status() : s.computer.refreshPermissions()),
-    'computer.screenshot': (p) => s.computer.screenshot(p.maxWidth, p.quality),
-    // a bot's steps go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
-    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t, p.look); },
-    'computer.batch': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
+    // a bot's steps and pictures go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
+    'computer.screenshot': async (p, cx) => {
+      if (!cx.agent) return s.computer.screenshot(p.maxWidth, p.quality);
+      checkAgentComputer(ctx, cx.agent);
+      return (await s.screens.forThread(cx.agent.threadId)).screenshot(p.maxWidth, p.quality);
+    },
+    'computer.act': async (p, cx) => { if (cx.agent) checkAgentComputer(ctx, cx.agent); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t, p.look); },
+    'computer.batch': async (p, cx) => { if (cx.agent) checkAgentComputer(ctx, cx.agent); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
     'computer.pause': () => s.computer.pause(),
     'computer.resume': () => s.computer.resume(),
     'computer.setLiveView': (p) => s.computer.setLiveView(p.enabled),
