@@ -135,6 +135,13 @@
 /* the top bar stays one line, so the picked tab always meets the page under it (the tabs give way first) */
 .page-top { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-height: 38px; flex-shrink: 0; padding-block: 2px 0; padding-inline: 26px 12px; }
 .page-top-nav { display: flex; flex: none; align-items: center; }
+/* macOS: the traffic lights reach 68pt in from the window's left edge, in screen points whatever the page's zoom
+   (--ab-zoom, lib/windowChrome.ts), and share the bar's centre line, its tabs' words 21px down. The bar's first control
+   keeps 14px clear of them (the rail is 52px), and its controls sit on that line too. In full screen they are hidden
+   and the bar starts as on the other systems. */
+html[data-platform='darwin'] { --page-lights-end: calc(68px / var(--ab-zoom, 1)); }
+html[data-platform='darwin'] .page-top { padding-top: 4px; }
+html[data-platform='darwin']:not([data-fullscreen]) .app-shell .page-top { padding-left: max(26px, calc(var(--page-lights-end) + 14px - 52px)); }
 .page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
 /* a page whose name sits in the joined tab: the name keeps its room (its full name, up to 280px, then an ellipsis) and
    the actions give way first. They take the rest of the bar from the end (the room before them still drags the

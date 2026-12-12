@@ -57,6 +57,24 @@ export function onMainFullScreen(fn: (full: boolean) => void): () => void {
   return () => { fullScreenWatchers.delete(fn); };
 }
 
+/**
+ * macOS's traffic lights, 16pt in from the window's left edge, on the centre line of the pages' 38px top bar (its tabs'
+ * words, 21px down). They are drawn in screen points and the page in its own zoomed pixels, so the page asks again
+ * whenever its zoom changes (Settings › Appearance › Interface size, ⌘+ and ⌘−). Each light is 12pt round, its centre
+ * 8pt below the position's y.
+ */
+export function windowButtonsAt(zoom = 1): { x: number; y: number } {
+  return { x: 16, y: Math.round(21 * zoom - 8) };
+}
+
+/** macOS: a window with traffic lights tells its page when it goes in or out of full screen, where they are hidden. */
+export function tellFullScreen(w: BrowserWindow): void {
+  if (process.platform !== 'darwin') return;
+  const tell = (full: boolean): void => { if (!w.isDestroyed()) w.webContents.send('appubot:fullScreen', full); };
+  w.on('enter-full-screen', () => tell(true));
+  w.on('leave-full-screen', () => tell(false));
+}
+
 /** Each new main window, once made (quit.ts watches its keys). */
 const windowWatchers = new Set<(w: BrowserWindow) => void>();
 export function onMainWindow(fn: (w: BrowserWindow) => void): void { windowWatchers.add(fn); }
@@ -118,9 +136,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     ...(process.platform === 'darwin'
       ? {
         titleBarStyle: 'hiddenInset' as const,
-        // tight in the window's corner (16pt in, 15pt down to the close button's edge): above
-        // the middle of the sidebar's search and + circles, and centred in the computer viewer's 44px full size row
-        trafficLightPosition: { x: 16, y: 15 },
+        // on the top bar's centre line (windowButtonsAt), above the middle of the sidebar's search and + circles
+        trafficLightPosition: windowButtonsAt(),
         // macOS glass: the renderer paints a translucent coat over the window's vibrancy (see index.css)
         vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
@@ -150,6 +167,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     else if (!opts.hidden) { shownOnce.add(win); if (startMaximized) win.maximize(); win.show(); }
   });
   for (const fn of windowWatchers) fn(win);
+  tellFullScreen(win);
   win.on('enter-full-screen', () => { for (const fn of fullScreenWatchers) fn(true); });
   win.on('leave-full-screen', () => { for (const fn of fullScreenWatchers) fn(false); });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {

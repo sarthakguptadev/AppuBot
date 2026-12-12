@@ -134,6 +134,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     windowControl: noop,
     // a browser tab has its own zoom (Interface size isn't offered there)
     zoom: { get: () => 1, set: noop },
+    windowChrome: { place: noop, onFullScreen: () => noop },
     openTerminal: async () => undefined,
     openSystemSettings: async () => undefined,
     requestMicrophone: async () => {

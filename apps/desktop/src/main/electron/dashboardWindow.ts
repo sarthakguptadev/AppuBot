@@ -9,7 +9,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron';
 import { t } from '../core/i18n';
 import { attachEditMenu } from './editMenu';
 import { frameMayNavigate } from './frameGuard';
-import { appIconPath, browserMayOpen, isHeadless, mainWindow, themeBackground, titleBarOverlay } from './window';
+import { appIconPath, browserMayOpen, isHeadless, mainWindow, tellFullScreen, themeBackground, titleBarOverlay, windowButtonsAt } from './window';
 
 let board: BrowserWindow | null = null;
 
@@ -46,7 +46,7 @@ export function openDashboardWindow(): BrowserWindow {
     ...(process.platform === 'darwin'
       ? {
         titleBarStyle: 'hiddenInset' as const,
-        trafficLightPosition: { x: 16, y: 12 },
+        trafficLightPosition: windowButtonsAt(),
         vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {
@@ -65,6 +65,7 @@ export function openDashboardWindow(): BrowserWindow {
     },
   });
   board = w;
+  tellFullScreen(w);
   w.once('ready-to-show', () => {
     if (w.isDestroyed()) return;
     if (isHeadless()) { w.setOpacity(0); w.setIgnoreMouseEvents(true); w.showInactive(); } else w.show();

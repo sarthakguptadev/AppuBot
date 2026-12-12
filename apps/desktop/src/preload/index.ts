@@ -37,6 +37,14 @@ const api: AppuBotDesktopApi = {
   getNativeTheme: () => ipcRenderer.invoke('appubot:getNativeTheme'),
   windowControl: (a) => ipcRenderer.send('appubot:windowControl', a),
   zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
+  windowChrome: {
+    place: () => ipcRenderer.send('appubot:windowChrome'),
+    onFullScreen: (cb) => {
+      const h = (_e: unknown, full: boolean) => cb(full);
+      ipcRenderer.on('appubot:fullScreen', h);
+      return () => ipcRenderer.off('appubot:fullScreen', h);
+    },
+  },
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),
   requestMicrophone: () => ipcRenderer.invoke('appubot:requestMicrophone'),

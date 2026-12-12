@@ -10,6 +10,7 @@ import { ContextMenuHost } from './components/ui/ContextMenu';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
 import { watchThisMac } from './lib/thisMac';
+import { watchWindowChrome } from './lib/windowChrome';
 import { useQuitPrompt } from './lib/quit';
 import { useAppearance } from './lib/appearance';
 import { useI18n } from './lib/i18n';
@@ -68,6 +69,7 @@ export default function App() {
   }, [cloudReady, onboarded, cloudKey]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
+  useEffect(() => (isSideView() ? undefined : watchWindowChrome()), []);
   // a computer off screen with a bot waiting for the person: the rail marks it (from this Mac's first hello on)
   useEffect(() => (hydrated && !isSideView() ? watchAttention() : undefined), [hydrated]);
   useEffect(() => (hydrated && !isSideView() ? watchAddedComputer() : undefined), [hydrated]);

@@ -33,6 +33,7 @@ const fallback: AppuBotDesktopApi = {
     get: () => (typeof document === 'undefined' ? 1 : Number(document.documentElement.style.zoom) || 1),
     set: (f) => { if (typeof document !== 'undefined') document.documentElement.style.zoom = f === 1 ? '' : String(f); },
   },
+  windowChrome: { place: () => undefined, onFullScreen: () => () => undefined },
   openTerminal: async () => undefined,
   openSystemSettings: async () => undefined,
   requestMicrophone: async () => { previewMic = 'granted'; return 'granted'; },

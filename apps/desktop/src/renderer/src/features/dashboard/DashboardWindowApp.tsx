@@ -6,11 +6,13 @@ import { Splash } from '../../components/layout/Connection';
 import { Toaster } from '../notifications/Toaster';
 import { TooltipHost } from '../../components/ui/Tooltip';
 import { ContextMenuHost } from '../../components/ui/ContextMenu';
+import { useEffect } from 'react';
 import { useGatewayBoot } from '../../lib/boot';
 import { useThemeSync } from '../../lib/theme';
 import { useAppearance } from '../../lib/appearance';
 import { useI18n } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
+import { watchWindowChrome } from '../../lib/windowChrome';
 import { DashboardView } from './DashboardView';
 
 export function DashboardWindowApp() {
@@ -18,6 +20,7 @@ export function DashboardWindowApp() {
   useThemeSync();
   useAppearance();
   useI18n();
+  useEffect(() => watchWindowChrome(), []);
   const hydrated = useStore((s) => s.hydrated);
   return (
     <MotionConfig reducedMotion="user">

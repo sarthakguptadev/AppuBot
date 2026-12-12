@@ -67,6 +67,11 @@ export interface AppuBotDesktopApi {
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
   /** the window's zoom, 1 for 100% (Settings › Appearance › Interface size; the View menu's zoom is the same one) */
   zoom: { get(): number; set(factor: number): void };
+  /**
+   * macOS: `place` puts the window's traffic lights on the top bar's centre line at the page's zoom (asked again when
+   * the zoom changes); `onFullScreen` hears the window going in and out of full screen, where they are hidden.
+   */
+  windowChrome: { place(): void; onFullScreen(cb: (full: boolean) => void): () => void };
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;
