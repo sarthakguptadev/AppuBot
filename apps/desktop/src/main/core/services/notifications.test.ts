@@ -135,12 +135,11 @@ describe('a clicked OS notification', () => {
     expect(inApp).toEqual([]);
   });
 
-  it('names the workflow and its step in the in-app notice, and no thread', async () => {
+  it('names the workflow and its step in the notice event, and keeps its thread for a phone to open', async () => {
     const { svc, inApp } = clicks({ failed: true, workflowThreads: { thr_step: { id: 'wf_1', runId: 'run_1' } }, steps: { thr_step: 'n_ask' } });
     svc.notify({ title: 'Ada asks', threadId: 'thr_step', about: 'question' });
     await settle();
-    expect(inApp).toMatchObject([{ workflowId: 'wf_1', workflowStep: 'n_ask' }]);
-    expect(inApp[0]!.threadId).toBeUndefined();
+    expect(inApp).toMatchObject([{ workflowId: 'wf_1', workflowStep: 'n_ask', threadId: 'thr_step' }]);
   });
 
   it('names the cloud computer a notice came from, so the window switches to it first', async () => {

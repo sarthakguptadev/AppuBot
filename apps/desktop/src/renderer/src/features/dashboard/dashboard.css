@@ -1,52 +1,28 @@
-/* The Dashboard (DashboardView.tsx): 4 columns of 136px rows on the Workflows page's canvas, cards with its card
-   colour, a 1px ring and 16px corners, the grip, the ⋯ and the corner's L as ghost controls; the series colours its
-   charts and bars draw with, for light and dark. */
+/* The Dashboard (DashboardView.tsx): 4 columns of 136px rows on the page canvas, cards in the page's card colour with
+   a 1px ring and 16px corners, the grip, the ⋯ and the corner's L as ghost controls; the series colours its charts and
+   bars draw with, for light and dark. The surfaces, text, radii and motion are the shared page tokens (page.css). */
 .dash-board {
   --dash-1: #ee7944; --dash-2: #2e8eff; --dash-3: #3f9f1f; --dash-4: #d99a1a; --dash-5: #8a5cf6; --dash-6: #e0457b;
-  --dash-canvas: #f7f7f8;
-  --dash-card: #ffffff;
-  --dash-panel: #f3f3f5;
-  --dash-glass: rgba(255, 255, 255, 0.76);
-  --dash-bar-ring: #e3e3e6;
-  --dash-fg: #141414;
-  --dash-muted: #6b6b70;
+  --dash-card: var(--page-card);
   --dash-grid: color-mix(in srgb, var(--ab-fg) 8%, transparent);
-  --dash-border: #e6e6e9;
-  --dash-border-strong: color-mix(in srgb, var(--dash-fg) 10%, transparent);
-  --dash-control-hover: color-mix(in srgb, var(--dash-fg) 6%, transparent);
-  --dash-control-on: color-mix(in srgb, var(--dash-fg) 10%, transparent);
-  --dash-r-card: 16px;
-  --dash-r-row: 10px;
-  --dash-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --dash-blur-clear: blur(16px) saturate(1.6);
-  --dash-fg-2: #2e2e31;
-  color: var(--dash-fg);
+  color: var(--page-fg);
 }
 .dark .dash-board {
   --dash-1: #f38858; --dash-2: #4f9fff; --dash-3: #6ab93f; --dash-4: #feb12b; --dash-5: #a07cff; --dash-6: #ec6a9a;
-  --dash-canvas: #0d0d0d;
-  --dash-card: #1a1a1a;
-  --dash-panel: #242424;
-  --dash-glass: rgba(33, 33, 33, 0.76);
-  --dash-bar-ring: #262626;
-  --dash-fg: #f5f5f5;
-  --dash-muted: #979797;
-  --dash-fg-2: #d6d6d6;
   --dash-grid: color-mix(in srgb, var(--ab-fg) 9%, transparent);
-  --dash-border: #1f1f1f;
 }
 .dark:has(#ab-palette) .dash-board { --dash-card: var(--ab-tone-raised); }
 /* the board's text in the page's own colours, unless a theme or palette sets the app's */
 html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
-  --ab-fg: var(--dash-fg); --ab-fg-2: var(--dash-fg-2); --ab-muted: var(--dash-muted);
-  --color-fg: var(--dash-fg); --color-fg-2: var(--dash-fg-2); --color-muted: var(--dash-muted);
+  --ab-fg: var(--page-fg); --ab-fg-2: var(--page-fg-2); --ab-muted: var(--page-muted);
+  --color-fg: var(--page-fg); --color-fg-2: var(--page-fg-2); --color-muted: var(--page-muted);
 }
 
 /* the board's room under the header: the canvas, the cards 8px in from its edges */
-.dash-box { background: var(--dash-canvas); }
+.dash-box { background: var(--page-canvas); }
 
 /* the board with no cards: one row on a card */
-.dash-notice { border-radius: var(--dash-r-card); background: var(--dash-card); box-shadow: 0 0 0 1px var(--dash-border); }
+.dash-notice { border-radius: var(--page-r-card); background: var(--dash-card); box-shadow: 0 0 0 1px var(--page-card-ring); }
 
 /* 4 equal columns of 136px rows, 8px apart, the cards packed densely in the board's order */
 .dash-grid {
@@ -56,13 +32,13 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
   grid-auto-flow: row dense;
   gap: 8px;
 }
-.dash-slot { position: relative; min-width: 0; border-radius: var(--dash-r-card); }
+.dash-slot { position: relative; min-width: 0; border-radius: var(--page-r-card); }
 .dash-slot:hover, .dash-slot:focus-within { z-index: 1; }
 /* where a card being resized lands */
 .dash-slot-target {
   z-index: 2;
-  background: var(--dash-control-hover);
-  outline: 1px dashed var(--dash-border-strong);
+  background: var(--page-hover);
+  outline: 1px dashed var(--page-ring-strong);
   outline-offset: -1px;
 }
 
@@ -70,21 +46,21 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
   position: relative;
   height: 100%;
   padding: 8px 12px;
-  border-radius: var(--dash-r-card);
+  border-radius: var(--page-r-card);
   background: var(--dash-card);
-  box-shadow: 0 0 0 1px var(--dash-border);
-  transition: box-shadow 120ms var(--dash-ease);
+  box-shadow: 0 0 0 1px var(--page-card-ring);
+  transition: box-shadow 120ms var(--page-ease);
 }
-.dash-card:hover, .dash-card:focus-within { box-shadow: 0 0 0 1px var(--dash-border-strong); }
-.dash-card.dash-moving { opacity: 0.72; box-shadow: 0 0 0 1px var(--dash-border-strong); }
-.dash-card.dash-floating { position: absolute; inset-inline-start: 0; top: 0; z-index: 2; box-shadow: 0 0 0 1px var(--dash-border-strong), 0 8px 24px rgba(0, 0, 0, 0.08); }
+.dash-card:hover, .dash-card:focus-within { box-shadow: 0 0 0 1px var(--page-ring-strong); }
+.dash-card.dash-moving { opacity: 0.72; box-shadow: 0 0 0 1px var(--page-ring-strong); }
+.dash-card.dash-floating { position: absolute; inset-inline-start: 0; top: 0; z-index: 2; box-shadow: 0 0 0 1px var(--page-ring-strong), 0 8px 24px rgba(0, 0, 0, 0.08); }
 
 /* the grip, the self-refresh mark and the ⋯: ghost squares with 6px corners, the light fill under the pointer and the
    darker one while the menu is open */
 .dash-control { outline: none; }
-.dash-grip, .dash-menu { color: var(--dash-muted); }
-.dash-grip:hover, .dash-menu:hover { background: var(--dash-control-hover); color: var(--dash-fg); }
-.dash-grip:active, .dash-menu:active, .dash-menu[aria-expanded="true"] { background: var(--dash-control-on); color: var(--dash-fg); }
+.dash-grip, .dash-menu { color: var(--page-muted); }
+.dash-grip:hover, .dash-menu:hover { background: var(--page-hover); color: var(--page-fg); }
+.dash-grip:active, .dash-menu:active, .dash-menu[aria-expanded="true"] { background: var(--page-pressed); color: var(--page-fg); }
 .dash-grip { cursor: grab; touch-action: none; }
 .dash-moving .dash-grip { cursor: grabbing; }
 .dash-control:focus-visible, .dash-corner:focus-visible { box-shadow: 0 0 0 1px var(--ab-muted); }
@@ -92,14 +68,14 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 /* the corner's handle: an L of the border's colour, darker under the pointer, with focus, and while it moves */
 .dash-corner {
   position: absolute; inset-inline-end: 0; bottom: 0; width: 18px; height: 18px;
-  border-radius: 0 0 var(--dash-r-card) 0; outline: none; cursor: nwse-resize; touch-action: none;
+  border-radius: 0 0 var(--page-r-card) 0; outline: none; cursor: nwse-resize; touch-action: none;
 }
-:dir(rtl) .dash-corner, [dir="rtl"] .dash-corner { cursor: nesw-resize; border-radius: 0 0 0 var(--dash-r-card); }
+:dir(rtl) .dash-corner, [dir="rtl"] .dash-corner { cursor: nesw-resize; border-radius: 0 0 0 var(--page-r-card); }
 .dash-corner::after {
   content: ""; position: absolute; inset-inline-end: 4px; bottom: 4px; width: 8px; height: 8px;
   border-end-end-radius: 3px;
-  border-inline-end: 2px solid var(--dash-border-strong);
-  border-bottom: 2px solid var(--dash-border-strong);
+  border-inline-end: 2px solid var(--page-ring-strong);
+  border-bottom: 2px solid var(--page-ring-strong);
 }
 .dash-card:hover .dash-corner::after, .dash-corner:focus-visible::after, .dash-floating .dash-corner::after, .dash-moving .dash-corner::after {
   border-color: var(--ab-muted);
@@ -107,8 +83,8 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 
 /* the Allow over a card's body: the card's inner panel */
 .dash-ask {
-  border-radius: var(--dash-r-row);
-  background: var(--dash-panel);
+  border-radius: var(--page-r-row);
+  background: var(--page-panel);
 }
 
 .dash-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ab-fg) 18%, transparent) transparent; }
@@ -122,7 +98,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-mermaid .chat-markdown-mermaid { display: contents; }
 .dash-mermaid svg { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
 /* a kanban column inside the card, and its cards concentric with it (12px less the 6px inset) */
-.dash-lane { border-radius: var(--dash-r-row); background: var(--dash-panel); }
+.dash-lane { border-radius: var(--page-r-row); background: var(--page-panel); }
 .dash-lane-card { border-radius: 6px; background: var(--dash-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent); }
 .dash-audio { height: 36px; }
 /* a note's diagrams fit its card instead of scrolling sideways */
@@ -136,8 +112,8 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-note .chat-markdown a { color: var(--ab-fg); font-weight: 600; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
 .dash-note .chat-markdown a::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-inline-end: .25em; vertical-align: -.14em; background: var(--ab-fg-2); -webkit-mask: var(--dash-link-mark) center / contain no-repeat; mask: var(--dash-link-mark) center / contain no-repeat; }
 /* a table as a grid in a rounded box: a quiet header row, hairlines between the cells */
-.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--dash-border-strong); border-radius: var(--dash-r-row); overflow: hidden; }
-.dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--dash-border-strong); border-top: 1px solid var(--dash-border-strong); padding: 6px 12px; height: 36px; }
+.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--page-ring-strong); border-radius: var(--page-r-row); overflow: hidden; }
+.dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--page-ring-strong); border-top: 1px solid var(--page-ring-strong); padding: 6px 12px; height: 36px; }
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
 
@@ -176,11 +152,11 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
-  color: var(--dash-fg);
-  background: var(--dash-glass);
-  backdrop-filter: var(--dash-blur-clear);
-  -webkit-backdrop-filter: var(--dash-blur-clear);
-  box-shadow: 0 0 0 1px var(--dash-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08);
+  color: var(--page-fg);
+  background: var(--page-glass);
+  backdrop-filter: var(--page-blur-clear);
+  -webkit-backdrop-filter: var(--page-blur-clear);
+  box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08);
   animation: dash-tip-in 120ms ease-out;
 }
 .dash-tip { transition: opacity 120ms ease-out; }
@@ -188,7 +164,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 /* a hovered line or area: the rest of it fades back, the stretch around the point stays lit */
 .dash-hovering > .dash-line { opacity: 0.3; }
 .dash-hovering > .dash-area { opacity: 0.6; }
-.dash-tip-title { padding: 8px 12px; font-weight: 500; box-shadow: inset 0 -1px 0 var(--dash-bar-ring); }
+.dash-tip-title { padding: 8px 12px; font-weight: 500; box-shadow: inset 0 -1px 0 var(--page-bar-ring); }
 @keyframes dash-tip-in { from { opacity: 0; } }
 /* a gantt's task names stay at the start as its timeline scrolls under them */
 /* the board's own window: no rail, so its header starts at the window's edge (after macOS's traffic lights, or before
@@ -196,11 +172,8 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-window .page-frame > .app-header { padding-inline: 16px calc(var(--wco-right) + 12px); }
 html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-inline-start: 76px; }
 .dash-window .page-frame > .page-panel { margin: 0 4px 4px; }
-/* the header's icon button (opens the board's own window): the Workflows header's icon button, 28px with 8px corners,
-   the light fill under the pointer and the darker one pressed */
-.dash-head-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--dash-fg); outline: none; }
-.dash-head-icon:hover, .dash-head-icon:focus-visible { background: var(--dash-control-hover); }
-.dash-head-icon:active { background: var(--dash-control-on); }
+/* with no back and forward before it, the board's name sits at the header's start */
+.dash-window .page-tab-row[data-alone] { margin-inline-start: 8px; }
 /* a chart's intro as its card first appears: lines and areas draw on, bars grow one after another, the donut sweeps
    round, the gauge's notches fill, the heatmap comes in row by row and a plan's tasks one after another over 2.6s; a
    radar's rings and spokes spring out before each series sweeps round, a scatter's points pop in from left to right,
@@ -231,18 +204,10 @@ html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-in
 }
 /* a ```chart block in a note: a chart 220px tall in the note's flow */
 .dash-note-chart { position: relative; display: flex; flex-direction: column; height: 220px; margin: 8px 0; }
-/* without the desktop frame (the web app, or a window 720px wide or less) the header is the plain page header: a 15px
-   semibold title, the controls wrapping under it 12px apart */
-@media (max-width: 720px) {
-  .dash-board > .app-header { column-gap: 12px; }
-  .dash-board > .app-header > h1 { font-size: 15px; font-weight: 600; }
-}
-html[data-platform="web"] .dash-board > .app-header { column-gap: 12px; }
-html[data-platform="web"] .dash-board > .app-header > h1 { font-size: 15px; font-weight: 600; }
 
 /* the gantt (chartsMore.tsx): a framed grid of the task names, the days and the bars, dragged through time */
 .dash-gantt { --gantt-edge: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
-.dash-gantt-frame { position: relative; display: grid; border: 1px solid var(--gantt-edge); border-radius: var(--dash-r-row); overflow: hidden; }
+.dash-gantt-frame { position: relative; display: grid; border: 1px solid var(--gantt-edge); border-radius: var(--page-r-row); overflow: hidden; }
 .dash-gantt-corner { grid-area: 1 / 1; display: flex; align-items: flex-end; padding: 0 12px 12px; border-inline-end: 1px solid var(--gantt-edge); border-bottom: 1px solid var(--gantt-edge); font-size: 13px; line-height: 18px; color: var(--ab-muted); }
 .dash-gantt-head { grid-area: 1 / 2; position: relative; z-index: 2; border-bottom: 1px solid var(--gantt-edge); overflow: hidden; }
 .dash-gantt-month { position: absolute; top: 8px; padding-inline-start: 8px; font-size: 13px; line-height: 18px; color: var(--ab-muted); white-space: nowrap; pointer-events: none; }

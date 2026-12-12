@@ -190,36 +190,36 @@ export function PlanningView() {
     <PageFrame
       title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
-      titleHidden={!narrow}
       className="planning-page"
-      lead={(
+      lead={narrow || !empty ? (
         <>
           {narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
           {empty ? null : (
-            <>
-              <div className="no-drag flex items-center">
-                <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
-                  <button type="button" aria-label={`${t('planning.previous')} · ${unit}`} onClick={() => step(-1)} className="plan-top-icon" data-rtl-mirror><Icon icon={ChevronLeft} size={17} /></button>
-                </Tooltip>
-                <Tooltip label={`${t('planning.next')} · ${unit}`} side="bottom">
-                  <button type="button" aria-label={`${t('planning.next')} · ${unit}`} onClick={() => step(1)} className="plan-top-icon" data-rtl-mirror><Icon icon={ChevronRight} size={17} /></button>
-                </Tooltip>
-              </div>
-              <ViewTabs
-                label={t('planning.title')}
-                value={view}
-                onChange={setView}
-                options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
-              />
-            </>
+            <div className="page-top-nav no-drag">
+              <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
+                <button type="button" aria-label={`${t('planning.previous')} · ${unit}`} onClick={() => step(-1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronLeft} size={17} /></button>
+              </Tooltip>
+              <Tooltip label={`${t('planning.next')} · ${unit}`} side="bottom">
+                <button type="button" aria-label={`${t('planning.next')} · ${unit}`} onClick={() => step(1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronRight} size={17} /></button>
+              </Tooltip>
+            </div>
           )}
         </>
+      ) : undefined}
+      tabs={empty ? undefined : (
+        <ViewTabs
+          label={t('planning.title')}
+          value={view}
+          onChange={setView}
+          options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
+        />
       )}
       actions={(
         <>
+          {narrow && host && !empty ? <p className="plan-zone">{host}</p> : null}
           {zone ? <p className="plan-zone">{t('planning.timesIn', { zone })}</p> : null}
           {zone && !empty ? <span className="plan-top-sep" /> : null}
-          {empty ? null : <button type="button" disabled={showsToday} onClick={goToday} className="plan-top-btn">{t('planning.today')}</button>}
+          {empty ? null : <button type="button" disabled={showsToday} onClick={goToday} className="page-top-btn">{t('planning.today')}</button>}
         </>
       )}
     >

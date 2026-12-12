@@ -31,7 +31,7 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
   const shown = !titleHidden && !tabs;
   return (
     <section aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
-      <header className="app-header page-top drag">
+      <header className="app-header page-top drag" data-title={shown ? '' : undefined}>
         {lead}
         {shown ? (
           <div className="page-tab-row" data-alone={lead ? undefined : ''}>
@@ -43,7 +43,7 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
           </div>
         ) : <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1>}
         {tabs ? <div className="page-tab-row no-drag" data-alone={lead ? undefined : ''}>{tabs}</div> : null}
-        {actions ? <div className="page-top-actions no-drag">{actions}</div> : null}
+        {actions ? <div className={cn('page-top-actions', !shown && 'no-drag')}>{actions}</div> : null}
       </header>
       <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
     </section>

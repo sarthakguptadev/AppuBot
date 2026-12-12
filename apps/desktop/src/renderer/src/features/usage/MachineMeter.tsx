@@ -58,9 +58,9 @@ function Ring({ share, tone }: MachineReading) {
 function Item({ icon, reading }: { icon: LucideIcon; reading: MachineReading }) {
   return (
     <span className={cn('flex items-center gap-1.5 tabular-nums', TEXT[reading.tone])}>
-      <Icon icon={icon} size={14} />
+      <Icon icon={icon} size={14} className="usage-meter-icon" />
       <Ring {...reading} />
-      <span className="text-copy">{wholePercent(reading.share, intlLocale())}</span>
+      <span className="usage-meter-pct text-copy">{wholePercent(reading.share, intlLocale())}</span>
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function MachineMeter() {
   const r = readings(load, levels);
   const used = (x: { used: number; total: number }) => t('prefs.usage.machine.usedOf', { used: bytes(x.used), total: bytes(x.total) });
   return (
-    <span ref={anchor} className="inline-flex">
+    <span ref={anchor} className="inline-flex" data-page-drop>
       <button
         type="button"
         aria-haspopup="dialog"

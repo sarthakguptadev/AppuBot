@@ -682,7 +682,7 @@ function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: num
         role="tab"
         aria-selected={on}
         onClick={() => onPick(k)}
-        className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--lib-hover)] hover:text-fg')}
+        className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}
       >
         {on ? <SegmentChip raised={false} /> : null}
         <span className="relative">{t(`library.type.${k}`)}</span>
@@ -710,7 +710,7 @@ function Loading({ view }: { view: View }) {
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5">
-          {Array.from({ length: 12 }, (_, i) => <div key={i} className={cn('aspect-[4/3] rounded-[var(--lib-r-card)]', grey)} />)}
+          {Array.from({ length: 12 }, (_, i) => <div key={i} className={cn('aspect-[4/3] rounded-[var(--page-r-card)]', grey)} />)}
         </div>
       )}
     </div>

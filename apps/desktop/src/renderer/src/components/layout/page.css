@@ -136,6 +136,15 @@
 .page-top { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-height: 38px; flex-shrink: 0; padding-block: 2px 0; padding-inline: 26px 12px; }
 .page-top-nav { display: flex; flex: none; align-items: center; }
 .page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
+/* a page whose name sits in the joined tab: the name keeps its room (its full name, up to 280px, then an ellipsis) and
+   the actions give way first. They take the rest of the bar from the end (the room before them still drags the
+   window), shrink, and past that hide what a page marks data-page-drop. Pages can drop more with
+   @container page-actions queries too. */
+.page-top[data-title] > .page-tab-row { flex-shrink: 0; }
+.page-top[data-title] .page-tab[data-joined] { flex: none; max-width: 280px; }
+.page-top[data-title] > .page-top-actions { flex: 1 1 0; min-width: 0; justify-content: flex-end; container: page-actions / inline-size; }
+.page-top[data-title] > .page-top-actions > * { -webkit-app-region: no-drag; }
+@container page-actions (max-width: 320px) { [data-page-drop] { display: none !important; } }
 /* a button in the top bar: words (History), an icon (back, forward, +), and the page's one main action (Run) */
 .page-top-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--page-h-sm); padding: 0 8px; border-radius: 8px; font-size: var(--page-text-md); color: var(--page-fg); white-space: nowrap; }
 .page-top-btn:hover { background: var(--page-hover); }
