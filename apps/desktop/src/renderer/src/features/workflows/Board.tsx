@@ -63,7 +63,6 @@ export function newNode(kind: WorkflowNode['kind'], at: Point, bots: Bot[]): Wor
 }
 
 /** the one notice about deleting steps (a newer one takes its place) */
-const STEP_TOAST = 'workflow-steps-deleted';
 
 /** a folded group's card: this wide, with its ports where a step's are */
 const FOLDED_W = 240;
@@ -270,18 +269,24 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   }, [doc, bots, change, selected, setSelected, readOnly, view, sizeOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickIds = () => [...selected].filter((id) => byId.has(id));
+  // one notice about deleted steps at a time; each new one starts its own time on screen
+  const stepToast = useRef<string | null>(null);
+  const stepNotice = (toast: Parameters<typeof pushToast>[0]): string => {
+    if (stepToast.current) dismissToast(stepToast.current);
+    return (stepToast.current = pushToast(toast));
+  };
   const removeIds = (ids: string[]) => {
     if (readOnly) return;
     const gone = new Set(ids.filter((id) => !byId.get(id)?.locked));
     // only locked steps picked: why nothing went
-    if (!gone.size) { if (ids.some((id) => byId.has(id))) pushToast({ id: STEP_TOAST, title: t('workflows.lockedStep'), level: 'info' }); return; }
+    if (!gone.size) { if (ids.some((id) => byId.has(id))) stepNotice({ title: t('workflows.lockedStep'), level: 'info' }); return; }
     let after: BoardDoc | null = null;
     change((d) => (after = removeNodes(d, gone)));
     setSelected(new Set());
     const said = gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size });
     say(said);
     // Undo on the notice takes the delete back while nothing has changed on the board since
-    const toast = pushToast({ id: STEP_TOAST, title: said, level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); if (boardRef.current.doc === after) boardRef.current.undo(); } }] });
+    const toast = stepNotice({ title: said, level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); if (boardRef.current.doc === after) boardRef.current.undo(); } }] });
   };
   const dup = (ids: string[]) => {
     if (readOnly || !ids.length) return;

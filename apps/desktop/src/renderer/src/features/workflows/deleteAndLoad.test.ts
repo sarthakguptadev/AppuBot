@@ -118,4 +118,18 @@ describe('Deleting steps', () => {
     expect(document.querySelectorAll('.wf-node')).toHaveLength(1);
     expect(lastToast()?.title).toBe('Unlock it to delete it');
   });
+
+  it('puts a new notice in place of the last one, with its own time on screen', async () => {
+    await mount([wf('wfl_a', 'Alpha', 1, [step('n_a'), step('n_b', { x: 400, locked: true })])]);
+    const all = async () => { await act(async () => { stage().dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })); }); };
+    await all();
+    await key('Delete');
+    const first = lastToast()!;
+    await all();
+    await key('Delete');
+    const notices = getState().toasts;
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.title).toBe('Unlock it to delete it');
+    expect(notices[0]!.id).not.toBe(first.id);
+  });
 });
