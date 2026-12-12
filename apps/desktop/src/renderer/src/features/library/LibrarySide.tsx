@@ -38,8 +38,8 @@ export function useSideState(): [SideState, (p: Partial<SideState>) => void] {
 
 /** a row: 30px, 8px corners, the light fill under the pointer, the current one filled */
 const ROW = 'squircle flex h-[30px] w-full min-w-0 items-center gap-2 rounded-[8px] ps-2 pe-2.5 text-start text-copy outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]';
-const ROW_IDLE = 'text-fg-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] hover:text-fg';
-const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] font-medium text-fg';
+const ROW_IDLE = 'text-fg-2 hover:bg-[var(--lib-hover)] hover:text-fg';
+const ROW_ON = 'bg-[var(--lib-tool-on)] font-medium text-fg';
 /** the side's search: a 30px rounded rectangle on a light wash, its edge darker while typing */
 /** a row a drag is over: the accent's light fill with its edge; a line above or below it to go before or after it */
 const DROP_ROW = 'data-[drop-on=into]:bg-accent-soft data-[drop-on=into]:shadow-[inset_0_0_0_1px_var(--color-accent-strong)] data-[drop-on=before]:before:absolute data-[drop-on=before]:before:inset-x-1 data-[drop-on=before]:before:-top-px data-[drop-on=before]:before:h-0.5 data-[drop-on=before]:before:rounded-full data-[drop-on=before]:before:bg-accent data-[drop-on=after]:after:absolute data-[drop-on=after]:after:inset-x-1 data-[drop-on=after]:after:-bottom-px data-[drop-on=after]:after:h-0.5 data-[drop-on=after]:after:rounded-full data-[drop-on=after]:after:bg-accent';
@@ -47,7 +47,7 @@ const DROP_ROW = 'data-[drop-on=into]:bg-accent-soft data-[drop-on=into]:shadow-
 const INDENT = 18;
 /** a row's small round button (star, plus, ⋯) */
 const ROW_BUTTON = 'grid size-6 place-items-center rounded-[6px] outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
-const SEARCH = 'squircle no-drag flex h-[30px] items-center gap-2 rounded-[8px] bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] px-2.5 text-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-within:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_16%,transparent)]';
+const SEARCH = 'squircle no-drag flex h-[var(--lib-h-md)] items-center gap-2 rounded-[8px] bg-[var(--lib-card)] px-2.5 text-muted shadow-[0_0_0_1px_var(--lib-bar-ring)] focus-within:shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_24%,transparent)]';
 
 export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabel }: {
   place: Place;

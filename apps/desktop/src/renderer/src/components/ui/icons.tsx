@@ -34,7 +34,7 @@ import {
   Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
   Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, Home01Icon, ArrowUpRight01Icon,
-  TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
+  TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, HandIcon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
   ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
   MusicNote01Icon, Video01Icon, Message01Icon, Mail01Icon, MicOff02Icon, AudioLinesIcon, SourceCodeIcon,
@@ -334,6 +334,8 @@ export const Accessibility = createIcon(AccessIcon, 'Accessibility');
 /** macOS's own Accessibility mark (a person, arms out), for pictures of System Settings */
 export const AccessibilityPerson = createIcon(PersonStandingIcon, 'AccessibilityPerson');
 export const Hand = createIcon(TouchInteraction01Icon, 'Hand');
+/** an open hand: the board's pan tool */
+export const OpenHand = createIcon(HandIcon, 'OpenHand');
 export const MousePointerClick = createIcon(MouseLeftClick01Icon, 'MousePointerClick');
 const Navigation03 = createIcon(Navigation03Icon, 'Navigation03');
 /** Computer use: the pointer a bot drives, mirrored so it leans left like a mouse pointer. */

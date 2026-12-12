@@ -7,7 +7,6 @@ import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { SEGMENT_RECT, SEGMENT_TRACK_RECT } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer, rpc } from '../../lib/gateway';
@@ -27,12 +26,8 @@ const NARROW_PX = 720;
 /** what the page shows, kept while the app runs */
 let kept: { view: View; anchor: number | null } = { view: 'week', anchor: null };
 
-/** a card's edge, and a day's: a 1px line inside the box */
-const EDGE = 'shadow-[inset_0_0_0_1px_var(--ab-hairline)]';
-const EDGE_SOFT = 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-hairline)_55%,transparent)]';
-const EDGE_TODAY = 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-accent)_55%,transparent)]';
 /** a row inside a card: a light fill under the pointer, the darker one pressed */
-const ROW = 'outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]';
+const ROW = 'plan-row';
 
 /** Escape closes the page, unless it is for a field, a menu, a list or a dialog */
 function escapeCloses(e: KeyboardEvent): boolean {
@@ -195,53 +190,58 @@ export function PlanningView() {
     <PageFrame
       title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
+      titleHidden={!narrow}
       className="planning-page"
-      lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
-      actions={zone ? <p className="truncate text-note text-muted">{t('planning.timesIn', { zone })}</p> : null}
+      lead={(
+        <>
+          {narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
+          {empty ? null : (
+            <>
+              <div className="no-drag flex items-center">
+                <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
+                  <button type="button" aria-label={`${t('planning.previous')} · ${unit}`} onClick={() => step(-1)} className="plan-top-icon" data-rtl-mirror><Icon icon={ChevronLeft} size={17} /></button>
+                </Tooltip>
+                <Tooltip label={`${t('planning.next')} · ${unit}`} side="bottom">
+                  <button type="button" aria-label={`${t('planning.next')} · ${unit}`} onClick={() => step(1)} className="plan-top-icon" data-rtl-mirror><Icon icon={ChevronRight} size={17} /></button>
+                </Tooltip>
+              </div>
+              <ViewTabs
+                label={t('planning.title')}
+                value={view}
+                onChange={setView}
+                options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
+              />
+            </>
+          )}
+        </>
+      )}
+      actions={(
+        <>
+          {zone ? <p className="plan-zone">{t('planning.timesIn', { zone })}</p> : null}
+          {zone && !empty ? <span className="plan-top-sep" /> : null}
+          {empty ? null : <button type="button" disabled={showsToday} onClick={goToday} className="plan-top-btn">{t('planning.today')}</button>}
+        </>
+      )}
     >
-      <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
+      <div className="plan-body @container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
         {empty ? <PlanHero bots={bots} now={now} /> : (
-        <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
-              <Tooltip label={`${t('planning.previous')} · ${unit}`}>
-                <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={`${t('planning.previous')} · ${unit}`} className="rtl:-scale-x-100" onClick={() => step(-1)} />
-              </Tooltip>
-              <button
-                type="button"
-                disabled={showsToday}
-                onClick={goToday}
-                className="ab-press ab-edge squircle no-drag inline-flex h-8 shrink-0 items-center rounded-[8px] bg-surface-2 px-3 text-ui font-semibold tracking-ui text-fg outline-none hover:bg-surface-3 active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-40"
-              >
-                {t('planning.today')}
-              </button>
-              <Tooltip label={`${t('planning.next')} · ${unit}`}>
-                <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label={`${t('planning.next')} · ${unit}`} className="rtl:-scale-x-100" onClick={() => step(1)} />
-              </Tooltip>
-              <h2 className="ms-2 min-w-0 truncate text-copy font-medium whitespace-nowrap text-fg tabular-nums" aria-live="polite">{range}</h2>
-            </div>
-            <ViewSwitch
-              label={t('planning.title')}
-              value={view}
-              onChange={setView}
-              options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
-            />
-          </div>
-          {clockDay !== undefined && !failed ? <div className="-mt-1"><ClockBand day={clockDay} /></div> : null}
+        <div className="flex flex-col gap-4 px-6 pt-5 pb-6">
+          <h2 className="plan-range" aria-live="polite">{range}</h2>
+          {clockDay !== undefined && !failed ? <ClockBand day={clockDay} /> : null}
           {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
-          <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_272px]">
+          <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_288px]">
             {view === 'day' ? (
               <DayList runs={plan.get(anchor) ?? []} botOf={botOf} onCreate={bots.length && canCreateOn(anchor, now) ? (at) => setCreating({ ...at, day: anchor }) : undefined} />
             ) : (
-              <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1.5">
                 {view === 'month' ? (
-                  <div className="grid grid-cols-7 gap-1 @max-[920px]:hidden" aria-hidden>
+                  <div className="grid grid-cols-7 gap-1.5 @max-[920px]:hidden" aria-hidden>
                     {shown.slice(0, 7).map((d) => (
-                      <span key={d} className="truncate px-[7px] text-note text-muted">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+                      <span key={d} className="plan-weekday">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
                     ))}
                   </div>
                 ) : null}
-                <div className="grid grid-cols-7 gap-1 @max-[920px]:grid-cols-1">
+                <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
                   {shown.map((d) => {
                     const outside = view === 'month' && new Date(d).getMonth() !== month;
                     return (
@@ -277,24 +277,40 @@ export function PlanningView() {
 /** a click that lands on the card itself, not on one of its buttons */
 const onEmpty = (e: { target: EventTarget }) => !(e.target as HTMLElement).closest('button');
 
-/** Day, Week or Month: segments on a rounded track */
-function ViewSwitch({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
-  const group = useRef<HTMLDivElement>(null);
-  // the chosen segment's pill: it slides to a new pick, and is put in place without sliding on first paint or a resize
-  const [pill, setPill] = useState<{ left: number; width: number; slide: boolean } | null>(null);
-  const placed = useRef(false);
+/**
+ * Day, Week or Month: tabs in the header. The picked one has no fill of its own: the shape under it (the page's colour,
+ * a hairline round its top and a curved foot each side) joins it to the page and slides to the tab picked, its trailing
+ * edge a beat behind.
+ */
+function ViewTabs({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  const shape = useRef<HTMLSpanElement>(null);
+  const last = useRef<number | null>(null);
   useLayoutEffect(() => {
-    const el = group.current;
-    if (!el) return;
+    const box = row.current, el = shape.current;
+    if (!box || !el) return;
     const place = (slide: boolean) => {
-      const b = el.querySelector<HTMLElement>('[aria-checked="true"]');
-      if (b) setPill({ left: b.offsetLeft, width: b.offsetWidth, slide });
+      const tab = box.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!tab) return;
+      const r = box.getBoundingClientRect(), b = tab.getBoundingClientRect();
+      const left = b.left - r.left;
+      const prev = last.current;
+      const moving = slide && prev !== null && prev !== left;
+      el.style.setProperty('--plan-shape-start-delay', moving && left > prev ? '70ms' : '0ms');
+      el.style.setProperty('--plan-shape-end-delay', moving && left < prev ? '70ms' : '0ms');
+      if (!moving) el.dataset.instant = '';
+      el.style.left = `${left}px`;
+      el.style.right = `${r.right - b.right}px`;
+      el.style.top = `${b.top - r.top}px`;
+      el.style.height = `${r.bottom - b.top}px`;
+      delete el.dataset.hidden;
+      if (!moving) { void el.offsetWidth; delete el.dataset.instant; }
+      last.current = left;
     };
-    place(placed.current);
-    placed.current = true;
-    let size = el.offsetWidth;
-    const ro = new ResizeObserver(() => { if (el.offsetWidth !== size) { size = el.offsetWidth; place(false); } });
-    ro.observe(el);
+    place(true);
+    let size = `${box.offsetWidth}x${box.offsetHeight}`;
+    const ro = new ResizeObserver(() => { const now = `${box.offsetWidth}x${box.offsetHeight}`; if (now !== size) { size = now; place(false); } });
+    ro.observe(box);
     return () => ro.disconnect();
   }, [value]);
   const onKey = (e: ReactKeyboardEvent) => {
@@ -302,30 +318,16 @@ function ViewSwitch({ value, onChange, options, label }: { value: View; onChange
     if (next === null) return;
     e.preventDefault();
     onChange(options[next]!.value);
-    group.current?.querySelectorAll('button')[next]?.focus();
+    row.current?.querySelectorAll('button')[next]?.focus();
   };
   return (
-    <div ref={group} role="radiogroup" aria-label={label} className={cn(SEGMENT_TRACK_RECT, 'relative gap-[3px] rounded-[8px] shadow-[inset_0_0_0_1px_var(--ab-hairline)]')} onKeyDown={onKey}>
-      {pill ? (
-        <span
-          aria-hidden
-          style={{ left: pill.left, width: pill.width }}
-          className={cn('squircle absolute top-[3px] bottom-[3px] rounded-[6px] bg-surface shadow-lift dark:bg-[rgba(255,255,255,.07)]', pill.slide && 'transition-[left,width] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none')}
-        />
-      ) : null}
+    <div ref={row} role="tablist" aria-label={label} className="plan-tabs no-drag" onKeyDown={onKey}>
+      <span ref={shape} aria-hidden className="plan-tab-shape" data-hidden="" />
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            className={cn(SEGMENT_RECT, 'h-7 rounded-[6px] px-3 text-[14px]', on ? 'text-fg' : 'text-muted hover:text-fg')}
-            onClick={() => onChange(o.value)}
-          >
-            <span className="relative">{o.label}</span>
+          <button key={o.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className="plan-tab" onClick={() => onChange(o.value)}>
+            {o.label}
           </button>
         );
       })}
@@ -348,26 +350,27 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
       aria-current={today ? 'date' : undefined}
       onClick={onCreate ? (e) => { if (onEmpty(e)) onCreate({ x: e.clientX, y: e.clientY, day }); } : undefined}
       onContextMenu={onCreate ? (e) => { e.preventDefault(); onCreate({ x: e.clientX, y: e.clientY, day }); } : undefined}
+      data-today={today || undefined}
+      data-past={past || undefined}
+      data-outside={outside || undefined}
+      data-creating={creating || undefined}
       className={cn(
-        'group/day squircle relative flex min-w-0 flex-col gap-1 rounded-[12px] p-1.5',
-        onCreate && 'cursor-pointer hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
-        creating && 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
+        'plan-day group/day relative flex min-w-0 flex-col gap-1',
+        onCreate && 'plan-day-open cursor-pointer',
         view === 'week' ? 'min-h-48' : 'min-h-28',
         '@max-[920px]:min-h-0',
         '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
         outside && '@max-[920px]:hidden',
-        !(creating) && (today ? EDGE_TODAY : outside ? EDGE_SOFT : EDGE),
-        !past && !outside && 'bg-surface',
       )}
     >
       <button
         type="button"
         onClick={onOpen}
         aria-label={t('planning.showDay', { day: longDay(day) })}
-        className={cn('squircle flex h-8 w-full shrink-0 items-center gap-1.5 rounded-[6px] px-1.5 text-start text-lead', ROW)}
+        className={cn('plan-day-head', ROW)}
       >
-        <span className={cn('text-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
-        <span className={cn('tabular-nums', today ? 'font-semibold text-accent' : outside ? 'text-muted' : 'font-semibold text-fg')}>{date.getDate()}</span>
+        <span className={cn('plan-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+        <span className="plan-day-number">{date.getDate()}</span>
       </button>
       {onCreate ? (
         <Tooltip label={t('routines.new')}>
@@ -375,24 +378,21 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
             type="button"
             aria-label={t('planning.create.on', { day: longDay(day) })}
             onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onCreate({ x: r.right, y: r.top, day }); }}
-            className={cn(
-              'absolute end-1.5 top-1.5 grid size-6 place-items-center rounded-full text-muted opacity-0 outline-none transition-opacity duration-150 hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] group-hover/day:opacity-100',
-              creating && 'opacity-100',
-            )}
+            className={cn('plan-day-add group-hover/day:opacity-100', creating && 'opacity-100')}
           >
             <Icon icon={Plus} size={14} />
           </button>
         </Tooltip>
       ) : null}
       {runs.length ? (
-        <div className="flex min-w-0 flex-col items-start gap-0.5">
+        <div className="flex min-w-0 flex-col items-start gap-1">
           {runs.slice(0, cap).map((r) => <RunChip key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} tall={view === 'week'} />)}
           {extra > 0 ? (
             <button
               type="button"
               onClick={onOpen}
               aria-label={t('planning.showAll', { day: longDay(day), count: runs.length })}
-              className={cn('squircle flex h-6 shrink-0 items-center rounded-[6px] px-2 text-start text-lead font-medium text-muted tabular-nums', ROW)}
+              className={cn('plan-more', ROW)}
             >
               {t('planning.more', { count: extra })}
             </button>
@@ -431,10 +431,10 @@ function useHistory(days: readonly number[], routines: readonly unknown[]): Rout
 function StatusMark({ run }: { run: PlanRun }) {
   return (
     <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-      {run.status === 'paused' ? <Icon icon={Pause} size={12} className="text-muted" />
-        : run.status === 'completed' ? <Icon icon={Check} size={12} className="text-success" />
-          : run.status === 'failed' ? <Icon icon={X} size={12} className="text-danger" />
-            : <span className="size-2 rounded-full bg-accent" />}
+      {run.status === 'paused' ? <Icon icon={Pause} size={12} className="plan-muted" />
+        : run.status === 'completed' ? <Icon icon={Check} size={12} className="plan-success" />
+          : run.status === 'failed' ? <Icon icon={X} size={12} className="plan-danger" />
+            : <span className="plan-dot" />}
     </span>
   );
 }
@@ -446,34 +446,25 @@ const statusText = (run: PlanRun) => tr(STATUS_KEY[run.status]);
 function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall: boolean }) {
   const name = run.routine.name;
   const time = clockTime(run.at);
-  const paused = run.status === 'paused';
   return (
     <button
       type="button"
       onClick={() => ui.openModal({ kind: 'routine', routineId: run.routine.id })}
       aria-label={`${name}, ${time}, ${statusText(run)}`}
-      className={cn(
-        'squircle flex min-h-7 w-full min-w-0 shrink-0 rounded-[6px] px-1.5 py-1 text-start text-ui',
-        tall ? 'flex-col gap-0.5' : 'items-center gap-1',
-        paused
-          ? 'opacity-60 outline-1 -outline-offset-1 outline-dashed outline-[var(--ab-hairline)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]'
-          : run.status === 'failed'
-            ? 'bg-danger-soft hover:bg-[color-mix(in_srgb,var(--ab-danger)_22%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-danger)_28%,transparent)]'
-            : 'bg-surface hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-surface))] active:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))]',
-        'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] focus-visible:outline-none',
-      )}
+      data-status={run.status}
+      className={cn('plan-run', tall ? 'flex-col gap-0.5' : 'items-center gap-1')}
     >
       <span className="flex w-full min-w-0 items-center gap-1">
         <StatusMark run={run} />
-        <span className="shrink-0 text-muted tabular-nums">{time}</span>
+        <span className="plan-muted shrink-0 tabular-nums">{time}</span>
         {tall ? (
           <>
             <span className="flex-1" />
             {bot ? <BotAvatar bot={bot} size={16} still /> : null}
           </>
-        ) : <span className={cn('min-w-0 flex-1 truncate', run.status === 'completed' ? 'text-muted' : 'text-fg')}>{name}</span>}
+        ) : <span className="plan-run-name min-w-0 flex-1 truncate">{name}</span>}
       </span>
-      {tall ? <span className={cn('line-clamp-2 leading-[1.3] break-words', run.status === 'completed' ? 'text-muted' : 'text-fg')}>{name}</span> : null}
+      {tall ? <span className="plan-run-name line-clamp-2 leading-[1.3] break-words">{name}</span> : null}
     </button>
   );
 }
@@ -486,9 +477,9 @@ function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string
     <button
       type="button"
       onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onCreate({ x: r.right, y: r.top }); }}
-      className="squircle ab-press mt-1 inline-flex h-8 w-fit items-center gap-1.5 rounded-[8px] px-2.5 text-ui font-semibold text-fg-2 outline-none hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      className="plan-add"
     >
-      <Icon icon={Plus} size={15} />
+      <Icon icon={Plus} size={16} />
       {t('routines.new')}
     </button>
   ) : null;
@@ -501,16 +492,16 @@ function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string
     onClick: (e: ReactMouseEvent) => { if (onEmpty(e)) at(e); },
     onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); at(e); },
   } : {};
-  if (!hours.length) return <div {...space} className={cn('flex flex-col items-start', onCreate && 'cursor-pointer')}><p className="py-2 text-ui text-muted">{t('planning.empty')}</p>{add}</div>;
+  if (!hours.length) return <div {...space} className={cn('plan-card flex flex-col items-start', onCreate && 'cursor-pointer')}><p className="plan-empty">{t('planning.empty')}</p>{add}</div>;
   return (
-    <div {...space} className={cn('flex min-w-0 flex-col', onCreate && 'cursor-pointer')}>
+    <div {...space} className={cn('plan-card flex min-w-0 flex-col', onCreate && 'cursor-pointer')}>
       {hours.map(([h, list]) => (
         <section
           key={h}
           data-hour={new Date(h).getHours()}
-          className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t"
+          className="plan-hour grid grid-cols-[64px_minmax(0,1fr)] gap-2"
         >
-          <span className="pt-2 text-note font-medium text-muted tabular-nums">{new Date(h).toLocaleTimeString(intlLocale(), { hour: 'numeric' })}</span>
+          <span className="plan-hour-label">{new Date(h).toLocaleTimeString(intlLocale(), { hour: 'numeric' })}</span>
           <ul className="flex min-w-0 flex-col gap-0.5">
             {list.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={clockTime(r.at)} />)}
           </ul>
@@ -525,13 +516,13 @@ function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string
 function Upcoming({ runs, botOf, now }: { runs: PlanRun[]; botOf: Map<string, Bot>; now: number }) {
   const t = useT();
   return (
-    <section aria-label={t('planning.upcoming')} className={cn('squircle flex min-w-0 flex-col gap-2 rounded-[12px] p-3', EDGE)}>
-      <h3 className="text-ui font-medium text-muted">{t('planning.upcoming')}</h3>
+    <section aria-label={t('planning.upcoming')} className="plan-card flex min-w-0 flex-col gap-1">
+      <h3 className="plan-card-label">{t('planning.upcoming')}</h3>
       {runs.length ? (
         <ul className="flex min-w-0 flex-col gap-0.5">
           {runs.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={whenText(r.at, now)} />)}
         </ul>
-      ) : <p className="text-ui text-muted">{t('planning.empty')}</p>}
+      ) : <p className="plan-empty">{t('planning.empty')}</p>}
     </section>
   );
 }
@@ -547,12 +538,12 @@ function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: s
         type="button"
         onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
         aria-label={t('planning.openRoutine', { name: r.name })}
-        className={cn('squircle flex min-w-0 flex-1 items-start gap-2 rounded-[8px] px-2 py-1.5 text-start', ROW)}
+        className={cn('plan-entry', ROW)}
       >
         <span className="mt-0.5"><StatusMark run={run} /></span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-copy text-fg">{r.name}</span>
-          <span className={cn('truncate text-ui', run.status === 'failed' ? 'text-danger' : 'text-muted')}>{meta}</span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="plan-entry-name">{r.name}</span>
+          <span className={cn('plan-entry-meta', run.status === 'failed' && 'plan-danger')}>{meta}</span>
         </span>
       </button>
       {bot ? (
@@ -561,7 +552,7 @@ function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: s
             type="button"
             onClick={() => ui.selectBot(bot.id)}
             aria-label={t('planning.openChat', { name: bot.name })}
-            className="grid size-8 shrink-0 place-items-center rounded-full outline-none hover:bg-surface-2 active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            className="plan-bot"
           >
             <BotAvatar bot={bot} size={24} still />
           </button>

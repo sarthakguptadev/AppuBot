@@ -40,10 +40,10 @@ const ASPECT_MIN = 0.45;
 const ASPECT_MAX = 2.6;
 
 /** a tile's box: the Files tab's corner and fill */
-const BOX = 'chat-page relative block overflow-hidden rounded-[12px] bg-agent-bubble';
+const BOX = 'relative block overflow-hidden rounded-[var(--lib-r-card)] bg-[var(--lib-card)]';
 const FOCUS = 'outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 /** over a picture: the clip's play mark, the ⋯ */
-const OVER = 'bg-[color-mix(in_srgb,var(--ab-content)_72%,transparent)] text-fg backdrop-blur-sm';
+const OVER = 'bg-[var(--lib-glass)] text-fg [-webkit-backdrop-filter:var(--lib-blur-clear)] [backdrop-filter:var(--lib-blur-clear)]';
 
 export const isPicture = (i: LibraryItem): boolean => !i.link && i.kind === 'image';
 /** files the page can act on together (download, delete): those the computer keeps */
@@ -167,7 +167,7 @@ export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 40 | 4
 
 /** a tile's edge: a hairline that darkens under the pointer */
 function Edge() {
-  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] group-hover/tile:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_13%,transparent)]" />;
+  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--lib-card-ring)] group-hover/tile:shadow-[inset_0_0_0_1px_var(--lib-ring-strong)]" />;
 }
 
 /** the actions a file has, in its ⋯ menu */
@@ -256,7 +256,7 @@ function ItemMenu({ item, over, always, className }: { item: LibraryItem; over?:
               'grid size-7 place-items-center rounded-[7px] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
               always ? 'text-muted' : 'opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 aria-expanded:opacity-100',
               over
-                ? cn(OVER, 'hover:bg-[color-mix(in_srgb,var(--ab-content)_88%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-content)_92%,transparent)]')
+                ? cn(OVER, 'hover:bg-[var(--lib-card)] aria-expanded:bg-[var(--lib-card)]')
                 : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:text-fg aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg',
             )}
           >
