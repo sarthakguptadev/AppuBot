@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'Voller Zugriff führt Befehle aus, ohne zu fragen, auch solche, die in einer Nachricht von jemand anderem versteckt sind.',
   'bots.askNudge.switch': 'Auf Fragen umstellen',
   'bots.panel.computerUse': 'Computersteuerung',
+  'bots.panel.computerUse.off': 'In den Einstellungen aus',
   'bots.panel.macAccess': 'Mac-Zugriff',
   'bots.panel.macAccess.aria': 'macOS hat AppuBot noch keine Bedienungshilfen und Bildschirmaufnahme erlaubt. Erlauben',
   'bots.panel.allow': 'Erlauben',

@@ -11,9 +11,9 @@ import {
 } from './store';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
+import { forgetBot, leaveBot } from './botRemoval';
 import { t as tr } from './i18n';
 import { drafts } from '../features/chat/attachments';
-import { botTab, closeChatTab } from '../components/layout/chatTabState';
 import { moveDraft } from '../features/chat/drafts';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
@@ -138,18 +138,28 @@ export async function prefetchChats(): Promise<void> {
  * Run `send` once the computer on screen can take it: at once on this Mac; on a cloud computer once it has woken (the
  * change already shows meanwhile). Throws when it can't.
  */
-async function whenUp<R>(send: () => Promise<R>): Promise<R> {
+export async function whenUp<R>(send: () => Promise<R>): Promise<R> {
   if (activeComputer() === 'cloud' && !(await whenCloudReady())) {
     throw new GatewayError('not_connected', tr('app.error.cloudNoAnswer'));
   }
   return send();
 }
 
+/**
+ * `whenUp` for a call about a bot: one still being made here (a `local:` id) waits for the computer's own id first,
+ * so a change made in its first moments goes to the bot the computer made. Throws when it wasn't made.
+ */
+async function onBot<R>(botId: string, send: (id: string) => Promise<R>): Promise<R> {
+  const id = await realId(botId);
+  if (!id) throw new GatewayError('not_found', tr('app.error.botNotMade'));
+  return whenUp(() => send(id));
+}
+
 /** Pin a bot to the top of the roster (a tile), or back into the list: at once, put back if the computer refuses. */
 export async function setPinned(bot: { id: string; name: string }, pinned: boolean): Promise<void> {
   await optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields: { pinned } }],
-    () => whenUp(() => rpc('bots.update', { id: bot.id, patch: { pinned } })),
+    () => onBot(bot.id, (id) => rpc('bots.update', { id, patch: { pinned } })),
     { errorTitle: pinned ? tr('app.error.pin', { name: bot.name }) : tr('app.error.unpin', { name: bot.name }), answered: (b) => ({ coll: 'bots', entity: b }) },
   );
 }
@@ -407,7 +417,7 @@ export async function updateBot(bot: { id: string; name: string }, patch: Method
   for (const k of ['characterId', 'modelId', 'modeId']) if (fields[k] === '') fields[k] = undefined;
   return optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields }],
-    () => whenUp(() => rpc('bots.update', { id: bot.id, patch })),
+    () => onBot(bot.id, (id) => rpc('bots.update', { id, patch })),
     { errorTitle: opts.errorTitle ?? tr('app.error.saveBot', { name: bot.name }), answered: (b) => ({ coll: 'bots', entity: b }) },
   );
 }
@@ -449,19 +459,14 @@ export function deleteBot(bot: { id: string; name: string }, opts: { body: strin
   confirm({
     title: tr('app.deleteBot.title', { name: bot.name }), body: opts.body, confirmLabel: opts.confirmLabel, danger: true,
     onConfirm: () => {
-      const s = getState();
-      // its chat on screen: its tab closes, so the tab beside it shows (none left: no chat open); behind a room or a
-      // page, the next bot in the roster takes its place
-      if (s.selectedBotId === bot.id && s.selectedGroupId === null && !s.mainPage) closeChatTab(botTab(bot.id));
-      else if (s.selectedBotId === bot.id) {
-        const next = s.bots.find((b) => b.id !== bot.id);
-        if (next) ui.selectBot(next.id); else setState({ selectedBotId: null, selectedThreadId: null });
-      }
+      // its chat on screen: its tab closes, so the tab beside it shows; the only tab, or behind a room or a page, the
+      // next bot down the sidebar takes its place
+      leaveBot(bot.id);
       void optimistic(
         [{ kind: 'remove', coll: 'bots', id: bot.id }],
-        () => whenUp(() => rpc('bots.delete', { id: bot.id, ...(opts.deleteWorkspace !== undefined ? { deleteWorkspace: opts.deleteWorkspace } : {}) })),
+        () => onBot(bot.id, (id) => rpc('bots.delete', { id, ...(opts.deleteWorkspace !== undefined ? { deleteWorkspace: opts.deleteWorkspace } : {}) })),
         { errorTitle: tr('app.error.deleteBot', { name: bot.name }) },
-      );
+      ).then((gone) => { if (gone) forgetBot(bot.id); });
     },
   });
 }

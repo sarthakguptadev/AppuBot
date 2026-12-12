@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'L’accès complet lance des commandes sans demander, même celles cachées dans un message de quelqu’un d’autre.',
   'bots.askNudge.switch': 'Passer sur Demander',
   'bots.panel.computerUse': 'Contrôle de l’ordinateur',
+  'bots.panel.computerUse.off': 'Désactivé dans les Réglages',
   'bots.panel.macAccess': 'Accès au Mac',
   'bots.panel.macAccess.aria': 'macOS n’a pas encore accordé à AppuBot l’Accessibilité et l’Enregistrement de l’écran. Autoriser',
   'bots.panel.allow': 'Autoriser',

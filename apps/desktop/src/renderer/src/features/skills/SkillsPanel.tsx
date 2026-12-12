@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Skill } from '@appubot/protocol';
 import { BookOpen, ChevronRight, GraduationCap, Sparkles, Wand2 } from '../../components/ui/icons';
-import { Badge, Card, EmptyState, Icon, Skeleton, cn, type BadgeTone } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Icon, Skeleton, cn, type BadgeTone } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { call } from '../../lib/actions';
 import { timeAgo } from '@appubot/chat-core';
@@ -9,6 +9,7 @@ import { useNow } from '../../lib/hooks';
 import { TEACH } from '../../lib/platform';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { getState, selectSelectedBot, selectSelectedThread, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { isLocalId } from '../../lib/outbox';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
@@ -49,6 +50,8 @@ export function SkillsPanel() {
   const allSkills = useStore((s) => s.skills);
   /** the bot whose list was answered since the tab opened: until then an empty list is not news yet */
   const [answered, setAnswered] = useState<string | null>(null);
+  /** the bot whose list the computer refused to read */
+  const [failed, setFailed] = useState<string | null>(null);
   const now = useNow(60_000);
   const botId = bot?.id;
   // the computer on screen's connection: right after switching computers it isn't up yet, so the list waits for it
@@ -59,11 +62,13 @@ export function SkillsPanel() {
   // while the computer can't be asked (a cloud computer asleep)
   const readBefore = useStore((s) => !!botId && !!s.remembered[`loaded:skills:${botId}`]);
   const load = async (id: string) => {
+    // a bot still being made has nothing to read yet: its list is read once the computer has it
+    if (isLocalId(id)) return;
     const from = activeComputer();
     const list = await call('skills.list', { botId: id }, { errorTitle: tr('skills.error.load') });
     if (list) { mergeBotSkills(id, list); remember(`loaded:skills:${id}`, true, from); }
     // a read the connection cut off is asked again once it is back
-    if (list || getState().conn === 'connected') setAnswered(id);
+    if (list || getState().conn === 'connected') { setAnswered(id); setFailed(list ? null : id); }
   };
 
   // no Refresh button (the owner's call, 2026-11-17: skills are taught or the bot is asked to save one): the list is
@@ -116,6 +121,11 @@ export function SkillsPanel() {
         {skills.length === 0 ? (
           answered !== bot.id && (connected || !readBefore) ? (
             <Skeleton />
+          ) : failed === bot.id ? (
+            <EmptyState
+              icon={Wand2} title={tr('skills.error.load')}
+              action={<Button size="sm" variant="secondary" onClick={() => { setAnswered(null); void load(bot.id); }}>{tr('chat.failure.retry')}</Button>}
+            />
           ) : (
             <EmptyState
               icon={Wand2}

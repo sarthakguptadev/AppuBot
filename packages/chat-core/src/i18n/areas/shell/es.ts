@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'El acceso total ejecuta comandos sin preguntar, incluso los ocultos en un mensaje de otra persona.',
   'bots.askNudge.switch': 'Cambiar a Preguntar',
   'bots.panel.computerUse': 'Uso del ordenador',
+  'bots.panel.computerUse.off': 'Desactivado en Ajustes',
   'bots.panel.macAccess': 'Acceso al Mac',
   'bots.panel.macAccess.aria': 'macOS aún no ha dado a AppuBot los permisos de Accesibilidad y Grabación de pantalla. Permitir',
   'bots.panel.allow': 'Permitir',

@@ -25,6 +25,7 @@ import { openInApp } from './FileViewer';
 import type { ChatRef } from '../library/library';
 import { ClipPlayer } from './ClipPlayer';
 import { activeComputer } from '../../lib/gateway';
+import { isLocalId } from '../../lib/outbox';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
 
@@ -278,6 +279,20 @@ const SECTIONS: readonly { kind: FileKind; label: 'files.kind.visuals' | 'files.
 /** which kinds are open, for the run (a tab switch or another bot keeps them as they were) */
 const openKinds = new Set<FileKind>();
 
+const NO_FILES: FileAttachment[] = [];
+
+/** Live arrivals first (newest), then the listed page, each file once; at most 100. */
+export function mergeFiles(live: readonly FileAttachment[], listed: readonly FileAttachment[]): FileAttachment[] {
+  const seen = new Set<string>();
+  const merged: FileAttachment[] = [];
+  for (const f of [...live, ...listed]) {
+    if (seen.has(f.id)) continue;
+    seen.add(f.id);
+    merged.push(f);
+  }
+  return merged.slice(0, 100);
+}
+
 /** A kind's row: its icon, name and count, opening to its files under it. */
 function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; count: number; children: ReactNode }) {
   useT();
@@ -301,44 +316,39 @@ function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; cou
   );
 }
 
-/** Recent files sent or received by bots (live-updated via file.created). */
+/** The recent files of the bot on screen, sent or received in its chats (live-updated via file.created). */
 export function FilesPanel() {
   useT();
-  const files = useStore((s) => s.files);
-  /** the list was answered since the tab opened: until then an empty one is not news yet */
-  const [answered, setAnswered] = useState(false);
+  const botId = useStore((s) => selectSelectedBot(s)?.id ?? null);
+  const files = useStore((s) => (botId && s.filesBot === botId ? s.files : NO_FILES));
+  /** the bot whose list was answered since the tab opened (until then an empty one is not news yet), or refused */
+  const [answered, setAnswered] = useState<{ botId: string; ok: boolean } | null>(null);
+  /** Try again after a failed read */
+  const [attempt, setAttempt] = useState(0);
   // read on this computer before: the kept list (a cloud computer's) shows at once, and an empty one says so while the
   // computer can't be asked (asleep)
-  const readBefore = useStore((s) => !!s.remembered['loaded:files']);
+  const readBefore = useStore((s) => !!botId && !!s.remembered[`loaded:files:${botId}`]);
   // the computer on screen's connection: the list is read once it is up (again after it comes back)
   const connected = useStore((s) => s.conn === 'connected');
   // a cloud computer's pictures and clips come through its channel: draw again once their bytes are here
   useCloudFiles((s) => s.rev);
 
   useEffect(() => {
-    if (!connected) return;
+    // a bot still being made has no files yet: its list is read once the computer has it
+    if (!connected || !botId || isLocalId(botId)) return;
     let alive = true;
     const from = activeComputer();
-    void call('files.list', { limit: 50 }, { errorTitle: t('files.loadFailed') }).then((list) => {
+    void call('files.list', { botId, limit: 50 }, { errorTitle: t('files.loadFailed') }).then((list) => {
       if (!alive) return;
       // a read the connection cut off is asked again once it is back
-      if (list || getState().conn === 'connected') setAnswered(true);
+      if (list || getState().conn === 'connected') setAnswered({ botId, ok: !!list });
       if (!list) return;
-      remember('loaded:files', true, from);
-      setState((s) => {
-        const seen = new Set<string>();
-        const merged: FileAttachment[] = [];
-        // Live arrivals first (newest), then the listed page; dedupe by id.
-        for (const f of [...s.files, ...list]) {
-          if (seen.has(f.id)) continue;
-          seen.add(f.id);
-          merged.push(f);
-        }
-        return { files: merged.slice(0, 100) };
-      });
+      remember(`loaded:files:${botId}`, true, from);
+      setState((s) => ({ files: mergeFiles(s.filesBot === botId ? s.files : [], list), filesBot: botId }));
     });
     return () => { alive = false; };
-  }, [connected]);
+  }, [connected, botId, attempt]);
+  const shown = answered?.botId === botId ? answered : null;
 
   const tile = (f: FileAttachment, wide: boolean): ReactNode => {
     const kind = fileKind(f);
@@ -350,8 +360,13 @@ export function FilesPanel() {
       <PanelHeader />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
         {files.length === 0 ? (
-          !answered && (connected || !readBefore) ? (
+          !shown && (connected || !readBefore) ? (
             <Skeleton />
+          ) : shown && !shown.ok ? (
+            <EmptyState
+              icon={Paperclip} title={t('files.loadFailed')}
+              action={<Button size="sm" variant="secondary" onClick={() => { setAnswered(null); setAttempt((n) => n + 1); }}>{t('chat.failure.retry')}</Button>}
+            />
           ) : (
             <EmptyState
               icon={Paperclip}

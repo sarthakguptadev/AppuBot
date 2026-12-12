@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'Volledige toegang voert opdrachten uit zonder te vragen, ook als ze verstopt zitten in een bericht van iemand anders.',
   'bots.askNudge.switch': 'Op Vragen zetten',
   'bots.panel.computerUse': 'Computergebruik',
+  'bots.panel.computerUse.off': 'Uit in Instellingen',
   'bots.panel.macAccess': 'Toegang tot Mac',
   'bots.panel.macAccess.aria': 'macOS heeft AppuBot nog geen toegang tot Toegankelijkheid en Schermopname gegeven. Toestaan',
   'bots.panel.allow': 'Toestaan',

@@ -334,6 +334,7 @@ export default {
   'bots.askNudge.body': 'Повний доступ виконує команди, не питаючи, навіть сховані в повідомленні від іншої людини.',
   'bots.askNudge.switch': 'Перевести на «Питати»',
   'bots.panel.computerUse': 'Керування комп\'ютером',
+  'bots.panel.computerUse.off': 'Вимкнено в налаштуваннях',
   'bots.panel.macAccess': 'Доступ до Mac',
   'bots.panel.macAccess.aria': 'macOS ще не надала AppuBot доступ до Спеціальних можливостей і Запису екрана. Дозволити',
   'bots.panel.allow': 'Дозволити',

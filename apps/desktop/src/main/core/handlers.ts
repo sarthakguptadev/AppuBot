@@ -586,7 +586,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'connect.reset': () => s.connect.reset(),
     'pairing.cancel': () => s.devices.cancelPairing(),
 
-    'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
+    'files.list': (p) => s.files.list({ threadId: p.threadId, botId: p.botId, limit: p.limit }),
     'files.library': (p) => s.search.library(p),
     'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
     'files.picture': (p) => s.search.picture(p.messageId, p.part),

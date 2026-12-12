@@ -334,6 +334,7 @@ export default {
   'bots.askNudge.body': 'Pełny dostęp uruchamia polecenia bez pytania, nawet te ukryte w wiadomości od kogoś innego.',
   'bots.askNudge.switch': 'Przełącz na Pytaj',
   'bots.panel.computerUse': 'Obsługa komputera',
+  'bots.panel.computerUse.off': 'Wyłączone w Ustawieniach',
   'bots.panel.macAccess': 'Dostęp do Maca',
   'bots.panel.macAccess.aria': 'macOS nie dał jeszcze AppuBot dostępu do Dostępności i Nagrywania ekranu. Zezwól',
   'bots.panel.allow': 'Zezwól',

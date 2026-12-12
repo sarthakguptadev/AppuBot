@@ -98,7 +98,7 @@ setToastComputer(screenComputerKey);
 /** the slices that belong to one computer: emptied on a switch, refilled by its hello */
 const EMPTY_COMPUTER: Partial<AppState> = {
   bots: [], threads: [], providers: [], devices: [], computer: null, skills: [], routines: [], channels: [], system: null,
-  pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, sideThreads: false,
+  pendingPermissions: [], pairing: null, teach: null, files: [], filesBot: null, apps: null, voice: null, characters: [], charactersSupported: false, sideThreads: false,
   frame: null, actionFrames: [], actions: [], lastAction: null, convo: {}, convoLru: [], remembered: {},
   selectedThreadId: null, voiceMode: null,
   // a computer's groups are its own: left in the store they showed on the next computer, with none of their bots

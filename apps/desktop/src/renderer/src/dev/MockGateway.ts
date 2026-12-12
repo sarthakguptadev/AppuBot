@@ -14,6 +14,7 @@
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
  *               ?characters=off|fail|worn (a computer without characters / Generate failing / Ledger wearing one)
+ *               ?fail=skills.list,files.list (those calls refused, as a computer that can't read them)  ?computeruse=off (Settings › Computer use › Allow off)
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,
  *               &teamcloud=<state> puts the team's shared computer in that state; teams: team-admin|team-member|team-invite|personal-team,
@@ -38,6 +39,9 @@ import { FRAME_H, FRAME_W, frameImage, placeholderFileUrl } from './mockFrame';
 import { createHandlers, type Handlers } from './mockHandlers';
 import { mockPageUrl } from './mockDocuments';
 import { librarySample } from './mockLibrary';
+
+/** `?fail=a,b`: calls refused */
+const FAILING = new Set((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fail') ?? '').split(',').filter(Boolean));
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
@@ -169,6 +173,7 @@ export class MockGateway implements GatewayLike {
     if (this.state !== 'connected') throw new GatewayError('not_connected', 'Not connected to AppuBot');
     await new Promise<void>((r) => setTimeout(r, 150 + Math.random() * 250));
     if (!Object.hasOwn(this.handlers, method)) throw new GatewayError('unknown_method', `Unknown method: ${String(method)}`);
+    if (FAILING.has(method)) throw new GatewayError('internal', 'The computer couldn’t read it.');
     const handler = this.handlers[method];
     const result: MethodResult<M> = await handler((params ?? {}) as MethodParams<M>);
     // the cloud computer sees this Mac as a paired device: its thread lists come without slash commands, as a real one's

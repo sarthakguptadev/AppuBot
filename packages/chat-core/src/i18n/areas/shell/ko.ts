@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': '전체 접근은 묻지 않고 명령을 실행합니다. 다른 사람이 보낸 메시지에 숨겨진 명령도 포함됩니다.',
   'bots.askNudge.switch': '묻기로 바꾸기',
   'bots.panel.computerUse': '컴퓨터 제어',
+  'bots.panel.computerUse.off': '설정에서 꺼짐',
   'bots.panel.macAccess': 'Mac 접근 권한',
   'bots.panel.macAccess.aria': 'macOS가 아직 AppuBot에 손쉬운 사용과 화면 기록 권한을 주지 않았습니다. 허용',
   'bots.panel.allow': '허용',

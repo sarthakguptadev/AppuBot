@@ -89,8 +89,10 @@ export function RoutinesPanel() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const all = useStore((s) => s.routines);
-  /** the list was answered since the tab opened: until then an empty one is not news yet */
-  const [answered, setAnswered] = useState(false);
+  /** the list was answered since the tab opened (until then an empty one is not news yet), or the computer refused it */
+  const [answered, setAnswered] = useState<'no' | 'yes' | 'failed'>('no');
+  /** Try again after a failed read */
+  const [attempt, setAttempt] = useState(0);
   const now = useNow(30_000);
   // read on this computer before: the kept list shows at once, and an empty one says so while the computer can't be
   // asked (a cloud computer asleep)
@@ -106,10 +108,11 @@ export function RoutinesPanel() {
       if (!alive) return;
       if (list) { setState({ routines: list }); remember('loaded:routines', true, from); }
       // a read the connection cut off is asked again once it is back
-      if (list || getState().conn === 'connected') setAnswered(true);
+      if (list || getState().conn === 'connected') setAnswered(list ? 'yes' : 'failed');
     });
     return () => { alive = false; };
-  }, [connected]);
+  }, [connected, attempt]);
+  const retry = () => { setAnswered('no'); setAttempt((n) => n + 1); };
 
   const routines = useMemo(
     () => all.filter((r) => r.botId === bot?.id).sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? Infinity) - (b.nextRunAt ?? Infinity)),
@@ -131,8 +134,13 @@ export function RoutinesPanel() {
       />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
         {routines.length === 0 ? (
-          !answered && (connected || !readBefore) ? (
+          answered === 'no' && (connected || !readBefore) ? (
             <Skeleton />
+          ) : answered === 'failed' ? (
+            <EmptyState
+              icon={CalendarClock} title={t('routines.error.load')}
+              action={<Button size="sm" variant="secondary" onClick={retry}>{t('chat.failure.retry')}</Button>}
+            />
           ) : (
             <EmptyState
               icon={CalendarClock}

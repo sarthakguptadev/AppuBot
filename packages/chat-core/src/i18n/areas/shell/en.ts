@@ -358,6 +358,7 @@ export const en = {
   'bots.askNudge.body': 'Full access runs commands without asking, even ones hidden in a message from someone else.',
   'bots.askNudge.switch': 'Switch to Ask',
   'bots.panel.computerUse': 'Computer use',
+  'bots.panel.computerUse.off': 'Off in Settings',
   'bots.panel.macAccess': 'Mac access',
   'bots.panel.macAccess.aria': 'macOS hasn’t given AppuBot Accessibility and Screen Recording yet. Allow',
   'bots.panel.allow': 'Allow',

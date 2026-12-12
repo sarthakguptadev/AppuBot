@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': '完全访问会不经询问直接运行命令，包括藏在他人消息里的命令。',
   'bots.askNudge.switch': '改为询问',
   'bots.panel.computerUse': '电脑操控',
+  'bots.panel.computerUse.off': '已在设置中关闭',
   'bots.panel.macAccess': 'Mac 访问权限',
   'bots.panel.macAccess.aria': 'macOS 尚未授予 AppuBot 辅助功能和屏幕录制权限。允许',
   'bots.panel.allow': '允许',

@@ -8,14 +8,14 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type BackupModel, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, LEVEL_MODE_ID, findVoiceModel, offersFastMode, withModelOption, type BackupModel, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { asksFirst, botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
-import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
+import { getState, selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
 import { ContextRing } from '../chat/ContextRing';
 import { useCloud } from '../cloud/cloudAccount';
@@ -137,7 +137,7 @@ function BotModel({ bot }: { bot: Bot }) {
   const t = useT();
   const defaultProviderId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const defaultModelId = useStore((s) => s.settings?.defaultModelId ?? '');
-  const defaultModeId = useStore((s) => s.settings?.defaultModeId ?? 'auto');
+  const defaultModeId = useStore((s) => s.settings?.defaultModeId ?? LEVEL_MODE_ID.ask);
   const pick = (n: ModelPick) => {
     const patch: Parameters<typeof updateBot>[1] = {};
     if (n.providerId && n.providerId !== bot.providerId) {
@@ -258,11 +258,17 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
   // the bot changed them itself (update_bot), or another device did: take it unless an edit is on its way
   const editing = useRef(false);
   editing.current = busy || draft !== saved;
+  const typed = useRef(draft);
+  typed.current = draft;
   useEffect(() => { if (!editing.current) setDraft(saved); }, [saved]);
   const edit = (value: string) => {
     setDraft(value);
-    // shown at once; a refusal is toasted and put back by updateBot itself
-    queue(() => updateBot(bot, { instructions: value }, { errorTitle: t('bots.instructions.saveFailed') }));
+    // shown at once; a refusal is toasted and put back by updateBot itself, and the editor shows what is saved again
+    // (unless more was typed meanwhile)
+    queue(async () => {
+      const done = await updateBot(bot, { instructions: value }, { errorTitle: t('bots.instructions.saveFailed') });
+      if (!done && typed.current === value) setDraft(getState().bots.find((b) => b.id === bot.id)?.instructions ?? '');
+    });
   };
   return (
     <div className="flex h-full flex-col px-3.5 pt-1 pb-24">
@@ -299,6 +305,8 @@ export function BotPanel() {
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
+  // Settings › Computer use › Allow: off, no bot uses the computer whatever its own switch says
+  const computerAllowed = useStore((s) => s.settings?.computer?.enabled !== false);
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
   /** the bot whose backup models are open */
@@ -346,11 +354,23 @@ export function BotPanel() {
         )}
         {COMPUTER_USE ? (
           <Row label={t('bots.panel.computerUse')}>
-            <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label={t('bots.panel.computerUse')} />
+            {computerAllowed ? (
+              <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label={t('bots.panel.computerUse')} />
+            ) : (
+              // turned off for every bot in Settings: the bot's own switch would do nothing, so the row says where it is off
+              <button
+                type="button"
+                onClick={() => ui.openSettings('computer')}
+                className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-muted outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              >
+                {t('bots.panel.computerUse.off')}
+                <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70" />
+              </button>
+            )}
           </Row>
         ) : null}
         {/* macOS hasn't let AppuBot see and control the screen yet: a row like the others, its value the way to allow it */}
-        {COMPUTER_USE && bot.computerUse && accessMissing ? (
+        {COMPUTER_USE && computerAllowed && bot.computerUse && accessMissing ? (
           <Row label={t('bots.panel.macAccess')}>
             <button
               type="button"

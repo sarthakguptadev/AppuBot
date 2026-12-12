@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': 'Toàn quyền chạy lệnh mà không hỏi, kể cả lệnh ẩn trong tin nhắn của người khác.',
   'bots.askNudge.switch': 'Chuyển sang Hỏi',
   'bots.panel.computerUse': 'Dùng máy tính',
+  'bots.panel.computerUse.off': 'Đã tắt trong Cài đặt',
   'bots.panel.macAccess': 'Quyền trên Mac',
   'bots.panel.macAccess.aria': 'macOS chưa cấp quyền Trợ năng và Ghi màn hình cho AppuBot. Cho phép',
   'bots.panel.allow': 'Cho phép',

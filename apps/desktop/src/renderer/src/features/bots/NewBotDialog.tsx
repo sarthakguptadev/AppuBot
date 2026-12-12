@@ -17,14 +17,14 @@
  * on that preview (`useBotFilePreview`).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, BOT_TITLE_MAX, botShapesOf, type BotFile } from '@appubot/protocol';
+import { BOT_COLORS, BOT_TITLE_MAX, LEVEL_MODE_ID, botShapesOf, type BotFile } from '@appubot/protocol';
 import { botFileAgent, randomBotName, type BotFileAgent } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { BotAvatar, Button, Dialog, Icon, SettingsSegmented, cn } from '../../components/ui';
 import { directoryBot } from '../../lib/directory';
 import { createBot } from '../../lib/actions';
-import { getState, useStore } from '../../lib/store';
+import { getState, ui, useStore } from '../../lib/store';
 import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicker';
 import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
@@ -36,6 +36,10 @@ import { addFromBotFile, useBotFilePreview } from './botFileActions';
 type Pane = 'create' | 'import';
 
 const botNames = () => getState().bots.map((b) => b.name);
+
+/** What was picked for a bot the computer refused: New bot opens on it again, so nothing typed is lost. */
+interface RefusedBot { name: string; title: string; look: ReturnType<typeof randomLook>; characterId: string }
+let refused: RefusedBot | null = null;
 
 export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
@@ -71,13 +75,15 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setComputerUse(file.computerUse);
   }, [file]);
 
-  // a name and a look of its own each time it opens
+  // a name and a look of its own each time it opens (what was picked for a bot the computer refused, after one)
   useEffect(() => {
     if (!open) return;
-    setName(randomBotName(botNames()));
-    setTitle('');
-    setLook(randomLook(botShapesOf(getState().system)));
-    setCharacterId('');
+    const back = refused;
+    refused = null;
+    setName(back ? back.name : randomBotName(botNames()));
+    setTitle(back?.title ?? '');
+    setLook(back?.look ?? randomLook(botShapesOf(getState().system)));
+    setCharacterId(back?.characterId ?? '');
     setTab('bot');
     setCheer(undefined);
     setAdding(false);
@@ -118,14 +124,20 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     modelId: settings?.defaultModelId ?? '',
     effort: settings?.defaultEffort ?? '',
     fast: settings?.defaultFast ?? false,
-    modeId: settings?.defaultModeId ?? 'auto',
+    modeId: settings?.defaultModeId ?? LEVEL_MODE_ID.ask,
   }, providers, from);
 
   const create = (e?: FormEvent) => {
     e?.preventDefault();
     // a name emptied by hand is "New Bot", and the bot asks what to call it in its first chat
-    // shows at once (lib/actions.ts takes it back with an error if the computer refuses); the bot greets and sets itself up
-    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(titles && title.trim() ? { title: title.replace(/\s+/g, ' ').trim() } : {}), greet: true });
+    // shows at once (lib/actions.ts takes it back with an error if the computer refuses, and the dialog comes back
+    // with what was picked); the bot greets and sets itself up
+    const picked: RefusedBot = { name, title, look, characterId };
+    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(titles && title.trim() ? { title: title.replace(/\s+/g, ' ').trim() } : {}), greet: true }).then((made) => {
+      if (made) return;
+      refused = picked;
+      if (!getState().modal) ui.openModal({ kind: 'new-bot' });
+    });
     close();
   };
 

@@ -17,6 +17,7 @@ import { call, deleteThread, openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
+import { isLocalId } from '../../lib/outbox';
 import { ThreadRow } from './ThreadSwitcher';
 import { useT } from '../../lib/i18n';
 
@@ -92,7 +93,7 @@ export function ThreadsPanel() {
   useEffect(() => {
     setRenaming(null);
     setOpen(THREAD_GROUPS_OPEN);
-    if (!botId) return;
+    if (!botId || isLocalId(botId)) return;
     rpc('threads.list', { botId, limit: 200 }).then((list) => upsertThreads(list)).catch(() => undefined);
   }, [botId]);
 

@@ -1016,7 +1016,11 @@ export function createHandlers(g: MockGateway): Handlers {
     'voice.convert': (p) => addFile(`voice-${p.fileId}.wav`),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
-    'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
+    // a bot's files: the ones in its folder (the mock keeps no chat of a file)
+    'files.list': (p) => {
+      const ws = p?.botId ? g.db.bots.find((b) => b.id === p.botId)?.workspace : undefined;
+      return (p?.botId ? g.files.filter((f) => !!ws && !!f.path?.startsWith(`${ws}/`)) : g.files).slice(0, p?.limit ?? 50);
+    },
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
 
     /* ---------- agent bridge ---------- */

@@ -7,6 +7,7 @@ import { native } from '../../lib/native';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { getState, selectSelectedBot, selectSelectedThread, useStore } from '../../lib/store';
+import { isLocalId } from '../../lib/outbox';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { MEMORY_CAP_LABEL, memoryStats } from '@appubot/chat-core';
@@ -81,7 +82,8 @@ export function MemoryPanel() {
     setDraft(kept?.memory ?? '');
     setPath(kept?.path ?? '');
     setStatus('pending');
-    if (botId && useStore.getState().conn === 'connected') void load(botId);
+    // a bot still being made has no memory to read yet: it is read once the computer has the bot
+    if (botId && !isLocalId(botId) && useStore.getState().conn === 'connected') void load(botId);
     // another bot on screen: what was typed for this one is saved first
     return flush;
   }, [botId]);
@@ -90,7 +92,7 @@ export function MemoryPanel() {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (connected && botId && !editing.current) void load(botId);
+    if (connected && botId && !isLocalId(botId) && !editing.current) void load(botId);
   }, [connected, working]);
   const stats = useMemo(() => memoryStats(draft), [draft]);
 

@@ -95,8 +95,8 @@ export function moveBot(listed: readonly BotListing[], from: number, to: number,
 const sending = new Set<string>();
 
 /**
- * The computer on screen (`here`, its bots as the store has them) takes the places that waited for it. One already
- * there is forgotten; one that fails, or whose bot isn't in `bots`, waits for the next time.
+ * The computer on screen (`here`, its bots as its own list says) takes the places that waited for it. One already
+ * there, or whose bot is gone, is forgotten; one that fails waits for the next time.
  */
 export function sendWaiting(here: string, bots: readonly Bot[]): void {
   const mine = useWaitingOrders.getState().waiting[here];
@@ -104,8 +104,8 @@ export function sendWaiting(here: string, bots: readonly Bot[]): void {
   for (const [id, order] of Object.entries(mine)) {
     const bot = bots.find((b) => b.id === id);
     const tag = `${here}/${id}`;
-    if (!bot || sending.has(tag)) continue;
-    if (bot.order === order) { setWaiting((w) => waitingWith(w, here, id, undefined)); continue; }
+    if (sending.has(tag)) continue;
+    if (!bot || bot.order === order) { setWaiting((w) => waitingWith(w, here, id, undefined)); continue; }
     sending.add(tag);
     void rpc('bots.update', { id, patch: { order } })
       .then(() => setWaiting((w) => (w[here]?.[id] === order ? waitingWith(w, here, id, undefined) : w)))

@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'Tam erişim, başka birinin mesajında gizlenmiş olanlar dahil, sormadan komut çalıştırır.',
   'bots.askNudge.switch': 'Sor düzeyine al',
   'bots.panel.computerUse': 'Bilgisayar kullanımı',
+  'bots.panel.computerUse.off': 'Ayarlar’da kapalı',
   'bots.panel.macAccess': 'Mac erişimi',
   'bots.panel.macAccess.aria': 'macOS henüz AppuBot\'a Erişilebilirlik ve Ekran Kaydı izni vermedi. İzin ver',
   'bots.panel.allow': 'İzin ver',

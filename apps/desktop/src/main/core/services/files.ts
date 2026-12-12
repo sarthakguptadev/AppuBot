@@ -108,9 +108,20 @@ export class FilesService {
     return { path };
   }
 
-  list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {
+  /** The bot whose chat a file belongs to. */
+  private botOf(threadId: string | undefined): string | undefined {
+    return threadId ? this.ctx.s.threads.get(threadId)?.botId : undefined;
+  }
+
+  /** Tells the devices a file is here, with the bot whose chat it is in (its Files tab shows it). */
+  private announce(att: FileAttachment, threadId: string | undefined): void {
+    const botId = this.botOf(threadId);
+    this.ctx.bus.emit('file.created', botId ? { ...att, botId } : att);
+  }
+
+  list(o: { threadId?: string; botId?: string; limit?: number } = {}): FileAttachment[] {
     return this.ctx.store.files.get()
-      .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId))
+      .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId) && (!o.botId || this.botOf(f.threadId) === o.botId))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
       .map((f) => this.toAttachment(f));
@@ -154,7 +165,7 @@ export class FilesService {
       storedPath, threadId, createdAt: Date.now(), ...(o.preview ? { preview: o.preview } : {}),
     });
     const att = this.toAttachment(rec);
-    this.ctx.bus.emit('file.created', att);
+    this.announce(att, threadId);
     let botName = 'AppuBot';
     if (threadId && this.ctx.s.threads.get(threadId)) {
       const { messageId } = this.ctx.s.chat.appendPart(threadId, { type: 'file', file: att });
@@ -184,7 +195,7 @@ export class FilesService {
       id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), ...(o.hidden ? { hidden: true } : {}),
     });
     const att = this.toAttachment(rec);
-    if (!o.hidden) this.ctx.bus.emit('file.created', att);
+    if (!o.hidden) this.announce(att, threadId);
     return att;
   }
 

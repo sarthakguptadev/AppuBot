@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': 'Akses penuh menjalankan perintah tanpa bertanya, bahkan yang tersembunyi di pesan dari orang lain.',
   'bots.askNudge.switch': 'Ubah ke Tanya',
   'bots.panel.computerUse': 'Penggunaan komputer',
+  'bots.panel.computerUse.off': 'Mati di Pengaturan',
   'bots.panel.macAccess': 'Akses Mac',
   'bots.panel.macAccess.aria': 'macOS belum memberi AppuBot izin Aksesibilitas dan Perekaman Layar. Izinkan',
   'bots.panel.allow': 'Izinkan',

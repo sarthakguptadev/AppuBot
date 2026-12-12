@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': 'フルアクセスは確認せずにコマンドを実行します。他の人からのメッセージに隠れたコマンドも含みます。',
   'bots.askNudge.switch': '確認に切り替える',
   'bots.panel.computerUse': 'コンピューター操作',
+  'bots.panel.computerUse.off': '設定でオフ',
   'bots.panel.macAccess': 'Macへのアクセス',
   'bots.panel.macAccess.aria': 'macOSはまだAppuBotにアクセシビリティと画面収録を許可していません。許可',
   'bots.panel.allow': '許可',

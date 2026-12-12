@@ -45,7 +45,7 @@ export const QUEUED_MAX_AGE_MS = 12 * 60 * 60_000;
 /** The slices a computer's hello fills (the copy keeps them, a switch empties them). */
 export const COMPUTER_LISTS = [
   'bots', 'threads', 'providers', 'devices', 'settings', 'computer', 'skills', 'routines', 'channels', 'system',
-  'voice', 'characters', 'charactersSupported', 'limits', 'limitsSupported', 'files', 'remembered',
+  'voice', 'characters', 'charactersSupported', 'limits', 'limitsSupported', 'files', 'filesBot', 'remembered',
   'groups', 'groupsSupported',
 ] as const;
 type ListKey = (typeof COMPUTER_LISTS)[number];

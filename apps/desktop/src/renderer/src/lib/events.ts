@@ -1,6 +1,7 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
 import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread, type Toast } from './store';
 import { absorbSent, isLocalId } from './outbox';
+import { forgetBot } from './botRemoval';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
@@ -114,21 +115,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'bot.deleted': {
       const { id } = payload as P<'bot.deleted'>;
-      dropThreads(getState().threads.filter((t) => t.botId === id).map((t) => t.id));
-      setState((s) => {
-        const bots = s.bots.filter((b) => b.id !== id);
-        const lostSelection = s.selectedBotId === id;
-        const threadPick = { ...s.threadPick };
-        delete threadPick[id];
-        return {
-          ...(lostSelection ? { rightOpen: false } : {}),
-          bots, threadPick,
-          skills: s.skills.filter((k) => k.botId !== id),
-          routines: s.routines.filter((r) => r.botId !== id),
-          selectedBotId: lostSelection ? (bots[0]?.id ?? null) : s.selectedBotId,
-        };
-      });
-      ui.syncSelection();
+      forgetBot(id);
       return;
     }
 
@@ -407,8 +394,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
 
     /* ---------- files, settings, system ---------- */
     case 'file.created': {
-      const f = payload as P<'file.created'>;
-      setState((s) => ({ files: [f, ...s.files.filter((x) => x.id !== f.id)].slice(0, 100) }));
+      const { botId, ...f } = payload as P<'file.created'>;
+      // the Files tab lists one bot's files: another bot's, or a file of no chat, isn't one of them
+      setState((s) => (botId && botId === s.filesBot ? { files: [f, ...s.files.filter((x) => x.id !== f.id)].slice(0, 100) } : {}));
       return;
     }
     case 'settings.updated':

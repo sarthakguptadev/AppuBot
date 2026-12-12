@@ -168,6 +168,8 @@ export interface AppState {
   pairing: PairingInfo | null;
   teach: TeachSession | null;
   files: FileAttachment[];
+  /** the bot whose files `files` are (the side panel's Files tab) */
+  filesBot: string | null;
   /** the Apps directory's Composio status (fetched when Apps opens, then kept by `apps.updated`) */
   apps: AppsStatus | null;
   /** speech on this computer: which models are downloaded or downloading (null from a server that predates it) */
@@ -371,7 +373,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 const initial: AppState = {
   conn: 'idle', hydrated: false,
   bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, groupMore: {}, channels: [], messengers: [],
-  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, sideThreads: false, catalogs: {}, remembered: loadMacRemembered(),
+  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], filesBot: null, apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, sideThreads: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),

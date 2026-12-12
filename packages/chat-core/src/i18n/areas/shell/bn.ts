@@ -328,6 +328,7 @@ export default {
   'bots.askNudge.body': 'পূর্ণ অ্যাক্সেস জিজ্ঞাসা না করেই কমান্ড চালায়, অন্য কারও বার্তায় লুকানো কমান্ডও।',
   'bots.askNudge.switch': 'জিজ্ঞাসা-তে বদলান',
   'bots.panel.computerUse': 'কম্পিউটার ব্যবহার',
+  'bots.panel.computerUse.off': 'সেটিংসে বন্ধ',
   'bots.panel.macAccess': 'Mac অ্যাক্সেস',
   'bots.panel.macAccess.aria': 'macOS এখনো AppuBot-কে অ্যাক্সেসিবিলিটি ও স্ক্রিন রেকর্ডিংয়ের অনুমতি দেয়নি। অনুমতি দিন',
   'bots.panel.allow': 'অনুমতি দিন',

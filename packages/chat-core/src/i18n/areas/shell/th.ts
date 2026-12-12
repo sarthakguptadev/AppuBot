@@ -325,6 +325,7 @@ export default {
   'bots.askNudge.body': 'การเข้าถึงทั้งหมดรันคำสั่งโดยไม่ถาม รวมถึงคำสั่งที่ซ่อนอยู่ในข้อความจากคนอื่น',
   'bots.askNudge.switch': 'เปลี่ยนเป็นถาม',
   'bots.panel.computerUse': 'การใช้คอมพิวเตอร์',
+  'bots.panel.computerUse.off': 'ปิดอยู่ในการตั้งค่า',
   'bots.panel.macAccess': 'สิทธิ์บน Mac',
   'bots.panel.macAccess.aria': 'macOS ยังไม่ได้ให้สิทธิ์การช่วยการเข้าถึงและการบันทึกหน้าจอแก่ AppuBot อนุญาต',
   'bots.panel.allow': 'อนุญาต',

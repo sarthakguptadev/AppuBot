@@ -155,6 +155,9 @@ export function mockFollows(b: Bot, s: Settings): string[] {
   return [...(model ? ['model'] : []), ...((b.modeId ?? '') === s.defaultModeId ? ['mode'] : [])];
 }
 
+/** `?computeruse=off`: Settings › Computer use › Allow is off */
+const COMPUTER_USE_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('computeruse') === 'off';
+
 export function readOptions(): MockOptions {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
   const theme = q.get('theme');
@@ -648,7 +651,7 @@ export function buildSeed(opts: MockOptions): Seed {
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   if (opts.custom) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { modelId: 'opus', effortId: 'high' });
   const settings = SettingsSchema.parse({
-    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {},
+    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { ...(opts.computer ? { background } : {}), ...(COMPUTER_USE_OFF ? { enabled: false } : {}) },
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),

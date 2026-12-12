@@ -977,7 +977,8 @@ export const Methods = {
   'files.open': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
-  'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
+  /** `botId`: only the files of that bot's chats */
+  'files.list': { params: z.object({ threadId: Id.optional(), botId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
   /* agent bridge (called by the MCP bridge process on behalf of the running agent; role 'agent') */
@@ -1463,7 +1464,8 @@ export const Events = {
   'device.deleted': z.object({ id: Id }),
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
-  'file.created': FileAttachmentSchema,
+  /** `botId`: the bot whose chat the file belongs to (none for a file of no chat, an export) */
+  'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
   /** the Library's folders or which file is in which changed (read `files.folders` again) */
   'library.folders': z.object({}),
   'settings.updated': SettingsSchema,

@@ -12,7 +12,7 @@ import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from 
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
 import { commandLabel } from '../../lib/keys';
-import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
+import { SIDEBAR_WIDTH, getState, pushToast, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -421,7 +421,10 @@ function useBotMenu({ bot, where, chat, unread, threadsOf }: {
       markUnread: () => { if (chat) ui.markUnread(chat.id); },
       makeGroup: () => there(() => { if (getState().groupsSupported) ui.openModal({ kind: 'group', withBotId: bot.id }); }),
       openWorkspace: () => (away ? void localGateway().call('system.openPath', { path: bot.workspace }).catch(() => undefined) : void call('system.openPath', { path: bot.workspace })),
-      copyId: () => void navigator.clipboard.writeText(bot.id),
+      copyId: () => void navigator.clipboard.writeText(bot.id).then(
+        () => pushToast({ title: t('ui.code.copied'), level: 'success' }),
+        () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
+      ),
       remove: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),
       ...(away ? {} : { exportFile: () => void exportBot(bot) }),
     },

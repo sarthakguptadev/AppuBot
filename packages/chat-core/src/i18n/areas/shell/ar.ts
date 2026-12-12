@@ -340,6 +340,7 @@ export default {
   'bots.askNudge.body': 'الوصول الكامل ينفّذ الأوامر دون أن يسأل، حتى المخفية في رسالة من شخص آخر.',
   'bots.askNudge.switch': 'التحويل إلى «اسأل»',
   'bots.panel.computerUse': 'استخدام الحاسوب',
+  'bots.panel.computerUse.off': 'متوقف في الإعدادات',
   'bots.panel.macAccess': 'الوصول إلى Mac',
   'bots.panel.macAccess.aria': 'لم يمنح macOS بعدُ AppuBot إذن تسهيلات الاستخدام وتسجيل الشاشة. السماح',
   'bots.panel.allow': 'السماح',
