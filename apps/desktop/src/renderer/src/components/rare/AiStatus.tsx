@@ -185,7 +185,7 @@ export function AiStatus({
                 initial="enter" animate="center" exit="exit"
                 transition={reduced ? INSTANT : LABEL_SWAP}
                 data-slot="ai-status-label"
-                className={cn('font-semibold tracking-ui', !shimmering && 'text-muted')}
+                className={cn('font-normal tracking-ui', !shimmering && 'text-muted')}
               >
                 {shimmering ? <Shimmer reduced={reduced}>{text}</Shimmer> : text}
               </motion.span>
@@ -199,7 +199,7 @@ export function AiStatus({
                 variants={swapVariants}
                 initial="enter" animate="center" exit="exit"
                 transition={swap}
-                className="flex min-w-0 items-center gap-1.5 font-medium text-muted/80"
+                className="flex min-w-0 items-center gap-1.5 font-normal text-muted/80"
               >
                 {typeof favicon === 'string' ? (
                   <img
@@ -215,7 +215,7 @@ export function AiStatus({
             )}
           </AnimatePresence>
           {active && (ownTime ?? time) ? (
-            <span data-slot="ai-status-timer" aria-hidden className="font-medium text-muted/80 tabular-nums">{ownTime ?? time}</span>
+            <span data-slot="ai-status-timer" aria-hidden className="font-normal text-muted/80 tabular-nums">{ownTime ?? time}</span>
           ) : null}
         </div>
       </motion.div>
