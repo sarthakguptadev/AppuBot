@@ -245,7 +245,7 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
    moves in 40 steps, so the glass under a live label is repainted 20 times a second rather than every frame, and
    labels that appeared at different moments move together (lib/sameBeat.ts). `shimmer` paints the band into the
    words; `shimmer-group` lays it over a whole row as a mask, so an icon's strokes catch it with the words (the
-   group's "Thinking"). Reduce motion leaves the text still and plain. */
+   group's "Thinking"). */
 @property --shine-at { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
 @keyframes shine-across {
   from { --shine-at: calc(0% - var(--shine-half)); }
@@ -255,7 +255,7 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 @utility shimmer {
   --shine-half: calc(3ch + 40px);
   --shine-ink: currentColor;
-  --shine-peak: oklch(from currentColor l c h / calc(alpha * .2));
+  --shine-peak: oklch(from currentColor l c h / calc(.2 * alpha));
   --shine-edge: color-mix(in oklch, var(--shine-peak), var(--shine-ink) 50%);
   background-image: linear-gradient(110deg,
     var(--shine-ink) calc(var(--shine-at) - var(--shine-half)),
@@ -263,12 +263,14 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
     var(--shine-peak) var(--shine-at),
     var(--shine-edge) calc(var(--shine-at) + var(--shine-half) / 2),
     var(--shine-ink) calc(var(--shine-at) + var(--shine-half)));
-  background-clip: text;
-  -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
   animation: shine-across 2s steps(40, end) infinite;
-  @variant dark { --shine-peak: oklch(from currentColor max(.8, calc(l + .4)) c h / calc(alpha + .4)); }
+  @variant dark { --shine-peak: oklch(from currentColor max(calc(l + .4), .8) c h / calc(.4 + alpha)); }
   &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
+  /* Reduce motion: the words stay still, in their own colour */
+  @media (prefers-reduced-motion: reduce) { -webkit-text-fill-color: currentColor; background-image: none; animation: none; }
 }
 
 @utility shimmer-group {
@@ -279,11 +281,7 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
     #000 calc(var(--shine-at) + var(--shine-half)));
   animation: shine-across 2s steps(40, end) infinite;
   &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shimmer { animation: none; background-image: none; -webkit-text-fill-color: currentColor; }
-  .shimmer-group { animation: none; mask-image: none; }
+  @media (prefers-reduced-motion: reduce) { mask-image: none; animation: none; }
 }
 
 .stream-caret {
