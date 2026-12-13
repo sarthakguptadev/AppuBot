@@ -1,83 +1,49 @@
-// One agent reply, laid out flat (no bubble, no avatar); while it runs,
-// a live "Working for 12s" header over live rows and a shimmering "Thinking" line; once settled, the work folds
-// behind "Worked for 20s ˅" and the final answer reads below it, followed by the edited-files card and a footer
-// (copy, time). A turn you watched holds its live layout for a beat, then folds its work away with the disclosure
-// motion. In the answers-only chat view (settings.chatView, the default) none of the work shows: "Working for 12s"
-// and what the bot asks or sends while it runs, then just its reply, set in a text-message bubble (`ReplyBubble`).
-// The desktop always shows the answers view now; with Settings › Appearance › Chat shows: Everything, the bot's work
-// reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
-// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
+// One reply from the bot, read as text messages: its words in bubbles on the left (a run of them joined at the
+// corners), what it asks or sends you along the way, a failure card or a "Stopped" line when it didn't finish, and
+// your reaction under it. While it works, the bubbles so far sit over a status row (the bot's avatar, what it is
+// doing in plain words, and for how long), which lingers a moment once the reply is in and then folds away. With
+// Settings › Appearance › Chat shows: Everything, the bot's work reads as a trail above the reply (WorkTrail.tsx).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ownThread, stripCitations, stripMarkdown, unreadMark, type Bot, type Message, type Part } from '@appubot/protocol';
+import {
+  answerOnly, botWorkKind, botWorkMood, isMemoryNoticePart, layoutTurn, linkMentions, liveAnswerParts, liveStepLabel,
+  reactionBy, spanText, type BotMood, type BotWork, type Indexed,
+} from '@appubot/chat-core';
 import { BotAvatar, cn, contextMenu } from '../../components/ui';
-import { replyMenuItems } from './chatMenus';
-import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage';
-import { selectedQuote, sendQuote } from './QuoteSelection';
-import { reactTo } from './Reactions';
 import { AiStatus } from '../../components/rare/AiStatus';
+import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
+import { call } from '../../lib/actions';
+import { t, useT } from '../../lib/i18n';
+import { isLocalId } from '../../lib/outbox';
 import { onSameBeat } from '../../lib/sameBeat';
-import { ChangesCard } from './ChangesCard';
-import { PagePart } from './PagePart';
-import { FOLD_RELEASE_MS, FoldChevron, FoldRegion } from './Fold';
+import { useStore } from '../../lib/store';
+import { VoiceNote } from '../voice/VoiceNote';
+import { Bubble, type BubbleSpot } from './Bubble';
+import { replyMenuItems } from './chatMenus';
+import { copyText } from './copyImage';
+import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage';
+import { FailureCard } from './FailureCard';
+import { FormCard } from './FormCard';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
-import { VoiceNote } from '../voice/VoiceNote';
-import { Notice, PlanChecklist } from './Notices';
-import { FailureCard } from './FailureCard';
-import { QuestionCard } from './QuestionCard';
-import { FormCard } from './FormCard';
-import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
-import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
-import {
-  capOpenTools, chunkWork, answerOnly, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnEnd, turnEndLabel, type Chunk, type Indexed,
-  botWorkKind, botWorkMood, spanText, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood, type BotWork,
-} from '@appubot/chat-core';
-import { useStore } from '../../lib/store';
-import { call } from '../../lib/actions';
-import { isLocalId } from '../../lib/outbox';
-import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
+import { Notice } from './Notices';
+import { PagePart } from './PagePart';
+import { QuestionCard } from './QuestionCard';
+import { selectedQuote, sendQuote } from './QuoteSelection';
+import { ReactionChip, reactTo } from './Reactions';
 import { WorkTrail } from './WorkTrail';
-import { Bubble, type BubbleSpot } from './Bubble';
-import { t, tn, useT } from '../../lib/i18n';
-import { Trans } from '../../lib/Trans';
-import { copyText } from './copyImage';
 
-/** How long a turn that just ended keeps its live layout before folding. */
-export const SETTLE_HOLD_MS = 180;
-/** the working row stays under a reply that just came in this long, then folds away (index.css .chat-working-leave) */
+/** How long the status row stays under a reply that has just come in before it folds (index.css .chat-working-leave). */
 export const WORKING_LINGER_MS = 500;
-const WORKING_LEAVE_MS = 240;
+/** How long that fold takes. */
+const WORKING_FOLD_MS = 240;
 
-interface Ctx {
-  settled: boolean;
-  interrupted: boolean;
-  /** when the turn stopped streaming; a call still running then shows how long it ran */
-  endedAt?: number;
-  /** the live layout (streaming, or holding it for a beat after): open tool rows keep the newest */
-  live: boolean;
-  lastIndex: number;
-  botName: string;
-  /** the turn's bot (a form card switching its apps) */
-  botId?: string;
-  /** its colour (a voice note lights up in it while it plays) */
-  botColor?: string;
-  /** rows inside the folded "Worked for" region: spaced further apart, never capped */
-  folded?: boolean;
-  /** the answers-only chat view: reply text sits in a bubble */
-  bubble?: boolean;
-  /** a settled reply's hover actions for one of its bubbles (by part index, with that bubble's text) */
-  bubbleActions?: (index: number, text: string) => ReactNode;
-  /** where each reply bubble sits in its run of bubbles (by part index), for its corners */
-  bubbleRun?: Map<number, BubbleSpot>;
-  /** the Messages theme: when the reply ended, shown inside each of its bubbles (none while it streams) */
-  stampAt?: number;
-  /** the bots an @Name in its text may be (drawn as the bot's chip, as in a group: MentionChip) */
-  mentions?: readonly Bot[];
-}
+/** A reply that has said nothing new for this long, with none of its own steps still running, offers Stop. */
+export const QUIET_TURN_MS = 5 * 60_000;
 
-/** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
+/** A text message's corners, 16px: where bubbles of one run meet on the bot's side, they tighten to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   only: 'squircle rounded-[16px]',
   first: 'squircle rounded-[16px] rounded-es-[4px]',
@@ -85,425 +51,295 @@ export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   last: 'squircle rounded-[16px] rounded-ss-[4px]',
 };
 
-/** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
-function bubbleRun(list: Chunk[]): Map<number, BubbleSpot> {
-  const texts = list.flatMap((c) => (c.kind === 'item' && c.item.part.type === 'text' && c.item.part.text.trim() ? [c.item.index] : []));
-  return new Map(texts.map((i, k) => [i, texts.length === 1 ? 'only' : k === 0 ? 'first' : k === texts.length - 1 ? 'last' : 'middle']));
-}
-
 /**
- * The bot's bubble: an ink wash under a faint sheen at its top (index.css `.chat-bubble-reply`), no outline or shadow in
- * either scheme, a text message's padding (12 by 7 around 15px text) and a messaging app's width, 58% of the column (a table or code block may take more: index.css). A group room's bots wear
- * the same: features/groups/GroupView.tsx.
+ * The bot's bubble: its fill with a faint sheen at the top (index.css `.chat-bubble-reply`), no edge or shadow, 12 by 7
+ * padding round 15px text, and at most 58% of the column (a table or code block may run wider: index.css). Group
+ * rooms and the floating talk window draw their bots' bubbles with it too.
  */
 export const REPLY_BUBBLE = 'chat-bubble-reply w-fit max-w-[58%] min-w-9 bg-agent-bubble px-3 py-[7px]';
 
-/**
- * The bot's reply as a text message (answers-only view): a left-aligned bubble sized to its text, the user bubble's
- * shape and type on the bot's own fill. Wide code and tables take the bubble's full width and scroll inside it.
- */
-function ReplyBubble({ children, actions, spot = 'only', at }: { children: ReactNode; actions?: ReactNode; spot?: BubbleSpot; at?: number }) {
+/** What a reply's parts need to draw themselves. */
+interface Look {
+  streaming: boolean;
+  /** the part still being written, while streaming */
+  newest: number;
+  botName: string;
+  botId?: string;
+  botColor?: string;
+  /** bots an @Name in the text may mean, drawn as that bot's chip */
+  bots: readonly Bot[];
+  /** where each text bubble sits in its run, by part index */
+  spots?: Map<number, BubbleSpot>;
+  /** the Messages theme's time inside each bubble (a settled reply only) */
+  stamp?: number;
+  /** a settled bubble's hover actions, given its part index and words */
+  actions?: (index: number, text: string) => ReactNode;
+}
+
+/** Each text bubble's place in its run: alone, first, in the middle or last. */
+function spotsOf(items: readonly Indexed[]): Map<number, BubbleSpot> {
+  const said = items.filter((x) => x.part.type === 'text' && x.part.text.trim()).map((x) => x.index);
+  const spots = new Map<number, BubbleSpot>();
+  said.forEach((index, n) => {
+    const last = said.length - 1;
+    spots.set(index, last === 0 ? 'only' : n === 0 ? 'first' : n === last ? 'last' : 'middle');
+  });
+  return spots;
+}
+
+/** One text message from the bot, with its hover actions on its right. */
+function ReplyBubble({ spot = 'only', stamp, actions, children }: { spot?: BubbleSpot; stamp?: number; actions?: ReactNode; children: ReactNode }) {
   const themed = useMessagesTheme();
-  // each bubble with its own hover actions on its right, centred on it
   return (
     <div className="group/msg flex min-w-0 items-center justify-start gap-1.5">
-      {themed ? (
-        // the theme's bubble: the run's last one carries the tail, a settled one its time
-        <Bubble side="in" spot={spot} at={at} className="w-fit max-w-[88%]">{children}</Bubble>
-      ) : (
-        <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
-          {children}
-        </div>
-      )}
+      {themed
+        ? <Bubble side="in" spot={spot} at={stamp} className="w-fit max-w-[88%]">{children}</Bubble>
+        : <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>{children}</div>}
       {actions}
     </div>
   );
 }
 
-function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
-  const { part, index } = item;
-  const isLast = !ctx.settled && index === ctx.lastIndex;
-  switch (part.type) {
-    case 'text': {
-      if (!part.text.trim()) return null;
-      const text = ctx.mentions ? linkMentions(part.text, ctx.mentions) : part.text;
-      return ctx.bubble
-        ? <ReplyBubble spot={ctx.bubbleRun?.get(index)} at={ctx.stampAt} actions={ctx.bubbleActions?.(index, part.text)}><ChatMarkdown text={text} streaming={isLast} /></ReplyBubble>
-        : <ChatMarkdown text={text} streaming={isLast} />;
-    }
-    case 'thought': return <ThoughtRow text={part.text} />;
-    case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
-    case 'file': return <FileTile file={part.file} />;
-    case 'page': return <PagePart part={part} />;
-    // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
-    case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
-    case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
-    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} botColor={ctx.botColor} expired={ctx.settled} />;
-    case 'system': return isMemoryNoticePart(part) ? null : <Notice part={part} />;
-    default: return null;
+/** One part of the reply that isn't a picture. */
+function ReplyPart({ item: { part, index }, look }: { item: Indexed; look: Look }): ReactNode {
+  if (part.type === 'text') {
+    if (!part.text.trim()) return null;
+    return (
+      <ReplyBubble spot={look.spots?.get(index)} stamp={look.stamp} actions={look.actions?.(index, part.text)}>
+        <ChatMarkdown text={linkMentions(part.text, look.bots)} streaming={look.streaming && index === look.newest} />
+      </ReplyBubble>
+    );
   }
+  if (part.type === 'file') return <FileTile file={part.file} />;
+  if (part.type === 'page') return <PagePart part={part} />;
+  // a voice note is as wide as its player
+  if (part.type === 'voice') return <VoiceNote part={part} color={look.botColor} className="self-start" />;
+  if (part.type === 'question') {
+    return part.form
+      ? <FormCard part={part} botName={look.botName} botId={look.botId} botColor={look.botColor} expired={!look.streaming} />
+      : <QuestionCard part={part} botName={look.botName} botColor={look.botColor} expired={!look.streaming} />;
+  }
+  if (part.type === 'system') return isMemoryNoticePart(part) ? null : <Notice part={part} />;
+  return null;
 }
 
-/** a picture the turn shows as itself: an image, or a file that is one */
-function pictureOf(part: Part): Picture | undefined {
+/** A part that shows as a picture: an image, or a file that is one. */
+function asPicture(part: Part): Picture | undefined {
   if (part.type === 'image') return part.data || part.url ? { part } : undefined;
-  return part.type === 'file' && isPictureFile(part.file) ? { file: part.file } : undefined;
+  if (part.type === 'file' && isPictureFile(part.file)) return { file: part.file };
+  return undefined;
 }
 
-/** Parts in order; consecutive pictures share one box. */
-function blocks(items: Indexed[], ctx: Ctx): ReactNode[] {
+/** The reply's parts top to bottom, pictures next to each other sharing one box. */
+function ReplyParts({ items, look }: { items: readonly Indexed[]; look: Look }) {
   const out: ReactNode[] = [];
-  for (let k = 0; k < items.length; k++) {
-    const item = items[k]!;
-    const first = pictureOf(item.part);
-    if (first) {
-      const run: Picture[] = [first];
-      let next: Picture | undefined;
-      while (k + 1 < items.length && (next = pictureOf(items[k + 1]!.part))) { run.push(next); k++; }
-      out.push(<ImageBox key={`img${item.index}`} pictures={run} />);
-    } else if (item.part.type === 'image') {
+  let pictures: { key: number; list: Picture[] } | null = null;
+  const flush = () => {
+    if (pictures) out.push(<ImageBox key={`img${pictures.key}`} pictures={pictures.list} />);
+    pictures = null;
+  };
+  for (const item of items) {
+    const picture = asPicture(item.part);
+    if (picture) {
+      if (pictures) pictures.list.push(picture);
+      else pictures = { key: item.index, list: [picture] };
       continue;
-    } else {
-      out.push(<Block key={item.index} item={item} ctx={ctx} />);
     }
+    flush();
+    if (item.part.type !== 'image') out.push(<ReplyPart key={item.index} item={item} look={look} />);
   }
-  return out;
+  flush();
+  return <div className="flex min-w-0 flex-col gap-1">{out}</div>;
+}
+
+/** A reply read aloud goes first, ahead of the words under it; it may be all the reply has. */
+export function voiceFirst(items: Indexed[]): Indexed[] {
+  const spoken = (x: Indexed) => x.part.type === 'voice' && x.part.kind === 'reply';
+  return items.some(spoken) ? [...items.filter(spoken), ...items.filter((x) => !spoken(x))] : items;
 }
 
 /**
- * A reply read aloud (the bot's `send_voice`, or the reply spoken for a voice message) leads its turn, the way a voice
- * note comes before the words under it; it may be all the turn says.
- */
-export function voiceFirst(list: Indexed[]): Indexed[] {
-  const voice = list.filter((x) => x.part.type === 'voice' && x.part.kind === 'reply');
-  return voice.length ? [...voice, ...list.filter((x) => !voice.includes(x))] : list;
-}
-
-const chunkKey = (c: Chunk) => (c.kind === 'group' ? `g${c.id}` : `i${c.item.index}`);
-
-function chunkRow(c: Chunk, ctx: Ctx, liveTail: boolean): ReactNode {
-  if (c.kind === 'item') return <Block key={chunkKey(c)} item={c.item} ctx={ctx} />;
-  return (
-    <ToolGroupRow
-      key={chunkKey(c)}
-      tools={c.tools.map((t) => t.part)}
-      settled={ctx.settled}
-      liveTail={liveTail}
-      interrupted={ctx.interrupted}
-      endedAt={ctx.endedAt}
-      folded={ctx.folded}
-    />
-  );
-}
-
-/** The folded work of a settled turn, in order. */
-function foldedRows(list: Chunk[], ctx: Ctx): ReactNode[] {
-  return list.map((c) => chunkRow(c, ctx, false));
-}
-
-/** Work rows under (or above) a stretch of text; past four open calls the rest hide behind "+N more tool calls". */
-function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; tail: boolean; className?: string }) {
-  useT();
-  const [expanded, setExpanded] = useState(false);
-  const cap = capOpenTools(list, { expanded, keep: ctx.live ? 'last' : 'first' });
-  const last = list[list.length - 1];
-  return (
-    <div className={className}>
-      {/* a live turn's work is its own work row (space-y-0.5); a settled answer's inline tools sit tighter */}
-      <div className={ctx.live ? 'space-y-0.5' : 'space-y-px'}>{cap.chunks.map((c) => chunkRow(c, ctx, tail && c === last))}</div>
-      {cap.hidden ? (
-        <div className="py-0.5">
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="text-copy text-muted hover:text-fg">
-            {expanded ? t('chat.turn.showLess') : tn('chat.turn.moreToolCalls', cap.hidden)}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** Text and cards with their work between them, one assistant row per segment. */
-function Flow({ list, ctx }: { list: Chunk[]; ctx: Ctx }) {
-  const segs = useMemo(() => segmentFlow(list), [list]);
-  return (
-    <>
-      {segs.map((s, k) => {
-        const last = k === segs.length - 1;
-        // segments only ever append, so position is a stable key (a run turning into a group must not remount text)
-        return (
-          // bubbles (the answers view) sit close together, like a chat's messages from one side
-          <div key={k} className={cn('min-w-0', ctx.bubble ? 'py-0' : 'py-0.5', !last && (ctx.bubble ? 'mb-1' : ctx.live ? 'mb-1' : 'mb-2'))}>
-            {s.lead.length ? <WorkBlock list={s.lead} ctx={ctx} tail={last && !s.content.length} className="mb-1.5" /> : null}
-            {s.content.length ? <div className={cn('flex flex-col', ctx.bubble ? 'gap-1' : 'gap-2')}>{blocks(s.content, ctx)}</div> : null}
-            {s.inline.length ? <WorkBlock list={s.inline} ctx={ctx} tail={last} className="mt-1.5" /> : null}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/** "Working for 12s" over a hairline: the counting-up twin of a settled turn's header. */
-function WorkingHeader({ since }: { since: number }) {
-  useT();
-  return (
-    <div className="mb-2">
-      <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
-        <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />
-      </div>
-      <div aria-hidden className="h-px w-full bg-border" />
-    </div>
-  );
-}
-
-/**
- * The answers-only view's live turn: the bot itself at work (its avatar's working motion, or hopping when it needs
- * you) and how long it has been at it, like a messaging app's typing indicator. A memo: the reply streaming in above
- * it doesn't draw it again.
- */
-const workingStates = () => ({
-  working: { label: t('chat.turn.working'), active: true },
-  'needs-you': { label: t('chat.turn.waitingForYou'), active: false },
-});
-
-/**
- * The working row of the answers view, on Rare UI's status line: the bot's avatar, what it is doing in plain words,
- * shimmering ("Reading report.md", "Using Gmail", "Typing…" once the reply comes in; chat-core's `liveStepLabel`), and
- * how long. It says "Working" from the moment you send, before the bot's first step (the owner, 2026-11-27: an avatar
- * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
- * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
+ * While the bot works: its avatar (working, or hopping when it waits for you), what it is doing now in plain words
+ * (chat-core `liveStepLabel`: "Reading report.md", "Typing…"), shimmering, and for how long. Before its first step it
+ * says "Working"; it never names a tool or shows a command. A bot working on a task handed over from this chat
+ * (`Message.from`) is named instead. Memoised so the text streaming in above doesn't redraw it.
  */
 const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, work }: {
-  threadId: string; since: number;
-  /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
-  mood?: BotMood;
-  /** on a tool step, what it is about (chat-core botWorkKind) */
-  work?: BotWork;
-  /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */
+  threadId: string;
+  since: number;
+  /** the bot a task was handed to, when it isn't the chat's own */
   botId?: string;
-  /** what the bot is doing now, in plain words */
   step?: string;
+  mood?: BotMood;
+  work?: BotWork;
 }) {
   useT();
-  const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
-  const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
-  const WORKING_STATES = workingStates();
-  const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && ownThread(t) && t.status === 'waiting') : thread?.status === 'waiting'));
-  const label = needsYou ? (botId && bot ? t('chat.turn.botWaiting', { name: bot.name }) : WORKING_STATES['needs-you'].label)
-    : botId && bot ? t('chat.turn.botWorking', { name: bot.name }) : (step ?? WORKING_STATES.working.label);
+  const chatBotId = useStore((s) => s.threads.find((x) => x.id === threadId)?.botId);
+  const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? chatBotId)));
+  const waiting = useStore((s) => (botId
+    ? s.threads.some((x) => x.botId === botId && ownThread(x) && x.status === 'waiting')
+    : s.threads.find((x) => x.id === threadId)?.status === 'waiting'));
+  const WORKING_STATES = { working: { label: t('chat.turn.working'), active: true }, 'needs-you': { label: t('chat.turn.waitingForYou'), active: false } };
+  const named = botId && bot ? bot.name : undefined;
+  const label = waiting
+    ? (named ? t('chat.turn.botWaiting', { name: named }) : WORKING_STATES['needs-you'].label)
+    : (named ? t('chat.turn.botWorking', { name: named }) : (step ?? WORKING_STATES.working.label));
   return (
     <AiStatus
       ref={onSameBeat}
       className="py-1"
-      state={needsYou ? 'needs-you' : 'working'}
+      state={waiting ? 'needs-you' : 'working'}
       states={WORKING_STATES}
       label={label}
-      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} work={work} />}
+      icon={<BotAvatar bot={bot} size={26} mood={waiting ? 'needs-you' : mood ?? 'working'} work={work} />}
       iconSize={26}
       time={<LiveElapsed since={since} />}
     />
   );
 });
 
-/** True for a moment after a turn stops streaming: the working row lingers under the reply, then folds away. */
+/** The status row for a message, with what its parts say the bot is doing (nothing of the sort for a handed-over task). */
+function WorkingRowFor({ msg }: { msg: Message }) {
+  const own = !msg.from;
+  const step = useMemo(() => (own ? liveStepLabel(msg.parts) : undefined), [own, msg.parts]);
+  const mood = useMemo(() => (own ? botWorkMood(msg.parts) : undefined), [own, msg.parts]);
+  const work = useMemo(() => (own ? botWorkKind(msg.parts) : undefined), [own, msg.parts]);
+  return <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} work={work} />;
+}
+
+/** True from the moment a reply stops streaming until its status row has lingered and folded; false again if it restarts. */
 export function useWorkingLeave(streaming: boolean): boolean {
   const [leaving, setLeaving] = useState(false);
-  const was = useRef(streaming);
+  const before = useRef(streaming);
   useEffect(() => {
-    const ended = was.current && !streaming;
-    was.current = streaming;
-    if (!ended) { if (streaming) setLeaving(false); return; }
+    const justEnded = before.current && !streaming;
+    before.current = streaming;
+    if (streaming) setLeaving(false);
+    if (!justEnded) return;
     setLeaving(true);
-    const timer = setTimeout(() => setLeaving(false), WORKING_LINGER_MS + WORKING_LEAVE_MS);
-    return () => clearTimeout(timer);
+    const done = setTimeout(() => setLeaving(false), WORKING_LINGER_MS + WORKING_FOLD_MS);
+    return () => clearTimeout(done);
   }, [streaming]);
   return leaving;
 }
 
-function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx; ended: boolean; answers: boolean; trail: boolean }) {
-  const list = useMemo(() => chunkWork(answers ? voiceFirst(liveAnswerParts(msg.parts)) : msg.parts.map((part, index) => ({ part, index }))), [msg.parts, answers]);
-  // the Messages theme: the bubbles so far are one run, its newest carrying the tail
-  const themed = useMessagesTheme();
-  const run = useMemo(() => (themed && answers ? bubbleRun(list) : undefined), [themed, answers, list]);
-  const step = useMemo(() => (answers && !msg.from ? liveStepLabel(msg.parts) : undefined), [answers, msg.from, msg.parts]);
-  const mood = useMemo(() => (msg.from ? undefined : botWorkMood(msg.parts)), [msg.from, msg.parts]);
-  const work = useMemo(() => (msg.from ? undefined : botWorkKind(msg.parts)), [msg.from, msg.parts]);
+/** How long a streaming reply has been quiet, once that is QUIET_TURN_MS or more; null otherwise, while one of its steps still runs, or while it waits for you. */
+export function quietFor(parts: readonly Part[], since: number, now: number, waitingOnYou: boolean): number | null {
+  if (waitingOnYou) return null;
+  const tail = parts.at(-1);
+  if (tail?.type === 'tool_call' && (tail.status === 'pending' || tail.status === 'in_progress')) return null;
+  return now - since >= QUIET_TURN_MS ? now - since : null;
+}
+
+/** When each streaming reply's parts last changed here, kept while its chat is closed and opened again. */
+const changedAt = new Map<string, { parts: readonly Part[]; at: number }>();
+
+/** Under a reply gone quiet: for how long, in whole minutes, and Stop. */
+function QuietNotice({ msg }: { msg: Message }) {
+  useT();
+  const waitingOnYou = useStore((s) => s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
+  const known = changedAt.get(msg.id);
+  if (known?.parts !== msg.parts) changedAt.set(msg.id, { parts: msg.parts, at: Date.now() });
+  const since = changedAt.get(msg.id)!.at;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(tick);
+  }, []);
+  useEffect(() => () => {
+    const latest = useStore.getState().convo[msg.threadId]?.byId[msg.id];
+    if (latest?.status !== 'streaming') changedAt.delete(msg.id);
+  }, [msg.id, msg.threadId]);
+  const quiet = quietFor(msg.parts, since, Math.max(now, since), waitingOnYou);
+  if (quiet === null) return null;
+  const stop = () => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: t('composer.stopFailed') });
   return (
-    <div className="flex flex-col">
-      {ended || answers ? null : <WorkingHeader since={msg.createdAt} />}
-      {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
-      {/* with the work trail on, its status line above says the bot is working */}
-      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} work={work} /> : <ThinkingRow />}
-      {ended || msg.from || isLocalId(msg.id) ? null : <QuietNotice msg={msg} />}
+    <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
+      <span>{t('chat.turn.quiet', { time: spanText(quiet - (quiet % 60_000)) })}</span>
+      <button type="button" onClick={stop} className="font-medium text-fg-2 underline-offset-2 hover:underline">{t('composer.stop')}</button>
     </div>
   );
 }
 
-/** Under a reply that was stopped: a quiet line, in the chat's own small type. */
+/** A reply still coming in: what it has sent so far, then the status row (unless the work trail shows it), then the quiet notice. */
+function StreamingReply({ msg, look, trail }: { msg: Message; look: Look; trail: boolean }) {
+  const items = useMemo(() => voiceFirst(liveAnswerParts(msg.parts)), [msg.parts]);
+  const themed = useMessagesTheme();
+  const spots = useMemo(() => (themed ? spotsOf(items) : undefined), [themed, items]);
+  return (
+    <div className="flex flex-col">
+      {items.length ? <div className="pb-1"><ReplyParts items={items} look={{ ...look, spots }} /></div> : null}
+      {trail && !msg.from ? null : <WorkingRowFor msg={msg} />}
+      {msg.from || isLocalId(msg.id) ? null : <QuietNotice msg={msg} />}
+    </div>
+  );
+}
+
+/** A finished reply's words, joined as plain paragraphs (what copying the reply copies). */
+const replyText = (msg: Message): string => layoutTurn(msg.parts).answer
+  .flatMap((x) => (x.part.type === 'text' && x.part.text.trim() ? [x.part.text] : []))
+  .join('\n\n');
+
+/** A finished reply: its bubbles, each with its actions, then what went wrong, "Stopped" or your reaction. */
+function FinishedReply({ msg, look, endAt }: { msg: Message; look: Look; endAt: number }) {
+  useT();
+  const themed = useMessagesTheme();
+  const failed = msg.status === 'error';
+  // a failed reply's own error line is left out: the failure card under it says it, with what fixes it
+  const items = useMemo(() => {
+    const shown = answerOnly(layoutTurn(msg.parts)).filter((x) => !(failed && x.part.type === 'system' && x.part.level === 'error'));
+    return voiceFirst(shown);
+  }, [msg.parts, failed]);
+  const remove = canDeleteMessages() && deletable(msg) ? () => deleteChatMessage(msg) : undefined;
+  const actions = (_index: number, text: string) => <MessageActions text={text} msg={msg} at={endAt} side="right" replied onDelete={remove} />;
+  return (
+    <div className="group/turn flex flex-col pb-3.5">
+      {items.length ? <ReplyParts items={items} look={{ ...look, stamp: endAt, spots: spotsOf(items), actions }} /> : null}
+      {failed ? <div className={items.length ? 'mt-1.5' : undefined}><FailureCard msg={msg} botName={look.botName} /></div> : null}
+      {msg.status === 'cancelled' ? <StoppedLine /> : null}
+      {reactionBy(msg, 'user')
+        ? <div className={themed ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div>
+        : null}
+    </div>
+  );
+}
+
+/** Under a reply that was stopped, so it never reads as finished. */
 function StoppedLine() {
   useT();
   return (
     <div className="flex h-6 items-center gap-1 ps-0.5 text-[11px] text-muted">
-      <span aria-hidden className="block size-2 rounded-[2px] bg-current opacity-70" />{t('chat.turn.stopped')}
-    </div>
-  );
-}
-
-/** a reply that has said nothing new for this long, with no step of its own still running, says so under its working row */
-export const QUIET_TURN_MS = 5 * 60_000;
-/** when each reply last changed, as seen here (its parts, by identity): kept across the chat closing and opening */
-const lastChange = new Map<string, { parts: readonly Part[]; at: number }>();
-
-/** How long a streaming reply has gone without a word, or null while that isn't long, or a step of its own still runs. */
-export function quietFor(parts: readonly Part[], since: number, now: number, waitingOnYou: boolean): number | null {
-  if (waitingOnYou) return null;
-  const last = parts[parts.length - 1];
-  // a command or tool still running (a long build, a download) is work, not silence
-  if (last?.type === 'tool_call' && (last.status === 'pending' || last.status === 'in_progress')) return null;
-  const quiet = now - since;
-  return quiet >= QUIET_TURN_MS ? quiet : null;
-}
-
-/** Under the working row of a reply gone quiet: how long, and Stop. */
-function QuietNotice({ msg }: { msg: Message }) {
-  useT();
-  const waitingOnYou = useStore((s) => s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
-  const seen = lastChange.get(msg.id);
-  if (!seen || seen.parts !== msg.parts) lastChange.set(msg.id, { parts: msg.parts, at: Date.now() });
-  const since = lastChange.get(msg.id)!.at;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  useEffect(() => () => { if (useStore.getState().convo[msg.threadId]?.byId[msg.id]?.status !== 'streaming') lastChange.delete(msg.id); }, [msg.id, msg.threadId]);
-  const quiet = quietFor(msg.parts, since, Math.max(now, since), waitingOnYou);
-  if (quiet === null) return null;
-  return (
-    <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
-      <span>{t('chat.turn.quiet', { time: spanText(Math.floor(quiet / 60_000) * 60_000) })}</span>
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: t('composer.stopFailed') })}>{t('composer.stop')}</button>
-    </div>
-  );
-}
-
-type FoldPhase = 'none' | 'open' | 'closing';
-
-function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Message; ctx: Ctx; cwd?: string; endAt: number; fold: FoldPhase; answers: boolean; trail: boolean }) {
-  const L = useMemo(() => layoutTurn(msg.parts), [msg.parts]);
-  const work = useMemo(() => chunkWork(L.work), [L.work]);
-  // a failed turn's own error note isn't a red line in the reply: the failure card under it says it, with its fixes
-  const failed = msg.status === 'error';
-  const answer = useMemo(() => chunkWork(voiceFirst((answers ? answerOnly(L) : [...L.pinned, ...L.answer]).filter((x) => !(failed && x.part.type === 'system' && x.part.level === 'error')))), [L, answers, failed]);
-  const changes = useMemo(() => turnFileChanges(msg.parts), [msg.parts]);
-  const [open, setOpen] = useState(false);
-  useT();
-  const themed = useMessagesTheme();
-  const label = turnEndLabel(turnEnd(msg, endAt));
-  const answerText = L.answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((t) => t.trim()).join('\n\n');
-  const folded = { ...ctx, folded: true };
-  const remove = canDeleteMessages() && deletable(msg) ? () => deleteChatMessage(msg) : undefined;
-
-  return (
-    <div className={cn('group/turn flex flex-col', answers ? 'pb-3.5' : 'pb-2')}>
-      {fold !== 'none' && L.hasWork && !open ? (
-        // the work as it read live, closing above the new header so the turn doesn't jump shut in one frame
-        <div aria-hidden inert className="pointer-events-none mb-3 select-none">
-          <FoldRegion open={fold === 'open'} className="space-y-1.5 pb-2.5">{foldedRows(work, folded)}</FoldRegion>
-        </div>
-      ) : null}
-      {L.hasWork && !answers ? (
-        <div className="mb-3">
-          <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-start hover:text-fg">
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <span>{label}</span>
-                <FoldChevron open={open} className="text-muted/70" />
-              </span>
-            </button>
-          </div>
-          <FoldRegion open={open} className="mb-2.5 space-y-1.5">{foldedRows(work, folded)}</FoldRegion>
-          <div aria-hidden className="h-px w-full bg-border" />
-        </div>
-      ) : null}
-      {answer.length && answers ? (
-        // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
-        <Flow
-          list={answer}
-          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" replied onDelete={remove} /> }}
-        />
-      ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
-      {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
-      {failed ? <div className={answer.length ? 'mt-1.5' : undefined}><FailureCard msg={msg} botName={ctx.botName} /></div> : null}
-      {/* a reply stopped part way (or before it said anything) says so, so it never reads as a finished answer */}
-      {msg.status === 'cancelled' && answers ? <StoppedLine /> : null}
-      {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
-      {/* your reaction stays visible under the reply; click it to take it back */}
-      {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div> : null}
-      {answerText && !answers ? (
-        // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
-        // inset so its glyph lines up with the text
-        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
-          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied onDelete={remove} className="group-hover/turn:opacity-100" />
-        </div>
-      ) : null}
+      <span aria-hidden className="block size-2 rounded-[2px] bg-current opacity-70" />
+      {t('chat.turn.stopped')}
     </div>
   );
 }
 
 /**
- * Another bot's answer to a task handed to it from this chat (`@Name`, chat-core handoff.ts): its picture beside it and
- * its name (in its colour) over it, as a bot's message in a group room (GroupView's RoomMessage); the chat's own bot
- * wears neither. A bot that's gone keeps its name.
+ * A reply from a bot this chat handed a task to (`@Name`, chat-core handoff.ts): that bot's picture beside it and its
+ * name over it in its colour, as in a group room. The chat's own bot shows neither. A bot that has gone keeps its name.
  */
-function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>; children: ReactNode }) {
+function HandedOver({ from, children }: { from: NonNullable<Message['from']>; children: ReactNode }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === from.botId));
+  const ink = bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined;
   return (
     <div className="flex items-start gap-2">
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: ink }}>{from.name}</div>
         {children}
       </div>
     </div>
   );
 }
 
-type Phase = 'live' | 'hold' | FoldPhase;
-
-/**
- * live → (ends) hold: the live layout stays for SETTLE_HOLD_MS without its header and Thinking line → open: the
- * settled turn mounts with a copy of its work still open → closing (next frame): the copy folds away → none.
- * A turn that was never seen streaming starts settled.
- */
-function useSettlePhase(streaming: boolean): Phase {
-  const [phase, setPhase] = useState<Phase>(streaming ? 'live' : 'none');
-  if (streaming && phase !== 'live') setPhase('live');
-  else if (!streaming && phase === 'live') setPhase('hold');
-  useEffect(() => {
-    if (phase === 'hold') {
-      const t = setTimeout(() => setPhase('open'), SETTLE_HOLD_MS);
-      return () => clearTimeout(t);
-    }
-    if (phase === 'open') {
-      const raf = requestAnimationFrame(() => setPhase('closing'));
-      return () => cancelAnimationFrame(raf);
-    }
-    if (phase === 'closing') {
-      const t = setTimeout(() => setPhase('none'), FOLD_RELEASE_MS);
-      return () => clearTimeout(t);
-    }
-  }, [phase]);
-  return phase;
-}
-
-/** A reply's right-click (chatMenus.ts): its words copied as text or as Markdown, Quote for a selection, React ›. */
+/** A reply's right-click menu (chatMenus.ts): copy as text or Markdown, Quote a selection, React, Delete. */
 function replyMenu(msg: Message) {
-  const remove = canDeleteMessages() && deletable(msg) ? () => deleteChatMessage(msg) : undefined;
-  const markdown = stripCitations(layoutTurn(msg.parts).answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((s) => s.trim()).join('\n\n'));
+  const markdown = stripCitations(replyText(msg));
   const quote = selectedQuote(msg.threadId);
+  const remove = canDeleteMessages() && deletable(msg) ? () => deleteChatMessage(msg) : undefined;
   return replyMenuItems({
-    text: !!markdown.trim(),
+    text: markdown.trim() !== '',
     quote: !!quote,
     reacted: reactionBy(msg, 'user') ?? null,
     on: {
@@ -516,60 +352,50 @@ function replyMenu(msg: Message) {
   });
 }
 
-export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
-  // the mark of a message the bot never read draws nothing here: that message says so itself (UserMessage's NotRead)
+/** When a reply ended: the time it stopped streaming, held there even if a part changes later. */
+function useEndedAt(msg: Message, streaming: boolean): number {
+  const ended = useRef<number | null>(null);
+  if (streaming) ended.current = null;
+  else ended.current ??= msg.updatedAt;
+  return ended.current ?? msg.updatedAt;
+}
+
+export const AgentTurn = memo(function AgentTurn({ msg, botName }: { msg: Message; botName: string; cwd?: string }) {
+  // a "not read" mark draws nothing here: the message it belongs to says so itself (UserMessage's NotRead)
   if (unreadMark(msg)) return null;
-  return <Turn msg={msg} botName={botName} cwd={cwd} />;
+  return <Reply msg={msg} botName={botName} />;
 });
 
-function Turn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
+function Reply({ msg, botName }: { msg: Message; botName: string }) {
   const streaming = msg.status === 'streaming';
-  // the answers view, always: `settings.chatView`'s "everything" layout is no longer the desktop's (its switch was
-  // hidden and the store moves it back to answers); the bot's work shows as the trail above the reply instead
-  const answers = true;
   const trail = useWorkTrail();
-  const settle = useSettlePhase(streaming);
-  // answers only: nothing folds away, so the reply shows the moment the turn ends
-  const phase: Phase = answers ? (streaming ? 'live' : 'none') : settle;
-  // the end is when streaming stopped; later updatedAt bumps (a part touched after the fact) don't stretch it
-  const endRef = useRef<number | null>(null);
-  if (streaming) endRef.current = null;
-  else endRef.current ??= msg.updatedAt;
-  const endAt = endRef.current ?? msg.updatedAt;
-  const live = phase === 'live' || phase === 'hold';
-  // with the work trail on, its status line says the bot is working, and there is no row to leave
-  const leaving = useWorkingLeave(streaming) && answers && !(trail && !msg.from);
-  // a hand-off's answer is the bot's that gave it (`Message.from`), not the chat's own bot's
-  const botId = msg.from?.botId ?? useStore.getState().threads.find((t) => t.id === msg.threadId)?.botId;
+  const endAt = useEndedAt(msg, streaming);
+  // the work trail's own line says the bot is working, so then there is no row to fold away
+  const folding = useWorkingLeave(streaming) && !(trail && !msg.from);
   const bots = useStore((s) => s.bots);
-  const ctx: Ctx = {
-    settled: !streaming,
-    interrupted: msg.status === 'cancelled' || msg.status === 'error',
-    endedAt: streaming ? undefined : endAt,
-    live,
-    lastIndex: msg.parts.length - 1,
+  // a handed-over task's reply is from the bot that took it (`Message.from`), not the chat's own
+  const botId = msg.from?.botId ?? useStore.getState().threads.find((x) => x.id === msg.threadId)?.botId;
+  const look: Look = {
+    streaming,
+    newest: msg.parts.length - 1,
     botName,
     botId,
-    botColor: useStore.getState().bots.find((b) => b.id === botId)?.color,
-    bubble: answers,
-    mentions: bots,
+    botColor: bots.find((b) => b.id === botId)?.color,
+    bots,
   };
-  // `data-quotable`: text selected in a reply can be quoted into the next message (QuoteSelection);
-  // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
+  const finished = <FinishedReply msg={msg} look={look} endAt={endAt} />;
+  // `data-quotable`: a selection in the reply can be quoted into your next message (QuoteSelection);
+  // `data-image-gallery`: opening one of its pictures shows them all (imageGallery.ts)
   return (
     <div data-quotable data-image-gallery className="contents" onContextMenu={contextMenu(() => replyMenu(msg))}>
-      {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
+      {/* one trail for the reply's whole life, so it folds its work away when the reply is done */}
       {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
-      {live
-        ? <LiveTurn msg={msg} ctx={ctx} ended={phase === 'hold'} answers={answers} trail={trail} />
-        : msg.from ? (
-          <HandoffAnswer from={msg.from}>
-            <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
-          </HandoffAnswer>
-        ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
-      {leaving && !live ? (
+      {streaming
+        ? <StreamingReply msg={msg} look={look} trail={trail} />
+        : msg.from ? <HandedOver from={msg.from}>{finished}</HandedOver> : finished}
+      {folding && !streaming ? (
         <div className="chat-working-leave" aria-hidden>
-          <div><BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={msg.from ? undefined : liveStepLabel(msg.parts)} mood={msg.from ? undefined : botWorkMood(msg.parts)} work={msg.from ? undefined : botWorkKind(msg.parts)} /></div>
+          <div><WorkingRowFor msg={msg} /></div>
         </div>
       ) : null}
     </div>

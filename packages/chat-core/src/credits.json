@@ -6,7 +6,6 @@
     "url": "https://github.com/emanuele-web04/synara",
     "used": "The chat transcript (turn layout, tool rows, streaming text, durations, table repair), sign-in checks, the Claude model catalog, settings layout and styles, the empty chat's animated ASCII background.",
     "files": [
-      "apps/desktop/src/renderer/src/features/chat/AgentTurn.tsx",
       "apps/desktop/src/renderer/src/features/chat/Composer.tsx",
       "apps/desktop/src/renderer/src/features/chat/DitherBackground.tsx",
       "apps/desktop/src/renderer/src/features/chat/Transcript.tsx",

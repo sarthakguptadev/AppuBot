@@ -1,28 +1,16 @@
 /**
- * Opening and closing parts of the transcript (a turn's working, a tool's details, a list of changed files). A fold
+ * Opening and closing parts of the work trail (a thought, a note, a tool's details). A fold
  * grows to its content's height while the content fades in and settles 4px down; closing plays it back and then lets
  * the content go. Its content isn't rendered until the first time it opens, and a closed fold can't be focused or read
  * out. Reduce Motion skips the movement.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Icon, cn } from '../../components/ui';
-import { ChevronRight } from '../../components/ui/icons';
+import { cn } from '../../components/ui';
 
 /** How long opening or closing takes. */
-export const FOLD_MS = 220;
+const FOLD_MS = 220;
 /** How long after closing the content is let go: once the closing has played out, with a little room. */
-export const FOLD_RELEASE_MS = FOLD_MS + 40;
-
-/** The arrow beside a fold's heading: points right when closed, down when open. */
-export function FoldChevron({ open, className }: { open: boolean; className?: string }) {
-  return (
-    <Icon
-      icon={ChevronRight}
-      size={14}
-      className={cn('size-3.5 shrink-0 text-muted transition-transform duration-[220ms] ease-out motion-reduce:transition-none', open ? 'rotate-90' : 'rotate-0', className)}
-    />
-  );
-}
+const FOLD_RELEASE_MS = FOLD_MS + 40;
 
 type Stage = 'gone' | 'shut' | 'open';
 
