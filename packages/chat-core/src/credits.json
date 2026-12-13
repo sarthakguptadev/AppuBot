@@ -21,9 +21,7 @@
       "apps/desktop/src/renderer/src/features/settings/",
       "apps/desktop/src/renderer/src/index.css",
       "apps/desktop/src/renderer/src/lib/animationTimelineSync.ts",
-      "packages/agent-runtime/src/login.ts",
-      "packages/chat-core/src/providers.ts",
-      "packages/protocol/src/claudeModels.ts"
+      "packages/chat-core/src/providers.ts"
     ],
     "license": "MIT",
     "holders": [
