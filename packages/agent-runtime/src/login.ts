@@ -1,21 +1,22 @@
 /**
- * Is each agent's own CLI signed in on this computer? Cheap, non-interactive checks (adapted from Synara, MIT;
- * see THIRD_PARTY_NOTICES.md): a status command with a timeout, or the CLI's own credential/config file read only for whether a
- * login is there and the account's email or plan. Tokens never leave this module and emails are masked, so nothing
- * secret reaches the wire.
+ * Sign-in checks for the agents AppuBot runs. Each built-in agent has a checker that answers signed in, signed out or
+ * can't tell, without opening a browser or asking the person anything: it runs the agent's own status command under a
+ * time limit, or reads the agent's credential or config file only far enough to see whether a sign-in is there and
+ * which account and plan it belongs to. Only display-safe facts leave this module: emails are masked, and tokens and
+ * keys are never returned.
  *
- * - Claude Code: `claude auth status` (JSON: loggedIn, email, subscriptionType), one at a time (it may rotate a
- *   refresh token), re-asked once after a clean `loggedIn: false` (Claude reports that transiently).
- * - Codex: `codex -c mcp_servers={} login status`, then the id token's claims in `$CODEX_HOME/auth.json` for the
- *   email and ChatGPT plan; just that file when there is no codex to ask. A custom model provider: unknown.
- * - Cursor: `cursor-agent status` ("Logged in as …" / "Not logged in").
- * - Grok: XAI_API_KEY in the agent's env, else `$GROK_HOME/auth.json` (a cached login with a key, not expired or
- *   refreshable). Grok has no status command, and the file can't tell a revoked login from a good one: once Grok
- *   itself asked for a login (`noteLoginRefused`), the check says logged out until that login changes.
- * - GitHub Copilot: COPILOT_GITHUB_TOKEN/GH_TOKEN/GITHUB_TOKEN, else the users in `$COPILOT_HOME/config.json`, else the
- *   GitHub CLI's user in its hosts.yml (Copilot falls back to `gh auth token`).
- * - OpenCode: `opencode auth list` (any stored or environment credential counts).
+ * - claude-code: `claude auth status` (JSON, or text on older versions). One check at a time, since a check may use
+ *   up a single-use refresh token. A clean "loggedIn: false" with no sign-in prompt can be momentary, so it is asked
+ *   once more. When signed out, the account the config folder last used is still shown.
+ * - codex: `codex login status`, with `$CODEX_HOME/auth.json` for the email and ChatGPT plan in its id token (the
+ *   file alone when there is no CLI to run). A non-OpenAI `model_provider` makes the answer unknown.
+ * - cursor: `cursor-agent status`.
+ * - grok: an xAI API key in the agent's env, else `auth.json` in the Grok home. The file can look fine after a sign-in has
+ *   stopped working, so a sign-in the agent itself refused reads signed out until the file or the key changes.
+ * - copilot: a GitHub token in the env, else Copilot's own config.json, else the GitHub CLI's user in hosts.yml.
+ * - opencode: `opencode auth list`; any stored or environment credential counts.
  */
+import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -25,19 +26,20 @@ import type { ProviderAuth } from '@appubot/protocol';
 import { killTree, processGroup, spawnCommand } from './spawn';
 import type { RunAs } from './types';
 
-/** A login check's answer (the runtime stamps `checkedAt`). */
+/** A check's answer; the runtime adds `checkedAt`. */
 export type Login = Omit<ProviderAuth, 'checkedAt'>;
 
-/** How to run a provider's own CLI: subcommand args go after `args` (e.g. the Claude adapter's `--cli`). */
+/** How to start an agent's own CLI; a check's subcommand goes after `args`. */
 export interface CliInvocation {
   command: string;
   args: string[];
   env?: Record<string, string>;
-  /** the OS user it runs as (`LoginEnv.runAs`) */
+  /** the OS user it runs as */
   runAs?: RunAs;
 }
 
-export interface CliResult {
+/** What one run of a CLI left behind. */
+export interface CliOutput {
   code: number | null;
   stdout: string;
   stderr: string;
@@ -45,11 +47,7 @@ export interface CliResult {
   error?: string;
 }
 
-const UNKNOWN: Login = { state: 'unknown' };
-const LOGGED_OUT: Login = { state: 'logged_out' };
-const MAX_OUTPUT = 64 * 1024;
-
-/** Logout per CLI, where it is a plain non-interactive command (Copilot has none, OpenCode's asks which account). */
+/** The logout subcommand of each CLI that has a plain, non-interactive one. */
 export const LOGOUT_ARGS: Record<string, string[]> = {
   'claude-code': ['auth', 'logout'],
   codex: ['logout'],
@@ -57,333 +55,359 @@ export const LOGOUT_ARGS: Record<string, string[]> = {
   grok: ['logout'],
 };
 
-/* ------------------------------------------------------------------ helpers */
+type Fields = Record<string, unknown>;
 
-export function stripAnsi(s: string): string {
-  // eslint-disable-next-line no-control-regex
-  return s.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\u001b\][^\u0007]*\u0007/g, '');
+/* ------------------------------------------------------------- answers */
+
+const cantTell = (): Login => ({ state: 'unknown' });
+
+function signedOut(account?: string): Login {
+  return account ? { state: 'logged_out', account } : { state: 'logged_out' };
 }
 
-/** "sarthak@example.com" -> "s***@example.com"; anything that isn't an email -> undefined. */
-export function maskEmail(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const m = value.trim().match(/^([^@\s]+)@([^@\s]+\.[^@\s]+)$/);
-  if (!m) return undefined;
-  return `${m[1]!.charAt(0)}***@${m[2]!.toLowerCase()}`;
+function signedIn(account?: string, plan?: string): Login {
+  const login: Login = { state: 'logged_in' };
+  if (account) login.account = account;
+  if (plan) login.plan = plan;
+  return login;
 }
 
-function titleCase(s: string): string {
+/* ------------------------------------------------------------- small readers */
+
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A string with something in it, trimmed. */
+function filled(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim();
+  return t || undefined;
+}
+
+/** A file's JSON when it is an object; false when it is something else or not JSON at all. */
+function objectFile(text: string): Fields | false {
+  try {
+    const v: unknown = JSON.parse(text);
+    return isObject(v) ? v : false;
+  } catch {
+    return false;
+  }
+}
+
+/** "max_20x" -> "Max 20x": words split on spaces, _ and -, each capitalised. */
+function titleWords(s: string): string {
   return s
-    .replace(/[_-]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1).toLowerCase() : w))
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(' ');
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return !!v && typeof v === 'object' && !Array.isArray(v);
+/** "Sarthak@Example.com" -> "S***@example.com". Undefined for anything that isn't one plain email address. */
+export function maskEmail(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const address = value.trim();
+  if (/\s/.test(address)) return undefined;
+  const parts = address.split('@');
+  if (parts.length !== 2) return undefined;
+  const [name, domain] = parts as [string, string];
+  if (!name || !domain.slice(1, -1).includes('.')) return undefined;
+  return name.charAt(0) + '***@' + domain.toLowerCase();
 }
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
-}
-
-/** JSON output, if the CLI printed some (`{…}` or `[{…}]`, the first element then). */
-function parseJsonOutput(text: string): Record<string, unknown> | undefined {
-  const t = text.trim();
-  if (!t.startsWith('{') && !t.startsWith('[')) return undefined;
-  try {
-    const v: unknown = JSON.parse(t);
-    if (Array.isArray(v)) return isRecord(v[0]) ? v[0] : {};
-    return isRecord(v) ? v : {};
-  } catch {
-    return {};
-  }
-}
-
-/** The auth marker walk: the first boolean login flag at the top level or under auth/status/session/account. */
-function authBoolean(o: Record<string, unknown>, depth = 0): boolean | undefined {
-  for (const k of ['authenticated', 'isAuthenticated', 'loggedIn', 'isLoggedIn']) if (typeof o[k] === 'boolean') return o[k] as boolean;
-  if (depth > 2) return undefined;
-  for (const k of ['auth', 'status', 'session', 'account']) {
-    const v = o[k];
-    if (isRecord(v)) {
-      const b = authBoolean(v, depth + 1);
-      if (b !== undefined) return b;
-    }
-  }
-  return undefined;
-}
-
-/** The payload of a JWT (no signature check: only read for the account's email and plan, never trusted). */
-export function jwtClaims(token: unknown): Record<string, unknown> | undefined {
+/** The claims inside a JWT, unverified: read only for the email and plan shown to the person. */
+function unverifiedClaims(token: unknown): Fields | undefined {
   if (typeof token !== 'string') return undefined;
-  const part = token.split('.')[1];
-  if (!part) return undefined;
+  const payload = token.split('.')[1];
+  if (!payload) return undefined;
   try {
-    const v: unknown = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
-    return isRecord(v) ? v : undefined;
+    const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return isObject(claims) ? claims : undefined;
   } catch {
     return undefined;
   }
 }
 
-const UNSUPPORTED = /unknown command|unrecognized command|unexpected argument|unknown option/;
+/* ------------------------------------------------------------- status commands */
 
-function lowerOutput(r: CliResult): string {
-  return stripAnsi(`${r.stdout}\n${r.stderr}`).toLowerCase();
+// eslint-disable-next-line no-control-regex
+const CSI_CODE = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+// eslint-disable-next-line no-control-regex
+const OSC_CODE = /\u001b\][^\u0007]*\u0007/g;
+
+/** Both streams of a run as one text, terminal codes removed. */
+function printed(r: CliOutput): string {
+  return `${r.stdout}\n${r.stderr}`.replace(CSI_CODE, '').replace(OSC_CODE, '');
 }
 
-/* ------------------------------------------------------------------ parsers */
+const NOT_A_COMMAND = /unknown command|unrecognized command|unexpected argument|unknown option/;
 
-const CLAUDE_LOGIN_REQUIRED = /not logged in|login required|authentication required|run `?claude (auth )?login`?|please run \/login/;
+/** The run said nothing usable: it timed out, never started, or this CLI version has no such command. */
+function noAnswer(r: CliOutput, lowered: string): boolean {
+  return !!r.timedOut || !!r.error || NOT_A_COMMAND.test(lowered);
+}
 
-function claudePlan(o: Record<string, unknown>): string | undefined {
-  const sub = str(o.subscriptionType) ?? str(o.subscription_type) ?? str(o.plan);
-  if (sub) {
-    const s = sub.toLowerCase();
-    for (const [re, label] of [[/^max/, 'Max'], [/^pro/, 'Pro'], [/^team/, 'Team'], [/^enterprise/, 'Enterprise'], [/^free/, 'Free']] as const) if (re.test(s)) return label;
-    return titleCase(sub);
+/** The JSON a CLI printed on stdout, if it printed some: an array stands for its first item; unusable JSON is {}. */
+function printedJson(stdout: string): Fields | undefined {
+  const body = stdout.trim();
+  if (body[0] !== '{' && body[0] !== '[') return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    return {};
   }
-  const method = (str(o.authMethod) ?? str(o.auth_method) ?? '').toLowerCase();
-  if (/api.?key|console/.test(method)) return 'API key';
-  const api = (str(o.apiProvider) ?? '').toLowerCase();
-  if (api === 'bedrock') return 'Amazon Bedrock';
-  if (api === 'vertex') return 'Google Vertex';
+  if (Array.isArray(value)) value = value[0];
+  return isObject(value) ? value : {};
+}
+
+const FLAG_KEYS = ['authenticated', 'isAuthenticated', 'loggedIn', 'isLoggedIn'];
+const NESTED_KEYS = ['auth', 'status', 'session', 'account'];
+
+/** The yes/no sign-in flag in a JSON answer, found at the top or up to three objects down. */
+function signInFlag(reply: Fields, levelsLeft = 3): boolean | undefined {
+  for (const key of FLAG_KEYS) {
+    const v = reply[key];
+    if (typeof v === 'boolean') return v;
+  }
+  if (levelsLeft === 0) return undefined;
+  for (const key of NESTED_KEYS) {
+    const inner = reply[key];
+    const flag = isObject(inner) ? signInFlag(inner, levelsLeft - 1) : undefined;
+    if (flag !== undefined) return flag;
+  }
   return undefined;
 }
 
-/** `claude auth status` (JSON in current versions, text in older ones). */
-export function parseClaudeAuthStatus(r: CliResult): Login {
-  const text = lowerOutput(r);
-  if (r.timedOut || r.error || UNSUPPORTED.test(text)) return UNKNOWN;
-  const json = parseJsonOutput(r.stdout);
-  if (json) {
-    const loggedIn = authBoolean(json);
-    if (loggedIn === true) return compact({ state: 'logged_in', account: maskEmail(json.email) ?? maskEmail(json.emailAddress), plan: claudePlan(json) });
-    if (loggedIn === false) return LOGGED_OUT;
-    return UNKNOWN;
+/** How to read one agent's status command. */
+interface StatusRules {
+  /** what the CLI prints when nobody is signed in */
+  asksToSignIn: RegExp;
+  /** whether those words decide even when it printed JSON too */
+  wordsBeforeJson: boolean;
+  fromJson: (reply: Fields) => Login;
+  fromText: (r: CliOutput, said: string, lowered: string) => Login;
+}
+
+function readStatus(r: CliOutput, rules: StatusRules): Login {
+  const said = printed(r);
+  const lowered = said.toLowerCase();
+  if (noAnswer(r, lowered)) return cantTell();
+  const asks = rules.asksToSignIn.test(lowered);
+  if (asks && rules.wordsBeforeJson) return signedOut();
+  const reply = printedJson(r.stdout);
+  if (reply) return rules.fromJson(reply);
+  return asks ? signedOut() : rules.fromText(r, said, lowered);
+}
+
+/** A JSON answer read by its sign-in flag; `who` fills in the account and plan when signed in. */
+const byFlag = (who: (reply: Fields) => Login) => (reply: Fields): Login => {
+  const flag = signInFlag(reply);
+  if (flag === undefined) return cantTell();
+  return flag ? who(reply) : signedOut();
+};
+
+/* claude auth status */
+
+const CLAUDE_ASKS_TO_SIGN_IN = /not logged in|login required|authentication required|run `?claude (auth )?login`?|please run \/login/;
+const CLAUDE_TIERS: readonly (readonly [string, string])[] = [['max', 'Max'], ['pro', 'Pro'], ['team', 'Team'], ['enterprise', 'Enterprise'], ['free', 'Free']];
+const CLAUDE_CLOUDS = new Map([['bedrock', 'Amazon Bedrock'], ['vertex', 'Google Vertex']]);
+
+function claudePlanName(reply: Fields): string | undefined {
+  const tier = filled(reply.subscriptionType) ?? filled(reply.subscription_type) ?? filled(reply.plan);
+  if (tier) {
+    const lowered = tier.toLowerCase();
+    return CLAUDE_TIERS.find(([prefix]) => lowered.startsWith(prefix))?.[1] ?? titleWords(tier);
   }
-  if (CLAUDE_LOGIN_REQUIRED.test(text)) return LOGGED_OUT;
-  if (r.code === 0 && text.trim()) return { state: 'logged_in' };
-  return UNKNOWN;
+  const method = (filled(reply.authMethod) ?? filled(reply.auth_method) ?? '').toLowerCase();
+  if (/api.?key|console/.test(method)) return 'API key';
+  return CLAUDE_CLOUDS.get((filled(reply.apiProvider) ?? '').toLowerCase());
 }
 
-/** A clean `loggedIn: false` without the CLI saying to log in: Claude reports that while it refreshes, ask again. */
-export function claudeSoftLoggedOut(r: CliResult): boolean {
-  return r.code === 0 && !CLAUDE_LOGIN_REQUIRED.test(lowerOutput(r)) && parseClaudeAuthStatus(r).state === 'logged_out';
+const CLAUDE_STATUS: StatusRules = {
+  asksToSignIn: CLAUDE_ASKS_TO_SIGN_IN,
+  wordsBeforeJson: false,
+  fromJson: byFlag((reply) => signedIn(maskEmail(reply.email) ?? maskEmail(reply.emailAddress), claudePlanName(reply))),
+  fromText: (r, _said, lowered) => (r.code === 0 && lowered.trim() ? signedIn() : cantTell()),
+};
+
+/** Reads `claude auth status`. */
+export function claudeStatusLogin(r: CliOutput): Login {
+  return readStatus(r, CLAUDE_STATUS);
 }
 
-const CODEX_LOGIN_REQUIRED = /not logged in|login required|authentication required|run `?codex login`?/;
+/** A clean exit saying signed out without asking to sign in: Claude says that while it refreshes, so ask again. */
+export function claudeMayBeRefreshing(r: CliOutput): boolean {
+  return r.code === 0 && !CLAUDE_ASKS_TO_SIGN_IN.test(printed(r).toLowerCase()) && claudeStatusLogin(r).state === 'logged_out';
+}
 
-/** The account in a Claude config folder's `.claude.json` (`oauthAccount.emailAddress`), masked. */
+/** The masked email of the account a Claude config folder's `.claude.json` was last signed in to. */
 export function claudeAccountFromConfig(text: string | undefined): string | undefined {
   if (!text) return undefined;
-  try {
-    const o = JSON.parse(text) as { oauthAccount?: { emailAddress?: unknown } };
-    return maskEmail(o?.oauthAccount?.emailAddress);
-  } catch { return undefined; }
+  const config = objectFile(text);
+  const account = config ? config.oauthAccount : undefined;
+  return maskEmail(isObject(account) ? account.emailAddress : undefined);
 }
 
-/** `codex login status`: "Logged in using ChatGPT", "Logged in using an API key - sk-…", "Not logged in". */
-export function parseCodexLoginStatus(r: CliResult): Login {
-  const text = lowerOutput(r);
-  if (r.timedOut || r.error || UNSUPPORTED.test(text)) return UNKNOWN;
-  if (CODEX_LOGIN_REQUIRED.test(text)) return LOGGED_OUT;
-  const json = parseJsonOutput(r.stdout);
-  if (json) {
-    const loggedIn = authBoolean(json);
-    return loggedIn === true ? { state: 'logged_in' } : loggedIn === false ? LOGGED_OUT : UNKNOWN;
+/* codex login status */
+
+const CODEX_STATUS: StatusRules = {
+  asksToSignIn: /not logged in|login required|authentication required|run `?codex login`?/,
+  wordsBeforeJson: true,
+  fromJson: byFlag(() => signedIn()),
+  fromText: (r, _said, lowered) => {
+    if (r.code !== 0) return cantTell();
+    return signedIn(undefined, lowered.includes('logged in using an api key') ? 'API key' : undefined);
+  },
+};
+
+/** Reads `codex login status`: "Logged in using ChatGPT", "Logged in using an API key - sk-…", "Not logged in". */
+export function codexStatusLogin(r: CliOutput): Login {
+  return readStatus(r, CODEX_STATUS);
+}
+
+const OPENAI_AUTH_CLAIM = 'https://api.openai.com/auth';
+const OPENAI_PROFILE_CLAIM = 'https://api.openai.com/profile';
+
+/** Reads Codex's auth.json: ChatGPT tokens or an API key, plus the email and plan from the id token's claims. */
+export function codexAuthFileLogin(text: string | undefined): Login {
+  if (text === undefined) return signedOut();
+  const file = objectFile(text);
+  if (!file) return cantTell();
+  const tokens = isObject(file.tokens) ? file.tokens : undefined;
+  if (tokens && [tokens.access_token, tokens.id_token, tokens.refresh_token].some((t) => filled(t))) {
+    const claims = unverifiedClaims(tokens.id_token) ?? {};
+    const auth = claims[OPENAI_AUTH_CLAIM];
+    const profile = claims[OPENAI_PROFILE_CLAIM];
+    const email = maskEmail(claims.email) ?? maskEmail(isObject(profile) ? profile.email : undefined);
+    const tier = filled(isObject(auth) ? auth.chatgpt_plan_type : undefined);
+    return signedIn(email, tier && `ChatGPT ${titleWords(tier)}`);
   }
-  if (r.code !== 0) return UNKNOWN;
-  if (/logged in using an api key/.test(text)) return { state: 'logged_in', plan: 'API key' };
-  return { state: 'logged_in' };
+  return filled(file.OPENAI_API_KEY) ? signedIn(undefined, 'API key') : signedOut();
 }
 
-function chatgptPlan(raw: unknown): string | undefined {
-  const p = str(raw);
-  if (!p) return undefined;
-  return `ChatGPT ${titleCase(p)}`;
-}
-
-/**
- * `$CODEX_HOME/auth.json`: whether a login is there (ChatGPT tokens or an API key) and, from the id token's claims,
- * the email and ChatGPT plan. Nothing else is read.
- */
-export function codexLoginFromAuthFile(text: string | undefined): Login {
-  if (text === undefined) return LOGGED_OUT;
-  let o: unknown;
-  try { o = JSON.parse(text); } catch { return UNKNOWN; }
-  if (!isRecord(o)) return UNKNOWN;
-  const tokens = isRecord(o.tokens) ? o.tokens : undefined;
-  const claims = jwtClaims(tokens?.id_token);
-  const auth = claims && isRecord(claims['https://api.openai.com/auth']) ? claims['https://api.openai.com/auth'] : undefined;
-  const profile = claims && isRecord(claims['https://api.openai.com/profile']) ? claims['https://api.openai.com/profile'] : undefined;
-  if (tokens && (str(tokens.access_token) || str(tokens.id_token) || str(tokens.refresh_token))) {
-    return compact({ state: 'logged_in', account: maskEmail(claims?.email) ?? maskEmail(profile?.email), plan: chatgptPlan(auth?.chatgpt_plan_type) });
-  }
-  if (str(o.OPENAI_API_KEY)) return { state: 'logged_in', plan: 'API key' };
-  return LOGGED_OUT;
-}
-
-/** A `model_provider` other than OpenAI in Codex's config.toml (its login status says nothing about that one). */
-export function codexCustomProvider(configToml: string | undefined): string | undefined {
+/** The model provider Codex's config.toml sets at the top level, when it isn't OpenAI (Codex's own status can't speak for it). */
+export function codexOtherProvider(configToml: string | undefined): string | undefined {
   if (!configToml) return undefined;
-  for (const line of configToml.split('\n')) {
-    const l = line.trim();
-    if (l.startsWith('[')) break; // only top-level keys
-    const m = l.match(/^model_provider\s*=\s*["']([^"']+)["']/);
-    if (m) return m[1]!.toLowerCase() === 'openai' ? undefined : m[1];
+  for (const raw of configToml.split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('[')) return undefined;
+    const provider = /^model_provider\s*=\s*["']([^"']+)["']/.exec(line)?.[1];
+    if (provider !== undefined) return provider.toLowerCase() === 'openai' ? undefined : provider;
   }
   return undefined;
 }
 
-const CURSOR_LOGIN_REQUIRED = /authentication required|not logged in|not authenticated|unauthenticated|login required|run [`']?(cursor-)?agent login/;
+/* cursor-agent status */
 
-/** `cursor-agent status`: "✓ Logged in as you@example.com", "Not logged in", "Error: Authentication required…". */
-export function parseCursorStatus(r: CliResult): Login {
-  const raw = stripAnsi(`${r.stdout}\n${r.stderr}`);
-  const text = raw.toLowerCase();
-  if (r.timedOut || r.error || UNSUPPORTED.test(text)) return UNKNOWN;
-  if (CURSOR_LOGIN_REQUIRED.test(text)) return LOGGED_OUT;
-  const json = parseJsonOutput(r.stdout);
-  if (json) {
-    const loggedIn = authBoolean(json);
-    const user = isRecord(json.userInfo) ? json.userInfo : undefined;
-    return loggedIn === true ? compact({ state: 'logged_in', account: maskEmail(user?.email) }) : loggedIn === false ? LOGGED_OUT : UNKNOWN;
+const CURSOR_STATUS: StatusRules = {
+  asksToSignIn: /authentication required|not logged in|not authenticated|unauthenticated|login required|run [`']?(cursor-)?agent login/,
+  wordsBeforeJson: true,
+  fromJson: byFlag((reply) => signedIn(maskEmail(isObject(reply.userInfo) ? reply.userInfo.email : undefined))),
+  fromText: (_r, said, lowered) => {
+    if (!/logged in|login successful|authenticated/.test(lowered)) return cantTell();
+    const email = /logged in as\s+(\S+@\S+)/i.exec(said)?.[1]?.replace(/[.,;)]+$/, '');
+    return signedIn(maskEmail(email));
+  },
+};
+
+/** Reads `cursor-agent status`: "✓ Logged in as you@example.com", "Not logged in", "Error: Authentication required…". */
+export function cursorStatusLogin(r: CliOutput): Login {
+  return readStatus(r, CURSOR_STATUS);
+}
+
+/* opencode auth list */
+
+const LISTED_BULLET = /^[●◆•◇]\s+(.+)$/;
+const CREDENTIAL_SOURCE = /^(stored|environment|env|config|file)$/i;
+
+/** The provider a line of `opencode auth list` names: "●  Anthropic oauth" or "xAI   OAuth   stored". */
+function listedProvider(line: string): string | undefined {
+  const bullet = LISTED_BULLET.exec(line)?.[1]?.trim();
+  if (bullet !== undefined) return bullet.includes(' ') ? bullet.replace(/\s+\S+$/, '') : bullet;
+  const columns = line.split(/\s{2,}/);
+  return columns.length >= 3 && CREDENTIAL_SOURCE.test(columns[columns.length - 1]!) ? columns[0] : undefined;
+}
+
+/** Reads `opencode auth list` (the table of newer versions or the bulleted list of older ones): any credential is a sign-in. */
+export function openCodeListLogin(r: CliOutput): Login {
+  if (r.timedOut || r.error) return cantTell();
+  const lines = printed(r).split('\n').map((l) => l.trim()).filter(Boolean);
+  if (noAnswer(r, lines.join('\n').toLowerCase())) return cantTell();
+  const providers = [...new Set(lines.map(listedProvider).filter((p): p is string => p !== undefined))];
+  if (providers.length) {
+    const shown = providers.slice(0, 3).join(', ');
+    return signedIn(providers.length > 3 ? `${shown} +${providers.length - 3}` : shown);
   }
-  const email = raw.match(/logged in as\s+(\S+@\S+)/i)?.[1];
-  if (/logged in|login successful|authenticated/.test(text)) return compact({ state: 'logged_in', account: maskEmail(email?.replace(/[.,;)]+$/, '')) });
-  return UNKNOWN;
+  return r.code === 0 ? signedOut() : cantTell();
 }
 
-/**
- * `$GROK_HOME/auth.json`: `{ "<issuer>::<scope>": { key, email, expires_at, refresh_token, … } }`. Logged in with a
- * key that has not expired, or can be refreshed (its `refresh_token`).
- */
-export function grokLoginFromAuthFile(text: string | undefined, now = Date.now()): Login {
-  if (text === undefined) return LOGGED_OUT;
-  let o: unknown;
-  try { o = JSON.parse(text); } catch { return UNKNOWN; }
-  if (!isRecord(o)) return UNKNOWN;
-  const entries = Object.entries(o).filter((e): e is [string, Record<string, unknown>] => isRecord(e[1]));
-  const pick =
-    entries.find(([k, v]) => k.startsWith('https://auth.x.ai') && str(v.key)) ??
-    entries.find(([k, v]) => k === 'https://accounts.x.ai/sign-in' && str(v.key)) ??
-    entries.find(([, v]) => str(v.key));
-  if (!pick) return LOGGED_OUT;
-  const rec = pick[1];
-  const expires = typeof rec.expires_at === 'string' ? Date.parse(rec.expires_at) : NaN;
-  if (Number.isFinite(expires) && expires <= now && !str(rec.refresh_token)) return LOGGED_OUT;
-  return compact({ state: 'logged_in', account: maskEmail(rec.email) });
+/* ------------------------------------------------------------- credential files */
+
+const GROK_SCOPE_ORDER: readonly ((scope: string) => boolean)[] = [
+  (scope) => scope.startsWith('https://auth.x.ai'),
+  (scope) => scope === 'https://accounts.x.ai/sign-in',
+  () => true,
+];
+
+/** Reads Grok's auth.json (one entry per sign-in scope): a key that hasn't expired, or can be refreshed, is a sign-in. */
+export function grokAuthFileLogin(text: string | undefined, now = Date.now()): Login {
+  if (text === undefined) return signedOut();
+  const file = objectFile(text);
+  if (!file) return cantTell();
+  const keyed = Object.entries(file).flatMap(([scope, entry]) => (isObject(entry) && filled(entry.key) ? [{ scope, entry }] : []));
+  const entry = GROK_SCOPE_ORDER.map((fits) => keyed.find((k) => fits(k.scope))).find(Boolean)?.entry;
+  if (!entry) return signedOut();
+  const expiry = typeof entry.expires_at === 'string' ? Date.parse(entry.expires_at) : NaN;
+  if (Number.isFinite(expiry) && expiry <= now && !filled(entry.refresh_token)) return signedOut();
+  return signedIn(maskEmail(entry.email));
 }
 
-/** Copilot's config.json (comment lines allowed): the signed-in GitHub user, if any. */
-export function copilotLoginFromConfig(text: string | undefined): Login {
-  if (text === undefined) return LOGGED_OUT;
-  let o: unknown;
-  try {
-    o = JSON.parse(text.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'));
-  } catch {
-    return UNKNOWN;
-  }
-  if (!isRecord(o)) return UNKNOWN;
-  const users = Array.isArray(o.logged_in_users) ? o.logged_in_users.filter(isRecord) : [];
-  const last = isRecord(o.last_logged_in_user) ? o.last_logged_in_user : users[0];
-  const login = str(last?.login);
-  if (!last && !users.length) return LOGGED_OUT;
-  return compact({ state: 'logged_in', account: login ? `@${login}` : undefined });
+/** Reads Copilot's config.json (it may carry // comment lines): the GitHub user signed in to it, if any. */
+export function copilotConfigLogin(text: string | undefined): Login {
+  if (text === undefined) return signedOut();
+  const config = objectFile(text.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n'));
+  if (!config) return cantTell();
+  const user = isObject(config.last_logged_in_user)
+    ? config.last_logged_in_user
+    : Array.isArray(config.logged_in_users) ? config.logged_in_users.find(isObject) : undefined;
+  if (!user) return signedOut();
+  const login = filled(user.login);
+  return signedIn(login && `@${login}`);
 }
 
-/**
- * The GitHub CLI's signed-in user from its hosts.yml (`github.com:` … `user: octocat`). Only the user name is read:
- * Copilot falls back to `gh auth token` when it has no login of its own.
- */
-export function ghUserFromHosts(text: string | undefined, host = 'github.com'): string | undefined {
-  if (!text) return undefined;
-  let inHost = false;
-  for (const line of text.split('\n')) {
-    if (/^\S/.test(line)) inHost = line.trim().replace(/^["']|["']?:$/g, '') === host;
-    else if (inHost) {
-      const m = line.match(/^\s+user:\s*["']?([A-Za-z0-9-]+)["']?\s*$/);
-      if (m) return m[1];
-    }
-  }
-  return undefined;
-}
-
-/** Up to three names, then "+N". */
-function nameList(names: string[]): string | undefined {
-  const uniq = [...new Set(names)];
-  if (!uniq.length) return undefined;
-  return uniq.length > 3 ? `${uniq.slice(0, 3).join(', ')} +${uniq.length - 3}` : uniq.join(', ');
-}
-
-/**
- * `opencode auth list`. v2 prints a table ("GitHub Copilot  OAuth  stored", "AnyAPI  ANYAPI_API_KEY  environment"),
- * v1 a clack list ("●  Anthropic oauth" … "└  2 credentials"). Any credential counts as logged in; the account
- * shows which model providers it has.
- */
-export function parseOpenCodeAuthList(r: CliResult): Login {
-  if (r.timedOut || r.error) return UNKNOWN;
-  const lines = stripAnsi(`${r.stdout}\n${r.stderr}`).split('\n').map((l) => l.trim()).filter(Boolean);
-  if (UNSUPPORTED.test(lines.join('\n').toLowerCase())) return UNKNOWN;
-  const names: string[] = [];
-  for (const l of lines) {
-    const bullet = l.match(/^[●◆•◇]\s+(.+)$/);
-    if (bullet) {
-      const rest = bullet[1]!.trim();
-      names.push(rest.includes(' ') ? rest.replace(/\s+\S+$/, '') : rest);
+/** The user the GitHub CLI's hosts.yml has signed in for `host`; only that name is read. */
+export function ghHostsUser(hostsYml: string | undefined, host = 'github.com'): string | undefined {
+  if (!hostsYml) return undefined;
+  let section: string | undefined;
+  for (const line of hostsYml.split('\n')) {
+    if (/^\S/.test(line)) {
+      section = line.trim().replace(/^["']|["']?:$/g, '');
       continue;
     }
-    const cols = l.split(/\s{2,}/);
-    if (cols.length >= 3 && /^(stored|environment|env|config|file)$/i.test(cols[cols.length - 1]!)) names.push(cols[0]!);
+    if (section !== host) continue;
+    const user = /^\s+user:\s*["']?([A-Za-z0-9-]+)["']?\s*$/.exec(line)?.[1];
+    if (user) return user;
   }
-  if (names.length) return compact({ state: 'logged_in', account: nameList(names) });
-  if (r.code === 0) return LOGGED_OUT;
-  return UNKNOWN;
+  return undefined;
 }
 
-function compact(l: Login): Login {
-  return { state: l.state, ...(l.account ? { account: l.account } : {}), ...(l.plan ? { plan: l.plan } : {}) };
+/* ------------------------------------------------------------- where the files are */
+
+/** The person's home folder for an agent's files: always the OS's on Windows, where a Unix-style shell may set HOME. */
+function homeFolder(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return homedir();
+  return env.HOME || homedir();
 }
 
-/* ------------------------------------------------------------------ running */
-
-/** Run a CLI with no stdin, capped output and a hard timeout (the whole process group is killed). */
-export function runCli(command: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, runAs?: RunAs): Promise<CliResult> {
-  return new Promise((resolve) => {
-    let stdout = '';
-    let stderr = '';
-    let done = false;
-    const finish = (r: Omit<CliResult, 'stdout' | 'stderr'>) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve({ ...r, stdout, stderr });
-    };
-    let child: ReturnType<typeof spawnCommand>;
-    try {
-      child = spawnCommand(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env, detached: processGroup(), ...(runAs ? { uid: runAs.uid, gid: runAs.gid } : {}) });
-    } catch (e) {
-      resolve({ code: null, stdout: '', stderr: '', error: e instanceof Error ? e.message : String(e) });
-      return;
-    }
-    const timer = setTimeout(() => {
-      killTree(child, 'SIGKILL');
-      finish({ code: null, timedOut: true });
-    }, timeoutMs);
-    child.stdout?.setEncoding('utf8');
-    child.stderr?.setEncoding('utf8');
-    child.stdout?.on('data', (d: string) => { if (stdout.length < MAX_OUTPUT) stdout += d; });
-    child.stderr?.on('data', (d: string) => { if (stderr.length < MAX_OUTPUT) stderr += d; });
-    child.on('error', (e) => finish({ code: null, error: e.message }));
-    child.on('close', (code) => finish({ code }));
-  });
+/** Where the GitHub CLI keeps its config: GH_CONFIG_DIR, XDG_CONFIG_HOME/gh, %APPDATA%/GitHub CLI on Windows, ~/.config/gh. */
+export function ghConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): string {
+  if (env.GH_CONFIG_DIR) return env.GH_CONFIG_DIR;
+  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, 'gh');
+  if (platform === 'win32' && env.APPDATA) return join(env.APPDATA, 'GitHub CLI');
+  return join(homeFolder(env, platform), '.config', 'gh');
 }
 
-async function readText(path: string): Promise<string | undefined> {
+async function readIfThere(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, 'utf8');
   } catch {
@@ -391,120 +415,7 @@ async function readText(path: string): Promise<string | undefined> {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** `claude auth status` may redeem a single-use refresh token: never run two at once. */
-let claudeQueue: Promise<unknown> = Promise.resolve();
-export function serialClaude<T>(fn: () => Promise<T>): Promise<T> {
-  const next = claudeQueue.then(fn, fn);
-  claudeQueue = next.catch(() => undefined);
-  return next;
-}
-
-function home(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): string {
-  // Windows CLIs keep their config under the user profile, not a Unix-style HOME a shell (Git Bash, MSYS) may set
-  return platform === 'win32' ? homedir() : env.HOME || homedir();
-}
-
-/** The GitHub CLI's config folder (its own order: GH_CONFIG_DIR, XDG_CONFIG_HOME, Windows' AppData, ~/.config). */
-export function ghConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): string {
-  if (env.GH_CONFIG_DIR) return env.GH_CONFIG_DIR;
-  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, 'gh');
-  if (platform === 'win32' && env.APPDATA) return join(env.APPDATA, 'GitHub CLI');
-  return join(home(env, platform), '.config', 'gh');
-}
-
-function run(cli: CliInvocation, sub: string[], env: NodeJS.ProcessEnv, timeoutMs: number, extraEnv: Record<string, string> = {}): Promise<CliResult> {
-  return runCli(cli.command, [...cli.args, ...sub], { ...env, ...cli.env, ...extraEnv }, timeoutMs, cli.runAs);
-}
-
-const TIMEOUT = { claude: 15_000, codex: 8_000, cursor: 10_000, opencode: 10_000 } as const;
-
-/**
- * Check one provider's login. `cli` runs its CLI (undefined when there is none to run); `env` is the agent's env
- * (inherited + PATH + the provider's own). Undefined for providers AppuBot has no check for (custom agents).
- */
-export async function checkLogin(providerId: string, cli: CliInvocation | undefined, env: NodeJS.ProcessEnv): Promise<Login | undefined> {
-  switch (providerId) {
-    case 'claude-code': {
-      if (!cli) return UNKNOWN;
-      return serialClaude(async () => {
-        let r = await run(cli, ['auth', 'status'], env, TIMEOUT.claude);
-        if (claudeSoftLoggedOut(r)) {
-          await sleep(1000);
-          r = await run(cli, ['auth', 'status'], env, TIMEOUT.claude);
-        }
-        const login = parseClaudeAuthStatus(r);
-        if (login.state !== 'logged_out') return login;
-        // whose folder it is: the account it was last signed in to (the email only, masked)
-        const account = claudeAccountFromConfig(await readText(env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, '.claude.json') : join(home(env), '.claude.json')));
-        return account ? { ...login, account } : login;
-      });
-    }
-    case 'codex': {
-      const dir = env.CODEX_HOME || join(home(env), '.codex');
-      if (codexCustomProvider(await readText(join(dir, 'config.toml')))) return UNKNOWN;
-      const file = codexLoginFromAuthFile(await readText(join(dir, 'auth.json')));
-      if (!cli) return file;
-      const status = parseCodexLoginStatus(await run(cli, ['-c', 'mcp_servers={}', 'login', 'status'], env, TIMEOUT.codex));
-      if (status.state !== 'logged_in') return status.state === 'unknown' ? file : status;
-      return compact({ state: 'logged_in', account: file.state === 'logged_in' ? file.account : undefined, plan: status.plan ?? (file.state === 'logged_in' ? file.plan : undefined) });
-    }
-    case 'cursor': {
-      if (!cli) return UNKNOWN;
-      return parseCursorStatus(await run(cli, ['status'], env, TIMEOUT.cursor, { NO_OPEN_BROWSER: '1', NO_BROWSER: 'true' }));
-    }
-    case 'grok': {
-      const path = grokAuthPath(env);
-      const text = await readText(path);
-      const refused = grokRefused.get(path);
-      if (refused !== undefined) {
-        if (refused === grokLoginDigest(text, env)) return LOGGED_OUT;
-        grokRefused.delete(path);
-      }
-      if (grokApiKey(env)) return { state: 'logged_in', plan: 'API key' };
-      return grokLoginFromAuthFile(text);
-    }
-    case 'copilot': {
-      if (str(env.COPILOT_GITHUB_TOKEN) || str(env.GH_TOKEN) || str(env.GITHUB_TOKEN)) return { state: 'logged_in', plan: 'Token' };
-      const own = copilotLoginFromConfig(await readText(join(env.COPILOT_HOME || join(home(env), '.copilot'), 'config.json')));
-      if (own.state !== 'logged_out') return own;
-      const ghUser = ghUserFromHosts(await readText(join(ghConfigDir(env), 'hosts.yml')), env.GH_HOST || 'github.com');
-      return ghUser ? { state: 'logged_in', account: `@${ghUser}`, plan: 'GitHub CLI' } : own;
-    }
-    case 'opencode': {
-      if (!cli) return UNKNOWN;
-      // v2's CLI otherwise starts its background service (`opencode serve --service`) and leaves it running;
-      // v1 has no --standalone, so a refusal is asked again without it.
-      const r = await run(cli, ['auth', 'list', '--standalone'], env, TIMEOUT.opencode);
-      const refused = r.code !== 0 && /standalone|unknown|unrecognized|unexpected/i.test(`${r.stdout}\n${r.stderr}`);
-      return parseOpenCodeAuthList(refused ? await run(cli, ['auth', 'list'], env, TIMEOUT.opencode) : r);
-    }
-    default:
-      return undefined;
-  }
-}
-
-/**
- * Grok logins its agent refused (ACP auth_required: a revoked sign-in, a refresh that no longer works, a dead API key),
- * by auth file: a digest of that file and the API key at the time. Its check believes the agent over the file until
- * either changes (a new `grok login`, Grok's own refresh, another key).
- */
-const grokRefused = new Map<string, string>();
-
-function grokAuthPath(env: NodeJS.ProcessEnv): string {
-  return env.GROK_AUTH_PATH || join(env.GROK_HOME || join(home(env), '.grok'), 'auth.json');
-}
-
-function grokApiKey(env: NodeJS.ProcessEnv): string | undefined {
-  return str(env.XAI_API_KEY) ?? str(env.GROK_CODE_XAI_API_KEY);
-}
-
-function grokLoginDigest(authFile: string | undefined, env: NodeJS.ProcessEnv): string {
-  return createHash('sha256').update(`${authFile ?? ''}\0${grokApiKey(env) ?? ''}`).digest('hex');
-}
-
-function readTextSync(path: string): string | undefined {
+function readIfThereNow(path: string): string | undefined {
   try {
     return readFileSync(path, 'utf8');
   } catch {
@@ -512,26 +423,188 @@ function readTextSync(path: string): string | undefined {
   }
 }
 
-/** The agent, run with `env`, asked for a login: its check says logged out until that login changes (Grok's only). */
+/* ------------------------------------------------------------- running a CLI */
+
+const OUTPUT_CAP = 64 * 1024;
+const NO_BROWSER = { NO_OPEN_BROWSER: '1', NO_BROWSER: 'true' };
+
+/** Runs a command with no input and a hard time limit (its whole process group is killed), keeping about 64 KiB of each stream. */
+function runQuietly(command: string, args: string[], env: NodeJS.ProcessEnv, limitMs: number, runAs?: RunAs): Promise<CliOutput> {
+  return new Promise((resolve) => {
+    let child: ChildProcess;
+    try {
+      child = spawnCommand(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env, detached: processGroup(), ...(runAs ? { uid: runAs.uid, gid: runAs.gid } : {}) });
+    } catch (e) {
+      resolve({ code: null, stdout: '', stderr: '', error: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    const kept = { stdout: '', stderr: '' };
+    let over = false;
+    const end = (how: Pick<CliOutput, 'code' | 'timedOut' | 'error'>) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      resolve({ ...how, ...kept });
+    };
+    const limit = setTimeout(() => {
+      killTree(child, 'SIGKILL');
+      end({ code: null, timedOut: true });
+    }, limitMs);
+    for (const stream of ['stdout', 'stderr'] as const) {
+      child[stream]?.setEncoding('utf8');
+      child[stream]?.on('data', (chunk: string) => {
+        if (kept[stream].length < OUTPUT_CAP) kept[stream] += chunk;
+      });
+    }
+    child.on('error', (e) => end({ code: null, error: e.message }));
+    child.on('close', (code) => end({ code }));
+  });
+}
+
+/** Runs one of the agent's subcommands with the agent's env, the CLI's own env and `extra` on top. */
+function runSubcommand(cli: CliInvocation, sub: string[], env: NodeJS.ProcessEnv, limitMs: number, extra: Record<string, string> = {}): Promise<CliOutput> {
+  return runQuietly(cli.command, [...cli.args, ...sub], { ...env, ...cli.env, ...extra }, limitMs, cli.runAs);
+}
+
+/** Claude's status and logout commands may redeem a single-use refresh token, so only one runs at a time. */
+let claudeLine: Promise<unknown> = Promise.resolve();
+function oneClaudeAtATime<T>(task: () => Promise<T>): Promise<T> {
+  const turn = claudeLine.then(task, task);
+  claudeLine = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
+}
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/* ------------------------------------------------------------- Grok sign-ins the agent refused */
+
+/** Per auth file: a fingerprint of the file and the API key when the agent last refused them. */
+const refusedGrokSignIns = new Map<string, string>();
+
+function grokAuthFile(env: NodeJS.ProcessEnv): string {
+  return env.GROK_AUTH_PATH || join(env.GROK_HOME || join(homeFolder(env), '.grok'), 'auth.json');
+}
+
+function grokApiKey(env: NodeJS.ProcessEnv): string | undefined {
+  return filled(env.XAI_API_KEY) ?? filled(env.GROK_CODE_XAI_API_KEY);
+}
+
+function grokFingerprint(fileText: string | undefined, env: NodeJS.ProcessEnv): string {
+  return createHash('sha256')
+    .update(fileText ?? '')
+    .update('\0')
+    .update(grokApiKey(env) ?? '')
+    .digest('hex');
+}
+
+/** The agent, run with `env`, asked for a sign-in: its check reads signed out until that sign-in changes (Grok only). */
 export function noteLoginRefused(providerId: string, env: NodeJS.ProcessEnv): void {
   if (providerId !== 'grok') return;
-  const path = grokAuthPath(env);
-  grokRefused.set(path, grokLoginDigest(readTextSync(path), env));
+  const file = grokAuthFile(env);
+  refusedGrokSignIns.set(file, grokFingerprint(readIfThereNow(file), env));
 }
 
-/** A session of the agent, run with `env`, started: its login works after all. */
+/** A session of the agent, run with `env`, started: its sign-in works after all. */
 export function noteLoginWorked(providerId: string, env: NodeJS.ProcessEnv): void {
-  if (providerId === 'grok') grokRefused.delete(grokAuthPath(env));
+  if (providerId === 'grok') refusedGrokSignIns.delete(grokAuthFile(env));
 }
 
-/** Sign the CLI out (LOGOUT_ARGS). */
+/* ------------------------------------------------------------- one checker per agent */
+
+type Checker = (cli: CliInvocation | undefined, env: NodeJS.ProcessEnv) => Promise<Login>;
+
+const checkClaude: Checker = async (cli, env) => {
+  if (!cli) return cantTell();
+  return oneClaudeAtATime(async () => {
+    const ask = () => runSubcommand(cli, ['auth', 'status'], env, 15_000);
+    let reply = await ask();
+    if (claudeMayBeRefreshing(reply)) {
+      await pause(1000);
+      reply = await ask();
+    }
+    const login = claudeStatusLogin(reply);
+    if (login.state !== 'logged_out') return login;
+    const configDir = env.CLAUDE_CONFIG_DIR || homeFolder(env);
+    return signedOut(claudeAccountFromConfig(await readIfThere(join(configDir, '.claude.json'))));
+  });
+};
+
+const checkCodex: Checker = async (cli, env) => {
+  const codexHome = env.CODEX_HOME || join(homeFolder(env), '.codex');
+  if (codexOtherProvider(await readIfThere(join(codexHome, 'config.toml')))) return cantTell();
+  const fromFile = codexAuthFileLogin(await readIfThere(join(codexHome, 'auth.json')));
+  if (!cli) return fromFile;
+  const status = codexStatusLogin(await runSubcommand(cli, ['-c', 'mcp_servers={}', 'login', 'status'], env, 8_000));
+  if (status.state === 'unknown') return fromFile;
+  if (status.state === 'logged_out') return status;
+  const file: Partial<Login> = fromFile.state === 'logged_in' ? fromFile : {};
+  return signedIn(file.account, status.plan ?? file.plan);
+};
+
+const checkCursor: Checker = async (cli, env) => {
+  if (!cli) return cantTell();
+  return cursorStatusLogin(await runSubcommand(cli, ['status'], env, 10_000, NO_BROWSER));
+};
+
+const checkGrok: Checker = async (_cli, env) => {
+  const file = grokAuthFile(env);
+  const fileText = await readIfThere(file);
+  const refused = refusedGrokSignIns.get(file);
+  if (refused !== undefined) {
+    if (refused === grokFingerprint(fileText, env)) return signedOut();
+    refusedGrokSignIns.delete(file);
+  }
+  return grokApiKey(env) ? signedIn(undefined, 'API key') : grokAuthFileLogin(fileText);
+};
+
+const COPILOT_TOKEN_VARS = ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'];
+
+const checkCopilot: Checker = async (_cli, env) => {
+  if (COPILOT_TOKEN_VARS.some((name) => filled(env[name]))) return signedIn(undefined, 'Token');
+  const own = copilotConfigLogin(await readIfThere(join(env.COPILOT_HOME || join(homeFolder(env), '.copilot'), 'config.json')));
+  if (own.state !== 'logged_out') return own;
+  // Copilot falls back to the GitHub CLI's sign-in when it has none of its own
+  const ghUser = ghHostsUser(await readIfThere(join(ghConfigDir(env), 'hosts.yml')), env.GH_HOST || 'github.com');
+  return ghUser ? signedIn(`@${ghUser}`, 'GitHub CLI') : own;
+};
+
+const checkOpenCode: Checker = async (cli, env) => {
+  if (!cli) return cantTell();
+  // --standalone keeps newer versions from leaving a background service running; older ones refuse the flag
+  const list = (extra: string[]) => runSubcommand(cli, ['auth', 'list', ...extra], env, 10_000);
+  let reply = await list(['--standalone']);
+  if (reply.code !== 0 && /standalone|unknown|unrecognized|unexpected/i.test(`${reply.stdout}\n${reply.stderr}`)) reply = await list([]);
+  return openCodeListLogin(reply);
+};
+
+const CHECKERS = new Map<string, Checker>([
+  ['claude-code', checkClaude],
+  ['codex', checkCodex],
+  ['cursor', checkCursor],
+  ['grok', checkGrok],
+  ['copilot', checkCopilot],
+  ['opencode', checkOpenCode],
+]);
+
+/**
+ * Checks one agent's sign-in. `cli` starts its CLI (undefined when there is none to run); `env` is the agent's env.
+ * Undefined for agents without a check (custom agents).
+ */
+export async function checkLogin(providerId: string, cli: CliInvocation | undefined, env: NodeJS.ProcessEnv): Promise<Login | undefined> {
+  return CHECKERS.get(providerId)?.(cli, env);
+}
+
+/** Signs the CLI out with its logout subcommand (`LOGOUT_ARGS`). */
 export async function logoutCli(providerId: string, cli: CliInvocation, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; message?: string }> {
-  const args = LOGOUT_ARGS[providerId];
+  const args = Object.hasOwn(LOGOUT_ARGS, providerId) ? LOGOUT_ARGS[providerId] : undefined;
   if (!args) return { ok: false, message: 'This agent has no logout command.' };
-  const go = () => run(cli, args, env, 20_000, { NO_OPEN_BROWSER: '1', NO_BROWSER: 'true' });
-  const r = providerId === 'claude-code' ? await serialClaude(go) : await go();
-  const last = stripAnsi(`${r.stdout}\n${r.stderr}`).split('\n').map((l) => l.trim()).filter(Boolean).pop();
+  const signOut = () => runSubcommand(cli, args, env, 20_000, NO_BROWSER);
+  const r = providerId === 'claude-code' ? await oneClaudeAtATime(signOut) : await signOut();
   if (r.timedOut) return { ok: false, message: 'Logging out took too long.' };
   if (r.error) return { ok: false, message: r.error };
-  return { ok: r.code === 0, ...(last ? { message: last.slice(0, 200) } : {}) };
+  const lastLine = printed(r).split('\n').map((l) => l.trim()).filter(Boolean).at(-1);
+  return lastLine ? { ok: r.code === 0, message: lastLine.slice(0, 200) } : { ok: r.code === 0 };
 }
