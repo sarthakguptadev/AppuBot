@@ -1,28 +1,10 @@
 [
   {
     "kind": "code",
-    "name": "Synara",
-    "by": "Emanuele Di Pietro",
-    "url": "https://github.com/emanuele-web04/synara",
-    "used": "The chat transcript (turn layout, tool rows, streaming text, durations, table repair), sign-in checks, the Claude model catalog, settings layout and styles, the empty chat's animated ASCII background.",
-    "files": [
-      "apps/desktop/src/renderer/src/features/chat/DitherBackground.tsx",
-      "apps/desktop/src/renderer/src/features/chat/ditherField.ts",
-      "packages/agent-runtime/src/login.ts",
-      "packages/protocol/src/claudeModels.ts"
-    ],
-    "license": "MIT",
-    "holders": [
-      "2026 T3 Tools Inc.",
-      "2026 Emanuele Di Pietro"
-    ]
-  },
-  {
-    "kind": "code",
     "name": "T3 Code",
     "by": "T3 Tools",
     "url": "https://github.com/pingdotgg/t3code",
-    "used": "Through Synara and Akeru Bot, both built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also the model picker: each agent's model catalog with every model's options and effort levels, how the picker's list, search, trigger and options column are worked out, and how an agent's own options are read from its sessions and kept.",
+    "used": "Through Akeru Bot, which is built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also the model picker: each agent's model catalog with every model's options and effort levels, how the picker's list, search, trigger and options column are worked out, and how an agent's own options are read from its sessions and kept.",
     "files": [
       "apps/desktop/src/main/core/services/usageLogs.ts",
       "apps/desktop/src/main/core/services/usageSqlite.ts",

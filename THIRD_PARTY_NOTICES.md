@@ -2,42 +2,11 @@
 
 AppuBot contains code adapted from the projects below. `packages/chat-core/src/credits.json` lists every port, what it was used for and the files it covers (the apps show the list under Settings › About › Credits). The licences of npm packages, fonts, icons and speech models are in the built app's THIRD_PARTY_NOTICES.txt (`apps/desktop/scripts/notices.mjs`).
 
-## Synara
-
-https://github.com/emanuele-web04/synara
-
-Used for: The chat transcript (turn layout, tool rows, streaming text, durations, table repair), sign-in checks, the Claude model catalog, settings layout and styles, the empty chat's animated ASCII background.
-
-```text
-MIT License
-
-Copyright (c) 2026 T3 Tools Inc.
-Copyright (c) 2026 Emanuele Di Pietro
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ## T3 Code
 
 https://github.com/pingdotgg/t3code
 
-Used for: Through Synara and Akeru Bot, both built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also the model picker: each agent's model catalog with every model's options and effort levels, how the picker's list, search, trigger and options column are worked out, and how an agent's own options are read from its sessions and kept.
+Used for: Through Akeru Bot, which is built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also the model picker: each agent's model catalog with every model's options and effort levels, how the picker's list, search, trigger and options column are worked out, and how an agent's own options are read from its sessions and kept.
 
 ```text
 MIT License

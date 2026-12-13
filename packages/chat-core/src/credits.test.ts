@@ -22,7 +22,7 @@ describe('credits', () => {
   });
 
   it('carries the ports the source names', () => {
-    for (const name of ['Synara', 'T3 Code', 'Akeru Bot', 'MonoCode', 'shadcn/ui', 'Silero VAD', 'Rare UI']) {
+    for (const name of ['T3 Code', 'Akeru Bot', 'MonoCode', 'shadcn/ui', 'Silero VAD', 'Rare UI']) {
       expect(CREDITS.find((c) => c.name === name)?.kind, name).toBe('code');
     }
     // Rare UI's licence asks for a credit with a link people can find
