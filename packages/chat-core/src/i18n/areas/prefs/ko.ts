@@ -119,7 +119,7 @@ export default {
   "prefs.kw.usageByAgent": "사용량 에이전트 프로필 계정 토큰 비용 usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost",
   "prefs.kw.version": "업데이트 확인 재시작 update check restart",
   "prefs.kw.links": "웹사이트 사이트 연락 이메일 팔로우 지원 도움말 채팅 피드백 버그 질문 website site x twitter sarthak contact email follow support help chat feedback bug question",
-  "prefs.kw.credits": "크레딧 감사 오픈 소스 패키지 글꼴 아이콘 모델 구성 요소 디자인 라이선스 저작자 표시 서드파티 고지 credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
+  "prefs.kw.credits": "크레딧 감사 오픈 소스 패키지 글꼴 아이콘 모델 구성 요소 디자인 라이선스 저작자 표시 서드파티 고지 credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
   "prefs.kw.whatsNew": "새로운 기능 릴리스 노트 변경 로그 업데이트 기록 기능 whats new release notes changelog updates history features",
   "prefs.kw.permissions": "손쉬운 사용 화면 기록 입력 모니터링 알림 허용 부여 접근 자동화 accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland",
   "prefs.kw.speechModel": "음성 말 듣기 인식 받아쓰기 전사 언어 힌디어 영어 유럽 중국어 모델 voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model",

@@ -119,7 +119,7 @@ export default {
   "prefs.kw.usageByAgent": "使用量 エージェント プロフィール アカウント トークン コスト usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost",
   "prefs.kw.version": "アップデート 確認 再起動 update check restart",
   "prefs.kw.links": "ウェブサイト サイト 連絡 メール フォロー サポート ヘルプ チャット フィードバック バグ 質問 website site x twitter sarthak contact email follow support help chat feedback bug question",
-  "prefs.kw.credits": "クレジット 謝辞 オープンソース パッケージ フォント アイコン モデル コンポーネント デザイン ライセンス 帰属 サードパーティ 告知 credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
+  "prefs.kw.credits": "クレジット 謝辞 オープンソース パッケージ フォント アイコン モデル コンポーネント デザイン ライセンス 帰属 サードパーティ 告知 credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
   "prefs.kw.whatsNew": "新機能 リリースノート 変更履歴 アップデート 履歴 機能 whats new release notes changelog updates history features",
   "prefs.kw.permissions": "アクセシビリティ 画面収録 入力監視 通知 許可 付与 アクセス 自動化 accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland",
   "prefs.kw.speechModel": "音声 話し声 聞く 認識 文字起こし 音声入力 言語 ヒンディー語 英語 ヨーロッパ 中国語 モデル voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model",

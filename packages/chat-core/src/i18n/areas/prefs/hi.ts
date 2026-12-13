@@ -119,7 +119,7 @@ export default {
   "prefs.kw.usageByAgent": "उपयोग एजेंट प्रोफ़ाइल खाते टोकन लागत usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost",
   "prefs.kw.version": "अपडेट जाँचें रीस्टार्ट update check restart",
   "prefs.kw.links": "वेबसाइट साइट संपर्क ईमेल फ़ॉलो सहायता मदद चैट फ़ीडबैक बग सवाल website site x twitter sarthak contact email follow support help chat feedback bug question",
-  "prefs.kw.credits": "आभार धन्यवाद ओपन सोर्स पैकेज फ़ॉन्ट आइकन मॉडल कंपोनेंट डिज़ाइन लाइसेंस श्रेय थर्ड पार्टी सूचनाएँ credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
+  "prefs.kw.credits": "आभार धन्यवाद ओपन सोर्स पैकेज फ़ॉन्ट आइकन मॉडल कंपोनेंट डिज़ाइन लाइसेंस श्रेय थर्ड पार्टी सूचनाएँ credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
   "prefs.kw.whatsNew": "नया क्या है रिलीज़ नोट्स बदलाव अपडेट इतिहास फ़ीचर whats new release notes changelog updates history features",
   "prefs.kw.permissions": "सुलभता स्क्रीन रिकॉर्डिंग इनपुट मॉनिटरिंग सूचनाएँ अनुमति दें पहुँच ऑटोमेशन accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland",
   "prefs.kw.speechModel": "आवाज़ बोली सुनना पहचान ट्रांसक्राइब डिक्टेशन भाषा हिंदी अंग्रेज़ी यूरोपीय चीनी मॉडल voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model",

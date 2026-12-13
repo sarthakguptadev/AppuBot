@@ -119,7 +119,7 @@ export default {
   "prefs.kw.usageByAgent": "用量 智能体 配置 账号 令牌 费用 usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost",
   "prefs.kw.version": "更新 检查 重启 update check restart",
   "prefs.kw.links": "网站 联系 邮箱 关注 支持 帮助 聊天 反馈 错误 问题 website site x twitter sarthak contact email follow support help chat feedback bug question",
-  "prefs.kw.credits": "致谢 感谢 开源 软件包 字体 图标 模型 组件 设计 许可证 署名 第三方 声明 credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
+  "prefs.kw.credits": "致谢 感谢 开源 软件包 字体 图标 模型 组件 设计 许可证 署名 第三方 声明 credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
   "prefs.kw.whatsNew": "新功能 发行说明 更新日志 更新 历史 功能 whats new release notes changelog updates history features",
   "prefs.kw.permissions": "辅助功能 屏幕录制 输入监控 通知 允许 授予 访问 自动化 accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland",
   "prefs.kw.speechModel": "语音 说话 听 识别 转写 听写 语言 印地语 英语 欧洲 中文 模型 voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model",

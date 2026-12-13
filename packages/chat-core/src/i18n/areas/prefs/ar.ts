@@ -119,7 +119,7 @@ export default {
   "prefs.kw.usageByAgent": "استخدام وكلاء ملفات تعريف حسابات رموز تكلفة usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost",
   "prefs.kw.version": "تحديث فحص إعادة تشغيل update check restart",
   "prefs.kw.links": "موقع تواصل بريد متابعة دعم مساعدة محادثة ملاحظات خطأ سؤال website site x twitter sarthak contact email follow support help chat feedback bug question",
-  "prefs.kw.credits": "شكر وتقدير مفتوح المصدر حزم خطوط أيقونات نماذج مكونات تصميم ترخيص تراخيص إسناد جهات خارجية إشعارات credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
+  "prefs.kw.credits": "شكر وتقدير مفتوح المصدر حزم خطوط أيقونات نماذج مكونات تصميم ترخيص تراخيص إسناد جهات خارجية إشعارات credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices",
   "prefs.kw.whatsNew": "الجديد ملاحظات الإصدار سجل التغييرات تحديثات ميزات whats new release notes changelog updates history features",
   "prefs.kw.permissions": "إمكانية الوصول تسجيل الشاشة مراقبة الإدخال إشعارات سماح منح وصول أتمتة accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland",
   "prefs.kw.speechModel": "صوت كلام سماع تعرّف نسخ إملاء لغة هندية إنجليزية أوروبية صينية نموذج voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model",

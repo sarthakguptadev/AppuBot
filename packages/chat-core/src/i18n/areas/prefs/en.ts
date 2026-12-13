@@ -123,7 +123,7 @@ export const en = {
   'prefs.kw.usageByAgent': 'usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost',
   'prefs.kw.version': 'update check restart',
   'prefs.kw.links': 'website site x twitter sarthak contact email follow support help chat feedback bug question',
-  'prefs.kw.credits': 'credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices',
+  'prefs.kw.credits': 'credits thanks acknowledgements rare ui rareui t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices',
   'prefs.kw.whatsNew': 'whats new release notes changelog updates history features',
   'prefs.kw.permissions': 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland',
   'prefs.kw.speechModel': 'voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model',

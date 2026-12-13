@@ -1011,8 +1011,7 @@ export const en = {
   'shared.credit.stt': 'Hears what you say.',
   'shared.credit.tts': 'Reads replies aloud.',
   // what AppuBot uses of each project (names, paths, file names and licence names stay as they are)
-  'shared.credit.used.synara': 'The chat transcript (turn layout, tool rows, streaming text, durations, table repair), sign-in checks, the Claude model catalog, settings layout and styles, the empty chat\'s animated ASCII background.',
-  'shared.credit.used.t3Code': 'Through Synara and Akeru Bot, both built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also how the model picker reads an agent\'s models and effort levels.',
+  'shared.credit.used.t3Code': 'Through Akeru Bot, which is built on it; directly: how the Usage page reads Claude Code, Codex, Grok, OpenCode and Pi history and prices it, and how the ⌘K palette matches and ranks what you type. Also how the model picker reads an agent\'s models and effort levels.',
   'shared.credit.used.akeruBot': 'Conversation history and priming, the bot roster, question cards.',
   'shared.credit.used.monocode': 'The work view (how a bot\'s steps are grouped, summed up in a line and folded away in the chat), and how plan limits read their windows and reset times.',
   'shared.credit.used.shadcnUi': 'The text shimmer.',
