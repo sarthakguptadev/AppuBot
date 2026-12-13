@@ -6,7 +6,7 @@ import './settings.css';
 import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { RAIL_WIDTH, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
-import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
+import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage, type SettingsNavItem } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
@@ -74,15 +74,30 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   keyboard: KeyboardSection,
 };
 
-/*
- * The nav's rows: 32px, 2px apart, a 16px icon and a 14px label in the text colour, 10px corners; a light
- * fill under the pointer, and the chosen or pressed one the darker fill, in place.
+/**
+ * A page's row in the nav: 32px tall with 2px between rows, a 16px icon and a 14px label in the text colour, 10px
+ * corners. A light fill under the pointer; the open page, or a row being pressed, the darker one.
  */
-const NAV_ROW =
-  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[14px] leading-5 text-fg select-none outline-none ' +
-  'focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] focus-visible:ring-inset';
-const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
-const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
+function NavRow({ item, on, dot, onOpen }: { item: SettingsNavItem; on: boolean; dot?: string; onOpen: () => void }) {
+  const billing = item.id === 'billing';
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-current={on && !billing ? 'page' : undefined}
+      aria-haspopup={billing ? 'dialog' : undefined}
+      className={cn(
+        'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[14px] leading-5 text-fg select-none outline-none',
+        'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ab-ring)]',
+        on ? 'bg-[var(--st-selected)]' : 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]',
+      )}
+    >
+      <Icon icon={item.icon} size={16} className="shrink-0" />
+      <span className="truncate">{item.label}</span>
+      {dot ? <span aria-label={dot} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+    </button>
+  );
+}
 
 /** Which pages show here: Voice on a cloud computer only once it reads aloud, no Account/Billing without the account service, Team only on a team. */
 function useShownPages(): (id: SettingsSection) => boolean {
@@ -126,26 +141,21 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   // one list, no headings (the owner's call 2026-11-14, "rm grouping in settings"): the rows keep the order nav.ts
   // lists them in (account, AI, connections, the computer, the app), a little space between one group and the next
   const items = SETTINGS_NAV_ITEMS.filter((r) => shown(r.id));
+  const isOpen = (id: SettingsSection) => !searching && (id === active || (id === 'billing' && billingOpen));
+  // the first row of each group stands a little apart from the group before it
+  const startsGroup = (k: number) => k > 0 && items[k - 1]!.group !== items[k]!.group;
   const rows = (
     <ul className="flex flex-col gap-0.5">
-      {items.map((r, i) => {
-        const on = !searching && (r.id === active || (r.id === 'billing' && billingOpen));
-        return (
-          <li key={r.id} className={cn(i > 0 && items[i - 1]!.group !== r.group && 'mt-2.5')}>
-            <button
-              type="button"
-              aria-current={on && r.id !== 'billing' ? 'page' : undefined}
-              aria-haspopup={r.id === 'billing' ? 'dialog' : undefined}
-              className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-              onClick={() => { setQuery(''); ui.openSettings(r.id); }}
-            >
-              <Icon icon={r.icon} size={16} className="shrink-0" />
-              <span className="truncate">{r.label}</span>
-              {r.id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
-            </button>
-          </li>
-        );
-      })}
+      {items.map((item, k) => (
+        <li key={item.id} className={startsGroup(k) ? 'mt-2.5' : undefined}>
+          <NavRow
+            item={item}
+            on={isOpen(item.id)}
+            dot={item.id === 'permissions' && permissionsNeeded ? t('settings.needsAttention') : undefined}
+            onOpen={() => { setQuery(''); ui.openSettings(item.id); }}
+          />
+        </li>
+      ))}
     </ul>
   );
 
@@ -154,31 +164,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
       {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), the app's
           one-line field (a filled pill, Input's size and fill), its icon and text in line with the rows' below */}
       <div className="shrink-0 px-3 pt-[17px] pb-2">
-        <label className={cn(FIELD_SHAPE, 'squircle no-drag flex w-full items-center gap-2 bg-surface-2 ps-[9px] pe-2 text-muted transition-[background-color] duration-150 ease-rare hover:bg-surface-3')}>
-          <Icon icon={SettingsSearch} size={16} className="shrink-0" />
-          <input
-            ref={input}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKey}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            placeholder={t('common.search')}
-            aria-label={t('settings.search.aria')}
-            role="combobox"
-            aria-expanded={searching}
-            aria-controls={RESULTS_ID}
-            aria-autocomplete="list"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-          />
-          {searching ? (
-            <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); input.current?.focus(); }} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg">
-              <Icon icon={X} size={12} />
-            </button>
-          ) : <Kbd className="ab-pill px-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]">{shortcut('F')}</Kbd>}
-        </label>
+        <SearchField query={query} setQuery={setQuery} input={input} onKeyDown={onSearchKey} />
       </div>
       <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
         {rows}
@@ -188,6 +174,45 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
 }
 
 const RESULTS_ID = 'settings-search-results';
+
+/**
+ * Settings' search field: the app's one-line field (a filled pill at Input's size), its icon and words in line with
+ * the rows under it, ⌘F's key on its end, or ✕ to clear once something is typed. It drives the results list as a
+ * combobox.
+ */
+function SearchField({ query, setQuery, input, onKeyDown }: {
+  query: string; setQuery: (q: string) => void;
+  input: RefObject<HTMLInputElement | null>;
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+}) {
+  const t = useT();
+  const searching = query.trim().length > 0;
+  const clear = () => { setQuery(''); input.current?.focus(); };
+  return (
+    <label className={cn(FIELD_SHAPE, 'squircle no-drag flex w-full items-center gap-2 bg-surface-2 ps-[9px] pe-2 text-muted transition-[background-color] duration-150 ease-rare hover:bg-surface-3')}>
+      <Icon icon={SettingsSearch} size={16} className="shrink-0" />
+      <input
+        ref={input}
+        type="search"
+        role="combobox"
+        aria-label={t('settings.search.aria')}
+        aria-controls={RESULTS_ID}
+        aria-expanded={searching}
+        aria-autocomplete="list"
+        placeholder={t('common.search')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onKeyDown}
+        {...{ spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' }}
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+      />
+      {searching
+        // pressing it leaves the caret in the field
+        ? <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={clear} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg"><Icon icon={X} size={12} /></button>
+        : <Kbd className="ab-pill px-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]">{shortcut('F')}</Kbd>}
+    </label>
+  );
+}
 
 /**
  * Settings' search, the ⌘K palette's list over every setting on every page (features/settings/settingsSearch.ts):
@@ -203,32 +228,36 @@ function SettingsResults({ results, at, setAt, onPick }: {
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-14">
       <div ref={list} id={RESULTS_ID} role="listbox" aria-label={t('settings.search.results')} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
-        {results.map((r, i) => (
-          <button
-            key={r.key}
-            type="button"
-            id={`${RESULTS_ID}-${i}`}
-            role="option"
-            aria-selected={i === at}
-            tabIndex={-1}
-            data-index={i}
-            onMouseMove={() => { if (i !== at) setAt(i); }}
-            // the field keeps the focus (and its caret)
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onPick(r)}
-            className={cn(PALETTE_ROW, 'rounded-control-lg', i === at && PALETTE_ROW_ON)}
-          >
-            <span className="flex size-5 shrink-0 items-center justify-center text-fg-2"><Icon icon={r.icon} size={16} /></span>
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="max-w-[65%] shrink-0 truncate text-copy text-fg"><Marked text={r.label} ranges={r.ranges} /></span>
-              {r.trail ? <span className="min-w-0 truncate text-note text-muted">{r.trail}</span> : null}
-            </span>
-          </button>
-        ))}
+        {results.map((r, i) => <ResultRow key={r.key} result={r} index={i} lit={i === at} onHover={() => { if (i !== at) setAt(i); }} onPick={() => onPick(r)} />)}
         {!results.length ? <p role="status" className="px-3 py-10 text-center text-copy text-muted">{t('settings.search.none')}</p> : null}
       </div>
       <PaletteFooter verb={results.length ? t('prefs.search.open') : undefined} escKeys={['esc']} escLabel={t('prefs.search.clear')} />
     </div>
+  );
+}
+
+/** One search result: its page's icon, its name with the matched words in semibold, and where it lives. */
+function ResultRow({ result, index, lit, onHover, onPick }: { result: SettingResult; index: number; lit: boolean; onHover: () => void; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="option"
+      id={`${RESULTS_ID}-${index}`}
+      data-index={index}
+      aria-selected={lit}
+      tabIndex={-1}
+      onMouseMove={onHover}
+      // the search field keeps the focus, and its caret
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onPick}
+      className={cn(PALETTE_ROW, 'rounded-control-lg', lit && PALETTE_ROW_ON)}
+    >
+      <span className="flex size-5 shrink-0 items-center justify-center text-fg-2"><Icon icon={result.icon} size={16} /></span>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className="max-w-[65%] shrink-0 truncate text-copy text-fg"><Marked text={result.label} ranges={result.ranges} /></span>
+        {result.trail ? <span className="min-w-0 truncate text-note text-muted">{result.trail}</span> : null}
+      </span>
+    </button>
   );
 }
 
@@ -277,7 +306,11 @@ function SettingsContent() {
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** What Tab may land on inside the panel: enabled controls, links and anything given a tab stop, while shown. */
+function tabStops(root: HTMLElement): HTMLElement[] {
+  const all = root.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]');
+  return Array.from(all).filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.offsetParent !== null);
+}
 
 /**
  * Settings over the dimmed app (the owner's call 2026-11-27; from 2026-11-14 it filled the window):
@@ -353,13 +386,17 @@ export function SettingsModal() {
 
   // Tab goes round the panel's own controls, never to the app behind it
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || e.defaultPrevented || !popup.current) return;
-    const items = Array.from(popup.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.offsetParent !== null && x.tabIndex >= 0);
-    if (!items.length) return;
-    const first = items[0]!, last = items[items.length - 1]!;
-    const at = document.activeElement;
-    if (e.shiftKey && (at === first || at === popup.current)) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    const panel = popup.current;
+    if (e.key !== 'Tab' || e.defaultPrevented || !panel) return;
+    const stops = tabStops(panel);
+    if (!stops.length) return;
+    const focused = document.activeElement;
+    const wrapTo = e.shiftKey
+      ? (focused === stops[0] || focused === panel ? stops.at(-1) : undefined)
+      : (focused === stops.at(-1) ? stops[0] : undefined);
+    if (!wrapTo) return;
+    e.preventDefault();
+    wrapTo.focus();
   };
 
   if (!open) return null;

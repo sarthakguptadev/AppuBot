@@ -8,10 +8,7 @@
     "files": [
       "apps/desktop/src/renderer/src/features/chat/DitherBackground.tsx",
       "apps/desktop/src/renderer/src/features/chat/ditherField.ts",
-      "apps/desktop/src/renderer/src/features/settings/",
-      "apps/desktop/src/renderer/src/index.css",
       "packages/agent-runtime/src/login.ts",
-      "packages/chat-core/src/providers.ts",
       "packages/protocol/src/claudeModels.ts"
     ],
     "license": "MIT",

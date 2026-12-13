@@ -34,89 +34,100 @@ export const SETTINGS_ROW_BUTTON =
   'flex w-full items-center gap-3 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] ' +
   'focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 
-/** Card shell for groups that draw their own rows. */
+/** A settings card for groups that draw their own rows, with hairlines between them unless `divided` is false. */
 export function SettingsCard({ children, className, divided = true }: { children: ReactNode; className?: string; divided?: boolean }) {
-  return <div className={cn(SETTINGS_CARD, divided && ROW_DIVIDERS, className)}>{children}</div>;
+  const look = divided ? [SETTINGS_CARD, ROW_DIVIDERS] : [SETTINGS_CARD];
+  return <div className={cn(...look, className)}>{children}</div>;
+}
+
+interface CardRowProps {
+  icon?: IconComponent;
+  title: ReactNode;
+  description?: ReactNode;
+  /** the row's control, at its end */
+  children?: ReactNode;
+  className?: string;
+  id?: string;
 }
 
 /**
- * One row of a settings card: an optional icon, the title and its description, the control at the right. Settings'
- * own `SettingRow` adds its search anchor on top of this; dialogs use it as is.
+ * One row of a settings card: an icon if it has one, its title over its description, and its control at the end.
+ * Settings' own `SettingRow` wraps it with the search's anchor; dialogs use it directly.
  */
-export function CardRow({ icon, title, description, children, className, id }: {
-  icon?: IconComponent; title: ReactNode; description?: ReactNode; children?: ReactNode; className?: string; id?: string;
-}) {
+export function CardRow({ icon, title, description, children, className, id }: CardRowProps) {
+  const words = (
+    <div className="min-w-0 flex-1 space-y-1">
+      <div className={cn(SETTINGS_ROW_TITLE, 'flex min-h-5 items-center gap-1.5')}>{title}</div>
+      {description ? <div className={SETTINGS_ROW_DESCRIPTION}>{description}</div> : null}
+    </div>
+  );
   return (
     <div id={id} className={cn(SETTINGS_ROW, 'flex items-center gap-3', className)}>
-      {icon ? <Icon icon={icon} size={16} className="shrink-0 self-start mt-0.5 text-muted" /> : null}
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className={cn(SETTINGS_ROW_TITLE, 'flex min-h-5 items-center gap-1.5')}>{title}</div>
-        {description ? <div className={SETTINGS_ROW_DESCRIPTION}>{description}</div> : null}
-      </div>
+      {icon ? <Icon icon={icon} size={16} className="mt-0.5 shrink-0 self-start text-muted" /> : null}
+      {words}
       {children ? <div className="flex shrink-0 items-center justify-end gap-2">{children}</div> : null}
     </div>
   );
 }
 
-/** A titled group inside a dialog: the section title (smaller than a Settings page's) above its card. */
+/** A group in a dialog: its title (a step smaller than a Settings page's) and any actions over its card. */
 export function CardSection({ title, action, children, className, bare }: {
-  title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
-  /** render children without the card (they bring their own) */
+  title?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** the children bring their own card */
   bare?: boolean;
 }) {
+  const head = title || action ? (
+    <div className="flex min-h-6 items-center justify-between gap-3">
+      {title ? <h3 className="text-ui font-semibold tracking-ui text-fg">{title}</h3> : <span />}
+      {action ? <div className="flex items-center gap-1">{action}</div> : null}
+    </div>
+  ) : null;
   return (
     <section className={cn('flex flex-col gap-2', className)}>
-      {title || action ? (
-        <div className="flex min-h-6 items-center justify-between gap-3">
-          {title ? <h3 className="text-ui font-semibold tracking-ui text-fg">{title}</h3> : <span />}
-          {action ? <div className="flex items-center gap-1">{action}</div> : null}
-        </div>
-      ) : null}
+      {head}
       {bare ? children : <SettingsCard>{children}</SettingsCard>}
     </section>
   );
 }
 
-/** A handful of choices in place of a select: segments on a track, the chosen one a raised chip. */
+/**
+ * A few choices instead of a select: segments on a track, the chosen one on a raised chip. One stop for Tab; the arrow
+ * keys, Home and End choose (menuKeys.ts `radioTarget`), and the focus follows the choice.
+ */
 export function SettingsSegmented<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string;
 }) {
-  const groupRef = useRef<HTMLDivElement>(null);
-  const onSegmentKey = (e: ReactKeyboardEvent) => {
-    const at = options.findIndex((o) => o.value === value);
-    const next = radioTarget(e.key, at, options.length);
-    if (next === null) return;
-    const target = options[next];
-    if (!target) return;
+  const track = useRef<HTMLDivElement>(null);
+  const chosen = options.findIndex((o) => o.value === value);
+  const choose = (k: number) => {
+    onChange(options[k]!.value);
+    track.current?.querySelectorAll('button')[k]?.focus();
+  };
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    const k = radioTarget(e.key, chosen, options.length);
+    if (k === null || !options[k]) return;
     e.preventDefault();
-    onChange(target.value);
-    groupRef.current?.querySelectorAll('button')[next]?.focus();
+    choose(k);
   };
   return (
-    <div
-      ref={groupRef}
-      role="radiogroup"
-      aria-label={label}
-      className={cn(SEGMENT_TRACK, 'flex w-full sm:inline-flex sm:w-auto')}
-      onKeyDown={onSegmentKey}
-    >
-      {options.map((o) => {
-        const active = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            className={cn(SEGMENT, SEGMENT_SIZE.md, 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg')}
-            onClick={() => onChange(o.value)}
-          >
-            {active ? <SegmentChip /> : null}
-            <span className="relative">{o.label}</span>
-          </button>
-        );
-      })}
+    <div ref={track} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cn(SEGMENT_TRACK, 'flex w-full sm:inline-flex sm:w-auto')}>
+      {options.map((o, k) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={k === chosen}
+          tabIndex={k === chosen ? 0 : -1}
+          onClick={() => onChange(o.value)}
+          className={cn(SEGMENT, SEGMENT_SIZE.md, 'flex-1 sm:flex-none', k === chosen ? 'text-fg' : 'text-muted hover:text-fg')}
+        >
+          {k === chosen ? <SegmentChip /> : null}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
     </div>
   );
 }

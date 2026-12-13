@@ -136,8 +136,8 @@ html[data-platform="win32"], html[data-platform="linux"] {
 @utility drag { -webkit-app-region: drag; }
 @utility no-drag { -webkit-app-region: no-drag; }
 @utility tabular { font-variant-numeric: tabular-nums; }
-/* Continuous ("squircle") corners for the user bubbles and composer: the element's border-radius stays the
-   geometry and Electron smooths it natively (plain rounded corners anywhere else). */
+/* `squircle`: Electron rounds the element's corners as a continuous curve, keeping its border-radius as the size
+   (sent bubbles, the message box); outside Electron they stay ordinary round corners. */
 @utility squircle { -electron-corner-smoothing: system-ui; }
 /* The Round look (the default; Settings › Appearance › Buttons, lib/appearance.ts `shape`): a control marked `ab-pill`
    is fully round, a circle where it is square, with plain corners; the Squircle look keeps the radius and the corner
@@ -169,15 +169,19 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 
 }
 
-/* Scrollbars: a 10px track whose thumb floats 2px in from its edges. Stays outside @layer so it is not
-   overridden, and nothing sets scrollbar-width/scrollbar-color, which would switch these rules off in Chromium. */
+/* Scrollbars: a round thumb 6px wide in a 10px lane (it keeps 2px clear of each side), no track or corner, a shade
+   darker on hover; the dark scheme draws it in white. Unlayered, and nothing here sets scrollbar-width or
+   scrollbar-color: either would make Chromium ignore these rules. */
+:root { --ab-scroll-thumb: rgb(0 0 0 / .1); --ab-scroll-thumb-hover: rgb(0 0 0 / .18); }
+.dark { --ab-scroll-thumb: rgb(255 255 255 / .07); --ab-scroll-thumb-hover: rgb(255 255 255 / .14); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { background-color: rgba(0, 0, 0, .1); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, .18); }
-.dark ::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, .07); }
-.dark ::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .14); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--ab-scroll-thumb) content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--ab-scroll-thumb-hover); }
 
 /* ---------- press ---------- */
 /* What a control does under the pointer: its colours change in the frame the pointer arrives (no fade), and pressed it
@@ -234,77 +238,47 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .glass-raised { background: var(--ab-surface); box-shadow: var(--ab-shadow-raised); }
 .hairline-b { box-shadow: inset 0 -.5px 0 var(--ab-hairline); }
 .hairline-t { box-shadow: inset 0 .5px 0 var(--ab-hairline); }
-/* The composer: raised glass with the input outline, 1.2rem corners. In the
-   components layer so utilities (a docked approval's square top, the drop-target border) still win. */
-@layer components {
-  .chat-composer-surface {
-    background: var(--ab-composer);
-    border: 1px solid var(--ab-surface-border);
-    border-radius: 1.2rem;
-    box-shadow: var(--ab-composer-shadow);
-  }
-}
 
-/* ---------- shimmer ---------- */
-/* Text shimmer (shadcn 4.12.0's `@utility shimmer`, MIT, by way of Synara). The 2s / 40 steps
-   cadence repaints at 20fps so the glass under a live label isn't recomposited every frame; labels also sync their
-   start to the document timeline (lib/sameBeat.ts) so every shimmer steps in the same frame.
-   `shimmer-group` masks a whole indicator so its icon's strokes shimmer with the text ("Thinking"). */
-@property --shimmer-angle { syntax: "<angle>"; inherits: true; initial-value: 20deg; }
-@property --shimmer-image { syntax: "*"; inherits: false; }
-@property --shimmer-text-fill { syntax: "*"; inherits: false; }
-
-@theme inline {
-  @keyframes tw-shimmer {
-    from { background-position: 100% 0; mask-position: 100% 0; }
-    to { background-position: 0 0; mask-position: 0 0; }
-  }
+/* ---------- shimmer ----------
+   A working label's shine: a soft band, tilted 20° off upright, crosses the words start to end every 2s (the other way
+   in right-to-left text). In the light scheme the band is the text gone faint; in the dark it is the text lit up. It
+   moves in 40 steps, so the glass under a live label is repainted 20 times a second rather than every frame, and
+   labels that appeared at different moments move together (lib/sameBeat.ts). `shimmer` paints the band into the
+   words; `shimmer-group` lays it over a whole row as a mask, so an icon's strokes catch it with the words (the
+   group's "Thinking"). Reduce motion leaves the text still and plain. */
+@property --shine-at { syntax: "<length-percentage>"; inherits: false; initial-value: 0%; }
+@keyframes shine-across {
+  from { --shine-at: calc(0% - var(--shine-half)); }
+  to { --shine-at: calc(100% + var(--shine-half)); }
 }
 
 @utility shimmer {
-  --_spread: var(--shimmer-spread, calc(3ch + 40px));
-  --_base: currentColor;
-  --_highlight: var(--shimmer-color, oklch(from currentColor l c h / calc(alpha* 0.2)));
-
-  background-image: var(
-    --shimmer-image,
-    linear-gradient(
-      calc(90deg + var(--shimmer-angle)),
-      var(--_base) calc(50% - var(--_spread)),
-      color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% - var(--_spread) * 0.5),
-      var(--_highlight) 50%,
-      color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% + var(--_spread) * 0.5),
-      var(--_base) calc(50% + var(--_spread))
-    )
-  );
-  background-repeat: no-repeat;
-  background-size: calc(200% + var(--_spread) * 2) 100%;
-  background-position: 0 0;
+  --shine-half: calc(3ch + 40px);
+  --shine-ink: currentColor;
+  --shine-peak: oklch(from currentColor l c h / calc(alpha * .2));
+  --shine-edge: color-mix(in oklch, var(--shine-peak), var(--shine-ink) 50%);
+  background-image: linear-gradient(110deg,
+    var(--shine-ink) calc(var(--shine-at) - var(--shine-half)),
+    var(--shine-edge) calc(var(--shine-at) - var(--shine-half) / 2),
+    var(--shine-peak) var(--shine-at),
+    var(--shine-edge) calc(var(--shine-at) + var(--shine-half) / 2),
+    var(--shine-ink) calc(var(--shine-at) + var(--shine-half)));
   background-clip: text;
   -webkit-background-clip: text;
-  -webkit-text-fill-color: var(--shimmer-text-fill, transparent);
-  animation: tw-shimmer var(--shimmer-duration, 2s) var(--shimmer-timing, steps(40, end)) infinite;
-
-  @variant dark {
-    --_highlight: var(--shimmer-color, oklch(from currentColor max(0.8, calc(l + 0.4)) c h / calc(alpha + 0.4)));
-  }
-
+  -webkit-text-fill-color: transparent;
+  animation: shine-across 2s steps(40, end) infinite;
+  @variant dark { --shine-peak: oklch(from currentColor max(.8, calc(l + .4)) c h / calc(alpha + .4)); }
   &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
 }
 
 @utility shimmer-group {
-  @apply shimmer;
-  background-image: none;
-  -webkit-text-fill-color: currentColor;
-  mask-image: linear-gradient(
-    calc(90deg + var(--shimmer-angle)),
-    #000 calc(50% - var(--_spread)),
-    rgb(0 0 0 / 0.2) 50%,
-    #000 calc(50% + var(--_spread))
-  );
-  mask-repeat: no-repeat;
-  mask-size: calc(200% + var(--_spread) * 2) 100%;
-  mask-position: 0 0;
+  --shine-half: calc(3ch + 40px);
+  mask-image: linear-gradient(110deg,
+    #000 calc(var(--shine-at) - var(--shine-half)),
+    rgb(0 0 0 / .2) var(--shine-at),
+    #000 calc(var(--shine-at) + var(--shine-half)));
+  animation: shine-across 2s steps(40, end) infinite;
+  &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -340,7 +314,14 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 :root { --ab-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
 @layer components {
   .ab-edge { box-shadow: inset 0 0 0 1px var(--ab-edge); }
-  .chat-composer-surface { border-color: color-mix(in srgb, var(--ab-fg) 11%, transparent); }
+  /* the message box: raised glass, a hairline edge and 1.2rem corners; here, under the utilities, so a docked
+     approval's square top or the drop-target border still win */
+  .chat-composer-surface {
+    border: 1px solid color-mix(in srgb, var(--ab-fg) 11%, transparent);
+    border-radius: 1.2rem;
+    background: var(--ab-composer);
+    box-shadow: var(--ab-composer-shadow);
+  }
   /* typing in it: its edge firms up (Composer.tsx eases the border's colour) */
   .chat-composer:focus-within { border-color: color-mix(in srgb, var(--ab-fg) 20%, transparent); }
 }

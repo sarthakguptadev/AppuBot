@@ -1,149 +1,198 @@
 /*
- * How a message's markdown reads (features/chat/Markdown.tsx). The base sizes suit the transcript's working rows and
- * opened details: 14px text on a 1.6 line, blocks .65rem apart, headings in the display face. Replies and sent
- * messages set their own type over this in index.css (the .chat-bubble-* rules); `--user` is a sent message's
- * markdown and `--muted` the grey text of an opened thought or a tool's output.
+ * How a message's markdown reads (features/chat/Markdown.tsx). The settings at the top are the whole look; the rules
+ * under them only place it. The base suits the work trail's opened notes and details: 14px on a 1.6 line, blocks
+ * .65rem apart, headings in the display face. Reply and sent bubbles set their own type over this in index.css (the
+ * .chat-bubble-* rules). `--user` is a sent message's markdown, `--muted` an opened thought or a tool's output.
  */
 .chat-markdown {
-  --md-block-gap: .65rem;
-  --md-list-indent: 1.25rem;
+  --md-gap: .65rem;
+  --md-indent: 1.25rem;
   --md-rule: var(--ab-border);
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  --md-chip-fill: var(--ab-code-bg);
+  --md-code-face: var(--font-mono);
+  --md-frame-radius: 12px;
+  --md-table-edge: color-mix(in srgb, var(--ab-fg) 11%, transparent);
+  --md-table-fill: color-mix(in srgb, var(--ab-fg) 2.5%, transparent);
+  --md-table-head: color-mix(in srgb, white 60%, transparent);
+  --table-line: color-mix(in srgb, var(--ab-fg) 10%, transparent);
+
   color: var(--ab-fg);
   font-size: 14px;
   line-height: 1.6;
   letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
 
-  /* bold reads as the face's medium weight, never a synthesised one */
-  & strong, & b { font-weight: 500; font-synthesis: none; }
+  /* bold is the face's own medium weight, never a faked one */
+  & :is(strong, b) { font-synthesis: none; font-weight: 500; }
+
+  /* blocks: an even gap between them, none before the first or after the last */
+  & p, & ul, & ol, & blockquote, & pre, & .chat-markdown-table { margin: var(--md-gap) 0; }
   & > :first-child { margin-top: 0; }
   & > :last-child { margin-bottom: 0; }
-  & p, & ul, & ol, & blockquote, & pre, & .chat-markdown-table { margin: var(--md-block-gap) 0; }
 
-  /* lists: discs, then circles, then squares; numbers, then letters, then roman numerals */
-  & ul { padding-inline-start: var(--md-list-indent); list-style-type: disc; }
-  & ol { padding-inline-start: var(--md-list-indent); list-style-type: decimal; }
+  /* lists: disc, circle, square; 1, a, i as they nest */
+  & :is(ul, ol) { padding-inline-start: var(--md-indent); }
+  & ul { list-style-type: disc; }
   & ul ul { list-style-type: circle; }
   & ul ul ul { list-style-type: square; }
+  & ol { list-style-type: decimal; }
   & ol ol { list-style-type: lower-alpha; }
   & ol ol ol { list-style-type: lower-roman; }
   & li + li { margin-top: .25rem; }
-  & li > ul, & li > ol { margin: .25rem 0; }
+  & li > :is(ul, ol) { margin: .25rem 0; }
   & li::marker { color: var(--ab-muted); }
-  /* a task list's box stands in the gutter where its bullet would be */
+  /* a task's box stands in the gutter, where its bullet would be */
   & li.task-list-item { list-style: none; }
-  & .chat-markdown-task-checkbox { width: .95em; height: .95em; margin: 0 .4em .1em -1.4em; vertical-align: middle; accent-color: var(--ab-primary); }
-  & hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--md-rule); }
+  & .chat-markdown-task-checkbox {
+    accent-color: var(--ab-primary);
+    vertical-align: middle;
+    margin: 0 .4em .1em -1.4em;
+    width: .95em;
+    height: .95em;
+  }
+  & hr { border: 0; border-top: 1px solid var(--md-rule); margin: 1.5rem 0; }
 
-  /* headings: the display face, medium, tight; each level a step smaller, the smallest in grey */
-  & h1, & h2, & h3, & h4, & h5, & h6 {
-    margin: 1.1em 0 .35em;
+  /* headings: the display face, medium and tight, each level a step down; the smallest in grey */
+  & :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-display);
     font-weight: 500;
-    line-height: 1.25;
     letter-spacing: -0.04em;
+    line-height: 1.25;
+    margin: 1.1em 0 .35em;
   }
   & h1 { font-size: 1.75em; }
   & h2 { font-size: 1.55em; }
   & h3 { font-size: 1.35em; }
   & h4 { font-size: 1.2em; }
   & h5 { font-size: 1.1em; }
-  & h6 { font-size: 1em; color: var(--ab-muted); }
-  /* a heading right under the one above it keeps close */
+  & h6 { color: var(--ab-muted); font-size: 1em; }
+  /* a heading straight under the level above stays close to it */
   & :is(h1 + h2, h2 + h3, h3 + h4, h4 + h5, h5 + h6) { margin-top: .5em; }
 
-  /* links in the link colour, underlined only under the pointer or keyboard */
-  & a { color: var(--ab-link); text-decoration: none; cursor: pointer; }
-  & a:hover, & a:focus-visible { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
+  /* links: the link colour, underlined under the pointer or the keyboard's focus */
+  & a { cursor: pointer; color: var(--ab-link); text-decoration: none; }
+  & :is(a:hover, a:focus-visible) {
+    text-decoration-line: underline;
+    text-decoration-thickness: from-font;
+    text-underline-offset: .18em;
+  }
 
-  /* a quote: a 2px rule beside it, its words in grey */
-  & blockquote { border-inline-start: 2px solid var(--md-rule); padding-inline-start: .8rem; color: var(--ab-muted); }
+  /* a quote: grey words beside a 2px rule */
+  & blockquote { color: var(--ab-muted); padding-inline-start: .8rem; border-inline-start: 2px solid var(--md-rule); }
 
-  /* callouts (callouts.ts): the rule thicker and in the kind's colour, the words in the text colour */
-  & blockquote[data-callout] { --callout: #0969da; border-inline-start: 3px solid var(--callout); color: var(--ab-fg); }
-  .dark & blockquote[data-callout] { --callout: #4493f8; }
+  /* a callout (callouts.ts): a 3px rule in its kind's colour, the words in the text colour, its icon and name on top */
+  & blockquote[data-callout] { color: var(--ab-fg); border-inline-start: 3px solid var(--callout); --callout: #0969da; }
   & blockquote[data-callout="tip"] { --callout: var(--ab-success); }
   & blockquote[data-callout="important"] { --callout: #8250df; }
-  .dark & blockquote[data-callout="important"] { --callout: #ab7df8; }
   & blockquote[data-callout="warning"] { --callout: var(--ab-warning); }
   & blockquote[data-callout="caution"] { --callout: var(--ab-danger); }
-  & .chat-callout-heading { display: flex; align-items: center; gap: .5em; margin: 0 0 .2rem; color: var(--callout); font-weight: 500; }
+  .dark & blockquote[data-callout="note"] { --callout: #4493f8; }
+  .dark & blockquote[data-callout="important"] { --callout: #ab7df8; }
+  & .chat-callout-heading {
+    display: flex;
+    gap: .5em;
+    align-items: center;
+    color: var(--callout);
+    font-weight: 500;
+    margin: 0 0 .2rem;
+  }
   & .chat-callout-heading + * { margin-top: 0; }
 
-  /* code in a sentence: a small tinted chip in the code face */
+  /* code in a sentence: a small chip in the code face on a tint */
   & :not(pre) > code {
-    border-radius: .4rem;
-    background: var(--ab-code-bg);
-    padding: .1rem .4rem;
-    color: var(--ab-fg);
-    font-family: var(--font-mono);
+    font-family: var(--md-code-face);
     font-size: .875em;
     letter-spacing: 0;
+    color: var(--ab-fg);
+    background: var(--md-chip-fill);
+    padding: .1rem .4rem;
+    border-radius: .4rem;
   }
-  & img { max-width: 100%; border-radius: var(--radius-card); }
-  /* a picture opens the message's gallery (imageGallery.ts); one inside a link opens the link */
-  & img[data-gallery-src]:not(a img) { cursor: zoom-in; }
-  & pre { max-width: 100%; overflow-x: auto; border-radius: 1rem; background: var(--ab-code-bg); padding: .5rem .6rem; font-family: var(--font-mono); }
-  & pre code { border: none; background: transparent; padding: 0; font-family: inherit; font-size: 12.5px; line-height: 1.55; letter-spacing: 0; }
+  /* a bare code block (a fenced one sits in Rare UI's frame below) */
+  & pre {
+    font-family: var(--md-code-face);
+    background: var(--ab-code-bg);
+    padding: .5rem .6rem;
+    border-radius: 1rem;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  & pre code {
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.55;
+    letter-spacing: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
 
-  /* fenced code draws in Rare UI's frame (components/rare/CodeBlock.tsx, codeBlock.css); here only its place in the
-     text, 19px lines, and a long block that stops at 420px and scrolls inside its frame */
-  & .chat-markdown-codeblock { margin: var(--md-block-gap) 0; }
+  /* pictures: rounded like a card; one opens the message's gallery (imageGallery.ts) unless a link holds it */
+  & img { border-radius: var(--radius-card); max-width: 100%; }
+  & img[data-gallery-src]:not(a img) { cursor: zoom-in; }
+
+  /* fenced code is drawn in Rare UI's frame (components/rare/CodeBlock.tsx, codeBlock.css): here only its gap, its
+     19px lines and a 420px cap past which it scrolls inside the frame */
+  & .chat-markdown-codeblock { margin: .65rem 0; }
   & .chat-markdown-codeblock[data-slot] pre { line-height: 19px; }
   & .chat-markdown-codeblock [data-slot="code-block-viewport"] { max-height: 420px; }
-  /* ```mermaid drawn (MermaidDiagram.tsx): at its own size, centred, scrolling sideways when wider than the block */
-  & .chat-markdown-mermaid { overflow-x: auto; padding: .35rem .6rem .7rem; text-align: center; }
-  & .chat-markdown-mermaid svg { display: inline-block; max-width: none; height: auto; vertical-align: top; }
-  & .chat-markdown-codeblock__note { margin: 0; padding: 0 .6rem .45rem; font-size: 12px; line-height: 1.4; color: var(--ab-muted); }
+  & .chat-markdown-codeblock__note { color: var(--ab-muted); font-size: 12px; line-height: 1.4; margin: 0; padding: 0 .6rem .45rem; }
+  /* a ```mermaid diagram (MermaidDiagram.tsx): its own size, centred, sliding sideways when wider than the block */
+  & .chat-markdown-mermaid { text-align: center; padding: .35rem .6rem .7rem; overflow-x: auto; }
+  & .chat-markdown-mermaid svg { display: inline-block; vertical-align: top; height: auto; max-width: none; }
 
-  /* a table: a 12px-round frame with a hairline edge, its header a step raised in muted medium type, its body a step
-     below the bubble, cells split by hairlines; every column at least 112px, so a wide table scrolls sideways in the
-     frame rather than squeezing its words. Under it, the copy buttons at its end. */
-  & .chat-markdown-table__scroll { overflow-x: auto; border-radius: 12px; }
+  /* a table: a round frame with a hairline edge; the header a step raised, in grey medium type; the body a step
+     under the bubble; hairlines between cells. Each column is at least 112px, so a wide table slides sideways inside
+     its frame instead of crushing its words. Its copy buttons sit under its end. */
+  & .chat-markdown-table__scroll { border-radius: var(--md-frame-radius); overflow-x: auto; }
   & table {
-    --table-line: color-mix(in srgb, var(--ab-fg) 10%, transparent);
-    width: 100%;
-    min-width: calc(var(--table-cols, 1) * 112px);
-    border-collapse: separate;
-    border-spacing: 0;
-    border-radius: 12px;
-    overflow: hidden;
     font-size: 14px;
     line-height: 20px;
-    border: 1px solid color-mix(in srgb, var(--ab-fg) 11%, transparent);
-    background: color-mix(in srgb, var(--ab-fg) 2.5%, transparent);
+    background: var(--md-table-fill);
+    border: 1px solid var(--md-table-edge);
+    border-radius: var(--md-frame-radius);
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    width: 100%;
+    min-width: calc(var(--table-cols, 1) * 112px);
   }
-  .dark & table { --table-line: color-mix(in srgb, var(--ab-fg) 9%, transparent); background: color-mix(in srgb, black 22%, transparent); }
-  & thead { background: color-mix(in srgb, white 60%, transparent); }
-  .dark & thead { background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
-  & th, & td { padding: 9px 12px; text-align: start; vertical-align: top; overflow-wrap: break-word; }
-  & th { padding-block: 7px; font-weight: 500; color: var(--ab-muted); }
-  & :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--table-line); }
-  & thead th, & tbody tr:not(:last-child) td { border-bottom: 1px solid var(--table-line); }
+  & thead { background: var(--md-table-head); }
+  & :is(th, td) { overflow-wrap: break-word; text-align: start; vertical-align: top; padding: 9px 12px; }
+  & th { color: var(--ab-muted); font-weight: 500; padding-block: 7px; }
   & :is(th, td)[align="center"] { text-align: center; }
   & :is(th, td)[align="right"] { text-align: right; }
+  & :is(th, td):not(:last-child) { border-inline-end: 1px solid var(--table-line); }
+  & thead th, & tbody tr:not(:last-child) td { border-bottom: 1px solid var(--table-line); }
   & .chat-markdown-table__actions { display: flex; justify-content: flex-end; gap: 2px; margin-top: 4px; }
 }
 
-/* a sent message: blocks closer together, and code and quotes tinted off the bubble's own colour */
+.dark .chat-markdown {
+  --md-table-fill: color-mix(in srgb, black 22%, transparent);
+  --md-table-head: color-mix(in srgb, var(--ab-fg) 4%, transparent);
+  --table-line: color-mix(in srgb, var(--ab-fg) 9%, transparent);
+}
+
+/* a sent message: blocks closer, and code and quotes tinted off the bubble's own colour */
 .chat-markdown--user {
+  --md-gap: .45rem;
+  --md-chip-fill: color-mix(in srgb, var(--ab-fg) 9%, transparent);
   font-size: 14px;
   line-height: 1.6;
 
-  & :is(p, ul, ol, blockquote, pre, .chat-markdown-table) { margin: .45rem 0; }
-  /* the rule above would win over the base's first and last child reset, so the bubble restates it: its own padding is
-     the only room round its words */
-  & > :first-child { margin-top: 0; }
-  & > :last-child { margin-bottom: 0; }
-  & :not(pre) > code { background: color-mix(in srgb, var(--ab-fg) 9%, transparent); box-shadow: none; }
   & :not(.rare-code) > pre { background: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
-  & blockquote:not([data-callout]) { border-inline-start: 0; border-radius: var(--radius-control-lg); padding: .35rem .7rem; background: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
+  & blockquote:not([data-callout]) {
+    background: color-mix(in srgb, var(--ab-fg) 9%, transparent);
+    padding: .35rem .7rem;
+    border-inline-start: 0;
+    border-radius: var(--radius-control-lg);
+  }
 }
 
-/* grey text (an opened thought, a tool's text output) reads as part of the chrome; notes folded under "Worked for"
-   keep the text colour */
+/* grey text (an opened thought, a tool's output) reads as part of the chrome; notes folded under "Worked for" keep
+   the text colour */
 .chat-markdown--muted {
   color: var(--ab-muted);
 

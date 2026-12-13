@@ -141,15 +141,17 @@ export function settingsNavItem(id: SettingsSection): SettingsNavItem {
   return SETTINGS_NAV_ITEMS.find((s) => s.id === id) ?? SETTINGS_NAV_ITEMS.find((s) => s.id === 'general')!;
 }
 
-/** Stable DOM id for a setting row or group, so search results can scroll to it. */
+/**
+ * The page anchor of a setting's row or group, from its title, for the search to land on: `setting-` and the title's
+ * words in lower case joined by dashes. When those words are under three letters, or most of the title is in another
+ * script, a base-36 hash of the whole title follows, so titles that share their Latin letters still get their own.
+ */
 export function settingAnchorId(title: string): string {
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  // a title in another script slugs to little or nothing: a short hash of the whole title keeps anchors apart
-  const latin = title.replace(/[^\x20-\x7e]/g, '').length;
-  if (slug.length >= 3 && latin * 2 >= title.length) return `setting-${slug}`;
-  let h = 0;
-  for (const ch of title) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  return `setting-${slug ? `${slug}-` : ''}${h.toString(36)}`;
+  const words = title.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
+  const plain = [...title].filter((ch) => ch >= ' ' && ch <= '~').length;
+  if (words.length >= 3 && plain * 2 >= title.length) return `setting-${words}`;
+  const hash = [...title].reduce((h, ch) => (Math.imul(h, 31) + ch.codePointAt(0)!) >>> 0, 0);
+  return words ? `setting-${words}-${hash.toString(36)}` : `setting-${hash.toString(36)}`;
 }
 
 /** titles that name the machine ("Keep this PC awake"), shared with the rows they find; in the current language */
