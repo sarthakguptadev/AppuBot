@@ -1,7 +1,8 @@
-// Inline details under an expanded tool row:
-// terminal output, diffs, text output, images, and the screen after a computer action.
-// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { memo, useMemo } from 'react';
+/**
+ * What a tool row shows when it is opened: a command with what it printed, the changes it made to files, the text it
+ * read or returned, pictures it produced, links to files, and the screen after a computer action.
+ */
+import { memo, useMemo, type ReactNode } from 'react';
 import { FileText } from '../../components/ui/icons';
 import type { ToolContent } from '@appubot/protocol';
 import { Icon, cn } from '../../components/ui';
@@ -15,8 +16,9 @@ import { ChatMarkdown, CopyButton } from './Markdown';
 import { tn, useT } from '../../lib/i18n';
 import { basename, collapse, diffLines, diffStats, rawCommand, toolOutput, type ToolCallPart } from '@appubot/chat-core';
 
-export function DiffStat({ added, removed, className }: { added: number; removed: number; className?: string }) {
-  if (!added && !removed) return null;
+/** Lines added and removed, in the diff colours ("+3 -1"); nothing when both are zero. */
+export function LineCounts({ added, removed, className }: { added: number; removed: number; className?: string }) {
+  if (added === 0 && removed === 0) return null;
   return (
     <span className={cn('inline-flex items-baseline gap-1.5 tabular-nums', className)}>
       <span className="text-[color:var(--ab-diff-add)]">+{added}</span>
@@ -25,36 +27,50 @@ export function DiffStat({ added, removed, className }: { added: number; removed
   );
 }
 
-const BLOCK = 'selectable max-h-[22rem] overflow-auto rounded-card bg-code-bg font-mono text-note leading-[1.6]';
+/** The frame every block of monospaced output sits in: the code tint, rounded, scrolling past 22rem. */
+const MONO_FRAME = 'selectable max-h-[22rem] overflow-auto rounded-card bg-code-bg font-mono text-note leading-[1.6]';
+const WRAPPED = 'px-3 py-2.5 break-words whitespace-pre-wrap text-fg-2';
 
-/** Shell transcript: `$ command` then its output. */
+/** A command as typed at a prompt (`$ command`) and what it printed, with a copy button on hover. */
 export function TerminalBlock({ command, output, maxHeight }: { command?: string; output?: string; maxHeight?: number }) {
   const t = useT();
-  const text = output?.replace(/\n+$/, '') ?? '';
+  const printed = (output ?? '').replace(/\n+$/, '');
+  const copy = command ? `$ ${command}\n${printed}` : printed;
+  let body: ReactNode = printed;
+  if (!printed && !command) body = <span className="text-muted">{t('chat.tool.noOutput')}</span>;
   return (
     <div className="group/block relative">
-      <pre className={cn(BLOCK, 'px-3 py-2.5 break-words whitespace-pre-wrap text-fg-2')} style={maxHeight ? { maxHeight } : undefined}>
-        {command ? <><span className="text-muted select-none">$ </span><span className="text-fg">{command}</span>{text ? '\n' : ''}</> : null}
-        {text || (command ? null : <span className="text-muted">{t('chat.tool.noOutput')}</span>)}
+      <pre className={cn(MONO_FRAME, WRAPPED)} style={maxHeight ? { maxHeight } : undefined}>
+        {command ? (
+          <>
+            <span className="text-muted select-none">$ </span>
+            <span className="text-fg">{command}</span>
+            {printed ? '\n' : ''}
+          </>
+        ) : null}
+        {body}
       </pre>
-      {text || command ? <CopyButton text={command ? `$ ${command}\n${text}` : text} iconOnly className="absolute top-1.5 end-1.5 bg-[color:var(--ab-popover)] opacity-0 transition-opacity group-hover/block:opacity-100" /> : null}
+      {copy ? <CopyButton text={copy} iconOnly className="absolute top-1.5 end-1.5 bg-[color:var(--ab-popover)] opacity-0 transition-opacity group-hover/block:opacity-100" /> : null}
     </div>
   );
 }
 
-/** File text as read by the agent; `cat -n` style numbers render as a muted gutter. */
-function CodeLines({ text }: { text: string }) {
+/** `cat -n` output: every line a number, a tab, then the text. */
+const NUMBERED = /^\s*\d+\t/;
+const NUMBER_AND_TEXT = /^\s*(\d+)\t(.*)$/;
+
+/** Text a tool read from a file; when every line carries a `cat -n` number, the numbers go in a quiet gutter. */
+function ReadText({ text }: { text: string }) {
   const lines = text.replace(/\n+$/, '').split('\n');
-  const numbered = lines.length > 0 && lines.every((l) => /^\s*\d+\t/.test(l) || l === '');
-  if (!numbered) return <pre className={cn(BLOCK, 'px-3 py-2.5 break-words whitespace-pre-wrap text-fg-2')}>{text}</pre>;
+  if (!lines.every((line) => line === '' || NUMBERED.test(line))) return <pre className={cn(MONO_FRAME, WRAPPED)}>{text}</pre>;
   return (
-    <pre className={cn(BLOCK, 'py-2 text-fg-2')}>
-      {lines.map((l, i) => {
-        const m = /^\s*(\d+)\t(.*)$/.exec(l);
+    <pre className={cn(MONO_FRAME, 'py-2 text-fg-2')}>
+      {lines.map((line, i) => {
+        const parts = NUMBER_AND_TEXT.exec(line);
         return (
           <span key={i} className="flex min-w-max px-3">
-            <span className="w-8 shrink-0 pe-3 text-end text-muted/70 select-none">{m?.[1] ?? ''}</span>
-            <span className="whitespace-pre">{m ? m[2] || ' ' : l || ' '}</span>
+            <span className="w-8 shrink-0 pe-3 text-end text-muted/70 select-none">{parts ? parts[1] : ''}</span>
+            <span className="whitespace-pre">{(parts ? parts[2] : line) || ' '}</span>
           </span>
         );
       })}
@@ -62,106 +78,104 @@ function CodeLines({ text }: { text: string }) {
   );
 }
 
+const SIGN = { add: '+', del: '-', same: ' ' } as const;
+const SIGN_TONE = { add: 'text-[color:var(--ab-diff-add)]', del: 'text-[color:var(--ab-diff-del)]', same: 'text-muted/60' } as const;
+const LINE_TINT = { add: 'bg-[color-mix(in_srgb,var(--ab-diff-add)_10%,transparent)]', del: 'bg-[color-mix(in_srgb,var(--ab-diff-del)_10%,transparent)]', same: undefined } as const;
+
+/** A file's changes: its name, "New file" when it is one, its line counts, then the changed lines with unchanged stretches folded. */
 export const DiffBlock = memo(function DiffBlock({ path, oldText, newText, maxHeight }: { path: string; oldText: string | null; newText: string; maxHeight?: number }) {
   const t = useT();
-  const lines = useMemo(() => diffLines(oldText, newText), [oldText, newText]);
-  const rows = useMemo(() => collapse(lines), [lines]);
-  const stats = useMemo(() => diffStats(lines), [lines]);
+  const { rows, counts } = useMemo(() => {
+    const lines = diffLines(oldText, newText);
+    return { rows: collapse(lines), counts: diffStats(lines) };
+  }, [oldText, newText]);
   return (
     <div className="overflow-hidden rounded-card bg-code-bg">
       <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-note">
         <span className="min-w-0 truncate font-mono text-fg-2" title={path}>{basename(path)}</span>
         {oldText === null ? <span className="text-muted">{t('chat.tool.newFile')}</span> : null}
-        <DiffStat added={stats.added} removed={stats.removed} className="ms-auto" />
+        <LineCounts added={counts.added} removed={counts.removed} className="ms-auto" />
       </div>
       <pre className="selectable overflow-auto pb-2 font-mono text-note leading-[1.6]" style={{ maxHeight: maxHeight ?? 352 }}>
-        {rows.map((r, i) =>
-          r.kind === 'gap' ? (
-            <span key={i} className="block px-3 text-[11px] text-muted select-none">⋯ {tn('chat.tool.unchanged', r.count)}</span>
-          ) : (
-            <span
-              key={i}
-              className={cn(
-                'flex min-w-max px-3',
-                r.kind === 'add' && 'bg-[color-mix(in_srgb,var(--ab-diff-add)_10%,transparent)]',
-                r.kind === 'del' && 'bg-[color-mix(in_srgb,var(--ab-diff-del)_10%,transparent)]',
-              )}
-            >
-              <span className={cn('w-4 shrink-0 select-none', r.kind === 'add' ? 'text-[color:var(--ab-diff-add)]' : r.kind === 'del' ? 'text-[color:var(--ab-diff-del)]' : 'text-muted/60')}>
-                {r.kind === 'add' ? '+' : r.kind === 'del' ? '-' : ' '}
-              </span>
-              <span className="whitespace-pre text-fg-2">{r.text || ' '}</span>
+        {rows.map((row, i) => {
+          if (row.kind === 'gap') return <span key={i} className="block px-3 text-[11px] text-muted select-none">⋯ {tn('chat.tool.unchanged', row.count)}</span>;
+          const kind = row.kind === 'add' || row.kind === 'del' ? row.kind : 'same';
+          return (
+            <span key={i} className={cn('flex min-w-max px-3', LINE_TINT[kind])}>
+              <span className={cn('w-4 shrink-0 select-none', SIGN_TONE[kind])}>{SIGN[kind]}</span>
+              <span className="whitespace-pre text-fg-2">{row.text || ' '}</span>
             </span>
-          ),
-        )}
+          );
+        })}
       </pre>
     </div>
   );
 });
 
-function FrameThumb({ frameId }: { frameId: string }) {
+/** The screen as it was after a computer action, small. */
+function ScreenAfter({ frameId }: { frameId: string }) {
   const t = useT();
   const frame = useStore((s) => s.actionFrames.find((f) => f.id === frameId) ?? (s.frame?.id === frameId ? s.frame : undefined));
-  if (!frame) return null;
+  return frame ? <img src={`data:${frame.mimeType};base64,${frame.data}`} alt={t('chat.tool.screenAfter')} className="block h-[110px] w-auto rounded-card border border-border-subtle" /> : null;
+}
+
+/** A picture a tool returned: from its own bytes, or from the file the computer keeps it in. */
+function Picture({ image }: { image: Extract<ToolContent, { type: 'image' }> }) {
+  useCloudFiles((s) => s.rev); // a cloud computer's file arrives later; draw again when it does
+  const fromFile = useFileSrc({ url: image.data ? '' : image.url ?? '', mimeType: image.mimeType });
+  const src = image.data ? `data:${image.mimeType};base64,${image.data}` : fromFile;
+  return src ? <img src={src} alt="" className="max-h-60 rounded-card border border-border-subtle" /> : null;
+}
+
+/** A link to a file or page: a web address opens in the browser, one of AppuBot's files in its own viewer. */
+function FileLink({ link }: { link: Extract<ToolContent, { type: 'resource_link' }> }) {
+  const name = link.title ?? link.name;
+  const open = () => {
+    const target = linkTarget(link.uri);
+    if (!target) return;
+    if ('url' in target) void native().openExternal(target.url);
+    else openFileById(target.fileId, name);
+  };
   return (
-    <img src={`data:${frame.mimeType};base64,${frame.data}`} alt={t('chat.tool.screenAfter')} className="block h-[110px] w-auto rounded-card border border-border-subtle" />
+    <button type="button" onClick={open} className="flex items-center gap-2 text-copy text-fg-2 hover:text-fg">
+      <Icon icon={FileText} size={15} className="text-muted" />
+      <span className="truncate underline-offset-2 hover:underline">{name}</span>
+    </button>
   );
 }
 
-/** A tool's picture: its bytes when the message has them, else the file the computer keeps it in. */
-function ToolImage({ content }: { content: Extract<ToolContent, { type: 'image' }> }) {
-  // a cloud computer's files come through its channel: re-render once their bytes are here
-  useCloudFiles((s) => s.rev);
-  const fetched = useFileSrc({ url: content.data ? '' : content.url ?? '', mimeType: content.mimeType });
-  const src = content.data ? `data:${content.mimeType};base64,${content.data}` : fetched;
-  if (!src) return null;
-  return <img src={src} alt="" className="max-h-60 rounded-card border border-border-subtle" />;
+/** Text a tool returned: a file it read (or anything wrapped in one code fence) as plain lines, anything else as markdown. */
+function ReturnedText({ text, read }: { text: string; read: boolean }) {
+  const unfenced = text.replace(/^```[\w-]*\n([\s\S]*?)\n?```\s*$/, '$1');
+  return read || unfenced !== text ? <ReadText text={unfenced} /> : <ChatMarkdown text={text} variant="muted" className="text-copy" />;
 }
 
-function ContentBlock({ content, part }: { content: ToolContent; part: ToolCallPart }) {
-  switch (content.type) {
-    case 'diff': return <DiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />;
-    case 'image': return <ToolImage content={content} />;
-    case 'resource_link':
-      return (
-        <button
-          type="button"
-          onClick={() => {
-            // a web address in the browser; AppuBot's own file in its own app, never as a (tokened) gateway URL
-            const to = linkTarget(content.uri);
-            if (to && 'url' in to) void native().openExternal(to.url);
-            else if (to) openFileById(to.fileId, content.title ?? content.name);
-          }}
-          className="flex items-center gap-2 text-copy text-fg-2 hover:text-fg"
-        >
-          <Icon icon={FileText} size={15} className="text-muted" />
-          <span className="truncate underline-offset-2 hover:underline">{content.title ?? content.name}</span>
-        </button>
-      );
-    case 'text': {
-      const text = content.text.replace(/^```[\w-]*\n([\s\S]*?)\n?```\s*$/, '$1');
-      if (part.kind === 'read' || text !== content.text) return <CodeLines text={text} />;
-      return <ChatMarkdown text={content.text} variant="muted" className="text-copy" />;
-    }
-    default: return null;
-  }
+function Block({ content, call }: { content: ToolContent; call: ToolCallPart }) {
+  if (content.type === 'diff') return <DiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />;
+  if (content.type === 'image') return <Picture image={content} />;
+  if (content.type === 'resource_link') return <FileLink link={content} />;
+  if (content.type === 'text') return <ReturnedText text={content.text} read={call.kind === 'read'} />;
+  return null;
 }
 
-export function hasToolDetails(t: ToolCallPart): boolean {
-  return t.content.length > 0 || (t.kind === 'execute' && !!rawCommand(t.rawInput)) || !!t.computer?.frameId || (t.status === 'failed' && t.rawOutput !== undefined);
+/** Whether a tool row has anything to open onto. */
+export function canOpenDetails(call: ToolCallPart): boolean {
+  if (call.content.length > 0 || call.computer?.frameId) return true;
+  if (call.kind === 'execute' && rawCommand(call.rawInput)) return true;
+  return call.status === 'failed' && call.rawOutput !== undefined;
 }
 
 export function ToolDetails({ part }: { part: ToolCallPart }) {
+  // a command's printed text goes with the command; its other blocks (diffs, pictures) follow
   const command = part.kind === 'execute' ? rawCommand(part.rawInput) ?? part.title : undefined;
   const blocks = command ? part.content.filter((c) => c.type !== 'text' && c.type !== 'terminal') : part.content;
+  const rawFailure = !command && blocks.length === 0 && part.status === 'failed' && part.rawOutput !== undefined;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {command ? <TerminalBlock command={command} output={toolOutput(part)} /> : null}
-      {blocks.map((c, i) => <ContentBlock key={i} content={c} part={part} />)}
-      {!command && !blocks.length && part.status === 'failed' && part.rawOutput !== undefined ? (
-        <TerminalBlock output={typeof part.rawOutput === 'string' ? part.rawOutput : JSON.stringify(part.rawOutput, null, 2)} />
-      ) : null}
-      {part.computer?.frameId ? <FrameThumb frameId={part.computer.frameId} /> : null}
+      {blocks.map((c, i) => <Block key={i} content={c} call={part} />)}
+      {rawFailure ? <TerminalBlock output={typeof part.rawOutput === 'string' ? part.rawOutput : JSON.stringify(part.rawOutput, null, 2)} /> : null}
+      {part.computer?.frameId ? <ScreenAfter frameId={part.computer.frameId} /> : null}
     </div>
   );
 }

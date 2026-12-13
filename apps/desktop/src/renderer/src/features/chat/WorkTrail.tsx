@@ -29,13 +29,13 @@ import {
   Bot, ChevronRight, ComputerUse, File, GlobeSimple, Hammer, MessageSquare, Minus, PenLine, Plug, Search, Send, SquareTerminal, X,
   type IconComponent,
 } from '../../components/ui/icons';
-import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
+import { onSameBeat } from '../../lib/sameBeat';
 import { useStore } from '../../lib/store';
-import { DisclosureRegion } from './Disclosure';
+import { FoldRegion } from './Fold';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
-import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
+import { LineCounts, ToolDetails, canOpenDetails } from './ToolDetails';
 import './workTrail.css';
 import { t, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
@@ -77,7 +77,7 @@ type FoldState = 'open' | 'opening' | 'closing' | 'closed';
  * opening builds those rows. `startOpen`: it mounts open and folds shut at once (a turn that
  * just ended, whose live work is putting itself away).
  */
-function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; startOpen?: boolean; children: () => ReactNode }) {
+function TrailFold({ folded, startOpen = false, children }: { folded: boolean; startOpen?: boolean; children: () => ReactNode }) {
   const [state, setState] = useState<FoldState>(folded && !startOpen ? 'closed' : 'open');
   useLayoutEffect(() => {
     setState((current) => {
@@ -135,7 +135,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   );
   // while the bot works the clock shimmers; settled, the line sits with the icons and brightens on hover
   const label = live ? (
-    <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
+    <span ref={onSameBeat} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
       {waiting ? t('chat.turn.waitingForYou') : <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span> }} />}
     </span>
   ) : (
@@ -293,7 +293,7 @@ function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) 
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
         <span className={cn('wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy', pulse)}>{open ? t('chat.tool.thinking') : line}</span>
       </button>
-      <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="wt-reasoning text-copy" /></DisclosureRegion>
+      <FoldRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="wt-reasoning text-copy" /></FoldRegion>
     </div>
   );
 }
@@ -308,7 +308,7 @@ function NoteStep({ text }: { text: string }) {
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
         <span className="wt-target min-w-0 flex-1 truncate text-copy group-hover:text-fg">{line}</span>
       </button>
-      <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="text-copy" /></DisclosureRegion>
+      <FoldRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="text-copy" /></FoldRegion>
     </div>
   );
 }
@@ -332,7 +332,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
   const removed = files.reduce((n, f) => n + f.removed, 0);
   const meta = toolMeta(part, { settled: opts.settled, interrupted: opts.interrupted });
   const excerpt = part.status === 'failed' ? failureInfo(part).excerpt : undefined;
-  const expandable = hasToolDetails(part);
+  const expandable = canOpenDetails(part);
   const fileTarget = FILE_KINDS.has(part.kind) && s.object;
   const summary = (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -347,7 +347,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
           <span className={cn('min-w-0 truncate text-ui', s.chip && 'font-mono', failed ? 'wt-fail' : s.chip ? 'wt-label' : 'wt-target')} title={s.object}>{s.object}</span>
         )
       ) : null}
-      {added || removed ? <span className="shrink-0 text-note"><DiffStat added={added} removed={removed} /></span> : null}
+      {added || removed ? <span className="shrink-0 text-note"><LineCounts added={added} removed={removed} /></span> : null}
       {awaiting ? <span className="shrink-0 text-note text-warning">{t('chat.tool.needsApproval')}</span> : null}
       {meta?.tone === 'cancelled' ? <span className="wt-dim shrink-0 text-note">{meta.text}</span> : null}
       {failed ? <Icon icon={X} size={14} className="wt-fail size-3.5 shrink-0" /> : null}
@@ -363,7 +363,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
       ) : <div className={ROW}>{summary}</div>}
       {/* the line that explains a failure reads without opening the row */}
       {excerpt && !open ? <p className="wt-fail truncate pb-1 font-mono text-note leading-5 opacity-80" title={excerpt}>{excerpt}</p> : null}
-      {expandable ? <DisclosureRegion open={open} className="min-w-0 pt-0.5 pb-2"><ToolDetails part={part} /></DisclosureRegion> : null}
+      {expandable ? <FoldRegion open={open} className="min-w-0 pt-0.5 pb-2"><ToolDetails part={part} /></FoldRegion> : null}
     </div>
   );
 });
@@ -411,7 +411,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
   }
 
   const label = active ? (
-    <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted">{title}</span>
+    <span ref={onSameBeat} className="shimmer min-w-0 truncate text-copy text-muted">{title}</span>
   ) : (
     // dimmed to sit with the icons: the work is chrome around the reply, and only the reply reads at full strength
     <span className="wt-dim wt-hover-up min-w-0 truncate text-copy">{title}</span>
@@ -456,7 +456,7 @@ function InitialThinking({ live }: { live: boolean }) {
   useT();
   return (
     <div className={ROW}>
-      <span ref={syncAnimationsToTimelineOrigin} className={cn('text-copy text-muted', live && 'shimmer')}>{t('chat.trail.thinking')}</span>
+      <span ref={onSameBeat} className={cn('text-copy text-muted', live && 'shimmer')}>{t('chat.trail.thinking')}</span>
     </div>
   );
 }
@@ -519,13 +519,13 @@ export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message;
       if (i !== fold.start) return;
       const span = items.slice(fold.start, fold.end + 1);
       out.push(
-        <FoldRegion key={`fold-${foldKey}`} folded={!open} startOpen={settleFromLive && !open}>
+        <TrailFold key={`fold-${foldKey}`} folded={!open} startOpen={settleFromLive && !open}>
           {() => span.map((entry, k) => (
             <div key={entry.key} className={cn('wt-fold-rail flow-root ps-5', k === span.length - 1 && 'wt-fold-tail')}>
               {row(entry, fold.start + k)}
             </div>
           ))}
-        </FoldRegion>,
+        </TrailFold>,
       );
       return;
     }

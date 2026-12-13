@@ -15,10 +15,10 @@ import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage
 import { selectedQuote, sendQuote } from './QuoteSelection';
 import { reactTo } from './Reactions';
 import { AiStatus } from '../../components/rare/AiStatus';
-import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
+import { onSameBeat } from '../../lib/sameBeat';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
-import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
+import { FOLD_RELEASE_MS, FoldChevron, FoldRegion } from './Fold';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
@@ -293,7 +293,7 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
     : botId && bot ? t('chat.turn.botWorking', { name: bot.name }) : (step ?? WORKING_STATES.working.label);
   return (
     <AiStatus
-      ref={syncAnimationsToTimelineOrigin}
+      ref={onSameBeat}
       className="py-1"
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
@@ -409,7 +409,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {fold !== 'none' && L.hasWork && !open ? (
         // the work as it read live, closing above the new header so the turn doesn't jump shut in one frame
         <div aria-hidden inert className="pointer-events-none mb-3 select-none">
-          <DisclosureRegion open={fold === 'open'} className="space-y-1.5 pb-2.5">{foldedRows(work, folded)}</DisclosureRegion>
+          <FoldRegion open={fold === 'open'} className="space-y-1.5 pb-2.5">{foldedRows(work, folded)}</FoldRegion>
         </div>
       ) : null}
       {L.hasWork && !answers ? (
@@ -418,11 +418,11 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
             <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-start hover:text-fg">
               <span className="inline-flex min-w-0 items-center gap-1">
                 <span>{label}</span>
-                <DisclosureChevron open={open} className="text-muted/70" />
+                <FoldChevron open={open} className="text-muted/70" />
               </span>
             </button>
           </div>
-          <DisclosureRegion open={open} className="mb-2.5 space-y-1.5">{foldedRows(work, folded)}</DisclosureRegion>
+          <FoldRegion open={open} className="mb-2.5 space-y-1.5">{foldedRows(work, folded)}</FoldRegion>
           <div aria-hidden className="h-px w-full bg-border" />
         </div>
       ) : null}
@@ -490,7 +490,7 @@ function useSettlePhase(streaming: boolean): Phase {
       return () => cancelAnimationFrame(raf);
     }
     if (phase === 'closing') {
-      const t = setTimeout(() => setPhase('none'), DISCLOSURE_MS + DISCLOSURE_CLEANUP_MS);
+      const t = setTimeout(() => setPhase('none'), FOLD_RELEASE_MS);
       return () => clearTimeout(t);
     }
   }, [phase]);

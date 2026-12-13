@@ -1,8 +1,8 @@
 // Chat markdown: safe GFM (no raw HTML), Shiki code blocks in Rare UI's
-// frame (components/rare/CodeBlock.tsx: language label, line numbers, soft wrap, copy), ```mermaid drawn as diagrams (MermaidDiagram.tsx), GitHub alerts, task lists, links through the
-// OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
-// Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
-// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
+// frame (components/rare/CodeBlock.tsx: language label, line numbers, soft wrap, copy), ```mermaid drawn as diagrams (MermaidDiagram.tsx), callouts
+// (`> [!NOTE]`, callouts.ts), task lists, links through the OS browser, images that open the message's gallery
+// (imageGallery.ts), and LaTeX maths through KaTeX when Settings › Appearance's "Render math" is on. Styles:
+// `.chat-markdown` in chatMarkdown.css.
 import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
@@ -20,7 +20,7 @@ import { stripCitations } from '@appubot/protocol';
 import { MentionChip } from './MentionChip';
 import { useRevealedText, useThrottled } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
-import { remarkAlerts, type AlertKind } from './remarkAlerts';
+import { remarkCallouts, type CalloutKind } from './callouts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
@@ -28,30 +28,36 @@ import { useT } from '../../lib/i18n';
 import { streamBlocks } from './streamBlocks';
 import { readTable, tableCsv, tableMarkdown } from './tableCopy';
 
-export function CopyButton({ text, className, label: own, iconOnly, describe }: { text: string; className?: string; label?: string; iconOnly?: boolean; describe?: string }) {
-  const t = useT();
-  const label = own ?? t('chat.markdown.copy');
-  const name = describe ?? label;
-  const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = () => {
-    void navigator.clipboard.writeText(text).then(() => {
-      setDone(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setDone(false), 1200);
-    }, () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }));
+/** Whether something was just copied: true for 1.2s after `copied()` is called. */
+function useJustCopied(): [boolean, () => void] {
+  const [just, setJust] = useState(false);
+  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(reset.current), []);
+  const copied = () => {
+    setJust(true);
+    clearTimeout(reset.current);
+    reset.current = setTimeout(() => setJust(false), 1200);
   };
+  return [just, copied];
+}
+
+/** A small copy button: an icon and "Copy", or the icon alone; it says "Copied" with a tick for a moment after. */
+export function CopyButton({ text, className, label, iconOnly, describe }: { text: string; className?: string; label?: string; iconOnly?: boolean; describe?: string }) {
+  const t = useT();
+  const [just, copied] = useJustCopied();
+  const word = label ?? t('chat.markdown.copy');
+  const says = just ? t('chat.markdown.copied') : describe ?? word;
+  const copy = () => navigator.clipboard.writeText(text).then(copied, () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }));
   return (
     <button
       type="button"
-      onClick={copy}
-      aria-label={done ? t('chat.markdown.copied') : name}
-      title={done ? t('chat.markdown.copied') : name}
+      onClick={() => void copy()}
+      aria-label={says}
+      title={says}
       className={cn('ab-pill inline-flex items-center gap-1 rounded-md text-muted hover:text-fg', iconOnly ? 'size-6 justify-center' : 'px-1.5 py-1 text-note', className)}
     >
-      <Icon icon={done ? Check : Copy} size={iconOnly ? 12 : 14} />
-      {iconOnly ? null : done ? t('chat.markdown.copied') : label}
+      <Icon icon={just ? Check : Copy} size={iconOnly ? 12 : 14} />
+      {iconOnly ? null : just ? t('chat.markdown.copied') : word}
     </button>
   );
 }
@@ -64,26 +70,35 @@ export const ChartFenceCtx = createContext<((code: string) => ReactNode) | null>
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
 
-function ShikiCode({ code: liveCode, lang }: { code: string; lang: string | null }) {
+/** Code highlighted by Shiki once its colours are worked out; plain lines in the same shape until then (or for a language Shiki doesn't know). */
+function HighlightedCode({ code: latest, lang }: { code: string; lang: string | null }) {
   const streaming = useContext(StreamingCtx);
-  // while streaming, re-tokenize the growing block at a cadence that stretches with its length
-  const code = useThrottled(liveCode, streaming, highlightCadenceMs(liveCode.length));
-  const [html, setHtml] = useState<string | null>(() => (lang ? (cachedHighlight(code, lang) ?? null) : null));
+  // a block still streaming in is highlighted again now and then, less often as it grows
+  const code = useThrottled(latest, streaming, highlightCadenceMs(latest.length));
+  const [html, setHtml] = useState<string | null>(() => (lang ? cachedHighlight(code, lang) ?? null : null));
 
   useEffect(() => {
-    if (!lang) { setHtml(null); return; }
-    const hit = cachedHighlight(code, lang);
-    if (hit) { setHtml(hit); return; }
-    let alive = true;
-    const gone = new AbortController();
-    void highlight(code, lang, gone.signal).then((h) => { if (alive && h) setHtml(h); });
-    return () => { alive = false; gone.abort(); };
+    if (!lang) return void setHtml(null);
+    const known = cachedHighlight(code, lang);
+    if (known) return void setHtml(known);
+    const stop = new AbortController();
+    void highlight(code, lang, stop.signal).then((out) => {
+      if (!stop.signal.aborted && out) setHtml(out);
+    });
+    return () => stop.abort();
   }, [code, lang]);
 
   if (html) return <div className="chat-markdown-shiki" dangerouslySetInnerHTML={{ __html: html }} />;
-  // not highlighted (yet, or a language Shiki wasn't given): the same shape, so the gutter and wrapping still apply
-  const lines = code.split('\n');
-  return <pre className="shiki"><code>{lines.map((l, i) => <span key={i}><span className="line">{l}</span>{i < lines.length - 1 ? '\n' : null}</span>)}</code></pre>;
+  // the same elements Shiki draws, so the line numbers and soft wrap apply before the colours arrive
+  return (
+    <pre className="shiki">
+      <code>
+        {code.split('\n').map((line, i, all) => (
+          <span key={i}><span className="line">{line}</span>{i === all.length - 1 ? null : '\n'}</span>
+        ))}
+      </code>
+    </pre>
+  );
 }
 
 function CodeBlock({ node }: { node?: HastNode }) {
@@ -160,7 +175,7 @@ export function CodeView({ code, fence, label, wrapped = false, className }: { c
       )}
       footer={diagram && !diagram.ok ? <p className="chat-markdown-codeblock__note" title={diagram.error}>{t('chat.markdown.diagramFailed')}</p> : null}
     >
-      {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
+      {drawn ? <MermaidSvg svg={drawn} /> : <HighlightedCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
     </div>
   );
@@ -187,23 +202,24 @@ function ChatTable({ node, children }: { node?: HastNode; children?: ReactNode }
   );
 }
 
-const ALERTS: Record<AlertKind, { label: 'chat.markdown.note' | 'chat.markdown.tip' | 'chat.markdown.important' | 'chat.markdown.warning' | 'chat.markdown.caution'; icon: IconComponent }> = {
-  note: { label: 'chat.markdown.note', icon: Info },
-  tip: { label: 'chat.markdown.tip', icon: Lightbulb },
-  important: { label: 'chat.markdown.important', icon: AlertCircle },
-  warning: { label: 'chat.markdown.warning', icon: AlertTriangle },
-  caution: { label: 'chat.markdown.caution', icon: ShieldAlert },
+/** Each callout kind's heading and icon. */
+const CALLOUTS: Record<CalloutKind, { heading: 'chat.markdown.note' | 'chat.markdown.tip' | 'chat.markdown.important' | 'chat.markdown.warning' | 'chat.markdown.caution'; icon: IconComponent }> = {
+  note: { heading: 'chat.markdown.note', icon: Info },
+  tip: { heading: 'chat.markdown.tip', icon: Lightbulb },
+  important: { heading: 'chat.markdown.important', icon: AlertCircle },
+  warning: { heading: 'chat.markdown.warning', icon: AlertTriangle },
+  caution: { heading: 'chat.markdown.caution', icon: ShieldAlert },
 };
 
-function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
+/** A quote, or a callout (callouts.ts marks those): its kind's icon and heading above what it says. */
+function Quote({ node, children, ...props }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
   const t = useT();
-  const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
-  const alert = kind ? ALERTS[kind] : undefined;
-  const dir = rest.dir as "ltr" | "rtl" | undefined;
-  if (!alert) return <blockquote dir={dir}>{children}</blockquote>;
+  const kind = (props['data-callout'] ?? node?.properties?.dataCallout) as CalloutKind | undefined;
+  const callout = kind ? CALLOUTS[kind] : undefined;
+  const dir = props.dir as 'ltr' | 'rtl' | undefined;
   return (
-    <blockquote dir={dir} data-github-alert={kind}>
-      <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{t(alert.label)}</p>
+    <blockquote dir={dir} data-callout={callout ? kind : undefined}>
+      {callout ? <p className="chat-callout-heading"><Icon icon={callout.icon} size={15} />{t(callout.heading)}</p> : null}
       {children}
     </blockquote>
   );
@@ -222,7 +238,7 @@ const components: Components = {
     </a>
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
-  blockquote: ({ node, children, ...rest }) => <Blockquote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
+  blockquote: ({ node, children, ...rest }) => <Quote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Quote>,
   table: ({ node, children }) => <ChatTable node={node as HastNode | undefined}>{children}</ChatTable>,
   p: ({ node, children }) => <p dir={blockDirection(node)}>{children}</p>,
   h1: ({ node, children }) => <h1 dir={blockDirection(node)}>{children}</h1>,
@@ -248,7 +264,7 @@ const components: Components = {
     : null),
 };
 
-const remarkPlugins = [remarkGfm, remarkAlerts];
+const remarkPlugins = [remarkGfm, remarkCallouts];
 // $x^2$, $$…$$, \(…\) and \[…\] typeset as maths, made $$ first by chat-core `normalizeMathDelimiters` (a lone $ is a
 // price, never maths); KaTeX's own errors show in place rather than throwing.
 // KaTeX (~250 KB, plus its CSS) is a chunk of its own: loaded in a quiet moment after launch, or at once when a text
@@ -262,7 +278,7 @@ export function loadMath(): Promise<void> {
   mathLoading ??= Promise.all([import('remark-math'), import('rehype-katex'), import('katex/dist/katex.min.css')])
     .then(([remarkMath, rehypeKatex]) => {
       mathPlugins = {
-        remark: [remarkGfm, [remarkMath.default, { singleDollarTextMath: false }], remarkAlerts],
+        remark: [remarkGfm, [remarkMath.default, { singleDollarTextMath: false }], remarkCallouts],
         rehype: [[rehypeKatex.default, { throwOnError: false, strict: false }]],
       };
       for (const l of mathListeners) l();

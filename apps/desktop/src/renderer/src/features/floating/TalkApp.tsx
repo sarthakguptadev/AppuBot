@@ -12,7 +12,7 @@ import { ArrowUp, Check, ChevronDown, ExternalLink, MicSolid, X, type IconCompon
 import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, Tooltip, cn } from '../../components/ui';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { loadConversation, sendMessage } from '../../lib/actions';
-import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
+import { onSameBeat } from '../../lib/sameBeat';
 import { isComposingKey, isSendKey, useMessagesTheme } from '../../lib/appearance';
 import { useGatewayBoot } from '../../lib/boot';
 import { rpc } from '../../lib/gateway';
@@ -364,7 +364,7 @@ export function TalkApp() {
                   <NeedsYouRow bot={bot} stuck={reply.stuck} className={reply.text ? 'pt-3.5' : undefined} onOpen={() => { native().openInApp({ botId: bot.id }); hide(); }} />
                 ) : reply?.text || reply?.done ? null : (
                   <AiStatus
-                    ref={syncAnimationsToTimelineOrigin}
+                    ref={onSameBeat}
                     className="py-1"
                     state="working"
                     states={workingStates()}

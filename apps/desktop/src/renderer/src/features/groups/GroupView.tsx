@@ -16,7 +16,7 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
-import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
+import { onSameBeat } from '../../lib/sameBeat';
 import { QuestionCard } from '../chat/QuestionCard';
 import { FormCard } from '../chat/FormCard';
 import { ApprovalBar } from '../chat/ApprovalBar';
@@ -196,7 +196,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   const [since] = useState(() => memberWorkingSince(groupId, botId));
   if (!bot) return null;
   return (
-    <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
+    <div ref={onSameBeat} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
       <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
         {needsYou ? tr('groups.working.waiting', { name: bot.name }) : <Trans k="groups.working.working" params={{ name: bot.name, time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />}
