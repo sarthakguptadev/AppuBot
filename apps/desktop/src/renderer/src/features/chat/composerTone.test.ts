@@ -10,9 +10,13 @@ const composer = readFileSync(join(__dirname, 'Composer.tsx'), 'utf8');
 
 describe('the composer\'s round button', () => {
   it('takes the bot\'s colour on send, voice mode and stop, with white ink', () => {
-    expect(composer).toMatch(/const tone = bot \? sentBubble\(bot\.color\) : null;/);
-    expect(composer).toMatch(/const roundStyle = tone \? \{ backgroundColor: tone\.fill, color: tone\.ink \} : undefined;/);
-    expect(composer.match(/className=\{(?:ROUND|cn\(ROUND, 'chat-round'\))\}\s*style=\{roundStyle\}/g)).toHaveLength(5);
+    const paint = composer.slice(composer.indexOf('function roundPaint'), composer.indexOf('export function Composer'));
+    expect(paint).toContain('const { fill, ink } = sentBubble(bot.color);');
+    expect(paint).toContain('return { backgroundColor: fill, color: ink };');
+    expect(composer).toContain("className={glass ? cn(ROUND, 'chat-round') : ROUND} style={paint}");
+    // send, voice mode, both Stops and a room's speak-and-send button
+    expect(composer.match(/<RoundButton [^>]*paint=\{paint\}/g)).toHaveLength(4);
+    expect(composer.match(/<DictateButton round [^>]*className=\{cn\(ROUND, 'chat-round'\)\} style=\{paint\}/g)).toHaveLength(1);
     expect(sentBubble('#ff7a1a').ink).toBe('#ffffff');
   });
 

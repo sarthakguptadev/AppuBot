@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
 import { RAIL_SHARE, TICK_PITCH, answerStart, currentTick, questionLine, tickPitch, tickWidth } from './railTicks';
-import { RAIL_GLIDE_MS } from './Transcript';
+import { RAIL_GLIDE_MS, glidePoint } from './endFollower';
 
 const msg = (role: 'user' | 'agent', text: string) => ({ role, parts: [{ type: 'text', text }] }) as Pick<Message, 'role' | 'parts'>;
 
@@ -38,12 +38,13 @@ describe('the scroll rail', () => {
   it('glides to a picked message eased out, stops when you scroll, and jumps with Reduce motion on', () => {
     expect(RAIL_GLIDE_MS).toBeGreaterThanOrEqual(250);
     expect(RAIL_GLIDE_MS).toBeLessThanOrEqual(400);
-    const src = readFileSync(join(__dirname, 'Transcript.tsx'), 'utf8');
-    const goTo = src.slice(src.indexOf('const goTo = useCallback'), src.indexOf('const onJump'));
-    expect(goTo).toContain('(to - from) * (1 - (1 - p) ** 3)');
-    expect(goTo).toContain("matchMedia('(prefers-reduced-motion: reduce)').matches");
-    expect(goTo).not.toContain('scrollTo(');
-    const detach = src.slice(src.indexOf('const detach = useCallback'), src.indexOf('const release = useCallback'));
-    expect(detach).toContain('stopFrame(railFrame)');
+    expect(glidePoint(1000, 200, RAIL_GLIDE_MS / 2, RAIL_GLIDE_MS).top).toBeCloseTo(1000 - 800 * 0.875);
+    const src = readFileSync(join(__dirname, 'endFollower.ts'), 'utf8');
+    const glideToRow = src.slice(src.indexOf('  glideToRow(row: HTMLElement)'), src.indexOf('  dispose()'));
+    expect(glideToRow).toContain('reduceMotion()');
+    expect(glideToRow).toContain('RAIL_GLIDE_MS');
+    expect(glideToRow).not.toContain('scrollTo(');
+    const letGo = src.slice(src.indexOf('  letGo(): void'), src.indexOf('  release(): void'));
+    expect(letGo).toContain('this.toRow.cancel()');
   });
 });

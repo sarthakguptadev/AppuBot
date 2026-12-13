@@ -1,25 +1,24 @@
-import { useT } from '../../lib/i18n';
-// Prompt composer: a raised glass pill with
-// + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
-// mic (dictation: what you say is added to the draft) and the round button: send, voice mode while the draft is empty
-// and, while the bot works, Stop until something is typed (a message sent then still reaches it mid-task). The row of
-// pickers under it is off (COMPOSER_PICKERS). 43px tall on one line with 28px buttons; from a second line (or with
-// attachments) the draft takes the top and the buttons drop to a row under it, in the frame it wraps. Enter sends, Shift+Enter breaks the line (or ⌘Enter sends: Settings › Appearance);
-// slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
-// Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+// The prompt composer: one raised glass pill. At its left + (it attaches files, nothing else); then the editor, one
+// line that grows with the draft; at its right the mic (dictation: what you say is added to the draft) and one round
+// button: Send, voice mode while the box is empty, and Stop while the bot works and nothing is typed (a message sent
+// then still reaches it mid-task). 43px tall on one line with 28px buttons; from a second line (or with attachments)
+// the draft takes the top and the buttons drop to a row under it. Enter sends and Shift+Enter breaks the line (or
+// ⌘Enter sends: Settings › Appearance). Per-chat drafts, pasted and dropped pictures and files, quotes and @mentions.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
-import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
+import { Icon, Menu, Popover, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call, questionWaitingIn } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
+import { useT } from '../../lib/i18n';
 import { PLATFORM } from '../../lib/platform';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
+import { useRemoteComputer } from '../cloud/remoteFiles';
 import { drafts, withFileLines, type PendingImage } from './attachments';
 import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
@@ -27,6 +26,15 @@ import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterCommands } from './SlashMenu';
 import { MentionMenu, caretPoint, mentionName, type MentionItem } from './MentionMenu';
+import { wantCommands } from './threadCommands';
+import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { DROP_EVENT, type DropRequest } from './DropZone';
+import { pasteAsFile } from './pasteFile';
+import { glideHeight } from './heightGlide';
+import { applyDraftEdit, continueList, nestList } from './listEdit';
+import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
+import { tooBig } from './remoteAttachments';
+import { promptHistory, recallStep, roundKind, type Recalled } from './composerLogic';
 
 /** the composer's "/" menu of the agent's commands */
 const SHOW_SLASH_MENU = false;
@@ -39,16 +47,8 @@ const COMPOSER_PICKERS = false;
 const NO_COMMANDS: SlashCommand[] = [];
 const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
-import { wantCommands } from './threadCommands';
-import { useRemoteComputer } from '../cloud/remoteFiles';
-import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
-import { DROP_EVENT, type DropRequest } from './DropZone';
-import { pasteAsFile } from './pasteFile';
-import { glideHeight } from './heightGlide';
-import { Popover } from '../../components/ui';
-import { applyDraftEdit, continueList, nestList } from './listEdit';
-import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
-import { tooBig } from './remoteAttachments';
+/** pictures a draft holds at most */
+const MAX_IMAGES = 8;
 
 export interface ComposerProps {
   thread?: Thread;
@@ -74,28 +74,13 @@ export interface ComposerProps {
   mentionable?: readonly Bot[];
 }
 
-/** What you sent in this thread, newest first (the text you typed; repeats once): ↑ in an empty box walks back through it. */
-function sentPrompts(threadId: string | undefined): string[] {
-  const c = threadId ? getState().convo[threadId] : undefined;
-  if (!c) return [];
-  const out: string[] = [];
-  for (let i = c.ids.length - 1; i >= 0; i--) {
-    const m = c.byId[c.ids[i]!];
-    if (m?.role !== 'user') continue;
-    const text = m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n').trim();
-    if (text && out[out.length - 1] !== text) out.push(text);
-  }
-  return out;
-}
-
-/** Quotes picked from the bot's replies, then what you typed: Markdown quotes, so the bot sees exactly what you meant. */
 /** the keys that send, as Send's tooltip shows them ("↵", "⌘↵", "Ctrl+↵"), or for aria-keyshortcuts */
 function sendKeys(aria = false): string {
-  const mod = appearanceNow().sendKey === 'mod-enter';
-  if (aria) return mod ? (PLATFORM === 'darwin' ? 'Meta+Enter' : 'Control+Enter') : 'Enter';
-  return mod ? (PLATFORM === 'darwin' ? '⌘↵' : 'Ctrl+↵') : '↵';
+  if (appearanceNow().sendKey !== 'mod-enter') return aria ? 'Enter' : '↵';
+  const mac = PLATFORM === 'darwin';
+  if (aria) return mac ? 'Meta+Enter' : 'Control+Enter';
+  return mac ? '⌘↵' : 'Ctrl+↵';
 }
-
 
 /** what a file is called on its tile: "PDF", "DOCX" (its extension), else nothing */
 const extOf = (name: string): string => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase() ?? '';
@@ -112,62 +97,76 @@ function FileFace({ name }: { name: string }) {
   );
 }
 
-/** A preview with the file's name along its foot (a picture says nothing about what the file is called). */
-function Preview({ src, name, video }: { src: string; name: string; video?: boolean }) {
+/** A picture or a clip filling its tile, with the file's name along its foot (a picture doesn't say what the file is called). */
+function NamedPreview({ src, name, video = false }: { src: string; name: string; video?: boolean }) {
+  const fill = 'size-full object-cover';
   return (
     <>
-      {video
-        ? <video src={src} muted playsInline preload="metadata" className="size-full object-cover" />
-        : <img src={src} alt="" className="size-full object-cover" />}
+      {video ? <video className={fill} src={src} muted playsInline preload="metadata" /> : <img className={fill} src={src} alt="" />}
       <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
     </>
   );
 }
 
-/**
- * A file attached by path on this Mac: the system's own thumbnail of it (Quick Look on macOS, the shell on Windows: a
- * PDF's first page, a document's, a picture, a clip's frame), else its icon and extension.
- */
-function PathPreview({ path }: { path: string }) {
-  const name = basename(path);
-  const [thumb, setThumb] = useState<string | null>(null);
+/** The system's own thumbnail of a file on this Mac (Quick Look on macOS, the shell on Windows), null until it comes (or if none). */
+function useThumbnail(path: string): string | null {
+  const [thumb, setThumb] = useState<{ path: string; src: string | null }>({ path, src: null });
   useEffect(() => {
-    let alive = true;
-    setThumb(null);
-    void native().fileThumbnail?.(path).then((t) => { if (alive) setThumb(t); }).catch(() => undefined);
-    return () => { alive = false; };
+    let current = true;
+    native().fileThumbnail?.(path).then((src) => { if (current) setThumb({ path, src }); }).catch(() => undefined);
+    return () => { current = false; };
   }, [path]);
-  return thumb ? <Preview src={thumb} name={name} /> : <FileFace name={name} />;
+  return thumb.path === path ? thumb.src : null;
+}
+
+/** A file attached by path on this Mac: its thumbnail (a PDF's first page, a picture, a clip's frame), else its icon and extension. */
+function PathPreview({ path }: { path: string }) {
+  const thumb = useThumbnail(path);
+  const name = basename(path);
+  return thumb ? <NamedPreview src={thumb} name={name} /> : <FileFace name={name} />;
+}
+
+/** A blob URL for `file` while it is on screen (`on`), let go after. */
+function useObjectUrl(file: Blob, on: boolean): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    const made = URL.createObjectURL(file);
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [file, on]);
+  return url;
 }
 
 /** A file on its way to a remote computer (its bytes are here): a picture or a clip shows itself, the rest its icon. */
 function BlobPreview({ file }: { file: globalThis.File }) {
-  const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!kind) return;
-    const u = URL.createObjectURL(file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [file, kind]);
-  return url ? <Preview src={url} name={file.name} video={kind === 'video'} /> : <FileFace name={file.name} />;
+  const video = file.type.startsWith('video/');
+  const url = useObjectUrl(file, video || file.type.startsWith('image/'));
+  return url ? <NamedPreview src={url} name={file.name} video={video} /> : <FileFace name={file.name} />;
 }
 
-/** A text file attached here (a long paste goes in as one): a click shows what's in it. */
+/** A text file attached here (a long paste goes in as one): a click shows what's in it, read the first time. */
 function TextPreview({ file }: { file: globalThis.File }) {
   const t = useT();
-  const [text, setText] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!open || text !== null) return;
-    let alive = true;
-    void file.text().then((s) => { if (alive) setText(s); }, () => { if (alive) setText(''); });
-    return () => { alive = false; };
+    if (!open || text !== null) return undefined;
+    let current = true;
+    file.text().then((read) => current && setText(read), () => current && setText(''));
+    return () => { current = false; };
   }, [open, file, text]);
   return (
     <>
-      <button ref={anchor} type="button" aria-label={t('chat.composer.showText', { name: file.name })} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="block size-full cursor-pointer focus-visible:outline-none">
+      <button
+        ref={anchor}
+        type="button"
+        className="block size-full cursor-pointer focus-visible:outline-none"
+        aria-label={t('chat.composer.showText', { name: file.name })}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         <FileFace name={file.name} />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" label={file.name} className="w-[420px] max-w-[calc(100vw-32px)] rounded-card">
@@ -177,16 +176,19 @@ function TextPreview({ file }: { file: globalThis.File }) {
   );
 }
 
-function Tile({ onRemove, label, children }: { onRemove: () => void; label: string; children: React.ReactNode }) {
+/** An attachment's 64px tile in the draft, with ✕ in its corner (and Remove on right-click). */
+function Tile({ onRemove, label, children }: { onRemove: () => void; label: string; children: ReactNode }) {
   const t = useT();
+  const menu = contextMenu([{ label: t('ctx.remove'), icon: X, onSelect: onRemove }]);
   return (
-    <div
-      className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2"
-      title={label}
-      onContextMenu={contextMenu([{ label: t('ctx.remove'), icon: X, onSelect: onRemove }])}
-    >
+    <div title={label} onContextMenu={menu} className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2">
       {children}
-      <button type="button" aria-label={t('chat.composer.remove', { name: label })} onClick={onRemove} className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
+      <button
+        type="button"
+        className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg"
+        aria-label={t('chat.composer.remove', { name: label })}
+        onClick={onRemove}
+      >
         <Icon icon={X} size={11} />
       </button>
     </div>
@@ -194,27 +196,50 @@ function Tile({ onRemove, label, children }: { onRemove: () => void; label: stri
 }
 
 /**
- * The prominent round button: send, voice mode and stop. `chat-send` / `chat-round`: the Messages theme's hooks
- * (themes/messages.css), which draws the composer as floating pieces: send and stop a larger solid circle, the voice
- * button and + round glass, the field a pill of its own.
+ * The prominent round button (send, voice mode, stop) wherever a box has one: a circle that gives under the pointer
+ * and springs back, the ink colour where nothing sets a fill, faint while there is nothing to send. `chat-send` /
+ * `chat-round` are the Messages theme's hooks (themes/messages.css), which draws the composer as floating pieces:
+ * send and stop a larger solid circle, the voice button and + round glass, the field a pill of its own.
  */
 export const SEND = cn(
-  // Rare UI's send button: a circle (the bot's colour, set by the composer; ink where there is no bot) that gives under
-  // the pointer and springs back, faint while there is nothing to send
   'chat-send ab-press ab-pill squircle flex shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)]',
   'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)] disabled:opacity-20',
 );
 
-/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
-function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.onchange = () => { const files = Array.from(input.files ?? []); if (files.length) onFiles(files); };
-  input.click();
+/** the round button at the composer's size: 28px, a touch darker under the pointer */
+const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
+
+/** + at the pill's left: a 28px glass circle, darker while hovered or open */
+const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] aria-expanded:bg-surface-3 aria-expanded:text-fg';
+
+/** Stop's square */
+const stopGlyph = <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />;
+
+/**
+ * The composer's round button in one of its looks. It takes the bot's colour (your bubbles' fill and white ink: chat-core
+ * `sentBubble`, the owner's call 2026-11-27); `glass` marks the voice looks for the Messages theme.
+ */
+function RoundButton({ label, keys, ariaKeys, disabled, glass = false, paint, onClick, children }: {
+  label: string; keys?: string; ariaKeys?: string; disabled?: boolean; glass?: boolean; paint?: CSSProperties; onClick: () => void; children: ReactNode;
+}) {
+  return (
+    <Tooltip label={label} keys={keys} side="top">
+      <button type="button" aria-label={label} aria-keyshortcuts={ariaKeys} disabled={disabled} onClick={onClick} className={glass ? cn(ROUND, 'chat-round') : ROUND} style={paint}>
+        {children}
+      </button>
+    </Tooltip>
+  );
 }
 
-const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] aria-expanded:bg-surface-3 aria-expanded:text-fg';
+/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
+function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
+  const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true });
+  input.addEventListener('change', () => {
+    const picked = [...(input.files ?? [])];
+    if (picked.length) onFiles(picked);
+  });
+  input.click();
+}
 
 /**
  * The pill's +: it attaches files and nothing else, so a press opens the file dialog at once. Voice mode and dictation
@@ -233,38 +258,85 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   focus: RefObject<HTMLTextAreaElement | null>;
 }) {
   const t = useT();
-  const attach = async () => {
-    if (onBlobs) { pickBrowserFiles(onBlobs); return; }
-    const picked = await native().pickFiles({ multiple: true });
-    if (picked.length) onFiles(picked);
+  const pick = async () => {
+    if (onBlobs) return pickBrowserFiles(onBlobs);
+    const paths = await native().pickFiles({ multiple: true });
+    if (paths.length) onFiles(paths);
     focus.current?.focus();
   };
-  if (!extra.length) {
-    if (!files) return null;
+  const plus = <Icon icon={Plus} size={16} strokeWidth={2} />;
+  if (extra.length) {
+    const attachRows: (MenuItem | 'separator')[] = files ? [{ label: t('chat.composer.attachFiles'), icon: Paperclip, onSelect: () => void pick() }, 'separator'] : [];
     return (
-      <Tooltip label={t('composer.attach')} side="top">
-        <button type="button" aria-label={t('composer.attach')} onClick={() => void attach()} className={ADD}>
-          <Icon icon={Plus} size={16} strokeWidth={2} />
-        </button>
-      </Tooltip>
+      <Menu
+        align="start"
+        className="min-w-[210px]"
+        items={[...attachRows, ...extra]}
+        trigger={(p) => <button {...p} type="button" aria-label={t('composer.add')} className={ADD}>{plus}</button>}
+      />
     );
   }
+  if (!files) return null;
   return (
-    <Menu
-      align="start"
-      className="min-w-[210px]"
-      trigger={(p) => (
-        <button {...p} type="button" aria-label={t('composer.add')} className={ADD}>
-          <Icon icon={Plus} size={16} strokeWidth={2} />
-        </button>
-      )}
-      items={[
-        ...(files ? [{ label: t('chat.composer.attachFiles'), icon: Paperclip, onSelect: () => void attach() }, 'separator' as const] : []),
-        ...extra,
-      ]}
-    />
+    <Tooltip label={t('composer.attach')} side="top">
+      <button type="button" aria-label={t('composer.attach')} onClick={() => void pick()} className={ADD}>{plus}</button>
+    </Tooltip>
   );
 });
+
+/** Quotes picked from the bot's replies, over the draft, each with ✕. */
+function QuoteList({ quotes, onRemove }: { quotes: readonly string[]; onRemove: (quote: string) => void }) {
+  const t = useT();
+  if (!quotes.length) return null;
+  return (
+    <div className="mt-1 mb-2 flex flex-col gap-1.5">
+      {quotes.map((quote) => (
+        <div key={quote} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
+          <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{quote}</p>
+          <button
+            type="button"
+            className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            aria-label={t('chat.composer.removeQuote')}
+            onClick={() => onRemove(quote)}
+          >
+            <Icon icon={X} size={11} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The draft's attachments as tiles: pictures, files by path on this Mac, and files carried to a remote computer. */
+function AttachmentTiles({ images, paths, files, onRemoveImage, onRemovePath, onRemoveFile }: {
+  images: readonly PendingImage[]; paths: readonly string[]; files: readonly globalThis.File[];
+  onRemoveImage: (id: string) => void; onRemovePath: (path: string) => void; onRemoveFile: (file: globalThis.File) => void;
+}) {
+  const t = useT();
+  if (!images.length && !paths.length && !files.length) return null;
+  return (
+    <div className="mt-1 mb-2 flex flex-wrap gap-2">
+      {images.map((im, i) => (
+        <Tile key={im.id} label={t('chat.composer.picture', { n: i + 1 })} onRemove={() => onRemoveImage(im.id)}>
+          <img src={im.preview} alt="" className="size-full object-cover" />
+        </Tile>
+      ))}
+      {paths.map((path) => <Tile key={path} label={basename(path)} onRemove={() => onRemovePath(path)}><PathPreview path={path} /></Tile>)}
+      {files.map((file, i) => (
+        <Tile key={`${i}:${file.name}`} label={file.name} onRemove={() => onRemoveFile(file)}>
+          {file.type.startsWith('text/') ? <TextPreview file={file} /> : <BlobPreview file={file} />}
+        </Tile>
+      ))}
+    </div>
+  );
+}
+
+/** the round button's fill and ink in the bot's colour (none without a bot: the ink circle) */
+function roundPaint(bot: Bot | undefined): CSSProperties | undefined {
+  if (!bot) return undefined;
+  const { fill, ink } = sentBubble(bot.color);
+  return { backgroundColor: fill, color: ink };
+}
 
 export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
   const t = useT();
@@ -279,8 +351,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
-  /** Prompt recall: which sent prompt is in the box (index into `sentPrompts`), while it is unedited */
-  const recall = useRef<{ i: number; text: string } | null>(null);
+  /** ↑ recall: the sent prompt in the box while it is unedited (composerLogic.ts `recallStep`) */
+  const recall = useRef<Recalled | null>(null);
   const running = thread?.status === 'running' || thread?.status === 'waiting';
   // a question waiting on an answer in this chat: what's typed answers it (lib/actions.ts `sendMessage`), so the box says so
   const asking = useStore((s) => !!thread && !!questionWaitingIn(s.convo[thread.id]));
@@ -372,16 +444,19 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     setMenuAt({ left: Math.max(0, Math.min(r.left - w.left + p.left - 10, w.width - 210)), bottom: w.bottom - (r.top + p.top) + 6 });
   }, [open, at?.start, text]);
 
+  const attached = images.length + paths.length + files.length + quotes.length;
   useLayoutEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    const multi = text.includes('\n') || images.length + paths.length + files.length + quotes.length > 0;
-    if (!tall) {
-      if (multi || (text && el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 1.5)) setTall(true);
+    const field = ta.current;
+    if (!field) return;
+    const forced = attached > 0 || text.includes('\n');
+    if (tall) {
+      if (!text && !forced) setTall(false);
       return;
     }
-    if (!multi && !text) setTall(false);
-  }, [text, images.length, paths.length, files.length, quotes.length, tall]);
+    // past a line and a half of the field's own line height: the draft has wrapped
+    const wrapped = !!text && field.scrollHeight > 1.5 * parseFloat(getComputedStyle(field).lineHeight);
+    if (forced || wrapped) setTall(true);
+  }, [text, attached, tall]);
 
   const pill = useRef<HTMLDivElement>(null);
   /** the pill's height when it last settled (a window resize changes it too) */
@@ -398,16 +473,14 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     return () => watch.disconnect();
   }, []);
 
-  const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
+  const hasDraft = attached > 0 || text.trim().length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
-  // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
-  // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
-  const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
-  const tone = bot ? sentBubble(bot.color) : null;
-  const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
-  // with nothing typed, send's slot starts voice mode instead
-  const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
+  const paint = roundPaint(bot);
+  const round = roundKind({
+    hasDraft, sending, dictating, canHear: voice, hasBot: !!bot, roomStop: !!onStop, roomSpeaks: !!onVoiceText,
+    botBusy: running && !!thread && !thread.id.startsWith('local:'),
+  });
 
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
@@ -447,7 +520,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       const d = (e as CustomEvent<EditSendRequest>).detail;
       if (d.threadId !== thread?.id) return;
       setText((cur) => (cur.trim() ? `${cur}\n\n${d.text}` : d.text));
-      if (d.images.length) setImages((cur) => [...cur, ...d.images.map((im, i) => ({ ...im, id: `edit-${Date.now()}-${i}`, preview: `data:${im.mimeType};base64,${im.data}` }))].slice(0, 8));
+      if (d.images.length) setImages((cur) => [...cur, ...d.images.map((im, i) => ({ ...im, id: `edit-${Date.now()}-${i}`, preview: `data:${im.mimeType};base64,${im.data}` }))].slice(0, MAX_IMAGES));
       if (d.files.length) setFiles((cur) => [...cur, ...d.files]);
       ta.current?.focus();
     };
@@ -497,23 +570,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       const edit = e.key === 'Enter' ? continueList(el.value, el.selectionStart, el.selectionEnd) : nestList(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
       if (edit) { e.preventDefault(); applyDraftEdit(el, edit); setCaret(edit.selStart); return; }
     }
-    // ↑ in an empty box (or on an unedited recalled prompt's first line) brings back what you sent, ↓ comes forward
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !images.length && !paths.length && !files.length) {
-      const el = e.currentTarget;
-      const r = recall.current && recall.current.text === text ? recall.current : null;
-      if (!r && text) return;
-      const before = text.slice(0, el.selectionStart);
-      const after = text.slice(el.selectionEnd);
-      if (e.key === 'ArrowUp' && before.includes('\n')) return;
-      if (e.key === 'ArrowDown' && (!r || after.includes('\n'))) return;
-      const prompts = sentPrompts(thread?.id);
-      const i = e.key === 'ArrowUp' ? (r ? r.i + 1 : 0) : r!.i - 1;
-      if (e.key === 'ArrowUp' && i >= prompts.length) return;
+    // ↑ and ↓ walk through what you sent (only with no pictures or files in the draft)
+    const plainArrow = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(e.shiftKey || e.altKey || e.metaKey || e.ctrlKey);
+    if (plainArrow && !images.length && !paths.length && !files.length) {
+      const field = e.currentTarget;
+      const step = recallStep(e.key as 'ArrowUp' | 'ArrowDown', { text, selStart: field.selectionStart, selEnd: field.selectionEnd }, recall.current, () => promptHistory(thread ? getState().convo[thread.id] : undefined));
+      if (!step) return;
       e.preventDefault();
-      const next = i >= 0 ? prompts[i]! : '';
-      recall.current = i >= 0 ? { i, text: next } : null;
-      setText(next);
-      requestAnimationFrame(() => { const t = ta.current; if (t) t.setSelectionRange(next.length, next.length); });
+      recall.current = step.recalled;
+      setText(step.text);
+      requestAnimationFrame(() => ta.current?.setSelectionRange(step.text.length, step.text.length));
     }
   };
 
@@ -550,7 +616,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     const failed: globalThis.File[] = [];
     for (const f of imgs) {
       const img = await fitImage(f).catch(() => null);
-      if (img) setImages((cur) => [...cur, img].slice(0, 8));
+      if (img) setImages((cur) => [...cur, img].slice(0, MAX_IMAGES));
       else failed.push(f);
     }
     if (!failed.length) return;
@@ -576,131 +642,101 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     if (files.length) void addFiles(files);
   };
 
+  const removeImage = useCallback((id: string) => setImages((c) => c.filter((x) => x.id !== id)), []);
+  const removePath = useCallback((path: string) => setPaths((c) => c.filter((x) => x !== path)), []);
+  const removeFile = useCallback((file: globalThis.File) => setFiles((c) => c.filter((x) => x !== file)), []);
+  const removeQuote = useCallback((quote: string) => setQuotes((c) => c.filter((x) => x !== quote)), []);
+  const stop = () => { if (thread) void call('chat.cancel', { threadId: thread.id }, { errorTitle: t('composer.stopFailed') }); };
+  const roomHeard = (heard: string) => void Promise.resolve(onVoiceText?.(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); });
+
+  let roundButton: ReactNode = null;
+  switch (round) {
+    case 'room-stop':
+      roundButton = <RoundButton label={t('composer.stop')} paint={paint} onClick={() => onStop?.()}>{stopGlyph}</RoundButton>;
+      break;
+    case 'stop':
+      roundButton = <RoundButton label={t('composer.stop')} paint={paint} onClick={stop}>{stopGlyph}</RoundButton>;
+      break;
+    case 'speak':
+      roundButton = <DictateButton round onText={roomHeard} className={cn(ROUND, 'chat-round')} style={paint} />;
+      break;
+    case 'voice':
+      roundButton = bot ? <RoundButton glass label={t('composer.voice')} paint={paint} onClick={() => startVoice(bot.id, thread?.id ?? null)}><Icon icon={VoiceWave} size={16} /></RoundButton> : null;
+      break;
+    case 'send':
+      roundButton = (
+        <RoundButton label={t('composer.send')} keys={sendKeys()} ariaKeys={sendKeys(true)} disabled={!canSend} paint={paint} onClick={() => void send()}>
+          <Icon icon={ArrowUp} size={15} />
+        </RoundButton>
+      );
+      break;
+    default:
+      // dictating into an empty box: its ✓ Done is the round button for now
+      break;
+  }
+
+  // under the pill: nothing in a bot's chat since 2026-11-17 (COMPOSER_PICKERS): the permission mode, the model with
+  // its effort and the context ring live in the side panel's Bot tab (features/bots/BotPanel.tsx). A group's room
+  // keeps its own model picker here (`footer`). With the row on, in a narrow chat, the mode's label truncates first
+  // and the model picker drops its profile's name, its context size, then its effort, so the model's name stays.
+  let underPill: ReactNode = null;
+  if (plain) underPill = footer ? <div className="@container mt-1 flex items-center justify-end gap-2 pe-1">{footer}</div> : null;
+  else if (COMPOSER_PICKERS) {
+    underPill = (
+      <div className="@container mt-1 flex items-center justify-between gap-2 pe-1 ps-0">
+        <div className="flex min-w-0 items-center"><ModePicker thread={thread} /></div>
+        <div className="flex max-w-[75%] min-w-0 shrink-0 items-center justify-end gap-1">
+          <ThreadModelPicker thread={thread} />
+          <ContextRing thread={thread} bot={bot} />
+        </div>
+      </div>
+    );
+  }
+
+  const pillLook = cn(
+    'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[height,border-radius,border-color] duration-300 ease-rare motion-reduce:duration-[120ms]',
+    dragging && 'border-accent',
+    docked && 'rounded-t-md border-t-transparent',
+  );
   return (
-    <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
-      <div ref={box} className="relative">
+    <div onDrop={onDrop} onDragLeave={() => setDragging(false)} onDragOver={(e) => { e.preventDefault(); setDragging(true); }}>
+      <div className="relative" ref={box}>
         <SlashMenu items={commands} active={active} onPick={pick} onHover={setActive} />
         <MentionMenu items={mentions} active={mentionActive} at={menuAt} onPick={pickBot} onHover={setMentionActive} />
-        {/* the pill: + (files) at the left, the editor, then the mic (dictation) and send (or voice mode) at the right */}
-        <div
-          ref={pill}
-          className={cn(
-            'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[height,border-radius,border-color] duration-300 ease-rare motion-reduce:duration-[120ms]',
-            dragging && 'border-accent',
-            docked && 'rounded-t-md border-t-transparent',
-          )}
-          data-dragging={dragging ? '' : undefined}
-          data-tall={tall ? '' : undefined}
-        >
-          {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
+        {/* the pill's three grid areas (index.css .chat-composer): add | field | actions; once tall the field takes a row of its own */}
+        <div ref={pill} className={pillLook} data-tall={tall ? '' : undefined} data-dragging={dragging ? '' : undefined}>
           <div className="flex [grid-area:add]">
-            {plain ? (
-              // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
-              <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
-            ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
+            {/* a group's room: files by path on this Mac (the bots read them there), and the caller's rows */}
+            {plain
+              ? <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
+              : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
-            {quotes.length ? (
-              <div className="mt-1 mb-2 flex flex-col gap-1.5">
-                {quotes.map((q) => (
-                  <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
-                    <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
-                      <Icon icon={X} size={11} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {images.length || paths.length || files.length ? (
-              <div className="mt-1 mb-2 flex flex-wrap gap-2">
-                {images.map((im, i) => (
-                  <Tile key={im.id} label={t('chat.composer.picture', { n: i + 1 })} onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
-                    <img src={im.preview} alt="" className="size-full object-cover" />
-                  </Tile>
-                ))}
-                {paths.map((p) => (
-                  <Tile key={p} label={basename(p)} onRemove={() => setPaths((c) => c.filter((x) => x !== p))}>
-                    <PathPreview path={p} />
-                  </Tile>
-                ))}
-                {files.map((f, i) => (
-                  <Tile key={`${i}:${f.name}`} label={f.name} onRemove={() => setFiles((c) => c.filter((x) => x !== f))}>
-                    {f.type.startsWith('text/') ? <TextPreview file={f} /> : <BlobPreview file={f} />}
-                  </Tile>
-                ))}
-              </div>
-            ) : null}
+            <QuoteList quotes={quotes} onRemove={removeQuote} />
+            <AttachmentTiles images={images} paths={paths} files={files} onRemoveImage={removeImage} onRemovePath={removePath} onRemoveFile={removeFile} />
             <textarea
-              dir="auto"
               ref={ta}
               data-composer
+              dir="auto"
+              rows={1}
               value={text}
+              aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
+              placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
+              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              rows={1}
-              aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
-              placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
-              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
-          {/* talk to type: what you say goes into the draft (a group's room has its own speak-and-send button instead) */}
-          {voice && !onVoiceText ? <DictateButton onText={insert} onActive={setDictating} handle={dictation} /> : null}
-          {/* while the bot works and nothing is typed: Stop (typing brings Send back, and that message reaches it mid-task) */}
-          {onStop && !hasDraft ? (
-            <Tooltip label={t('composer.stop')} side="top">
-              <button type="button" aria-label={t('composer.stop')} onClick={onStop} className={ROUND} style={roundStyle}>
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
-              </button>
-            </Tooltip>
-          ) : running && !hasDraft && thread && !thread.id.startsWith('local:') ? (
-            <Tooltip label={t('composer.stop')} side="top">
-              <button
-                type="button"
-                aria-label={t('composer.stop')}
-                onClick={() => void call('chat.cancel', { threadId: thread.id }, { errorTitle: t('composer.stopFailed') })}
-               
-                className={ROUND}
-                style={roundStyle}
-              >
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
-              </button>
-            </Tooltip>
-          ) : onVoiceText && voice && !hasDraft && !sending ? (
-            <DictateButton round onText={(heard) => void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); })} className={cn(ROUND, 'chat-round')} style={roundStyle} />
-          ) : voiceSlot && bot ? (
-            <Tooltip label={t('composer.voice')} side="top">
-              <button type="button" aria-label={t('composer.voice')} onClick={() => startVoice(bot.id, thread?.id ?? null)} className={cn(ROUND, 'chat-round')} style={roundStyle}>
-                <Icon icon={VoiceWave} size={16} />
-              </button>
-            </Tooltip>
-          ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (
-            <Tooltip label={t('composer.send')} keys={sendKeys()} side="top">
-              <button type="button" aria-label={t('composer.send')} aria-keyshortcuts={sendKeys(true)} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
-                <Icon icon={ArrowUp} size={15} />
-              </button>
-            </Tooltip>
-          )}
+            {/* talk to type: what you say goes into the draft (a group's room has its own speak-and-send button instead) */}
+            {voice && !onVoiceText ? <DictateButton onText={insert} onActive={setDictating} handle={dictation} /> : null}
+            {roundButton}
           </div>
         </div>
       </div>
-      {/* under the pill: nothing in a bot's chat since 2026-11-17 (COMPOSER_PICKERS): the permission mode, the model with
-          its effort and the context ring live in the side panel's Bot tab (features/bots/BotPanel.tsx). A group's room
-          keeps its own model picker here (`footer`). */}
-      {/* with the row on, in a narrow chat: the mode's label truncates first, and the model picker drops its profile's
-          name, its context size, then its effort, below this row's container widths, so the model's name stays */}
-      {plain ? (footer ? <div className="@container mt-1 flex items-center justify-end gap-2 pe-1">{footer}</div> : null) : !COMPOSER_PICKERS ? null : (
-        <div className="@container mt-1 flex items-center justify-between gap-2 pe-1 ps-0">
-          <div className="flex min-w-0 items-center"><ModePicker thread={thread} /></div>
-          <div className="flex max-w-[75%] min-w-0 shrink-0 items-center justify-end gap-1">
-            <ThreadModelPicker thread={thread} />
-            <ContextRing thread={thread} bot={bot} />
-          </div>
-        </div>
-      )}
+      {underPill}
     </div>
   );
 }
