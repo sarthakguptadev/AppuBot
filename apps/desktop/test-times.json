@@ -219,7 +219,7 @@
  "src/renderer/src/features/chat/composerShape.test.ts": 0,
  "src/renderer/src/features/chat/composerTone.test.ts": 0,
  "src/renderer/src/features/chat/computerNotice.test.ts": 0,
- "src/renderer/src/features/chat/ditherField.test.ts": 0.2,
+ "src/renderer/src/features/chat/dotField.test.ts": 0.2,
  "src/renderer/src/features/chat/framePool.test.ts": 0,
  "src/renderer/src/features/chat/highlight.test.ts": 0.5,
  "src/renderer/src/features/chat/imageGallery.test.ts": 0,

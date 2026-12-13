@@ -3,7 +3,7 @@
 // four colours of its glow (purple, pink, orange, amber), the warm ribbon of light across it and film grain over both,
 // on near-black in the dark scheme and near-white in the light one (the desktop's scripts/whats-new-headers/theme.css
 // draws the same for the pictures).
-import { hash3 } from './dither';
+import { hashCell } from './dither';
 
 /** the header at 1x: the dialog's width less its 12px inset, and the height the pictures are drawn for */
 export const HEADER_W = 496;
@@ -145,7 +145,7 @@ export function fallbackHeaderPixels(version: string, dark: boolean, cols = HEAD
       const gx = Math.min(gw - 1.001, (((col + 0.5) * HEADER_W) / cols) / STEP);
       const i0 = Math.floor(gx);
       const fx = gx - i0;
-      const n = 0.5 + (hash3(col, row, seed) - 0.5) * 0.36;
+      const n = 0.5 + (hashCell(col, row, seed) - 0.5) * 0.36;
       const o = (row * cols + col) * 4;
       for (let k = 0; k < 3; k++) {
         const a = (j * gw + i0) * 3 + k;
