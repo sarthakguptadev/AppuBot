@@ -3,7 +3,7 @@ import type { Bot, Message, PermissionRequest, Thread } from '@appubot/protocol'
 import { hasPlaceholderName, newBotName, openQuestion } from './threads';
 import { appBots, connectedSlugs } from './apps';
 import { argumentRows, wantsTo } from './approval';
-import { repairMarkdownTableDelimiters } from './markdownTableRepair';
+import { mendTableDividers } from './tableDividers';
 import { splitFileLines } from './message';
 import { buildRoster, presenceOf, rosterPreview } from './roster';
 import { toolIconKey, toolSentence, type ToolCallPart } from './toolText';
@@ -116,8 +116,8 @@ describe('messages and tools', () => {
   });
 
   it('repairs a half-streamed table delimiter row', () => {
-    expect(repairMarkdownTableDelimiters('| a | b | c |\n|---|---|\n| 1 | 2 | 3 |')).toBe('| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |');
-    expect(repairMarkdownTableDelimiters('plain text')).toBe('plain text');
+    expect(mendTableDividers('| a | b | c |\n|---|---|\n| 1 | 2 | 3 |')).toBe('| a | b | c |\n| --- | --- | --- |\n| 1 | 2 | 3 |');
+    expect(mendTableDividers('plain text')).toBe('plain text');
   });
 });
 

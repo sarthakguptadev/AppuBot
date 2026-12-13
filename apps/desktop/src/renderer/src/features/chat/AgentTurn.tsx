@@ -31,8 +31,8 @@ import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
-  capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkKind, botWorkMood, formatDuration, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood, type BotWork,
+  capOpenTools, chunkWork, answerOnly, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnEnd, turnEndLabel, type Chunk, type Indexed,
+  botWorkKind, botWorkMood, spanText, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood, type BotWork,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { call } from '../../lib/actions';
@@ -381,7 +381,7 @@ function QuietNotice({ msg }: { msg: Message }) {
   if (quiet === null) return null;
   return (
     <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
-      <span>{t('chat.turn.quiet', { time: formatDuration(Math.floor(quiet / 60_000) * 60_000) })}</span>
+      <span>{t('chat.turn.quiet', { time: spanText(Math.floor(quiet / 60_000) * 60_000) })}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: t('composer.stopFailed') })}>{t('composer.stop')}</button>
     </div>
   );
@@ -399,8 +399,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const [open, setOpen] = useState(false);
   useT();
   const themed = useMessagesTheme();
-  const header = turnHeader(msg, endAt);
-  const label = formatTurnHeaderLabel(header);
+  const label = turnEndLabel(turnEnd(msg, endAt));
   const answerText = L.answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((t) => t.trim()).join('\n\n');
   const folded = { ...ctx, folded: true };
   const remove = canDeleteMessages() && deletable(msg) ? () => deleteChatMessage(msg) : undefined;

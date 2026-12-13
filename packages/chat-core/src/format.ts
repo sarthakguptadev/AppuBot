@@ -43,31 +43,6 @@ export function clockTime(ts: number): string {
   return new Date(ts).toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
-/** Live clocks (adapted from Synara, MIT): floored; "12s", "1m 4s", "1m", "1h 5m", "1h", "1d 2h", "1d". */
-export function formatClockDuration(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return t('shared.time.seconds', { count: s });
-  const days = Math.floor(s / 86_400);
-  const hours = Math.floor((s % 86_400) / 3_600);
-  const d = t('shared.time.days', { count: days });
-  const h = t('shared.time.hours', { count: hours });
-  if (days > 0) return hours > 0 ? `${d} ${h}` : d;
-  const minutes = Math.floor((s % 3_600) / 60);
-  const seconds = s % 60;
-  const m = t('shared.time.minutes', { count: minutes });
-  if (hours > 0) return minutes > 0 ? `${h} ${m}` : h;
-  return seconds > 0 ? `${m} ${t('shared.time.seconds', { count: seconds })}` : m;
-}
-
-/** Settled spans, once a run ends: "850ms", "4.2s", "23s", then the clock format, rounded. */
-export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return t('shared.time.ms', { count: 0 });
-  if (ms < 1_000) return t('shared.time.ms', { count: Math.max(1, Math.round(ms)) });
-  if (ms < 10_000) return t('shared.time.seconds', { count: (ms / 1_000).toFixed(1) });
-  if (ms < 60_000) return t('shared.time.seconds', { count: Math.round(ms / 1_000) });
-  return formatClockDuration(Math.round(ms / 1_000) * 1_000);
-}
-
 export function bytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '';
   if (n < 1024) return t('shared.size.b', { n });

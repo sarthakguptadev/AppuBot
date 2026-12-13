@@ -20,8 +20,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
 import {
-  activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, formatTurnHeaderLabel, hasMoreThanSummary,
-  initialThinkingIndex, needsApproval, proseSummary, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
+  activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, hasMoreThanSummary,
+  initialThinkingIndex, needsApproval, proseSummary, toolMeta, toolState, trailItems, trailSentence, turnEnd, turnEndLabel, workKind,
   workSummaryLine, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
 } from '@appubot/chat-core';
 import { BotAvatar, Icon, cn } from '../../components/ui';
@@ -139,7 +139,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
       {waiting ? t('chat.turn.waitingForYou') : <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span> }} />}
     </span>
   ) : (
-    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{formatTurnHeaderLabel(turnHeader(msg, endAt))}</span>
+    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{turnEndLabel(turnEnd(msg, endAt))}</span>
   );
   const row = cn(STATUS_ROW, open && drop && 'wt-fold-drop');
   if (!expandable) return <div className={row}>{icon}{label}</div>;

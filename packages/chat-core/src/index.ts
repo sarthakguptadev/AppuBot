@@ -3,6 +3,7 @@
  * protocol types: no DOM, no React, no React Native.
  */
 export * from './format';
+export * from './durations';
 export * from './schedule';
 export * from './groups';
 export * from './handoff';
@@ -18,13 +19,14 @@ export * from './workflowSend';
 export * from './sideThreads';
 export * from './diff';
 export * from './computerSummary';
+export * from './shellCommand';
 export * from './toolText';
 export * from './turn';
 export * from './workTrail';
 export * from './liveStep';
 export * from './messageInfo';
-export * from './streaming';
-export * from './markdownTableRepair';
+export * from './reveal';
+export * from './tableDividers';
 export * from './approval';
 export * from './message';
 export * from './roster';

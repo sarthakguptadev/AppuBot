@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Message, Part } from '@appubot/protocol';
-import { capOpenTools, chunkWork, formatTurnHeaderLabel, answerOnly, layoutTurn, liveAnswerParts, segmentFlow, turnHeader, type Chunk } from './turn';
-import { deriveLiteralCommand, thoughtLine, toolMeta, toolSentence, type ToolCallPart } from './toolText';
+import { shownCommand } from './shellCommand';
+import { capOpenTools, chunkWork, answerOnly, layoutTurn, liveAnswerParts, segmentFlow, summarizeGroup, turnEnd, turnEndLabel, turnFileChanges, type Chunk } from './turn';
+import { thoughtLine, toolMeta, toolSentence, type ToolCallPart } from './toolText';
 
 const tool = (id: string, extra: Partial<ToolCallPart> = {}): ToolCallPart => ({
   type: 'tool_call', toolCallId: id, title: 'Run', kind: 'execute', status: 'completed', content: [], locations: [], rawInput: { command: 'ls' }, ...extra,
@@ -13,17 +14,17 @@ const msg = (status: Message['status'], ms: number, error?: string) => ({ status
 
 describe('turn header', () => {
   it('labels each outcome: worked, stopped or interrupted, with its time', () => {
-    expect(formatTurnHeaderLabel(turnHeader(msg('complete', 20_000)))).toBe('Worked for 20s');
-    expect(formatTurnHeaderLabel(turnHeader(msg('complete', 4_240)))).toBe('Worked for 4.2s');
-    expect(formatTurnHeaderLabel(turnHeader(msg('cancelled', 16_000)))).toBe('Stopped after 16s');
-    expect(formatTurnHeaderLabel(turnHeader(msg('error', 12_000, ' usage limit reached ')))).toBe('Interrupted after 12s · usage limit reached');
-    expect(formatTurnHeaderLabel(turnHeader(msg('error', 9_000)))).toBe('Interrupted after 9.0s');
+    expect(turnEndLabel(turnEnd(msg('complete', 20_000)))).toBe('Worked for 20s');
+    expect(turnEndLabel(turnEnd(msg('complete', 4_240)))).toBe('Worked for 4.2s');
+    expect(turnEndLabel(turnEnd(msg('cancelled', 16_000)))).toBe('Stopped after 16s');
+    expect(turnEndLabel(turnEnd(msg('error', 12_000, ' usage limit reached ')))).toBe('Interrupted after 12s · usage limit reached');
+    expect(turnEndLabel(turnEnd(msg('error', 9_000)))).toBe('Interrupted after 9.0s');
   });
 
   it('measures to the frozen end, and says "Details" without one', () => {
-    expect(formatTurnHeaderLabel(turnHeader(msg('complete', 90_000), 1_000 + 64_000))).toBe('Worked for 1m 4s');
-    expect(formatTurnHeaderLabel(turnHeader(msg('complete', 0), 0))).toBe('Details');
-    expect(formatTurnHeaderLabel(turnHeader(msg('cancelled', 0), 0))).toBe('Stopped');
+    expect(turnEndLabel(turnEnd(msg('complete', 90_000), 1_000 + 64_000))).toBe('Worked for 1m 4s');
+    expect(turnEndLabel(turnEnd(msg('complete', 0), 0))).toBe('Details');
+    expect(turnEndLabel(turnEnd(msg('cancelled', 0), 0))).toBe('Stopped');
   });
 });
 
@@ -113,9 +114,9 @@ describe('tool row text', () => {
   });
 
   it('shows the literal command without its shell wrapper or cd preamble', () => {
-    expect(deriveLiteralCommand(`/bin/zsh -lc 'cd /repo && rg -n "a b" src | head -5'`)).toBe('rg -n "a b" src | head -5');
-    expect(deriveLiteralCommand('find . -name "*.md" -not -path "./.git/*"')).toBe('find . -name "*.md" -not -path "./.git/*"');
-    expect(deriveLiteralCommand('export A=1 && npm   test\n  -- --watch')).toBe('npm test -- --watch');
+    expect(shownCommand(`/bin/zsh -lc 'cd /repo && rg -n "a b" src | head -5'`)).toBe('rg -n "a b" src | head -5');
+    expect(shownCommand('find . -name "*.md" -not -path "./.git/*"')).toBe('find . -name "*.md" -not -path "./.git/*"');
+    expect(shownCommand('export A=1 && npm   test\n  -- --watch')).toBe('npm test -- --watch');
     expect(toolSentence(tool('r', { rawInput: { command: 'bash -c "cd x; pnpm test"' } }), false)).toEqual({ verb: 'Ran', object: 'pnpm test', chip: true });
   });
 
@@ -164,3 +165,55 @@ describe('voice parts', () => {
     expect(answerOnly(layoutTurn([voice])).map((x) => x.part.type)).toEqual(['voice']);
   });
 });
+
+describe('a run of tool calls in one line', () => {
+  const read = (id: string, path: string) => tool(id, { kind: 'read', title: 'Read', rawInput: { file_path: path } });
+  const cmd = (id: string, command: string) => tool(id, { rawInput: { command } });
+  it('counts files for reads and edits (each once) and calls for the rest, in the order they came', () => {
+    const s = summarizeGroup([read('a', '/x/a.ts'), cmd('b', 'npm test'), read('c', '/x/a.ts'), read('d', '/x/b.ts'), cmd('e', 'ls')], true);
+    expect(s).toEqual({ label: 'Read 2 files, ran 2 commands', failed: 0, running: false, icon: 'mixed' });
+  });
+
+  it('says "twice" for two searches, reads a cat as a read and a grep as a search', () => {
+    expect(summarizeGroup([cmd('a', 'rg foo'), cmd('b', 'grep -r bar .')], true).label).toBe('Searched twice');
+    expect(summarizeGroup([cmd('a', 'cat x.md'), cmd('b', 'cat y.md')], true)).toMatchObject({ label: 'Read 2 files', icon: 'read' });
+  });
+
+  it('names two kinds and folds the rest when there are more than three', () => {
+    const calls = [read('a', '/a'), cmd('b', 'make'), cmd('c', 'rg x'), tool('d', { kind: 'fetch', rawInput: { url: 'https://a.io' } })];
+    expect(summarizeGroup(calls, true).label).toBe('Read 1 file, ran 1 command, 2 other actions');
+  });
+
+  it('counts failures and running calls (none run once the turn is over)', () => {
+    const calls = [cmd('a', 'make'), cmd('b', 'make'), tool('c', { status: 'failed' }), tool('d', { status: 'in_progress' })];
+    expect(summarizeGroup(calls, false)).toMatchObject({ failed: 1, running: true });
+    expect(summarizeGroup(calls, true)).toMatchObject({ failed: 1, running: false });
+  });
+});
+
+describe('grouping and hidden parts', () => {
+  it('groups two or more tool calls in a row, even across a hidden lookup', () => {
+    const hidden = tool('h', { title: 'ToolSearch', kind: 'other' });
+    const chunks = chunkWork(indexed([tool('a'), hidden, tool('b'), text('x'), tool('c')]));
+    expect(chunks.map((c) => c.kind)).toEqual(['group', 'item', 'item']);
+    expect(chunks[0]).toMatchObject({ id: 'a' });
+  });
+
+  it('answers with the last note when a turn ends on a tool call, and keeps cards pinned', () => {
+    const card: Part = { type: 'question', questionId: 'q', question: 'Ok?', options: [] };
+    const L = layoutTurn([text('Looking'), tool('a'), card, text('  '), text('Almost'), tool('b')]);
+    expect(L.answer.map((x) => x.index)).toEqual([4]);
+    expect(L.pinned.map((x) => x.index)).toEqual([2]);
+    expect(L.work.map((x) => x.index)).toEqual([0, 1, 5]);
+  });
+});
+
+describe('files a turn changed', () => {
+  it('sums each file once and skips failed edits', () => {
+    const edit = (id: string, path: string, oldText: string | null, newText: string, status: ToolCallPart['status'] = 'completed') =>
+      tool(id, { kind: 'edit', status, content: [{ type: 'diff', path, oldText, newText }] });
+    const changes = turnFileChanges([edit('a', '/a.ts', 'x\n', 'x\ny\n'), edit('b', '/b.ts', null, 'z\n'), edit('c', '/a.ts', 'x\ny\n', 'y\n'), edit('d', '/c.ts', '', 'q', 'failed')]);
+    expect(changes).toEqual([{ path: '/a.ts', added: 1, removed: 1, created: false }, { path: '/b.ts', added: 1, removed: 0, created: true }]);
+  });
+});
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveLiteralCommand, sentenceText, toolSentence, type ToolCallPart } from './toolText';
+import { sentenceText, toolSentence, type ToolCallPart } from './toolText';
 
 const call = (title: string, rawInput: Record<string, unknown> = {}): ToolCallPart => ({ type: 'tool_call', toolCallId: 'b', title, kind: 'other', status: 'completed', content: [], locations: [], rawInput });
 const say = (t: ToolCallPart, running = false) => sentenceText(toolSentence(t, running));
@@ -16,17 +16,5 @@ describe('bot tool sentences', () => {
     expect(say(call('Update a bot'))).toBe('Updated its profile');
     expect(say(call('Read a bot’s chat'))).toBe('Read its own chat');
     expect(say(call('Read a bot’s chat', { bot_id: 'bot_2' }), true)).toBe('Reading a bot’s chat');
-  });
-});
-
-describe('deriveLiteralCommand', () => {
-  it('strips POSIX and Windows shell wrappers alike', () => {
-    expect(deriveLiteralCommand(`/bin/zsh -lc "cd /a && ls -la"`)).toBe('ls -la');
-    expect(deriveLiteralCommand(`"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-ChildItem'`)).toBe('Get-ChildItem');
-    expect(deriveLiteralCommand(`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command "dir"`)).toBe('dir');
-    expect(deriveLiteralCommand('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command npm test')).toBe('npm test');
-    expect(deriveLiteralCommand('cmd.exe /d /s /c "npm run build"')).toBe('npm run build');
-    expect(deriveLiteralCommand('cmd /c dir')).toBe('dir');
-    expect(deriveLiteralCommand('git status')).toBe('git status');
   });
 });

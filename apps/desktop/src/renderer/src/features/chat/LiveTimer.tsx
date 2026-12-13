@@ -1,17 +1,19 @@
-import { useEffect, useRef } from 'react';
-import { formatClockDuration } from '@appubot/chat-core';
-import { startVisibleInterval } from '../../lib/visibleInterval';
+import { useLayoutEffect, useRef } from 'react';
+import { elapsedText } from '@appubot/chat-core';
+import { tickWhileVisible } from '../../lib/tickWhileVisible';
 
 /**
- * Elapsed time ("12s", "1m 4s") that writes its own text node every second, so ticking never re-renders React
- * Stops ticking while the window is hidden. Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
+ * How long something has been going ("12s", "1m 4s"), counting up once a second. It rewrites its own text rather than
+ * re-rendering, and stops counting while the window is hidden.
  */
 export function LiveElapsed({ since, className }: { since: number; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const tick = () => { if (ref.current) ref.current.textContent = formatClockDuration(Date.now() - since); };
-    tick();
-    return startVisibleInterval(tick, 1000);
+  const label = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const show = () => {
+      if (label.current) label.current.textContent = elapsedText(Date.now() - since);
+    };
+    show();
+    return tickWhileVisible(show, 1_000);
   }, [since]);
-  return <span ref={ref} className={className}>{formatClockDuration(Date.now() - since)}</span>;
+  return <span ref={label} className={className}>{elapsedText(Date.now() - since)}</span>;
 }

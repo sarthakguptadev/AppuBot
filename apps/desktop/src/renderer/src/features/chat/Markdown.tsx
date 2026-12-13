@@ -15,10 +15,10 @@ import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { pushToast } from '../../lib/store';
-import { MENTION_HREF, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
+import { MENTION_HREF, highlightCadenceMs, mendTableDividers, normalizeMathDelimiters } from '@appubot/chat-core';
 import { stripCitations } from '@appubot/protocol';
 import { MentionChip } from './MentionChip';
-import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
+import { useRevealedText, useThrottled } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
@@ -67,7 +67,7 @@ const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'tex
 function ShikiCode({ code: liveCode, lang }: { code: string; lang: string | null }) {
   const streaming = useContext(StreamingCtx);
   // while streaming, re-tokenize the growing block at a cadence that stretches with its length
-  const code = useThrottledStreamingValue(liveCode, streaming, streamingCodeHighlightIntervalMs(liveCode.length));
+  const code = useThrottled(liveCode, streaming, highlightCadenceMs(liveCode.length));
   const [html, setHtml] = useState<string | null>(() => (lang ? (cachedHighlight(code, lang) ?? null) : null));
 
   useEffect(() => {
@@ -340,10 +340,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
 }) {
   const isStreaming = !!streaming;
   const math = useAppearancePrefs().math;
-  const smoothed = useSmoothStreamedText(text, isStreaming);
+  const smoothed = useRevealedText(text, isStreaming);
   // the user's own text stays byte-for-byte what they typed; a bot's loses its citation marks
   const normalized = useMemo(() => {
-    const text = variant === 'user' ? smoothed : repairMarkdownTableDelimiters(stripCitations(smoothed));
+    const text = variant === 'user' ? smoothed : mendTableDividers(stripCitations(smoothed));
     return math ? normalizeMathDelimiters(text) : text;
   }, [variant, smoothed, math]);
   const deferred = useDeferredValue(normalized);

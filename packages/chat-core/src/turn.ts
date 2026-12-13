@@ -1,246 +1,262 @@
 /**
- * How an agent turn reads (adapted from Synara, MIT): everything before the final answer - tool
- * calls, narration, thoughts - folds behind "Worked for 20s"; runs of 2+ tool calls fold into one summary line
- * ("Read 2 files, ran 3 commands"). Questions, files, images, plans and notices never fold.
+ * How a bot's turn is laid out in the chat. While it works, the steps it takes (tool calls, thoughts, the notes it
+ * writes as it goes) sit in a fold headed "Worked for 20s"; what it asks you or hands you (questions, files, pictures,
+ * notices) and its final answer always show. Two or more tool calls in a row read as one summary line ("Read 2 files,
+ * ran 3 commands").
  */
 import type { Message, Part } from '@appubot/protocol';
-import { formatDuration } from './format';
-import { t, t as tr, tn } from './i18n';
-import { commandReadTargets, diffStat, isMemoryTool, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
+import { spanText } from './durations';
+import { t, tn } from './i18n';
+import { filesReadBy } from './shellCommand';
+import { diffStat, isMemoryTool, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
 
-type P<T extends Part['type']> = Extract<Part, { type: T }>;
+type PartOf<K extends Part['type']> = Extract<Part, { type: K }>;
+/** A part with its place in the message. */
 export interface Indexed<T extends Part = Part> { part: T; index: number }
 
-export type WorkItem = Indexed<ToolCallPart> | Indexed<P<'thought'>> | Indexed<P<'text'>>;
+export type WorkItem = Indexed<ToolCallPart> | Indexed<PartOf<'thought'>> | Indexed<PartOf<'text'>>;
 export type Chunk = { kind: 'item'; item: Indexed } | { kind: 'group'; id: string; tools: Indexed<ToolCallPart>[] };
 
 export interface TurnLayout {
-  /** folds behind the "Worked for" disclosure */
+  /** the steps, behind the "Worked for" fold */
   work: WorkItem[];
-  /** never folded; shown between the disclosure and the answer */
+  /** what came along the way and never folds, shown between the fold and the answer */
   pinned: Indexed[];
-  /** the final answer (and any files/images that came with it) */
+  /** the answer, with any files or pictures sent after the last step */
   answer: Indexed[];
-  /** whether anything folds (tool calls or thoughts); a plain reply settles without a header */
+  /** whether there is anything to fold; a turn that only replied has no fold */
   hasWork: boolean;
 }
 
-/** Claude Code's internal tool lookups say nothing to the person reading the chat; empty thoughts neither, and the bot's memory works quietly. */
-const hidden = (p: Part) => (p.type === 'tool_call' && (p.title === 'ToolSearch' || isMemoryTool(p))) || (p.type === 'thought' && thoughtLine(p.text) === null);
-/** The bot's working: tool calls, thoughts and its narration, but not a message it sent you on purpose (`said`). */
-const isWork = (p: Part): p is ToolCallPart | P<'thought'> | P<'text'> => p.type === 'tool_call' || p.type === 'thought' || (p.type === 'text' && !p.said);
-const hasText = (x: Indexed) => x.part.type === 'text' && x.part.text.trim().length > 0;
+/**
+ * Parts nobody needs to see: Claude Code looking up its own tools, the bot's memory calls and thoughts with nothing
+ * readable in them.
+ */
+function unseen(p: Part): boolean {
+  if (p.type === 'tool_call') return p.title === 'ToolSearch' || isMemoryTool(p);
+  return p.type === 'thought' && thoughtLine(p.text) === null;
+}
+
+/** A step of the bot's working: a tool call, a thought, or a note it wrote as it went (not a message it sent you on purpose). */
+function isStep(p: Part): p is ToolCallPart | PartOf<'thought'> | PartOf<'text'> {
+  return p.type === 'tool_call' || p.type === 'thought' || (p.type === 'text' && !p.said);
+}
+
+const isBlankText = (p: Part) => p.type === 'text' && p.text.trim() === '';
+const hasWords = (x: Indexed) => x.part.type === 'text' && !isBlankText(x.part);
+const seen = (parts: Part[]): Indexed[] => parts.flatMap((part, index) => (unseen(part) ? [] : [{ part, index }]));
 
 export function layoutTurn(parts: Part[]): TurnLayout {
-  // every work entry folds, reasoning included: the fold runs to the last tool call or thought
-  let lastTool = -1;
-  parts.forEach((p, i) => { if ((p.type === 'tool_call' || p.type === 'thought') && !hidden(p)) lastTool = i; });
-  if (lastTool === -1) return { work: [], pinned: [], answer: parts.flatMap((part, index) => (hidden(part) ? [] : [{ part, index }])), hasWork: false };
+  const shown = seen(parts);
+  // everything up to the last tool call or thought is working; what comes after it is the answer
+  let lastStep = -1;
+  for (const x of shown) if (x.part.type === 'tool_call' || x.part.type === 'thought') lastStep = x.index;
+  if (lastStep === -1) return { work: [], pinned: [], answer: shown, hasWork: false };
 
-  const work: WorkItem[] = [];
-  const pinned: Indexed[] = [];
-  const answer: Indexed[] = [];
-  parts.forEach((part, index) => {
-    if (hidden(part)) return;
-    if (index <= lastTool) {
-      if (isWork(part)) { if (part.type !== 'text' || part.text.trim()) work.push({ part, index } as WorkItem); }
-      else pinned.push({ part, index });
-    } else if (part.type === 'thought') work.push({ part, index });
-    else answer.push({ part, index });
-  });
-  // a turn that ends on tool calls still answers with its last narration
-  if (!answer.some(hasText)) {
-    for (let k = work.length - 1; k >= 0; k--) {
-      if (hasText(work[k]!)) { answer.unshift(work.splice(k, 1)[0]!); break; }
-    }
+  const layout: TurnLayout = { work: [], pinned: [], answer: [], hasWork: true };
+  for (const x of shown) {
+    if (x.index > lastStep) layout.answer.push(x);
+    else if (!isStep(x.part)) layout.pinned.push(x);
+    else if (!isBlankText(x.part)) layout.work.push(x as WorkItem);
   }
-  return { work, pinned, answer, hasWork: true };
+  // a turn that ends on a tool call answers with the last note it wrote
+  if (!layout.answer.some(hasWords)) {
+    let at = layout.work.length - 1;
+    while (at >= 0 && !hasWords(layout.work[at]!)) at--;
+    if (at >= 0) layout.answer.unshift(...layout.work.splice(at, 1));
+  }
+  return layout;
 }
 
-/** Not shown in the answers-only chat view: the bot's working (narration, thoughts, tool calls, its plan). */
-const isStep = (p: Part) => isWork(p) || p.type === 'plan';
-
-/**
- * A live turn in the answers-only chat view: what the bot asks or sends you (questions, files, images, notices),
- * without its narration, thoughts, tool calls or plan; its reply shows once the turn is done.
- */
+/** A working turn in the answers-only view: only what the bot asks or sends you; its reply shows once it is done. */
 export function liveAnswerParts(parts: Part[]): Indexed[] {
-  return parts.flatMap((part, index) => (hidden(part) || isStep(part) ? [] : [{ part, index }]));
+  return seen(parts).filter((x) => !isStep(x.part) && x.part.type !== 'plan');
 }
 
-/** A settled turn in the answers-only chat view: its reply, and what it asked or sent along the way (no plan). */
-export function answerOnly(L: TurnLayout): Indexed[] {
-  return [...L.pinned, ...L.answer].filter((x) => x.part.type !== 'plan');
+/** A finished turn in the answers-only view: its reply, and what it asked or sent along the way, without its plan. */
+export function answerOnly(layout: TurnLayout): Indexed[] {
+  return [...layout.pinned, ...layout.answer].filter((x) => x.part.type !== 'plan');
 }
 
-/** Runs of 2+ consecutive tool calls become one group; anything else (narration, thoughts, cards) breaks runs. */
-export function chunkWork(all: Indexed[]): Chunk[] {
-  const items = all.filter((x) => !hidden(x.part));
-  const out: Chunk[] = [];
+/** Groups two or more tool calls in a row; anything else between them (a note, a thought, a card) starts a new run. */
+export function chunkWork(items: Indexed[]): Chunk[] {
+  const chunks: Chunk[] = [];
   let run: Indexed<ToolCallPart>[] = [];
-  const flush = () => {
-    if (run.length >= 2) out.push({ kind: 'group', id: run[0]!.part.toolCallId || `g${run[0]!.index}`, tools: run });
-    else run.forEach((item) => out.push({ kind: 'item', item }));
+  const endRun = () => {
+    if (run.length > 1) chunks.push({ kind: 'group', id: run[0]!.part.toolCallId || `g${run[0]!.index}`, tools: run });
+    else for (const item of run) chunks.push({ kind: 'item', item });
     run = [];
   };
   for (const item of items) {
-    if (item.part.type === 'tool_call') { run.push(item as Indexed<ToolCallPart>); continue; }
-    flush();
-    out.push({ kind: 'item', item });
+    if (unseen(item.part)) continue;
+    if (item.part.type === 'tool_call') run.push(item as Indexed<ToolCallPart>);
+    else { endRun(); chunks.push({ kind: 'item', item }); }
   }
-  flush();
-  return out;
+  endRun();
+  return chunks;
 }
 
-/** Tool calls, tool runs and thoughts: rows of the work log rather than the reply. */
+/** Tool calls, runs of them and thoughts: rows of the working rather than of the reply. */
 export const isWorkChunk = (c: Chunk): boolean => c.kind === 'group' || c.item.part.type === 'tool_call' || c.item.part.type === 'thought';
 
 /**
- * One assistant row: the work that came before its words (`lead`), its text and cards (`content`), and, on the
- * last row only, the work that followed (`inline`). In every row, work between two stretches of text
- * leads the later one; only work with no text after it stays attached to the text before it.
+ * One stretch of a reply: the working that led up to its words (`lead`), the words and cards themselves (`content`),
+ * and, on the last stretch only, working that came after the last words (`inline`). Working between two stretches of
+ * words always leads the later one.
  */
 export interface Segment { lead: Chunk[]; content: Indexed[]; inline: Chunk[] }
 
-export function segmentFlow(list: Chunk[]): Segment[] {
-  const out: Segment[] = [];
-  let pending: Chunk[] = [];
-  for (const c of list) {
-    if (isWorkChunk(c)) { pending.push(c); continue; }
-    if (c.kind !== 'item') continue;
-    const last = out[out.length - 1];
-    if (last && !pending.length) last.content.push(c.item);
-    else { out.push({ lead: pending, content: [c.item], inline: [] }); pending = []; }
+export function segmentFlow(chunks: Chunk[]): Segment[] {
+  const segments: Segment[] = [];
+  let waiting: Chunk[] = [];
+  for (const c of chunks) {
+    if (isWorkChunk(c)) waiting.push(c);
+    else if (c.kind === 'item') {
+      const current = segments.at(-1);
+      if (current && waiting.length === 0) current.content.push(c.item);
+      else segments.push({ lead: waiting, content: [c.item], inline: [] });
+      waiting = [];
+    }
   }
-  if (pending.length) {
-    const last = out[out.length - 1];
-    if (last) last.inline.push(...pending);
-    else out.push({ lead: pending, content: [], inline: [] });
+  if (waiting.length) {
+    const current = segments.at(-1);
+    if (current) current.inline.push(...waiting);
+    else segments.push({ lead: waiting, content: [], inline: [] });
   }
-  return out;
+  return segments;
 }
+
+/* ---------- a run of tool calls in one line ---------- */
 
 export type Category = 'read' | 'edit' | 'search' | 'command' | 'fetch' | 'computer' | 'ask' | 'send' | 'tool' | 'other';
 
-export function categoryOf(t: ToolCallPart): Category {
-  switch (t.kind) {
-    case 'read': return 'read';
-    case 'edit': case 'delete': case 'move': return 'edit';
-    case 'search': return 'search';
-    case 'fetch': return 'fetch';
-    case 'computer': return 'computer';
-    case 'execute': {
-      const cmd = rawCommand(t.rawInput) ?? t.title;
-      if (commandReadTargets(cmd)) return 'read';
-      return /^\s*(?:grep|rg|find|fd|ag)\s/.test(cmd) ? 'search' : 'command';
-    }
-    case 'think': case 'switch_mode': return 'other';
-    default: return t.title === 'Ask you' ? 'ask' : isSendFileTitle(t.title) ? 'send' : 'tool';
+const CATEGORY_BY_KIND: Partial<Record<ToolCallPart['kind'], Category>> = {
+  read: 'read', edit: 'edit', delete: 'edit', move: 'edit', search: 'search', fetch: 'fetch', computer: 'computer', think: 'other', switch_mode: 'other',
+};
+const SEARCH_COMMAND = /^\s*(?:grep|rg|find|fd|ag)\s/;
+
+export function categoryOf(call: ToolCallPart): Category {
+  if (call.kind === 'execute') {
+    const command = rawCommand(call.rawInput) ?? call.title;
+    return filesReadBy(command) ? 'read' : SEARCH_COMMAND.test(command) ? 'search' : 'command';
   }
+  return CATEGORY_BY_KIND[call.kind] ?? (call.title === 'Ask you' ? 'ask' : isSendFileTitle(call.title) ? 'send' : 'tool');
 }
 
-function phrase(c: Category, n: number, sole: boolean): string {
-  if ((c === 'search' || c === 'computer') && n === 2) return tr(`shared.turn.group.${c}Twice`);
-  if (c === 'other') return tn(sole ? 'shared.turn.group.toolCalls' : 'shared.turn.group.otherActions', n);
-  return tn(`shared.turn.group.${c}`, n);
+/** "read 2 files", "searched twice", "3 tool calls" (when nothing else is in the run) or "3 other actions". */
+function countPhrase(category: Category, count: number, alone: boolean): string {
+  if (count === 2 && (category === 'search' || category === 'computer')) return t(`shared.turn.group.${category}Twice`);
+  if (category === 'other') return tn(alone ? 'shared.turn.group.toolCalls' : 'shared.turn.group.otherActions', count);
+  return tn(`shared.turn.group.${category}`, count);
 }
 
 export interface GroupSummary { label: string; failed: number; running: boolean; icon: Category | 'mixed' }
 
-/** "Read 2 files, ran 3 commands" (≤3 named kinds, then "N other actions"), in the order the work happened. */
-export function summarizeGroup(tools: ToolCallPart[], settled: boolean): GroupSummary {
-  const counts = new Map<Category, number>();
-  const files = new Map<Category, Set<string>>();
+/**
+ * A run of tool calls as one line, its kinds in the order they first came ("Read 2 files, ran 3 commands"): reads and
+ * edits count files (each once), everything else counts calls. More than three kinds name the first two and fold the
+ * rest into "N other actions"; plain "other" calls always come last.
+ */
+export function summarizeGroup(calls: ToolCallPart[], settled: boolean): GroupSummary {
+  const tally = new Map<Category, { calls: number; files: Set<string> }>();
   let failed = 0;
   let running = false;
-  for (const t of tools) {
-    if (t.status === 'failed') failed++;
-    if (!settled && (t.status === 'pending' || t.status === 'in_progress')) running = true;
-    const c = categoryOf(t);
-    const paths = c === 'read' || c === 'edit' ? toolPaths(t) : [];
-    if (!counts.has(c)) counts.set(c, 0);
-    if (paths.length) { const s = files.get(c) ?? new Set<string>(); paths.forEach((p) => s.add(p)); files.set(c, s); }
-    else counts.set(c, counts.get(c)! + 1);
+  for (const call of calls) {
+    if (call.status === 'failed') failed++;
+    if (!settled && (call.status === 'pending' || call.status === 'in_progress')) running = true;
+    const category = categoryOf(call);
+    const entry = tally.get(category) ?? { calls: 0, files: new Set<string>() };
+    tally.set(category, entry);
+    const files = category === 'read' || category === 'edit' ? toolPaths(call) : [];
+    if (files.length) for (const f of files) entry.files.add(f);
+    else entry.calls++;
   }
-  for (const [c, s] of files) counts.set(c, counts.get(c)! + s.size);
-  const parts = [...counts].filter(([, n]) => n > 0).sort(([a], [b]) => Number(a === 'other') - Number(b === 'other'));
-  const named = parts.length > 3 ? parts.slice(0, 2) : parts;
-  const overflow = parts.slice(named.length).reduce((n, [, k]) => n + k, 0);
-  const phrases = named.map(([c, n]) => phrase(c, n, parts.length === 1));
-  if (overflow) phrases.push(tn('shared.turn.group.otherActions', overflow));
-  const label = phrases.join(tr('shared.list.separator'));
-  return { label: label.charAt(0).toUpperCase() + label.slice(1), failed, running, icon: parts.length === 1 ? parts[0]![0] : 'mixed' };
+  const kinds = [...tally]
+    .map(([category, e]) => ({ category, count: e.calls + e.files.size }))
+    .filter((k) => k.count > 0)
+    .sort((a, b) => Number(a.category === 'other') - Number(b.category === 'other'));
+  const named = kinds.length > 3 ? kinds.slice(0, 2) : kinds;
+  const phrases = named.map((k) => countPhrase(k.category, k.count, kinds.length === 1));
+  const rest = kinds.slice(named.length).reduce((sum, k) => sum + k.count, 0);
+  if (rest) phrases.push(tn('shared.turn.group.otherActions', rest));
+  const line = phrases.join(t('shared.list.separator'));
+  return { label: line.slice(0, 1).toUpperCase() + line.slice(1), failed, running, icon: kinds.length === 1 ? kinds[0]!.category : 'mixed' };
 }
 
-export type TurnOutcome = 'completed' | 'stopped' | 'interrupted';
-export interface TurnHeader { elapsed: string | null; outcome: TurnOutcome; reason: string | null }
+/* ---------- how a turn ended ---------- */
 
-/** A settled turn's header; `endAt` is when it stopped streaming (later `updatedAt` bumps don't stretch it). */
-export function turnHeader(msg: Pick<Message, 'status' | 'error' | 'createdAt' | 'updatedAt'>, endAt = msg.updatedAt): TurnHeader {
-  const ms = endAt - msg.createdAt;
+export type TurnEnding = 'completed' | 'stopped' | 'interrupted';
+export interface TurnEnd {
+  /** how long it ran, or null when that isn't known */
+  took: string | null;
+  ending: TurnEnding;
+  /** an interrupted turn's error, as the agent gave it */
+  why: string | null;
+}
+
+/** How a finished turn ended and how long it took; `endAt` is when it stopped streaming (later edits to the message don't count). */
+export function turnEnd(msg: Pick<Message, 'status' | 'error' | 'createdAt' | 'updatedAt'>, endAt = msg.updatedAt): TurnEnd {
+  const ran = endAt - msg.createdAt;
+  const ending: TurnEnding = msg.status === 'cancelled' ? 'stopped' : msg.status === 'error' ? 'interrupted' : 'completed';
   return {
-    elapsed: Number.isFinite(ms) && ms >= 0 ? formatDuration(ms) : null,
-    outcome: msg.status === 'cancelled' ? 'stopped' : msg.status === 'error' ? 'interrupted' : 'completed',
-    reason: msg.status === 'error' ? msg.error?.trim() || null : null,
+    took: ran >= 0 && Number.isFinite(ran) ? spanText(ran) : null,
+    ending,
+    why: ending === 'interrupted' ? msg.error?.trim() || null : null,
   };
 }
 
 /**
- * "Worked for 20s", "Stopped after 16s", "Interrupted after 9s · usage limit reached", "Details" (the turn's header). A stopped
- * turn never says who stopped it: an agent may end its own turn as cancelled, and the person who did stop one knows.
+ * The fold's heading: "Worked for 20s", "Stopped after 16s", "Interrupted after 9s · usage limit reached", or just
+ * "Details", "Stopped", "Interrupted" without a time. It never says who stopped a turn: an agent may end its own turn
+ * that way, and a person who stopped one knows.
  */
-export function formatTurnHeaderLabel(h: TurnHeader): string {
-  switch (h.outcome) {
-    case 'stopped': return h.elapsed ? t('shared.turn.stoppedAfter', { elapsed: h.elapsed }) : t('shared.turn.stopped');
-    case 'interrupted': {
-      const base = h.elapsed ? t('shared.turn.interruptedAfter', { elapsed: h.elapsed }) : t('shared.turn.interrupted');
-      return h.reason ? `${base} · ${h.reason}` : base;
-    }
-    case 'completed': return h.elapsed ? t('shared.turn.workedFor', { elapsed: h.elapsed }) : t('shared.turn.details');
-  }
+export function turnEndLabel(end: TurnEnd): string {
+  if (end.ending === 'completed') return end.took ? t('shared.turn.workedFor', { elapsed: end.took }) : t('shared.turn.details');
+  if (end.ending === 'stopped') return end.took ? t('shared.turn.stoppedAfter', { elapsed: end.took }) : t('shared.turn.stopped');
+  const label = end.took ? t('shared.turn.interruptedAfter', { elapsed: end.took }) : t('shared.turn.interrupted');
+  return end.why ? `${label} · ${end.why}` : label;
 }
 
-/** Inline tool rows a live turn lists before the rest hide behind "+N more tool calls". */
-export const MAX_VISIBLE_INLINE_TOOLS = 4;
-/** A "+N more" toggle costs a row of its own, so it only appears when it hides at least this many rows. */
-export const MIN_HIDDEN_ROWS_TO_COLLAPSE = 3;
+/* ---------- long runs of tool rows ---------- */
 
-/** How many of `total` rows a list capped at `max` hides, or 0 when too few to be worth a toggle. */
-export function collapsibleHiddenRowCount(total: number, max: number): number {
-  const hiddenRows = Math.max(0, total - Math.max(0, max));
-  return hiddenRows >= MIN_HIDDEN_ROWS_TO_COLLAPSE ? hiddenRows : 0;
-}
+/** Tool rows a block of working shows before the rest hide behind "+N more tool calls". */
+const SHOWN_TOOL_ROWS = 4;
+/** The "+N more" toggle takes a row itself, so fewer than this many hidden rows aren't worth one. */
+const LEAST_WORTH_HIDING = 3;
 
 /**
- * Bounds the open single tool rows of one work block, so a long block stays short: folded groups and
- * thoughts stay; a live turn keeps its newest calls, a settled one its first. `hidden` is what the cap hides (or
- * would hide, when expanded), 0 when no toggle is warranted.
+ * Keeps a block of working short: past four single tool rows (runs and thoughts always stay), a working turn shows
+ * its newest ones and a finished turn its first. `hidden` is how many the cap hides (or would, while expanded); 0
+ * means no toggle.
  */
-export function capOpenTools(list: Chunk[], opts: { expanded: boolean; keep: 'first' | 'last'; max?: number }): { chunks: Chunk[]; hidden: number } {
-  const max = opts.max ?? MAX_VISIBLE_INLINE_TOOLS;
-  const isOpenTool = (c: Chunk) => c.kind === 'item' && c.item.part.type === 'tool_call';
-  const open = list.filter(isOpenTool);
-  const hiddenRows = collapsibleHiddenRowCount(open.length, max);
-  if (!hiddenRows || opts.expanded) return { chunks: list, hidden: hiddenRows };
-  const keep = new Set(opts.keep === 'last' ? open.slice(-max) : open.slice(0, max));
-  return { chunks: list.filter((c) => !isOpenTool(c) || keep.has(c)), hidden: hiddenRows };
+export function capOpenTools(chunks: Chunk[], opts: { expanded: boolean; keep: 'first' | 'last' }): { chunks: Chunk[]; hidden: number } {
+  const max = SHOWN_TOOL_ROWS;
+  const single = (c: Chunk) => c.kind === 'item' && c.item.part.type === 'tool_call';
+  const rows = chunks.filter(single);
+  const over = rows.length - max;
+  const hidden = over >= LEAST_WORTH_HIDING ? over : 0;
+  if (hidden === 0 || opts.expanded) return { chunks, hidden };
+  const shown = new Set(opts.keep === 'first' ? rows.slice(0, max) : rows.slice(rows.length - max));
+  return { chunks: chunks.filter((c) => !single(c) || shown.has(c)), hidden };
 }
+
+/* ---------- files a turn changed ---------- */
 
 export interface FileChange { path: string; added: number; removed: number; created: boolean }
 
-/** Files a turn edited, with summed +/- (for the turn summary card). */
+/** The files a turn's edits changed (failed edits aside), each once with its lines added and removed summed. */
 export function turnFileChanges(parts: Part[]): FileChange[] {
-  const byPath = new Map<string, FileChange>();
+  const files = new Map<string, FileChange>();
   for (const p of parts) {
-    if (p.type !== 'tool_call' || (p.kind !== 'edit' && p.kind !== 'delete' && p.kind !== 'move') || p.status === 'failed') continue;
-    for (const c of p.content) {
-      if (c.type !== 'diff') continue;
-      const cur = byPath.get(c.path) ?? { path: c.path, added: 0, removed: 0, created: c.oldText === null };
-      const s = diffStat(c);
-      cur.added += s.added;
-      cur.removed += s.removed;
-      byPath.set(c.path, cur);
+    if (p.type !== 'tool_call' || p.status === 'failed' || (p.kind !== 'edit' && p.kind !== 'delete' && p.kind !== 'move')) continue;
+    for (const block of p.content) {
+      if (block.type !== 'diff') continue;
+      let file = files.get(block.path);
+      if (!file) files.set(block.path, (file = { path: block.path, added: 0, removed: 0, created: block.oldText === null }));
+      const { added, removed } = diffStat(block);
+      file.added += added;
+      file.removed += removed;
     }
   }
-  return [...byPath.values()];
+  return [...files.values()];
 }

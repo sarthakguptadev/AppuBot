@@ -1,6 +1,7 @@
 // What a sent message's (i) shows (the desktop's info button, the phone's long-press sheet): where it came from, when exactly, and what it carried.
 // Pure, so it's tested without the window; the machine's name is passed in ("Mac", "PC", "computer").
-import { clockHours, formatClockDuration } from './format';
+import { elapsedText } from './durations';
+import { clockHours } from './format';
 import { intlLocale, t, tn } from './i18n';
 import type { Message } from '@appubot/protocol';
 
@@ -39,7 +40,7 @@ export function messageInfo(msg: Message, machine: string): MessageInfo {
     row('sent', exactTime(msg.createdAt)),
   ];
   const voice = msg.parts.find((p) => p.type === 'voice');
-  if (voice?.type === 'voice') rows.push(row('spoken', formatClockDuration(voice.durationMs)));
+  if (voice?.type === 'voice') rows.push(row('spoken', elapsedText(voice.durationMs)));
   const pictures = msg.parts.filter((p) => p.type === 'image').length;
   const files = msg.parts.filter((p) => p.type === 'file').length;
   const attached = [files && tn('shared.messageInfo.files', files), pictures && tn('shared.messageInfo.pictures', pictures)].filter(Boolean).join(', ');

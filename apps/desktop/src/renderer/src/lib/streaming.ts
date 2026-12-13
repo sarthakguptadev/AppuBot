@@ -1,109 +1,117 @@
 /**
- * Streaming hooks ported from Synara (apps/web/src/hooks/useSmoothStreamedText.ts and
- * useThrottledStreamingValue.ts, MIT © T3 Tools Inc., Emanuele Di Pietro).
- *
- * Deltas land in the store in network clumps (the gateway coalesces them every ~30ms, the agent sends them in
- * bursts), so rendering each clump verbatim looks choppy. `useSmoothStreamedText` drains the already-delivered
- * text on requestAnimationFrame at a velocity that adapts to the backlog, low-pass smooths that velocity so there
- * are no speed jumps, and sleeps once it catches up. React commits are capped at ~25/s; the reveal itself still
- * advances every frame. `useThrottledStreamingValue` rate-limits consumers whose cost grows with the value
- * (re-highlighting a growing code block) without ever dropping the final value.
+ * Hooks for text that is still streaming in. `useRevealedText` shows a reply at an even pace instead of in the bursts
+ * it arrives in (the pacing itself is chat-core's `advanceReveal`, shared with the phone); `useThrottled` holds back a
+ * value whose every change is costly (highlighting a growing code block) to one change per interval, always landing
+ * on the latest.
  */
 import { useEffect, useRef, useState } from 'react';
-import { createSmoothRevealState, isAppendOnly, stepSmoothReveal, type SmoothRevealState } from '@appubot/chat-core';
+import { advanceReveal, extendsText, startReveal, type Reveal } from '@appubot/chat-core';
 
-/* ---------- smooth reveal (the stepper lives in @appubot/chat-core, shared with the phone) ---------- */
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-function usePrefersReducedMotion(): boolean {
-  const query = '(prefers-reduced-motion: reduce)';
-  const [reduce, setReduce] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia(REDUCED_MOTION).matches);
   useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setReduce(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    const query = window.matchMedia(REDUCED_MOTION);
+    const sync = () => setReduced(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
   }, []);
-  return reduce;
+  return reduced;
+}
+
+/** What a reveal is working toward and how far its rendering has got, kept across renders. */
+interface Pacer {
+  text: string;
+  reveal: Reveal;
+  showing: number;
+  frame: number | null;
 }
 
 /**
- * Smoothly reveal `text` while `isStreaming`. Returns `text` unchanged when not streaming or under reduced motion;
- * snaps to the full text the moment streaming ends; text already present on mount shows immediately.
+ * `text` as it should show while `streaming`: what was added since the last render comes in at an even pace. Text that
+ * was already there shows at once, and so does any change that isn't an addition at the end; once streaming stops,
+ * or with Reduce Motion on, the whole text shows.
  */
-export function useSmoothStreamedText(text: string, isStreaming: boolean): string {
-  const reduceMotion = usePrefersReducedMotion();
-  const animate = isStreaming && !reduceMotion && typeof requestAnimationFrame === 'function';
-
-  const [revealed, setRevealed] = useState(text);
-  const targetRef = useRef(text);
-  const stateRef = useRef<SmoothRevealState>(createSmoothRevealState(text.length));
-  const emittedRef = useRef(text.length);
-  const rafRef = useRef<number | null>(null);
+export function useRevealedText(text: string, streaming: boolean): string {
+  const reducedMotion = useReducedMotion();
+  const paced = streaming && !reducedMotion && typeof requestAnimationFrame === 'function';
+  const [shown, setShown] = useState(text);
+  const pacer = useRef<Pacer>({ text, reveal: startReveal(text.length), showing: text.length, frame: null });
 
   useEffect(() => {
-    const tick = (now: number) => {
-      rafRef.current = null;
-      const target = targetRef.current;
-      const step = stepSmoothReveal(stateRef.current, now, target.length, emittedRef.current);
-      if (step.emitCount !== null) {
-        emittedRef.current = step.emitCount;
-        setRevealed(step.emitCount >= target.length ? target : target.slice(0, step.emitCount));
+    const p = pacer.current;
+    const stop = () => {
+      if (p.frame !== null) cancelAnimationFrame(p.frame);
+      p.frame = null;
+    };
+    const onFrame = (now: number) => {
+      p.frame = null;
+      const { show, resting } = advanceReveal(p.reveal, now, p.text.length, p.showing);
+      if (show !== null) {
+        p.showing = show;
+        setShown(show >= p.text.length ? p.text : p.text.slice(0, show));
       }
-      if (!step.done) rafRef.current = requestAnimationFrame(tick);
-      // when done the loop sleeps; the next text change wakes it
+      if (!resting) p.frame = requestAnimationFrame(onFrame);
     };
 
-    const prev = targetRef.current;
-    const appendOnly = isAppendOnly(prev, text);
-    targetRef.current = text;
-
-    if (!animate || !appendOnly) {
-      if (rafRef.current != null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
-      stateRef.current = createSmoothRevealState(text.length);
-      emittedRef.current = text.length;
-      setRevealed(text);
-      return;
+    const grew = extendsText(p.text, text);
+    p.text = text;
+    if (!paced || !grew) {
+      stop();
+      p.reveal = startReveal(text.length);
+      p.showing = text.length;
+      setShown(text);
+    } else if (p.frame === null && p.reveal.at < text.length) {
+      p.frame = requestAnimationFrame(onFrame);
     }
-    if (text.length > stateRef.current.shown && rafRef.current == null) rafRef.current = requestAnimationFrame(tick);
-  }, [animate, text]);
+  }, [paced, text]);
 
-  useEffect(() => () => { if (rafRef.current != null) cancelAnimationFrame(rafRef.current); }, []);
+  useEffect(() => () => {
+    if (pacer.current.frame !== null) cancelAnimationFrame(pacer.current.frame);
+  }, []);
 
-  return animate ? revealed : text;
+  return paced ? shown : text;
 }
 
-/* ---------- throttled consumers ---------- */
-
-/** First change passes immediately, later ones coalesce to one per `intervalMs` (trailing edge always lands). */
-export function useThrottledStreamingValue<T>(value: T, active: boolean, intervalMs: number): T {
-  const [throttled, setThrottled] = useState(value);
-  const lastCommitAt = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(value);
+/**
+ * `value`, changing at most once every `everyMs` while `active`: the first change shows at once, later ones wait for the
+ * interval and the latest of them shows then. Inactive, it is `value` itself.
+ */
+export function useThrottled<T>(value: T, active: boolean, everyMs: number): T {
+  const [held, setHeld] = useState(value);
+  const gate = useRef<{ latest: T; shownAt: number | null; pending: ReturnType<typeof setTimeout> | null }>({ latest: value, shownAt: null, pending: null });
 
   useEffect(() => {
-    latest.current = value;
+    const g = gate.current;
+    g.latest = value;
+    const cancel = () => {
+      if (g.pending !== null) clearTimeout(g.pending);
+      g.pending = null;
+    };
+    const show = () => {
+      g.pending = null;
+      g.shownAt = performance.now();
+      setHeld(g.latest);
+    };
     if (!active) {
-      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-      lastCommitAt.current = 0;
-      setThrottled(value);
+      cancel();
+      g.shownAt = null;
+      setHeld(value);
       return;
     }
-    const elapsed = lastCommitAt.current === 0 ? Infinity : performance.now() - lastCommitAt.current;
-    if (elapsed >= intervalMs) {
-      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-      lastCommitAt.current = performance.now();
-      setThrottled(value);
-      return;
+    const since = g.shownAt === null ? Infinity : performance.now() - g.shownAt;
+    if (since >= everyMs) {
+      cancel();
+      show();
+    } else if (g.pending === null) {
+      g.pending = setTimeout(show, everyMs - since);
     }
-    if (timer.current) return; // a trailing commit is scheduled; it reads the latest value
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      lastCommitAt.current = performance.now();
-      setThrottled(latest.current);
-    }, Math.max(0, intervalMs - elapsed));
-  }, [active, intervalMs, value]);
+  }, [active, everyMs, value]);
 
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  return active ? throttled : value;
+  useEffect(() => () => {
+    if (gate.current.pending !== null) clearTimeout(gate.current.pending);
+  }, []);
+
+  return active ? held : value;
 }
