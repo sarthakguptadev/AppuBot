@@ -140,7 +140,8 @@ describe('WhatsApp', () => {
     const sent: { jid: string; content: any }[] = [];
     const sock = {
       user: { id: ME, lid: ME_LID, name: 'Appu' },
-      sendMessage: async (jid: string, content: unknown) => { sent.push({ jid, content }); return { key: { id: `S${sent.length}`, remoteJid: jid, fromMe: true } }; },
+      // as Baileys: an id the caller gives is the message's
+      sendMessage: async (jid: string, content: unknown, opts?: { messageId?: string }) => { sent.push({ jid, content }); return { key: { id: opts?.messageId ?? `S${sent.length}`, remoteJid: jid, fromMe: true } }; },
       readMessages: async () => undefined,
       ev: { removeAllListeners: () => undefined },
       end: async () => undefined,
@@ -181,8 +182,24 @@ describe('WhatsApp', () => {
     msg({ jid: '919810024680@s.whatsapp.net', text: 'note to self', fromMe: true, id: 'M3' });
     msg({ jid: '111222333444555@lid', text: 'self by lid', fromMe: true, id: 'M4' });
     await c.sendText({ conv: '919810024680@s.whatsapp.net' }, 'the reply');
-    msg({ jid: '919810024680@s.whatsapp.net', text: 'the reply', fromMe: true, id: 'S1' });
+    // WhatsApp hands its own reply back to it, under the id it was sent with
+    msg({ jid: '919810024680@s.whatsapp.net', text: 'the reply', fromMe: true, id: (c as unknown as { sent: Set<string> }).sent.values().next().value as string });
     expect(x.got.map((g) => [g.text, g.owner])).toEqual([['note to self', true], ['self by lid', true]]);
+  });
+
+  it('personal on two computers: neither takes the other’s replies for the owner writing (no reply loop)', async () => {
+    const a = await make('personal');
+    const b = await make('personal');
+    // the owner writes to themselves: WhatsApp copies it to both computers, and both hear it
+    a.msg({ jid: '919810024680@s.whatsapp.net', text: 'what is 2+2', fromMe: true, id: '3EB0C0FFEE' });
+    b.msg({ jid: '919810024680@s.whatsapp.net', text: 'what is 2+2', fromMe: true, id: '3EB0C0FFEE' });
+    // computer A answers; WhatsApp copies its reply to the account's other linked devices, computer B among them
+    await a.c.sendText({ conv: '919810024680@s.whatsapp.net' }, '4');
+    const replyId = (a.c as unknown as { sent: Set<string> }).sent.values().next().value as string;
+    b.msg({ jid: '919810024680@s.whatsapp.net', text: '4', fromMe: true, id: replyId });
+    a.msg({ jid: '919810024680@s.whatsapp.net', text: '4', fromMe: true, id: replyId });
+    expect(a.x.got.map((g) => g.text)).toEqual(['what is 2+2']);
+    expect(b.x.got.map((g) => g.text)).toEqual(['what is 2+2']);
   });
 
   it('sends Markdown as WhatsApp markup, choices as numbered lines, and a number back is the press', async () => {
