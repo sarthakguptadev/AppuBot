@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "خلفية الدردشة صورة نقاط غسق وهج نجوم أمواج تعتيم chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "أيقونة التطبيق شعار شريط المهام داكن عيد الميلاد رأس السنة",
   "prefs.kw.translucency": "زجاج عتامة شفافية glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "شريط جانبي زجاج ضبابية شفافية glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "زجاج مصمت خلفية glass solid background",
   "prefs.kw.glassOpacity": "مصمت قوائم نوافذ منبثقة مربع الكتابة شفافية زجاج solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "كل شيء ردود خطوات أدوات أوامر تفكير نشاط إظهار إخفاء everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "رياضيات صيغة معادلة latex katex math formula equation",

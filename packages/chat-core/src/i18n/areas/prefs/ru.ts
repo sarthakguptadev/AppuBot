@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "фон чата обои изображение фото точки сумерки сияние звёзды волны затемнение chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "значок приложения иконка док панель задач логотип тёмный рождество новый год",
   "prefs.kw.translucency": "стекло непрозрачность прозрачность glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "боковая панель стекло размытие прозрачность glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "стекло сплошной фон glass solid background",
   "prefs.kw.glassOpacity": "сплошной меню всплывающие окна поле ввода прозрачность стекло solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "всё ответы шаги инструменты команды рассуждения активность показать скрыть everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "математика формула уравнение latex katex math formula equation",

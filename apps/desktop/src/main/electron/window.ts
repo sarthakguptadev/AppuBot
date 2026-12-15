@@ -139,9 +139,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
         titleBarStyle: 'hiddenInset' as const,
         // on the top bar's centre line (windowButtonsAt), above the middle of the sidebar's search and + circles
         trafficLightPosition: windowButtonsAt(),
-        // macOS glass: the system's sidebar material behind the page, which shows it under the sidebar while its
-        // translucent sidebar is on (index.css, tokens.css), with Liquid Glass over it on macOS 26 (sidebarGlass.ts)
-        vibrancy: 'sidebar' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
+        // macOS glass: the renderer paints a translucent coat over the window's vibrancy (see index.css)
+        vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {
         titleBarStyle: 'hidden' as const,

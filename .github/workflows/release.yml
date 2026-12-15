@@ -5,7 +5,8 @@ name: Release
 # "Publish" for a test build: the installers stay on the run's page for a day and nothing is published.
 # The release page lists What's Changed for users, never commit titles: every "Changelog: <line>" in the source's
 # commit messages since the previous release (whose source commit each release keeps in a hidden <!-- source: -->
-# line), plus the notes box (lines split by ";"); with neither, "Fixes and improvements".
+# line), plus the notes box (lines split by ";"); with neither, "Fixes and improvements". A commit that a later commit in
+# the same range reverts ("This reverts commit <sha>.") adds no lines: it never reached a release.
 on:
   workflow_dispatch:
     inputs:
@@ -124,7 +125,7 @@ jobs:
         working-directory: native/appubot-helper
         run: |
           swift build -c release -q > "$RUNNER_TEMP/swift.log" 2>&1 || { cat "$RUNNER_TEMP/swift.log"; exit 1; }
-          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify .build/release/appubot-spawn .build/release/libappubot-glass.dylib
+          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify .build/release/appubot-spawn
       # the build's last step fetches Electron's release from GitHub for the Chromium notices, which answers 504 now and then
       # our releases only send usage analytics: the PostHog key is built in here, never kept in the source
       - env:
@@ -249,7 +250,12 @@ jobs:
           {
             printf '%s' "$NOTES" | tr ';' '\n'
             echo
-            git log --reverse --no-merges --format='%B' "$range" | sed -n 's/^[Cc]hangelog:[[:space:]]*//p'
+            reverted=$(git log --format='%B' "$range" | sed -n 's/^This reverts commit \([0-9a-f]\{7,40\}\).*/\1/p')
+            for c in $(git log --reverse --no-merges --format='%H' "$range"); do
+              skip=
+              for r in $reverted; do case "$c" in "$r"*) skip=1 ;; esac; done
+              if [ -z "$skip" ]; then git log -1 --format='%B' "$c" | sed -n 's/^[Cc]hangelog:[[:space:]]*//p'; fi
+            done
           } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | { grep -v '^$' || true; } | sed 's/^/- /' > "$RUNNER_TEMP/changes.md"
           {
             echo "## What's Changed"

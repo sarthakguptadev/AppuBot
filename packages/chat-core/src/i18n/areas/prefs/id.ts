@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "latar obrolan wallpaper gambar foto titik senja pendar bintang ombak redup chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "ikon aplikasi dock taskbar logo gelap natal tahun baru",
   "prefs.kw.translucency": "kaca opasitas transparansi glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "bilah sisi kaca buram transparansi glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "kaca solid latar belakang glass solid background",
   "prefs.kw.glassOpacity": "solid menu popover kotak tulis transparansi kaca solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "semua jawaban langkah alat perintah pemikiran aktivitas tampilkan sembunyikan everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "matematika rumus persamaan latex katex math formula equation",

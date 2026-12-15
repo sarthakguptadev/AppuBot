@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "চ্যাট পটভূমি ওয়ালপেপার ছবি ডট গোধূলি আভা তারা ঢেউ ম্লান chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "অ্যাপ আইকন লোগো ডক টাস্কবার ডার্ক ক্রিসমাস নববর্ষ",
   "prefs.kw.translucency": "কাচ অস্বচ্ছতা স্বচ্ছতা glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "সাইডবার কাচ ঝাপসা স্বচ্ছতা glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "কাচ নিরেট ব্যাকগ্রাউন্ড glass solid background",
   "prefs.kw.glassOpacity": "নিরেট মেনু পপওভার লেখার বক্স স্বচ্ছতা কাচ solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "সবকিছু উত্তর ধাপ টুল কমান্ড চিন্তা কার্যকলাপ দেখান লুকান everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "গণিত সূত্র সমীকরণ latex katex math formula equation",

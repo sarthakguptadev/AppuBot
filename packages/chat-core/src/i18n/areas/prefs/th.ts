@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "พื้นหลัง แชต วอลเปเปอร์ รูปภาพ ภาพถ่าย จุด สนธยา แสงเรือง ดวงดาว คลื่น หรี่ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "ไอคอน แอป ด็อก แถบงาน โลโก้ มืด คริสต์มาส ปีใหม่",
   "prefs.kw.translucency": "กระจก ความทึบ ความโปร่งใส glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "แถบด้านข้าง กระจก เบลอ โปร่งใส glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "กระจก ทึบ พื้นหลัง glass solid background",
   "prefs.kw.glassOpacity": "ทึบ เมนู ป๊อปโอเวอร์ ช่องพิมพ์ ความโปร่งใส กระจก solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "ทุกอย่าง คำตอบ ขั้นตอน เครื่องมือ คำสั่ง การคิด กิจกรรม แสดง ซ่อน everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "คณิตศาสตร์ สูตร สมการ latex katex math formula equation",

@@ -77,8 +77,6 @@ jobs:
             exit 0
           fi
           swift build -c release -q
-          # the sidebar's glass module loads as a Node-API module and answers
-          node -e "const m = { exports: {} }; process.dlopen(m, '.build/release/libappubot-glass.dylib'); console.log('glass available:', m.exports.available())"
 
   # the same on every OS, so once: types and the app's build
   build:

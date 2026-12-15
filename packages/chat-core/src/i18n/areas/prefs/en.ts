@@ -58,7 +58,7 @@ export const en = {
   'prefs.kw.chatBackground': 'chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom',
   'prefs.kw.appIcon': 'app icon dock taskbar logo dark christmas new year holiday festive',
   'prefs.kw.translucency': 'glass opacity transparency vibrancy',
-  'prefs.kw.translucentSidebar': 'glass blur vibrancy transparency solid background',
+  'prefs.kw.reduceTransparency': 'glass solid background',
   'prefs.kw.glassOpacity': 'solid menus popovers composer transparency glass',
   'prefs.kw.chatShows': 'everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose',
   'prefs.kw.math': 'latex katex math formula equation',

@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "фон чату шпалери зображення фото крапки сутінки сяйво зорі хвилі затемнення chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "значок застосунку іконка док панель завдань логотип темний різдво новий рік",
   "prefs.kw.translucency": "скло непрозорість прозорість glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "бічна панель скло розмиття прозорість glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "скло суцільний фон glass solid background",
   "prefs.kw.glassOpacity": "суцільний меню спливні вікна поле введення прозорість скло solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "усе відповіді кроки інструменти команди міркування активність показати сховати everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "математика формула рівняння latex katex math formula equation",

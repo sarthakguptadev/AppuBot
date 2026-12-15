@@ -18,7 +18,6 @@ import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
 import { registerDirectoryIpc } from './directory';
 import { registerGithubStarIpc } from './githubStar';
-import { registerSidebarGlass } from './sidebarGlass';
 import { copyBytes } from '../core/services/cloudFiles';
 import { t } from '../core/i18n';
 
@@ -173,7 +172,6 @@ export function registerIpc(core: Core): void {
   registerChatPictureIpc(core.ctx.paths.dataDir);
   registerDirectoryIpc();
   registerGithubStarIpc(core, openExternalSafe);
-  registerSidebarGlass();
   // a file the window made (a bot's .appubot export), saved where the person picks; its path, or null when cancelled
   ipcMain.handle('appubot:saveFile', async (e, req: { name: string; text: string; filter?: { name: string; extensions: string[] } }) => {
     const win = BrowserWindow.fromWebContents(e.sender);

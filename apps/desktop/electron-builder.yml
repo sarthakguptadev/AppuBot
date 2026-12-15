@@ -71,9 +71,6 @@ mac:
   extraResources:
     - from: ../../native/appubot-helper/.build/release/appubot-helper
       to: bin/appubot-helper
-    # Liquid Glass behind the sidebar on macOS 26 (electron/sidebarGlass.ts), a Node-API module main loads
-    - from: ../../native/appubot-helper/.build/release/libappubot-glass.dylib
-      to: bin/appubot-glass.node
     # the icon, already compiled (see `icon` below)
     - from: resources/compiled-icon/Assets.car
       to: Assets.car

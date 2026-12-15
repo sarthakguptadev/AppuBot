@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "チャット 背景 壁紙 画像 写真 ドット 夕暮れ 光 星空 波 暗さ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "アプリ アイコン ドック タスクバー ロゴ ダーク クリスマス 新年 正月",
   "prefs.kw.translucency": "ガラス 不透明度 透明度 glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "サイドバー ガラス ぼかし 透明 glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "ガラス 不透明 背景 glass solid background",
   "prefs.kw.glassOpacity": "不透明 メニュー ポップオーバー 入力欄 透明度 ガラス solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "すべて 回答 手順 ツール コマンド 思考 アクティビティ 表示 非表示 everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "数学 数式 方程式 latex katex math formula equation",

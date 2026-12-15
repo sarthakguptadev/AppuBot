@@ -7,10 +7,6 @@ the clipboard, and an input watcher for "teach mode".
 It is a SwiftPM executable with no external dependencies. It needs macOS 13 or later, and macOS 14
 or later for the ScreenCaptureKit fallback.
 
-The same package builds `libappubot-glass.dylib` (Sources/appubot-glass), which is not part of the helper: a
-Node-API module the desktop app loads into its own main process to put macOS 26's Liquid Glass behind its sidebar
-(apps/desktop/src/main/electron/sidebarGlass.ts). It ships as `Resources/bin/appubot-glass.node`.
-
 ```bash
 swift build -c release            # -> .build/release/appubot-helper
 scripts/smoke.sh                  # build + read-only smoke test

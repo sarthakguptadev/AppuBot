@@ -1,14 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, setClockStyle, type ChatBackground, type ClockStyle } from '@appubot/chat-core';
 import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
-import { native } from './native';
 import { IS_MAC } from './platform';
 
 /*
  * Device-local appearance preferences (not synced to the gateway):
  *  - window translucency → CSS var --ab-glass-opacity on <html> (20–100%; unset = the theme's default)
- *  - the translucent sidebar (macOS's window only) → html[data-glass="on"]; on unless turned off ('0' saved), and off
- *    while the system's Reduce transparency is on
+ *  - "Reduce transparency" → html[data-glass="off"] (opaque coat + cards); on unless turned off ('0' saved)
  *  - glass opacity: how solid menus and the chat box are (dialogs are solid, like Settings) → --ab-solid-boost (-1…1, tokens.css)
  *  - render math, the send shortcut and the clock style (12/24 hours, chat-core `setClockStyle`)
  *  - the empty chat's animated dithered background (features/chat/DitherBackground.tsx)
@@ -25,12 +23,10 @@ import { IS_MAC } from './platform';
  *  - the theme (themes/messages.css): `messages`, a messaging app's look (the default), or `classic`, AppuBot's
  *    original → html[data-theme]; it works in light and dark, which stay the colour scheme's (settings.theme)
  * useThemeSync (lib/theme.ts) sets data-glass on boot from the platform; useAppearance runs after it and only
- * forces "off" when the user or the system asked for it, so the platform default still wins otherwise.
+ * forces "off" when the user asked for it, so the platform default still wins otherwise.
  */
 const OPACITY_KEY = 'appubot:glass-opacity';
-const SIDEBAR_GLASS_KEY = 'appubot:translucent-sidebar';
-/** "Reduce transparency" from before the translucent sidebar's switch, which was on unless turned off: forgotten */
-const OLD_OFF_KEY = 'appubot:glass-off';
+const OFF_KEY = 'appubot:glass-off';
 const SOLID_KEY = 'appubot:surface-solid';
 const MATH_KEY = 'appubot:math';
 const SEND_KEY = 'appubot:send-key';
@@ -77,8 +73,7 @@ export type SendKey = 'enter' | 'mod-enter';
 
 export interface Appearance {
   opacity: number | null;
-  /** the sidebar shows the desktop through the window's glass (macOS); on unless turned off ('0' saved) */
-  translucentSidebar: boolean;
+  reduceTransparency: boolean;
   /** menus and the chat box: 0–100, null = the theme's own (50) */
   solid: number | null;
   /** LaTeX in replies as typeset maths (KaTeX; chat-core `normalizeMathDelimiters` keeps prices as text) */
@@ -108,7 +103,7 @@ export interface Appearance {
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, translucentSidebar: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -116,8 +111,7 @@ function read(): Appearance {
       return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : null;
     };
     prefs.opacity = num(OPACITY_KEY, GLASS_MIN, GLASS_MAX);
-    prefs.translucentSidebar = localStorage.getItem(SIDEBAR_GLASS_KEY) !== '0';
-    localStorage.removeItem(OLD_OFF_KEY);
+    prefs.reduceTransparency = localStorage.getItem(OFF_KEY) !== '0';
     prefs.solid = num(SOLID_KEY, 0, 100);
     // on unless turned off ('0' saved)
     prefs.math = localStorage.getItem(MATH_KEY) !== '0';
@@ -203,8 +197,6 @@ try {
 } catch { /* no document (tests) */ }
 const listeners = new Set<() => void>();
 let platformGlass: string | undefined;
-/** the system's Reduce transparency (macOS's Accessibility › Display): the sidebar is solid while it is on */
-let systemSolid = false;
 
 function apply(): void {
   const html = document.documentElement;
@@ -217,7 +209,7 @@ function apply(): void {
   setClockStyle(current.clock);
   // remember what the platform chose so turning the switch back off restores it
   if (platformGlass === undefined) platformGlass = html.dataset.glass ?? (IS_MAC ? 'on' : 'off');
-  html.dataset.glass = current.translucentSidebar && !systemSolid ? platformGlass : 'off';
+  html.dataset.glass = current.reduceTransparency ? 'off' : platformGlass;
 }
 
 function update(patch: Partial<Appearance>): void {
@@ -225,8 +217,8 @@ function update(patch: Partial<Appearance>): void {
   try {
     if (current.opacity === null) localStorage.removeItem(OPACITY_KEY);
     else localStorage.setItem(OPACITY_KEY, String(current.opacity));
-    if (current.translucentSidebar) localStorage.removeItem(SIDEBAR_GLASS_KEY);
-    else localStorage.setItem(SIDEBAR_GLASS_KEY, '0');
+    if (current.reduceTransparency) localStorage.removeItem(OFF_KEY);
+    else localStorage.setItem(OFF_KEY, '0');
     const keep = (key: string, value: string | null) => { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); };
     keep(SOLID_KEY, current.solid === null ? null : String(current.solid));
     keep(MATH_KEY, current.math ? null : '0');
@@ -249,7 +241,7 @@ function update(patch: Partial<Appearance>): void {
 export const appearance = {
   setOpacity(pct: number): void { update({ opacity: Math.min(GLASS_MAX, Math.max(GLASS_MIN, Math.round(pct))) }); },
   resetOpacity(): void { update({ opacity: null }); },
-  setTranslucentSidebar(on: boolean): void { update({ translucentSidebar: on }); },
+  setReduceTransparency(on: boolean): void { update({ reduceTransparency: on }); },
   setSolid(v: number): void { update({ solid: Math.min(100, Math.max(0, Math.round(v))) }); },
   resetSolid(): void { update({ solid: null }); },
   setMath(on: boolean): void { update({ math: on }); },
@@ -311,27 +303,9 @@ export function useWorkTrail(): boolean {
   return useSyncExternalStore(subscribe, () => current.workTrail);
 }
 
-/** Apply the saved appearance on boot, and again as the system's Reduce transparency changes. Call after useThemeSync() so its data-glass effect runs first. */
+/** Apply the saved appearance on boot. Call after useThemeSync() so its data-glass effect runs first. */
 export function useAppearance(): void {
-  useEffect(() => {
-    apply();
-    const set = (on: boolean): void => {
-      if (on === systemSolid) return;
-      systemSolid = on;
-      apply();
-      listeners.forEach((l) => l());
-    };
-    const chrome = native().windowChrome;
-    let alive = true;
-    void chrome.reducedTransparency?.().then((on) => { if (alive) set(on); }).catch(() => undefined);
-    const off = chrome.onReducedTransparency?.(set);
-    return () => { alive = false; off?.(); };
-  }, []);
-}
-
-/** Whether the system's Reduce transparency is on (re-renders on change): the sidebar is solid whatever its switch says. */
-export function useSystemSolid(): boolean {
-  return useSyncExternalStore(subscribe, () => systemSolid, () => systemSolid);
+  useEffect(() => { apply(); }, []);
 }
 
 /** Whether something is behind the chat pane (re-renders on change): its own fades and masks give way to it. */

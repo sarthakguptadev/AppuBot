@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "채팅 배경 배경화면 이미지 사진 점 황혼 빛 별 물결 어둡게 chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "앱 아이콘 독 작업 표시줄 로고 다크 크리스마스 새해",
   "prefs.kw.translucency": "유리 불투명도 투명도 glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "사이드바 유리 흐림 투명 glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "유리 불투명 배경 glass solid background",
   "prefs.kw.glassOpacity": "불투명 메뉴 팝오버 입력창 투명도 유리 solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "모든 것 답변 단계 도구 명령 생각 활동 표시 숨기기 everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "수학 수식 방정식 latex katex math formula equation",

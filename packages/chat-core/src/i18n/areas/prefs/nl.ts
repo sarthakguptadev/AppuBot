@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "chat achtergrond wallpaper afbeelding foto stippen schemering gloed sterren golven dimmen chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "app icoon dock taakbalk logo donker kerst nieuwjaar",
   "prefs.kw.translucency": "glas dekking transparantie glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "zijbalk glas vervaging transparantie glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "glas massief achtergrond glass solid background",
   "prefs.kw.glassOpacity": "massief menu’s pop-ups invoerveld transparantie glas solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "alles antwoorden stappen tools opdrachten denken activiteit tonen verbergen everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "wiskunde formule vergelijking latex katex math formula equation",

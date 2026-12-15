@@ -340,8 +340,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   ...(IS_WEB ? [] : [entry('appearance', appIconTitle, 'prefs.kw.appIcon')]),
   entry('appearance', chatBackgroundTitle, 'prefs.kw.chatBackground'),
   ...(MAC_WINDOW ? [
-    entry('appearance', key('appearance.translucentSidebar'), 'prefs.kw.translucentSidebar'),
     entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
+    entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),
   ] : []),
   entry('appearance', glassOpacityTitle, 'prefs.kw.glassOpacity'),
   entry('appearance', chatShowsTitle, 'prefs.kw.chatShows'),

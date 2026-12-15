@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "nền trò chuyện hình nền ảnh chấm hoàng hôn ánh sáng sao sóng làm mờ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "biểu tượng ứng dụng dock thanh tác vụ logo tối giáng sinh năm mới",
   "prefs.kw.translucency": "kính độ mờ trong suốt glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "thanh bên kính mờ trong suốt glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "kính đặc nền glass solid background",
   "prefs.kw.glassOpacity": "đặc menu cửa sổ bật lên ô soạn thảo trong suốt kính solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "mọi thứ câu trả lời bước công cụ lệnh suy nghĩ hoạt động hiện ẩn everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "toán công thức phương trình latex katex math formula equation",

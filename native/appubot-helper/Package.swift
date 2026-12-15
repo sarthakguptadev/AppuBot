@@ -10,8 +10,6 @@ let package = Package(
         .executable(name: "appubot-notify", targets: ["appubot-notify"]),
         // ships in AppuBot.app/Contents/MacOS: starts a bot without computer use apart from AppuBot's privacy permissions
         .executable(name: "appubot-spawn", targets: ["appubot-spawn"]),
-        // ships as Resources/bin/appubot-glass.node: loaded into AppuBot's main process, Liquid Glass behind the sidebar
-        .library(name: "appubot-glass", type: .dynamic, targets: ["appubot-glass"]),
     ],
     targets: [
         .executableTarget(
@@ -37,18 +35,6 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "appubot-spawn", path: "Sources/appubot-spawn"),
-        .target(
-            name: "appubot-glass",
-            path: "Sources/appubot-glass",
-            // no headers of its own to export: Electron finds napi_register_module_v1 by name
-            publicHeadersPath: ".",
-            cSettings: [.unsafeFlags(["-fobjc-arc"])],
-            linkerSettings: [
-                .linkedFramework("AppKit"),
-                // the Node-API calls are Electron's own, found when it loads the module
-                .unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"]),
-            ]
-        ),
     ],
     swiftLanguageVersions: [.v5]
 )

@@ -53,13 +53,6 @@ const api: AppuBotDesktopApi = {
       ipcRenderer.on('appubot:fullScreen', h);
       return () => ipcRenderer.off('appubot:fullScreen', h);
     },
-    sidebarGlass: (width) => ipcRenderer.invoke('appubot:sidebarGlass', width),
-    reducedTransparency: () => ipcRenderer.invoke('appubot:reducedTransparency'),
-    onReducedTransparency: (cb) => {
-      const h = (_e: unknown, on: boolean) => cb(on);
-      ipcRenderer.on('appubot:reducedTransparency', h);
-      return () => ipcRenderer.off('appubot:reducedTransparency', h);
-    },
   },
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),

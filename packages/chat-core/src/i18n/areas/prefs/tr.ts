@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "sohbet arka plan duvar kağıdı görsel fotoğraf nokta alacakaranlık ışıltı yıldızlar dalgalar karart chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "uygulama simgesi ikon dock görev çubuğu logo koyu noel yılbaşı yeni yıl",
   "prefs.kw.translucency": "cam opaklık saydamlık glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "kenar çubuğu cam bulanık saydamlık glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "cam düz arka plan glass solid background",
   "prefs.kw.glassOpacity": "düz menüler açılır pencereler yazma kutusu saydamlık cam solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "her şey yanıtlar adımlar araçlar komutlar düşünme etkinlik göster gizle everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "matematik formül denklem latex katex math formula equation",

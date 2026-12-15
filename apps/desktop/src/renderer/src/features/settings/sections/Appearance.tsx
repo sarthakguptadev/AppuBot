@@ -9,7 +9,7 @@ import { DEFAULT_PALETTE, PALETTES, isBuiltInPalette, paletteOf, type Palette, t
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, Icon, Select, Switch, cn } from '../../../components/ui';
 import { ImageIcon, X } from '../../../components/ui/icons';
-import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs, useSystemSolid } from '../../../lib/appearance';
+import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs } from '../../../lib/appearance';
 import { IS_WEB, MAC_WINDOW, shortcut } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
 import { useIsDark } from '../../../lib/theme';
@@ -278,7 +278,6 @@ export function AppearanceSection() {
   // the colour scheme is this app's own (this Mac's setting), also with an AppuBot computer on screen
   const scheme = useMacSetting((s) => s.theme, 'system' as Theme);
   const prefs = useAppearancePrefs();
-  const systemSolid = useSystemSolid();
   const dark = useIsDark();
   const custom = useMacSetting((s) => s.customThemes, undefined) ?? NO_CUSTOM;
   const palette = paletteOf(useMacSetting((s) => s.palette, undefined), custom);
@@ -331,22 +330,18 @@ export function AppearanceSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('appearance.interface')}>
-        {/* the desktop only shows through on macOS (vibrancy, Liquid Glass): elsewhere the window is solid, as is a
-            browser tab; the system's Reduce transparency keeps it solid whatever the switch says */}
+        {/* the desktop only shows through on macOS (vibrancy): elsewhere the window is solid, as is a browser tab */}
         {MAC_WINDOW ? (
           <>
-            <SettingRow title={t('appearance.translucentSidebar')}>
-              <Switch
-                label={t('appearance.translucentSidebar')} checked={prefs.translucentSidebar && !systemSolid} disabled={systemSolid}
-                onChange={(v) => appearance.setTranslucentSidebar(v)}
-              />
-            </SettingRow>
             <SettingRow title={t('appearance.translucency')} description={t('appearance.translucency.desc')}>
               <Slider
-                label={t('appearance.translucency')} min={GLASS_MIN} max={GLASS_MAX} value={glass} disabled={!prefs.translucentSidebar || systemSolid}
+                label={t('appearance.translucency')} min={GLASS_MIN} max={GLASS_MAX} value={glass} disabled={prefs.reduceTransparency}
                 onChange={(v) => appearance.setOpacity(v)}
               />
               <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{glass}%</span>
+            </SettingRow>
+            <SettingRow title={t('appearance.reduceTransparency')} description={t('appearance.reduceTransparency.desc')}>
+              <Switch label={t('appearance.reduceTransparency')} checked={prefs.reduceTransparency} onChange={(v) => appearance.setReduceTransparency(v)} />
             </SettingRow>
           </>
         ) : null}

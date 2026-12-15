@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "tło czatu tapeta obraz zdjęcie kropki zmierzch poświata gwiazdy fale przyciemnienie chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "ikona aplikacji dock pasek zadań logo ciemna święta boże narodzenie nowy rok",
   "prefs.kw.translucency": "szkło krycie przezroczystość glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "pasek boczny szkło rozmycie przezroczystość glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "szkło pełne tło glass solid background",
   "prefs.kw.glassOpacity": "pełne menu okienka pole wiadomości przezroczystość szkło solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "wszystko odpowiedzi kroki narzędzia polecenia rozumowanie aktywność pokaż ukryj everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "matematyka wzór równanie latex katex math formula equation",

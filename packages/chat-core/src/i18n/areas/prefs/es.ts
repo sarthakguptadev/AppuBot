@@ -55,7 +55,7 @@ export default {
   "prefs.kw.chatBackground": "fondo chat fondo de pantalla imagen foto puntos atardecer resplandor estrellas olas atenuar chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.appIcon": "icono app dock barra de tareas logo oscuro navidad año nuevo",
   "prefs.kw.translucency": "cristal opacidad transparencia glass opacity transparency vibrancy",
-  "prefs.kw.translucentSidebar": "barra lateral cristal desenfoque transparencia glass blur sidebar transparency",
+  "prefs.kw.reduceTransparency": "cristal sólido fondo glass solid background",
   "prefs.kw.glassOpacity": "sólido menús ventanas emergentes cuadro de texto transparencia cristal solid menus popovers composer transparency glass",
   "prefs.kw.chatShows": "todo respuestas pasos herramientas comandos razonamiento actividad mostrar ocultar everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose",
   "prefs.kw.math": "matemáticas fórmula ecuación latex katex math formula equation",
