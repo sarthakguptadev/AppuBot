@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockTime, formatClockDuration, formatDuration, setClockStyle } from './format';
+import { bytes, clockTime, formatClockDuration, formatDuration, setClockStyle } from './format';
 
 describe('formatClockDuration (live clocks)', () => {
   it('floors to whole units and drops zero parts', () => {
@@ -34,6 +34,25 @@ describe('formatDuration (settled spans)', () => {
   it('guards bad input', () => {
     expect(formatDuration(-1)).toBe('0ms');
     expect(formatDuration(Number.NaN)).toBe('0ms');
+  });
+});
+
+describe('bytes', () => {
+  it('keeps a whole byte count under 1 KB and one decimal at a round unit', () => {
+    expect(bytes(1023)).toBe('1023 B');
+    expect(bytes(1024)).toBe('1.0 KB');
+    expect(bytes(1048576)).toBe('1.0 MB');
+  });
+
+  it('steps up when rounding would print 1024 of the current unit', () => {
+    expect(bytes(1048575)).toBe('1.0 MB');
+    expect(bytes(1073741823)).toBe('1.0 GB');
+  });
+
+  it('drops a negative number or NaN, and stops at TB', () => {
+    expect(bytes(-1)).toBe('');
+    expect(bytes(Number.NaN)).toBe('');
+    expect(bytes(1024 ** 4)).toBe('1.0 TB');
   });
 });
 
