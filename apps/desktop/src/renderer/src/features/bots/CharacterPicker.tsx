@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
 import { IMAGE_SOURCE_MAX, isHeic } from '@appubot/chat-core';
-import { BOT_COLORS, BotShape, botShapesOf, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BotShape, botShapesOf, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
 import { AlertTriangle, Image, Pencil, Sparkles, X } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { BotAvatar, Button, Icon, Input, SETTINGS_CARD, Spinner, cn } from '../../components/ui';
@@ -78,7 +78,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
       </div>
 
       <div role="radiogroup" aria-label={t('bots.look.colour')} className="flex flex-wrap items-center gap-2.5 px-1 py-1">
-        {BOT_COLORS.map((c) => {
+        {BOT_COLORS.map((c, i) => {
           const on = value.color.toLowerCase() === c.toLowerCase();
           return (
             <button
@@ -86,7 +86,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={t('bots.look.colourValue', { color: c })}
+              aria-label={t('bots.look.colourValue', { color: BOT_COLOR_NAMES[i] })}
               onClick={() => onChange({ color: c })}
               className={cn(
                 'size-[22px] rounded-full outline-none transition-shadow duration-150 focus-visible:shadow-[0_0_0_2px_var(--ab-popover),0_0_0_4px_var(--ab-ring)]',

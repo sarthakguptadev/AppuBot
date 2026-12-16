@@ -18,7 +18,7 @@
  * on that preview (`useBotFilePreview`).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, BOT_TITLE_MAX, LEVEL_MODE_ID, botShapesOf, type BotFile } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BOT_TITLE_MAX, LEVEL_MODE_ID, botShapesOf, type BotFile } from '@appubot/protocol';
 import { botFileAgent, hasTeam, randomBotName, type BotFileAgent, type BotVisibility } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
@@ -241,7 +241,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           </div>
 
           <div role="radiogroup" aria-label={t('bots.look.colour')} className="mt-4 grid shrink-0 grid-cols-5 gap-2">
-            {BOT_COLORS.map((c) => {
+            {BOT_COLORS.map((c, i) => {
               const on = look.color.toLowerCase() === c.toLowerCase();
               return (
                 <button
@@ -249,7 +249,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={t('bots.look.colourValue', { color: c })}
+                  aria-label={t('bots.look.colourValue', { color: BOT_COLOR_NAMES[i] })}
                   onClick={() => picked({ color: c })}
                   className="flex size-8 items-center justify-center rounded-full outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
                 >
