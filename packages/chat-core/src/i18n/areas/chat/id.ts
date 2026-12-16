@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': 'Salin balasan',
   'chat.message.copyMessage': 'Salin pesan',
   'chat.media.openImage': 'Buka gambar',
+  'chat.media.openImageOf': 'Buka gambar {n} dari {total}',
   'chat.media.unavailable': 'Gambar tidak tersedia',
   'chat.media.open': 'Buka',
   'chat.media.download': 'Unduh',

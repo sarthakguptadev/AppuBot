@@ -128,6 +128,7 @@ export default {
   'chat.message.copyReply': 'نسخ الرد',
   'chat.message.copyMessage': 'نسخ الرسالة',
   'chat.media.openImage': 'فتح الصورة',
+  'chat.media.openImageOf': 'فتح الصورة {n} من {total}',
   'chat.media.unavailable': 'الصورة غير متاحة',
   'chat.media.open': 'فتح',
   'chat.media.download': 'تنزيل',

@@ -121,6 +121,7 @@ export const en = {
   'chat.message.copyReply': 'Copy reply',
   'chat.message.copyMessage': 'Copy message',
   'chat.media.openImage': 'Open image',
+  'chat.media.openImageOf': 'Open image {n} of {total}',
   'chat.media.unavailable': 'Picture unavailable',
   'chat.media.open': 'Open',
   'chat.media.download': 'Download',

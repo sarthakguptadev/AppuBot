@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': '复制回复',
   'chat.message.copyMessage': '复制消息',
   'chat.media.openImage': '打开图片',
+  'chat.media.openImageOf': '打开第 {n} 张，共 {total} 张',
   'chat.media.unavailable': '图片不可用',
   'chat.media.open': '打开',
   'chat.media.download': '下载',

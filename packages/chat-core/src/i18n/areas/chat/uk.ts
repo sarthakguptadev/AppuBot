@@ -124,6 +124,7 @@ export default {
   'chat.message.copyReply': 'Копіювати відповідь',
   'chat.message.copyMessage': 'Копіювати повідомлення',
   'chat.media.openImage': 'Відкрити зображення',
+  'chat.media.openImageOf': 'Відкрити зображення {n} з {total}',
   'chat.media.unavailable': 'Зображення недоступне',
   'chat.media.open': 'Відкрити',
   'chat.media.download': 'Завантажити',

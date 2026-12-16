@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': '返信をコピー',
   'chat.message.copyMessage': 'メッセージをコピー',
   'chat.media.openImage': '画像を開く',
+  'chat.media.openImageOf': '{total}枚中{n}枚目を開く',
   'chat.media.unavailable': '画像を表示できません',
   'chat.media.open': '開く',
   'chat.media.download': 'ダウンロード',

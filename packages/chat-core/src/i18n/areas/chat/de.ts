@@ -120,6 +120,7 @@ export default {
   'chat.message.copyReply': 'Antwort kopieren',
   'chat.message.copyMessage': 'Nachricht kopieren',
   'chat.media.openImage': 'Bild öffnen',
+  'chat.media.openImageOf': 'Bild {n} von {total} öffnen',
   'chat.media.unavailable': 'Bild nicht verfügbar',
   'chat.media.open': 'Öffnen',
   'chat.media.download': 'Laden',

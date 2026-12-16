@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': 'คัดลอกคำตอบ',
   'chat.message.copyMessage': 'คัดลอกข้อความ',
   'chat.media.openImage': 'เปิดรูป',
+  'chat.media.openImageOf': 'เปิดรูปที่ {n} จาก {total}',
   'chat.media.unavailable': 'ไม่พบรูปภาพ',
   'chat.media.open': 'เปิด',
   'chat.media.download': 'ดาวน์โหลด',
