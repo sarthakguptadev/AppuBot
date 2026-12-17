@@ -8,7 +8,7 @@ import { heyAppuIdle, type HeyAppuState, type HeyAppuStep } from '@appubot/proto
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 
-type HeyAppuHandlers = Pick<Handlers, 'heyAppu.get' | 'heyAppu.warm' | 'heyAppu.listen' | 'heyAppu.start' | 'heyAppu.stop' | 'heyAppu.confirm' | 'heyAppu.consent' | 'heyAppu.mode' | 'heyAppu.insert' | 'heyAppu.drawn' | 'heyAppu.live.start' | 'heyAppu.live.event' | 'heyAppu.live.next' | 'heyAppu.live.stop'>;
+type HeyAppuHandlers = Pick<Handlers, 'heyAppu.get' | 'heyAppu.warm' | 'heyAppu.check' | 'heyAppu.fix' | 'heyAppu.held' | 'heyAppu.listen' | 'heyAppu.start' | 'heyAppu.stop' | 'heyAppu.confirm' | 'heyAppu.consent' | 'heyAppu.mode' | 'heyAppu.insert' | 'heyAppu.drawn' | 'heyAppu.live.start' | 'heyAppu.live.event' | 'heyAppu.live.next' | 'heyAppu.live.stop'>;
 
 const forcedOn = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('heyappu') === 'on';
 const OK = { ok: true as const };
@@ -38,6 +38,9 @@ export function createHeyAppuHandlers(g: MockGateway): HeyAppuHandlers {
   return {
     'heyAppu.get': () => ({ ...state, enabled: enabled() }),
     'heyAppu.warm': () => { off(); return OK; },
+    'heyAppu.check': () => { off(); return { planner: { label: 'Claude Haiku', company: 'Anthropic' }, consent: [] }; },
+    'heyAppu.fix': () => { off(); return OK; },
+    'heyAppu.held': () => { off(); return { modifiers: null }; },
     'heyAppu.listen': (p) => {
       off();
       if (p.phase === 'end') set({ status: 'heard', heard: p.text });

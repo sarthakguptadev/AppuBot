@@ -7,7 +7,7 @@
 import {
   HEY_APPU_LIMITS, HEY_APPU_THRESHOLDS, HEY_APPU_TIMEOUTS, heyAppuActs,
   type HeyAppuClocks, type HeyAppuCommand, type HeyAppuElementTable, type HeyAppuImage, type HeyAppuLine, type HeyAppuMode, type HeyAppuPlatform,
-  type HeyAppuRect, type HeyAppuRunStatus,
+  type HeyAppuFix, type HeyAppuRect, type HeyAppuRunStatus,
 } from '@appubot/protocol';
 import {
   PlannerError,
@@ -88,6 +88,8 @@ export interface PlannerResult {
   turns: number;
   /** the model the run ended on, when it wasn't the person's pick */
   fallback?: string;
+  /** what the person can do about it (a model that turned the sign-in down: sign in again) */
+  fix?: HeyAppuFix;
 }
 
 const REFUSALS: Record<SendRefusal, string> = {
@@ -323,7 +325,7 @@ export class PlannerLoop {
         deps.events?.fallback?.(this.fallback);
         return 'switched';
       }
-      throw new RunOver({ status: 'model-failed', message: runMessage('model-failed', errorText(failure)) });
+      throw new RunOver({ status: 'model-failed', message: runMessage('model-failed', errorText(failure)), ...(failure instanceof PlannerError && failure.code === 'auth' ? { fix: 'sign-in' as const } : {}) });
     }
     this.feedback.splice(0, fed);
     this.checkLive();

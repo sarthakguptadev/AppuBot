@@ -196,6 +196,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     onGlanceShape: off,
     glanceHit: noop,
     glanceActive: noop,
+    glanceSeen: noop,
     onGlancePointer: off,
     onHeyAppuOpen: off,
     onHeyAppuTalk: off,

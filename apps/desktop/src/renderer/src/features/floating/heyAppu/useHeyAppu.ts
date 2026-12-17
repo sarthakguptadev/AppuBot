@@ -1,5 +1,5 @@
 // Hey Appu's state for the island: read once the gateway is up and again on every reconnect, then kept from the
-// `heyAppu.state` events (sent whole on each change). The browser preview's scenes (`?ha=<scene>`) come from
+// `heyAppu.state` events (sent whole on each change, and as it turns on or off). The browser preview's scenes (`?ha=<scene>`) come from
 // dev/heyAppuDemo.ts instead.
 import { useEffect, useState } from 'react';
 import type { HeyAppuState } from '@appubot/protocol';
@@ -9,6 +9,8 @@ import { useStore } from '../../../lib/store';
 export function useHeyAppu(demo: HeyAppuState | null): HeyAppuState | null {
   const [state, setState] = useState<HeyAppuState | null>(demo);
   const conn = useStore((s) => s.conn);
+  // read again as the switch turns (main says so too, with the state as it turns)
+  const enabled = useStore((s) => !!s.settings?.heyAppu?.enabled);
   useEffect(() => {
     if (demo) return;
     let gone = false;
@@ -24,6 +26,6 @@ export function useHeyAppu(demo: HeyAppuState | null): HeyAppuState | null {
     let gone = false;
     rpc('heyAppu.get', {}).then((s) => { if (!gone) setState(s); }, () => undefined);
     return () => { gone = true; };
-  }, [demo, conn]);
+  }, [demo, conn, enabled]);
   return demo ?? state;
 }

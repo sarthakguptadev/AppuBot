@@ -110,6 +110,12 @@ export class HeyAppuFrames implements FrameStore {
     for (const w of [...this.waiters]) if (f.meta.capturedAt > w.at) { this.waiters.delete(w); w.resolve(f); }
   }
 
+  /** the helper starts its stream again (each run does), numbering its frames from 1: the old ones go */
+  restart(): void {
+    this.ring.length = 0;
+    this.metas.length = 0;
+  }
+
   latest(): Frame | undefined {
     const f = this.ring.at(-1);
     return f && this.plannable(f) ? f : undefined;

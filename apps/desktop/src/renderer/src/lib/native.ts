@@ -79,6 +79,7 @@ const fallback: AppuBotDesktopApi = {
   onGlanceShape: () => () => undefined,
   glanceHit: () => undefined,
   glanceActive: () => undefined,
+  glanceSeen: () => undefined,
   onGlancePointer: () => () => undefined,
   onHeyAppuOpen: () => () => undefined,
   onHeyAppuTalk: () => () => undefined,

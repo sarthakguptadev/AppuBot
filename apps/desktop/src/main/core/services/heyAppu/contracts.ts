@@ -242,6 +242,8 @@ export interface FrameStore {
   held(): { reason: HeyAppuHeldReason; since: number } | undefined;
   /** a region of a frame, upscaled for `inspect` (≤4×, ~640 px long edge) or as is for `copy` */
   crop(frame: Frame, rect: HeyAppuRect, zoom: boolean): Promise<HeyAppuImage>;
+  /** the helper's stream starts again and numbers its frames from 1: forget the frames before */
+  restart?(): void;
 }
 
 export interface ElementStore {

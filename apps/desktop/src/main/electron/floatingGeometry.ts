@@ -105,20 +105,62 @@ export function talkShortcutFor(setting: string, platform: NodeJS.Platform): str
 export interface HeyAppuKeys { talk: string | null; open: string | null; choices: string[]; pushToTalk: string | null }
 
 /**
+ * The order Hey Appu takes free choices in. On a Mac, Control-Option-Space switches input sources and Option-Space is
+ * push to talk's, so Hey Appu starts from Control-Shift-Space.
+ */
+function heyAppuOrder(platform: NodeJS.Platform): string[] {
+  const choices = talkShortcutChoices(platform);
+  if (platform !== 'darwin') return choices;
+  const first = ['Control+Shift+Space', 'Command+Shift+Space'];
+  return [...first, ...choices.filter((c) => !first.includes(c))];
+}
+
+/**
  * Hey Appu's two shortcuts (`settings.heyAppu.talkShortcut`, `openShortcut`): each is one of push to talk's choices,
- * never the one push to talk holds while it is on, and never the other. A setting that is empty, not a choice or taken
- * goes to the first free choice, talk before open (null: none is free).
+ * never the one push to talk holds while it is on, never one the system keeps for itself (`system`, e.g. macOS's input
+ * source switching), and never the other. A setting that is empty, not a choice or taken goes to the first free
+ * choice in Hey Appu's order, talk before open (null: none is free).
  */
 export function heyAppuKeys(
   floating: { talk: boolean; talkShortcut: string },
   heyAppu: { talkShortcut: string; openShortcut: string },
   platform: NodeJS.Platform,
+  system: readonly string[] = [],
 ): HeyAppuKeys {
   const choices = talkShortcutChoices(platform);
+  const order = heyAppuOrder(platform);
   const pushToTalk = floating.talk ? talkShortcutFor(floating.talkShortcut, platform) : null;
-  const pick = (want: string, taken: (string | null)[]): string | null =>
-    (choices.includes(want) && !taken.includes(want) ? want : choices.find((c) => !taken.includes(c)) ?? null);
+  const pick = (want: string, taken: (string | null)[]): string | null => {
+    const busy = [...taken, ...system];
+    return choices.includes(want) && !busy.includes(want) ? want : order.find((c) => !busy.includes(c)) ?? null;
+  };
   const talk = pick(heyAppu.talkShortcut, [pushToTalk]);
   const open = pick(heyAppu.openShortcut, [pushToTalk, talk]);
   return { talk, open, choices, pushToTalk };
+}
+
+/** macOS's modifier flags in its keyboard shortcuts' settings (com.apple.symbolichotkeys) */
+const MAC_MODS: [number, string][] = [[1 << 18, 'Control'], [1 << 19, 'Alt'], [1 << 20, 'Command'], [1 << 17, 'Shift']];
+/** Space's key code on a Mac */
+const MAC_SPACE = 49;
+
+/**
+ * The shortcuts with Space that macOS keeps for itself and has switched on (input sources, Spotlight and the rest), as
+ * accelerators, from `defaults export com.apple.symbolichotkeys` read as JSON. macOS takes these before any app sees
+ * them, so registering one succeeds and it never fires.
+ */
+export function macSystemShortcuts(json: string): string[] {
+  let all: unknown;
+  try { all = (JSON.parse(json) as { AppleSymbolicHotKeys?: unknown }).AppleSymbolicHotKeys; } catch { return []; }
+  if (!all || typeof all !== 'object') return [];
+  const out = new Set<string>();
+  for (const v of Object.values(all as Record<string, unknown>)) {
+    const e = v as { enabled?: unknown; value?: { parameters?: unknown } } | null;
+    const p = e?.value?.parameters;
+    if (!e || (e.enabled !== true && e.enabled !== 1) || !Array.isArray(p) || Number(p[1]) !== MAC_SPACE) continue;
+    const flags = Number(p[2]);
+    const mods = MAC_MODS.filter(([bit]) => (flags & bit) !== 0).map(([, name]) => name);
+    if (mods.length) out.add([...mods, 'Space'].join('+'));
+  }
+  return [...out];
 }

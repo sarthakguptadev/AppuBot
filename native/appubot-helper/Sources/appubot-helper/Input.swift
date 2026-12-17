@@ -122,6 +122,13 @@ func cmdInputIdle(_ p: Params) throws -> Any {
     return ["seconds": seconds]
 }
 
+/// The modifier keys held down right now (Hey Appu's talk key: the keys coming up end a held turn).
+func cmdModifiers(_ p: Params) throws -> Any {
+    let flags = CGEventSource.flagsState(.combinedSessionState)
+    let names: [(CGEventFlags, String)] = [(.maskControl, "control"), (.maskShift, "shift"), (.maskAlternate, "alt"), (.maskCommand, "command"), (.maskSecondaryFn, "fn")]
+    return ["held": names.filter { flags.contains($0.0) }.map { $0.1 }]
+}
+
 func cmdMouseMove(_ p: Params) throws -> Any {
     guard let pt = try p.xy() else { throw HelperError.invalid("mouse_move requires 'x' and 'y'") }
     let dur = try p.double("duration_ms") ?? 0

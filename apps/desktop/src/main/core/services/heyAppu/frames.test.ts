@@ -32,6 +32,17 @@ describe('the ring', () => {
     expect(store.rejected).toBe(4);
     expect(store.latest()!.meta.seq).toBe(9);
   });
+  it('takes a restarted stream’s frames, numbered from 1 again', () => {
+    const { store } = world();
+    for (let i = 1; i <= 3; i++) store.push(frame(i, 1_000 + i));
+    store.push(frame(1, 9_000));
+    expect(store.latest()!.meta.capturedAt).toBe(1_003);
+    store.restart();
+    expect(store.latest()).toBeUndefined();
+    store.push(frame(1, 9_000));
+    expect(store.latest()!.meta.capturedAt).toBe(9_000);
+    expect(store.bySeq(1)!.meta.capturedAt).toBe(9_000);
+  });
   it('orders by capture time, not arrival', () => {
     const { store } = world();
     store.push(frame(2, 2_000));

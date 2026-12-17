@@ -5,7 +5,7 @@ import {
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
-import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
+import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
 import { LimitSampleSchema, ProviderLimitsSchema } from './limits';
 import { AgentCatalogSchema } from './modelCatalog';
@@ -1246,6 +1246,8 @@ export const Methods = {
     params: z.object({
       audio: z.string().min(1), format: z.enum(['pcm16', 'ogg', 'encoded']).default('pcm16'), mimeType: z.string().optional(),
       language: z.string().optional(), keep: z.boolean().default(false),
+      /** the speech model to hear with, when it is downloaded (Hey Appu's own); absent: Settings › Voice's */
+      model: VoiceSttModelId.optional(),
     }),
     result: z.object({ text: z.string(), durationMs: z.number(), recording: FileAttachmentSchema.optional() }),
   },

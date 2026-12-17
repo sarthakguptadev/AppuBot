@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HeyAppuRunStatus, heyAppuIdle, type HeyAppuState, type HeyAppuStep } from '@appubot/protocol';
 import { en } from '@appubot/chat-core';
 import { islandSize, islandState } from '../glanceModel';
-import { ANNOUNCE_MS, Announcer, countdown, expired, hold, left, orbOf, pillAnswer, resultLook, sessionShows, shareLeft, stopBlindShows, visibleSteps } from './heyAppuModel';
+import { ANNOUNCE_MS, Announcer, countdown, expired, hold, left, orbOf, pillAnswer, resultLook, sessionShows, shareLeft, stopBlindShows, visibleSteps, withTalk } from './heyAppuModel';
 
 const notch = { notchWidth: 185, notchHeight: 32, band: 37, virtual: false };
 const on = (patch: Partial<HeyAppuState>): HeyAppuState => ({ ...heyAppuIdle(true), ...patch });
@@ -15,6 +15,21 @@ describe('the session on the island', () => {
     for (const status of ['listening', 'heard', 'thinking', 'working', 'asking', 'answer', 'handed-off', 'paused', 'done', 'error'] as const) {
       expect(sessionShows(on({ status })), status).toBe(true);
     }
+  });
+
+  it('shows listening the moment the talk key opens the microphone, before main hears of it', () => {
+    expect(withTalk(heyAppuIdle(true), 'opening')?.status).toBe('listening');
+    expect(sessionShows(withTalk(heyAppuIdle(true), 'listening'))).toBe(true);
+    const ended = withTalk(on({ status: 'done', result: { status: 'done' }, request: { text: 'scroll down', origin: 'voice' } as HeyAppuState['request'] }), 'listening');
+    expect(ended?.result).toBeUndefined();
+    expect(ended?.request).toBeUndefined();
+    expect(ended?.heard).toBe('');
+    // at rest, a run going, or off: main's state as it is
+    expect(withTalk(heyAppuIdle(true), 'idle')?.status).toBe('idle');
+    expect(withTalk(heyAppuIdle(true), 'hearing')?.status).toBe('idle');
+    expect(withTalk(on({ status: 'working' }), 'listening')?.status).toBe('working');
+    expect(withTalk(heyAppuIdle(false), 'listening')?.status).toBe('idle');
+    expect(withTalk(null, 'listening')).toBeNull();
   });
 
   it('says Esc can’t stop it while the stop can’t see the window, until the run ends', () => {

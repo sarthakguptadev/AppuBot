@@ -1,0 +1,86 @@
+# Hey Appu in the built app on a real Mac (apps/desktop/src/main/electron/heyAppuApp.e2e.test.ts): the talk key, a
+# spoken request, the island, a real model's plan and the action on the bench's fixture window. It plans with a
+# Claude key (HEYAPPU_E2E_ANTHROPIC_KEY, Haiku), so it runs only where secrets reach: pushes to main and pull requests
+# from this repository's own branches, when Hey Appu, the island or voice changed. Forks get the island part only.
+name: Hey Appu app on macOS
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/src/main/core/services/heyAppu/**'
+      - 'apps/desktop/src/main/core/services/voice*.ts'
+      - 'apps/desktop/src/main/electron/glance.ts'
+      - 'apps/desktop/src/main/electron/heyAppu*.ts'
+      - 'apps/desktop/src/renderer/src/features/floating/**'
+      - 'apps/desktop/src/renderer/src/features/voice/**'
+      - 'packages/protocol/src/heyAppu*.ts'
+      - '.github/workflows/heyappu-mac.yml'
+  push:
+    branches: [main, 'hey-appu-*']
+    paths:
+      - 'apps/desktop/src/main/core/services/heyAppu/**'
+      - 'apps/desktop/src/main/core/services/voice*.ts'
+      - 'apps/desktop/src/main/electron/glance.ts'
+      - 'apps/desktop/src/main/electron/heyAppu*.ts'
+      - 'apps/desktop/src/renderer/src/features/floating/**'
+      - 'apps/desktop/src/renderer/src/features/voice/**'
+      - 'packages/protocol/src/heyAppu*.ts'
+      - '.github/workflows/heyappu-mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heyappu-mac-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Hey Appu app on macOS
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @appubot/desktop...
+      - run: pnpm -C packages/mcp-bridge build
+      - id: swift
+        run: echo "toolchain=$(swift --version 2>&1 | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: native/appubot-helper/.build
+          key: swift-${{ runner.arch }}-${{ github.repository }}-${{ steps.swift.outputs.toolchain }}-${{ hashFiles('native/appubot-helper/Package.resolved', 'native/appubot-helper/Package.swift', 'native/appubot-helper/Sources/**') }}
+          restore-keys: swift-${{ runner.arch }}-${{ github.repository }}-${{ steps.swift.outputs.toolchain }}-
+      - name: helper and fixture
+        run: |
+          (cd native/appubot-helper && swift build -c release -q && codesign --force --sign - .build/release/appubot-helper)
+          native/appubot-helper/.build/release/appubot-helper permissions
+          swiftc -O apps/desktop/bench/computer/targets/mac_target.swift -o "$RUNNER_TEMP/mac_target"
+      - run: pnpm -C apps/desktop exec electron-vite build --logLevel warn
+      # Claude Code: the signed-in agent the first request plans on, and where the key is saved as a person would
+      - run: npm install -g @anthropic-ai/claude-code > /dev/null
+      # the speech model, kept between runs (about 670 MB)
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/voice-models
+          key: heyappu-voice-models-v1
+      - name: end to end
+        env:
+          HEYAPPU_APP_E2E: '1'
+          HEYAPPU_E2E_ANTHROPIC_KEY: ${{ secrets.HEYAPPU_E2E_ANTHROPIC_KEY }}
+          HEYAPPU_E2E_OUT: ${{ runner.temp }}/heyappu-e2e
+          HEYAPPU_E2E_MODELS: ${{ runner.temp }}/voice-models
+          FIXTURE_BIN: ${{ runner.temp }}/mac_target
+        run: pnpm -C apps/desktop exec vitest run src/main/electron/heyAppuApp.e2e.test.ts
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: heyappu-mac-e2e
+          path: ${{ runner.temp }}/heyappu-e2e
+          if-no-files-found: ignore

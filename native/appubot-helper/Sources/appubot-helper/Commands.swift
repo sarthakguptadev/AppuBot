@@ -21,6 +21,7 @@ let commandTable: [String: CommandHandler] = [
     "display_video_stop": cmdDisplayVideoStop,
     "cursor_position": cmdCursorPosition,
     "input_idle": cmdInputIdle,
+    "modifiers": cmdModifiers,
     "mouse_move": cmdMouseMove,
     "click": cmdClick,
     "mouse_down": cmdMouseDown,

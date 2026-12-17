@@ -1,7 +1,7 @@
 /**
  * Which agents and models Hey Appu can plan and check with, read the same way by the desktop's model resolver and by
- * Settings › Hey Appu (which greys out a row with no fast path and marks Slow ones): the ids chat's model picker
- * saves, the API model each Claude id runs, and what each agent's pick supports before any key is looked at.
+ * Settings › Hey Appu (which marks Slow ones and greys out the few that can't): the ids chat's model picker saves,
+ * the API model each Claude id runs, and what each agent's pick supports with the keys saved for it.
  */
 import { APPUBOT_AI_DEFAULT_MODEL, APPUBOT_AI_PROVIDER_ID } from './cloud';
 import { providerBase } from './util';
@@ -37,34 +37,54 @@ export function openCodeModel(id: string): { provider: string; model: string } |
   return { provider: id.slice(0, at), model: id.slice(at + 1) };
 }
 
-/** How a picked agent and model can serve Hey Appu: planner `fast`, `slow` (marked Slow) or `none` (greyed); fast checks or not. */
-export interface HeyAppuPickSupport { planner: 'fast' | 'slow' | 'none'; fastCheck: boolean }
+/** How fast a model serves: `fast`, `slow` (marked Slow) or `none` (greyed out: it can't). */
+export type HeyAppuSpeed = 'fast' | 'slow' | 'none';
+/** How a picked agent and model can serve Hey Appu, as planner and as fast checks. */
+export interface HeyAppuPickSupport { planner: HeyAppuSpeed; fastCheck: HeyAppuSpeed }
 
-/** What an agent's model supports before any key is looked at (a key or sign-in is checked when a run starts). */
-export function heyAppuPickSupport(providerId: string, modelId?: string): HeyAppuPickSupport {
+/** the keys OpenCode reaches a provider with (`OPENCODE_KEYS` in the desktop's resolver) */
+const OPENCODE_KEY_NAMES: Record<string, readonly string[]> = {
+  openrouter: ['OPENROUTER_API_KEY'], groq: ['GROQ_API_KEY'], google: ['GOOGLE_GENERATIVE_AI_API_KEY', 'GEMINI_API_KEY'], openai: ['OPENAI_API_KEY'], xai: ['XAI_API_KEY'],
+};
+
+/**
+ * What an agent's model supports, given the names of the keys saved for that agent (`Provider.keysSaved`): with a
+ * key, the company's API (fast); without one, the agent itself, signed in as it is (Slow). Every model of an agent
+ * that runs can plan and check; only AppuBot AI's models past Sonnet can't (its plan doesn't serve them here).
+ */
+export function heyAppuPickSupport(providerId: string, modelId?: string, keys: readonly string[] = []): HeyAppuPickSupport {
   const base = providerBase(providerId);
-  if (providerId === APPUBOT_AI_PROVIDER_ID || base === 'claude-code') {
-    const slow = claudeSlow(claudeApiModel(modelId));
-    return { planner: slow ? 'slow' : 'fast', fastCheck: !slow };
+  const has = (k: string) => keys.includes(k);
+  const both = (s: HeyAppuSpeed): HeyAppuPickSupport => ({ planner: s, fastCheck: s });
+  if (providerId === APPUBOT_AI_PROVIDER_ID) {
+    const model = claudeApiModel(modelId);
+    if (model !== APPUBOT_AI_DEFAULT_MODEL && !/^claude-(haiku|sonnet)-/.test(model)) return both('none');
+    return both(claudeSlow(model) ? 'slow' : 'fast');
   }
-  if (base === 'codex') return { planner: 'slow', fastCheck: false };
-  if (base === 'grok') return { planner: 'fast', fastCheck: false };
+  if (base === 'claude-code') return both(has('ANTHROPIC_API_KEY') && !claudeSlow(claudeApiModel(modelId)) ? 'fast' : 'slow');
+  if (base === 'codex') return { planner: 'slow', fastCheck: has('OPENAI_API_KEY') ? 'fast' : 'slow' };
+  if (base === 'grok') return both(has('XAI_API_KEY') ? 'fast' : 'slow');
   if (base === 'opencode') {
     const m = modelId ? openCodeModel(modelId) : undefined;
-    if (!m || m.provider === 'opencode') return { planner: 'none', fastCheck: false };
-    return { planner: m.provider === 'ollama' || m.provider === 'lmstudio' ? 'slow' : 'fast', fastCheck: false };
+    if (!m || m.provider === 'opencode' || LOCAL_PROVIDERS.has(m.provider)) return both('slow');
+    const names = OPENCODE_KEY_NAMES[m.provider];
+    // a custom server of the person's own answers straight away; a known company only with its key
+    return both(!names || names.some(has) ? 'fast' : 'slow');
   }
-  return { planner: 'none', fastCheck: false };
+  return both('slow');
 }
 
 /** the companies OpenCode reaches with the person's own key, by its provider key */
 const OPENCODE_COMPANIES: Record<string, string> = { openrouter: 'OpenRouter', groq: 'Groq', google: 'Google', openai: 'OpenAI', xai: 'xAI' };
+/** the companies other agents send what they're given to, by agent */
+const AGENT_COMPANIES: Record<string, string> = { cursor: 'Cursor', copilot: 'GitHub', gemini: 'Google' };
+
 /** OpenCode providers that are servers on this computer */
 const LOCAL_PROVIDERS = new Set(['ollama', 'lmstudio']);
 
 /**
  * The company a pick sends the screen to (consent is per company), as the desktop's planners and fast checks name it;
- * null when no screen leaves this computer (a local server, or a pick with no fast path). Automatic (no pick) is
+ * null when no screen leaves this computer (a local server). OpenCode's free models go to OpenCode; any other agent to its own company. Automatic (no pick) is
  * AppuBot AI: Anthropic. A custom model server is its provider key unless the caller knows it runs on this computer.
  */
 export function heyAppuCompany(providerId: string | undefined, modelId?: string, opts: { localServer?: boolean } = {}): string | null {
@@ -75,10 +95,10 @@ export function heyAppuCompany(providerId: string | undefined, modelId?: string,
   if (base === 'grok') return 'xAI';
   if (base === 'opencode') {
     const m = modelId ? openCodeModel(modelId) : undefined;
-    if (!m || m.provider === 'opencode') return null;
+    if (!m || m.provider === 'opencode') return 'OpenCode';
     const known = OPENCODE_COMPANIES[m.provider];
     if (known) return known;
     return opts.localServer || LOCAL_PROVIDERS.has(m.provider) ? null : m.provider;
   }
-  return null;
+  return AGENT_COMPANIES[base] ?? base;
 }

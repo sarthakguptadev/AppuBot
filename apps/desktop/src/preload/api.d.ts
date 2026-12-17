@@ -192,6 +192,11 @@ export interface AppuBotDesktopApi {
   glanceHit(hit: boolean): void;
   /** The island is in use, from the pointer arriving until its close has settled: it stays on its screen and may hold the keyboard. */
   glanceActive(active: boolean): void;
+  /**
+   * The island shows what keeps Hey Appu from listening, with no run going: pictures of the screen may show it (else it
+   * is left out of them while Hey Appu keeps AppuBot out of its frames).
+   */
+  glanceSeen(seen: boolean): void;
   /** Linux, which forwards no pointer moves to a click-through window: where the pointer is, in the window's px. */
   onGlancePointer(cb: (p: { x: number; y: number }) => void): () => void;
   /** Hey Appu's open shortcut: open the island's panel with the caret in its ask box */

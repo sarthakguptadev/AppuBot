@@ -129,6 +129,7 @@ const api: AppuBotDesktopApi = {
   },
   glanceHit: (hit) => ipcRenderer.send('appubot:glanceHit', hit),
   glanceActive: (active) => ipcRenderer.send('appubot:glanceActive', active),
+  glanceSeen: (seen) => ipcRenderer.send('appubot:glanceSeen', seen),
   onGlancePointer: (cb) => {
     const h = (_e: Electron.IpcRendererEvent, p: { x: number; y: number }) => cb(p);
     ipcRenderer.on('appubot:glancePointer', h);

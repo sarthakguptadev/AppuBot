@@ -594,6 +594,17 @@ export type HeyAppuPauseReason = z.infer<typeof HeyAppuPauseReason>;
 export const HeyAppuStopBlind = z.enum(['elevated', 'no-global-input']);
 export type HeyAppuStopBlind = z.infer<typeof HeyAppuStopBlind>;
 
+/**
+ * What the person can do in one tap on the island about something in the way: sign in to a model that can plan, allow
+ * the microphone, Accessibility or Screen Recording, or get the speech model.
+ */
+export const HeyAppuFix = z.enum(['sign-in', 'microphone', 'accessibility', 'screen-recording', 'speech']);
+export type HeyAppuFix = z.infer<typeof HeyAppuFix>;
+
+/** A modifier key, as the helper reports it held (`heyAppu.held`). */
+export const HeyAppuModifier = z.enum(['control', 'shift', 'alt', 'command', 'fn']);
+export type HeyAppuModifier = z.infer<typeof HeyAppuModifier>;
+
 /** One step chip: a line's label in our words (`Click "Search"`), and how far it got. */
 export const HeyAppuStepSchema = z.object({
   cmdId: z.string().min(1).max(64),
@@ -625,6 +636,8 @@ export type HeyAppuRequestOrigin = z.infer<typeof HeyAppuRequestOrigin>;
  * - `fallback`: the model this run fell back to, shown once per session as one word on the step chip.
  * - `screenTo`: the company that receives the screen ("Anthropic"); absent: the screen leaves this computer for no one.
  * - `voiceLocal`: speech is heard on this computer only.
+ * - `result.fix`: what the person can do about a run that couldn't go, in one tap.
+ * - `speech`: the speech model Hey Appu hears with (`settings.heyAppu.speech`, else the one for the system's language).
  * - `stopBlind`: Esc can't stop Hey Appu right now: an admin window is in front (Windows: the keyboard hook can't see
  *   it), or this desktop has no global keyboard hook at all (Wayland). With `no-global-input` Background and Drive
  *   runs are refused.
@@ -643,12 +656,15 @@ export const HeyAppuStateSchema = z.object({
   answer: z.object({ text: z.string().max(HEY_APPU_LIMITS.answerChars), spoken: z.boolean().optional() }).optional(),
   handoff: z.object({ botId: z.string().max(64), threadId: z.string().max(64) }).optional(),
   paused: z.object({ reason: HeyAppuPauseReason, by: z.string().max(80).optional() }).optional(),
-  result: z.object({ status: HeyAppuRunStatus, message: z.string().max(300).optional() }).optional(),
+  result: z.object({ status: HeyAppuRunStatus, message: z.string().max(300).optional(), fix: HeyAppuFix.optional().catch(undefined) }).optional(),
   /** the run waits for the person to agree that this company may receive the screen (status `asking`) */
   consent: z.object({ company: z.string().min(1).max(60) }).optional(),
   fallback: z.string().max(40).optional(),
   screenTo: z.string().max(60).optional(),
+  /** the run plans on a slow model (an agent the person is signed in to), shown as Slow beside `screenTo` */
+  slow: z.boolean().optional(),
   voiceLocal: z.boolean(),
+  speech: z.string().max(64).optional(),
   stopBlind: HeyAppuStopBlind.optional(),
   /** a Live mode call is going (`heyAppu.live.*`) */
   live: z.object({ callId: z.string().min(1).max(64) }).optional(),
@@ -796,6 +812,10 @@ export type HeyAppuAppNotes = z.infer<typeof HeyAppuAppNotesSchema>;
  * - `seeAppu`: frames may include AppuBot's own windows.
  * - `consent`: the companies the person agreed may receive the screen, and when.
  * - `defaultBot`: the bot long jobs go to (absent: the one named, else the most recent).
+ * - `speech`: the speech model Hey Appu hears with (absent: Automatic, the one for the system's language; voiceModels.ts
+ *   `speechModelFor`). Dictation keeps its own (`settings.voice.sttModel`).
+ * - `introDone`: the island's first run (what to allow, the key, one try) was finished or closed.
+ * - `offerHidden`: the island's "Turn on" row was dismissed while Hey Appu was off.
  */
 export const HeyAppuSettingsSchema = z.object({
   enabled: z.boolean().catch(false),
@@ -818,6 +838,9 @@ export const HeyAppuSettingsSchema = z.object({
   seeAppu: z.boolean().catch(false),
   consent: z.array(z.object({ company: z.string().min(1).max(60), at: z.number().min(0) })).max(20).catch([]),
   defaultBot: z.string().min(1).max(64).optional().catch(undefined),
+  speech: z.string().min(1).max(64).optional().catch(undefined),
+  introDone: z.boolean().catch(false),
+  offerHidden: z.boolean().catch(false),
 });
 export type HeyAppuSettings = z.infer<typeof HeyAppuSettingsSchema>;
 
@@ -839,6 +862,13 @@ const LiveEvent = z.record(z.string(), z.unknown()).refine((e) => JSON.stringify
  * Hey Appu's methods, for this computer's own windows only (a paired device can't start or steer a run). Every one but
  * `heyAppu.get` refuses while `settings.heyAppu.enabled` is off.
  * - `heyAppu.get`: the state now.
+ * - `heyAppu.check`: what the next run would plan with (null: nothing can plan, so the island says so before listening),
+ *   and the companies the person hasn't agreed yet may see the screen.
+ * - `heyAppu.fix`: one tap on the island's fix: `sign-in` opens the app where a model is signed in to; Accessibility and
+ *   Screen Recording are asked for (System Settings opens where macOS no longer asks). The microphone and the speech
+ *   model are the island's own (the window's microphone prompt, `voice.models.download`).
+ * - `heyAppu.held`: the modifier keys held down now, so a held talk key ends when its keys come up even when the
+ *   island never sees them come up (null: it can't be known here).
  * - `heyAppu.warm`: the island opened or the talk key went down: open the planner's connection, warm the default bot.
  * - `heyAppu.listen`: listening started, heard more (the words so far) or ended, from the island's microphone.
  * - `heyAppu.start`: a request, typed or heard (`pointer`: where the pointer was when the talk key came up, in screen
@@ -870,6 +900,12 @@ const LiveEvent = z.record(z.string(), z.unknown()).refine((e) => JSON.stringify
 export const HeyAppuMethods = {
   'heyAppu.get': { params: z.object({}), result: HeyAppuStateSchema },
   'heyAppu.warm': { params: z.object({}), result: Ok },
+  'heyAppu.check': {
+    params: z.object({}),
+    result: z.object({ planner: z.object({ label: z.string().max(80), company: z.string().max(60), slow: z.boolean().optional() }).nullable(), consent: z.array(z.string().max(60)).max(10) }),
+  },
+  'heyAppu.fix': { params: z.object({ fix: HeyAppuFix }), result: Ok },
+  'heyAppu.held': { params: z.object({}), result: z.object({ modifiers: z.array(HeyAppuModifier).max(5).nullable() }) },
   'heyAppu.listen': { params: z.object({ phase: z.enum(['start', 'partial', 'end']), text: z.string().max(2_000).optional() }), result: Ok },
   'heyAppu.start': {
     params: z.object({ text: z.string().min(1).max(HEY_APPU_LIMITS.typedLineChars), origin: HeyAppuRequestOrigin, pointer: HeyAppuPointSchema.optional() }),

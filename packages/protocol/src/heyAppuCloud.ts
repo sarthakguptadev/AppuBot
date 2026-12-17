@@ -134,6 +134,35 @@ export function heyAppuCheckBody(request: Pick<HeyAppuCheckRequest, 'questions' 
   };
 }
 
+const sample = (q: HeyAppuAskedQuestion): unknown => (q.kind === 'predicate' ? 0.1 : q.kind === 'choice' ? q.options![0] : 1);
+
+/**
+ * A check asked as text, for a model with no forced tool (an agent the person is signed in to): the same wording,
+ * answered with one JSON object whose fields are the questions, read back with `heyAppuCheckJson` and
+ * `heyAppuReadCheck`.
+ */
+export function heyAppuCheckPrompt(questions: readonly HeyAppuQuestion[]): string {
+  const asked = heyAppuAskedQuestions(questions);
+  return [
+    CHECK_SYSTEM.replace('with the answer tool', 'in one JSON object'), '',
+    ...asked.flatMap((q) => [`${q.name}: ${q.ask}`, howToAnswer(q), '']),
+    `Reply with the JSON object alone, on one line, one field per question, shaped like ${JSON.stringify(Object.fromEntries(asked.map((q) => [q.name, sample(q)])))}. Use no tools.`,
+  ].join('\n');
+}
+
+/** The first JSON object in a reply's text (fenced or not); undefined when there is none. */
+export function heyAppuCheckJson(text: string): unknown {
+  for (let at = text.indexOf('{'); at >= 0; at = text.indexOf('{', at + 1)) {
+    const end = text.indexOf('}', at);
+    if (end < 0) return undefined;
+    try {
+      const v = JSON.parse(text.slice(at, end + 1)) as unknown;
+      if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+    } catch { /* not this one */ }
+  }
+  return undefined;
+}
+
 /** The answer tool's input out of a Messages response's `content`; undefined when the model didn't call it. */
 export function heyAppuCheckToolInput(content: unknown): unknown {
   if (!Array.isArray(content)) return undefined;

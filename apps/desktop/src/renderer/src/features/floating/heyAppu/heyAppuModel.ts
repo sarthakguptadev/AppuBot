@@ -8,6 +8,21 @@ export function sessionShows(s: HeyAppuState | null): boolean {
   return !!s?.enabled && s.status !== 'idle';
 }
 
+/** statuses with no run going: a press of the talk key shows listening at once, before main hears of it */
+const RESTING = new Set<HeyAppuStatus>(['idle', 'done', 'answer', 'error']);
+
+/**
+ * Hey Appu's state as the island shows it while its own microphone opens or listens: listening, with nothing heard yet,
+ * until main's state catches up (a run going keeps its own state).
+ */
+export function withTalk(s: HeyAppuState | null, phase: 'idle' | 'opening' | 'listening' | 'hearing'): HeyAppuState | null {
+  if (!s?.enabled || (phase !== 'opening' && phase !== 'listening') || !RESTING.has(s.status)) return s;
+  return {
+    ...s, status: 'listening', heard: '', request: undefined, steps: [], result: undefined, answer: undefined, instant: undefined,
+    handoff: undefined, confirm: undefined, consent: undefined, paused: undefined,
+  };
+}
+
 /** Esc can't stop the run here (an admin window in front on Windows, no global keys on Wayland): said until it ends. */
 export function stopBlindShows(s: HeyAppuState): boolean {
   return !!s.stopBlind && !s.result;

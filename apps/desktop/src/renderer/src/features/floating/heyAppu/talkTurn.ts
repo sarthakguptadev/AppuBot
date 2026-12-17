@@ -12,8 +12,25 @@ import { Segmenter, joinSegments } from '../../voice/segmenter';
 
 /** quiet before the key comes up that already sends the last phrase to be heard */
 export const EARLY_PAUSE_MS = 250;
-/** a tap that hears no speech for this long ends with nothing */
+/** a turn that hears no speech for this long ends with nothing */
 export const NOTHING_SAID_MS = 8000;
+/**
+ * quiet after speech that ends a held turn whose keys can't be watched (no helper to ask, and the keyboard reached the
+ * island only after they came up, or never did): a held turn is never left listening
+ */
+export const HELD_QUIET_MS = 2500;
+
+const MODIFIER: Record<string, 'control' | 'shift' | 'alt' | 'command'> = {
+  control: 'control', ctrl: 'control', shift: 'shift', alt: 'alt', option: 'alt',
+  command: 'command', cmd: 'command', commandorcontrol: 'command', cmdorctrl: 'command', super: 'command', meta: 'command',
+};
+
+/** Whether a shortcut's modifier keys are all held (a Mac's accelerator, as Electron writes it); null: it has none to watch. */
+export function talkKeysHeld(accelerator: string, held: readonly string[]): boolean | null {
+  const mods = accelerator.split('+').slice(0, -1).map((k) => MODIFIER[k.trim().toLowerCase()]).filter((m) => !!m);
+  if (!mods.length) return null;
+  return mods.every((m) => held.includes(m));
+}
 
 export type Hear = (pcm: Int16Array) => Promise<string>;
 
@@ -71,11 +88,16 @@ export class TalkTurn {
     }
   }
 
-  /** A tap's turn is over: speech came and then the quiet that ends a sentence (or a thought), or nothing came at all. */
-  over(held: boolean): boolean {
+  /**
+   * The turn is over. Held with its keys watched (`watched`), only their coming up ends it (or the cap). Otherwise:
+   * nothing was said at all, or speech came and then the quiet that ends a sentence (or a thought); held with its keys
+   * unwatched, a longer quiet, as their coming up may never be seen.
+   */
+  over(held: boolean, watched = false): boolean {
     if (this.ms >= this.o.maxMs) return true;
-    if (held) return false;
+    if (held && watched) return false;
     if (!this.spoke) return this.ms >= NOTHING_SAID_MS;
+    if (held) return this.seg.quietMs >= HELD_QUIET_MS;
     const last = this.done.length && this.done.every((t) => t !== null) ? this.done[this.done.length - 1] ?? null : null;
     return this.seg.quietMs >= endQuietMs(last, this.o.careful);
   }

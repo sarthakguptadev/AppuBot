@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeyAppuSettingsSchema, type HeyAppuAnswer, type HeyAppuSettings, type HeyAppuState } from '@appubot/protocol';
 import type { CoreCtx } from '../../context';
+import { silentLogger } from '../../util';
 import { ActorLeaseHolder } from '../actorLease';
 import type { HelperTransport } from '../nativeHelper';
 import type { Decider } from './contracts';
@@ -204,7 +205,7 @@ describe('Hey Appu on and off', () => {
       },
       computer: { actors: new ActorLeaseHolder(90_000), helper: () => helper },
     };
-    const ctx = { s, bus: { emit: () => undefined }, deps: {} } as unknown as CoreCtx;
+    const ctx = { s, bus: { emit: () => undefined }, deps: {}, log: silentLogger } as unknown as CoreCtx;
     const turn = (on: boolean) => (ctx.s.settings.update as (p: object) => void)({ heyAppu: { ...settings.heyAppu, enabled: on } });
     return { ctx, turn };
   }
@@ -227,6 +228,20 @@ describe('Hey Appu on and off', () => {
     turn(true);
     stop();
     expect(ctx.s.heyAppu).toBeUndefined();
+  });
+
+  it('tells the islands as it turns on and off, so a talk key pressed right after is heard', () => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    const { ctx, turn } = app(false, fakePipe().transport);
+    const sent: { enabled: boolean }[] = [];
+    (ctx as unknown as { bus: { emit: (e: string, p: unknown) => void } }).bus.emit = (e, payload) => { if (e === 'heyAppu.state') sent.push(payload as { enabled: boolean }); };
+    const stop = runHeyAppu(ctx, models);
+    expect(sent).toEqual([]);
+    turn(true);
+    expect(sent.at(-1)?.enabled).toBe(true);
+    turn(false);
+    expect(sent.at(-1)?.enabled).toBe(false);
+    stop();
   });
 
   it('stays off without the Mac helper', () => {

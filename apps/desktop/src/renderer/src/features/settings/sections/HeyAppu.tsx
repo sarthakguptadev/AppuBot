@@ -45,16 +45,17 @@ const CONTROL = 'w-full @min-[440px]:w-auto';
 
 /**
  * A model row: chat's picker, its "Automatic" row while none is picked. `levels`: false keeps no level (Fast checks run
- * without thinking). `use`: what the model is for; a model with no fast path for it is greyed out, a slow planner tagged.
+ * without thinking). `use`: what the model is for; every model of the person's agents serves, a slow one tagged Slow
+ * (the agent itself, with no key of the company's saved); the few that can't are greyed out.
  */
 function ModelRow({ title, pick, levels, use, onPick }: { title: string; pick: HeyAppuModelPick | undefined; levels: boolean; use: 'planner' | 'fastCheck'; onPick: (p: HeyAppuModelPick | undefined) => void }) {
   const t = useT();
   const fallback = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
+  const providers = useStore((s) => s.providers);
   const rowNote = useCallback((providerId: string, modelId: string) => {
-    const support = heyAppuPickSupport(providerId, modelId);
-    if (use === 'fastCheck') return support.fastCheck ? undefined : { off: t('heyAppu.settings.unsupported') };
-    return support.planner === 'none' ? { off: t('heyAppu.settings.unsupported') } : support.planner === 'slow' ? { tag: t('heyAppu.settings.slow') } : undefined;
-  }, [use, t]);
+    const speed = heyAppuPickSupport(providerId, modelId, providers.find((p) => p.id === providerId)?.keysSaved)[use];
+    return speed === 'none' ? { off: t('heyAppu.settings.unsupported') } : speed === 'slow' ? { tag: t('heyAppu.settings.slow') } : undefined;
+  }, [use, t, providers]);
   return (
     <SettingRow title={title} controlClassName={CONTROL}>
       <ModelPicker

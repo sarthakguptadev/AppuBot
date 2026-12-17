@@ -11,6 +11,7 @@ import { useStore } from '../../../lib/store';
 import { PermissionRows, refreshComputerStatus } from '../../computer/PermissionRows';
 import { shortcutLabel } from '../../floating/shortcut';
 import { useHeyAppu } from '../../floating/heyAppu/useHeyAppu';
+import { updateHeyAppu } from '../../floating/heyAppu/IslandIntro';
 
 const TRIED = 'appubot.heyAppu.tried';
 
@@ -36,7 +37,12 @@ export function HeyAppuSetup({ open, talkKey, onClose }: { open: boolean; talkKe
   useEffect(() => { if (open && step === 'try' && state?.instant && state.result?.status === 'done') setWorked(true); }, [open, step, state]);
   useEffect(() => { if (!open) setWorked(false); }, [open]);
 
-  const done = () => { if (worked) markTried(); onClose(); };
+  const done = () => {
+    if (worked) markTried();
+    // the island's first run is this sheet's: not offered again
+    updateHeyAppu({ introDone: true });
+    onClose();
+  };
   const keys = talkKey ? shortcutLabel(talkKey, PLATFORM, t('general.onScreen.space')) : null;
   return (
     <Dialog

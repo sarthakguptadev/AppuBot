@@ -37,6 +37,8 @@ export interface TranscribeInput {
   mimeType?: string;
   /** overrides `settings.voice.language` ('auto': the model finds it) */
   language?: string;
+  /** the speech model to hear with when it is downloaded (Hey Appu's own), instead of the settings' */
+  model?: VoiceSttModelId;
 }
 export interface TranscribeResult { text: string; durationMs: number }
 
@@ -247,7 +249,7 @@ export class VoiceService {
       const rt = this.runtime();
       // it only reads aloud: no speech model to download, so no "download it" either
       if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? t('main.voice.noHearing'));
-      model = rt.supported ? this.sttModel() : null;
+      model = !rt.supported ? null : o.model && this.store.state(o.model).phase === 'ready' ? o.model : this.sttModel();
       if (!model) throw new RpcError('voice_not_ready', t('main.voice.speechModelMissing'));
     }
     const pcm16 = await this.decode(o);

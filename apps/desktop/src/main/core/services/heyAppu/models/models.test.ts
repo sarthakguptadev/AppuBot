@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,11 +11,13 @@ import { readAnswers } from '../decider';
 import { DecisionUnavailable, MalformedDecision, PlannerError, type Decider, type PlanDelta, type PlannerModel } from '../contracts';
 import { AnthropicKeyPlanner } from './anthropicKey';
 import { claudeApiModel, claudeSlow, coordinateSpaceOf, modelLabel, openCodeModel } from './catalog';
-import { CLAUDE_CLI_PLANNER, claudeCliArgs } from './claudeCli';
+import { AgentSessionPlanner, agentMessage, type AgentTurn, type AgentTurns } from './agentSession';
+import { ClaudeCliPlanner, claudeCliArgs } from './claudeCli';
 import { CodexAppServerPlanner, LINES_TOOL, toolLines } from './codexAppServer';
 import { FallbackPlanner, HeyAppuModels, chainDecider, fastCheckFor, pickSupport, plannerFor, type AgentState, type ModelDeps } from './index';
 import { OpenAiCompatiblePlanner, isLocalUrl } from './openaiCompatible';
 import { decisionsQuestion, openaiDecisionsDecider } from './openaiDecisions';
+import { plannerDecider } from './plannerDecider';
 import { IDLE_EXIT_MS, IdleTimer, type ProgramCli } from './process';
 
 const request: HeyAppuPlanRequest = { system: 'sys', text: 'open a new tab', images: [{ mime: 'image/jpeg', data: 'AAAA' }], maxTokens: 300 };
@@ -78,16 +81,16 @@ describe('slow-model tagging', () => {
     expect(claudeSlow('claude-opus-5-5')).toBe(true);
   });
 
-  it('tags picker rows fast, Slow or unavailable', () => {
-    expect(pickSupport(APPUBOT_AI_PROVIDER_ID)).toEqual({ planner: 'fast', fastCheck: true });
-    expect(pickSupport(APPUBOT_AI_PROVIDER_ID, 'sonnet')).toEqual({ planner: 'slow', fastCheck: false });
-    expect(pickSupport('claude-code', 'haiku')).toEqual({ planner: 'fast', fastCheck: true });
-    expect(pickSupport('codex', 'gpt-5.5')).toEqual({ planner: 'slow', fastCheck: false });
-    expect(pickSupport('grok')).toEqual({ planner: 'fast', fastCheck: false });
-    expect(pickSupport('opencode', 'openrouter/google/gemini-3.1-flash-lite')).toEqual({ planner: 'fast', fastCheck: false });
-    expect(pickSupport('opencode', 'ollama/qwen3')).toEqual({ planner: 'slow', fastCheck: false });
-    expect(pickSupport('opencode', 'opencode/big-pickle')).toEqual({ planner: 'none', fastCheck: false });
-    expect(pickSupport('cursor')).toEqual({ planner: 'none', fastCheck: false });
+  it('tags picker rows fast or Slow, and greys out only what can’t serve', () => {
+    expect(pickSupport(APPUBOT_AI_PROVIDER_ID)).toEqual({ planner: 'fast', fastCheck: 'fast' });
+    expect(pickSupport(APPUBOT_AI_PROVIDER_ID, 'sonnet')).toEqual({ planner: 'slow', fastCheck: 'slow' });
+    expect(pickSupport(APPUBOT_AI_PROVIDER_ID, 'opus')).toEqual({ planner: 'none', fastCheck: 'none' });
+    expect(pickSupport('claude-code', 'haiku', ['ANTHROPIC_API_KEY'])).toEqual({ planner: 'fast', fastCheck: 'fast' });
+    expect(pickSupport('claude-code', 'haiku')).toEqual({ planner: 'slow', fastCheck: 'slow' });
+    expect(pickSupport('codex', 'gpt-5.5')).toEqual({ planner: 'slow', fastCheck: 'slow' });
+    expect(pickSupport('grok')).toEqual({ planner: 'slow', fastCheck: 'slow' });
+    expect(pickSupport('opencode', 'opencode/big-pickle')).toEqual({ planner: 'slow', fastCheck: 'slow' });
+    expect(pickSupport('cursor')).toEqual({ planner: 'slow', fastCheck: 'slow' });
   });
 
   it('marks planners Slow as they are made', () => {
@@ -217,7 +220,7 @@ describe('fallback order', () => {
 });
 
 /** the resolver's world: agents, their keys, AppuBot AI's lane */
-function world(o: { settings?: Partial<HeyAppuSettings>; agents?: AgentState[]; env?: Record<string, Record<string, string>>; lane?: 'ready' | 'unpaid' | 'none'; check?: () => Promise<HeyAppuAnswer[]>; offlineRisk?: number; codexCli?: boolean }): ModelDeps {
+function world(o: { settings?: Partial<HeyAppuSettings>; agents?: AgentState[]; env?: Record<string, Record<string, string>>; lane?: 'ready' | 'unpaid' | 'none'; check?: () => Promise<HeyAppuAnswer[]>; offlineRisk?: number; codexCli?: boolean; botsDefault?: { providerId: string; modelId?: string } }): ModelDeps {
   const settings: HeyAppuSettings = { ...HEY_APPU_SETTINGS_DEFAULTS, consent: [{ company: 'Anthropic', at: 1 }], ...o.settings };
   const token: HeyAppuCloudToken = { token: 'ha_x', expiresAt: Date.now() + 3_600_000, ready: o.lane !== 'unpaid' } as HeyAppuCloudToken;
   const lane = o.lane === 'none' ? null : {
@@ -234,8 +237,32 @@ function world(o: { settings?: Partial<HeyAppuSettings>; agents?: AgentState[]; 
     workDir: join(tmpdir(), 'appu-models-test'),
     ...(o.codexCli ? { codexCli: async () => ({ command: 'codex', args: [], env: {} }) } : {}),
     claudeCli: async () => ({ command: 'claude', args: [], env: {} }),
+    agentTurns: fakeAgent(['click 1 2\n']).open,
+    ...(o.botsDefault ? { botsDefault: () => o.botsDefault } : {}),
     offlineRisk: () => o.offlineRisk,
   };
+}
+
+/** an agent's sessions: each turn answers with the pieces (or fails), and records what it was sent */
+function fakeAgent(pieces: string[] | Error, opts: { images?: boolean; stopReason?: string; opening?: Error } = {}) {
+  const opened: { providerId: string; modelId?: string; sent: unknown[][]; closed: boolean }[] = [];
+  const open: AgentTurns = async (providerId, modelId) => {
+    if (opts.opening) throw opts.opening;
+    const rec = { providerId, ...(modelId ? { modelId } : {}), sent: [] as unknown[][], closed: false };
+    opened.push(rec);
+    const turn: AgentTurn = {
+      images: opts.images ?? false,
+      async ask(blocks, onText) {
+        rec.sent.push(blocks);
+        if (pieces instanceof Error) throw pieces;
+        for (const p of pieces) onText(p);
+        return { stopReason: opts.stopReason ?? 'end_turn', usage: { input: 10, output: 2 } };
+      },
+      close() { rec.closed = true; },
+    };
+    return turn;
+  };
+  return { open, opened };
 }
 const agent = (id: string, more: Partial<AgentState> = {}): AgentState => ({ id, installed: true, enabled: true, ...more });
 
@@ -247,12 +274,21 @@ describe('resolving the pick', () => {
     expect(r.needsConsent).toEqual([]);
   });
 
-  it('falls to the person’s key when the plan can’t pay, and to the Demo model when there is nothing', async () => {
+  it('falls to the person’s key when the plan can’t pay, and to nothing (never a demo) when there is none', async () => {
     const r = await new HeyAppuModels(world({ lane: 'unpaid', agents: [agent('claude-code')], env: { 'claude-code': { ANTHROPIC_API_KEY: 'k' } } })).resolve();
     expect(r.planners.map((p) => p.id)).toEqual([`anthropic-key:${APPUBOT_AI_DEFAULT_MODEL}`]);
     const none = await new HeyAppuModels(world({ lane: 'none' })).resolve();
-    expect(none.planners.map((p) => [p.id, p.company, p.demo])).toEqual([['demo', 'This computer', true]]);
-    expect(none.fallback).toBe('Demo');
+    expect(none.planners).toEqual([]);
+    expect(none.fallback).toBeUndefined();
+  });
+
+  it('plans Automatic on a signed-in ChatGPT plan, even with Codex switched off for the bots', async () => {
+    const consent = [{ company: 'OpenAI', at: 1 }];
+    const off = await new HeyAppuModels(world({ settings: { consent }, lane: 'none', agents: [agent('codex', { enabled: false })], codexCli: true })).resolve();
+    expect(off.planners.map((p) => p.id)).toEqual(['chatgpt:default']);
+    for (const p of off.planners) p.close();
+    const out = await new HeyAppuModels(world({ settings: { consent }, lane: 'none', agents: [agent('codex', { enabled: false, auth: { state: 'logged_out' } })], codexCli: true })).resolve();
+    expect(out.planners).toEqual([]);
   });
 
   it('puts the person’s pick first, then AppuBot AI, then their key', async () => {
@@ -271,7 +307,8 @@ describe('resolving the pick', () => {
       [{ providerId: 'codex', modelId: 'gpt-5.5' }, [agent('codex', { enabled: false })], 'not-installed'],
       [{ providerId: 'codex', modelId: 'gone-model' }, [agent('codex')], 'not-in-catalog'],
       [{ providerId: 'codex', modelId: 'gpt-5.5' }, [agent('codex', { auth: { state: 'logged_out' } })], 'signed-out'],
-      [{ providerId: 'cursor' }, [agent('cursor')], 'no-fast-path'],
+      [{ providerId: 'cursor' }, [agent('cursor', { auth: { state: 'logged_out' } })], 'signed-out'],
+      [{ providerId: 'claude-code', modelId: 'sonnet' }, [agent('claude-code', { authStatus: 'needs_auth' })], 'signed-out'],
     ] as const) {
       const r = await new HeyAppuModels(world({ settings: { planner }, agents: [...agents], codexCli: true })).resolve();
       expect(r.pickProblem).toBe(problem);
@@ -287,11 +324,51 @@ describe('resolving the pick', () => {
     for (const p of r.planners) p.close();
   });
 
-  it('never offers the Claude subscription while the terms call is pending', async () => {
-    expect(CLAUDE_CLI_PLANNER).toBe(false);
-    const got = await plannerFor({ providerId: 'claude-code', modelId: 'haiku' }, world({ agents: [agent('claude-code')] }));
-    expect(got).toEqual({ reason: 'no-fast-path' });
-    expect(pickSupport('claude-code', 'haiku').planner).toBe('fast');
+  it('plans on the Claude subscription through Claude Code when there is no key', async () => {
+    const got = await plannerFor({ providerId: 'claude-code', modelId: 'sonnet' }, world({ agents: [agent('claude-code')] }));
+    expect('model' in got && [got.model.id, got.model.company, got.model.slow]).toEqual(['claude-cli:claude-sonnet-5-5', 'Anthropic', true]);
+    const keyed = await plannerFor({ providerId: 'claude-code', modelId: 'haiku' }, world({ agents: [agent('claude-code')], env: { 'claude-code': { ANTHROPIC_API_KEY: 'k' } } }));
+    expect('model' in keyed && keyed.model.id).toBe('anthropic-key:claude-haiku-5-5');
+  });
+
+  it('plans on any other agent the person has through its own session, Slow', async () => {
+    for (const [providerId, modelId, company] of [['grok', undefined, 'xAI'], ['opencode', 'opencode/big-pickle', 'OpenCode'], ['opencode', 'openrouter/x/y', 'OpenRouter'], ['cursor', undefined, 'Cursor']] as const) {
+      const got = await plannerFor({ providerId, ...(modelId ? { modelId } : {}) }, world({ agents: [agent(providerId, { name: 'The agent' })] }));
+      expect('model' in got && [got.model.id, got.model.label, got.model.company, got.model.slow]).toEqual([`agent:${providerId}${modelId ? `:${modelId}` : ''}`, 'The agent', company, true]);
+    }
+  });
+
+  it('plans Automatic on what the person already has when nothing fast is there: the bots’ default first, then the agents signed in', async () => {
+    const consent = ['Anthropic', 'OpenAI', 'xAI', 'OpenCode'].map((company) => ({ company, at: 1 }));
+    const agents = [agent('opencode'), agent('grok'), agent('claude-code'), agent('cursor', { auth: { state: 'logged_out' } }), agent('copilot', { enabled: false })];
+    const r = await new HeyAppuModels(world({ settings: { consent }, lane: 'none', agents, botsDefault: { providerId: 'claude-code', modelId: 'sonnet' } })).resolve();
+    expect(r.planners.map((p) => [p.id, p.slow])).toEqual([['claude-cli:claude-sonnet-5-5', true], ['agent:grok', true], ['agent:opencode', true]]);
+    expect(r.fallback).toBeUndefined();
+    // with nothing fast to check with, the same agent answers the checks, so a run can be confirmed done
+    expect(r.decider.name).toBe('agent:claude-cli:claude-sonnet-5-5');
+    const picked = await new HeyAppuModels(world({ settings: { consent, planner: { providerId: 'grok' } }, lane: 'none', agents })).resolve();
+    expect(picked.decider.name).toBe('agent:agent:grok');
+    const grokFirst = await new HeyAppuModels(world({ settings: { consent }, lane: 'none', agents, botsDefault: { providerId: 'grok', modelId: 'grok-5' } })).resolve();
+    expect(grokFirst.planners.map((p) => p.id)).toEqual(['agent:grok:grok-5', 'claude-cli:haiku', 'agent:opencode']);
+    // the spares after the first are used only where the person already agreed: never asked about
+    const onlyAnthropic = await new HeyAppuModels(world({ settings: { consent: [{ company: 'Anthropic', at: 1 }] }, lane: 'none', agents, botsDefault: { providerId: 'claude-code', modelId: 'sonnet' } })).resolve();
+    expect(onlyAnthropic.planners.map((p) => p.id)).toEqual(['claude-cli:claude-sonnet-5-5']);
+    expect(onlyAnthropic.needsConsent).toEqual([]);
+    const firstAsks = await new HeyAppuModels(world({ settings: { consent: [] }, lane: 'none', agents: [agent('opencode')] })).resolve();
+    expect(firstAsks.needsConsent).toEqual(['OpenCode']);
+    // a fast option still comes first, alone
+    const keyed = await new HeyAppuModels(world({ settings: { consent }, lane: 'unpaid', agents, env: { 'claude-code': { ANTHROPIC_API_KEY: 'k' } }, botsDefault: { providerId: 'grok' } })).resolve();
+    expect(keyed.planners.map((p) => p.id)).toEqual([`anthropic-key:${APPUBOT_AI_DEFAULT_MODEL}`]);
+    // nothing signed in: nothing plans, and the island asks for a sign-in
+    const none = await new HeyAppuModels(world({ settings: { consent }, lane: 'none', agents: [agent('claude-code', { auth: { state: 'logged_out' } }), agent('grok', { authStatus: 'needs_auth' })], botsDefault: { providerId: 'claude-code' } })).resolve();
+    expect(none.planners).toEqual([]);
+  });
+
+  it('asks the fast checks of a picked agent, Slow, and never risk', async () => {
+    const r = await new HeyAppuModels(world({ settings: { fastCheck: { providerId: 'grok' }, consent: [{ company: 'Anthropic', at: 1 }, { company: 'xAI', at: 1 }] }, lane: 'none', agents: [agent('grok')] })).resolve();
+    expect(r.decider.name).toBe('agent:agent:grok');
+    const check = await fastCheckFor({ providerId: 'grok' }, world({ agents: [agent('grok')] }));
+    expect('slow' in check && check.slow).toBe(true);
   });
 
   it('leaves out a company the person hasn’t agreed to, and names it', async () => {
@@ -300,7 +377,7 @@ describe('resolving the pick', () => {
     expect(r.needsConsent).toEqual(['Anthropic']);
     expect(r.decider.name).toBe('offline');
     const local = await new HeyAppuModels(world({ settings: { consent: [], planner: { providerId: 'opencode', modelId: 'ollama/qwen3' } }, agents: [agent('opencode')], lane: 'none' })).resolve();
-    expect(local.planners.map((p) => p.id)).toEqual(['demo']);
+    expect(local.planners.map((p) => [p.id, p.company])).toEqual([['agent:opencode:ollama/qwen3', 'This computer']]);
     const withServer = await new HeyAppuModels({ ...world({ settings: { consent: [], planner: { providerId: 'opencode', modelId: 'ollama/qwen3' } }, agents: [agent('opencode')], lane: 'none' }), endpoint: () => ({ baseUrl: 'http://127.0.0.1:11434/v1' }) }).resolve();
     expect(withServer.planners.map((p) => [p.id, p.company, p.slow])).toEqual([['ollama:qwen3', 'This computer', true]]);
   });
@@ -319,7 +396,7 @@ describe('consent', () => {
     for (const pick of picks) {
       const got = await plannerFor(pick, deps);
       expect('model' in got && got.model.company).toBe(heyAppuCompany(pick.providerId, pick.modelId));
-      const check = fastCheckFor(pick, deps);
+      const check = await fastCheckFor(pick, deps);
       if ('company' in check) expect(check.company).toBe(heyAppuCompany(pick.providerId, pick.modelId));
     }
   });
@@ -487,10 +564,85 @@ describe('idle timer', () => {
   });
 });
 
-describe('the Claude CLI planner, built and hidden', () => {
+describe('the Claude CLI planner', () => {
   it('runs locked down: no tools, no MCP servers, no settings or session files', () => {
     const args = claudeCliArgs('claude-haiku-5-5', 'sys');
     expect(args).toEqual(expect.arrayContaining(['-p', '--tools', '', '--strict-mcp-config', '--setting-sources', '--no-session-persistence', '--disable-slash-commands']));
     expect(args[args.indexOf('--model') + 1]).toBe('claude-haiku-5-5');
+  });
+
+  const fakeChild = () => Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode: null, killed: false, pid: undefined }) as unknown as ChildProcess;
+  const cli = async (): Promise<ProgramCli> => ({ command: 'claude', args: [], env: {} });
+
+  it('streams the reply’s text in a folder of its own, made when missing', async () => {
+    const cwd = join(tmpdir(), `appu-claude-test-${process.pid}-${Date.now()}`);
+    const spawn = vi.fn(() => {
+      const child = fakeChild();
+      setTimeout(() => {
+        const out = child.stdout as PassThrough;
+        out.write(`${JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'click 4 5\n' } } })}\n`);
+        out.write(`${JSON.stringify({ type: 'result', usage: { input_tokens: 9, output_tokens: 3 } })}\n`);
+      }, 5);
+      return child;
+    });
+    const p = new ClaudeCliPlanner({ cli, cwd, spawn });
+    expect(text(await collect(p.plan(request, never)))).toBe('click 4 5\n');
+    expect(existsSync(cwd)).toBe(true);
+    expect(p.usage()).toEqual({ input: 9, output: 3 });
+    p.close();
+  });
+
+  it('says at once when Claude Code couldn’t start, rather than waiting out the turn', async () => {
+    const spawn = () => { const child = fakeChild(); setTimeout(() => child.emit('error', new Error('ENOENT')), 5); return child; };
+    const p = new ClaudeCliPlanner({ cli, cwd: join(tmpdir(), 'appu-claude-test'), spawn, turnMs: 30_000 });
+    const started = Date.now();
+    await expect(collect(p.plan(request, never))).rejects.toMatchObject({ code: 'unavailable' });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    p.close();
+  });
+});
+
+describe('an agent’s own session as the planner', () => {
+  const cwd = join(tmpdir(), 'appu-agent-test');
+  const make = (agent: ReturnType<typeof fakeAgent>) => new AgentSessionPlanner({ providerId: 'grok', label: 'Grok', company: 'xAI', open: agent.open, cwd });
+
+  it('sends the instructions and the request as one message, streams the reply, and opens the next turn’s session', async () => {
+    const agent = fakeAgent(['click 4 5\n', 'done "ok"\n']);
+    const p = make(agent);
+    await p.warm();
+    expect(agent.opened).toHaveLength(1);
+    expect(text(await collect(p.plan(request, never)))).toBe('click 4 5\ndone "ok"\n');
+    expect(agent.opened[0]!.sent[0]).toEqual([{ type: 'text', text: agentMessage(request) }]);
+    expect(agentMessage(request)).toContain('<instructions>\nsys\n</instructions>');
+    expect(agent.opened[0]!.closed).toBe(true);
+    expect(agent.opened).toHaveLength(2);
+    expect(p.usage()).toEqual({ input: 10, output: 2 });
+    expect(p.slow).toBe(true);
+    p.close();
+  });
+
+  it('sends the pictures only to an agent that takes them', async () => {
+    const agent = fakeAgent(['x'], { images: true });
+    await collect(make(agent).plan(request, never));
+    expect(agent.opened[0]!.sent[0]![1]).toEqual({ type: 'image', mimeType: 'image/jpeg', data: 'AAAA' });
+  });
+
+  it('says why it couldn’t plan, so the next model can', async () => {
+    await expect(collect(make(fakeAgent([], { opening: Object.assign(new Error('x'), { code: 'needs_auth' }) })).plan(request, never))).rejects.toMatchObject({ code: 'auth' });
+    await expect(collect(make(fakeAgent([], { opening: new Error('gone') })).plan(request, never))).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(collect(make(fakeAgent(new Error('crashed'))).plan(request, never))).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(collect(make(fakeAgent(['no'], { stopReason: 'refusal' })).plan(request, never))).rejects.toMatchObject({ code: 'refused' });
+    const stuck: AgentTurns = async () => ({ images: false, ask: () => new Promise(() => undefined), close: () => undefined });
+    await expect(collect(new AgentSessionPlanner({ providerId: 'grok', label: 'Grok', company: 'xAI', open: stuck, cwd, turnMs: 20 }).plan(request, never))).rejects.toMatchObject({ code: 'timeout' });
+  });
+});
+
+describe('fast checks asked of a planner', () => {
+  it('reads the JSON answer strictly, and leaves risk to the offline rules', async () => {
+    const d = plannerDecider(fakePlanner('agent', ['Here: {"stepDone": 0.9, "stale": 3}']));
+    expect(await d.decide([{ name: 'stepDone' }, { name: 'stale' }], { text: 'did it open?' }, never)).toEqual([expect.objectContaining({ name: 'stepDone', probability: 0.9 })]);
+    await expect(d.decide([{ name: 'risk' }], { text: '' }, never)).rejects.toBeInstanceOf(DecisionUnavailable);
+    await expect(plannerDecider(fakePlanner('a', ['no idea'])).decide([{ name: 'stepDone' }], { text: '' }, never)).rejects.toBeInstanceOf(MalformedDecision);
+    await expect(plannerDecider(fakePlanner('a', new PlannerError('unavailable', 'down'))).decide([{ name: 'stepDone' }], { text: '' }, never)).rejects.toBeInstanceOf(DecisionUnavailable);
   });
 });

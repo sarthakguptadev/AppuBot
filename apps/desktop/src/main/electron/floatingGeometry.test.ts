@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorPoint, anchored, glanceShape, heyAppuKeys, parseNotches, talkShortcutFor } from './floatingGeometry';
+import { anchorPoint, anchored, glanceShape, heyAppuKeys, macSystemShortcuts, parseNotches, talkShortcutFor } from './floatingGeometry';
 
 describe('anchored', () => {
   it('keeps the anchor where it was as the content grows', () => {
@@ -53,8 +53,8 @@ describe('heyAppuKeys', () => {
   const ptt = { talk: true, talkShortcut: '' };
   const none = { talkShortcut: '', openShortcut: '' };
 
-  it('takes the first choices push to talk leaves free, talk before open', () => {
-    expect(heyAppuKeys(ptt, none, 'darwin')).toMatchObject({ pushToTalk: 'Alt+Space', talk: 'Control+Alt+Space', open: 'Command+Shift+Space' });
+  it('takes the first choices push to talk leaves free, talk before open (on a Mac, none that switches input sources)', () => {
+    expect(heyAppuKeys(ptt, none, 'darwin')).toMatchObject({ pushToTalk: 'Alt+Space', talk: 'Control+Shift+Space', open: 'Command+Shift+Space' });
     expect(heyAppuKeys(ptt, none, 'win32')).toMatchObject({ pushToTalk: 'Control+Alt+Space', talk: 'Control+Shift+Space', open: 'Alt+Shift+Space' });
   });
 
@@ -63,14 +63,20 @@ describe('heyAppuKeys', () => {
   });
 
   it('never takes push to talk\'s shortcut while it is on, and may once it is off', () => {
-    expect(heyAppuKeys(ptt, { talkShortcut: 'Alt+Space', openShortcut: '' }, 'darwin').talk).toBe('Control+Alt+Space');
-    expect(heyAppuKeys({ ...ptt, talk: false }, { talkShortcut: 'Alt+Space', openShortcut: '' }, 'darwin')).toMatchObject({ pushToTalk: null, talk: 'Alt+Space', open: 'Control+Alt+Space' });
+    expect(heyAppuKeys(ptt, { talkShortcut: 'Alt+Space', openShortcut: '' }, 'darwin').talk).toBe('Control+Shift+Space');
+    expect(heyAppuKeys({ ...ptt, talk: false }, { talkShortcut: 'Alt+Space', openShortcut: '' }, 'darwin')).toMatchObject({ pushToTalk: null, talk: 'Alt+Space', open: 'Control+Shift+Space' });
   });
 
   it('never gives talk and open the same shortcut', () => {
     const k = heyAppuKeys(ptt, { talkShortcut: 'Command+Shift+Space', openShortcut: 'Command+Shift+Space' }, 'darwin');
     expect(k.talk).toBe('Command+Shift+Space');
-    expect(k.open).toBe('Control+Alt+Space');
+    expect(k.open).toBe('Control+Shift+Space');
+  });
+
+  it('never takes a shortcut the system keeps for itself, even one picked', () => {
+    const system = ['Control+Shift+Space', 'Control+Alt+Space'];
+    expect(heyAppuKeys(ptt, none, 'darwin', system)).toMatchObject({ talk: 'Command+Shift+Space', open: null });
+    expect(heyAppuKeys({ ...ptt, talk: false }, { talkShortcut: 'Control+Alt+Space', openShortcut: '' }, 'darwin', system)).toMatchObject({ talk: 'Command+Shift+Space', open: 'Alt+Space' });
   });
 
   it('turns a shortcut the platform doesn\'t offer into a free one', () => {
@@ -81,5 +87,23 @@ describe('heyAppuKeys', () => {
     const k = heyAppuKeys({ talk: true, talkShortcut: 'Control+Shift+Space' }, { talkShortcut: 'Alt+Shift+Space', openShortcut: '' }, 'win32');
     expect(k).toMatchObject({ talk: 'Alt+Shift+Space', open: 'Control+Alt+Space' });
     expect(new Set([k.pushToTalk, k.talk, k.open]).size).toBe(3);
+  });
+});
+
+describe('macSystemShortcuts', () => {
+  it('reads the Space shortcuts macOS has switched on, as accelerators', () => {
+    const json = JSON.stringify({ AppleSymbolicHotKeys: {
+      60: { enabled: true, value: { parameters: [32, 49, 262144], type: 'standard' } },
+      61: { enabled: true, value: { parameters: [32, 49, 786432], type: 'standard' } },
+      64: { enabled: false, value: { parameters: [32, 49, 1048576], type: 'standard' } },
+      65: { enabled: 1, value: { parameters: [32, 49, 1572864], type: 'standard' } },
+      79: { enabled: true, value: { parameters: [65535, 123, 8650752], type: 'standard' } },
+    } });
+    expect(macSystemShortcuts(json).sort()).toEqual(['Alt+Command+Space', 'Control+Alt+Space', 'Control+Space']);
+  });
+
+  it('reads nothing from what it can\'t parse', () => {
+    expect(macSystemShortcuts('not json')).toEqual([]);
+    expect(macSystemShortcuts('{}')).toEqual([]);
   });
 });

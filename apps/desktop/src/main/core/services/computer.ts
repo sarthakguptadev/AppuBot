@@ -2,7 +2,7 @@
  * Computer use: a ComputerService that serializes actions, enforces pause, emits frames/actions,
  * on top of a pluggable backend - Cua Driver (in-process) or the Swift native helper.
  */
-import { computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { HeyAppuModifier, computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps, ImageCodec } from '../context';
 import { errMsg, Mutex, RpcError, sleep, truncate } from '../util';
 import { machineParams, t } from '../i18n';
@@ -652,6 +652,18 @@ export class ComputerService {
     if (last <= this.ownInputAt + idle.resolution + OWN_INPUT_SLACK_MS && this.userInputAt !== undefined) return now - this.userInputAt;
     this.userInputAt = last;
     return idle.ms;
+  }
+
+  /** The modifier keys held down now (macOS, through the helper); null where it can't be known (an older helper, elsewhere). */
+  async modifiersHeld(): Promise<HeyAppuModifier[] | null> {
+    const h = process.platform === 'darwin' ? this.helper() : null;
+    if (!h) return null;
+    try {
+      const r = await h.request<{ held?: unknown }>('modifiers', {}, 500);
+      return Array.isArray(r.held) ? r.held.filter((m): m is HeyAppuModifier => HeyAppuModifier.safeParse(m).success) : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Time since the last keyboard or mouse input: the native helper's (macOS, exact), else the system's (whole seconds). */

@@ -3,17 +3,13 @@
  * and out, one process a turn (fresh context every turn), no tools, no MCP servers, no settings or session files,
  * thinking off. The next turn's process is started as soon as one ends (and on the talk key), with the same system
  * prompt, so a turn doesn't wait for the CLI to start; a warm process unused for a minute is stopped. Marked Slow.
- *
- * Built but not offered: `CLAUDE_CLI_PLANNER` stays false until the owner's call on Anthropic's terms for using a
- * subscription this way. Until then `models/index.ts` never picks it.
+ * Used when the person picks a Claude model with no Anthropic key, and by Automatic when Claude Code is what they have.
  */
+import { mkdirSync } from 'node:fs';
 import type { ChildProcess } from 'node:child_process';
 import type { HeyAppuPlanRequest, HeyAppuUsage } from '@appubot/protocol';
 import { PlannerError, type PlannerModel } from '../contracts';
 import { IDLE_EXIT_MS, IdleTimer, spawnProgram, stopProgram, type ProgramCli, type Spawner } from './process';
-
-/** the owner's terms call is pending: never offered while false */
-export const CLAUDE_CLI_PLANNER = false;
 
 const TURN_MS = 60_000;
 
@@ -26,7 +22,7 @@ export function claudeCliArgs(model: string, system: string): string[] {
   ];
 }
 
-interface Warm { child: ChildProcess; system: string }
+interface Warm { child: ChildProcess; system: string; failed?: boolean }
 
 export interface ClaudeCliOptions {
   cli: () => Promise<ProgramCli | undefined>;
@@ -60,10 +56,13 @@ export class ClaudeCliPlanner implements PlannerModel {
   private async spawnFor(system: string): Promise<Warm> {
     const cli = await this.opts.cli();
     if (!cli) throw new PlannerError('unavailable', 'Claude Code isn’t installed.');
+    mkdirSync(this.opts.cwd, { recursive: true });
     const child = (this.opts.spawn ?? spawnProgram)(cli, claudeCliArgs(this.model, system), this.opts.cwd);
+    const warm: Warm = { child, system };
     child.stdin?.on('error', () => undefined);
-    child.on('error', () => undefined);
-    return { child, system };
+    // a process that couldn't start never exits: marked, so no turn waits on it
+    child.on('error', () => { warm.failed = true; });
+    return warm;
   }
 
   /** a process ready for the next turn with this system prompt (the one before, when warmed on the talk key) */
@@ -78,7 +77,7 @@ export class ClaudeCliPlanner implements PlannerModel {
     this.last = undefined;
     this.idle.hold();
     this.system = request.system;
-    let proc = this.warmOne && this.warmOne.system === request.system && this.warmOne.child.exitCode === null ? this.warmOne : undefined;
+    let proc = this.warmOne && this.warmOne.system === request.system && this.warmOne.child.exitCode === null && !this.warmOne.failed ? this.warmOne : undefined;
     if (this.warmOne && this.warmOne !== proc) stopProgram(this.warmOne.child);
     this.warmOne = undefined;
     let ended = false;
@@ -100,6 +99,8 @@ export class ClaudeCliPlanner implements PlannerModel {
         wake?.();
       });
       child.on('exit', () => { exited = true; wake?.(); });
+      child.on('error', () => { exited = true; wake?.(); });
+      if (proc.failed) exited = true;
       const deadline = Date.now() + (this.opts.turnMs ?? TURN_MS);
       for (;;) {
         while (lines.length) {

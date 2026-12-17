@@ -42,7 +42,12 @@ interface Island {
   moveWaiting: boolean;
   /** Hey Appu is listening there (the talk key): it isn't throttled, and on a Mac it hears the keys come up */
   talking: boolean;
+  /** it shows what keeps Hey Appu from listening, and no run goes: pictures of the screen may show it (`appubot:glanceSeen`) */
+  seen: boolean;
 }
+
+/** Left out of pictures of the screen while Hey Appu keeps AppuBot out of them, unless it shows what is in the way. */
+const protect = (island: Island): void => { if (!island.win.isDestroyed()) island.win.setContentProtection(hidden && !island.seen); };
 
 /** by display id */
 const islands = new Map<number, Island>();
@@ -103,7 +108,7 @@ function create(d: Display): void {
   w.setIgnoreMouseEvents(true, { forward: true });
   w.setContentProtection(hidden);
   w.webContents.setBackgroundThrottling(true);
-  islands.set(d.id, { win: w, displayId: d.id, active: false, moveWaiting: false, talking: false });
+  islands.set(d.id, { win: w, displayId: d.id, active: false, moveWaiting: false, talking: false, seen: false });
 }
 
 /** The island that speaks for Hey Appu: the last one talked to while it is there, else the main screen's. */
@@ -159,6 +164,12 @@ function registerIpc(): void {
     if (!w) return;
     if (hit) w.setIgnoreMouseEvents(false);
     else w.setIgnoreMouseEvents(true, { forward: true });
+  });
+  ipcMain.on('appubot:glanceSeen', (e, seen: boolean) => {
+    const island = islandOf(e);
+    if (!island || island.seen === !!seen) return;
+    island.seen = !!seen;
+    protect(island);
   });
   ipcMain.on('appubot:glanceActive', (e, active: boolean) => {
     const island = islandOf(e);
@@ -246,7 +257,7 @@ export function applyGlance(glance: boolean, which: Screens | undefined, heyAppu
   const hide = !!heyAppu?.enabled && !heyAppu.seeAppu;
   if (hide !== hidden) {
     hidden = hide;
-    for (const { win } of islands.values()) if (!win.isDestroyed()) win.setContentProtection(hidden);
+    for (const island of islands.values()) protect(island);
   }
   // the islands' pages are told at creation whether the bots show: a change makes them again
   if (on && want && glance !== bots) { bots = glance; stop(); start(); sync(); return; }

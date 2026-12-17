@@ -5,9 +5,9 @@
 // and the mode the next run starts in.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type MotionValue } from 'motion/react';
-import type { HeyAppuMode, HeyAppuState } from '@appubot/protocol';
+import type { HeyAppuFix, HeyAppuMode, HeyAppuState } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, StatusOrb, cn } from '../../../components/ui';
-import { AlertTriangle, ArrowUp, CircleCheck, Mic, Monitor, PauseCircle, Send, Stop, Zap, type IconComponent } from '../../../components/ui/icons';
+import { AlertTriangle, ArrowUp, CircleCheck, Hourglass, Mic, Monitor, PauseCircle, Send, Stop, X, Zap, type IconComponent } from '../../../components/ui/icons';
 import { Shimmer } from '../../../components/rare/AiStatus';
 import { rpc } from '../../../lib/gateway';
 import { t } from '../../../lib/i18n';
@@ -20,7 +20,8 @@ import { ConfirmPill, ConsentPill } from './ConfirmPill';
 import { ModeControl } from './ModeControl';
 import { StepTimeline } from './StepTimeline';
 import { Announcer, orbOf, resultLook, stopBlindShows } from './heyAppuModel';
-import { talkCancel, talkTap } from './useHeyAppuTalk';
+import { fixNeed, onTalkLevel, talkCancel, talkTap } from './useHeyAppuTalk';
+import { useStore } from '../../../lib/store';
 import './heyAppu.css';
 
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
@@ -29,10 +30,20 @@ const RUNNING = new Set<HeyAppuState['status']>(['listening', 'heard', 'thinking
 
 const call = <T,>(p: Promise<T>) => { void p.catch(() => undefined); };
 
-/** The band's two marks: the run's light (a mic while listening) and Stop. */
-export function SessionBand({ state, slots }: { state: HeyAppuState; slots: { left: MotionValue<number>; right: MotionValue<number>; top: number } }) {
-  const orb = orbOf(state.status, state.result?.status);
-  const running = RUNNING.has(state.status);
+/** The mic in the band while listening, with a ring as loud as the voice. */
+function MicLevel() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => onTalkLevel((level) => { ref.current?.style.setProperty('--ha-level', String(Math.min(1, Math.max(0, level)))); }), []);
+  return <span ref={ref} className="ha-mic"><Icon icon={Mic} size={14} /></span>;
+}
+
+/** The band's two marks: the run's light (a mic while listening, a warning for a need) and Stop (or close, for a need). */
+export function SessionBand({ state, need, onClose, slots }: {
+  state: HeyAppuState; need?: HeyAppuFix | null; onClose?: () => void; slots: { left: MotionValue<number>; right: MotionValue<number>; top: number };
+}) {
+  const orb = need ? 'stopped' : orbOf(state.status, state.result?.status);
+  const running = !need && RUNNING.has(state.status);
+  const closes = !running && !!onClose && (!!need || state.status === 'idle');
   return (
     <motion.div className="glance-compact" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.16, ease: EASE_OUT } }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
       <motion.span className="glance-slot" style={{ x: slots.left, top: slots.top }}>
@@ -44,7 +55,7 @@ export function SessionBand({ state, slots }: { state: HeyAppuState; slots: { le
             animate={{ opacity: 1, scale: 1, transition: { ...SPRING, opacity: { duration: 0.16 } } }}
             exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.1 } }}
           >
-            {orb ? <StatusOrb state={orb} size={14} /> : <span className="ha-mic"><Icon icon={Mic} size={14} /></span>}
+            {orb ? <StatusOrb state={orb} size={14} /> : <MicLevel />}
           </motion.span>
         </AnimatePresence>
       </motion.span>
@@ -64,6 +75,20 @@ export function SessionBand({ state, slots }: { state: HeyAppuState; slots: { le
             >
               <Icon icon={Stop} size={12} />
             </motion.button>
+          ) : closes ? (
+            <motion.button
+              key="close"
+              type="button"
+              aria-label={t('common.close')}
+              className="ha-stop"
+              onClick={(e) => { e.stopPropagation(); onClose!(); }}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1, transition: { ...SPRING, opacity: { duration: 0.16 } } }}
+              exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
+              whileTap={{ scale: 0.92 }}
+            >
+              <Icon icon={X} size={12} />
+            </motion.button>
           ) : null}
         </AnimatePresence>
       </motion.span>
@@ -72,13 +97,42 @@ export function SessionBand({ state, slots }: { state: HeyAppuState; slots: { le
 }
 
 /** One line under the steps: a mark and a few words (paused, sent to a bot, the result). */
-function Note({ icon, tone, children }: { icon: IconComponent | null; tone: 'ok' | 'quiet' | 'fail' | 'wait'; children: ReactNode }) {
+function Note({ icon, tone, action, children }: { icon: IconComponent | null; tone: 'ok' | 'quiet' | 'fail' | 'wait'; action?: ReactNode; children: ReactNode }) {
   return (
     <motion.div className="ha-note" data-tone={tone} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0, transition: { ...SPRING, opacity: { duration: 0.16 } } }}>
       {icon ? <Icon icon={icon} size={15} className="ha-note-mark" /> : null}
-      <span dir="auto" className="min-w-0 truncate">{children}</span>
+      <span dir="auto" className="min-w-0 flex-1 truncate">{children}</span>
+      {action}
     </motion.div>
   );
+}
+
+const NEED_WORDS: Record<HeyAppuFix, string> = {
+  'sign-in': 'heyAppu.need.signIn',
+  microphone: 'heyAppu.need.microphone',
+  accessibility: 'heyAppu.need.accessibility',
+  'screen-recording': 'heyAppu.need.screenRecording',
+  speech: 'heyAppu.need.speech',
+};
+
+/** A fix's one tap, as a button on the island. */
+function FixButton({ fix, speech, failed }: { fix: HeyAppuFix; speech: string | undefined; failed?: boolean }) {
+  const label = fix === 'sign-in' ? t('heyAppu.fix.signIn') : failed ? t('heyAppu.fix.retry') : t('heyAppu.fix.allow');
+  return <Button size="xs" variant="secondary" onClick={(e) => { e.stopPropagation(); void fixNeed(fix, speech); }}>{label}</Button>;
+}
+
+/** What keeps Hey Appu from listening, and its fix: the speech model shows how far its download is. */
+function NeedNote({ need, speech }: { need: HeyAppuFix; speech: string | undefined }) {
+  const model = useStore((s) => (speech ? s.voice?.models.find((m) => m.id === speech) : undefined));
+  if (need === 'speech') {
+    const failed = model?.phase === 'error' || model?.phase === 'missing';
+    return (
+      <Note icon={failed ? AlertTriangle : null} tone={failed ? 'fail' : 'wait'} action={failed ? <FixButton fix="speech" speech={speech} failed /> : <span className="ha-row-progress">{Math.round((model?.progress ?? 0) * 100)}%</span>}>
+        {failed ? t('heyAppu.need.speechFailed') : t('heyAppu.need.speech')}
+      </Note>
+    );
+  }
+  return <Note icon={AlertTriangle} tone="fail" action={<FixButton fix={need} speech={speech} />}>{t(NEED_WORDS[need])}</Note>;
 }
 
 /** What a paused run waits for, in a few words. */
@@ -130,8 +184,8 @@ function useAnnounce(s: HeyAppuState): string {
 }
 
 /** The session under the band. */
-export function SessionPanel({ state, cells, width, left, top, measure }: {
-  state: HeyAppuState; cells: readonly BotCell[]; width: number; left: number; top: number; measure: (el: HTMLElement | null) => void;
+export function SessionPanel({ state, need, met, cells, width, left, top, measure }: {
+  state: HeyAppuState; need?: HeyAppuFix | null; met?: HeyAppuFix | null; cells: readonly BotCell[]; width: number; left: number; top: number; measure: (el: HTMLElement | null) => void;
 }) {
   const reduced = useReducedMotion() ?? false;
   const said = useAnnounce(state);
@@ -148,6 +202,7 @@ export function SessionPanel({ state, cells, width, left, top, measure }: {
       animate={{ opacity: 1, y: 0, transition: { opacity: { duration: 0.16, ease: EASE_OUT, delay: 0.05 }, y: SPRING } }}
       exit={{ opacity: 0, y: -6, transition: { duration: 0.2, ease: EASE_OUT } }}
     >
+      {need ? <NeedNote need={need} speech={state.speech} /> : met && state.status === 'idle' ? <Note icon={CircleCheck} tone="ok">{t('heyAppu.met')}</Note> : null}
       <div className="ha-said">
         {words ? (
           <p dir="auto" className={cn('ha-words', state.status === 'listening' && 'ha-words-live')}>{words}</p>
@@ -185,7 +240,7 @@ export function SessionPanel({ state, cells, width, left, top, measure }: {
           <Button size="xs" variant="secondary" onClick={() => native().openInApp({ botId: state.handoff!.botId })}>{t('floating.glance.open')}</Button>
         </motion.div>
       ) : result && state.status !== 'answer' ? (
-        <Note icon={result.tone === 'fail' ? AlertTriangle : result.tone === 'ok' ? CircleCheck : null} tone={result.tone}>
+        <Note icon={result.tone === 'fail' ? AlertTriangle : result.tone === 'ok' ? CircleCheck : null} tone={result.tone} action={state.result!.fix ? <FixButton fix={state.result!.fix} speech={state.speech} /> : null}>
           {state.result!.message ?? t(result.key)}
         </Note>
       ) : null}
@@ -193,6 +248,7 @@ export function SessionPanel({ state, cells, width, left, top, measure }: {
         <div className="ha-where">
           {state.status === 'listening' && state.voiceLocal ? <span className="ha-where-item"><Icon icon={Mic} size={11} />{t('heyAppu.voiceLocal')}</span> : null}
           {state.screenTo && state.status !== 'listening' ? <span className="ha-where-item"><Icon icon={Monitor} size={11} />{t('heyAppu.screenTo', { company: state.screenTo })}</span> : null}
+          {state.slow && state.screenTo && state.status !== 'listening' ? <span className="ha-where-item ha-slow"><Icon icon={Hourglass} size={11} />{t('heyAppu.settings.slow')}</span> : null}
         </div>
       ) : null}
       <span role="status" aria-live="polite" className="sr-only">{said}</span>

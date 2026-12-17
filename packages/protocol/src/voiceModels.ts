@@ -135,6 +135,26 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   { id: 'kokoro-en', kind: 'tts', name: 'Kokoro', bytes: 154_739_518, about: 'Natural English voices, American and British. It may skip a name it has never seen.', speaks: 'English', english: true, voices: kokoroVoices, reads: ['en'], credit: { by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' } },
 ];
 export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS.find((m) => m.id === id)!;
+
+/** Parakeet v3's 25 European languages (its model card) */
+const PARAKEET_V3_LANGUAGES = ['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'hr', 'hu', 'it', 'lt', 'lv', 'mt', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'uk'];
+const EAST_ASIAN = ['zh', 'ja', 'ko', 'yue'];
+
+/**
+ * The speech model for a language (ISO 639-1, or a system locale like "en-IN"), for Hey Appu when the person hasn't
+ * picked one: one already downloaded that hears it, else the one to download for it (Parakeet v3 for English and
+ * Europe's languages, IndicConformer for Hindi, SenseVoice for Chinese, Japanese, Korean and Cantonese, else Whisper).
+ */
+export function speechModelFor(language: string, ready: (id: VoiceSttModelId) => boolean): VoiceSttModelId {
+  const lang = language.toLowerCase().split(/[-_]/)[0] || 'en';
+  const first: VoiceSttModelId = PARAKEET_V3_LANGUAGES.includes(lang) ? 'parakeet-tdt-0.6b-v3' : lang === 'hi' ? 'indicconformer-hi' : EAST_ASIAN.includes(lang) ? 'sensevoice-small' : 'whisper-turbo';
+  const hears = (m: VoiceModelInfo): boolean => (lang === 'en' ? m.english
+    : m.id === 'parakeet-tdt-0.6b-v3' ? PARAKEET_V3_LANGUAGES.includes(lang)
+      : m.id === 'indicconformer-hi' ? lang === 'hi'
+        : !!m.anyLanguage || !!m.languages?.includes(lang));
+  const heard = VOICE_MODELS.filter((m) => m.kind === 'stt' && hears(m)).map((m) => m.id as VoiceSttModelId);
+  return [first, ...heard].find(ready) ?? first;
+}
 /** a model this build knows, or undefined (a newer computer's) */
 export const findVoiceModel = (id: string): VoiceModelInfo | undefined => VOICE_MODELS.find((m) => m.id === id);
 

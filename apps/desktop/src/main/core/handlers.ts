@@ -486,6 +486,25 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return h.enabled && s.heyAppu ? s.heyAppu.get() : heyAppuIdle(h.enabled, h.mode);
     },
     'heyAppu.warm': async () => { await heyAppu().warm(); return { ok: true as const }; },
+    'heyAppu.check': () => heyAppu().check(),
+    'heyAppu.fix': async (p) => {
+      heyAppu();
+      // signed out of AppuBot: its sign-in page opens in the browser at once, with Settings › Account behind it to
+      // say it went; signed in, nothing it has can plan: Settings › Providers, for ChatGPT or a key
+      if (p.fix === 'sign-in') {
+        const signedIn = s.cloudAccount.isSignedIn();
+        ctx.log.info('hey appu: fix sign-in', { signedIn });
+        ctx.deps.openSettings?.(signedIn ? 'providers' : 'account');
+        if (!signedIn) await s.cloudAccount.startSignIn().catch((e: unknown) => ctx.log.warn('hey appu: sign-in did not start', String(e)));
+      }
+      else if (p.fix === 'accessibility' || p.fix === 'screen-recording') {
+        const st = await s.computer.requestPermissions();
+        const key = p.fix === 'accessibility' ? 'accessibility' : 'screenRecording';
+        if (!st.permissions?.[key]) await s.computer.openSettings(p.fix === 'accessibility' ? 'accessibility' : 'screen_recording');
+      }
+      return { ok: true as const };
+    },
+    'heyAppu.held': async () => { heyAppu(); return { modifiers: await s.computer.modifiersHeld() }; },
     'heyAppu.listen': (p) => { heyAppu().listen(p.phase, p.text); return { ok: true as const }; },
     'heyAppu.start': (p) => heyAppu().start(p.text, p.origin, p.pointer),
     'heyAppu.stop': (p) => { heyAppu().stop(p.all); return { ok: true as const }; },
@@ -840,7 +859,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'voice.prepare': (p) => s.voice.prepare(p.only),
     'voice.transcribe': async (p) => {
       const audio = Buffer.from(p.audio, 'base64');
-      const r = await s.voice.transcribe({ audio: new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength), format: p.format, mimeType: p.mimeType, language: p.language });
+      const r = await s.voice.transcribe({ audio: new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength), format: p.format, mimeType: p.mimeType, language: p.language, ...(p.model ? { model: p.model } : {}) });
       if (!p.keep) return r;
       // the recording as a file (never copied into a bot's inbox: the bot gets only the words); PCM is kept as
       // OGG/Opus (about 4 KB a second, an eighth of WAV), a compressed recording as it came

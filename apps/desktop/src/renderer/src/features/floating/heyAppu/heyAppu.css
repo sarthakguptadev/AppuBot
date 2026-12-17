@@ -135,3 +135,19 @@ html:not([data-shape='squircle']) .ha-answer { border-radius: 18px; }
 .ha-modes { display: flex; width: 100%; background: var(--g-raised); --color-surface: rgb(245 245 245 / 0.14); --ab-surface: rgb(245 245 245 / 0.14); }
 /* the chosen segment's chip: the island's light fill in every theme, with no lift on the black */
 .ha-modes [role='radio'] > [aria-hidden] { background: var(--g-press); box-shadow: none; }
+
+/* the band's mic while listening: a ring as loud as the voice (--ha-level, 0..1, set from the mic's meter) */
+.ha-mic { border-radius: 999px; box-shadow: 0 0 0 calc(var(--ha-level, 0) * 5px) rgb(245 245 245 / 0.14); transition: box-shadow 80ms linear; }
+
+/* the open panel's offer while Hey Appu is off, and its first run: rows of a mark, a word or two, and a tap */
+.ha-offer, .ha-intro { overflow: hidden; }
+.ha-offer-in { display: flex; height: 40px; align-items: center; gap: 10px; margin-bottom: 8px; padding: 0 6px 0 12px; border-radius: 14px; background: var(--g-raised); color: var(--g-ink); font-size: 13px; font-weight: 550; }
+.ha-intro { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; }
+.ha-intro-rows { display: flex; flex-direction: column; margin: 0; padding: 4px; border-radius: 14px; background: var(--g-raised); list-style: none; }
+.ha-row { display: flex; height: 34px; align-items: center; gap: 10px; padding: 0 2px 0 8px; color: var(--g-ink); font-size: 13px; }
+.ha-row[data-ok] { color: var(--g-ink-2); }
+.ha-row-icon { display: grid; width: 16px; height: 16px; flex: none; place-items: center; color: var(--g-ink-2); }
+.ha-row-ok { margin-right: 6px; color: var(--g-ok); }
+.ha-row-progress { flex: none; min-width: 34px; padding-right: 6px; color: var(--g-ink-2); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.ha-intro-try { display: flex; min-height: 32px; align-items: center; gap: 10px; padding: 0 2px 0 12px; color: var(--g-ink-2); font-size: 13px; }
+.ha-intro-try [data-ready] { color: var(--g-ink); }

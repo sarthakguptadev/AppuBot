@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EARLY_PAUSE_MS, TalkTurn, noiseOnly, type TalkPort } from './talkTurn';
+import { EARLY_PAUSE_MS, HELD_QUIET_MS, NOTHING_SAID_MS, TalkTurn, noiseOnly, talkKeysHeld, type TalkPort } from './talkTurn';
 
 const RATE = 16_000;
 const ms = (n: number) => Math.round((n / 1000) * RATE);
@@ -111,6 +111,41 @@ describe('a push-to-talk turn', () => {
     const capped = setup([], { maxMs: 1000 });
     capped.feed(recording([['say', 1020]]));
     expect(capped.turn.over(true)).toBe(true);
+  });
+
+  it('a held turn whose keys are never seen coming up still ends: on a long quiet after speech, or with nothing said', () => {
+    const h = setup();
+    h.feed(recording([['quiet', 200], ['say', 600], ['quiet', HELD_QUIET_MS - 300]]));
+    expect(h.turn.over(true)).toBe(false);
+    h.feed(recording([['quiet', 600]]));
+    expect(h.turn.over(true)).toBe(true);
+    const quiet = setup();
+    quiet.feed(recording([['quiet', NOTHING_SAID_MS + 100]]));
+    expect(quiet.turn.over(true)).toBe(true);
+  });
+
+  it('a held turn whose keys are watched ends only when they come up, however long the quiet, or at its cap', () => {
+    const h = setup();
+    h.feed(recording([['quiet', 200], ['say', 600], ['quiet', HELD_QUIET_MS + 3000]]));
+    expect(h.turn.over(true, true)).toBe(false);
+    expect(h.turn.over(true, false)).toBe(true);
+    const quiet = setup();
+    quiet.feed(recording([['quiet', NOTHING_SAID_MS + 100]]));
+    expect(quiet.turn.over(true, true)).toBe(false);
+    const capped = setup([], { maxMs: 1000 });
+    capped.feed(recording([['quiet', 1020]]));
+    expect(capped.turn.over(true, true)).toBe(true);
+  });
+
+  it('knows a talk key is held while all its modifiers are', () => {
+    expect(talkKeysHeld('Control+Shift+Space', ['control', 'shift'])).toBe(true);
+    expect(talkKeysHeld('Control+Shift+Space', ['shift'])).toBe(false);
+    expect(talkKeysHeld('Control+Shift+Space', [])).toBe(false);
+    expect(talkKeysHeld('Command+Shift+Space', ['command', 'shift', 'fn'])).toBe(true);
+    expect(talkKeysHeld('Alt+Space', ['alt'])).toBe(true);
+    expect(talkKeysHeld('Option+Space', ['control'])).toBe(false);
+    expect(talkKeysHeld('CommandOrControl+Space', ['command'])).toBe(true);
+    expect(talkKeysHeld('F5', [])).toBeNull();
   });
 
   it('a cancelled turn sends nothing', async () => {

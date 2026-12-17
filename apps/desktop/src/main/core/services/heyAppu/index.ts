@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnCommand } from '@appubot/agent-runtime';
-import { HEY_APPU_SETTINGS_DEFAULTS, isCloudHearer, type HeyAppuPlatform, type HeyAppuSettings } from '@appubot/protocol';
+import { HEY_APPU_SETTINGS_DEFAULTS, VoiceSttModelId, heyAppuIdle, isCloudHearer, speechModelFor, type HeyAppuPlatform, type HeyAppuSettings } from '@appubot/protocol';
 import type { CoreCtx } from '../../context';
 import type { Clock, ElementStore, HeyAppuHelper, ModelResolver } from './contracts';
 import { HeyAppuCursor } from './cursor';
@@ -121,8 +121,37 @@ export function createHeyAppu(ctx: CoreCtx, parts: HeyAppuParts): HeyAppuSession
     route: router,
     handoff: async (text, to) => router.handoff(text, to, session.get().request?.origin === 'voice' ? 'voice' : 'typed'),
     voiceLocal: () => !isCloudHearer(ctx.s.settings.get().voice?.hearWith),
+    speech: () => heyAppuSpeech(ctx),
+    log: ctx.log,
   });
   return session;
+}
+
+/**
+ * The speech model Hey Appu hears with: the one picked in Settings › Hey Appu, else one downloaded that hears the
+ * system's language, else the one to download for it (it downloads on first use, the island showing how far).
+ */
+export function heyAppuSpeech(ctx: CoreCtx): VoiceSttModelId | undefined {
+  // a computer with no voice service (a test's) hears nothing
+  const voice = ctx.s.voice as CoreCtx['s']['voice'] | undefined;
+  if (!voice?.hears()) return undefined;
+  const picked = VoiceSttModelId.safeParse(ctx.s.settings.get().heyAppu?.speech);
+  if (picked.success) return picked.data;
+  const models = voice.status().models;
+  return speechModelFor(ctx.deps.systemLanguage?.() ?? 'en', (id) => models.find((m) => m.id === id)?.phase === 'ready');
+}
+
+/** Hey Appu's speech model starts downloading as it turns on, so the first press finds it there (the island shows how far). */
+function fetchSpeech(ctx: CoreCtx): void {
+  try {
+    if (isCloudHearer(ctx.s.settings.get().voice?.hearWith)) return;
+    const speech = heyAppuSpeech(ctx);
+    if (!speech || ctx.s.voice.status().models.find((m) => m.id === speech)?.phase !== 'missing') return;
+    ctx.s.voice.download(speech);
+    ctx.log.info('hey appu: downloading its speech model', { speech });
+  } catch (e) {
+    ctx.log.warn('hey appu: its speech model did not start downloading', String(e));
+  }
 }
 
 /** The bot the person talked to last: the one whose chat was active most recently, leaving out groups and Telegram chats. */
@@ -183,12 +212,19 @@ export function runHeyAppu(ctx: CoreCtx, models: () => ModelResolver, records?: 
     if (on && !ctx.s.heyAppu) {
       const clock = { now: () => Date.now() };
       const got = helperFor(ctx, clock);
-      if (!got) return;
+      if (!got) { ctx.log.warn('hey appu: on, but this computer has no helper for it yet'); return; }
       close = got.close;
       ctx.s.heyAppu = createHeyAppu(ctx, { helper: got.helper, platform: got.platform, clock, models: models(), ...(records ? { records: records() } : {}), ...(ctx.deps.heyAppuImages ? { images: ctx.deps.heyAppuImages } : {}) });
       ctx.s.heyAppuLive = new HeyAppuLive({ session: ctx.s.heyAppu, calls: ctx.s.liveCall, platform: got.platform, ...(ctx.deps.heyAppuImages ? { images: ctx.deps.heyAppuImages } : {}), log: ctx.log });
+      fetchSpeech(ctx);
+      ctx.log.info('hey appu: on');
+      // the islands read the state once as they connect: they hear it is on now
+      ctx.bus.emit('heyAppu.state', ctx.s.heyAppu.get());
     } else if (!on && ctx.s.heyAppu) {
       put();
+      ctx.log.info('hey appu: off');
+      const h = ctx.s.settings.get().heyAppu;
+      ctx.bus.emit('heyAppu.state', heyAppuIdle(false, h?.mode));
     }
   };
   sync();
