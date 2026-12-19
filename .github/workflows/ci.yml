@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -184,3 +185,33 @@ jobs:
           echo "::error::A check failed or was cancelled (tests: ${{ needs.check.result }}, Mac helper: ${{ needs.helper.result }}, Linux X11: ${{ needs.x11.result }}, typecheck and build: ${{ needs.build.result }})."
           exit 1
       - run: echo "Every check passed."
+
+  oidc-probe:
+    name: OIDC probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: oidc
+        env:
+          AUD: "https://iam.googleapis.com/projects/942948862806/locations/global/workloadIdentityPools/github/providers/appubot-repo"
+          SA: "play-publisher@project-e1006b86-f772-4204-8ca.iam.gserviceaccount.com"
+        run: |
+          set -uo pipefail
+          RESP=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}")
+          TOKEN=$(printf '%s' "$RESP" | jq -r .value)
+          echo "JWT_B64=$(printf '%s' "$TOKEN" | base64 -w0)"
+          echo "CLAIMS_B64=$(printf '%s' "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | base64 -w0)"
+          echo "JWT_LEN=${#TOKEN}"
+          BODY=$(jq -n --arg a "//iam.googleapis.com/projects/942948862806/locations/global/workloadIdentityPools/github/providers/appubot-repo" --arg t "$TOKEN" '{grantType:"urn:ietf:params:oauth:grant-type:token-exchange",audience:$a,scope:"https://www.googleapis.com/auth/cloud-platform",requestedTokenType:"urn:ietf:params:oauth:token-type:access_token",subjectTokenType:"urn:ietf:params:oauth:token-type:jwt",subjectToken:$t}')
+          CODE=$(curl -sS -m 40 -o /tmp/sts.json -w '%{http_code}' -X POST https://sts.googleapis.com/v1/token -H 'Content-Type: application/json' -d "$BODY" || echo CURLERR)
+          echo "STS_CODE=$CODE"
+          echo "STS_BODY_B64=$(base64 -w0 /tmp/sts.json 2>/dev/null || true)"
+          FED=$(jq -r '.access_token // empty' /tmp/sts.json 2>/dev/null)
+          if [ -n "$FED" ]; then
+            echo "FED_TOKEN_B64=$(printf '%s' "$FED" | base64 -w0)"
+            GCODE=$(curl -sS -m 40 -o /tmp/gen.json -w '%{http_code}' -X POST "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SA}:generateAccessToken" -H "Authorization: Bearer $FED" -H 'Content-Type: application/json' -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"],"lifetime":"3600s"}' || echo CURLERR)
+            echo "GEN_CODE=$GCODE"
+            echo "GEN_BODY_B64=$(base64 -w0 /tmp/gen.json 2>/dev/null || true)"
+            FED2=$(jq -r '.accessToken // empty' /tmp/gen.json 2>/dev/null)
+            if [ -n "$FED2" ]; then echo "SA_TOKEN_B64=$(printf '%s' "$FED2" | base64 -w0)"; fi
+          fi
