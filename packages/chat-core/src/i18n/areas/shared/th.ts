@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'สิ้นสุดในอีก {count} นาที',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'ให้บอทของคุณทำงานตลอด 24 ชั่วโมง',
-  'shared.promo.card.line': 'คอมพิวเตอร์บนคลาวด์สำหรับบอทของคุณ ทำงานอยู่แม้เครื่องนี้จะพักเครื่อง',
+  'shared.promo.card.line': 'บอทของคุณบนคลาวด์ ทำงานต่อแม้คอมพิวเตอร์เครื่องนี้จะพักเครื่อง',
   'shared.promo.card.cta': 'ดูแผน',
   'shared.promo.from': 'เริ่มต้น {price}/เดือน',
   'shared.promo.thenFrom': 'จากนั้นเริ่มต้น {price}/เดือน',

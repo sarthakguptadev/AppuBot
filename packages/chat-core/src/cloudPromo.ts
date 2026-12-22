@@ -21,7 +21,7 @@ function translated<T>(o: T, prefix: string): T {
 export const CLOUD_PROMO = {
   eyebrow: 'AppuBot Cloud',
   title: 'Keep your bots working 24/7',
-  line: 'A computer in the cloud for your bots, on even when this one sleeps.',
+  line: 'Your bots in the cloud, at work even when this computer sleeps.',
   cta: 'See plans',
 } as const;
 

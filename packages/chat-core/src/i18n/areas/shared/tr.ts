@@ -940,7 +940,7 @@ export default {
   'shared.gift.endsInMinutes_other': '{count} dakika içinde bitiyor',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Botlarınız 7/24 çalışsın',
-  'shared.promo.card.line': 'Botlarınız için bulutta bir bilgisayar; bu bilgisayar uyurken bile açık.',
+  'shared.promo.card.line': 'Botlarınız bulutta; bu bilgisayar uyurken bile çalışır.',
   'shared.promo.card.cta': 'Planları gör',
   'shared.promo.from': '{price}/ay’dan başlayan',
   'shared.promo.thenFrom': 'ardından {price}/ay’dan başlayan',

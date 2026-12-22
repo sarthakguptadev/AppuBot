@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': '{count} 分钟后结束',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': '让你的机器人全天候工作',
-  'shared.promo.card.line': '为你的机器人准备一台云端电脑，即使这台电脑休眠也照常运行。',
+  'shared.promo.card.line': '你的机器人在云端运行，即使这台电脑休眠也照常工作。',
   'shared.promo.card.cta': '查看套餐',
   'shared.promo.from': '{price}/月起',
   'shared.promo.thenFrom': '之后 {price}/月起',

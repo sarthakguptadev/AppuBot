@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'あと{count}分で終了',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'ボットを 24 時間 365 日動かし続ける',
-  'shared.promo.card.line': 'ボット用のクラウド上のコンピュータ。このコンピュータがスリープしても動き続けます。',
+  'shared.promo.card.line': 'ボットはクラウドで動き、このコンピュータがスリープしても働き続けます。',
   'shared.promo.card.cta': 'プランを見る',
   'shared.promo.from': '{price}/月から',
   'shared.promo.thenFrom': 'その後 {price}/月から',

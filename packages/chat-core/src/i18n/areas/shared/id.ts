@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'Berakhir dalam {count} menit',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Biarkan bot Anda bekerja 24/7',
-  'shared.promo.card.line': 'Komputer di cloud untuk bot Anda, tetap menyala meski komputer ini tidur.',
+  'shared.promo.card.line': 'Bot Anda di cloud, tetap bekerja meski komputer ini tidur.',
   'shared.promo.card.cta': 'Lihat paket',
   'shared.promo.from': 'mulai {price}/bln',
   'shared.promo.thenFrom': 'lalu mulai {price}/bln',

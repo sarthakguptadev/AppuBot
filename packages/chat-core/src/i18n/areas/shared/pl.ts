@@ -1057,7 +1057,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'Kończy się za {count} minuty',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Niech twoje boty pracują 24/7',
-  'shared.promo.card.line': 'Komputer w chmurze dla twoich botów, włączony nawet wtedy, gdy ten śpi.',
+  'shared.promo.card.line': 'Twoje boty w chmurze, pracują nawet wtedy, gdy ten komputer śpi.',
   'shared.promo.card.cta': 'Zobacz plany',
   'shared.promo.from': 'od {price}/mies.',
   'shared.promo.thenFrom': 'potem od {price}/mies.',

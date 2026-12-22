@@ -1057,7 +1057,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'Закінчиться через {count} хвилини',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Нехай ваші боти працюють 24/7',
-  'shared.promo.card.line': 'Комп’ютер у хмарі для ваших ботів, увімкнений, навіть коли цей спить.',
+  'shared.promo.card.line': 'Ваші боти в хмарі працюють, навіть коли цей комп’ютер спить.',
   'shared.promo.card.cta': 'Переглянути плани',
   'shared.promo.from': 'від {price}/міс.',
   'shared.promo.thenFrom': 'потім від {price}/міс.',

@@ -1176,7 +1176,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'تنتهي خلال {count} دقيقة',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'اجعل بوتاتك تعمل على مدار الساعة',
-  'shared.promo.card.line': 'كمبيوتر في السحابة لبوتاتك، يعمل حتى عندما يسكن هذا الكمبيوتر.',
+  'shared.promo.card.line': 'بوتاتك في السحابة، تعمل حتى عندما يسكن هذا الكمبيوتر.',
   'shared.promo.card.cta': 'اطّلع على الخطط',
   'shared.promo.from': 'من {price}/شهر',
   'shared.promo.thenFrom': 'ثم من {price}/شهر',

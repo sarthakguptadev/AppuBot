@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': '{count}분 후 종료',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': '봇이 24시간 일하게 하세요',
-  'shared.promo.card.line': '봇을 위한 클라우드 컴퓨터로, 이 컴퓨터가 잠자는 동안에도 켜져 있습니다.',
+  'shared.promo.card.line': '클라우드에 있는 봇이 이 컴퓨터가 잠자는 동안에도 일합니다.',
   'shared.promo.card.cta': '요금제 보기',
   'shared.promo.from': '월 {price}부터',
   'shared.promo.thenFrom': '이후 월 {price}부터',

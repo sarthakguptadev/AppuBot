@@ -940,7 +940,7 @@ export default {
   'shared.gift.endsInMinutes_other': '{count} মিনিটে শেষ',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'আপনার বটগুলোকে 24/7 কাজে রাখুন',
-  'shared.promo.card.line': 'আপনার বটদের জন্য ক্লাউডে একটি কম্পিউটার, এটি ঘুমালেও চালু থাকে।',
+  'shared.promo.card.line': 'আপনার বটরা ক্লাউডে, এই কম্পিউটার ঘুমালেও কাজ করে।',
   'shared.promo.card.cta': 'প্ল্যান দেখুন',
   'shared.promo.from': '{price}/মাস থেকে',
   'shared.promo.thenFrom': 'তারপর {price}/মাস থেকে',

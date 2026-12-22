@@ -1099,7 +1099,7 @@ export const en = {
   // The cloud card in the sidebar, the cloud step of setup and its terms (cloudPromo.ts). {machine}: "Mac", "PC" or "computer"
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Keep your bots working 24/7',
-  'shared.promo.card.line': 'A computer in the cloud for your bots, on even when this one sleeps.',
+  'shared.promo.card.line': 'Your bots in the cloud, at work even when this computer sleeps.',
   'shared.promo.card.cta': 'See plans',
   // {price}: the cheapest plan's monthly price, like "$19"
   'shared.promo.from': 'from {price}/mo',

@@ -511,7 +511,7 @@ export const en = {
   'cloud.view.onHoldUntilPaid': 'On hold until the payment goes through',
   'cloud.view.renewsOn': 'Renews on {date}',
   // the line under the plan cards
-  'cloud.view.note.personal': 'Paid plans run your bots in the cloud 24/7 on an AppuBot computer of your own, even when your laptop is closed.',
+  'cloud.view.note.personal': 'Paid plans run your bots in the cloud 24/7, even when your laptop is closed.',
   // {per} is money, like “$20”; {min} and {max} are numbers
   'cloud.view.note.work': 'One AppuBot computer your team shares. The plan’s price includes the first member, plus {per} for each extra member each month, for {min} to {max} members.',
   'cloud.view.note.workNoPrice': 'One AppuBot computer your team shares. The plan’s price includes the first member, plus a price per extra member, for {min} to {max} members.',
@@ -741,7 +741,7 @@ export const en = {
   'onboarding.next': 'Next',
   // the plans step
   'onboarding.plans.title': 'Pick their computer',
-  'onboarding.plans.body': 'Every plan is a computer of their own in the cloud, on day and night. Change or cancel any time.',
+  'onboarding.plans.body': 'On every plan your bots work in the cloud, day and night. Change or cancel any time.',
   'onboarding.plans.invited': 'You’re invited to {team}',
   'onboarding.plans.invitedLine': 'Join to use its cloud computer. Nothing to pay.',
   'onboarding.plans.join': 'Join {team}',
@@ -795,7 +795,7 @@ export const en = {
   // a tag beside the demo bot’s name
   'onboarding.demo.tag': 'Demo',
   'onboarding.demo.working': 'Working',
-  'onboarding.demo.noAccount': 'No account needed',
+  'onboarding.demo.noAccount': 'Free on your computer',
   'onboarding.demo.note': 'This is a demo. The replies are written in advance and nothing leaves this {machine}. Real bots work on this {machine} or on a cloud computer.',
   'onboarding.demo.askAria': 'Ask: {ask}',
   'onboarding.demo.placeholder': 'Message {name} (demo)',

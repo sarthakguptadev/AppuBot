@@ -881,7 +881,7 @@ export default {
   'shared.gift.endsInMinutes_other': 'Kết thúc sau {count} phút',
   'shared.promo.card.eyebrow': 'AppuBot Cloud',
   'shared.promo.card.title': 'Giữ bot của bạn làm việc 24/7',
-  'shared.promo.card.line': 'Một máy tính trên đám mây cho bot của bạn, luôn bật kể cả khi máy này ngủ.',
+  'shared.promo.card.line': 'Bot của bạn trên đám mây, vẫn làm việc kể cả khi máy tính này ngủ.',
   'shared.promo.card.cta': 'Xem các gói',
   'shared.promo.from': 'từ {price}/tháng',
   'shared.promo.thenFrom': 'sau đó từ {price}/tháng',
