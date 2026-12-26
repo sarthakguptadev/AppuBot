@@ -82,6 +82,28 @@ describe('search across every chat', () => {
     expect(core.services.search.search('hetzner').hits).toEqual([]);
   });
 
+  it('finds words inside text written without spaces (Chinese, Japanese, Thai), and Latin words next to it', async () => {
+    const t = core.services.threads.create({ botId: bot.id, title: 'Unspaced' });
+    const texts = ['我明天要去北京开会', '明日は東京で会議があります', 'พรุ่งนี้ฉันจะไปกรุงเทพ', '用Docker部署服务', '京北方向', 'サーバーを再起動', 'か\u3099っこうへ行く'];
+    core.ctx.store.threads.setMessages(t.id, texts.map((text, n) => msg(t.id, n, text)));
+    core.ctx.store.threads.flushThread(t.id);
+    await core.services.search.indexAll();
+    const found = (q: string) => core.services.search.search(q).hits.map((h) => ({
+      n: Number(h.messageId.split('_').pop()), marked: h.ranges.map((r) => h.snippet.slice(r.start, r.end)), snippet: h.snippet,
+    }));
+    // the word in the middle, and only where its characters are in that order (not 京北)
+    expect(found('北京')).toEqual([{ n: 0, marked: ['北京'], snippet: texts[0] }]);
+    expect(found('東京')).toEqual([{ n: 1, marked: ['東京'], snippet: texts[1] }]);
+    expect(found('กรุงเทพ').map((h) => h.n)).toEqual([2]);
+    expect(found('docker')).toEqual([{ n: 3, marked: ['Docker'], snippet: texts[3] }]);
+    expect(found('docker部署').map((h) => h.n)).toEqual([3]);
+    expect(found('北京 开会').map((h) => h.n)).toEqual([0]);
+    expect(found('上海')).toEqual([]);
+    expect(found('サーバー')).toEqual([{ n: 5, marked: ['サーバー'], snippet: texts[5] }]);
+    // a letter and its mark written apart are the letter with it
+    expect(found('がっこう').map((h) => h.n)).toEqual([6]);
+  });
+
   it('builds the query from words and reads the marks back', () => {
     expect(ftsQuery('  "tax" AND (return)  ')).toBe('"tax"* "AND"* "return"*');
     expect(ftsQuery(' -- ')).toBeNull();
