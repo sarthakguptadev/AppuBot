@@ -88,7 +88,7 @@
   --page-canvas: var(--ab-tone-page);
   --page-edge: color-mix(in srgb, var(--ab-fg) 6%, transparent);
   --page-line: #222222;
-  /* a card stands a step off the page (#171717) */
+  /* a card stands a step off the page (#121212) */
   --page-card: #1f1f1f;
   --page-card-ring: #272727;
   --page-panel: #242424;

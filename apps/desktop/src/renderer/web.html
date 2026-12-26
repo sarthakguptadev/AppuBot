@@ -8,6 +8,16 @@
     <link rel="icon" type="image/svg+xml" href="/app/favicon.svg" />
     <link rel="apple-touch-icon" href="./src/assets/touch-icon.png" />
     <title>AppuBot</title>
+    <!-- The chat's own colour (tokens.css, themes/messages.css) from the first paint until the app is in: over the empty page
+         and behind the splash. web/scheme-v1.js says which one before anything is painted; without it, the system's. -->
+    <style>
+      html { --start: #fdfdfd; }
+      html.dark { --start: #121212; color-scheme: dark; }
+      html[data-theme="messages"] { --start: #f7f5f0; }
+      html[data-theme="messages"].dark { --start: #121110; }
+      @media (prefers-color-scheme: dark) { html:not([data-scheme]):has(#root:empty) { --start: #121212; color-scheme: dark; } }
+      html:has(#root:empty, .app-splash), html:has(#root:empty) body { background: var(--ab-content, var(--ab-tone-page, var(--start))); }
+    </style>
   </head>
   <body>
     <div id="root"></div>
