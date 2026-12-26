@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { accentOf } from './accent';
 import { cn } from './cn';
 import { LeaveCopy } from './leave';
 import { useSettingsSize } from './settingsSize';
@@ -90,6 +91,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
   }, [open, anchor]);
 
   if (!open) return null;
+  const accent = accentOf(anchor.current);
   return createPortal(
     <div
       ref={panel}
@@ -97,12 +99,12 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       data-ab-popover=""
       aria-label={label}
       // placed off-screen until measured (not hidden: its search field takes focus as it opens)
-      style={pos ? { top: pos.top, left: pos.left, transformOrigin: pos.origin } : { top: -9999, left: -9999 }}
+      style={{ ...accent.style, ...(pos ? { top: pos.top, left: pos.left, transformOrigin: pos.origin } : { top: -9999, left: -9999 }) }}
       data-side={pos?.up ? 'top' : undefined}
       data-leave="pop"
       // closed, it is gone at once and a still copy of it fades out (leave.ts)
       data-leave-root=""
-      className={cn('glass-popover ab-pop squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', settingsSize, className)}
+      className={cn('glass-popover ab-pop squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', accent.className, settingsSize, className)}
     >
       {children}
       <LeaveCopy />

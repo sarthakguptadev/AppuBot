@@ -160,10 +160,21 @@ export function botAccent(color: string): { fill: string; ink: string; text: str
   };
 }
 
-/** `botAccent` as the custom properties desktop's `.bot-accent` reads. */
+/**
+ * The one fill of everything coloured in a bot's chat on the desktop and the web (your bubble, the voice and send buttons,
+ * letter badges): its colour a fifth darker than its picture, then darker still, step by step, until white reads on it
+ * (3.4:1; a yellow or a very light bot ends up a deep tone of itself). White is always the ink.
+ */
+export function botFill(color: string): string {
+  let fill = mix(botAccent(color).fill, '#000000', 0.2);
+  while (contrast(fill, '#ffffff') < 3.4) fill = mix(fill, '#000000', 0.06);
+  return fill;
+}
+
+/** `botAccent` and `botFill` as the custom properties desktop's `.bot-accent` reads. */
 export function botAccentVars(color: string): Record<string, string> {
   const a = botAccent(color);
-  return { '--ab-bot': a.fill, '--ab-bot-ink': a.ink, '--ab-bot-text': a.text, '--ab-bot-text-dark': a.textDark };
+  return { '--ab-bot': a.fill, '--ab-bot-fill': botFill(color), '--ab-bot-ink': a.ink, '--ab-bot-text': a.text, '--ab-bot-text-dark': a.textDark };
 }
 
 /**

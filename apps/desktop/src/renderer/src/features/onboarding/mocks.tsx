@@ -1,17 +1,17 @@
 /**
  * Setup's pictures of the app at work (the three slides, TourStep.tsx, and the demo bot's replay, DemoStep.tsx), drawn
- * from the chat's own parts, not art: your message in the bot's colour (chat-core `sentBubble`), the bot's bubbles
+ * from the chat's own parts, not art: your message in the bot's colour (lib/botFill.ts), the bot's bubbles
  * and its avatar at work, the computer's screen as the live view shows it with a cursor doing the job, and the things
  * that run while you're away (a routine, a Telegram message, a long job). Each plays a short loop (`useSteps`),
  * lightly; Reduce motion shows its last frame, still.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { sentBubble } from '@appubot/chat-core';
 import { Bell, Check, Clock, Hand, Repeat, Telegram } from '../../components/ui/icons';
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import { APPU_ORANGE } from './art';
 import { DEMO_BOT_NAME, type DemoScreen } from './demoScript';
+import { useBotFill } from '../../lib/botFill';
 import { t } from '../../lib/i18n';
 
 const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,7 +59,7 @@ export function MockCard({ children, width, className }: { children: ReactNode; 
 
 /** Your message, as the chat draws it: right-aligned, in the bot's colour. */
 export function MockSent({ text }: { text: string }) {
-  const b = sentBubble(APPU_ORANGE);
+  const b = useBotFill(APPU_ORANGE);
   return (
     <div className="squircle max-w-[86%] self-end rounded-[16px] px-3 py-[7px] text-[14.5px] leading-[20px] whitespace-pre-line" style={{ background: b.fill, color: b.ink }}>
       {text}
