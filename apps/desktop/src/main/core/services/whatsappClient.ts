@@ -8,6 +8,7 @@
  * "Message yourself" chat comes in, and the replies go there too. WhatsApp has no buttons a linked device can count
  * on, so choices go out numbered and a reply with the number is the press.
  */
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { WhatsappMode } from '@appubot/protocol';
@@ -16,6 +17,15 @@ import type { AnyMessageContent, ConnectionState, FileAuthState, WAMessage, WAMe
 import type { Button, MessengerFace, MessengerTransport, OutFile, Place, RemoteFile, TransportDeps } from './messengers';
 import { SignInError } from './messengers';
 import { t } from '../i18n';
+
+/**
+ * What AppuBot's own messages' ids start with. The same account linked on another computer gets this one's replies as
+ * the owner's own (WhatsApp copies a send to every linked device): in personal mode it took them for the owner writing
+ * and answered, and the two computers answered each other without end. WhatsApp's own clients use hex ids, so "P"
+ * never starts one of theirs.
+ */
+export const OWN_ID_PREFIX = 'APB0';
+const ownMessageId = (): string => OWN_ID_PREFIX + randomBytes(9).toString('hex').toUpperCase();
 
 type Lib = typeof import('@appubot/whatsapp');
 
@@ -161,6 +171,8 @@ export class WhatsappClient implements MessengerTransport {
     const jid = m.key.remoteJid;
     const id = m.key.id;
     if (!jid || !id || this.sent.has(id) || !m.message) return;
+    // a reply of AppuBot's, from this account on another computer
+    if (m.key.fromMe && id.startsWith(OWN_ID_PREFIX)) return;
     if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid') && !lib.isJidGroup(jid)) return;
     const content = lib.normalizeMessageContent(m.message);
     if (!content) return;
@@ -220,7 +232,7 @@ export class WhatsappClient implements MessengerTransport {
   private async send(conv: string, content: AnyMessageContent, quoted?: WAMessage): Promise<WAMessageKey | undefined> {
     const sock = this.sock;
     if (!sock) throw new Error(t('messengers.whatsapp.offline'));
-    const r = await sock.sendMessage(conv, content, quoted ? { quoted } : undefined);
+    const r = await sock.sendMessage(conv, content, { ...(quoted ? { quoted } : {}), messageId: ownMessageId() });
     const key = r?.key;
     if (key?.id) {
       this.sent.add(key.id);
