@@ -1,8 +1,8 @@
 /* A bot's side panel (RightPanel.tsx): the bot, then its rows in cards (PanelRows.tsx), and the pages they open over it
-   (PanelPage.tsx). The colours: the panel a near-black, a card a step up with a one-pixel edge (dark); the light look the
-   same steps from the page. */
+   (PanelPage.tsx). The colours: the panel the chat's own, a card a step up with a one-pixel edge. */
 .app-panel { --panel-ground: var(--page-canvas); --panel-card: color-mix(in srgb, var(--ab-fg) 4%, var(--page-canvas, transparent)); --panel-edge: color-mix(in srgb, var(--ab-fg) 9%, transparent); --panel-tile: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
-html.dark .app-panel { --panel-ground: #0f0f0f; --panel-card: #1d1d1d; --panel-edge: #2a2a2a; --panel-tile: #262626; }
+html.dark .app-panel { --panel-card: var(--ab-tone-raised); --panel-edge: #2a2a2a; --panel-tile: #262626; }
+html.dark[data-theme="messages"] .app-panel { --panel-ground: #0f0f0f; --panel-card: #1d1d1d; }
 html.dark .app-panel > .page-panel { background: var(--panel-ground); }
 /* It joins the window: no rounded corners and no gap on its right or under it, only a hairline on the side it meets the
    chat. */
