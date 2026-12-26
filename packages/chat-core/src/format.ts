@@ -75,7 +75,14 @@ export function bytes(n: number): string {
   let v = n / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return t(`shared.size.${units[i]}`, { n: v < 10 ? v.toFixed(1) : Math.round(v) });
+  // Rounding happens after the unit check, so 1048575 bytes (1023.999 KB) was "1024 KB".
+  let shown: number | string = v < 10 ? v.toFixed(1) : Math.round(v);
+  if (Number(shown) >= 1024 && i < units.length - 1) {
+    v = Number(shown) / 1024;
+    i++;
+    shown = v < 10 ? v.toFixed(1) : Math.round(v);
+  }
+  return t(`shared.size.${units[i]}`, { n: shown });
 }
 
 /** "a, b and c", in the interface's language. */
