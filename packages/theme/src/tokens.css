@@ -162,8 +162,7 @@
 }
 /*
  * Dark is three flat tones (the owner's call 2026-11-11): the sidebar and Settings' nav #0e0e0e, the chat, pages
- * and dialogs #171717 (a clear step up since 2026-12-12, so the page reads apart from the chrome round it; it was
- * #121212), and everything raised on them
+ * and dialogs #121212 (the owner's word again 2026-12-26; it was #171717 for two weeks), and everything raised on them
  * (buttons, pills, the composer, menus) #1f1f1f, with #282828 for what sits on that; ink alphas for muted text,
  * borders and the bubble (--ab-surface-2 on the chat reads as the raised tone, --ab-surface-3 as the one above it).
  * (Black cards and a black sidebar, after Rare UI's, were tried on 2026-11-14 and taken back the same evening.)
@@ -171,7 +170,7 @@
 .dark {
   --ab-glass-opacity: 20%;
   --ab-tone-side: var(--ab-bg-side-dark, #0e0e0e);
-  --ab-tone-page: var(--ab-bg-page-dark, #171717);
+  --ab-tone-page: var(--ab-bg-page-dark, #121212);
   --ab-tone-raised: var(--ab-bg-raised-dark, #1f1f1f);
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
   --ab-hairline: color-mix(in srgb, #ffffff 9%, transparent);
@@ -185,7 +184,7 @@
   --ab-success:#90c85b; --ab-success-soft:rgba(144,200,91,.16); --ab-warning:#ffb94a; --ab-warning-soft:rgba(255,185,74,.16); --ab-attention:#ffb94a;
   --ab-danger:#e02e2a; --ab-danger-soft:rgba(224,46,42,.16); --ab-code-bg:rgba(252,252,252,.026);
   --ab-user-bubble:rgba(252,252,252,.026);
-  --ab-agent-bubble:rgba(252,252,252,.055);
+  --ab-agent-bubble:rgba(252,252,252,.0385);
   /* the composer: the raised tone, all but solid (Glass opacity lets the chat through it, down to 10%) */
   --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(10%, calc(96% + var(--ab-solid-boost, 0) * 86%), 100%), transparent);
   --ab-surface-border: rgba(252,252,252,.04);

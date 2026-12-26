@@ -33,47 +33,47 @@ export const PALETTES: readonly Palette[] = [
   {
     id: 'appubot', name: 'AppuBot',
     light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
-    dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
+    dark: { side: '#0e0e0e', page: '#121212', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
   },
   {
     id: 'mono', name: 'Mono',
     light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
-    dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#9a9a9a' },
+    dark: { side: '#0b0b0b', page: '#101010', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#9a9a9a' },
   },
   {
     id: 'paper', name: 'Paper',
     light: { side: '#eae5db', page: '#fbf8f1', raised: '#fffdf8', ink: '#29231b', accent: '#2f5fb8' },
-    dark: { side: '#12100c', page: '#1c1914', raised: '#24201a', ink: '#f3ede2', accent: '#7c9fe4' },
+    dark: { side: '#12100c', page: '#171410', raised: '#24201a', ink: '#f3ede2', accent: '#7c9fe4' },
   },
   {
     id: 'slate', name: 'Slate',
     light: { side: '#e9eef4', page: '#fafcff', raised: '#ffffff', ink: '#18202b', accent: '#3567e0' },
-    dark: { side: '#0a0e14', page: '#13171d', raised: '#182029', ink: '#eef3fa', accent: '#6e9bff' },
+    dark: { side: '#0a0e14', page: '#0f1217', raised: '#182029', ink: '#eef3fa', accent: '#6e9bff' },
   },
   {
     id: 'ocean', name: 'Ocean',
     light: { side: '#e6eff1', page: '#f9fdfe', raised: '#ffffff', ink: '#132326', accent: '#0f8689' },
-    dark: { side: '#081011', page: '#10191b', raised: '#132225', ink: '#eaf6f7', accent: '#2fb0b0' },
+    dark: { side: '#081011', page: '#0c1415', raised: '#132225', ink: '#eaf6f7', accent: '#2fb0b0' },
   },
   {
     id: 'moss', name: 'Moss',
     light: { side: '#e9f0ea', page: '#fafdfb', raised: '#ffffff', ink: '#17221a', accent: '#3d8a3d' },
-    dark: { side: '#0a100b', page: '#131914', raised: '#18221a', ink: '#edf5ee', accent: '#6aae5b' },
+    dark: { side: '#0a100b', page: '#0f140f', raised: '#18221a', ink: '#edf5ee', accent: '#6aae5b' },
   },
   {
     id: 'cocoa', name: 'Cocoa',
     light: { side: '#f3ece7', page: '#fefcf9', raised: '#ffffff', ink: '#2a1f17', accent: '#b2621c' },
-    dark: { side: '#120d08', page: '#1c1611', raised: '#261d15', ink: '#f7efe7', accent: '#d18f3f' },
+    dark: { side: '#120d08', page: '#16110d', raised: '#261d15', ink: '#f7efe7', accent: '#d18f3f' },
   },
   {
     id: 'rose', name: 'Rose',
     light: { side: '#f4ebec', page: '#fffbfb', raised: '#ffffff', ink: '#2a1a1d', accent: '#d23a6a' },
-    dark: { side: '#130c0d', page: '#1d1515', raised: '#281b1c', ink: '#fbeff1', accent: '#ef6a92' },
+    dark: { side: '#130c0d', page: '#171010', raised: '#281b1c', ink: '#fbeff1', accent: '#ef6a92' },
   },
   {
     id: 'plum', name: 'Plum',
     light: { side: '#f0ebf2', page: '#fdfbfe', raised: '#ffffff', ink: '#231a28', accent: '#7a4bd8' },
-    dark: { side: '#100c12', page: '#1a151b', raised: '#231c26', ink: '#f6f0f8', accent: '#a98af2' },
+    dark: { side: '#100c12', page: '#151015', raised: '#231c26', ink: '#f6f0f8', accent: '#a98af2' },
   },
 ];
 
@@ -220,7 +220,7 @@ export function paletteVars(s: PaletteScheme, dark: boolean): Record<string, str
     '--ab-ring': ink(32),
     '--ab-code-bg': ink(dark ? 2.6 : 4),
     '--ab-user-bubble': ink(dark ? 2.6 : 3),
-    '--ab-agent-bubble': ink(dark ? 5.5 : 6),
+    '--ab-agent-bubble': ink(dark ? 3.85 : 6),
     ...(dark ? { '--ab-surface-border': ink(4) } : {}),
   };
 }
