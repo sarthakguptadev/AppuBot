@@ -75,7 +75,7 @@ export function MacTile({ size = 40 }: { size?: number }) {
 
 /** A small square for a row's icon (payments, invoices, start a team). */
 export function RowIcon({ children }: { children: ReactNode }) {
-  return <span aria-hidden className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
+  return <span aria-hidden className="ab-pill flex size-[32px] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
 }
 
 export type BandTone = 'danger' | 'warning' | 'neutral';

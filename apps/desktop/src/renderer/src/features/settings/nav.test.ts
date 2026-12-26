@@ -11,11 +11,11 @@ const at = (id: SettingsSection | 'cloud', target?: string) => { ui.openSettings
 describe('settings nav', () => {
   it('is one short list of pages, in order', () => {
     expect(SETTINGS_PAGES.map((p) => [p.id, p.label])).toEqual([
-      ['general', 'General'], ['account', 'Account'], ['usage', 'Usage'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['bots', 'Bots'], ['voice', 'Voice'],
+      ['general', 'General'], ['account', 'Account'], ['usage', 'Usage'], ['billing', 'Billing'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['bots', 'Bots'], ['voice', 'Voice'],
       ...(SHOW_COMPUTER_SETTINGS ? [['computer', 'Computer use']] : []),
       ['workDevices', 'Devices'], ['connections', 'Connections'], ['data', 'Data'], ['about', 'About'],
     ]);
-    expect(SETTINGS_PAGE_IDS.length).toBeLessThanOrEqual(12);
+    expect(SETTINGS_PAGE_IDS.length).toBeLessThanOrEqual(13);
   });
 
   it('gives every page an icon and a name of its own', () => {
@@ -54,18 +54,18 @@ describe('settings nav', () => {
     ui.closeSettings();
   });
 
-  it('opens Billing as its popup, found on Account, and Usage as a page of Settings', () => {
+  it('opens Billing and Usage as pages of Settings', () => {
     ui.openSettings('about');
-    // Billing, and the old Cloud page main still names, are a popup over the page Settings shows
+    // the old Cloud page main still names is Billing
     for (const id of ['billing', 'cloud'] as const) {
+      ui.openSettings('about');
       ui.openSettings(id);
-      expect([getState().settingsSection, getState().billingOpen], id).toEqual(['about', true]);
-      ui.closeBilling();
+      expect(getState().settingsSection, id).toBe('billing');
     }
     ui.openSettings('usage');
     expect([getState().settingsSection, getState().mainPage]).toEqual(['usage', null]);
     ui.closeSettings();
-    expect(['billing', 'usage'].map((id) => settingsPage(id as SettingsSection).id)).toEqual(['account', 'usage']);
+    expect(['billing', 'usage'].map((id) => settingsPage(id as SettingsSection).id)).toEqual(['billing', 'usage']);
     expect(['billing', 'usage'].map((id) => settingsPartAnchor(id as SettingsSection))).toEqual([null, null]);
   });
 
@@ -127,8 +127,8 @@ describe('settings search', () => {
     expect(first('backups')).toMatchObject({ section: 'backups', label: 'Backups', trail: 'Data', anchor: 'settings-part-backups' });
     expect(first('agents')).toMatchObject({ section: 'providers', label: 'Agents', trail: 'Bots', anchor: 'settings-part-providers' });
     expect(first('what’s new')).toMatchObject({ section: 'whats-new', trail: 'About', anchor: 'settings-part-whats-new' });
-    // Billing is a popup, with no place on a page; Usage is a page
-    expect(first('billing')).toMatchObject({ section: 'billing', label: 'Billing', trail: 'Account' });
+    // Billing and Usage are pages
+    expect(first('billing')).toMatchObject({ section: 'billing', label: 'Billing', trail: '' });
     expect(first('billing')?.anchor).toBeUndefined();
     expect(first('usage')).toMatchObject({ section: 'usage', label: 'Usage', trail: '' });
   });
@@ -242,10 +242,10 @@ describe('voice settings', () => {
 });
 
 describe('account, billing and team', () => {
-  it('are on one page, and Cloud is gone as a name', () => {
-    expect(SETTINGS_PAGES.filter((p) => /account|billing|usage|team|cloud/i.test(p.id)).map((p) => p.id)).toEqual(['account', 'usage']);
+  it('are pages, Team on Account, and Cloud is gone as a name', () => {
+    expect(SETTINGS_PAGES.filter((p) => /account|billing|usage|team|cloud/i.test(p.id)).map((p) => p.id)).toEqual(['account', 'usage', 'billing']);
     expect([...SETTINGS_PAGES, ...SETTINGS_PARTS].some((s) => (s.id as string) === 'cloud' || /cloud/i.test(s.label) || /AppuBot Cloud/.test(s.description))).toBe(false);
-    expect(['billing', 'team'].map((id) => settingsPart(id as SettingsSection)?.page)).toEqual(['account', 'account']);
+    expect(settingsPart('team')?.page).toBe('account');
   });
 
   it('finds them, "cloud" still a keyword', () => {
