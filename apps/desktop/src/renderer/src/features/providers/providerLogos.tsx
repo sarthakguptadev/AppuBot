@@ -10,7 +10,8 @@ import { Server, Terminal } from '../../components/ui/icons';
 /** The bare mark, `size` px square (nothing for agents without one). */
 export function ProviderLogo({ id, size = 16, className }: { id: string; size?: number; className?: string }) {
   const mark = providerMark(id);
-  return mark ? <MarkSvg mark={mark} size={size} className={className} /> : null;
+  // AppuBot AI's tile takes the bot's colour in its chat and side panel (index.css `.app-mark`)
+  return mark ? <MarkSvg mark={mark} size={size} className={cn(id === CLOUD_AI_ID && 'app-mark', className)} /> : null;
 }
 
 function MarkSvg({ mark, size, className }: { mark: Mark; size: number; className?: string | undefined }) {
