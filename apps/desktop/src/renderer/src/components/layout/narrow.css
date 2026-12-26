@@ -44,7 +44,7 @@ html[data-narrow] .chat-rail { display: none; }
 
 /* the side panel, over the chat */
 html[data-narrow] .app-panel { position: absolute; inset: 0; z-index: 40; width: auto !important; background: var(--ab-content); }
-html[data-narrow] .app-panel.page-frame > .page-panel { border-inline-start: 0; padding-top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .app-panel.page-frame > .page-panel { border-left: 0; padding-top: env(safe-area-inset-top, 0px); }
 html[data-narrow] .panel-close { top: calc(8px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; }
 html[data-narrow] .panel-boxes { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 

@@ -5,8 +5,8 @@ html.dark .app-panel { --panel-card: var(--ab-tone-raised); --panel-edge: #2a2a2
 html.dark[data-theme="messages"] .app-panel { --panel-ground: #0f0f0f; --panel-card: #1d1d1d; }
 html.dark .app-panel > .page-panel { background: var(--panel-ground); }
 /* It joins the window: no rounded corners and no gap on its right or under it, only a hairline on the side it meets the
-   chat. */
-.app-panel.page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; border-inline-start: 1px solid var(--panel-edge); }
+   chat, the same as the one between the list and the chat (index.css). */
+.app-panel.page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; border-left: var(--ab-hair) solid var(--ab-hairline); }
 
 /* The list: one card, its rows parted by hairlines that start after the tile. */
 .panel-list { overflow: hidden; border-radius: 20px; border: 1px solid var(--panel-edge); background: var(--panel-card); }
