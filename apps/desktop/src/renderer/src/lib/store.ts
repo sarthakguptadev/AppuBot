@@ -17,12 +17,12 @@ export const SIDEBAR_WIDTH = 308;
 /** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 36px buttons. */
 export const RAIL_WIDTH = 52;
 /** Settings' pages, in the order of its nav: one row each */
-export const SETTINGS_PAGE_IDS = ['general', 'account', 'usage', 'appearance', 'notifications', 'bots', 'voice', 'computer', 'workDevices', 'connections', 'data', 'about'] as const;
+export const SETTINGS_PAGE_IDS = ['general', 'account', 'usage', 'billing', 'appearance', 'notifications', 'bots', 'voice', 'computer', 'workDevices', 'connections', 'data', 'about'] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGE_IDS)[number];
 /** a section of a page that links, `ui.openSettings` and the search name by an id of its own: it opens its page there (`SETTINGS_PART_PAGE`) */
 export type SettingsPartId = 'keyboard' | 'team' | 'global' | 'instructions' | 'providers' | 'permissions' | 'heyAppu' | 'apps' | 'vault' | 'channels' | 'devices' | 'api' | 'storage' | 'backups' | 'import' | 'transfer' | 'whats-new';
-/** everything `ui.openSettings` takes: a page, a section of one, and Billing (a popup of its own: `ui.openBilling`) */
-export type SettingsSection = SettingsPageId | SettingsPartId | 'billing';
+/** everything `ui.openSettings` takes: a page, or a section of one */
+export type SettingsSection = SettingsPageId | SettingsPartId;
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 
@@ -54,12 +54,10 @@ export function setDataDownloadHere(is: () => boolean): void { dataDownloadHere 
 export const settingsDataDownload = (): boolean => dataDownloadHere();
 
 /**
- * The page an id opens: its own, or the one its section is on. Billing opens from Account; Permissions' grants
- * are on Computer use where it exists, else its one row is on Notifications. An id no page has (a link from a newer
- * version) opens General.
+ * The page an id opens: its own, or the one its section is on. Permissions' grants are on Computer use where it exists,
+ * else its one row is on Notifications. An id no page has (a link from a newer version) opens General.
  */
 export function settingsPageOf(section: SettingsSection): SettingsPageId {
-  if (section === 'billing') return 'account';
   if (section === 'permissions') return COMPUTER_USE ? 'computer' : 'notifications';
   if (section === 'devices' && devicesPage()) return 'workDevices';
   if (isPart(section)) return SETTINGS_PART_PAGE[section];
@@ -74,7 +72,11 @@ export function settingsPartAnchor(section: SettingsSection): string | null {
  * Which plans the full-window Plans screen shows (features/billing/Plans.tsx): `auto` the person's own (their plan's to change, else a
  * first one to buy; `team` prefers a team they run when they have no plan of their own), or one more computer's of theirs, or a team's.
  */
-export type PlansTarget = { kind: 'auto'; prefer?: 'team' } | { kind: 'own' } | { kind: 'computer'; id: string } | { kind: 'team'; team: string };
+export type PlansTarget = { kind: 'auto'; prefer?: 'team'; /** Billing was asked for: it opens once a plan is bought */ billing?: true } | { kind: 'own' } | { kind: 'computer'; id: string } | { kind: 'team'; team: string };
+
+/** the plans Billing opens instead of its page, where it has nothing else (features/billing/billingRoute.ts) */
+let billingPlans = (_target?: string): PlansTarget | null => null;
+export function setBillingPlans(of: typeof billingPlans): void { billingPlans = of; }
 export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
@@ -282,11 +284,7 @@ export interface AppState {
   sidebarWidth: number;
   /** the settings page replacing the chat (null: settings closed) */
   settingsSection: SettingsPageId | null;
-  /** the Billing popup (the plan cards, the plan and its payments), over whatever is on screen, Settings too */
-  billingOpen: boolean;
-  /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
-  billingTarget: string | null;
-  /** the full-window Plans screen, over everything (Billing too) until it closes (null: closed) */
+  /** the full-window Plans screen, over everything (Settings too) until it closes (null: closed) */
   plans: PlansTarget | null;
   /** a setting row, group or section anchor to scroll to once the page shows (a search result, a link to a section); Settings › Usage opens the Usage page, which scrolls to it there */
   settingsTarget: string | null;
@@ -463,7 +461,7 @@ const initial: AppState = {
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   narrow: false, chatOpen: false,
   rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, billingOpen: false, billingTarget: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -847,18 +845,22 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
   return botId === s.selectedBotId && groupId === s.selectedGroupId ? {} : { rightOpen: false };
 }
 
+const showSettings = (section: SettingsSection, target?: string, list = false): void => setState((s) => ({
+  settingsSection: settingsPageOf(section), settingsTarget: target ?? settingsPartAnchor(section), settingsVisit: s.settingsVisit + 1, settingsList: list, plans: null,
+}));
+
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), chatOpen: botId !== null, settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), chatOpen: botId !== null, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
-    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, chatOpen: true, settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, chatOpen: true, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** Show Today or Search in place of the chat (Search asking for `query`). */
   openPage(page: MainPage, query?: string): void {
-    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** In a narrow window: the list, in place of the chat or the page on screen. */
   showList(): void { setState({ chatOpen: false, mainPage: null, rightOpen: false }); },
@@ -874,7 +876,7 @@ export const ui = {
       return {
         ...panelFor(s, t.botId, null),
         selectedBotId: t.botId, selectedGroupId: null, mainPage: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id }, chatOpen: true,
-        settingsSection: null, settingsTarget: null, billingOpen: false, plans: null,
+        settingsSection: null, settingsTarget: null, plans: null,
       };
     });
   },
@@ -904,23 +906,25 @@ export const ui = {
     });
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
-  /** The Billing popup, over Settings when it is open (its nav row, its search), scrolled to `target` if given. */
-  openBilling(target?: string): void { setState({ billingOpen: true, billingTarget: target ?? null }); },
-  closeBilling(): void { setState({ billingOpen: false, billingTarget: null }); },
-  /** The Plans screen, full-window over whatever is on screen (Billing, Settings); closing it goes back there. */
+  /** Settings › Billing, scrolled to `target` if given; the Plans screen over what is on screen where Billing has nothing else. */
+  openBilling(target?: string): void {
+    const plans = billingPlans(target);
+    if (plans) ui.openPlans(plans); else showSettings('billing', target);
+  },
+  /** The Plans screen, full-window over whatever is on screen (Settings too); closing it goes back there. */
   openPlans(target: PlansTarget = { kind: 'auto' }): void { setState({ plans: target }); },
   closePlans(): void { setState({ plans: null }); },
-  /** A Settings page, or the page a section is on, scrolled to that section (or to `target`); Billing (and the old Cloud page main still names) opens the Billing popup instead, Settings staying as it is. */
+  /** A Settings page, or the page a section is on, scrolled to that section (or to `target`); Billing (and the old Cloud page main still names) by `openBilling`. */
   openSettings(asked?: SettingsSection | LegacySettingsSection, target?: string): void {
     const section = asked ?? 'general';
     if (section === 'billing' || section === 'cloud') { ui.openBilling(target); return; }
-    setState((s) => ({ settingsSection: settingsPageOf(section), settingsTarget: target ?? settingsPartAnchor(section), settingsVisit: s.settingsVisit + 1, settingsList: !asked, billingOpen: false, billingTarget: null, plans: null }));
+    showSettings(section, target, !asked);
   },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, settingsList: false, agentSignIn: null }); },
   /** Settings' list of pages, where a narrow window shows it or a page, never both. */
   listSettings(): void { setState({ settingsList: true, settingsTarget: null }); },
   /** Settings › Bots on `providerId`'s row among the agents, with its sign-in started there (`takeAgentSignIn`). */
-  signInToAgent(providerId: string): void { setState((s) => ({ settingsSection: settingsPageOf('providers'), settingsTarget: agentRowId(providerId), settingsVisit: s.settingsVisit + 1, settingsList: false, agentSignIn: providerId, billingOpen: false, plans: null })); },
+  signInToAgent(providerId: string): void { setState((s) => ({ settingsSection: settingsPageOf('providers'), settingsTarget: agentRowId(providerId), settingsVisit: s.settingsVisit + 1, settingsList: false, agentSignIn: providerId, plans: null })); },
   /** Whether `providerId`'s sign-in was asked for (`signInToAgent`); it is started once, by whoever takes it. */
   takeAgentSignIn(providerId: string): boolean {
     if (getState().agentSignIn !== providerId) return false;

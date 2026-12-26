@@ -20,13 +20,15 @@ export {
 export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('prefs.common.showInFolder') : t('prefs.common.showIn', { app: fileManagerName(PLATFORM) }));
 
 /** A group of settings: one small grey label (+ optional action) right above its card, nothing between them. A card that needs no telling apart has none. */
-export function SettingsGroup({ title, action, children, className, bare }: {
+export function SettingsGroup({ id, title, action, children, className, bare }: {
+  /** its anchor, where that isn't its title's */
+  id?: string;
   title?: string; action?: ReactNode; children: ReactNode; className?: string;
   /** render children without the card (they bring their own) */
   bare?: boolean;
 }) {
   return (
-    <section id={title ? settingAnchorId(title) : undefined} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
+    <section id={id ?? (title ? settingAnchorId(title) : undefined)} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
         <div className="flex items-center justify-between gap-4 px-[var(--st-inset)]">
           <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}><span className="truncate">{title}</span></h2>

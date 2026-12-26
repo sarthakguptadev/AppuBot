@@ -1,4 +1,4 @@
-import { ChartArea, type LucideIcon } from '../../components/ui/icons';
+import { ChartArea, CreditCard, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsAbout, SettingsAccount, SettingsAppearance, SettingsBots, SettingsComputerUse, SettingsConnections, SettingsData, SettingsDevices, SettingsGeneral, SettingsNotifications, SettingsVoice,
 } from './settingsIcons';
@@ -12,7 +12,7 @@ import { machineParams, t } from '../../lib/i18n';
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search.
  *
  * The nav is one short list of pages with no headings (`SETTINGS_PAGES`, in `SETTINGS_PAGE_IDS`' order): General,
- * Account, Usage, Appearance, Notifications, Bots, Voice, Computer use, Devices (`devicesPage.ts` says when; else a
+ * Account, Usage, Billing, Appearance, Notifications, Bots, Voice, Computer use, Devices (`devicesPage.ts` says when; else a
  * section of Connections), Connections, Data and About. A page is a stack of
  * titled sections. Some sections have an id of their own (`SETTINGS_PARTS`: Vault, Channels, Agents, Backups, What's
  * new…): a link, `ui.openSettings` or a search result that names one opens its page scrolled to it (`settingsPageOf`,
@@ -30,7 +30,7 @@ export interface SettingsPage {
 
 /** A section of a page that is named on its own: found by its name in the search, opened by its id. */
 export interface SettingsPart {
-  id: SettingsPartId | 'billing';
+  id: SettingsPartId;
   /** the page it is on */
   page: SettingsPageId;
   label: string;
@@ -46,7 +46,7 @@ export const SHOW_COMPUTER_SETTINGS = COMPUTER_USE;
 /** the sections with an id of their own that each page holds, in the page's order */
 const PAGE_HOLDS: Partial<Record<SettingsPageId, readonly SettingsPart['id'][]>> = {
   general: ['keyboard'],
-  account: ['billing', 'team'],
+  account: ['team'],
   bots: ['instructions', 'providers'],
   voice: ['heyAppu'],
   connections: ['apps', 'vault', 'channels', 'devices', 'api'],
@@ -55,7 +55,7 @@ const PAGE_HOLDS: Partial<Record<SettingsPageId, readonly SettingsPart['id'][]>>
 };
 
 const ICONS: Record<SettingsPageId, LucideIcon> = {
-  general: SettingsGeneral, usage: ChartArea, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
+  general: SettingsGeneral, usage: ChartArea, billing: CreditCard, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
   computer: SettingsComputerUse, voice: SettingsVoice, workDevices: SettingsDevices, connections: SettingsConnections, data: SettingsData, about: SettingsAbout,
 };
 
@@ -79,7 +79,7 @@ const part = (id: SettingsPart['id']): SettingsPart => ({
  */
 export const SETTINGS_PARTS: SettingsPart[] = [
   part('keyboard'),
-  part('billing'), part('team'),
+  part('team'),
   part('instructions'), part('providers'),
   ...(IS_WEB || !heyAppuAvailable() ? [] : [part('heyAppu')]),
   part('apps'), part('vault'), part('channels'), part('devices'), part('api'),
@@ -93,6 +93,7 @@ const OWN_LINE: Record<SettingsPageId, () => string> = {
   appearance: () => describe('appearance'),
   account: () => describe('account'),
   usage: () => describe('usage'),
+  billing: () => describe('billing'),
   notifications: () => describe('notifications'),
   bots: () => describe('global'),
   computer: () => describe('computer'),
@@ -165,7 +166,7 @@ export const chatShowsTitle = (): string => t('general.chatShows');
 export const transferTitle = (macName: string): string => t('prefs.title.transfer.from', { name: macName });
 /** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
 export const teamInviteTarget = (team: string): string => `invite:${team}`;
-/** A computer's plan card in the Billing popup (the person's own, or a team's): where `ui.openBilling` lands on it. */
+/** A computer's plan card on Settings › Billing (the person's own, or a team's): where `ui.openBilling` lands on it. */
 export const planCardTarget = (team?: string): string => (team ? `plan-card-${team}` : 'plan-card-own');
 export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
 
@@ -215,7 +216,7 @@ export let ACCOUNT_YOU_TITLE = '';
 export let ACCOUNT_COMPUTERS_TITLE = '';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export let FIX_COMPUTER_TITLE = '';
-/** the Billing popup's groups (found by Settings' search, which opens the popup at them) */
+/** Settings › Billing's groups */
 export let BILLING_PLAN_TITLE = '';
 export let BILLING_PLANS_TITLE = '';
 /** Settings › Team's groups */

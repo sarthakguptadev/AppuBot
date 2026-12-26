@@ -34,7 +34,7 @@ export function useSettingsShown(): (id: SettingsSection) => boolean {
     const page = settingsPageOf(id);
     if (page === 'computer' && !SHOW_COMPUTER_SETTINGS) return false;
     if (page === 'voice' && lacks.voice && !speaks) return false;
-    if (page === 'account' && accountOff) return false;
+    if ((page === 'account' || page === 'billing') && accountOff) return false;
     if (id === 'workDevices') return devicesPage;
     // its page's own rows; what else the section holds is this computer's
     if (id === 'devices') return !devicesPage;

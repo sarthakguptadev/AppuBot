@@ -200,7 +200,7 @@ function AccountButton() {
   const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
   const plan = accountPlan(view);
   const signingIn = useCloud((s) => !!s.view?.signingIn);
-  const shown = useStore((s) => s.settingsSection !== null || s.billingOpen);
+  const shown = useStore((s) => s.settingsSection !== null);
   const unread = useStore((s) => s.supportUnread) > 0;
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';

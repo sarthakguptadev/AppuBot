@@ -1,7 +1,6 @@
 import { useT } from '../../lib/i18n';
-import { Fragment, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
-import { ChevronLeft, CreditCard, Search, X } from '../../components/ui/icons';
-import { useCloud } from '../cloud/cloudAccount';
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
+import { ChevronLeft, Search, X } from '../../components/ui/icons';
 import './settings.css';
 import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, SettingsSize, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
@@ -19,6 +18,7 @@ import { useComputerPermissionsNeeded, useNotificationsMissing } from './section
 import { NotificationsSection } from './sections/Notifications';
 import { AboutPage, AccountPage, BotsPage, ConnectionsPage, DataPage, DevicesPage, GeneralPage, VoicePage } from './pages';
 import { UsageSection } from '../usage/UsagePage';
+import { BillingPage } from '../billing/Billing';
 import { useSettingsShown } from './shown';
 import { useCloudLink } from '../cloud/cloudClient';
 import { ComputerPicker } from '../cloud/ComputerPicker';
@@ -41,6 +41,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   notifications: NotificationsSection,
   account: AccountPage,
   usage: UsageSection,
+  billing: BillingPage,
   bots: BotsPage,
   voice: VoicePage,
   computer: ComputerUseSection,
@@ -77,8 +78,6 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const computerNeeded = useComputerPermissionsNeeded();
   const notificationsNeeded = useNotificationsMissing();
   const shown = useSettingsShown();
-  // Billing (its popup) right under Usage wherever the cloud is offered, signed in or out
-  const billing = useCloud((s) => s.supported !== false);
   const searching = query.trim().length > 0;
   const narrow = useStore((s) => s.narrow);
 
@@ -121,8 +120,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             const on = !searching && !narrow && p.id === active;
             const dot = (p.id === 'computer' && computerNeeded) || (p.id === 'notifications' && notificationsNeeded);
             return (
-              <Fragment key={p.id}>
-              <li>
+              <li key={p.id}>
                 <button
                   type="button"
                   aria-current={on ? 'page' : undefined}
@@ -134,15 +132,6 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
                   {dot ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
                 </button>
               </li>
-              {p.id === 'usage' && billing ? (
-                <li>
-                  <button type="button" className={cn(NAV_ROW, NAV_ROW_IDLE)} onClick={() => { setQuery(''); ui.openBilling(); }}>
-                    <Icon icon={CreditCard} size={16} className="shrink-0" />
-                    <span className="truncate">{t('cloud.paywall.billing')}</span>
-                  </button>
-                </li>
-              ) : null}
-              </Fragment>
             );
           })}
         </ul>
