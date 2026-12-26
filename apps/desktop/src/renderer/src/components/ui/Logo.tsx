@@ -31,3 +31,19 @@ export function FlatLogo({ size = 40, className }: { size?: number; className?: 
     </span>
   );
 }
+
+/**
+ * The app's dark icon (`resources/dock-icon-dark.png`: the black tile with the two white eyes) as a vector, the same in
+ * the light and dark themes. The rim keeps the tile in sight on the dark theme's own near-black.
+ */
+export function DarkLogo({ size = 40, className }: { size?: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('squircle flex shrink-0 overflow-hidden rounded-[23%] shadow-[inset_0_0_0_1px_rgba(255,255,255,.13)]', className)}
+      style={{ width: size, height: size, background: 'linear-gradient(#333336, #131314)' }}
+    >
+      <LogoMark size={size} />
+    </span>
+  );
+}
