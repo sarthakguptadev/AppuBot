@@ -64,10 +64,11 @@ export function ConnectionOverlay() {
   );
 }
 
+/** The loading screen, one flat colour edge to edge: the chat's own (`app-splash`: web.html gives the page behind it the same). */
 export function Splash({ error }: { error?: string }) {
   const t = useT();
   return (
-    <div className="drag relative flex h-full items-center justify-center overflow-hidden">
+    <div className="app-splash drag relative bg-content flex h-full items-center justify-center overflow-hidden">
       <div className="no-drag relative flex flex-col items-center gap-4 text-center">
         {error ? <Logo size={48} /> : (
           // starting: the icon comes alive instead of a spinner (splash.css)

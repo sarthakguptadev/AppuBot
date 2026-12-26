@@ -263,16 +263,18 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
    fill the window beside them, solid, up to its edges, with a hairline where they start. The window's frame stays left
    to right in Arabic too, so the hairline is on the left. */
 html[data-glass="on"] .app-main { padding: 0; }
-/* A browser tab has no desktop behind it: the coat lies over a ground of the theme's own frame tone, lit softly from two
-   corners. */
-html[data-platform="web"][data-glass="on"] {
+/* A browser tab has no desktop behind it: the rail and the sidebar are the theme's own frame tone, flat. The Messages
+   theme lights its ground softly from two corners, under the coat. */
+html[data-platform="web"][data-glass="on"] { background: var(--ab-coat-solid); }
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) body { background: none; }
+html[data-platform="web"][data-glass="on"][data-theme="messages"] {
   background:
     radial-gradient(90% 80% at 0% 0%, var(--ground-cool), transparent 70%),
     radial-gradient(90% 80% at 100% 100%, var(--ground-warm), transparent 70%),
     var(--ground);
   --ground: var(--ab-coat-solid); --ground-cool: color-mix(in srgb, #7f9ff5 11%, transparent); --ground-warm: color-mix(in srgb, #f3a16f 12%, transparent);
 }
-html[data-platform="web"][data-glass="on"].dark { --ground: color-mix(in srgb, #ffffff 3%, var(--ab-coat-solid)); --ground-cool: color-mix(in srgb, #8aa6ff 7%, transparent); --ground-warm: color-mix(in srgb, #ff9a66 5%, transparent); }
+html[data-platform="web"][data-glass="on"][data-theme="messages"].dark { --ground: color-mix(in srgb, #ffffff 3%, var(--ab-coat-solid)); --ground-cool: color-mix(in srgb, #8aa6ff 7%, transparent); --ground-warm: color-mix(in srgb, #ff9a66 5%, transparent); }
 html[data-glass="on"] .content-card::before { content: ''; position: absolute; inset-block: 0; left: 0; z-index: 45; width: 1px; background: var(--ab-hairline); pointer-events: none; }
 /* Over the chat (ThreadView's .chat-float) its top bar and its composer float as glass: a faint tint over a blur of
    the messages scrolling on under them, a half-pixel edge, a brighter top edge and a soft shadow. Only these few
@@ -284,6 +286,8 @@ html[data-glass="on"] {
   --float-top-gap: 8px; --float-bar-h: 40px; --chat-top-room: calc(var(--float-top-gap) + var(--float-bar-h) + 8px);
 }
 html[data-glass="on"].dark { --float-tint: rgba(255, 255, 255, .07); --float-edge: rgba(255, 255, 255, .1); --float-top: rgba(255, 255, 255, .12); --float-shadow: 0 8px 24px -10px rgba(0, 0, 0, .6); }
+/* a tab's composer is solid, as the bot's name over the chat is */
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) { --float-tint: var(--ab-surface); --float-blur: none; }
 html[data-glass="on"][data-inactive] { --float-tint: var(--ab-tone-raised); --float-blur: none; }
 html[data-glass="on"] .chat-float { position: relative; background: var(--ab-content); }
 html[data-glass="on"] .chat-float > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
@@ -511,7 +515,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
    where it would read as a shine; quieter still over your own colour */
 :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .16), transparent); }
 .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .06), transparent); }
-.dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
+.dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .026), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
 /* a bot's chat: its colour is the accent (the tones are set inline from @appubot/theme `botAccentVars`). A group's
    shared pieces take a neutral accent, each member's messages and asks their own. Tailwind's colours are read from
@@ -523,6 +527,14 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 .dark .bot-accent {
   --ab-accent-strong: var(--ab-bot-text-dark); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 16%, transparent);
   --ab-link: var(--ab-bot-text-dark); --ab-ring: color-mix(in srgb, var(--ab-fg) 32%, transparent);
+}
+/* everything filled in the bot's colour is one shade (theme `botFill`) under white: your bubble, the buttons, a question's
+   letters and what is picked on a card; text in it takes the tone that reads. The Messages theme keeps its own. */
+html:not([data-theme="messages"]) .bot-accent {
+  --ab-accent: var(--ab-bot-fill); --ab-on-accent: #fff;
+  .gen-q-key[data-letter], .gen-mark[data-checked], .gen-answer-badge { border-color: var(--ab-accent); background: var(--ab-accent); color: var(--ab-on-accent); }
+  .gen-choice[aria-pressed="true"] { background: var(--ab-accent-soft); box-shadow: inset 0 0 0 1.5px var(--ab-accent); }
+  .text-accent, .text-\[var\(--ab-accent\)\] { color: var(--ab-accent-strong); }
 }
 .room-accent {
   --ab-accent: var(--ab-primary); --ab-accent-strong: var(--ab-fg); --ab-accent-soft: color-mix(in srgb, var(--ab-fg) 8%, transparent);

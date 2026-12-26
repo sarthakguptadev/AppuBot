@@ -5,12 +5,13 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { MotionConfig } from 'motion/react';
-import { sentBubble, type BotMood } from '@appubot/chat-core';
+import { type BotMood } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { VOICE_MAX_SECONDS, type Bot } from '@appubot/protocol';
 import { ArrowUp, Check, ChevronDown, ExternalLink, Mic, X, type IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, Tooltip, cn } from '../../components/ui';
 import { AiStatus } from '../../components/rare/AiStatus';
+import { useBotFill } from '../../lib/botFill';
 import { loadConversation, sendMessage } from '../../lib/actions';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { isComposingKey, isSendKey, useMessagesTheme } from '../../lib/appearance';
@@ -313,7 +314,8 @@ export function TalkApp() {
 
   const listening = phase === 'listening';
   const busy = phase === 'opening' || phase === 'hearing' || models.state === 'downloading';
-  const tone = bot ? sentBubble(bot.color) : null;
+  const filled = useBotFill(bot?.color);
+  const tone = bot ? filled : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   return (
     <MotionConfig reducedMotion="user">

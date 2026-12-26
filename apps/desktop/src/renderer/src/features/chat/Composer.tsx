@@ -1,3 +1,4 @@
+import { useBotFill } from '../../lib/botFill';
 import { useT } from '../../lib/i18n';
 // Prompt composer: a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
@@ -12,7 +13,7 @@ import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appub
 import { ArrowUp, AudioLines, File, GraduationCap, Paperclip, Plus, Stop, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call, questionWaitingIn } from '../../lib/actions';
-import { basename, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
+import { basename, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
 import { PLATFORM, TEACH } from '../../lib/platform';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -404,9 +405,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
-  // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
+  // (lib/botFill.ts). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
   const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
-  const tone = bot ? sentBubble(bot.color) : null;
+  const filled = useBotFill(bot?.color);
+  const tone = bot ? filled : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
   const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
