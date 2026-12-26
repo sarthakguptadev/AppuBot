@@ -10,7 +10,8 @@ import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
 import { Icon, contextMenu } from '../../components/ui';
 import { sentMenuItems } from './chatMenus';
-import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
+import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core';
+import { useBotFill } from '../../lib/botFill';
 import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -123,7 +124,7 @@ function NotRead({ msg }: { msg: Message }) {
 
 /**
  * Your bubble: round all over, a text message's padding and type (a group room's are the same:
- * features/groups/GroupView.tsx); the fill and ink come from `sentBubble`, set as `backgroundColor` so the sheen over it
+ * features/groups/GroupView.tsx); the fill and ink come from `useBotFill`, set as `backgroundColor` so the sheen over it
  * (index.css `.chat-bubble-sent`) stays.
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
@@ -144,7 +145,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   useCloudFiles((s) => s.rev);
   useT();
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
-  const bubble = sentBubble(botColor ?? '#8e8e93');
+  const bubble = useBotFill(botColor);
   const raw = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
   const { body: words, paths } = splitFileLines(raw);
   // @Name of one of the bots (a task handed to it: chat-core handoff.ts) as that bot's chip, as in a group room
@@ -195,7 +196,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
         {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
         {/* a spoken message: its recording over the words that were heard */}
         {voices.map((v) => (
-          <VoiceNote key={v.file.id} part={v} color={botColor} className="mb-1" />
+          <VoiceNote key={v.file.id} part={v} color={themed ? botColor : bubble.fill} className="mb-1" />
         ))}
         {body || paths.length ? (
           <div className="flex max-w-full min-w-0 items-center gap-1.5">

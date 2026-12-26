@@ -297,9 +297,9 @@ export function ThreadView() {
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the bot's header
     // `chat-identity-frame`: no bar over the chat, only the bot floating at its top (ChatHeader, chatIdentity.css)
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
     <ChatHeader bot={bot} thread={thread} />
-    <div className={cn('page-panel chat-wallpaper bot-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    <div className={cn('page-panel chat-wallpaper relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat
           card, so every animated element in every message on screen drew again with it (bench/renderer.mjs: ~1000

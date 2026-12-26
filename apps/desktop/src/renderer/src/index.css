@@ -286,6 +286,8 @@ html[data-glass="on"] {
   --float-top-gap: 8px; --float-bar-h: 40px; --chat-top-room: calc(var(--float-top-gap) + var(--float-bar-h) + 8px);
 }
 html[data-glass="on"].dark { --float-tint: rgba(255, 255, 255, .07); --float-edge: rgba(255, 255, 255, .1); --float-top: rgba(255, 255, 255, .12); --float-shadow: 0 8px 24px -10px rgba(0, 0, 0, .6); }
+/* a tab's composer is solid, as the bot's name over the chat is */
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) { --float-tint: var(--ab-surface); --float-blur: none; }
 html[data-glass="on"][data-inactive] { --float-tint: var(--ab-tone-raised); --float-blur: none; }
 html[data-glass="on"] .chat-float { position: relative; background: var(--ab-content); }
 html[data-glass="on"] .chat-float > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
@@ -525,6 +527,14 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 .dark .bot-accent {
   --ab-accent-strong: var(--ab-bot-text-dark); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 16%, transparent);
   --ab-link: var(--ab-bot-text-dark); --ab-ring: color-mix(in srgb, var(--ab-fg) 32%, transparent);
+}
+/* everything filled in the bot's colour is one shade (theme `botFill`) under white: your bubble, the buttons, a question's
+   letters and what is picked on a card; text in it takes the tone that reads. The Messages theme keeps its own. */
+html:not([data-theme="messages"]) .bot-accent {
+  --ab-accent: var(--ab-bot-fill); --ab-on-accent: #fff;
+  .gen-q-key[data-letter], .gen-mark[data-checked], .gen-answer-badge { border-color: var(--ab-accent); background: var(--ab-accent); color: var(--ab-on-accent); }
+  .gen-choice[aria-pressed="true"] { background: var(--ab-accent-soft); box-shadow: inset 0 0 0 1.5px var(--ab-accent); }
+  .text-accent, .text-\[var\(--ab-accent\)\] { color: var(--ab-accent-strong); }
 }
 .room-accent {
   --ab-accent: var(--ab-primary); --ab-accent-strong: var(--ab-fg); --ab-accent-soft: color-mix(in srgb, var(--ab-fg) 8%, transparent);

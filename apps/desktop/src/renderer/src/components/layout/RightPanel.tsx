@@ -3,7 +3,8 @@ import './panelClose.css';
 import './panelBoxes.css';
 import { useEffect, useRef, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
-import { Icon, Tooltip } from '../ui';
+import { botAccentVars } from '@appubot/theme';
+import { Icon, Tooltip, cn } from '../ui';
 import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotComputerRow, useBotComputers } from '../../features/bots/BotComputerRows';
 import { BotHero } from '../../features/bots/BotHero';
@@ -151,7 +152,7 @@ export function RightPanel() {
   return (
     // the chat's frame carried on (chatFrame) with no top bar: the panel's own rounded panel runs to the top, and a round
     // close button sits in its top corner (below Windows' and Linux's window buttons, panelClose.css)
-    <aside style={{ width }} className="app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg">
+    <aside style={{ width, ...(bot && !inGroup ? botAccentVars(bot.color) : {}) }} className={cn('app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg', bot && !inGroup && 'bot-accent')}>
       <div className="page-panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Tooltip label={hideLabel} keys={inGroup ? undefined : commandLabel('panel')} side="bottom">
           <button type="button" aria-label={hideLabel} aria-expanded data-panel-toggle="" onClick={closeRightPanel} className="panel-close panel-round no-drag">

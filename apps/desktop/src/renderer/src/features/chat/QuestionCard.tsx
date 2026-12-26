@@ -24,7 +24,7 @@ const KEYS = 9;
 const FOLD = { duration: 0.2, ease: [0.25, 1, 0.5, 1] } as const;
 
 function KeyChip({ children }: { children: React.ReactNode }) {
-  return <span aria-hidden className="gen-q-key">{children}</span>;
+  return <span aria-hidden className="gen-q-key" data-letter={typeof children === 'string' || undefined}>{children}</span>;
 }
 
 /** what's typed in a card's own-answer row, by question: it comes back if the computer refuses the answer */
