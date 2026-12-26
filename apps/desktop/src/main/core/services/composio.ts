@@ -148,9 +148,9 @@ export function ourToolNames(text: string): string {
 }
 
 interface Pending { accountId: string; stop: () => void }
-/** A device's own return address for the sign-in: the AppuBot app's link, or Expo Go's while developing. */
+/** A device's own return address for the sign-in: the AppuBot app's link (a build run from source has its own), or Expo Go's while developing. */
 export function isDeviceRedirect(uri: string): boolean {
-  return /^(appubot|exps?):\/\/[^\s]+$/i.test(uri) && !/[\s<>"']/.test(uri);
+  return /^(appubot(-dev)?|exps?):\/\/[^\s]+$/i.test(uri) && !/[\s<>"']/.test(uri);
 }
 
 interface SignIn { state: string; verifier: string; clientId: string; redirectUri: string; timer: ReturnType<typeof setTimeout> }

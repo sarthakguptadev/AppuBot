@@ -768,7 +768,7 @@ export class CloudAccountService {
   /** `signup`: the page opens on Create account (`mode=signup`) rather than Sign in. */
   async startSignIn(p: { signup?: boolean } = {}): Promise<{ url: string; state: string }> {
     this.notCloud();
-    const pk = await startPkce(this.backendUrl, CLOUD_SIGNED_IN_LINK);
+    const pk = await startPkce(this.backendUrl, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
     if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
     this.publish({});

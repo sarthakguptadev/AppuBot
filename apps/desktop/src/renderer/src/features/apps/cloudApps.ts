@@ -15,7 +15,7 @@
  */
 import { APPS_SIGNED_IN_LINK, type AppToolkit } from '@appubot/protocol';
 import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } from '../../lib/gateway';
-import { native } from '../../lib/native';
+import { native, ownLink } from '../../lib/native';
 import { pushToast, setState, useStore } from '../../lib/store';
 import { t as tr } from '../../lib/i18n';
 import { cloudWords } from '../cloud/cloudWords';
@@ -48,7 +48,7 @@ export function listenForAppsSignIn(): void {
 export async function startCloudSignIn(): Promise<void> {
   listenForAppsSignIn();
   try {
-    const { url, ...status } = await rpc('apps.signIn', { redirectUri: APPS_SIGNED_IN_LINK });
+    const { url, ...status } = await rpc('apps.signIn', { redirectUri: ownLink(APPS_SIGNED_IN_LINK) });
     setState({ apps: status });
     if (url) await native().openExternal(url);
   } catch (e) {

@@ -142,6 +142,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     getGateway: () => Promise.reject(new Error('No local gateway in a browser')),
     platform: os,
     version,
+    linkScheme: 'appubot',
     openExternal: async (url) => {
       if (!/^(https?:|mailto:)/i.test(url)) return;
       const tab = window.open(url, '_blank');

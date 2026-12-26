@@ -29,7 +29,8 @@
  * Only the installed app answers `appubot://` (`schemePlan`). A dev build runs as Electron itself (`electron .`), and
  * taking the scheme there would hand the site's links to "Electron" instead of AppuBot, so it answers `appubot-dev://`
  * links instead (the same paths: `open appubot-dev://apps/open?app=gmail`) and gives `appubot://` back if an older
- * dev build took it.
+ * dev build took it. The sign-ins a build starts ask to come back in its own scheme too (`ownLink`), so a dev build's
+ * never ends in the installed app beside it.
  */
 import { resolve } from 'node:path';
 import { app } from 'electron';
@@ -185,6 +186,11 @@ export function asAppLink(url: string, scheme: string): string | null {
   const prefix = `${scheme}:`;
   if (url.slice(0, prefix.length).toLowerCase() !== prefix) return null;
   return `${APP_SCHEME}:${url.slice(prefix.length)}`;
+}
+
+/** The other way round: an `appubot://` link in a build's own scheme, for a browser to bring back to that build. */
+export function ownLink(link: string, scheme: string): string {
+  return `${scheme}:${link.slice(link.indexOf(':') + 1)}`;
 }
 
 function linkInArgv(argv: string[], scheme: string): string | null {

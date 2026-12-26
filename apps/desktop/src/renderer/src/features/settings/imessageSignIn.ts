@@ -10,7 +10,7 @@
  */
 import { IMESSAGE_SIGNED_IN_LINK, IMESSAGE_SIGNED_IN_PATH, type Messenger } from '@appubot/protocol';
 import { cloudGateway, errorMessage, rpc } from '../../lib/gateway';
-import { native } from '../../lib/native';
+import { native, ownLink } from '../../lib/native';
 import { IS_WEB } from '../../lib/platform';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { t as tr } from '../../lib/i18n';
@@ -69,7 +69,7 @@ export async function startImessageSignIn(id: string): Promise<void> {
     }
     if (onCloud()) {
       listen(finishOnCloud);
-      const { url } = await rpc('messengers.signIn', { id, redirectUri: IMESSAGE_SIGNED_IN_LINK });
+      const { url } = await rpc('messengers.signIn', { id, redirectUri: ownLink(IMESSAGE_SIGNED_IN_LINK) });
       if (url) await native().openExternal(url);
       return;
     }

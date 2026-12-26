@@ -36,6 +36,7 @@ vi.mock('../../lib/gateway', () => ({
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
 vi.mock('../../lib/native', () => ({
+  ownLink: (link: string) => link,
   native: () => ({
     openExternal: async (url: string) => { h.opened.push(url); },
     showApp: () => { h.shown++; },

@@ -8,6 +8,7 @@ import type { Plugin } from 'vite';
 import { noticesPlugin } from './scripts/notices.mjs';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
+import { ownBackend } from './scripts/ownBackend.mjs';
 
 // Everything we ship is minified and has no source maps (a map carries the whole original source, and electron-builder.yml's
 // `!**/*.map` didn't keep main's out of the installer): the app's own code isn't readable in it, like other production
@@ -50,7 +51,7 @@ export default defineConfig({
     build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), supportChat: resolve('src/preload/supportChat.ts') } }, minify: true },
   },
   renderer: {
-    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), noticesPlugin('renderer', { write: true })],
+    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), ownBackend(process.env.APPUBOT_CLOUD_URL), noticesPlugin('renderer', { write: true })],
     resolve: { alias: { '@': resolve('src/renderer/src') } },
     build: { rollupOptions: { input: { index: resolve('src/renderer/index.html') } }, minify: true },
   },

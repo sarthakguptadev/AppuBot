@@ -416,6 +416,8 @@ export interface CoreDeps {
    * backend, or a fake in tests). Only read on the user's own computer, never on the cloud one.
    */
   cloudBackendUrl?: string;
+  /** where the browser sign-in comes back to: this build's own link (a dev build's isn't the installed app's); default `CLOUD_SIGNED_IN_LINK` */
+  cloudSignInReturn?: string;
   /** fetch for the AppuBot Cloud backend alone (a staging backend's, a test's fake); default `fetch` */
   cloudFetch?: typeof fetch;
   /**

@@ -195,7 +195,7 @@ describe('handling a link', async () => {
 });
 
 describe('which scheme a build answers', async () => {
-  const { schemePlan, asAppLink } = await import('./deeplinks');
+  const { schemePlan, asAppLink, ownLink } = await import('./deeplinks');
   it('the installed app takes appubot on every OS', () => {
     for (const os of ['darwin', 'win32', 'linux'] as const) expect(schemePlan(true, os)).toEqual({ scheme: 'appubot', claim: true });
   });
@@ -212,6 +212,11 @@ describe('which scheme a build answers', async () => {
     expect(asAppLink('appubot-dev://apps/open?app=gmail', 'appubot')).toBeNull();
     expect(asAppLink('appubot://apps/open?app=gmail', 'appubot-dev')).toBeNull();
     expect(asAppLink('https://appu.bot/apps/gmail', 'appubot')).toBeNull();
+  });
+  it('asks a browser to come back in its own scheme, which it then reads as the same link', () => {
+    expect(ownLink('appubot://cloud/signed-in', 'appubot')).toBe('appubot://cloud/signed-in');
+    expect(ownLink('appubot://cloud/signed-in', 'appubot-dev')).toBe('appubot-dev://cloud/signed-in');
+    expect(asAppLink(`${ownLink('appubot://cloud/signed-in', 'appubot-dev')}?code=c&state=s`, 'appubot-dev')).toBe('appubot://cloud/signed-in?code=c&state=s');
   });
 });
 

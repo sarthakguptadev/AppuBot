@@ -214,6 +214,7 @@ pnpm install
 
 ```bash
 pnpm -C packages/mcp-bridge build                   # the tools bridge the bots use
+pnpm -C apps/desktop exec install-electron          # Electron itself, which pnpm install leaves out
 
 # Mac only: the Swift helper for screenshots, input and notifications
 cd native/appubot-helper
@@ -229,6 +230,12 @@ pnpm dev:desktop
 ```
 
 On a Mac, a development build runs as Electron, so macOS asks again for Accessibility, Screen Recording and the Microphone, and the switches you need are under Electron or your terminal app rather than AppuBot.
+
+To keep it apart from an AppuBot you have installed, give it its own data, bots folder and port. Links and sign-ins come back to it as `appubot-dev://`, so the installed app keeps its own:
+
+```bash
+APPUBOT_DATA_DIR=~/appubot-dev/data APPUBOT_BOTS_ROOT=~/appubot-dev/bots APPUBOT_PORT=7891 pnpm dev:desktop
+```
 
 #### 5. Check your changes
 

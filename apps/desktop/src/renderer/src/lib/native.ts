@@ -9,6 +9,7 @@ const fallback: AppuBotDesktopApi = {
   // a browser preview can look like another OS: ?platform=win32 or ?platform=linux
   platform: (['win32', 'linux'] as const).find((p) => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('platform') === p) ?? 'darwin',
   version: '0.0.0-dev',
+  linkScheme: 'appubot',
   openExternal: async (url) => { window.open(url, '_blank', 'noopener'); },
   supportPanel: () => undefined,
   onSupportToggle: () => () => undefined,
@@ -95,6 +96,9 @@ const fallback: AppuBotDesktopApi = {
 };
 
 /** Access the Electron preload API (or a harmless fallback). */
+/** One of the app's `appubot://` links in this build's own scheme: where a sign-in in the browser comes back to. */
+export const ownLink = (link: string): string => link.replace(/^appubot:/, `${native().linkScheme}:`);
+
 export function native(): AppuBotDesktopApi {
   // no window at all in unit tests (Node)
   return (typeof window === 'undefined' ? undefined : (window as Partial<Window>).appubot) ?? fallback;
