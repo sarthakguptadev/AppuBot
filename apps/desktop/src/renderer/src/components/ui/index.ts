@@ -10,7 +10,7 @@ export { Badge, StatusDot, type BadgeTone } from './Badge';
 export { TitleTag } from './TitleTag';
 export { Kbd } from './Kbd';
 export { BotAvatar, type BotPresence } from './BotAvatar';
-export { FlatLogo, Logo, LogoMark } from './Logo';
+export { DarkLogo, FlatLogo, Logo, LogoMark } from './Logo';
 export { Dialog, isDialogOpen, openDialogs, useDialogOpen, watchDialogs, useModalPresence, MODAL_BACKDROP, MODAL_SURFACE, type DialogProps } from './Dialog';
 export {
   Menu, MENU_PANEL, MENU_ITEM, MENU_ITEM_TALL, MENU_ITEM_IDLE, MENU_ITEM_DANGER, MENU_SEPARATOR, MENU_ICON_SIZE, MENU_ICON_STROKE, ROW_HOVER, ROW_ON, ROW_PRESS,

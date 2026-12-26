@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
 import type { Dashboard } from '@appubot/protocol';
 import { AppWindow, MoreHorizontal, PinOff, Plus, Search, User, type LucideIcon } from '../ui/icons';
-import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
+import { DarkLogo, Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { IS_WEB } from '../../lib/platform';
 import { commandLabel } from '../../lib/keys';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
@@ -250,7 +250,7 @@ function AccountButton() {
 
 /**
  * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
- * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights; on the web, which has none, level with the sidebar's round buttons), the one picked filled, the pages
+ * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights; on the web, which has none, under AppuBot's dark logo, itself level with the sidebar's round buttons), the one picked filled, the pages
  * pinned below them (railPages.ts) and the ⋯ with every page; at the foot, who is signed in (Settings, Support and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window. A narrow window (lib/narrow.ts) has it as a bar along the foot of the list and the pages, with the first few
@@ -281,6 +281,8 @@ export function Rail() {
   }
   return (
     <div key="rail" className={cn('drag relative isolate flex h-full shrink-0 flex-col items-center pb-2', IS_WEB ? 'pt-2' : 'pt-[72px]')} style={{ width: RAIL_WIDTH }}>
+      {/* on the web the corner is ours; the desktop app has macOS's window buttons there */}
+      {IS_WEB ? <div className="rail-logo mb-2.5 grid size-9 shrink-0 place-items-center"><DarkLogo size={28} /></div> : null}
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {tabs}
       </div>

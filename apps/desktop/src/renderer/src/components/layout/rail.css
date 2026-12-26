@@ -13,6 +13,8 @@
 .rail-solid { color: var(--ab-fg); opacity: 0; }
 [data-rail-on] .rail-solid { opacity: 1; }
 [data-rail-on] .rail-solid ~ svg { opacity: 0; }
+/* too short for every button and the account: the logo gives them its room */
+@media (max-height: 420px) { .rail-logo { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .rail-square, .rail-icon > svg { transition: none; }
 }
