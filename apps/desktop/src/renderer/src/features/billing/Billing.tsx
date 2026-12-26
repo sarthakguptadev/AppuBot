@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudPlanChangePreview, CloudPlanId, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, cloudText, computerSlot, ownServers, planAlone, planGivesText, serverPlaces, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName, trialPriceOf } from '@appubot/chat-core';
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Plus, Trash2, Users } from '../../components/ui/icons';
-import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, SettingsSize, type MenuItem } from '../../components/ui';
+import { Badge, Button, Dialog, Icon, Menu, SettingsCard, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { machineParams, t, useT } from '../../lib/i18n';
-import { getState, ui, type PlansTarget } from '../../lib/store';
+import { ui, type PlansTarget } from '../../lib/store';
 import { busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { CloudSignIn } from '../cloud/CloudSignIn';
 import { addComputer } from '../cloud/computers';
@@ -20,12 +20,12 @@ import { exportOnlyText, onHoldText, teamComputerLong, yourComputerCap } from '.
 import { ownCloudName } from '../cloud/thisComputer';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, planCardTarget, settingAnchorId } from '../settings/nav';
-import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
+import { SectionLoading, SettingsEmptyState, SettingsGroup, SettingsPart, SettingsParts } from '../settings/sections/shared';
 
 /*
- * Billing, a popup of its own (`ui.openBilling`; Settings' Billing row, the account menu, a computer's Plan row): the plans one
- * has and their payments. Choosing a plan is the full-window Plans screen's (`ui.openPlans`, features/billing/Plans.tsx),
- * which Billing opens in its place while it would hold nothing else.
+ * Settings › Billing (`ui.openBilling`: Settings' list, the account menu, a computer's Plan row): the plans one has and
+ * their payments. Choosing a plan is the full-window Plans screen's (`ui.openPlans`, features/billing/Plans.tsx), which
+ * opens in Billing's place while it would hold nothing else (billingRoute.ts).
  *  - invites waiting for this person on top, each a card with Decline / Join;
  *  - Your plan(s): a card per computer: the person's own ("Sarthak’s Cloud Computer"), each more of their own where the account lists them (its own
  *    plan and billing; Add a computer beside the title while one more may be added) and each team's with a cloud tile (a team's in its colour), or Free
@@ -38,20 +38,6 @@ import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared'
 
 /** what a plan change will do, asked before it's made */
 export interface Pending { title: string; confirm: string; preview: CloudPlanChangePreview; run: () => Promise<unknown> }
-
-function Section({ id, title, action, children }: { id?: string; /** none for the plan cards leading the popup */ title?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section id={id ?? settingAnchorId(title ?? '')} className="flex scroll-mt-4 flex-col gap-3">
-      {title ? (
-        <div className="flex min-h-7 items-center justify-between gap-4">
-          <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
-          {action}
-        </div>
-      ) : null}
-      {children}
-    </section>
-  );
-}
 
 function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: string }) {
   if (!items.length) return null;
@@ -276,7 +262,12 @@ function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountVi
   );
 }
 
-/** What the Billing popup shows: invites, the plans, the plan cards, payments and teams. */
+/** Settings › Billing. */
+export function BillingPage() {
+  return <SettingsParts><SettingsPart><BillingView /></SettingsPart></SettingsParts>;
+}
+
+/** What it holds: invites, the plan cards, servers and payments. */
 export function BillingView() {
   const t = useT();
   const view = useCloud((s) => s.view);
@@ -288,14 +279,6 @@ export function BillingView() {
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   const [removingServer, setRemovingServer] = useState<{ id: string; name: string } | null>(null);
   useCloudRefresh();
-  // opened at a place (the plan cards from the rail's +, Your plan from search): there once it has drawn
-  const landed = useRef(false);
-  useEffect(() => {
-    const target = getState().billingTarget;
-    if (landed.current || !view || !target) return;
-    landed.current = true;
-    requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }));
-  }, [view]);
   if (supported === false) return <SettingsEmptyState>{t('billing.updateApp')}</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
 
@@ -327,10 +310,11 @@ export function BillingView() {
 
   // the anchor the search and the switcher land on, whatever the group's title says
   const planGroup = (
-    <Section
+    <SettingsGroup
       id={settingAnchorId(BILLING_PLAN_TITLE)}
       title={teams.length || extras.length ? t('billing.yourPlans') : BILLING_PLAN_TITLE}
       action={mayAddComputer(view, addRefusedAt) ? <Button size="sm" variant="outline" icon={Plus} onClick={addComputer}>{cloudText('addAComputer')}</Button> : null}
+      bare
     >
       <div className="flex flex-col gap-3">
         {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard />}
@@ -342,16 +326,17 @@ export function BillingView() {
         ))}
         {!view.signedIn ? <SettingsCard><CloudSignIn /></SettingsCard> : null}
       </div>
-    </Section>
+    </SettingsGroup>
   );
 
   // the person's own servers, where the account offers them: the places their plans include, each server in one
   const places = serverPlaces(view);
   const servers = ownServers(view);
   const serversGroup = places.show ? (
-    <Section
+    <SettingsGroup
       title={t('shared.server.servers')}
       action={<span className="text-ui text-muted tabular-nums">{t('shared.server.places', { used: places.used, slots: places.slots })}</span>}
+      bare
     >
       {servers.length ? (
         <SettingsCard>
@@ -370,23 +355,23 @@ export function BillingView() {
           ))}
         </SettingsCard>
       ) : null}
-    </Section>
+    </SettingsGroup>
   ) : null;
 
   // no live plan of their own: the plans are a row away (signed out too: they are public, and picking one signs in first)
   const plansGroup = !live ? (
-    <div id={settingAnchorId(BILLING_PLANS_TITLE)} className="scroll-mt-24"><SettingsCard>
+    <SettingsGroup id={settingAnchorId(BILLING_PLANS_TITLE)}>
       <LinkRow
         lead={<CloudTile size={32} />}
         title={personal ? t('billing.startAgain') : t('billing.ownComputer')}
         description={cheapest ? `${t('billing.ownComputer.desc')} ${t('billing.fromMonthly', { price: cheapest.display })}` : t('billing.ownComputer.desc')}
         action={<Button size="sm" variant="outline" onClick={() => open({ kind: 'auto' })}>{t('billing.seePlans')}</Button>}
       />
-    </SettingsCard></div>
+    </SettingsGroup>
   ) : null;
 
   return (
-    <div className="space-y-8">
+    <div>
       {invites.length ? <div className="flex flex-col gap-2.5">{invites.map((i) => <InviteCard key={i.id} invite={i} />)}</div> : null}
 
       {planGroup}
@@ -396,7 +381,7 @@ export function BillingView() {
       {serversGroup}
 
       {live || managed.length ? (
-        <Section title={t('billing.payments')}>
+        <SettingsGroup title={t('billing.payments')} bare>
           <SettingsCard>
             {live ? (
               <>
@@ -424,10 +409,9 @@ export function BillingView() {
               />
             ))}
           </SettingsCard>
-          <p className="-mt-1 text-note leading-5 text-muted">{t('billing.paymentsNote')}</p>
-        </Section>
+          <p className="px-[var(--st-inset)] text-note leading-5 text-muted">{t('billing.paymentsNote')}</p>
+        </SettingsGroup>
       ) : null}
-
 
       <RemoveServerDialog server={removingServer} onClose={() => setRemovingServer(null)} />
       {seatsTeam?.team.plan ? <SeatsDialog view={view} t={seatsTeam} open={!!seatsFor} onClose={() => setSeatsFor(null)} /> : null}
@@ -454,22 +438,4 @@ export function changeWords(p: CloudPlanChangePreview, now: number): string {
     ? (p.chargeNow ? t('billing.change.chargeNow', { amount: p.chargeNow.display }) : t('billing.change.now'))
     : t('billing.change.on', { date: shortDate(p.effectiveAt, now) });
   return p.recurring ? `${when} ${t('billing.change.from', { price: priceText(p.recurring) })}` : when;
-}
-
-/** Billing as a popup, in Settings' sizes (its list opens it): the app's dialog at its largest, so the plan cards stand side by side at the site's size. */
-export function BillingDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const tr = useT();
-  return (
-    <SettingsSize.Provider value>
-      <Dialog
-        open={open}
-        onClose={onClose}
-        title={tr('settings.page.billing')}
-        className="h-[min(880px,calc(100vh-48px))] w-[min(1320px,calc(100vw-48px))]"
-        bodyClassName="pb-6"
-      >
-        <BillingView />
-      </Dialog>
-    </SettingsSize.Provider>
-  );
 }

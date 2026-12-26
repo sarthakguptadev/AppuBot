@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle, Cloud, Laptop, Info, Server } from '../../components/ui/icons';
 import { teamTint } from '@appubot/chat-core';
-import { Icon, LogoMark, SETTINGS_CARD, cn } from '../../components/ui';
+import { Icon, LogoMark, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, cn } from '../../components/ui';
 
 /*
- * The pieces the Billing popup and Settings › Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
+ * The pieces Settings › Billing and Settings › Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
  * a card per plan): every computer has a tile (a cloud for a cloud computer, your own on the quiet
  * fill, a team's tinted with its colour; a laptop for this Mac), a team itself AppuBot's mark on its colour, every plan is a card (a coloured band when something needs
  * the person, the head with the tile, name, badges and one action, then a strip of facts with meters), and plain
@@ -75,7 +75,7 @@ export function MacTile({ size = 40 }: { size?: number }) {
 
 /** A small square for a row's icon (payments, invoices, start a team). */
 export function RowIcon({ children }: { children: ReactNode }) {
-  return <span aria-hidden className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
+  return <span aria-hidden className="ab-pill flex size-[32px] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
 }
 
 export type BandTone = 'danger' | 'warning' | 'neutral';
@@ -141,7 +141,7 @@ export function PlanCardBox({ id, band, tile, title, badges, line, actions, fact
   band?: ReactNode; tile: ReactNode; title: ReactNode; badges?: ReactNode; line?: ReactNode; actions?: ReactNode; facts?: Fact[]; children?: ReactNode; className?: string;
 }) {
   return (
-    <article id={id} className={cn(SETTINGS_CARD, '@container', id && 'scroll-mt-4', className)}>
+    <section id={id} className={cn(SETTINGS_CARD, '@container', id && 'scroll-mt-4', className)}>
       {band}
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -155,18 +155,18 @@ export function PlanCardBox({ id, band, tile, title, badges, line, actions, fact
       </div>
       {facts?.length ? <Facts items={facts} /> : null}
       {children}
-    </article>
+    </section>
   );
 }
 
 /** A plain row that links somewhere: an icon or tile, a title and a line, its action at the right. */
 export function LinkRow({ lead, title, description, action }: { lead: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       {lead}
       <div className="min-w-0 flex-1">
-        <p className="text-copy leading-5 font-medium text-fg">{title}</p>
-        {description ? <p className="text-ui leading-5 text-muted">{description}</p> : null}
+        <p className={SETTINGS_ROW_TITLE}>{title}</p>
+        {description ? <p className={SETTINGS_ROW_DESCRIPTION}>{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>

@@ -390,8 +390,8 @@ describe('rail', async () => {
     const bots = (html: string) => /<button[^>]*aria-label="Bots"[^>]*>/.exec(html)![0];
     // server rendering reads the store's first state, so that is where the open panel goes
     const first = useStore.getInitialState();
-    const rest = { settingsSection: first.settingsSection, billingOpen: first.billingOpen };
-    for (const open of [{ settingsSection: 'general' as const }, { billingOpen: true }]) {
+    const rest = { settingsSection: first.settingsSection };
+    for (const open of [{ settingsSection: 'general' as const }, { settingsSection: 'billing' as const }]) {
       Object.assign(first, open);
       try {
         const html = rail();
