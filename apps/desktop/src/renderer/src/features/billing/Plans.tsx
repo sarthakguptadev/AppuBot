@@ -2,118 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import type { CloudAccountView, CloudInterval } from '@appubot/protocol';
-import { computerDisplayName, computerSlot, peopleText, serverPlaces } from '@appubot/chat-core';
+import { computerDisplayName, computerSlot, peopleText } from '@appubot/chat-core';
 import { X } from '../../components/ui/icons';
 import { Button, Dialog, useModalPresence } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
-import { getState, ui, useStore, type PlansTarget } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { buyCloud, changePlan, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
-import { cloudPhase, extraComputers, hasPersonalPlan, planCard, planMove, planMoveLabel, teamAsView, teamCard, type PaywallCard } from '../cloud/cloudView';
+import { cloudPhase, extraComputers, hasPersonalPlan, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { ownCloudName } from '../cloud/thisComputer';
-import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
-import { BillingDialog, changeWords, type Pending } from './Billing';
+import { changeWords, type Pending } from './Billing';
+import { plansFor, plansToBilling, type PlansShown } from './billingRoute';
 
 /*
  * The Plans screen: choosing a plan takes the whole window (the window's own buttons stay usable), over Billing or
  * whatever is on screen, and closes (its ×, Esc) back to it. A title and one line, Monthly | Yearly, the plan cards
- * centred and the "more people" pill under them. Every way to buy or change a plan opens it (`ui.openPlans`); Billing
- * keeps the plans one has, payments and invoices, and opens straight here when there is nothing else in it.
+ * centred and the "more people" pill under them. Every way to buy or change a plan opens it (`ui.openPlans`); Billing,
+ * a page of Settings, keeps the plans one has, payments and invoices, and `ui.openBilling` opens this instead when there
+ * is nothing else in it (billingRoute.ts).
  */
 
-/** what the Plans screen shows: a first plan to buy, a plan to change (the person's own, one more computer's of theirs, a team's), or the account still loading */
-export type PlansShown = { kind: 'buy' } | { kind: 'own' } | { kind: 'computer'; id: string } | { kind: 'team'; team: string } | { kind: 'loading' };
-
-const live = (view: CloudAccountView): boolean => {
-  const phase = cloudPhase(view);
-  return view.signedIn && hasPersonalPlan(view) && !!view.account?.subscription && phase !== 'export-only' && phase !== 'suspended';
-};
-
-/** the person's own plan can change now (no payment to fix, not ending) */
-function ownChangeable(view: CloudAccountView, now: number): boolean {
-  if (!live(view)) return false;
-  const phase = cloudPhase(view);
-  const own = planCard(view, phase, now);
-  return !!own && !own.attention && phase !== 'ending';
-}
-
-/** a team this person runs whose plan can change now */
-function changeableTeam(view: CloudAccountView, now: number): string | null {
-  for (const entry of view.signedIn ? (view.teams ?? []) : []) {
-    if (!entry.team.canManage || !entry.team.plan) continue;
-    const phase = cloudPhase(teamAsView(view, entry));
-    if (!teamCard(view, entry, now).attention && phase !== 'ending') return entry.team.id;
-  }
-  return null;
-}
-
-/** Billing holds nothing but plans to pick: signed out, or no plan of one's own, team, invite, other computer or server. */
-export function onlyPlans(view: CloudAccountView): boolean {
-  if (!view.signedIn) return true;
-  return !hasPersonalPlan(view) && !(view.teams ?? []).length && !(view.account?.invites ?? []).length && !extraComputers(view).length && !serverPlaces(view).show;
-}
-
-/** Which plans `target` shows on `view`; null where none can be picked now (a payment to fix: Billing shows the fix). */
-export function plansFor(view: CloudAccountView | null, target: PlansTarget, now = Date.now()): PlansShown | null {
-  if (target.kind !== 'auto') return target;
-  if (!view) return { kind: 'loading' };
-  if (live(view)) return ownChangeable(view, now) ? { kind: 'own' } : null;
-  const team = target.prefer === 'team' && !hasPersonalPlan(view) ? changeableTeam(view, now) : null;
-  return team ? { kind: 'team', team } : { kind: 'buy' };
-}
-
-/**
- * What is up of Billing and Plans: Billing opened at its plan cards (Settings' search) or with nothing but plans in it
- * opens Plans instead, and Plans asked for when none can be picked (a payment to fix) opens Billing at the fix.
- */
-export function billingRoute(view: CloudAccountView | null, s: { billingOpen: boolean; billingTarget: string | null; plans: PlansTarget | null }, now = Date.now()): { dialog: boolean; plans: PlansShown | null } {
-  if (s.plans) {
-    const shown = plansFor(view, s.plans, now);
-    return shown ? { dialog: s.billingOpen, plans: shown } : { dialog: true, plans: null };
-  }
-  if (!s.billingOpen) return { dialog: false, plans: null };
-  if (s.billingTarget && s.billingTarget === settingAnchorId(BILLING_PLANS_TITLE)) {
-    const shown = plansFor(view, { kind: 'auto' }, now);
-    if (shown) return { dialog: false, plans: shown };
-  }
-  if (view && onlyPlans(view)) return { dialog: false, plans: { kind: 'buy' } };
-  return { dialog: true, plans: null };
-}
-
-/** Closing Plans goes back to what was under it: Billing, unless Billing itself was only these plans. */
-function closePlansScreen(): void {
-  const s = getState();
-  ui.closePlans();
-  if (s.billingOpen && billingRoute(useCloud.getState().view, { ...s, plans: null }).plans) ui.closeBilling();
-}
-
-/** Closing Billing opened in place of plans that couldn't be picked closes that ask too. */
-function closeBillingDialog(): void {
-  const asked = !!getState().plans;
-  ui.closeBilling();
-  if (asked) ui.closePlans();
-}
-
-/** Billing and the Plans screen, as the store asks for them (ModalHost). */
-export function BillingHost() {
-  const billingOpen = useStore((s) => s.billingOpen);
-  const billingTarget = useStore((s) => s.billingTarget);
+/** The Plans screen, as the store asks for it (ModalHost); where Billing is what there is to see, Settings opens on it. */
+export function PlansHost() {
   const plans = useStore((s) => s.plans);
+  const onBilling = useStore((s) => s.settingsSection === 'billing');
   const view = useCloud((s) => s.view);
   const now = useNow();
-  const route = billingRoute(view, { billingOpen, billingTarget, plans }, now);
+  const away = !!plans && plansToBilling(view, plans, onBilling, now);
+  const shown = plans && !away ? plansFor(view, plans, now) : null;
   // the last plans shown stay while the screen fades out
   const last = useRef<PlansShown | null>(null);
-  if (route.plans) last.current = route.plans;
-  return (
-    <>
-      <BillingDialog open={route.dialog} onClose={closeBillingDialog} />
-      <PlansScreen shown={route.plans ?? last.current} open={!!route.plans} onClose={closePlansScreen} />
-    </>
-  );
+  if (shown) last.current = shown;
+  useEffect(() => { if (away) { ui.closePlans(); ui.openBilling(); } }, [away]);
+  return <PlansScreen shown={shown ?? last.current} open={!!shown} onClose={ui.closePlans} />;
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

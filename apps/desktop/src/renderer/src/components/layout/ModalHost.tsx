@@ -12,6 +12,7 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { QuitHint } from './QuitHint';
 import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
+import '../../features/billing/billingRoute';
 import { FileViewer } from '../../features/files/FileViewer';
 import { LaunchGiftDialog } from '../../features/promo/LaunchGiftDialog';
 import { StarPrompt } from '../../features/promo/StarPrompt';
@@ -30,11 +31,11 @@ const PairDialog = lazyComponent(() => import('../../features/settings/PairDialo
 const PhoneAppDialog = lazyComponent(() => import('../../features/settings/PhoneApps').then((m) => m.PhoneAppDialog));
 const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelcome').then((m) => m.CloudWelcome));
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
-const BillingHost = lazyComponent(() => import('../../features/billing/Plans').then((m) => m.BillingHost));
+const PlansHost = lazyComponent(() => import('../../features/billing/Plans').then((m) => m.PlansHost));
 const AddComputerDialog = lazyComponent(() => import('../../features/billing/AddComputer').then((m) => m.AddComputerDialog));
 
 export function preloadDialogs(): void {
-  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, BillingHost, AddComputerDialog]) void c.preload();
+  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, PlansHost, AddComputerDialog]) void c.preload();
 }
 
 /** Mounted from the first time `open` is true (its chunk loading meanwhile), and kept so it can close with its motion. */
@@ -131,7 +132,6 @@ function QuitDialog() {
 /** All app-level dialogs stay mounted so their exit animations play. */
 export function ModalHost() {
   const modal = useStore((s) => s.modal);
-  const billingOpen = useStore((s) => s.billingOpen);
   const plansOpen = useStore((s) => s.plans !== null);
   // opened over Settings, a dialog takes its sizes
   const settings = useStore((s) => s.settingsSection !== null);
@@ -143,7 +143,7 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'skill'}><SkillDialog open={modal?.kind === 'skill'} onClose={close} botId={modal?.kind === 'skill' ? modal.botId : ''} name={modal?.kind === 'skill' ? modal.name : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'routine'}><RoutineDialog open={modal?.kind === 'routine'} onClose={close} routineId={modal?.kind === 'routine' ? modal.routineId : undefined} botId={modal?.kind === 'routine' ? modal.botId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'group'}><GroupEditorDialog open={modal?.kind === 'group'} onClose={close} groupId={modal?.kind === 'group' ? modal.groupId : undefined} withBotId={modal?.kind === 'group' ? modal.withBotId : undefined} /></OnceOpened>
-      <OnceOpened open={billingOpen || plansOpen}><BillingHost /></OnceOpened>
+      <OnceOpened open={plansOpen}><PlansHost /></OnceOpened>
       <RenameBotDialog botId={modal?.kind === 'rename-bot' ? modal.botId : null} onClose={close} />
       <FolderDialog modal={modal?.kind === 'folder' ? modal : null} onClose={close} />
       <QuickSwitcher open={modal?.kind === 'quick'} onClose={close} />
