@@ -38,6 +38,8 @@
 .plan-day { padding: var(--page-s-4); border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); transition: box-shadow var(--page-fast) var(--page-ease); }
 .plan-day:is([data-past], [data-outside]) { background: transparent; box-shadow: 0 0 0 1px var(--page-line); }
 .plan-day[data-outside] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-line) 55%, transparent); }
+/* in light a white day barely stands off the page, so a past one is tinted; the Mac's glass and the Messages theme part them already */
+html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="web"])) .plan-day[data-past] { background: color-mix(in srgb, var(--page-fg) 4%, transparent); }
 .plan-day[data-today] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--plan-accent) 60%, transparent); }
 .plan-day.plan-day-open:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 18%, transparent); }
 .plan-day[data-creating] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 40%, transparent); }
