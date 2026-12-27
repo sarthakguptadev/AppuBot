@@ -9,6 +9,12 @@
 .bot-hero-btn:hover .bot-hero-orb { scale: 1.05; }
 .bot-hero-btn:active .bot-hero-orb, .bot-hero-btn[data-open] .bot-hero-orb { scale: .97; }
 @media (prefers-reduced-motion: reduce) { .bot-hero-orb { transition: none; } }
+/* On the web there is no disc: the bot's body is about as large as the disc was, in the same place. The bot itself grows
+   under the pointer and shrinks when pressed or while its picker is open; the keyboard's focus is a faint outline. */
+html[data-platform='web'] .bot-hero-orb { width: 92px; height: 92px; margin: -4px; background: none; border: 0; box-shadow: none; }
+html[data-platform='web'] .bot-hero-btn:hover .bot-hero-orb { scale: 1.07; }
+html[data-platform='web'] .bot-hero-btn:active .bot-hero-orb, html[data-platform='web'] .bot-hero-btn[data-open] .bot-hero-orb { scale: .94; }
+html[data-platform='web'] .bot-hero-btn:focus-visible { border-radius: 26px; outline: 1.5px solid color-mix(in srgb, var(--ab-fg) 32%, transparent); outline-offset: 5px; }
 /* The hero's lines that turn into fields (name, title, job): at rest plain text with a faint fill under the pointer, kept
    inside the hero; editing, the same line in place, the same type and size, on a quiet fill with a hairline edge that
    firms up while typing, growing with the text (no pill, no jump). */

@@ -1,8 +1,7 @@
 /**
  * The top of a bot's side panel: its avatar, name and job, each changed where it stands (there is no editor dialog).
- * Under the pointer a light rounded-rect fill shows behind the avatar, darker while its picker is open (no pencil, and
- * no ring round the avatar's outline, which stayed put while the avatar moved: the owner's call, 2026-11-27), and a
- * click opens the look picker (shape, a saved or generated character, an accessory, colour) in a popover under it; every pick
+ * Under the pointer the avatar grows a little, and it is held smaller while its picker is open (no pencil, and no ring
+ * round the avatar's outline, which stayed put while the avatar moved: the owner's call, 2026-11-27); a click opens the look picker (shape, a saved or generated character, an accessory, colour) in a popover under it; every pick
  * applies at once, so the avatar is its own preview. The name and the job turn into a field on a click: Enter or
  * leaving saves, Esc puts it back.
  */
@@ -12,6 +11,7 @@ import { BotAvatar, Popover, TitleTag, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
 import { useT } from '../../lib/i18n';
+import { IS_WEB } from '../../lib/platform';
 import '../chat/chatIdentity.css';
 import './botHero.css';
 
@@ -40,8 +40,9 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
         className="bot-hero-btn no-drag relative inline-flex rounded-full outline-none"
         data-open={open || undefined}
       >
-        {/* the same round disc as the chat's header, the bot floating and swaying in it at rest (chatIdentity.css) */}
-        <span className="chat-identity-orb bot-hero-orb"><BotAvatar bot={bot} size={60} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
+        {/* a round disc as the chat's header has, the bot floating and swaying in it at rest (chatIdentity.css); on the web no
+            disc, and the bot about as large as the disc was (botHero.css) */}
+        <span className="chat-identity-orb bot-hero-orb"><BotAvatar bot={bot} size={IS_WEB ? 92 : 60} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
