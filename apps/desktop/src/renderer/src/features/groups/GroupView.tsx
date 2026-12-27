@@ -38,7 +38,7 @@ import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { t, useT } from '../../lib/i18n';
-import { shortcut } from '../../lib/platform';
+import { IS_WEB, shortcut } from '../../lib/platform';
 import { FindBar, openFind } from '../chat/ThreadSearch';
 import { useDockHeight } from '../chat/dockHeight';
 import { canDeleteMessages, deleteRoomMessage } from '../chat/deleteMessage';
@@ -52,6 +52,9 @@ function chatName(c: GroupChat): string {
   return (!isDefaultThreadTitle(c.title) && c.title) || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('sidebar.newThread'));
 }
 
+/** on the web a room's members stand on its name in a row, each this big (px) by how many there are */
+const STANDING = [44, 52, 44, 38, 34, 30, 28, 26, 24];
+
 function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; members: Bot[] }) {
   const tr = useT();
   const panelOpen = useStore((s) => s.rightOpen);
@@ -60,8 +63,8 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
   const remote = useCloudLink((s) => s.computer === 'cloud') && !noSandbox;
   const chats = groupChats(group);
   return (
-    // no bar over the room, as a bot's chat: the group's picture in a round disc with its name in a pill under
-    // it (features/chat/chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
+    // no bar over the room, as a bot's chat: the group's picture in a round disc (none on the web) with its name in a pill
+    // under it (features/chat/chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
     <header className="app-header chat-identity drag">
       <h1 className="sr-only">{group.name}</h1>
       <div className="chat-identity-side no-drag"><ChatBack /></div>
@@ -69,7 +72,7 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
         align="center"
         trigger={(p) => (
           <button {...p} type="button" aria-label={tr('groups.view.actions')} className="chat-identity-btn no-drag">
-            <span className="chat-identity-orb"><GroupTile members={members} size={34} bare={members.length < 2} /></span>
+            <span className="chat-identity-orb">{IS_WEB ? <GroupTile members={members} size={STANDING[Math.min(members.length, STANDING.length - 1)]} bare /> : <GroupTile members={members} size={34} bare={members.length < 2} />}</span>
             <span className="chat-identity-name"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
           </button>
         )}

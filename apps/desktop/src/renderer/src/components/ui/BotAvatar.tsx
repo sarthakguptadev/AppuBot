@@ -26,7 +26,7 @@
  * sad, proud, love, nod, wave, appear) and reacts when clicked. A cat's ears, a robot's antenna, a flower's petals and
  * a star's points move on their own. All of it only on screen (data-seen), and none with Reduce motion.
  */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Bot, BotAccessory, BotShape, Character } from '@appubot/protocol';
 import {
   BOT_ACTS, BOT_BLINK_MS, BOT_CLICK_ACTS, BOT_GAZE, BOT_GLANCE_BEATS, BOT_IDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botFilterDefs, botFinish, botHandoff, botMood, botPose, botShown, botTicker,
@@ -362,7 +362,7 @@ export type BotPresence = 'working' | 'needs-you' | null;
 /** A picture character (a photo the user cropped): drawn round, no face. */
 const photoOf = (f: BotFigure): string | undefined => (typeof f === 'object' && (f as Partial<Character>).photo ? (f as Character).id : undefined);
 
-export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, accessory: accessoryProp, size = 32, presence, mood: moodProp, work, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, glance, className }: {
+export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, accessory: accessoryProp, size = 32, presence, mood: moodProp, work, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, glance, className, children }: {
   bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { id?: string; chief?: boolean; accessory?: Bot['accessory'] }) | null;
   shape?: BotShape;
   /** what to draw, over the bot's own: a shape or a character (the look pickers' previews) */
@@ -393,6 +393,8 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   /** at rest, look this way (x to the right, y down, each -1..1; the chat header's capsule toward its chevron); none without motion */
   glance?: readonly [number, number] | null;
   className?: string;
+  /** drawn over it, by the upper end corner of its face (the chat header's unread dot) */
+  children?: ReactNode;
 }) {
   const uid = useId();
   const ref = useRef<HTMLSpanElement>(null);
@@ -409,6 +411,9 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   const clip = 'ab-bot-clip' + uid.replace(/[^\w-]/g, '');
   const look = useMemo(() => botAvatarLook(drawn, color, accessory), [key]);
   const middle = photoId ? 50 : look.middle;
+  // the room its box leaves under its lowest point: what stands it on something (the web's chat header)
+  const under = Math.round(size * (50 + middle - (photoId ? 94 : look.base))) / 100;
+  const corner = { x: look.visor.x + look.visor.w, y: look.visor.y - 5 + 50 - middle };
   const finish = botFinish(size);
   const html = useMemo(() => botSolidHtml({ look, middle, id: clip, pose: botPose('rest', happy), photo, finish }), [look, middle, clip, happy, photo, finish]);
   const { shown, cheering, growing } = useShownMood(moodProp ?? botMood(presence), cheer && !still, cheerKey);
@@ -422,7 +427,7 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   useGlance(ref, glance, moving && shown === 'rest', html);
   const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
   const dot = Math.max(7, Math.round(size * 0.24));
-  const style = { width: size, height: size, ...BOT_MOTION_VARS, ...botVariety(motionSeed(uid)), '--ab-cy': middle } as CSSProperties;
+  const style = { width: size, height: size, ...BOT_MOTION_VARS, ...botVariety(motionSeed(uid)), '--ab-cy': middle, '--ab-under': `${under}px` } as CSSProperties;
   return (
     <span
       ref={ref}
@@ -451,6 +456,7 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
           {presence === 'working' ? <Spinner size={dot} className="block text-muted" /> : null}
         </span>
       ) : null}
+      {children ? <span className="absolute" style={{ left: `${corner.x}%`, top: `${corner.y}%` }}>{children}</span> : null}
     </span>
   );
 }
