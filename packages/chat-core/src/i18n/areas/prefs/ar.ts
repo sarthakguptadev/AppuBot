@@ -887,6 +887,8 @@ export default {
   "devices.asItRuns": "تُخصم من أرصدة الاستخدام أثناء عمله.",
   "devices.atLimit": "لا يمكنك امتلاك المزيد منها في الوقت نفسه.",
   "devices.asks": "تسأل الروبوتات قبل أن تتصرف هنا",
+  "devices.asks.desc": "عند الإيقاف، يتبع كل روبوت أذوناته الخاصة.",
+  "devices.asks.there": "أوقف هذا من تطبيق AppuBot على ذلك الحاسوب.",
   "devices.openScreen": "فتح الشاشة",
   "devices.folders": "المجلدات التي يمكن للروبوتات قراءتها",
   "devices.wake": "إيقاظ",

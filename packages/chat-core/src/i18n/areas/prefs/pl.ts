@@ -845,6 +845,8 @@ export default {
   "devices.asItRuns": "Pobierane z kredytów na użycie w trakcie działania.",
   "devices.atLimit": "Nie możesz mieć ich więcej jednocześnie.",
   "devices.asks": "Boty pytają, zanim coś tu zrobią",
+  "devices.asks.desc": "Gdy wyłączone, każdy bot stosuje własne uprawnienia.",
+  "devices.asks.there": "Wyłącz to w aplikacji AppuBot na tamtym komputerze.",
   "devices.openScreen": "Otwórz ekran",
   "devices.folders": "Foldery, które boty mogą czytać",
   "devices.wake": "Wybudź",

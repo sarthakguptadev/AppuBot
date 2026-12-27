@@ -10,7 +10,7 @@ import { useNow } from '../../../lib/hooks';
 import { native } from '../../../lib/native';
 import { machineParams, t, useT } from '../../../lib/i18n';
 import { setState, ui, useStore } from '../../../lib/store';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings, useSolo } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
 import { TailscaleGuide } from '../TailscaleGuide';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
@@ -211,12 +211,6 @@ export function DevicesSection() {
   const cloudItself = useDevicesCloud();
   const [opened, setOpened] = useState<string | null>(null);
   const back = useCallback(() => setOpened(null), []);
-  useSolo(!!opened);
-  useEffect(() => {
-    if (!opened) return;
-    setState({ settingsInner: back });
-    return () => setState({ settingsInner: null });
-  }, [opened, back]);
 
   useEffect(() => {
     let alive = true;

@@ -4,12 +4,13 @@ import { ChevronLeft, Search, X } from '../../components/ui/icons';
 import './settings.css';
 import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, SettingsSize, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
-import { settingsPartAnchor, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
+import { getState, settingsPartAnchor, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
 import { SETTINGS_PAGES, invitedTeam, settingsPage } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
 import { LeaveCopy } from '../../components/ui/leave';
+import { InnerHeadSlot, SETTINGS_PAGE_TITLE } from './sections/shared';
 
 type SettingResult = ReturnType<typeof searchSettings<SettingRow>>[number];
 import { AppearanceSection } from './sections/Appearance';
@@ -125,7 +126,8 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
                   type="button"
                   aria-current={on ? 'page' : undefined}
                   className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-                  onClick={() => { setQuery(''); ui.openSettings(p.id); }}
+                  // the page already open goes back from what it opened in its place
+                  onClick={() => { setQuery(''); if (on) getState().settingsInner?.(); ui.openSettings(p.id); }}
                 >
                   <Icon icon={p.icon} size={16} className="shrink-0" />
                   <span className="truncate">{p.label}</span>
@@ -195,6 +197,7 @@ function SettingsContent() {
   const narrow = useStore((s) => s.narrow);
   const inner = useStore((s) => s.settingsInner);
   const Page = PAGES[section];
+  const [head, setHead] = useState<HTMLElement | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const last = useRef<SettingsPageId | null>(null);
 
@@ -216,11 +219,14 @@ function SettingsContent() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {/* a header row above the scroller, so ✕ never sits on the scrollbar or a card: the page's title on the
           content's left edge (the same gutter as the scroller below, so they line up), ✕ level with the title */}
-      <div className="relative me-1.5 shrink-0 overflow-clip pt-8 [scrollbar-gutter:stable]">
+      <div className="relative me-1.5 -mb-1 shrink-0 overflow-clip pt-8 pb-1 [scrollbar-gutter:stable]">
         <header className="settings-head mx-auto flex w-full max-w-4xl items-center gap-3 pe-14 ps-[calc(var(--spacing)*8+var(--st-inset))]">
-          {narrow ? <button type="button" aria-label={t('common.back')} onClick={inner ?? ui.listSettings} className="settings-back" data-rtl-mirror><Icon icon={ChevronLeft} size={20} /></button> : null}
+          {narrow ? <button type="button" aria-label={t('common.back')} onClick={inner ?? ui.listSettings} className="settings-back" data-rtl-mirror><Icon icon={ChevronLeft} size={20} /></button>
+            // the arrow drawn on the text's edge, as a dialog's is
+            : inner ? <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={inner} className="-ms-3.5 -me-3" /> : null}
           {/* the title alone (what is on the page stays its tooltip and the search's) */}
-          <h1 title={page.description} className="min-w-0 flex-1 truncate text-heading font-medium tracking-[-0.01em] text-fg">{page.label}</h1>
+          {inner ? null : <h1 title={page.description} className={cn(SETTINGS_PAGE_TITLE, 'truncate')}>{page.label}</h1>}
+          <div ref={setHead} className="settings-inner-head -my-1 flex [--tile-on:var(--ab-content)] min-w-0 flex-1 items-center gap-3.5 empty:hidden" />
           {/* every computer's bots showing: which computer a computer's page is, and where its changes go */}
           {settingsPageIsComputers(section) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
         </header>
@@ -228,7 +234,7 @@ function SettingsContent() {
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
       <div ref={scroller} data-settings-scroller="" tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
         <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pe-4 pb-9 ps-8">
-          <Page key={section} />
+          <InnerHeadSlot value={head}><Page key={section} /></InnerHeadSlot>
         </div>
       </div>
     </div>

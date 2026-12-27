@@ -845,6 +845,8 @@ export default {
   "devices.asItRuns": "Списується з кредитів використання під час роботи.",
   "devices.atLimit": "Більше одночасно мати не можна.",
   "devices.asks": "Боти питають, перш ніж діяти тут",
+  "devices.asks.desc": "Якщо вимкнено, кожен бот дотримується власних дозволів.",
+  "devices.asks.there": "Вимкніть це в застосунку AppuBot на тому комп’ютері.",
   "devices.openScreen": "Відкрити екран",
   "devices.folders": "Папки, які боти можуть читати",
   "devices.wake": "Розбудити",

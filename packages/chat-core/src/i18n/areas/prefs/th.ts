@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "หักจากเครดิตการใช้งานของคุณขณะทำงาน",
   "devices.atLimit": "มีพร้อมกันมากกว่านี้ไม่ได้",
   "devices.asks": "บอทถามก่อนทำอะไรที่นี่",
+  "devices.asks.desc": "เมื่อปิด บอทแต่ละตัวจะทำตามสิทธิ์ของตัวเอง",
+  "devices.asks.there": "ปิดได้จากแอป AppuBot บนคอมพิวเตอร์เครื่องนั้น",
   "devices.openScreen": "เปิดหน้าจอ",
   "devices.folders": "โฟลเดอร์ที่บอทอ่านได้",
   "devices.wake": "ปลุก",

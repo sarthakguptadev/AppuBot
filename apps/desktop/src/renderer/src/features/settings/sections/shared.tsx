@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
 import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
 import { PLATFORM } from '../../../lib/platform';
-import { settingsPartAnchor, type SettingsSection } from '../../../lib/store';
+import { setState, settingsPartAnchor, type SettingsSection } from '../../../lib/store';
 import { settingAnchorId } from '../nav';
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
@@ -91,6 +92,37 @@ export function SettingsPart({ id, title, children }: { id?: SettingsSection; ti
     <section ref={setEl} id={(id && settingsPartAnchor(id)) || undefined} data-alone={alone ? '' : undefined} aria-label={title} className="settings-part scroll-mt-6">
       <SoloContext.Provider value={setAlone}>{children}</SoloContext.Provider>
     </section>
+  );
+}
+
+/** The page's title, and that of a view opened in its place. */
+export const SETTINGS_PAGE_TITLE = 'min-w-0 flex-1 text-heading font-medium tracking-[-0.01em] text-fg';
+const InnerHeadContext = createContext<HTMLElement | null>(null);
+/** Where such a view puts its title: the page's header (SettingsView.tsx), which draws the way back while one is open. */
+export const InnerHeadSlot = InnerHeadContext.Provider;
+
+/**
+ * A view a page opens in its own place (one device, a list of models): it shows alone, and its title takes the page's.
+ * `face`: a picture of what it is, before the title.
+ */
+export function InnerPage({ title, face, onBack, children }: { title: ReactNode; face?: ReactNode; onBack: () => void; children: ReactNode }) {
+  const head = useContext(InnerHeadContext);
+  const back = useRef(onBack);
+  useLayoutEffect(() => { back.current = onBack; });
+  useSolo(true);
+  useLayoutEffect(() => {
+    setState({ settingsInner: () => back.current() });
+    return () => setState({ settingsInner: null });
+  }, []);
+  return (
+    <>
+      {head ? createPortal(
+        <>
+          {face}
+          <h1 className={SETTINGS_PAGE_TITLE}>{typeof title === 'string' ? <span className="line-clamp-2 break-words">{title}</span> : title}</h1>
+        </>, head) : null}
+      {children}
+    </>
   );
 }
 

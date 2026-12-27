@@ -8,7 +8,7 @@
   --st-card: #f5f5f5; --st-card-edge: #e6e6e6; --st-card-hover: #ededed;
   --st-selected: #ebebeb; --st-hover: #f4f4f4; --st-divider: #ebebeb; --st-field-edge: #e3e3e3;
   --st-button: #ececec; --st-button-hover: #e4e4e4; --st-button-edge: #dedede;
-  --st-label: #737373; --st-on: #326ccb; --st-off: #e1e1e1; --st-avatar: #e9e9e9;
+  --st-label: #737373; --st-on: #326ccb; --st-avatar: #e9e9e9;
   --st-row-line: #e7e7e7; --st-key: #ffffff; --st-key-edge: #dcdcdc;
 }
 .dark .settings-sheet {
@@ -16,7 +16,7 @@
   --st-card: #1f1f1f; --st-card-edge: #2c2c2c; --st-card-hover: #262626;
   --st-selected: #242424; --st-hover: #1b1b1b; --st-divider: #1f1f1f; --st-field-edge: #272727;
   --st-button: #272727; --st-button-hover: #2f2f2f; --st-button-edge: #2f2f2f;
-  --st-label: #989898; --st-on: #326ccb; --st-off: #272727; --st-avatar: #292929;
+  --st-label: #989898; --st-on: #326ccb; --st-avatar: #292929;
   --st-row-line: #2a2a2a; --st-key: #2a2a2a; --st-key-edge: #353535;
 }
 
@@ -60,9 +60,8 @@
 .settings-sheet .settings-part:empty { display: none; }
 .settings-sheet .settings-parts[data-solo] > .settings-part:not([data-alone]) { display: none; }
 
-/* switches: blue when on, grey when off, a white knob 2px in from the track's edge */
-.settings-sheet [data-slot="switch"] { width: var(--st-switch-w); height: var(--st-switch-h); background: var(--st-off); transition: none; }
-.settings-sheet [data-slot="switch"][aria-checked="false"]:hover { background: color-mix(in srgb, var(--st-off), var(--ab-fg) 7%); }
+/* switches: blue when on, the app's grey when off (Switch.tsx), a white knob 2px in from the track's edge */
+.settings-sheet [data-slot="switch"] { width: var(--st-switch-w); height: var(--st-switch-h); transition: none; }
 .settings-sheet [data-slot="switch"][aria-checked="true"] { background: var(--st-on); }
 .settings-sheet [data-slot="switch"] > span { left: 2px; width: var(--st-knob); height: var(--st-knob); background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
 .settings-sheet [data-slot="switch"][aria-checked="true"] > span { --tw-translate-x: calc(var(--st-switch-w) - var(--st-knob) - 4px); }

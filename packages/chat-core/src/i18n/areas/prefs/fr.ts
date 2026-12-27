@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "Prélevé sur vos crédits d’utilisation pendant qu’il tourne.",
   "devices.atLimit": "Vous ne pouvez pas en avoir plus à la fois.",
   "devices.asks": "Les bots demandent avant d’agir ici",
+  "devices.asks.desc": "Si désactivé, chaque bot suit ses propres autorisations.",
+  "devices.asks.there": "Désactivez cette option depuis l’app AppuBot sur cet ordinateur.",
   "devices.openScreen": "Ouvrir l’écran",
   "devices.folders": "Dossiers que les bots peuvent lire",
   "devices.wake": "Réveiller",

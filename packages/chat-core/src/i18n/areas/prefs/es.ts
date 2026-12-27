@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "Se descuenta de tus créditos de uso mientras funciona.",
   "devices.atLimit": "No puedes tener más a la vez.",
   "devices.asks": "Los bots preguntan antes de actuar aquí",
+  "devices.asks.desc": "Si está desactivado, cada bot sigue sus propios permisos.",
+  "devices.asks.there": "Desactívalo desde la app de AppuBot en ese ordenador.",
   "devices.openScreen": "Abrir pantalla",
   "devices.folders": "Carpetas que los bots pueden leer",
   "devices.wake": "Activar",
