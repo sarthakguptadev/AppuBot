@@ -22,7 +22,8 @@ import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
 import { t as tr, useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
-import { DashboardStart, draftTo } from './DashboardStart';
+import { DashboardStart, askFor, draftTo, useBoardBot } from './DashboardStart';
+import { TemplateMenu } from './TemplatePicks';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -83,6 +84,7 @@ export function DashboardView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
+  const bot = useBoardBot();
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
@@ -91,7 +93,7 @@ export function DashboardView() {
         {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
             : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
-        {cards.length ? <Board cards={cards} /> : null}
+        {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
   );

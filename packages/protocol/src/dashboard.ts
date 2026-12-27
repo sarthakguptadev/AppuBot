@@ -63,6 +63,7 @@ export const DashboardNumberSchema = z.object({
   spark: z.array(z.number()).max(60).optional(),
 });
 const ChartDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const DashboardChartType = z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel', 'sankey', 'candlestick', 'gantt']);
 const VALUE_CHARTS = new Set(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']);
 /**
  * A chart: a value per label for each series (line, bar, area; pie's shares, a radar's axes, a funnel's stages, first
@@ -73,7 +74,7 @@ const VALUE_CHARTS = new Set(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 
  * gantt's `tasks` run from a start day to an end day, in optional groups.
  */
 export const DashboardChartSchema = z.object({
-  type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel', 'sankey', 'candlestick', 'gantt']),
+  type: DashboardChartType,
   labels: z.array(z.string().max(40)).max(DASHBOARD_CHART_ROWS_MAX).default([]),
   series: z.array(z.object({
     name: z.string().max(40),
@@ -100,7 +101,10 @@ export const DashboardChartSchema = z.object({
     else if ((Math.max(...days) - Math.min(...days)) / 86_400_000 > 3660) ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'A gantt chart spans 3,660 days at most' });
   }
 });
-export const DashboardNoteSchema = z.object({ text: z.string().max(8000) });
+/** a card that has no data yet: the kind it will be, drawn faintly behind the note's line (an app that doesn't know it shows the note) */
+export const DashboardBlankSchema = z.object({ kind: DashboardCardKind, chart: DashboardChartType.optional() });
+export type DashboardBlank = z.infer<typeof DashboardBlankSchema>;
+export const DashboardNoteSchema = z.object({ text: z.string().max(8000), blank: DashboardBlankSchema.optional() });
 export const DashboardTableSchema = z.object({
   columns: z.array(z.string().max(60)).min(1).max(10),
   rows: z.array(z.array(Cell).max(10)).max(100),

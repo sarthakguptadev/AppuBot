@@ -9,6 +9,7 @@ import { fileUrl } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { Chart, ChartGuard } from '../../components/charts/charts';
 import { formatNumber } from './dashboardLayout';
+import { BlankBody } from './blankBody';
 import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
 
@@ -16,7 +17,7 @@ export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
     case 'number': return <NumberBody data={card.data} />;
     case 'chart': return <ChartGuard><Chart data={card.data} title={card.title} tall={card.h > 1} /></ChartGuard>;
-    case 'note': return <NoteBody text={card.data.text} />;
+    case 'note': return card.data.blank ? <BlankBody text={card.data.text} blank={card.data.blank} /> : <NoteBody text={card.data.text} />;
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;
     case 'progress': return <ProgressBody data={card.data} />;
@@ -65,9 +66,11 @@ function NumberBody({ data }: { data: Extract<DashboardCard, { kind: 'number' }>
   );
 }
 
+const FIGURE = /^[+\-−]?\p{Sc}?[\d.,]+\s?(%|\p{Sc}|[KMB])?$/u;
+
 function TableBody({ data }: { data: Extract<DashboardCard, { kind: 'table' }>['data'] }) {
-  // a column of numbers lines up at its end, its heading too
-  const numeric = data.columns.map((_, j) => data.rows.length > 0 && data.rows.every((r) => typeof r[j] === 'number' || r[j] === undefined));
+  // a column of numbers (money and percents written out too) lines up at its end, its heading too
+  const numeric = data.columns.map((_, j) => data.rows.length > 0 && data.rows.every((r) => typeof r[j] === 'number' || r[j] === undefined || FIGURE.test(r[j])));
   return (
     <div className="dash-scroll -mx-1 h-full overflow-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">

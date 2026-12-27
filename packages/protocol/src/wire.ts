@@ -24,6 +24,7 @@ import { WorkDeviceEvents, WorkDeviceMethods } from './workDevices';
 import { HeyAppuEvents, HeyAppuMethods } from './heyAppu';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { DashboardBoardMethods } from './dashboardBoard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
 import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
@@ -1411,6 +1412,7 @@ export const Methods = {
 
   /* the Dashboard: cards the bots keep, laid out by the person (dashboard.ts) */
   ...DashboardMethods,
+  ...DashboardBoardMethods,
 
   /* the Library: every file shared in the chats (library.ts) */
   ...LibraryMethods,

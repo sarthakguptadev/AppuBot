@@ -72,7 +72,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.board', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.skills.open', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
@@ -677,6 +677,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.showDashboard': (p, cx) => s.documents.dashboard(agentCtx(cx), p),
     'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
+    'agent.dashboard.board': (p, cx) => s.dashboard.agentBoard(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'workflows.list': () => s.workflows.list(),
     'workflows.create': (p, cx) => s.workflows.create(p, { person: personFor(cx) }),

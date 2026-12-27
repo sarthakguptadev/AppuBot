@@ -18,9 +18,9 @@ async function connect(answer: (method: string, params: Record<string, unknown>)
 const textOf = (r: unknown) => ((r as { content: { text: string }[] }).content[0]!.text);
 
 describe('the Dashboard tools in the bridge', () => {
-  it('offers list, set and remove, and says a refresh waits for the user\'s Allow', async () => {
+  it('offers list, set, a whole board and remove, and says a refresh waits for the user\'s Allow', async () => {
     const { client, names } = await connect(() => ({}));
-    expect(names).toEqual(['dashboard_list_cards', 'dashboard_set_card', 'dashboard_remove_card']);
+    expect(names).toEqual(['dashboard_list_cards', 'dashboard_set_card', 'dashboard_set_board', 'dashboard_remove_card']);
     const { tools } = await client.listTools();
     const set = tools.find((t) => t.name === 'dashboard_set_card')!;
     expect(set.description).toMatch(/Allow/);

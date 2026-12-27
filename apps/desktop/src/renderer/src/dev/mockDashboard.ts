@@ -6,13 +6,14 @@
  * Allow) and a linked picture waiting for its Allow. An interactive card's page is drawn here as the gateway draws it
  * (`dashboardPageHtml`, framed by mockDocuments.ts).
  */
-import { dashboardSourceKey, defaultSize, moveInOrder, nearestSize, sizeFits, type Dashboard, type DashboardCard } from '@appubot/protocol';
+import { boardText, dashboardSourceKey, planBoard, defaultSize, moveInOrder, nearestSize, sizeFits, type Dashboard, type DashboardCard } from '@appubot/protocol';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
+import { templateBoard } from './mockTemplates';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.move' | 'dashboard.resize' | 'dashboard.remove' | 'dashboard.restore' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.move' | 'dashboard.resize' | 'dashboard.remove' | 'dashboard.restore' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.board' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
@@ -129,6 +130,12 @@ const GAME = `<style>
   };
 </script>`;
 
+/** plain controls with no style of their own: what a card's page starts from */
+const PLAIN = `<h3>Split the bill</h3><p><label>Total <input id="t" type="number" value="84" style="width:96px"></label> <label>People <select id="n"><option>2<option selected>3<option>4</select></label></p>
+<label>Tip <input id="p" type="range" min="0" max="25" value="10"></label><p><label><input id="r" type="checkbox" checked>Round up</label></p>
+<table><tr><th>Each pays</th><th>Tip</th></tr><tr><td><b id="e"></b></td><td id="q"></td></tr></table><p style="margin-top:12px"><button>Copy</button> <button disabled>Send</button></p>
+<script>const g=(i)=>document.getElementById(i),f=()=>{const k=g('t').value*g('p').value/100,e=(+g('t').value+k)/g('n').value;g('e').textContent='$'+(g('r').checked?Math.ceil(e):e.toFixed(2));g('q').textContent='$'+k.toFixed(2)};document.addEventListener('input',f);f()</script>`;
+
 const PRICES = `<div style="font-size:12px;color:var(--muted)">BTC</div><div id="p" style="font-size:26px;font-weight:600">…</div>
 <script>fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd').then((r) => r.json()).then((d) => { document.getElementById('p').textContent = '$' + d.bitcoin.usd.toLocaleString(); }).catch(() => { document.getElementById('p').textContent = 'Offline'; });</script>`;
 
@@ -190,6 +197,7 @@ function apps(): DashboardCard[] {
     { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
     { ...at, id: 'game', title: 'Catch the dot', kind: 'app', x: 5, y: 0, w: 4, h: 5, data: { html: GAME } },
     { ...at, id: 'btc', title: 'Bitcoin', kind: 'app', x: 9, y: 0, w: 3, h: 3, data: { html: PRICES }, network: { origins: ['https://api.coingecko.com'], allowed: false } },
+    { ...at, id: 'split', title: 'Dinner', kind: 'app', x: 0, y: 5, w: 5, h: 5, data: { html: PLAIN } },
     { ...at, id: 'cover', title: 'Cover art', kind: 'image', x: 9, y: 3, w: 3, h: 3, data: { url: 'https://images.example.com/cover.jpg' }, network: { origins: ['https://images.example.com'], allowed: false } },
   ]);
 }
@@ -208,7 +216,7 @@ const withPage = (c: DashboardCard): DashboardCard => (c.kind === 'app' ? { ...c
 
 export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
-  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : mode === 'words' ? words() : mode === 'charts' ? charts() : sample();
+  let cards: DashboardCard[] = templateBoard(mode) ?? (mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : mode === 'words' ? words() : mode === 'charts' ? charts() : sample());
   current = cards;
   const board = (): Dashboard => ({ cards: cards.map(withPage) });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };
@@ -251,6 +259,14 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
       const card = { ...box, title: p.title, kind: p.kind, data: p.data, updatedAt: Date.now(), ...(source ? { source: { ...source, allowed } } : {}) } as DashboardCard;
       set(old ? cards.map((c) => (c.id === id ? card : c)) : [...cards, card]);
       return { id, text: `Card "${p.title}" (id ${id}) is on the Dashboard.` };
+    },
+    'agent.dashboard.board': (p) => {
+      const plan = planBoard(p, cards, () => false);
+      const now = Date.now();
+      const next = new Map(cards.map((c) => [c.id, c]));
+      for (const { set: { id, title, kind, data, w, h } } of plan.steps) next.set(id!, { ...next.get(id!), id, title, kind, data, updatedAt: now, ...(w && h ? { w, h } : {}) } as DashboardCard);
+      set([...next.values()]);
+      return { text: boardText(p, plan, plan.steps.map((s) => ({ id: s.set.id! })), cards) };
     },
     'agent.dashboard.remove': (p) => { find(p.id); set(cards.filter((c) => c.id !== p.id)); return { text: 'Removed.' }; },
   };
