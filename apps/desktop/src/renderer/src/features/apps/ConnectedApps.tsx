@@ -187,7 +187,7 @@ export function ConnectedLink({ onClick }: { onClick: () => void }) {
   if (!conns?.length) return null;
   const working = activeSlugs(conns);
   return (
-    <button type="button" onClick={onClick} className={`${LINK} gap-2 pe-1.5 ps-2`}>
+    <button type="button" onClick={onClick} className={`${LINK} ms-auto -me-1.5 gap-2 pe-1.5 ps-2`}>
       {/* the logos of the apps it counts: a signed-out one shows only when nothing else is connected */}
       <AppLogoStack toolkits={working.length ? toolkits.filter((t) => working.includes(t.slug)) : toolkits} ring="var(--page-canvas)" />
       <span className="tabular-nums">{working.length ? tn('apps.view.nConnected', working.length) : tr('apps.view.signedOut')}</span>

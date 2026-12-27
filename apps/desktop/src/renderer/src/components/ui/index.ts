@@ -20,6 +20,7 @@ export { ContextMenuHost, openContextMenu, closeContextMenu } from './ContextMen
 export { addContextMenu, claimContextMenu, contextMenu, inFocusedField, type MenuSource } from './contextMenuEvents';
 export { Popover } from './Popover';
 export type { TabItem } from './Tabs';
+export { FilterChip } from './FilterChip';
 export { Tooltip, TooltipHost } from './Tooltip';
 export { EmptyState } from './EmptyState';
 export { Skeleton } from './Skeleton';

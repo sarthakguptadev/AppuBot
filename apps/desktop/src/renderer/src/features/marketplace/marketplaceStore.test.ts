@@ -105,4 +105,10 @@ describe('the Marketplace', () => {
     setMarketTab('skills');
     expect(useMarketplace.getState()).toMatchObject({ tab: 'skills', category: '' });
   });
+
+  it('goes back to all of a kind when its chip is pressed again', () => {
+    useMarketplace.setState({ tab: 'apps', query: 'mail', category: 'crm', appsView: 'connected' });
+    setMarketTab('apps');
+    expect(useMarketplace.getState()).toMatchObject({ tab: 'apps', query: 'mail', category: '', appsView: 'browse' });
+  });
 });

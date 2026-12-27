@@ -47,12 +47,11 @@ html[data-glass="on"] .content-card[data-page='planning'] .page-top > .page-top-
 html[data-glass="on"] .content-card[data-page='workflows'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='workflows']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='workflows'] .page-frame { background: transparent; }
-/* Marketplace the same as Dashboard and Library: on the glass, Marketplace's rows straight on it;
-   its category row scrolls away with them instead of sitting on them as a band. */
+/* Marketplace the same as Dashboard and Library: on the glass, its search, chips and rows straight on it. */
 html[data-glass="on"] .content-card[data-page='marketplace'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='marketplace']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='marketplace'] .page-frame { --page-canvas: transparent; }
-html[data-glass="on"] .page-frame-bare .mk-bar { position: static; background: transparent; }
+html[data-glass="on"]:not([data-platform='web']) .mk-search { background: color-mix(in srgb, var(--page-fg) 5%, transparent); }
 /* A browser tab has no desktop behind it: every page stands on the page tone, as the chat does, with its line where it starts. */
 html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .content-card[data-page] { background: var(--ab-content); }
 html[data-platform="web"][data-glass="on"]:not([data-theme="messages"], [data-narrow]) .content-card[data-page]::before { display: block; }

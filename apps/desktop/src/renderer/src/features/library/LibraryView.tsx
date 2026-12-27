@@ -7,8 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
 import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
-import { Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
-import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { Button, Dialog, EmptyState, FilterChip, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
@@ -688,25 +687,9 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
 function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: number; type: Type; onPick: (t: Type) => void }) {
   const t = useT();
   const shown = TYPES.filter((k) => (counts[k] ?? 0) > 0 || k === type);
-  const chip = (k: Type, n: number) => {
-    const on = k === type;
-    return (
-      <button
-        key={k}
-        type="button"
-        role="tab"
-        aria-selected={on}
-        onClick={() => onPick(k)}
-        className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}
-      >
-        {on ? <SegmentChip raised={false} /> : null}
-        <span className="relative">{t(`library.type.${k}`)}</span>
-        <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{n}</span>
-      </button>
-    );
-  };
+  const chip = (k: Type, n: number) => <FilterChip key={k} role="tab" aria-selected={k === type} on={k === type} label={t(`library.type.${k}`)} count={n} onClick={() => onPick(k)} />;
   return (
-    <div role="tablist" aria-label={t('library.types')} className="lib-types flex min-h-8 shrink-0 flex-wrap items-center gap-1 pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
+    <div role="tablist" aria-label={t('library.types')} className="lib-types flex min-h-8 shrink-0 flex-wrap items-center gap-2 pb-3 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
       {chip('all', total)}
       {shown.map((k) => chip(k, counts[k] ?? 0))}
     </div>

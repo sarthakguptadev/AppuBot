@@ -1,19 +1,18 @@
 // The Marketplace's All, where it opens: the recommended apps, then a few apps, bots and skills, each kind with the way
 // to its tab. A search shows what matches in each kind instead. A kind with nothing to show is left out; one that
 // couldn't be read says so in its own section.
-import { useId, useRef, type ReactNode } from 'react';
-import { AlertCircle, ArrowRight, Search } from '../../components/ui/icons';
-import { Button, EmptyState, Icon } from '../../components/ui';
+import { useRef, type ReactNode } from 'react';
+import { AlertCircle, Search } from '../../components/ui/icons';
+import { Button, EmptyState } from '../../components/ui';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
 import { AppItem, Recommended, useAppsHere, useAppsList, useRecommended, useSettled } from './AppsTab';
-import { KINDS, type Kind } from './kinds';
-import { BotRow, Loading, SkillRow } from './MarketRow';
-import { clearMarketSearch, filterBots, filterSkills, setMarketTab } from './marketplaceStore';
+import { BotRow, Loading, Section, SkillRow } from './MarketRow';
+import { clearMarketSearch, filterBots, filterSkills, setMarketTab, type MarketTab } from './marketplaceStore';
 
 const SHOWN = 6;
 
-interface Part { kind: Kind; state: 'loading' | 'failed' | 'ready'; rows: ReactNode[]; total: number; retry: () => void }
+interface Part { kind: Exclude<MarketTab, 'all'>; state: 'loading' | 'failed' | 'ready'; rows: ReactNode[]; total: number; retry: () => void }
 
 export function AllTab({ query }: { query: string }) {
   const t = useT();
@@ -46,34 +45,14 @@ export function AllTab({ query }: { query: string }) {
   }
   return (
     <>
-      {searching ? null : <Recommended />}
+      {searching ? null : <Recommended onAll={() => setMarketTab('apps')} />}
       {shown.map((p) => (
-        <Section key={p.kind} kind={p.kind} more={p.state === 'ready' && (!searching || p.total > SHOWN)}>
+        <Section key={p.kind} title={t(`marketplace.${p.kind}`)} onAll={p.state === 'ready' && (!searching || p.total > SHOWN) ? () => setMarketTab(p.kind) : undefined}>
           {p.state === 'loading' ? <Loading rows={SHOWN} /> : p.state === 'failed' ? (
             <div className="mk-failed">{t('marketplace.failed')}<Button size="xs" variant="secondary" onClick={p.retry}>{t('workflows.tryAgain')}</Button></div>
           ) : <div className="mk-grid">{p.rows}</div>}
         </Section>
       ))}
     </>
-  );
-}
-
-/** a kind's section: its icon and name, and See all, which goes to its tab with the search kept */
-function Section({ kind, more, children }: { kind: Kind; more: boolean; children: ReactNode }) {
-  const t = useT();
-  const id = useId();
-  const { icon, label, tone } = KINDS[kind];
-  return (
-    <section aria-labelledby={id} className="mk-section">
-      <div className="mk-head">
-        <h2 id={id} className="mk-heading"><Icon icon={icon} size={16} className={tone} />{t(label)}</h2>
-        {more ? (
-          <button type="button" onClick={() => setMarketTab(kind)} aria-label={`${t('marketplace.seeAll')}: ${t(label)}`} className="mk-all ab-pill squircle">
-            {t('marketplace.seeAll')}<Icon icon={ArrowRight} size={14} />
-          </button>
-        ) : null}
-      </div>
-      {children}
-    </section>
   );
 }

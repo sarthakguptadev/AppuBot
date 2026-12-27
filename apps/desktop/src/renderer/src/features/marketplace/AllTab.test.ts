@@ -54,9 +54,9 @@ describe('All', () => {
   it('shows the recommended apps, then six of each kind with the way to all of them', () => {
     const [recommended, ...kinds] = render();
     expect(recommended).toMatchObject({ heading: 'Recommended', items: ['App gmail', 'App googlecalendar', 'App slack', 'App notion'] });
-    expect(recommended!.html).not.toContain('See all');
+    expect(recommended!.html).toContain('View all: Recommended');
     expect(kinds.map((s) => s.heading)).toEqual(['Apps', 'Bots', 'Skills']);
-    for (const s of kinds) { expect(s.items).toHaveLength(6); expect(s.html).toContain('See all'); }
+    for (const s of kinds) { expect(s.items).toHaveLength(6); expect(s.html).toContain('View all'); }
     // no app twice
     expect(kinds[0]!.items[0]).toBe('App github');
   });
@@ -73,7 +73,7 @@ describe('All', () => {
     const found = render('asana');
     expect(found.map((s) => s.heading)).toEqual(['Apps']);
     expect(found[0]!.items).toEqual(['App asana']);
-    expect(found[0]!.html).not.toContain('See all');
+    expect(found[0]!.html).not.toContain('View all');
     const none = page('zzzqq');
     expect(none).toContain('Nothing found');
     expect(none).toContain('Clear');
@@ -87,6 +87,15 @@ describe('All', () => {
     h.bots = { index: null, failed: true };
     h.skills = { index: null, failed: true };
     expect(page().match(/Try again/g)).toHaveLength(1);
+  });
+
+  it('ends every row in a button: Connect or Reconnect for an app, Add for a bot or a skill', () => {
+    h.ui.connections = [{ ...connected('asana'), status: 'EXPIRED' } as AppConnection];
+    const words = Object.fromEntries(render().map((s) => [s.heading, [...s.html.matchAll(/class="mk-btn[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1])]));
+    expect(words).toEqual({
+      Recommended: Array(4).fill('Connect'), Apps: ['Connect', 'Connect', 'Reconnect', 'Connect', 'Connect', 'Connect'],
+      Bots: Array(6).fill('Add'), Skills: Array(6).fill('Add'),
+    });
   });
 
   it('holds the place of what is on its way', () => {

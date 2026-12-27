@@ -1,65 +1,68 @@
-/* The Marketplace page on the shared page surfaces: its tabs and search in the page's top row, the categories on a bar of
-   the page's canvas that stays at the top while the rows scroll cleanly under it, and the items as plain rows, two
-   across. What the rows hold lines up with the tabs' icons and the search field's end. */
+/* The Marketplace page on the shared page surfaces. Over the list, and never scrolling with it, the search across the
+   page and the row of chips; under them the items as plain rows, two across. The search field, the chips, the titles
+   and what the rows hold share one start and one end (--mk-pad); a row's highlight reaches --mk-in past them. */
 .mk-root { --mk-pad: max(24px, calc((100% - 1280px) / 2)); --mk-in: 10px; }
-.mk-root .page-bare-row { padding-inline: var(--mk-pad); }
-.mk-root .page-bare-tabs { margin-inline-start: -12px; }
-.mk-kinds { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.mk-kinds > :focus-visible { background: var(--page-hover); }
-.mk-scroll { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 0 var(--mk-pad) 32px; container-type: inline-size; }
-/* the scrollbar's 10px come out of the end's padding, so rows end where the search field does, scrolling or not */
-@media (hover: hover) and (pointer: fine) { .mk-scroll { scrollbar-gutter: stable; padding-inline-end: calc(var(--mk-pad) - 10px); } }
-.mk-bar { position: sticky; top: 0; z-index: 2; margin-inline: -10px; padding-block: 10px; background: var(--page-canvas); }
-.mk-apps-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.mk-apps-bar > div:first-child { min-width: 0; flex: 1; }
+.mk-top { display: flex; flex: none; flex-direction: column; gap: 12px; padding: 8px var(--mk-pad); }
+.mk-find { display: flex; align-items: center; gap: 8px; }
+.mk-search { display: flex; min-width: 0; height: var(--spacing-control-lg); flex: 1; align-items: center; gap: 10px; padding-inline: 14px; border: 1px solid color-mix(in srgb, var(--page-fg) 16%, transparent); border-radius: 9999px; background: var(--page-card); color: var(--ab-muted); cursor: text; transition: border-color var(--page-fast) ease; }
+.mk-search:focus-within { border-color: color-mix(in srgb, var(--page-fg) 34%, transparent); }
+.mk-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: var(--text-copy); color: var(--ab-fg); outline: none; }
+.mk-search input::placeholder { color: var(--ab-muted); }
+.mk-search input::-webkit-search-cancel-button { display: none; }
+
+.mk-chips { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.mk-group { display: flex; flex: none; align-items: center; gap: 8px; }
+/* the line between the kinds and the categories */
+.mk-rule { width: 1px; height: 16px; flex: none; background: color-mix(in srgb, var(--page-fg) 14%, transparent); }
+.mk-fit { display: flex; min-width: 0; flex: 1; gap: 8px; }
+/* what doesn't fit wraps out of sight, so its width is still known */
+.mk-fit-line { display: flex; min-width: 0; height: var(--spacing-control-sm); flex-wrap: wrap; align-items: center; gap: 8px; overflow: hidden; }
+
+.mk-scroll { position: relative; min-height: 0; flex: 1; overflow: hidden auto; padding: 0 var(--mk-pad) 40px; container-type: inline-size; }
+/* the scrollbar's 10px are always kept and come out of the end's padding, so rows end where the search field does, scrolling or not */
+@media (hover: hover) and (pointer: fine) { .mk-scroll { overflow-y: scroll; padding-inline-end: calc(var(--mk-pad) - 10px); } }
 .mk-notes { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .mk-notes:empty { display: none; }
 
-.mk-section { padding-top: 24px; }
-.mk-section + .mk-section { padding-top: 36px; }
-.mk-bar ~ .mk-section:first-of-type { padding-top: 14px; }
-.mk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mk-heading { display: flex; min-width: 0; min-height: 28px; align-items: center; gap: 10px; margin: 0; font-size: var(--text-lead); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
-.mk-all { display: inline-flex; height: var(--spacing-control-sm); flex: none; align-items: center; gap: 6px; margin-inline-end: -10px; padding-inline: 10px; border-radius: 9px; font-size: var(--text-copy); color: var(--ab-muted); outline: none; }
+.mk-section { padding-top: 12px; }
+.mk-section + .mk-section { padding-top: 32px; }
+.mk-head { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: 12px; }
+.mk-heading { min-width: 0; margin: 0; font-size: var(--text-lead); line-height: var(--text-lead--line-height); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
+.mk-all { position: relative; height: var(--spacing-control-sm); flex: none; margin-inline-end: -10px; padding-inline: 10px; border-radius: 9px; font-size: var(--text-copy); color: var(--ab-muted); outline: none; }
 .mk-all:is(:hover, :focus-visible) { background: var(--page-hover); color: var(--page-fg); }
 .mk-all:active { background: var(--page-pressed); }
 .mk-failed { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: var(--text-copy); color: var(--ab-muted); }
 
-.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 0 calc(-1 * var(--mk-in)); padding-top: 8px; }
+.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 calc(-1 * var(--mk-in)); padding-top: 8px; }
 @container (max-width: 639px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* a row off screen skips its layout and paint until it scrolls near (a skill's picture has a blur and a grain) */
-.mk-row { position: relative; display: flex; min-width: 0; align-items: center; border-radius: 14px; color: var(--page-fg); content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.mk-row { position: relative; display: flex; min-width: 0; align-items: center; border-radius: 14px; color: var(--page-fg); content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .mk-row:is(:hover, :has(.mk-open:focus-visible)) { background: color-mix(in srgb, var(--page-fg) 4%, transparent); }
 .mk-row:has(.mk-open:active) { background: color-mix(in srgb, var(--page-fg) 8%, transparent); }
-.mk-open { display: flex; min-width: 0; flex: 1; align-items: center; gap: 14px; padding: 8px var(--mk-in); text-align: start; color: inherit; outline: none; user-select: none; }
-.mk-tile { display: grid; width: 42px; height: 42px; flex: none; border-radius: 10.5px; }
-.mk-tile .mk-art { width: 42px; height: 42px; border-radius: 10.5px; }
-.mk-face { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10.5px; background: color-mix(in srgb, var(--face) 24%, var(--page-canvas)); }
-.mk-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
-/* cut with a fade: the text runs on into the room kept at its end, which fades out, so one that fits never fades */
-.mk-name, .mk-line { overflow: hidden; padding-inline-end: 28px; font-size: var(--text-copy); line-height: var(--text-copy--line-height); white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-:is(.mk-name, .mk-line):dir(rtl) { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
-/* text that reads the other way than the page stands at the page's start, with dots at its end */
-html:not([dir='rtl']) :is(.mk-name, .mk-line):dir(rtl), html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { padding: 0; mask-image: none; text-align: left; text-overflow: ellipsis; }
+.mk-open { display: flex; min-width: 0; flex: 1; align-items: center; gap: 12px; padding: 10px 16px 10px var(--mk-in); text-align: start; color: inherit; outline: none; user-select: none; }
+.mk-open:dir(rtl) { padding: 10px var(--mk-in) 10px 16px; }
+.mk-tile { display: grid; width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.mk-tile .mk-art { width: 40px; height: 40px; border-radius: 10px; }
+.mk-face { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--face) 24%, var(--page-canvas)); }
+.mk-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.mk-name, .mk-line { overflow: hidden; font-size: var(--text-copy); line-height: var(--text-copy--line-height); white-space: nowrap; text-overflow: ellipsis; }
+/* text that reads the other way than the page stands at the page's start */
+html:not([dir='rtl']) :is(.mk-name, .mk-line):dir(rtl) { text-align: left; }
 html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { text-align: right; }
 .mk-name { font-weight: 500; letter-spacing: var(--page-tight); }
 .mk-line { color: var(--ab-muted); }
-.mk-act { display: flex; flex: none; align-items: center; padding-inline-end: var(--mk-in); }
-/* Add out of sight takes no room, and the keyboard still finds it */
-@media (hover: hover) and (pointer: fine) {
-  .mk-row:not(:hover, :has(.mk-open:focus-visible)) .mk-add:not(:focus-visible) { position: absolute; opacity: 0; pointer-events: none; }
-}
-.mk-ghost { display: flex; align-items: center; gap: 14px; padding: 8px var(--mk-in); }
-.mk-ghost .mk-tile, .mk-ghost i { background: color-mix(in srgb, var(--page-fg) 6%, transparent); }
+/* the button's place: one width in every row, the longest word's in the app's language (ActionSizer) */
+.mk-act { display: flex; width: calc(var(--mk-act, 84px) + var(--mk-in)); flex: none; align-items: center; padding-inline-end: var(--mk-in); }
+.mk-act > * { flex: 1; }
+.mk-sizer { position: absolute; top: 0; display: grid; visibility: hidden; pointer-events: none; }
+.mk-ghost { display: flex; align-items: center; gap: 12px; padding: 10px 0 10px var(--mk-in); }
+.mk-ghost:dir(rtl) { padding: 10px var(--mk-in) 10px 0; }
+.mk-ghost :is(.mk-tile, i, b) { background: color-mix(in srgb, var(--page-fg) 6%, transparent); }
 .mk-ghost .mk-text { gap: 9px; }
 .mk-ghost i { width: 96px; height: 11px; border-radius: 9999px; }
 .mk-ghost i + i { width: min(220px, 80%); }
-
-.mk-search { display: flex; align-items: center; gap: 6px; width: 240px; height: var(--spacing-control); padding: 0 12px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
-.mk-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: var(--text-ui); color: var(--ab-fg); outline: none; }
-.mk-search input::placeholder { color: var(--ab-muted, currentColor); }
-.mk-search input::-webkit-search-cancel-button { display: none; }
+.mk-ghost b { width: 100%; height: var(--spacing-control-sm); border-radius: 9999px; }
 
 /* an item's picture (CardArt.tsx): a grainy gradient in its colours (cardLook.ts sets --m1..--m4 and where each sits,
    --p1..--p4) with its mark in the middle, the same in both themes, so a mark reads the same on either. */
