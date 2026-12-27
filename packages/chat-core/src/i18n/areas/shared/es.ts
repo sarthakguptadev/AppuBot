@@ -894,7 +894,7 @@ export default {
   'shared.credit.used.geist': 'La tipografía de la app de escritorio y de las tarjetas de planes, igual que appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Algunos logotipos de agentes. CC0 1.0: no requiere atribución; los logotipos son marcas de sus dueños.',
   'shared.credit.used.instrumentSans': 'La tipografía de los títulos en la app del teléfono y en las pantallas de instalación. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Las imágenes de las personas sin foto (su estilo Glass, CC0 1.0).',
+  'shared.credit.used.dicebear': 'Las imágenes de las personas sin foto (su estilo Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'La tipografía del código, los comandos y los nombres de archivo. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'El texto donde no está la tipografía del sistema. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Los iconos de la app de escritorio.',

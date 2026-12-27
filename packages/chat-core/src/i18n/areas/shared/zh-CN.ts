@@ -837,7 +837,7 @@ export default {
   'shared.credit.used.geist': '桌面应用和套餐卡片的字体，与 appu.bot 相同（@fontsource-variable/geist 5.3.0）。SIL Open Font License 1.1，Copyright 2024 The Geist Project Authors。',
   'shared.credit.used.simpleIcons': '部分智能体标志。CC0 1.0：无需署名；这些标志是其所有者的商标。',
   'shared.credit.used.instrumentSans': '手机应用和安装界面中的标题字体。SIL Open Font License 1.1。',
-  'shared.credit.used.dicebear': '没有照片的人的图片（其 Glass 样式，CC0 1.0）。',
+  'shared.credit.used.dicebear': '没有照片的人的图片（其 Lorelei 样式，CC0 1.0）。',
   'shared.credit.used.jetbrainsMono': '代码、命令和文件名的字体。SIL Open Font License 1.1。',
   'shared.credit.used.inter': '系统字体缺失时的正文字体。SIL Open Font License 1.1。',
   'shared.credit.used.lucide': '桌面应用中的图标。',

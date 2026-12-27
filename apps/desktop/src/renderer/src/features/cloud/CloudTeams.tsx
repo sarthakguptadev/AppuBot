@@ -20,7 +20,7 @@ import { forgetTeamCloud } from './cloudClient';
 import { openSupport } from '../support/support';
 import { cloudPhase, inviteEmails, memberRows, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
 import { teamComputerLong } from './names';
-import { personPicture } from './personPicture';
+import { personGround, usePersonFace } from './personPicture';
 import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from './PlanParts';
 
 /*
@@ -36,12 +36,15 @@ const isBusy = (k: string, team?: string) => (s: { busy: Partial<Record<string, 
 
 /**
  * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) when
- * there is one and it loads, else the Glass picture made from their email. `dashed` is someone invited who hasn't joined.
+ * there is one and it loads, else the face made from their email, whose ground is drawn alone until the faces are
+ * loaded. `dashed` is someone invited who hasn't joined.
  */
 export function PersonAvatar({ email, size = 32, dashed, photoUrl }: { email: string; size?: number; dashed?: boolean; photoUrl?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const src = dashed ? null : profilePhoto(photoUrl, size * 2);
-  if (src && broken !== src) {
+  const photo = dashed ? null : profilePhoto(photoUrl, size * 2);
+  const src = photo === broken ? null : photo;
+  const face = usePersonFace(src ? null : email);
+  if (src) {
     return (
       <CachedImg
         aria-hidden
@@ -55,7 +58,12 @@ export function PersonAvatar({ email, size = 32, dashed, photoUrl }: { email: st
       />
     );
   }
-  const picture = <img aria-hidden alt="" src={personPicture(email)} draggable={false} className={cn('rounded-full', dashed ? 'size-full opacity-55' : 'shrink-0')} style={dashed ? undefined : { width: size, height: size }} />;
+  const look = {
+    'aria-hidden': true,
+    className: cn('block rounded-full outline outline-1 -outline-offset-1 outline-black/10', dashed ? 'size-full opacity-55' : 'shrink-0'),
+    style: { backgroundColor: personGround(email), ...(dashed ? {} : { width: size, height: size }) },
+  };
+  const picture = face ? <img alt="" src={face} draggable={false} {...look} /> : <span {...look} />;
   if (!dashed) return picture;
   return (
     <span aria-hidden className="flex shrink-0 rounded-full border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_36%,transparent)] p-[2px]" style={{ width: size, height: size }}>
