@@ -10,7 +10,7 @@
     <title>AppuBot</title>
     <!-- The page before the app: its own shape in grey blocks (#start), from the first paint until the app stands in its
          place (web/startScreen.ts). The colours are the app's (tokens.css, themes/messages.css), the places are rail.css's,
-         tabRow.css's, Sidebar.tsx's, narrow.css's and the chat's. web/scheme-v3.js says, before anything is painted, which
+         tabRow.css's, Sidebar.tsx's, narrow.css's and the chat's. web/scheme-v4.js says, before anything is painted, which
          theme, how wide the list is or that it's folded, and how many tabs and rows; without it, the system's and the plain ones. -->
     <style>
       html { --start: #fdfdfd; }
@@ -91,7 +91,7 @@
       .sk-chat i:nth-child(6) { --b: 478px; --p: .48; --h: 54px; }
       .sk-head i { inset: 14px 0 auto; width: 44px; height: 44px; margin-inline: auto; }
       .sk-head i + i { top: 54px; width: 92px; height: 30px; }
-      .sk-head i:nth-child(2), .sk-empty i:nth-child(3) { background: linear-gradient(var(--sk-tone), var(--sk-tone)), var(--sk-page); box-shadow: 0 0 0 var(--sk-gap, 3px) var(--sk-page); }
+      .sk-head i:nth-child(2), html[data-start-own="empty"] .sk-own i:nth-child(3) { background: linear-gradient(var(--sk-tone), var(--sk-tone)), var(--sk-page); box-shadow: 0 0 0 4px var(--sk-page); }
       .sk-head i:last-child { inset: auto 0 16px; width: min(100% - 40px, 960px, max(46rem, 100% - 200px)); height: 43px; }
       /* the pages, each in its own plain shape */
       .sk:is(.sk-dashboard, .sk-library, .sk-planning, .sk-workflows, .sk-marketplace), html[data-start-page] #start :is(.sk-chat, .sk-head) { display: none; }
@@ -107,14 +107,14 @@
       .sk-library p i:nth-child(3n) { width: 60%; }
       .sk-library p i:first-child { width: auto; height: 32px; border-radius: 8px; }
       .sk-library p + p { inset: 12px 26px auto 296px; flex-direction: row; gap: 10px; width: auto; }
-      .sk-library p + p i { width: 72px; height: 24px; border-radius: 99px; }
-      .sk-library p + p i:last-child { width: 140px; margin-left: auto; }
-      .sk-library p + p + p { top: 56px; display: grid; grid: 164px / repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 190px; gap: 16px 12px; }
-      .sk-library p + p + p i { width: auto; height: auto; margin: 0; border-radius: 16px; }
+      .sk-library p:nth-child(2) i:nth-child(n) { width: 72px; height: 28px; border-radius: 99px; }
+      .sk-library p:nth-child(2) i:last-child:nth-child(n) { width: 140px; margin-left: auto; }
+      .sk-library p:nth-child(3) { top: 56px; display: grid; grid: 164px / repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 190px; gap: 16px 12px; }
+      .sk-library p:nth-child(3) i:nth-child(n) { width: auto; height: auto; margin: 0; border-radius: 16px; }
       .sk-planning > i { top: 15px; left: 24px; width: 183px; height: 22px; }
       .sk-planning > i + i { top: 12px; left: auto; right: 34px; width: 165px; height: 28px; }
       .sk-planning > i + i + i { right: 211px; width: 114px; }
-      .sk-planning p { inset: 85px 34px 0 24px; display: grid; grid: auto-flow 171px / repeat(7, minmax(0, 1fr)); gap: 6px; }
+      .sk-planning p { inset: 85px 34px 0 24px; display: grid; grid: auto-flow 112px / repeat(7, minmax(0, 1fr)); gap: 6px; }
       .sk-planning p i { border-radius: 16px; }
       .sk-workflows i { border-radius: 12px; }
       .sk-workflows i:nth-child(1) { top: 10px; left: 8px; width: 172px; height: 32px; }
@@ -127,28 +127,28 @@
       .sk-workflows i:nth-child(8) { left: calc(50% + 16px); }
       .sk-workflows i:nth-child(9) { left: calc(50% + 184px); }
       .sk-marketplace { --p: max(24px, (100% - 1280px) / 2); }
-      .sk-marketplace p { top: 10px; left: calc(var(--p) - 12px); gap: 4px; }
-      .sk-marketplace p i { width: 72px; height: 32px; }
-      .sk-marketplace > i { top: 10px; right: var(--p); width: 240px; height: 32px; }
-      .sk-marketplace i + p { inset: 52px var(--p) auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
-      .sk-marketplace i + p > i { grid-column: 1 / -1; width: 96px; height: 12px; margin: 32px 0 24px; }
-      .sk-marketplace s { position: relative; height: 62px; }
-      .sk-marketplace s i { position: absolute; top: 6px; left: 56px; width: 26%; height: 11px; }
-      .sk-marketplace s i:first-child { top: 0; left: 0; width: 42px; height: 42px; border-radius: 10.5px; }
-      .sk-marketplace s i:last-child { top: 26px; width: 58%; height: 9px; }
+      .sk-marketplace > i { inset: 8px var(--p) auto; height: 36px; }
+      .sk-marketplace p { top: 56px; left: var(--p); gap: 8px; }
+      .sk-marketplace p i { width: 52px; height: 28px; }
+      .sk-marketplace p i:first-child { width: 36px; }
+      .sk-marketplace i + p { inset: 88px var(--p) auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+      .sk-marketplace i + p > i:nth-child(n) { grid-column: 1 / -1; width: 96px; height: 12px; margin: 24px 0 26px; }
+      .sk-marketplace s { position: relative; height: 66px; }
+      .sk-marketplace s i { position: absolute; top: 5px; left: 52px; width: 26%; height: 11px; }
+      .sk-marketplace s i:first-child { top: 0; left: 0; width: 40px; height: 40px; border-radius: 10px; }
+      .sk-marketplace s i:last-child { top: 26px; width: 52%; height: 9px; }
+      .sk-marketplace s::after { content: ''; position: absolute; top: 6px; right: 0; width: 84px; height: 28px; border-radius: 99px; background: var(--sk-tone); }
       html[data-start-page="dashboard"] #start .sk-dashboard, .sk-dashboard.sk-on { display: grid; }
       html[data-start-page="library"] #start .sk-library, html[data-start-page="planning"] #start .sk-planning, html[data-start-page="workflows"] #start .sk-workflows, html[data-start-page="marketplace"] #start .sk-marketplace { display: block; }
-      /* a page with nothing on it yet: the drawing's three cards, a title, a line and a button */
-      .sk-empty, html[data-start-empty] #start :is(.sk-chat, .sk-head, .sk-dashboard, .sk-planning, .sk-library p + p i:not(:last-child), .sk-library p + p + p) { display: none; }
-      html[data-start-empty] #start .sk-empty { display: block; }
-      .sk-empty i:nth-child(-n+3) { border-radius: 20px; transform: rotate(-6deg); }
-      .sk-empty i:nth-child(2) { transform: rotate(6deg); }
-      .sk-empty i:nth-child(3) { transform: none; --sk-gap: 6px; }
+      /* what stood on the page the last time, where it stood; of one with nothing on it yet, its drawing's three cards, two lines and a button */
+      .sk-own, html[data-start-own] #start :is(.sk-dashboard i, .sk-planning p, .sk-library p:nth-child(3), .sk-workflows i:nth-child(n+6)), html[data-start-own="empty"] #start :is(.sk-chat, .sk-head, .sk-planning i, .sk-library p:nth-child(2) i:not(:last-child)) { display: none; }
+      html[data-start-own] #start .sk-own { display: block; background: none; }
+      html[data-start-own="empty"] .sk-own i:first-child { transform: rotate(-6deg); }
+      html[data-start-own="empty"] .sk-own i:nth-child(2) { transform: rotate(6deg); }
       /* the app is in and its page is still being read: only the page's blocks stay */
       #start[data-rest] { z-index: 40; background: none; pointer-events: none; }
       #start[data-rest] > div > :not(:last-child) { opacity: 0; animation: none; transition: opacity 180ms ease-out; }
       #start[data-rest] .sk { inset: calc(48px + var(--sk-hair)) calc(8px + var(--sk-hair)) calc(8px + var(--sk-hair)) calc(52px + var(--sk-hair) + var(--sk-w)); margin: calc(-1 * var(--sk-hair)); border: var(--sk-hair) solid transparent; border-radius: 0 14px 14px 0; background: var(--sk-page) padding-box; }
-      html[data-start-page="library"] #start .sk-empty { background: none; }
       @media (max-width: 720px) {
         #start b, #start svg, .sk-top, html #start .sk.sk { display: none; }
         .sk-rail { inset: auto 0 0; display: flex; align-items: center; justify-content: space-around; width: auto; height: calc(56px + env(safe-area-inset-bottom, 0px)); padding: 0 8px env(safe-area-inset-bottom, 0px); border-top: var(--sk-edge); }
@@ -192,8 +192,8 @@
           <div class="sk sk-library"><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
           <div class="sk sk-planning"><i></i><i></i><i></i><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
           <div class="sk sk-workflows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk sk-marketplace"><p><i></i><i></i><i></i><i></i></p><i></i><p><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s></p></div>
-          <div class="sk sk-empty"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="sk sk-marketplace"><p><i></i><i></i><i></i><i></i></p><i></i><p><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s></p></div>
+          <div class="sk sk-own"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
     </div>
