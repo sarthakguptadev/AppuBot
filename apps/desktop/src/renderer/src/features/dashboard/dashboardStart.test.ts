@@ -80,7 +80,7 @@ describe('the Dashboard with no cards', () => {
 describe('the message box behind a page', () => {
   it('shows and keeps a request left for it', async () => {
     setState({ bots: [bot('b1', 'Appu')], threads: [] } as never);
-    const box = (mode: 'visible' | 'hidden') => createElement(Activity, { mode }, createElement(Composer, { bot: bot('b1', 'Appu'), draftKey: 'bot:b1', onSend: async () => true } as never));
+    const box = (mode: 'visible' | 'hidden') => createElement(Activity, { mode, children: createElement(Composer, { bot: bot('b1', 'Appu'), draftKey: 'bot:b1', onSend: async () => true } as never) });
     await act(async () => { root.render(box('visible')); });
     await act(async () => { root.render(box('hidden')); });
     drafts.set('bot:b1', DRAFT);
