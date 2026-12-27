@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const RECOVER = 'recover-v2.js';
 const SCHEME = 'scheme-v4.js';
 /** the ones before, for a page of a version before that is answered by this one */
-const BEFORE = ['recover-v1.js', 'scheme-v1.js', 'scheme-v2.js', 'scheme-v3.js'];
+const BEFORE = ['recover-v1.js', 'scheme-v1.js'];
 
 /** the page without its notes and the room between its lines: it is sent on every visit */
 const small = (html) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n')
