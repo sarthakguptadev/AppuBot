@@ -1,13 +1,16 @@
-/* The schedule sentence (SchedulePicker.tsx): one framed line that never wraps. When it runs out of room it tightens
+/* The schedule sentence (SchedulePicker.tsx): one line like a form's field, that never wraps. When it runs out of room it tightens
    in steps (data-fit: roomy, snug, tight, minimal): smaller gaps and chips, then no optional words, then no glyph. */
 .sched-row {
-  display: flex; min-width: 0; align-items: flex-start; gap: 8px; padding: 4px; border-radius: 8px;
-  background: color-mix(in srgb, #000 5%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ab-hairline);
+  display: flex; min-width: 0; align-items: flex-start; gap: 8px; padding: calc((var(--spacing-control-lg) - var(--spacing-control-sm)) / 2);
+  border-radius: var(--radius-form); background: var(--ab-surface-2);
 }
-.dark .sched-row { background: color-mix(in srgb, #000 16%, transparent); }
+/* what can be picked is a chip on the field, as a chosen segment is on its track */
+.sched-row .sched-chip { background: var(--ab-surface); box-shadow: var(--ab-shadow-lift); }
+.dark .sched-row .sched-chip { background: rgba(255, 255, 255, .12); }
+.sched-row .sched-chip:is(:hover, [aria-expanded='true']) { background: color-mix(in srgb, var(--ab-fg) 6%, var(--ab-surface)); }
+.dark .sched-row .sched-chip:is(:hover, [aria-expanded='true']) { background: rgba(255, 255, 255, .18); }
 .sched-icon {
-  display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center;
+  display: inline-flex; width: var(--spacing-control-sm); height: var(--spacing-control-sm); flex: none; align-items: center; justify-content: center;
   border-radius: 999px; background: var(--ab-accent); color: var(--ab-on-accent);
 }
 .sched-chips {

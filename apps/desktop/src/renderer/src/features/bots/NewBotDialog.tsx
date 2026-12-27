@@ -122,7 +122,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
       title={t('bots.new.title')}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={() => create()}>{t('bots.new.create')}</Button>
         </>
       }
@@ -165,7 +165,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
         ) : tab === 'image' && charactersOn ? (
           <div className="w-full"><ImageTab onPicked={wear} /></div>
         ) : (
-          <div role="radiogroup" aria-label={t('bots.look.shape')} className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1">
+          <div role="radiogroup" aria-label={t('bots.look.shape')} className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1 max-sm:gap-x-0.5">
             {shapes.map((s) => (
               <LookTile key={s} figure={s} color={look.color} size={32} label={shapeLabel(s)} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
             ))}
@@ -177,7 +177,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
         </div>
 
         {accessories.length && !worn?.photo ? (
-          <div role="radiogroup" aria-label={t('bots.look.wears')} className="mt-3 grid w-max shrink-0 grid-cols-7 items-center gap-x-1.5">
+          <div role="radiogroup" aria-label={t('bots.look.wears')} className="mt-3 grid w-max shrink-0 grid-cols-7 items-center gap-x-1.5 max-sm:w-full max-sm:justify-items-center max-sm:gap-x-0">
             <LookTile figure={worn ?? look.shape} color={look.color} size={32} label={accessoryLabel('')} selected={!look.accessory} onClick={() => picked({ accessory: '' })} />
             {accessories.map((a) => (
               <LookTile key={a} figure={worn ?? look.shape} color={look.color} accessory={a} size={32} label={accessoryLabel(a)} selected={look.accessory === a} onClick={() => picked({ accessory: a })} />
