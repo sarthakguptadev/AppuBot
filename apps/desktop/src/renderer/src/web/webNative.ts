@@ -50,13 +50,19 @@ export function pickWithBrowser(opts: { multiple?: boolean; accept?: string } = 
 /** the picture behind the chat, kept in this browser (localStorage can't hold a screen-sized picture: IndexedDB) */
 const PICTURE_DB = 'appubot-web';
 const PICTURE_STORE = 'kv';
+let db: Promise<IDBDatabase> | null = null;
+/** the one open database (opened again once the browser closes it) */
 function pictureDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  return (db ??= new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open(PICTURE_DB, 1);
     r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(PICTURE_STORE)) r.result.createObjectStore(PICTURE_STORE); };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error ?? new Error('IndexedDB unavailable'));
-  });
+    r.onsuccess = () => {
+      r.result.onclose = () => { db = null; };
+      r.result.onversionchange = () => { r.result.close(); db = null; };
+      resolve(r.result);
+    };
+    r.onerror = () => { db = null; reject(r.error ?? new Error('IndexedDB unavailable')); };
+  }));
 }
 export async function kvGet<T>(key: string): Promise<T | undefined> {
   const db = await pictureDb();

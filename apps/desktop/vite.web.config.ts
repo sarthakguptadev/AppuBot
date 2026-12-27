@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
+import { webPreload } from './scripts/webPreload.mjs';
 import { webRecover } from './scripts/webRecover.mjs';
 
 const BACKEND = (process.env.APPUBOT_WEB_BACKEND ?? 'https://appu.bot').replace(/\/+$/, '');
@@ -57,7 +58,7 @@ const toBackend: ProxyOptions = {
 export default defineConfig({
   root: resolve('src/renderer'),
   base: '/app/',
-  plugins: [pageAtApp(), react(), tailwindcss(), pureProtocol(), mockPages(mock), webRecover()],
+  plugins: [pageAtApp(), react(), tailwindcss(), pureProtocol(), mockPages(mock), webRecover(), webPreload(['src/renderer/src/main.tsx', 'src/renderer/src/web/webCore.ts'])],
   resolve: { alias: { '@': resolve('src/renderer/src') } },
   define: {
     'import.meta.env.VITE_APPUBOT_WEB': JSON.stringify('1'),

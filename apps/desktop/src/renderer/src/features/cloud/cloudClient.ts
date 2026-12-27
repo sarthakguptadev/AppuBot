@@ -20,7 +20,7 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type EventName, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { CLIENT_FEATURES, GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
@@ -307,7 +307,10 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
  */
 function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | WireInfo): GatewayLike {
   dropClient(true);
-  const client = 'brain' in info ? new BrainGateway() : 'wire' in info ? wireClient(team) : factory ? factory(info) : makeClient(info);
+  const ready = 'wire' in info && !team ? early : null;
+  if (ready) early = null; else closeBrainEarly();
+  untold = ready;
+  const client = ready ? ready.client : 'brain' in info ? new BrainGateway() : 'wire' in info ? wireClient(team) : factory ? factory(info) : makeClient(info);
   if (!('brain' in info) && !('wire' in info)) infos.set(client, info);
   const key = placeKey('cloud', team);
   let askedWhy = false;
@@ -356,13 +359,51 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       if (webBrain && state === 'reconnecting' && document.visibilityState === 'hidden') queueMicrotask(() => { if (made?.client === client && document.visibilityState === 'hidden') closeCloud(); });
     }),
   ];
+  // from here what it hears goes to the window; a hello still to come tells it all by itself
+  ready?.off();
+  if (client.state !== 'connected') untold = null;
   made = { info, client, offs, fetch: fetches.get(client) ?? null };
   setCloudGateway(client);
   return client;
 }
 
+/**
+ * The person's own brain, connected while the web app still reads the account (the read says whether that is their
+ * cloud): `takeClient` takes the client as it is, with what it heard since its hello.
+ */
+type Heard = [event: EventName, payload: unknown][];
+let early: { client: ReturnType<typeof wireClient>; heard: Heard; off: () => void } | null = null;
+const EARLY_WAIT_MS = 6000;
+/** Opens it. True once it answered; false when it didn't (refused, no network, too long), and then it is closed. */
+export function openBrainEarly(): Promise<boolean> {
+  if (made || early) return Promise.resolve(false);
+  const client = wireClient();
+  const heard: Heard = [];
+  const mine = early = { client, heard, off: client.onAny((event, payload) => { if ((event as string) === 'hello') heard.length = 0; else heard.push([event, payload]); }) };
+  return new Promise((resolve) => {
+    const end = (up: boolean): void => {
+      clearTimeout(timer);
+      off();
+      if (!up && early === mine) closeBrainEarly();
+      resolve(up);
+    };
+    const timer = setTimeout(() => end(false), EARLY_WAIT_MS);
+    const off = client.onState((s) => { if (s === 'connected') end(true); else if (s !== 'connecting' && s !== 'idle') end(false); });
+    client.connect();
+  });
+}
+export function closeBrainEarly(): void {
+  const e = early;
+  early = null;
+  if (!e) return;
+  e.off();
+  e.client.close();
+}
+/** what the window's client heard before it was on screen (it connected early): told to the window once it is */
+let untold: { client: ReturnType<typeof wireClient>; heard: Heard } | null = null;
+
 /** The brain's client, with its files as blobs the way a cloud computer's are (through its own fetch, never a URL with a session on it). */
-function wireClient(team?: string): GatewayLike {
+function wireClient(team?: string) {
   const transport = brainTransport(team);
   // the bot browser on the account's computer on demand goes to that computer's own live socket (brain/sandboxLive.ts): a bot's is on its first
   const client = withSandboxLive(brainWireClient(transport), {
@@ -618,7 +659,7 @@ export function loadRosters(computers: readonly { key: string; kind: 'local' | '
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
 export function watchCloudCopies(): () => void {
-  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
+  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.remembered, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
   let prev = watched(getState());
   const offStore = useStore.subscribe((st) => {
     const next = watched(st);
@@ -630,6 +671,8 @@ export function watchCloudCopies(): () => void {
   const offView = useCloud.subscribe((st, before) => {
     if (st.view === before.view) return;
     pruneCopies(st.view, before.view);
+    // the web app opened on the account as it was the last time: their own cloud is reached another way since
+    if (IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && st.view?.readAt && !st.view.error && ('wire' in made.info) !== brainWireOn()) { forgetCloud(); void openLaunchComputer(); }
     // paid while the web app had only the notice to show (CloudPane `usePausedCloud`): their cloud opens now
     if (IS_WEB && reopened && ownCloudPaused(before.view) && !ownCloudPaused(st.view)) void openLaunchComputer();
   });
@@ -809,7 +852,11 @@ async function switchToBrainWire(fromKey: string, from: ComputerId, team?: strin
   const live = sendsFor(cloudCacheKey(team));
   restoreSends([...(copy?.outbox ?? []).filter((q) => !live.some((l) => l.localId === q.localId)), ...live]);
   lookedNow();
-  if (client.state === 'connected' && copy) {
+  const heard = untold;
+  untold = null;
+  if (heard && heard.client === client) {
+    heard.client.retell(heard.heard);
+  } else if (client.state === 'connected' && copy) {
     selfClosed = true;
     client.close();
     client.connect();

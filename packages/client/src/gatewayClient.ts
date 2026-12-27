@@ -300,6 +300,17 @@ export class GatewayClient {
     this.reconnectTimer = setTimeout(() => this.open(), delay);
   }
 
+  /**
+   * Tells whoever listens now that it is connected and what its hello said, as if it had just come, then the events
+   * heard since (`since`): for a client connected before its listeners were there.
+   */
+  retell(since: readonly [event: EventName, payload: unknown][] = []): void {
+    if (this.state !== 'connected' || !this.snapshot) return;
+    for (const h of this.stateHandlers) { try { h('connected'); } catch (e) { this.opts.log?.('state handler error', e); } }
+    this.emit('hello', this.snapshot, this.lastSeq);
+    for (const [event, payload] of since) this.emit(event, payload, this.lastSeq);
+  }
+
   private rejectAll(err: Error) {
     for (const [, p] of this.pending) { clearTimeout(p.timer); p.reject(err); }
     this.pending.clear();

@@ -13,7 +13,7 @@
  * Until it is on, nothing here runs: the brain's own frames (`brainGateway.ts`, `brainStore.ts`) carry the cloud's
  * chats as before.
  */
-import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket } from '@appubot/client';
+import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
 import type { FileAttachment } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
 import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
@@ -35,6 +35,8 @@ export interface BrainWireTransport {
   base: string;
   /** the socket's whole address with a fresh ticket; `TicketRefused` when the backend said no */
   socketUrl(): Promise<string>;
+  /** opens that address (default: the platform's WebSocket) */
+  open?: (url: string) => WebSocketLike;
   /** the id this window goes by there, once known */
   deviceId(): string;
   /** what this window is called there (the desktop's: this computer's name) */
@@ -85,20 +87,35 @@ export function desktopTransport(account?: string): BrainWireTransport {
   };
 }
 
-/** The web app's: the gateway is on this origin under the app's base, signed in by the page's own cookie. */
-export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; deviceName?: string; account?: string }): BrainWireTransport {
+/**
+ * The web app's: the gateway is on this origin under the app's base, signed in by the page's own cookie. A page that
+ * says whose it is (`person`) opens the socket with that cookie, no ticket first; a socket refused that way goes on
+ * with a ticket, whose answer says why.
+ */
+export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; deviceName?: string; account?: string; person?: string | null; fetch?: typeof fetch }): BrainWireTransport {
   const backend = `${o.origin}${o.base}`;
+  let own = !!o.person;
   const send = (url: string, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
     headers.set(o.header, '1');
     headers.delete('authorization');
-    return fetch(url, { ...init, headers, credentials: 'same-origin' });
+    return (o.fetch ?? fetch)(url, { ...init, headers, credentials: 'same-origin' });
   };
   return {
     base: backend,
+    open: (url) => {
+      const ws = new WebSocket(url);
+      if (own) {
+        let up = false;
+        ws.addEventListener('open', () => { up = true; });
+        ws.addEventListener('close', () => { if (!up) own = false; });
+      }
+      return ws as unknown as WebSocketLike;
+    },
     deviceId: o.deviceId,
     ...(o.deviceName ? { deviceName: o.deviceName } : {}),
     socketUrl: async () => {
+      if (own) return `${brainGatewayBase(backend).replace(/^http/, 'ws')}${brainPathFor(`/ws?person=${encodeURIComponent(o.person!)}`, o.account)}`;
       const r = await send(`${backend}/v1/brain/ticket`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o.account ? { account: o.account } : {}) });
       const body = (await r.json().catch(() => null)) as { ticket?: unknown; error?: { code?: unknown; message?: unknown } } | null;
       if (r.ok && typeof body?.ticket === 'string') return brainGatewaySocketUrl(backend, body.ticket);
@@ -147,7 +164,7 @@ const CONNECT_TIMEOUT_MS = 20_000;
  * The brain's client: the computer's gateway client over the plain socket, with `fetch` for its files (the
  * window's blobs, cloudClient.ts) and `upload` through `/api/files` as a computer takes one.
  */
-export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[] } = {}): GatewayLike & { wireFetch: typeof fetch } {
+export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[] } = {}): GatewayLike & { wireFetch: typeof fetch } & Pick<GatewayClient, 'retell'> {
   const device = {
     id: IS_WEB ? t.deviceId() : 'pending',
     name: t.deviceName ?? (IS_WEB ? 'AppuBot on the web' : macName()),
@@ -169,6 +186,7 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
         if (id) device.id = id;
         return url;
       },
+      ...(t.open ? { open: t.open } : {}),
     }),
     log: (...args: unknown[]) => console.warn('[brain]', ...args),
   });

@@ -1,5 +1,6 @@
 // The web build's start (appu.bot/app, vite.web.config.ts): the browser's stand-in for the preload bridge goes in
 // before anything reads it, then the same window as the desktop app's.
+import { readAhead } from './kept';
 import { createWebNative } from './webNative';
 
 // Safari has no idle callbacks (the window uses them for work that can wait, after the first paint): a short timer
@@ -13,4 +14,6 @@ if (typeof window.requestIdleCallback !== 'function') {
 }
 
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
+// what this browser keeps is read while the app's code loads
+readAhead();
 void import('../main').then(() => import('./openApp')).then((m) => { m.openAppFromAddress(); m.openMarketFromAddress(); });

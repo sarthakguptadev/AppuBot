@@ -29,7 +29,7 @@ import { isRailPage, takesList, type RailPage } from './railPages';
 import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
-import { IS_MAC } from '../../lib/platform';
+import { IS_MAC, IS_WEB } from '../../lib/platform';
 import { TAB_ROW } from '../../lib/tabRow';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
@@ -182,14 +182,27 @@ function preloadPages(): () => void {
   return () => cancelIdleCallback(id);
 }
 
+/**
+ * What can wait may come now. In the web app that code is a download, and it waits for the chat on screen: on a slow
+ * connection it held up the socket and the messages by a second. Elsewhere it is on the disk.
+ */
+function useChatIsIn(): boolean {
+  const now = useStore((s) => !IS_WEB || (s.conn === 'connected' && (!s.selectedThreadId || !!s.convo[s.selectedThreadId]?.loaded)));
+  const [was, setWas] = useState(now);
+  if (now && !was) setWas(true);
+  return was;
+}
+
 function SettingsHost() {
   const open = useStore((s) => s.settingsSection !== null);
   const [wanted, setWanted] = useState(open);
   if (open && !wanted) setWanted(true);
+  const later = useChatIsIn();
   useEffect(() => {
+    if (!later) return undefined;
     const id = requestIdleCallback(() => setWanted(true), { timeout: 5000 });
     return () => cancelIdleCallback(id);
-  }, []);
+  }, [later]);
   // once loaded it stays mounted: it opens and closes (with its fade) by itself
   return wanted ? <SettingsModal /> : null;
 }
@@ -214,11 +227,13 @@ export function MainLayout() {
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame
+  const later = useChatIsIn();
   useEffect(() => {
+    if (!later) return undefined;
     const id = requestIdleCallback(() => { if (appearanceNow().math) void loadMath(); preloadDialogs(); }, { timeout: 8000 });
     return () => cancelIdleCallback(id);
-  }, []);
-  useEffect(() => preloadPages(), []);
+  }, [later]);
+  useEffect(() => (later ? preloadPages() : undefined), [later]);
   // the cloud computer's connection follows what the user looks at (plan §5.8): open while on screen, closed when not
   useEffect(() => watchCloudVisibility(), []);
   // its saved copy kept as it changes (shown at once on the next switch there)
