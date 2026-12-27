@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { bundledDirectoryIndex, bundledSkillsIndex, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../lib/i18n';
+import { RECOMMENDED } from '../apps/appsData';
 
 const app = (slug: string): AppToolkit => ({ slug, name: `App ${slug}`, description: `${slug} things`, categories: [], authKind: 'oauth' });
 const POPULAR = ['gmail', 'googlecalendar', 'slack', 'notion', 'github', 'googledrive'].map(app);
@@ -59,6 +61,14 @@ describe('All', () => {
     for (const s of kinds) { expect(s.items).toHaveLength(6); expect(s.html).toContain('View all'); }
     // no app twice
     expect(kinds[0]!.items[0]).toBe('App github');
+  });
+
+  it('says what a bot can do in an app that has our own line, and shows the others’ description', () => {
+    const [recommended] = render();
+    expect(recommended!.html).toContain('Read, search, draft and send email');
+    expect(recommended!.html).not.toContain('gmail things');
+    expect(page('trello')).toContain('trello things');
+    for (const slug of RECOMMENDED) expect(t(`marketplace.does.${slug}`), slug).not.toBe(`marketplace.does.${slug}`);
   });
 
   it('leaves connected apps out of the recommended ones; they say Added among the apps', () => {
