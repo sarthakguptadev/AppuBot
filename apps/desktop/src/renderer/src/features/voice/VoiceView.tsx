@@ -97,7 +97,7 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
             {v.phase === 'error' || v.error ? (
               <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2">
                 {/* two lines, not one: the message is often what to do (where to allow the microphone) */}
-                <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
+                <p role="alert" className="line-clamp-2 min-w-0 text-copy text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
                 {v.phase === 'error' ? (
                   <div className="flex items-center gap-2">
                     <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('voice.view.retry')}</Button>
@@ -116,7 +116,7 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
                     key={`${speaking ? 'said' : 'heard'}:${v.live ? '' : caption}`}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={{ duration: reduce ? 0 : 0.22, ease: 'easeOut' }}
-                    className={cn('absolute inset-x-0 top-0 line-clamp-2 text-lead leading-[1.625rem]', speaking ? 'text-fg' : 'text-fg-2')}
+                    className={cn('absolute inset-x-0 top-0 line-clamp-2 text-lead', speaking ? 'text-fg' : 'text-fg-2')}
                   >
                     {tail(caption)}
                   </motion.p>

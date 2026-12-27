@@ -45,7 +45,7 @@ html.dark { --raised-shade: .4; }
   position: relative; display: inline-flex; align-items: center; gap: 2px;
   max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   margin-top: calc(-1 * var(--orb-tuck, 6px)); padding: 4px 8px 4px 12px;
-  border-radius: 9999px; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: -.005em;
+  border-radius: 9999px; font-size: var(--text-copy); line-height: var(--text-copy--line-height); font-weight: 500; letter-spacing: -.005em;
 }
 .chat-identity-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-identity-chev { flex: none; opacity: .5; }

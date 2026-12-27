@@ -133,7 +133,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
     <>
       <IconBox icon={toolIcon(part)} className={TONE} />
       <div className="min-w-0 overflow-hidden">
-        <p className={cn('truncate text-copy leading-5', TONE)}>
+        <p className={cn('truncate text-copy', TONE)}>
           <span><Sentence part={part} running={running} /></span>
           <MetaTail meta={meta} />
           {awaiting ? <span className="text-warning"> · {t('chat.tool.needsApproval')}</span> : null}
@@ -143,7 +143,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
   );
   // the line that explains a failure sits under the row, aligned with its text
   const excerpt = failure?.excerpt ? (
-    <p className="truncate ps-[1.375rem] font-mono text-note leading-5 text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
+    <p className="truncate ps-[1.375rem] font-mono text-note text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
   ) : null;
   return (
     <div className="py-0.5">
@@ -179,7 +179,7 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-start text-copy leading-normal text-muted hover:text-fg"
+        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-start text-copy text-muted hover:text-fg"
       >
         <IconBox icon={newest ? toolIcon(newest) : CATEGORY_ICON[summary.icon]} />
         <span className="min-w-0 truncate">{label}</span>
@@ -198,7 +198,7 @@ export const ThoughtRow = memo(function ThoughtRow({ text }: { text: string }) {
   if (!line) return null;
   const content = (
     <div className="min-w-0 overflow-hidden">
-      <p className={cn('text-copy leading-5 break-words whitespace-pre-wrap', TONE)}>{line}</p>
+      <p className={cn('text-copy break-words whitespace-pre-wrap', TONE)}>{line}</p>
     </div>
   );
   return (
@@ -217,7 +217,7 @@ export function ThinkingRow() {
   useT();
   return (
     <div className="pb-1">
-      <div ref={syncAnimationsToTimelineOrigin} role="status" className="shimmer-group flex w-fit items-center gap-1.5 pt-0.5 text-copy leading-normal text-muted">
+      <div ref={syncAnimationsToTimelineOrigin} role="status" className="shimmer-group flex w-fit items-center gap-1.5 pt-0.5 text-copy text-muted">
         <span aria-hidden className="flex shrink-0"><Icon icon={Brain} size={14} className="size-[1.125em] opacity-100" /></span>
         <span>{t('chat.tool.thinking')}</span>
       </div>

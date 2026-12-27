@@ -86,6 +86,8 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
   value: T; onChange: (v: T) => void; options: { value: T; label: string; name?: string }[]; label: string; fill?: boolean;
 }) {
   const groupRef = useRef<HTMLDivElement>(null);
+  /** on a phone, a field's larger text (narrow.css) where every choice has the room for it */
+  const large = fill && options.length * Math.max(...options.map((o) => o.label.length)) <= 30;
   const onSegmentKey = (e: ReactKeyboardEvent) => {
     const at = options.findIndex((o) => o.value === value);
     const next = radioTarget(e.key, at, options.length);
@@ -101,6 +103,7 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
+      data-large={large || undefined}
       className={cn(SEGMENT_TRACK, 'flex w-full', !fill && 'sm:inline-flex sm:w-auto')}
       onKeyDown={onSegmentKey}
     >

@@ -38,11 +38,11 @@ export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: st
         <span aria-hidden className="chat-routine-twin w-[52px] shrink-0" />
       </div>
       {open ? (
-        <div className="squircle mt-1 max-w-[80%] min-w-0 rounded-card bg-surface-2 px-3.5 py-2.5 text-copy leading-[1.6] text-fg-2">
+        <div className="squircle mt-1 max-w-[80%] min-w-0 rounded-card bg-surface-2 px-3.5 py-2.5 text-copy text-fg-2">
           <ChatMarkdown text={prompt} variant="user" />
         </div>
       ) : null}
-      {reacted ? <div className="flex h-6 items-center text-[11px] text-muted"><ReactionChip msg={msg} by="bot" botName={botName} /></div> : null}
+      {reacted ? <div className="flex h-6 items-center text-tiny text-muted"><ReactionChip msg={msg} by="bot" botName={botName} /></div> : null}
     </div>
   );
 }

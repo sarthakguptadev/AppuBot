@@ -66,13 +66,13 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
+      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-tiny text-muted" role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-danger" role="alert" title={q.error}>
       <Icon icon={AlertCircle} size={12} />{t('chat.send.notSent')}
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{t('chat.failure.retry')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{t('chat.send.edit')}</button>
@@ -101,7 +101,7 @@ function WaitsForBot({ msg, botName }: { msg: Message; botName?: string }) {
   const unsend = canUnsend();
   const act = (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); void fn().finally(() => setBusy(false)); };
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName ? t('chat.send.botReadsLater', { name: botName }) : t('chat.send.yourBotReadsLater')}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{t('chat.send.stopAndRead')}</button>
       {unsend && editable(msg) ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => editWaiting(msg))}>{t('chat.send.edit')}</button> : null}
@@ -115,7 +115,7 @@ function NotRead({ msg }: { msg: Message }) {
   useT();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={EyeOff} size={11} />{t('chat.send.notRead')}</span>
       <button type="button" disabled={busy} className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => { setBusy(true); void sendAgain(msg).finally(() => setBusy(false)); }}>{t('chat.send.sendAgain')}</button>
     </div>
@@ -217,7 +217,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-tiny text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
             {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{t('chat.message.routine')}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}

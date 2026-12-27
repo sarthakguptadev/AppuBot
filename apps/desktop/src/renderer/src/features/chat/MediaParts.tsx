@@ -113,7 +113,7 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
       {gone ? (
         <span role="img" aria-label={t('chat.media.unavailable')} title={file?.name} className="flex size-full min-h-16 flex-col items-center justify-center gap-1 px-2 text-center text-muted">
           <Icon icon={ImageIcon} size={18} />
-          <span className="text-note leading-tight">{t('chat.media.unavailable')}</span>
+          <span className="text-note">{t('chat.media.unavailable')}</span>
         </span>
       ) : src ? (
         <button type="button" aria-label={t('chat.media.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none">
@@ -262,7 +262,7 @@ export function PathChip({ path }: { path: string }) {
   const remote = useRemoteComputer();
   if (remote) {
     return (
-      <span title={path} className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2">
+      <span title={path} className="inline-flex h-control-sm max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2">
         <Icon icon={File} size={14} className="text-muted" />
         <span className="truncate">{basename(path)}</span>
       </span>
@@ -277,7 +277,7 @@ export function PathChip({ path }: { path: string }) {
         save: 'reveal', path,
         on: { open: () => void call('system.openPath', { path }), reveal: () => void native().showInFolder(path), download: () => {}, copyPath: () => copyText(path) },
       }))}
-      className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
+      className="inline-flex h-control-sm max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
     >
       <Icon icon={File} size={14} className="text-muted" />
       <span className="truncate">{basename(path)}</span>

@@ -85,17 +85,17 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
           <BotAvatar shape="circle" color={APPU_ORANGE} size={40} mood={busy ? 'working' : 'rest'} compact />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-[17px] leading-[22px] font-semibold text-fg">{DEMO_BOT_NAME}</span>
-              <span className="ab-pill flex h-[21px] items-center rounded-[6px] bg-accent-soft px-2 text-[12px] font-semibold text-accent">{t('onboarding.demo.tag')}</span>
+              <span className="text-lead font-semibold text-fg">{DEMO_BOT_NAME}</span>
+              <span className="ab-pill flex h-[21px] items-center rounded-[6px] bg-accent-soft px-2 text-note font-medium text-accent">{t('onboarding.demo.tag')}</span>
             </div>
-            <div className={cn('text-[13px] leading-[17px]', busy ? 'text-accent' : 'text-muted')}>{busy ? t('onboarding.demo.working') : t('onboarding.demo.noAccount')}</div>
+            <div className={cn('text-ui', busy ? 'text-accent' : 'text-muted')}>{busy ? t('onboarding.demo.working') : t('onboarding.demo.noAccount')}</div>
           </div>
         </div>
 
         <div ref={list} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto py-4">
           <div className="squircle mb-1.5 flex items-start gap-2 rounded-[16px] bg-surface p-3 shadow-[0_0_0_1px_var(--ab-border-subtle)]">
             <Icon icon={Info} size={16} className="mt-px shrink-0 text-fg-2" />
-            <p className="text-[13.5px] leading-[19px] text-fg-2">{t('onboarding.demo.note', { machine })}</p>
+            <p className="text-copy text-fg-2">{t('onboarding.demo.note', { machine })}</p>
           </div>
           {items.map((it) => (
             <motion.div key={it.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.25, 1, 0.5, 1] }}
@@ -113,7 +113,7 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             <div className="flex flex-col items-end gap-1.5">
               {left.map((j) => (
                 <button key={j.id} type="button" onClick={() => send(j.ask)} aria-label={t('onboarding.demo.askAria', { ask: j.ask })}
-                  className="ab-press squircle max-w-[80%] rounded-[16px] bg-surface px-3.5 py-2 text-start text-[14.5px] leading-5 text-fg shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2">
+                  className="ab-press squircle max-w-[80%] rounded-[16px] bg-surface px-3.5 py-2 text-start text-copy text-fg shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2">
                   {j.ask}
                 </button>
               ))}
@@ -124,7 +124,7 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             <input
               value={draft} onChange={(e) => setDraft(e.target.value)}
               placeholder={t('onboarding.demo.placeholder', { name: DEMO_BOT_NAME })} aria-label={t('onboarding.demo.inputAria', { name: DEMO_BOT_NAME })}
-              className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] text-fg outline-none placeholder:text-muted"
+              className="min-w-0 flex-1 bg-transparent py-1.5 text-lead text-fg outline-none placeholder:text-muted"
             />
             <button type="submit" disabled={!canSend} aria-label={t('onboarding.demo.send')}
               className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-colors', canSend ? 'bg-fg text-bg' : 'bg-surface-2 text-muted')}>

@@ -1,6 +1,6 @@
 /* The row of open tabs over every page (TabRow.tsx), on the frame's own tone: 48px high, its buttons' room as wide as
    the rail and the list (so the first tab starts where the page beside the list does; the
-   buttons stand at its end, 8px before the tabs, or beside the mark over the rail with the list folded), then the tabs, 268px by 34px and
+   buttons stand at its end, 8px before the tabs, or beside the mark over the rail with the list folded), then the tabs, 268px by one control (32px) and
    8px apart until there is no room, and +. Under it the page is one rounded card, the side panel inside it. */
 .tab-row { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 48px; padding-inline-end: 8px; }
 .tab-row-start { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 8px; }
@@ -18,7 +18,7 @@
 .tab-row-list[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* every tab has a fill: light at rest, a step more under the pointer, the current one the strongest */
-.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: 34px; padding-inline: 12px 7px; border-radius: 9999px; --open-tab-fill: var(--page-hover); background: var(--open-tab-fill); color: var(--page-muted); font-size: 14px; line-height: 20px; cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
+.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: var(--spacing-control); padding-inline: 12px 7px; border-radius: 9999px; --open-tab-fill: var(--page-hover); background: var(--open-tab-fill); color: var(--page-muted); font-size: var(--text-copy); line-height: var(--text-copy--line-height); cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
 .open-tab:is(:hover, [data-menu-open]) { --open-tab-fill: var(--page-pressed); color: var(--page-fg); }
 .open-tab[aria-selected='true'] { --open-tab-fill: color-mix(in srgb, var(--page-fg) 16%, transparent); color: var(--page-fg); font-weight: 500; }
 .open-tab:focus-visible { box-shadow: 0 0 0 2px var(--page-ring-strong); }

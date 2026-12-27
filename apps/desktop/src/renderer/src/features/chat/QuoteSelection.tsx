@@ -58,8 +58,8 @@ export function sendQuote(threadId: string, text: string): void {
   window.getSelection()?.removeAllRanges();
 }
 
-const PART = 'squircle ab-pill rounded-control flex h-7 shrink-0 items-center gap-1.5 px-2.5 text-ui font-medium tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
-const ROUND = 'grid size-7 shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+const PART = 'squircle ab-pill rounded-control flex h-control-sm shrink-0 items-center gap-1.5 px-2.5 text-ui font-medium tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+const ROUND = 'grid size-control-sm shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
 
 /** `onAsk` sends a message in this chat (false when it couldn't go). */
 export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (text: string) => Promise<boolean> | boolean }) {
@@ -169,7 +169,7 @@ export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (
         />
       )}
       {draft.trim() ? (
-        <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90">
+        <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-control-sm shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90">
           <Icon icon={ArrowUp} size={15} />
         </button>
       ) : null}

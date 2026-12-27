@@ -22,7 +22,7 @@ export function needOf(ask: Pick<PermissionRequest, 'title'> | undefined, latest
 export function NeedsYouChip({ kind }: { kind: NeedKind }) {
   const tr = useT();
   return (
-    <span data-need={kind} className="ab-pill inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-full bg-warning-soft ps-[5px] pe-[7px] text-[12px] leading-none font-medium text-warning">
+    <span data-need={kind} className="ab-pill inline-flex h-[18px] shrink-0 items-center gap-[3px] rounded-full bg-warning-soft ps-[5px] pe-[7px] text-note leading-none font-medium text-warning">
       <Icon icon={kind === 'review' ? ShieldCheck : MessageCircle} size={12} className="shrink-0" />
       {tr(kind === 'review' ? 'sidebar.need.review' : 'sidebar.need.answer')}
     </span>

@@ -148,7 +148,7 @@ const Tooltip = ({ hovered, text, reduceMotion }: { hovered: HoveredDay; text: s
     <div className="pointer-events-none fixed z-[90]" style={{ left, top: hovered.y, transform: 'translate(-50%, calc(-100% - 8px))' }}>
       <motion.div
         ref={ref}
-        className="rounded-lg bg-fg px-2 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--ab-content)] shadow-md"
+        className="rounded-lg bg-fg px-2 py-1 text-tiny font-medium whitespace-nowrap text-[var(--ab-content)] shadow-md"
         initial={reduceMotion ? false : { opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
@@ -209,7 +209,7 @@ const ActivityGrid = ({
         >
           {toMonthLabels(visible, names).map((month, index) => (
             <div key={index} className="relative h-3 shrink-0" style={{ width: cellSize }}>
-              {month && <span className="absolute top-0 start-0 text-[10px] leading-none whitespace-nowrap text-muted">{month}</span>}
+              {month && <span className="absolute top-0 start-0 text-tiny leading-none whitespace-nowrap text-muted">{month}</span>}
             </div>
           ))}
         </motion.div>
@@ -245,7 +245,7 @@ const Avatar = ({ top, layoutId, transition, className }: { top: ActivityTop; la
     layoutId={layoutId}
     transition={transition}
     className={cn(
-      'grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_15%,var(--ab-surface))] text-[11px] font-medium text-fg-2 uppercase ring-2 ring-[var(--ab-surface)]',
+      'grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_15%,var(--ab-surface))] text-tiny font-medium text-fg-2 uppercase ring-2 ring-[var(--ab-surface)]',
       '[&_img]:size-full [&_img]:object-cover',
       className,
     )}

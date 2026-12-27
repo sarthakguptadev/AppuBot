@@ -22,11 +22,11 @@ function Choice({ icon, title, tag, price, line, onClick, delay }: {
       <span className="squircle flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-fg group-hover:bg-surface-3"><Icon icon={icon} size={23} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[17px] leading-[22px] font-semibold text-fg">{title}</span>
-          {tag ? <span className="ab-pill flex h-[22px] items-center rounded-[6px] bg-success-soft px-2 text-[12.5px] font-semibold text-success">{tag}</span> : null}
+          <span className="text-lead font-semibold text-fg">{title}</span>
+          {tag ? <span className="ab-pill flex h-[22px] items-center rounded-[6px] bg-success-soft px-2 text-ui font-medium text-success">{tag}</span> : null}
         </span>
-        {price ? <span className="text-[14.5px] leading-[19px] font-medium text-fg">{price}</span> : null}
-        <span className="text-[14px] leading-[19px] text-fg-2">{line}</span>
+        {price ? <span className="text-copy font-medium text-fg">{price}</span> : null}
+        <span className="text-copy text-fg-2">{line}</span>
       </span>
       <Icon icon={ChevronRight} size={18} className="shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" />
     </motion.button>

@@ -163,7 +163,7 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
     case 'date':
       return <DatePicker id={id} aria-label={field.label} aria-invalid={invalid || undefined} value={text} onChange={onChange} disabled={disabled} />;
     case 'longtext':
-      return <textarea {...common} rows={3} value={text} onChange={(e) => onChange(e.target.value)} className={cn(FIELD_CLASS, 'resize-none rounded-control-lg px-3 py-2.5 leading-relaxed [field-sizing:content] max-h-48')} />;
+      return <textarea {...common} rows={3} value={text} onChange={(e) => onChange(e.target.value)} className={cn(FIELD_CLASS, 'resize-none rounded-form px-pad py-2 [field-sizing:content] max-h-48')} />;
     case 'toggle':
       return <Switch checked={value === true} onChange={onChange} disabled={disabled} label={field.label} />;
     case 'choice':
@@ -207,7 +207,7 @@ export function Chip({ on, disabled, check, onClick, children }: { on: boolean; 
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'gen-choice ab-press ab-pill squircle inline-flex h-8 items-center gap-1.5 rounded-control-sm bg-surface-2 px-3 text-ui font-semibold tracking-ui text-fg enabled:hover:bg-surface-3',
+        'gen-choice ab-press ab-pill squircle inline-flex h-control items-center gap-1.5 rounded-control-sm bg-surface-2 px-3 text-ui font-medium tracking-ui text-fg enabled:hover:bg-surface-3',
       )}
     >
       {check && on ? <Icon icon={Check} size={12} strokeWidth={2.5} /> : null}
@@ -272,8 +272,8 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
             />
             {problem ? <span className="text-note text-danger">{problem}</span> : null}
           </div>
-        ) : <span className="text-copy leading-snug font-display font-medium tracking-[-0.04em] text-fg">{formTitle(part)}</span>}
-        {b.action === 'create' && b.job?.trim() ? <span className="text-ui leading-snug text-muted">{b.job.trim()}</span> : null}
+        ) : <span className="text-copy font-display font-medium tracking-[-0.04em] text-fg">{formTitle(part)}</span>}
+        {b.action === 'create' && b.job?.trim() ? <span className="text-ui text-muted">{b.job.trim()}</span> : null}
       </div>
     </div>
   );
@@ -354,11 +354,11 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
         <AppLogo toolkit={app} size={40} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-note text-muted">{formEyebrow(part.form!, botName, expired)}</span>
-          <span className="text-copy leading-snug font-semibold text-fg">{app.name}</span>
-          {app.reason ? <span className="text-ui leading-snug text-muted">{app.reason}</span> : null}
+          <span className="text-copy font-medium text-fg">{app.name}</span>
+          {app.reason ? <span className="text-ui text-muted">{app.reason}</span> : null}
         </div>
       </div>
-      <p className="text-ui leading-snug text-muted">{pending ? t('chat.form.finishSignIn', { name: app.name }) : text.line}</p>
+      <p className="text-ui text-muted">{pending ? t('chat.form.finishSignIn', { name: app.name }) : text.line}</p>
       {problem ? <p className="text-note text-danger" role="alert">{problem}</p> : null}
       {expired ? <p className="text-note text-muted">{t('chat.form.expired')}</p> : (
         <div className="flex items-center gap-2 pt-0.5">
@@ -478,8 +478,8 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
             <span className="ab-pill mt-0.5 grid size-8 shrink-0 place-items-center rounded-control-lg bg-surface-2 text-fg"><Icon icon={VaultIcon} size={16} /></span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
-              <span className="block max-h-40 overflow-y-auto text-copy leading-snug font-display font-medium tracking-[-0.04em] whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
-              {reason ? <span className="text-ui leading-snug text-muted">{reason}</span> : null}
+              <span className="block max-h-40 overflow-y-auto text-copy font-display font-medium tracking-[-0.04em] whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
+              {reason ? <span className="text-ui text-muted">{reason}</span> : null}
               {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">{t('chat.form.proposed', { schedule: cronToHuman(form.routine.schedule) })}</span> : null}
             </div>
           </div>
@@ -492,7 +492,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
           </ol>
         ) : null}
         {form.kind === 'routine' && form.routine && !routineUpdate ? (
-          <blockquote className="max-h-32 overflow-y-auto rounded-card border-s-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
+          <blockquote className="max-h-32 overflow-y-auto rounded-card border-s-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui whitespace-pre-wrap text-fg">
             <span className="mb-1 block text-note text-muted">{t('chat.form.routineSends', { name: botName })}</span>
             {form.routine.prompt}
           </blockquote>
@@ -508,7 +508,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 aria-selected={mode === m}
                 disabled={disabled}
                 onClick={() => { setMode(m); setError(null); }}
-                className={cn('ab-pill squircle h-6 rounded-[6px] px-3', mode === m ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
+                className={cn('ab-pill squircle h-control-xs rounded-[6px] px-3', mode === m ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
               >
                 {m === 'saved' ? t('chat.form.useSaved', { count: vault.saved.length }) : t('chat.form.addNew')}
               </button>

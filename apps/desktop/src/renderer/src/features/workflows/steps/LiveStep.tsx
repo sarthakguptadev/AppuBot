@@ -44,7 +44,7 @@ export function LiveStep({ threadId, bot }: { threadId: string; bot?: Bot }) {
       <BotAvatar bot={bot} size={26} mood={botWorkMood(parts)} work={botWorkKind(parts)} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{liveStepLabel(parts) ?? t('chat.turn.working')}</span>
-        {before ? <span className="truncate text-[12px] text-[var(--wf-muted)]">{before}</span> : null}
+        {before ? <span className="truncate text-note text-[var(--wf-muted)]">{before}</span> : null}
       </span>
     </div>
   );

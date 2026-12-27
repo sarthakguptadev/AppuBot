@@ -63,7 +63,7 @@ const PINNED_AVATAR = 56;
 /** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
 const TILE = 'squircle relative h-full min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-full min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-1.5 outline-none';
-const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
+const TILE_NAME = 'min-w-0 truncate text-ui leading-[17px] font-medium text-fg';
 /** the computer's icon after a tile's name, and after a row's: the name's size */
 const TILE_MARK = 13;
 const ROW_MARK = 15;
@@ -82,8 +82,8 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
  * holds keyboard focus; it fades, so the name never moves. No fill behind it: hovered it only darkens, and keyboard
  * focus draws a ring.
  */
-const CHEVRON = 'bot-chevron ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-data-focus-visible/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg';
-export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-9 shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none';
+const CHEVRON = 'bot-chevron ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-data-focus-visible/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-control-sm place-items-center rounded-control text-muted outline-none hover:text-fg';
+export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-control-lg shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none';
 
 /** a row being dragged: lifted off the list, solid in the chosen row's tone, following the pointer; held, it doesn't shrink */
 const LIFTED = 'squircle relative z-10 cursor-grabbing rounded-row bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,var(--ab-coat-solid,var(--ab-bg)))] shadow-[0_8px_24px_rgba(0,0,0,.14),0_1px_3px_rgba(0,0,0,.08),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)] dark:bg-[color-mix(in_srgb,var(--ab-fg)_11%,var(--ab-coat-solid,var(--ab-bg)))] dark:shadow-[0_10px_28px_rgba(0,0,0,.55),0_2px_6px_rgba(0,0,0,.4),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] [&_.ab-press]:![transform:none]';
@@ -525,7 +525,7 @@ function FolderSection({ name, count, folded, onToggle, rows, handle, children }
       <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
           <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
-          <span dir="auto" className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg-2">{name}</span>
+          <span dir="auto" className="min-w-0 truncate text-ui font-medium tracking-ui text-fg-2">{name}</span>
           {folded && count ? <span className="shrink-0 text-note tabular-nums text-muted/80">{count}</span> : null}
           <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-data-focus-visible/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
         </button>
@@ -561,7 +561,7 @@ function FolderList({ names, render }: { names: readonly string[]; render: (name
 }
 
 /** a folder's header: a one-line row, its name a step quieter than a bot's */
-const FOLDER_HEAD = 'ab-press squircle no-drag flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none';
+const FOLDER_HEAD = 'ab-press squircle no-drag flex h-control min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none';
 
 /**
  * A list of bot rows that drag up or down among themselves (or ⌥↑ ⌥↓), each taking its new place on its own computer:
@@ -748,7 +748,7 @@ function ConnectApps() {
         type="button"
         onClick={() => openMarketApps()}
         className={cn(
-          'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none',
+          'ab-press ab-pill squircle no-drag flex h-control-lg min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-medium tracking-ui text-fg focus-visible:outline-none',
           RAISED,
         )}
       >

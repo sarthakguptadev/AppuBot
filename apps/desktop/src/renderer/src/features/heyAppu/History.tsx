@@ -80,12 +80,12 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
       <div className="flex items-start gap-2">
         <Button size="icon-sm" variant="ghost" icon={ChevronLeft} className="-ms-1 shrink-0 rounded-full" aria-label={t('heyAppu.settings.history')} onClick={onBack} />
         <div className="min-w-0 flex-1 pt-1">
-          <div className="selectable text-copy font-semibold text-fg">{run.request.text}</div>
+          <div className="selectable text-copy font-medium text-fg">{run.request.text}</div>
           <div className="text-ui text-muted">{[when(run.request.at, dayGroup(run.request.at)), run.app, run.model, result ? t(result) : run.status].filter(Boolean).join(' · ')}</div>
         </div>
       </div>
       {run.answer || run.message ? (
-        <div className="selectable rounded-card bg-surface-2 px-3.5 py-3 text-copy leading-5 text-fg-2">{run.answer ?? run.message}</div>
+        <div className="selectable rounded-card bg-surface-2 px-3.5 py-3 text-copy text-fg-2">{run.answer ?? run.message}</div>
       ) : null}
       {run.steps.length ? (
         <ol className="flex flex-col">
@@ -154,7 +154,7 @@ export function HeyAppuHistory({ open, onClose }: { open: boolean; onClose: () =
           <div className="-mx-3 flex max-h-[56vh] flex-col gap-3 overflow-y-auto">
             {groups.map((list, g) => (list.length ? (
               <section key={g} className="flex flex-col">
-                <h3 className="px-3 pb-1 text-ui font-semibold text-muted">{titles[g]}</h3>
+                <h3 className="px-3 pb-1 text-ui font-medium text-muted">{titles[g]}</h3>
                 {list.map((r) => <RunRow key={r.runId} run={r} group={g} onOpen={() => setOpenRun(r.runId)} />)}
               </section>
             ) : null))}

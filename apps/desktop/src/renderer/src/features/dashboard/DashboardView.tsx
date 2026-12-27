@@ -134,7 +134,7 @@ function Notice({ text, action }: { text: string; action?: ReactNode }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 flex-1 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
+      <p className="min-w-0 flex-1 text-copy text-[var(--page-muted)]">{text}</p>
       {action}
     </div>
   );
@@ -365,8 +365,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)]">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-copy font-medium tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-note text-[var(--page-muted)]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu

@@ -7,7 +7,9 @@ html[data-narrow] #root { height: var(--app-h, 100dvh); }
 html[data-narrow] :is(button, a, [role='button']) { touch-action: manipulation; }
 html[data-narrow] :is(button, [role='button']) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* under 16px Safari zooms the page into a field as it is tapped */
-html[data-narrow] :is(input, textarea, select) { font-size: 16px; }
+html[data-narrow] :is(input, textarea, select) { font-size: var(--text-touch); }
+/* a form's choices beside its fields: the same text */
+html[data-narrow] [role=radiogroup][data-large] button { font-size: var(--text-touch); }
 
 html[data-narrow] .app-shell { padding-top: env(safe-area-inset-top, 0px); }
 html[data-narrow] .app-shell[data-view='chat'] { padding-top: 0; }
@@ -49,7 +51,7 @@ html[data-narrow] .panel-close { top: calc(8px + env(safe-area-inset-top, 0px));
 html[data-narrow] .panel-boxes { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 
 /* menus: rows a finger can hit, solid (the page behind read through the glass) */
-html[data-narrow] .menu-row { height: 44px; font-size: 16px; }
+html[data-narrow] .menu-row { height: 44px; font-size: var(--text-touch); }
 html[data-narrow] .menu-end { width: 40px; height: 40px; inset-inline-end: 2px; opacity: 1; }
 html[data-narrow] .menu-row:has(+ .menu-end) { padding-inline-end: 44px; }
 html[data-narrow] .glass-popover { background: linear-gradient(var(--ab-popover), var(--ab-popover)), var(--ab-content); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -67,11 +69,11 @@ html[data-narrow] .settings-nav { width: 100%; flex: 1 1 auto; min-height: 0; bo
 html[data-narrow] .settings-nav[data-searching] { flex: none; }
 html[data-narrow] .settings-nav[data-searching] .settings-nav-pages { display: none; }
 .settings-nav-title { display: none; }
-html[data-narrow] .settings-nav-title { display: block; padding: 12px 20px 0; font-size: 24px; line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
+html[data-narrow] .settings-nav-title { display: block; padding: 12px 20px 0; font-size: var(--text-heading); line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
 html[data-narrow] .settings-nav > div { padding-inline: 12px; }
 html[data-narrow] .settings-nav label { height: 40px; }
 html[data-narrow] .settings-nav-pages { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-html[data-narrow] .settings-nav-pages button { height: 48px; gap: 12px; padding-inline: 12px; font-size: 16px; }
+html[data-narrow] .settings-nav-pages button { height: 48px; gap: 12px; padding-inline: 12px; font-size: var(--text-touch); }
 html[data-narrow] .settings-nav-pages svg { width: 20px; height: 20px; }
 html[data-narrow] .settings-results { padding-top: 0; }
 html[data-narrow] .settings-results [role='option'] { min-height: 48px; }
@@ -102,7 +104,7 @@ html[data-narrow] .planning-page .page-bare-actions { width: 100%; flex-wrap: wr
 
 /* the Library in it: fields and rows a finger can hit (its slim layout is in library.css) */
 html[data-narrow] .lib-side label { height: 40px; }
-html[data-narrow] .lib-side-here { height: 44px; margin-top: 6px; font-size: 16px; }
+html[data-narrow] .lib-side-here { height: 44px; margin-top: 6px; font-size: var(--text-touch); }
 html[data-narrow] .lib-side [data-side-row] { min-height: 44px; }
 
 /* the Marketplace: its search on a line of its own, under its tabs */
@@ -111,7 +113,7 @@ html[data-narrow] .mk-root .page-bare-tabs { width: calc(100% + 24px); margin-in
 html[data-narrow] .mk-kinds > * { height: 40px; }
 html[data-narrow] .mk-root .page-bare-actions { width: 100%; flex-wrap: wrap; margin: 0; }
 html[data-narrow] .mk-search { width: 100%; height: 40px; }
-html[data-narrow] .mk-search input { font-size: 16px; }
+html[data-narrow] .mk-search input { font-size: var(--text-touch); }
 
 /* the workflow board: its zoom over its tools, which scroll where they don't fit */
 html[data-narrow] [data-wf-tools] { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
@@ -122,7 +124,7 @@ html[data-narrow] [data-wf-tools] .wf-sep { margin-inline: 1px; }
 html[data-narrow] [data-wf-zoom] { bottom: 62px; }
 /* (a new one's starting cards: under its name, over its chat's pill and the tools, with nothing to zoom yet) */
 html[data-narrow] .wf-start { inset: 58px 0 122px; gap: 16px; padding: 8px 16px; place-content: start; }
-html[data-narrow] .wf-start-title { font-size: 24px; }
+html[data-narrow] .wf-start-title { font-size: var(--text-heading); }
 html[data-narrow] .wf-root:has(.wf-start) [data-wf-zoom] { display: none; }
 html[data-narrow] .wf-root :is(.page-top, .page-bare-row) .wf-status { font-size: 0; gap: 0; }
 /* (what floats on the board: its marks alone, the workflow's name between them) */

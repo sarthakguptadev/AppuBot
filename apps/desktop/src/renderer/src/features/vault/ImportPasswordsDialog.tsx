@@ -139,7 +139,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
               <div className="truncate text-copy font-medium text-fg">{fileName}</div>
               <div className="text-ui text-muted">{passwordFileSummary(file, plan)}</div>
             </div>
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.search')} className="h-8 w-44 shrink-0 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.search')} beside="sm" className="w-44 shrink-0" spellCheck={false} />
           </div>
           {there ? (
             <label className="ab-pill flex cursor-pointer items-center justify-between gap-3 rounded-control-lg border border-[var(--ab-hairline)] px-3.5 py-2.5">
