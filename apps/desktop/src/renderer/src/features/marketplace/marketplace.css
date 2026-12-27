@@ -1,6 +1,7 @@
 /* The Marketplace page on the shared page surfaces. Over the list, and never scrolling with it, the search across the
-   page and the row of chips; under them the items as plain rows, two across. The search field, the chips, the titles
-   and what the rows hold share one start and one end (--mk-pad); a row's highlight reaches --mk-in past them. */
+   page and the row of chips; under them the items as plain rows, two across where there is room. The search field,
+   the chips, the titles and what the rows hold share one start and one end (--mk-pad); a row's highlight reaches
+   --mk-in past them. */
 .mk-root { --mk-pad: max(24px, calc((100% - 1280px) / 2)); --mk-in: 10px; }
 .mk-top { display: flex; flex: none; flex-direction: column; gap: 12px; padding: 8px var(--mk-pad); }
 .mk-find { display: flex; align-items: center; gap: 8px; }
@@ -34,7 +35,8 @@
 .mk-failed { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: var(--text-copy); color: var(--ab-muted); }
 
 .mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0 calc(-1 * var(--mk-in)); padding-top: 8px; }
-@container (max-width: 639px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
+/* two across only where the apps' own lines (`marketplace.does.*`) fit beside the button in every language; a narrower list is one column */
+@container (max-width: 855px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* a row off screen skips its layout and paint until it scrolls near (a skill's picture has a blur and a grain) */
 .mk-row { position: relative; display: flex; min-width: 0; align-items: center; border-radius: 14px; color: var(--page-fg); content-visibility: auto; contain-intrinsic-size: auto 60px; }
