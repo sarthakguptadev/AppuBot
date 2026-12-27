@@ -65,8 +65,6 @@
   },
   "devDependencies": {
     "@composio/core": "^0.22.0",
-    "@dicebear/core": "11.2.1",
-    "@dicebear/styles": "11.2.1",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

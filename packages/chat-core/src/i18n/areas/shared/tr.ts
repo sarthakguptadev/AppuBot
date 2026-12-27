@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'Masaüstü uygulamasının ve plan kartlarının yazı tipi, appu.bot ile aynı (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Bazı ajan logoları. CC0 1.0: atıf gerekmez; logolar sahiplerinin ticari markalarıdır.',
   'shared.credit.used.instrumentSans': 'Telefon uygulamasında ve kurulum ekranlarında başlıkların yazı tipi. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Fotoğrafı olmayan kişilerin resimleri (Lorelei stili, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Kod, komut ve dosya adlarının yazı tipi. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Sistemin kendi yazı tipinin bulunmadığı yerlerdeki metin. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Masaüstü uygulamasındaki simgeler.',

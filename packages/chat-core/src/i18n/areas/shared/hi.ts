@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'डेस्कटॉप ऐप और प्लान कार्ड का टाइपफ़ेस, जैसा appu.bot पर है (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
   'shared.credit.used.simpleIcons': 'कुछ एजेंट लोगो। CC0 1.0: श्रेय की ज़रूरत नहीं; लोगो उनके मालिकों के ट्रेडमार्क हैं।',
   'shared.credit.used.instrumentSans': 'फ़ोन ऐप और इंस्टॉल स्क्रीन पर शीर्षकों का फ़ॉन्ट। SIL Open Font License 1.1।',
-  'shared.credit.used.dicebear': 'बिना फ़ोटो वाले लोगों की तस्वीरें (इसकी Lorelei शैली, CC0 1.0)।',
   'shared.credit.used.jetbrainsMono': 'कोड, कमांड और फ़ाइल नामों का फ़ॉन्ट। SIL Open Font License 1.1।',
   'shared.credit.used.inter': 'जहाँ सिस्टम का अपना फ़ॉन्ट न हो वहाँ का टेक्स्ट। SIL Open Font License 1.1।',
   'shared.credit.used.lucide': 'डेस्कटॉप ऐप के आइकन।',

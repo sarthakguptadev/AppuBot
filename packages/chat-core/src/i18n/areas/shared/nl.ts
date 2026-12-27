@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'Het lettertype van de desktopapp en van de abonnementskaarten, net als appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Sommige agentlogo’s. CC0 1.0: geen naamsvermelding nodig; de logo’s zijn handelsmerken van hun eigenaren.',
   'shared.credit.used.instrumentSans': 'Het lettertype van koppen in de telefoonapp en op de installatieschermen. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'De afbeeldingen van mensen zonder foto (de stijl Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Het lettertype van code, opdrachten en bestandsnamen. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Tekst waar het eigen lettertype van het systeem ontbreekt. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'De iconen in de desktop-app.',

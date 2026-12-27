@@ -1122,7 +1122,6 @@ export default {
   'shared.credit.used.geist': 'خط تطبيق سطح المكتب وبطاقات الخطط، كما في appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1، Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'بعض شعارات الوكلاء. CC0 1.0: لا حاجة إلى الإسناد؛ الشعارات علامات تجارية لأصحابها.',
   'shared.credit.used.instrumentSans': 'خط العناوين في تطبيق الهاتف وشاشات التثبيت. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'صور الأشخاص الذين ليست لديهم صورة (نمط Lorelei منه، CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'خط الشيفرة والأوامر وأسماء الملفات. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'النص حين لا يتوفر خط النظام. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'أيقونات تطبيق سطح المكتب.',

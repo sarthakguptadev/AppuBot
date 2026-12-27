@@ -58,6 +58,14 @@ describe('what this browser stores', () => {
     expect(localStorage.getItem('appubot:web:person')).toBe('ben');
   });
 
+  it('lets go of the drawn face an earlier build kept, for the same person too', async () => {
+    (await page('ada')).claimStorage();
+    localStorage.setItem('appubot:ownFace', '{}');
+    (await page('ada')).claimStorage();
+    expect(localStorage.getItem('appubot:ownFace')).toBeNull();
+    expect(localStorage.getItem('appubot:drafts')).toBe('x');
+  });
+
   it('keeps one of the app’s wallpapers, and lets go of settings that can’t be read', async () => {
     localStorage.setItem('appubot:chat-background', 'hills');
     localStorage.setItem('appubot:web:settings', '{');

@@ -30,17 +30,24 @@ export function profilePhoto(url: string | undefined | null, px: number): string
   return /=s\d+(-c)?$/.test(url) ? url.replace(/=s\d+(-c)?$/, `=s${size}-c`) : `${url}=s${size}-c`;
 }
 
-/** A person's initials for their letter avatar: from their name when there is one ("Ada Lovelace" → "AL"), else the email's. */
+/**
+ * A word's first letter with its marks (a Hindi vowel sign, an accent typed apart), digits and signs passed over. A mark
+ * that only joins a letter to the next one is left out, and so are the vowels Thai and Lao write before their consonant.
+ */
+const FIRST_LETTER = /(?![\u0e40-\u0e44\u0ec0-\u0ec4])\p{L}(?:(?![\u094d\u09cd\u0a4d\u0acd\u0b4d\u0bcd\u0c4d\u0ccd\u0d4d\u0dca])\p{M})*/u;
+const JOINING = /^[\u0600-\u08ff]/;
+
+/**
+ * A person's initials for the picture of somebody without a photo, two at most: of the first and last word of their name
+ * ("Ada Lovelace" → "AL"), without one of the email's first two parts before the @ ("ada.lovelace@…" → "AL"). Empty
+ * when there is no letter in either.
+ */
 export function personInitials(email: string, name?: string | null): string {
-  const words = (name ?? '').trim().split(/\s+/).filter((w) => /\p{L}|\p{N}/u.test(w));
-  if (words.length) {
-    const first = Array.from(words[0]!)[0] ?? '';
-    const last = words.length > 1 ? Array.from(words[words.length - 1]!)[0] ?? '' : '';
-    return (first + last).toUpperCase();
-  }
-  const local = email.split('@')[0] ?? email;
-  const parts = local.split(/[._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || email.charAt(0).toUpperCase();
+  const letters = (parts: string[]) => parts.map((p) => FIRST_LETTER.exec(p)?.[0].toUpperCase() ?? '').filter(Boolean);
+  const named = letters((name ?? '').split(/\s+/));
+  const both = named.length ? [named[0]!, ...(named.length > 1 ? [named.at(-1)!] : [])] : letters((email.split('@')[0] ?? '').split(/[._+-]+/)).slice(0, 2);
+  // Arabic letters side by side would join into a word
+  return both.join(both.every((l) => JOINING.test(l)) ? '\u200c' : '');
 }
 
 /** "4 vCPU · 8 GB RAM · 20 GB disk" (a plan's size, or what the computer actually has). */

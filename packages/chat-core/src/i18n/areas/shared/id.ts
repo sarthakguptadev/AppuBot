@@ -837,7 +837,6 @@ export default {
   'shared.credit.used.geist': 'Jenis huruf aplikasi desktop dan kartu paket, seperti appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Beberapa logo agen. CC0 1.0: tidak perlu atribusi; logo-logo itu adalah merek dagang pemiliknya.',
   'shared.credit.used.instrumentSans': 'Jenis huruf judul di aplikasi ponsel dan layar instalasi. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Gambar orang yang tidak punya foto (gaya Lorelei-nya, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Jenis huruf kode, perintah, dan nama file. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Teks di tempat jenis huruf sistem tidak tersedia. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Ikon di aplikasi desktop.',

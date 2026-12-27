@@ -54,6 +54,7 @@ function shutStorage(): void {
 
 /** As the page starts, before anything reads: what another person left goes (true: some was), and the rest is this one's. */
 export function claimStorage(): boolean {
+  try { localStorage.removeItem('appubot:ownFace'); } catch { /* storage off */ } // a picture an earlier build kept
   const person = pagePerson();
   if (!person) return false;
   let other = false;

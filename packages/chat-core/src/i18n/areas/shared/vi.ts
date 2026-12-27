@@ -837,7 +837,6 @@ export default {
   'shared.credit.used.geist': 'Kiểu chữ của ứng dụng máy tính và thẻ gói, giống appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Một số logo tác nhân. CC0 1.0: không cần ghi công; các logo là nhãn hiệu của chủ sở hữu.',
   'shared.credit.used.instrumentSans': 'Kiểu chữ tiêu đề trong ứng dụng điện thoại và trên màn hình cài đặt. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Hình của những người không có ảnh (kiểu Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Kiểu chữ của mã, lệnh và tên tệp. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Văn bản ở nơi không có phông chữ của hệ thống. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Các biểu tượng trong ứng dụng máy tính.',

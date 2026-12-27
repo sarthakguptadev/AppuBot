@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'ডেস্কটপ অ্যাপ আর প্ল্যান কার্ডের টাইপফেস, appu.bot-এর মতো (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
   'shared.credit.used.simpleIcons': 'কিছু এজেন্ট লোগো। CC0 1.0: কৃতিত্ব দরকার নেই; লোগোগুলো তাদের মালিকদের ট্রেডমার্ক।',
   'shared.credit.used.instrumentSans': 'ফোন অ্যাপ আর ইনস্টল স্ক্রিনের শিরোনামের ফন্ট। SIL Open Font License 1.1।',
-  'shared.credit.used.dicebear': 'যাদের ছবি নেই তাদের ছবি (এর Lorelei স্টাইল, CC0 1.0)।',
   'shared.credit.used.jetbrainsMono': 'কোড, কমান্ড আর ফাইলের নামের ফন্ট। SIL Open Font License 1.1।',
   'shared.credit.used.inter': 'যেখানে সিস্টেমের নিজস্ব ফন্ট নেই সেখানকার টেক্সট। SIL Open Font License 1.1।',
   'shared.credit.used.lucide': 'ডেস্কটপ অ্যাপের আইকন।',

@@ -252,13 +252,6 @@
   },
   {
     "kind": "asset",
-    "name": "DiceBear",
-    "by": "Florian Körner",
-    "url": "https://www.dicebear.com",
-    "used": "The pictures of people without a photo (its Lorelei style, CC0 1.0)."
-  },
-  {
-    "kind": "asset",
     "name": "LobeHub Icons",
     "by": "LobeHub",
     "url": "https://github.com/lobehub/lobe-icons",
