@@ -3,15 +3,31 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/i18n';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { endStart, startShown } from '../../web/startScreen';
+import { currentGroupChat } from '@appubot/protocol';
+import { listInFront, useStore, type AppState } from '../../lib/store';
+import { endStart, startPageRead, startShown } from '../../web/startScreen';
 
 /** loading for this long says so under the logo */
 const SLOW_MS = 8000;
 
-/** What opens is drawn: put beside it, the logo leaves it (off the web, nothing). */
-export function StartDone(): null {
-  useLayoutEffect(endStart, []);
+/** the chat on screen has its messages, or can't have them, or there is none */
+function chatIsRead(s: AppState): boolean {
+  if (listInFront(s)) return true;
+  if (s.selectedGroupId) { const group = s.groups.find((g) => g.id === s.selectedGroupId); return !group || !!s.groupLoaded[currentGroupChat(group).id]; }
+  const convo = s.selectedThreadId ? s.convo[s.selectedThreadId] : undefined;
+  return !s.selectedThreadId || !!convo?.loaded || !!convo?.ids.length || !!convo?.failed;
+}
+
+/** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it (off the web, nothing). */
+export function StartDone({ page }: { page?: string | null }): null {
+  const chat = useStore(chatIsRead);
+  useLayoutEffect(() => endStart(page, chat), [page, chat]);
   return null;
+}
+
+/** A page's first read is `done`: the logo waits for it when the app opens on it. */
+export function useStartRead(page: 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace', done: boolean): void {
+  useLayoutEffect(() => { if (done) startPageRead(page); }, [page, done]);
 }
 
 /** Words under the logo. */
