@@ -3,7 +3,7 @@ import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { radioTarget } from './menuKeys';
-import { SEGMENT, SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK, SEGMENT_TRACK_RECT, SegmentChip } from './Tabs';
+import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
 
 /*
  * The Settings window's building blocks, in AppuBot colours, shared
@@ -79,13 +79,12 @@ export function CardSection({ title, action, children, className, bare }: {
 
 /**
  * A handful of choices in place of a select: segments on a track, the chosen one a raised chip.
- * `fill`: a form's, across its whole width in equal parts. `detail`: a second, quieter line under each (with `fill`); the
- * track has a field's corner then, its chips 3px less, 3px in. `name`: how a screen reader says the two lines.
+ * `fill`: a form's, across its whole width in equal parts, with a field's height, corner and text. `name`: what a screen
+ * reader says for a choice that shows less.
  */
 export function SettingsSegmented<T extends string>({ value, onChange, options, label, fill }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string; detail?: string; name?: string }[]; label: string; fill?: boolean;
+  value: T; onChange: (v: T) => void; options: { value: T; label: string; name?: string }[]; label: string; fill?: boolean;
 }) {
-  const tall = options.some((o) => o.detail);
   const groupRef = useRef<HTMLDivElement>(null);
   const onSegmentKey = (e: ReactKeyboardEvent) => {
     const at = options.findIndex((o) => o.value === value);
@@ -102,7 +101,7 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
-      className={cn(tall ? cn(SEGMENT_TRACK_RECT, 'rounded-form') : SEGMENT_TRACK, 'flex w-full', !fill && 'sm:inline-flex sm:w-auto')}
+      className={cn(SEGMENT_TRACK, 'flex w-full', !fill && 'sm:inline-flex sm:w-auto')}
       onKeyDown={onSegmentKey}
     >
       {options.map((o) => {
@@ -116,16 +115,13 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
             aria-label={o.name}
             tabIndex={active ? 0 : -1}
             className={cn(
-              tall ? cn(SEGMENT_RECT, 'h-auto rounded-[calc(var(--radius-form)-3px)] px-1 py-2 text-copy') : cn(SEGMENT, fill ? SEGMENT_SIZE.form : SEGMENT_SIZE.md),
+              SEGMENT, fill ? SEGMENT_SIZE.form : SEGMENT_SIZE.md,
               fill ? 'group/seg ab-press min-w-0 flex-1' : 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg',
             )}
             onClick={() => onChange(o.value)}
           >
-            {active ? <SegmentChip rect={tall} className={cn(tall && 'rounded-[calc(var(--radius-form)-3px)]', fill && 'group-focus-visible/seg:outline-2 group-focus-visible/seg:-outline-offset-2 group-focus-visible/seg:outline-[color-mix(in_srgb,var(--ab-fg)_40%,transparent)]')} /> : null}
-            <span dir="auto" className="relative tabular-nums">
-              {o.label}
-              {o.detail ? <span className="block text-note font-normal text-muted">{o.detail}</span> : null}
-            </span>
+            {active ? <SegmentChip className={cn(fill && 'group-focus-visible/seg:outline-2 group-focus-visible/seg:-outline-offset-2 group-focus-visible/seg:outline-[color-mix(in_srgb,var(--ab-fg)_40%,transparent)]')} /> : null}
+            <span dir="auto" className="relative tabular-nums">{o.label}</span>
           </button>
         );
       })}
