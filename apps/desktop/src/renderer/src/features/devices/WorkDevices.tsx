@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteNote, deviceNote, devicePrice, deviceSize, deviceState, sortedDevices } from '@appubot/chat-core';
 import type { WorkDevice, WorkDeviceAsks } from '@appubot/protocol';
-import { ChevronRight, Laptop, Monitor, Moon, Pencil, Plus, Sun, Zap } from '../../components/ui/icons';
+import { ChevronRight, Laptop, Monitor, Moon, Pencil, Plus, RotateCw, Sun, Zap } from '../../components/ui/icons';
 import { Button, Icon, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, StatusDot, Switch, cn } from '../../components/ui';
 import { confirm, toastCallError } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
@@ -18,7 +18,7 @@ import { InfoRow, InnerPage, SectionLoading, SettingRow, SettingsEmptyState, Set
 import { AddDeviceDialog } from './AddDevice';
 import { LaptopFolders, controlThisLaptop, loadThisLaptop, revokeThisLaptop, useThisLaptop } from './ThisLaptop';
 import { useDevicesPage } from './devicesPage';
-import { deleteDevice, loadWorkDevices, sleepDevice, updateDevice, useWorkDevices, wakeDevice } from './deviceStore';
+import { deleteDevice, loadWorkDevices, makeDevice, sleepDevice, updateDevice, useWorkDevices, wakeDevice } from './deviceStore';
 
 /** Reads the list as Settings opens, or once the cloud says it has devices. */
 export function useLoadDevices(open: boolean): void {
@@ -37,7 +37,7 @@ export function DeviceTile({ kind, state }: { kind: string; state?: WorkDevice['
   return (
     <span className="ab-pill squircle relative flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
       <Icon icon={KIND_ICON[kind] ?? Monitor} size={18} />
-      {state ? <StatusDot tone={DOT[state]} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--tile-on,var(--st-card,var(--ab-surface)))]" /> : null}
+      {state ? <StatusDot tone={DOT[state]} className="absolute end-0 bottom-0 size-2.5 ring-2 ring-[var(--tile-on,var(--st-card,var(--ab-surface)))]" /> : null}
     </span>
   );
 }
@@ -80,13 +80,15 @@ function DeviceRow({ device: d, now, onOpen }: { device: WorkDevice; now: number
   );
 }
 
-/** One device's own view, in the page's place. */
-export function DeviceDetail({ id, onBack }: { id: string; onBack: () => void }) {
+/** One device's own view, in the page's place. `onOpen`: another takes its place. */
+export function DeviceDetail({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen: (id: string) => void }) {
   const t = useT();
   const now = useNow(30_000);
   const team = useCloudLink((s) => s.team);
   const rates = useWorkDevices((s) => s.list?.rates);
-  const d = useWorkDevices((s) => s.list?.devices.find((x) => x.id === id));
+  // one that couldn't be made is gone as the next is asked for: it stays in view until that one is here
+  const [again, setAgain] = useState<WorkDevice>();
+  const d = useWorkDevices((s) => s.list?.devices.find((x) => x.id === id)) ?? again;
   // the laptop this app is on: its own level and folders are set here too
   const here = useThisLaptop((s) => !!d?.linkId && !!s.status?.links.some((l) => l.id === d.linkId));
   const [busy, setBusy] = useState(false);
@@ -108,11 +110,22 @@ export function DeviceDetail({ id, onBack }: { id: string; onBack: () => void })
       onConfirm: () => act(async () => { await deleteDevice(id); if (here) await revokeThisLaptop(d.linkId!); }),
     });
   };
+  // it was never made, so there is nothing on it to keep: another of the same name, size and level takes its place
+  const retry = (): void => void act(async () => {
+    if (!d.shape) return;
+    setAgain(d);
+    try {
+      const next = await makeDevice({ requestId: `again-${d.id}`, name: d.name, shape: d.shape });
+      onOpen(next.id);
+      if (d.asks === 'ask') await updateDevice({ id: next.id, asks: 'ask' });
+    } finally { setAgain(undefined); }
+  });
   // the one thing to do with it now, always in the same place, and beside it putting it to sleep or waking it (a bot at work or an open screen keeps it on)
   const power = d.state === 'on' && !d.busy ? <Button size="sm" variant="secondary" icon={Moon} loading={busy} onClick={() => void act(() => sleepDevice(id))}>{t('devices.sleep')}</Button>
     : d.state === 'asleep' ? <Button size="sm" variant="secondary" icon={Sun} loading={busy} onClick={() => void act(() => wakeDevice(id))}>{t('devices.wake')}</Button>
     : null;
-  const actions = !stays || d.state === 'failed' ? null
+  const actions = !stays ? null
+    : d.state === 'failed' ? <Button size="sm" variant="primary" icon={RotateCw} loading={busy} disabled={!d.shape} onClick={retry}>{t('cloud.tryAgain')}</Button>
     : d.held ? <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.seePlans')}</Button>
     : <>{power}<Button size="sm" variant="primary" onClick={(e) => openCloudDesktop(team, { sandbox: id, from: e.currentTarget.getBoundingClientRect() })}>{t('devices.openScreen')}</Button></>;
   const price = d.shape && rates && d.state !== 'failed' ? devicePrice(d.shape, rates) : undefined;
