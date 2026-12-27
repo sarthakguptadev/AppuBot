@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
-import type { Dashboard } from '@appubot/protocol';
 import { AppWindow, MoreHorizontal, PinOff, Plus, Search, User, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { IS_WEB } from '../../lib/platform';
 import { commandLabel } from '../../lib/keys';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
-import { rpc } from '../../lib/gateway';
-import { useRemembered } from '../../lib/remembered';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { openPageHere, openSettingsHere } from '../../features/cloud/allComputers';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
@@ -18,7 +15,7 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTab, type RailTabItem } from './railTabs';
 import { RailSolid } from './railSolid';
 import './rail.css';
-import { RAIL_PAGES, isRailPage, railPinned, railShown, setRailPin, useRailPins, type RailPage, type RailPageItem, type RailRule } from './railPages';
+import { RAIL_PAGES, isRailPage, railPinned, railShown, setRailPin, useRailPins, type RailPage, type RailPageItem } from './railPages';
 import { useWindowEntry } from '../../features/dashboard/windowEntry';
 
 /**
@@ -151,18 +148,11 @@ export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
 /** the pages a narrow window's bar has room for */
 const BAR_PAGES = 4;
 
-/** what the pages' own rules go by: the cards on the Dashboard (kept current by its change events) and the page open */
-function useRailRule(): RailRule {
-  const { data } = useRemembered<Dashboard>('dashboard', () => rpc('dashboard.get').catch(() => undefined));
-  const open = useStore((s) => s.mainPage);
-  return { dashboardCards: data?.cards.length ?? 0, open };
-}
-
 /**
  * Every page, in the rail or not, each opening its page and with its pin at the row's end (toggling it keeps the menu
  * open). Filled while the page open is one the rail doesn't show.
  */
-function MoreButton({ rule, on }: { rule: RailRule; on: boolean }) {
+function MoreButton({ on }: { on: boolean }) {
   const t = useT();
   const pins = useRailPins((s) => s.pins);
   const narrow = useStore((s) => s.narrow);
@@ -173,7 +163,7 @@ function MoreButton({ rule, on }: { rule: RailRule; on: boolean }) {
       anchorClassName="flex shrink-0"
       items={RAIL_PAGES.map((item) => {
         const name = t(item.label);
-        const pinned = railPinned(item.page, pins, rule);
+        const pinned = railPinned(item.page, pins);
         return { label: name, icon: item.icon, onSelect: () => openPageHere(item.page), pin: { on: pinned, label: t('rail.keep', { name }), onToggle: () => setRailPin(item.page, !pinned) } };
       })}
       trigger={(p) => (
@@ -260,12 +250,11 @@ export function Rail() {
   const picked = useRailTab((s) => s.tab);
   const page = useStore((s) => s.mainPage);
   const pins = useRailPins((s) => s.pins);
-  const rule = useRailRule();
   const narrow = useStore((s) => s.narrow);
-  const shown = narrow ? railShown(pins, rule).slice(0, BAR_PAGES) : railShown(pins, rule);
+  const shown = narrow ? railShown(pins).slice(0, BAR_PAGES) : railShown(pins);
   const tabs = RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !isRailPage(page)} />);
   const pages = shown.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />);
-  const more = <MoreButton rule={rule} on={isRailPage(page) && !shown.some((x) => x.page === page)} />;
+  const more = <MoreButton on={isRailPage(page) && !shown.some((x) => x.page === page)} />;
   // what is open, not where its button is: pinning a page moves the button under it without a slide
   const square = <RailSquare at={isRailPage(page) ? page : picked} />;
   if (narrow) {
