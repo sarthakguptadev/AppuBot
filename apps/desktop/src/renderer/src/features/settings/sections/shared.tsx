@@ -31,7 +31,8 @@ export function SettingsGroup({ id, title, action, children, className, bare }: 
   return (
     <section id={id ?? (title ? settingAnchorId(title) : undefined)} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
-        <div className="flex items-center justify-between gap-4 px-[var(--st-inset)]">
+        // its buttons end at the card's own edge, as the card's do
+        <div className={cn('flex items-center justify-between gap-4 ps-[var(--st-inset)]', !action && 'pe-[var(--st-inset)]')}>
           <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}><span className="truncate">{title}</span></h2>
           {action ? <div className="settings-action flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
         </div>
