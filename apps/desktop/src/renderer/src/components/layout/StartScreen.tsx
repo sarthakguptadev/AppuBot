@@ -10,12 +10,15 @@ import { endStart, startPageRead, startShown } from '../../web/startScreen';
 /** loading for this long says so under the logo */
 const SLOW_MS = 8000;
 
-/** the chat on screen has its messages, or can't have them, or there is none */
-function chatIsRead(s: AppState): boolean {
+/** a chat of the bot on screen waits for an answer and its question isn't in yet: this browser's own copy has no questions */
+const askComing = (s: AppState): boolean => s.threads.some((th) => th.status === 'waiting' && th.botId === s.selectedBotId && !s.pendingPermissions.some((p) => p.threadId === th.id));
+
+/** the chat on screen has its messages and what it asks, or can't have them, or there is none */
+export function chatIsRead(s: AppState): boolean {
   if (listInFront(s)) return true;
   if (s.selectedGroupId) { const group = s.groups.find((g) => g.id === s.selectedGroupId); return !group || !!s.groupLoaded[currentGroupChat(group).id]; }
   const convo = s.selectedThreadId ? s.convo[s.selectedThreadId] : undefined;
-  return !s.selectedThreadId || !!convo?.loaded || !!convo?.ids.length || !!convo?.failed;
+  return !s.selectedThreadId || !!convo?.failed || ((!!convo?.loaded || !!convo?.ids.length) && !askComing(s));
 }
 
 /** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it (off the web, nothing). */
