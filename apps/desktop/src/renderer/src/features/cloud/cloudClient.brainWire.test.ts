@@ -50,6 +50,8 @@ vi.mock('./cloudAccount', async (orig) => {
   return { ...real, loadCloud: async (refresh?: boolean) => { loads.push(refresh === true); return real.useCloud.getState().view; }, cloudConnection: async () => null, pairCloud: async () => false };
 });
 
+const helloBot = { id: 'b1', name: 'Ada', providerId: 'appubot', shape: 'circle', color: '#000', workspace: '', effort: 'medium', fast: false, computerUse: false, pinned: false, appsOff: [], autoApprove: false };
+
 /** the brain's socket, played by the test */
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -65,7 +67,7 @@ class FakeSocket {
   hello() {
     this.onmessage?.({ data: JSON.stringify({
       type: 'hello', ok: true, serverVersion: 'cloud', protocolVersion: PROTOCOL_VERSION, deviceId: 'dev_mac1', role: 'owner', seq: 3, bootId: 'b', features: ['batch', 'brain'],
-      snapshot: { bots: [{ id: 'b1', name: 'Ada', providerId: 'appubot', shape: 'circle', color: '#000', workspace: '', effort: 'medium', fast: false, computerUse: false, pinned: false, appsOff: [], autoApprove: false }], threads: [], providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
+      snapshot: { bots: [helloBot], threads: [], providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
     }) });
   }
 }
@@ -74,6 +76,7 @@ class FakeSocket {
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
 import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
 import { fileBytes } from './remoteFiles';
 
@@ -245,5 +248,58 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     await tick(); await tick();
     expect(wireAsks).toHaveLength(0);
     expect(FakeSocket.all).toHaveLength(0);
+  });
+});
+
+describe('the brain connected before the window asks for it', () => {
+  const view = () => useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+
+  it('is the window’s own client, one socket, with its hello and what came since', async () => {
+    const up = openBrainEarly();
+    await tick(); await tick();
+    const ws = FakeSocket.all.at(-1)!;
+    ws.hello();
+    expect(await up).toBe(true);
+    ws.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'bot.updated', seq: 4, payload: { ...helloBot, id: 'b2', name: 'Bo' } }) });
+    expect(getState().bots).toEqual([]);
+    view();
+    await switchComputer('cloud');
+    await tick();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(wireAsks.filter((a) => a.op === 'ticket')).toHaveLength(1);
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', ready: true, conn: 'connected' });
+    expect(getState().conn).toBe('connected');
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada', 'Bo']);
+  });
+
+  it('still on its way when the window takes it: the hello fills the window as it comes', async () => {
+    const up = openBrainEarly();
+    view();
+    await switchComputer('cloud');
+    await tick(); await tick();
+    expect(getState().bots).toEqual([]);
+    FakeSocket.all.at(-1)!.hello();
+    expect(await up).toBe(true);
+    await tick();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
+  });
+
+  it('refused, or not wanted after all, it is closed and the window opens its own', async () => {
+    ticketAnswer = { error: { code: 'brain_off', message: 'off', status: 403 } };
+    expect(await openBrainEarly()).toBe(false);
+    ticketAnswer = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
+    void openBrainEarly();
+    await tick(); await tick();
+    const first = FakeSocket.all.at(-1)!;
+    closeBrainEarly();
+    expect(first.readyState).toBe(3);
+    view();
+    await switchComputer('cloud');
+    await tick(); await tick();
+    expect(FakeSocket.all.at(-1)).not.toBe(first);
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
   });
 });

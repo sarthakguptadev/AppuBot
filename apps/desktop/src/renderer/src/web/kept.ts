@@ -9,7 +9,7 @@ import type { CloudAccountView } from '@appubot/protocol';
 import { kvGet, kvKeys, kvSet } from './webNative';
 
 /** the person the page was answered for, as the backend names them to their own browser; null: it didn't say */
-export const pagePerson = (): string | null => (typeof document === 'undefined' ? null : document.querySelector<HTMLMetaElement>('meta[name="appubot-person"]')?.content || null);
+export const pagePerson = (): string | null => (typeof document === 'undefined' ? null : document.querySelector?.<HTMLMetaElement>('meta[name="appubot-person"]')?.content || null);
 
 export interface KeptStart { account: string; view: CloudAccountView }
 export interface KeptCopy { data: string; savedAt: number }

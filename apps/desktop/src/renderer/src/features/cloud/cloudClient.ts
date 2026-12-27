@@ -20,7 +20,7 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type EventName, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { CLIENT_FEATURES, GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
@@ -50,6 +50,7 @@ import { followCredits } from '../brain/credits';
 import { followWorkDevices } from '../devices/deviceStore';
 import { loadWebBrainStatus } from '../brain/webBrainStatus';
 import { cloudWords, setCloudItself } from './cloudWords';
+import { closeBrainEarly, setCloudWindow, takeBrainEarly, type EarlyBrain } from './brainEarly';
 
 export { IDLE_CLOSE_MS };
 
@@ -307,8 +308,8 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
  */
 function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | WireInfo): GatewayLike {
   dropClient(true);
-  const ready = 'wire' in info && !team ? early : null;
-  if (ready) early = null; else closeBrainEarly();
+  if (team || !('wire' in info)) closeBrainEarly();
+  const ready = takeBrainEarly();
   untold = ready;
   const client = ready ? ready.client : 'brain' in info ? new BrainGateway() : 'wire' in info ? wireClient(team) : factory ? factory(info) : makeClient(info);
   if (!('brain' in info) && !('wire' in info)) infos.set(client, info);
@@ -367,40 +368,8 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
   return client;
 }
 
-/**
- * The person's own brain, connected while the web app still reads the account (the read says whether that is their
- * cloud): `takeClient` takes the client as it is, with what it heard since its hello.
- */
-type Heard = [event: EventName, payload: unknown][];
-let early: { client: ReturnType<typeof wireClient>; heard: Heard; off: () => void } | null = null;
-const EARLY_WAIT_MS = 6000;
-/** Opens it. True once it answered; false when it didn't (refused, no network, too long), and then it is closed. */
-export function openBrainEarly(): Promise<boolean> {
-  if (made || early) return Promise.resolve(false);
-  const client = wireClient();
-  const heard: Heard = [];
-  const mine = early = { client, heard, off: client.onAny((event, payload) => { if ((event as string) === 'hello') heard.length = 0; else heard.push([event, payload]); }) };
-  return new Promise((resolve) => {
-    const end = (up: boolean): void => {
-      clearTimeout(timer);
-      off();
-      if (!up && early === mine) closeBrainEarly();
-      resolve(up);
-    };
-    const timer = setTimeout(() => end(false), EARLY_WAIT_MS);
-    const off = client.onState((s) => { if (s === 'connected') end(true); else if (s !== 'connecting' && s !== 'idle') end(false); });
-    client.connect();
-  });
-}
-export function closeBrainEarly(): void {
-  const e = early;
-  early = null;
-  if (!e) return;
-  e.off();
-  e.client.close();
-}
 /** what the window's client heard before it was on screen (it connected early): told to the window once it is */
-let untold: { client: ReturnType<typeof wireClient>; heard: Heard } | null = null;
+let untold: EarlyBrain | null = null;
 
 /** The brain's client, with its files as blobs the way a cloud computer's are (through its own fetch, never a URL with a session on it). */
 function wireClient(team?: string) {
@@ -420,6 +389,8 @@ function wireClient(team?: string) {
     },
   });
 }
+
+setCloudWindow({ client: () => wireClient(), open: () => !!made, forget: () => forgetCloud() });
 
 /* ---------- presence: the person's phones stay quiet while they're at this Mac ---------- */
 

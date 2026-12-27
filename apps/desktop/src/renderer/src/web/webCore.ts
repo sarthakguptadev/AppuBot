@@ -22,7 +22,7 @@ import { copyKey, forgetKept, hidePage, keepStart, lastSlot, pagePerson, readAhe
 import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
 import { loadCredits } from '../features/brain/credits';
 import { IDLE_CLOSE_MS } from '../features/cloud/cloudHold';
-import { closeBrainEarly, forgetCloud, openBrainEarly } from '../features/cloud/cloudClient';
+import { closeBrainEarly, forgetWindowCloud, openBrainEarly } from '../features/cloud/brainEarly';
 import { loadWebBrainStatus, setWebBrainStatusSource } from '../features/brain/webBrainStatus';
 
 /** where the app and the backend live: `/app` on this host (the dev server proxies it) */
@@ -284,7 +284,7 @@ export class WebCore implements GatewayLike {
     void forgetKept();
     // once a minute at most: a session the backend keeps refusing right after a sign-in shows the error instead of a loop
     const last = Number(sessionStorage.getItem(SIGN_IN_AT_KEY) ?? 0);
-    if (Date.now() - last < 60_000) { forgetCloud(); this.setState('unauthorized', 'Signing in didn’t work. Reload the page to try again.'); return; }
+    if (Date.now() - last < 60_000) { forgetWindowCloud(); this.setState('unauthorized', 'Signing in didn’t work. Reload the page to try again.'); return; }
     sessionStorage.setItem(SIGN_IN_AT_KEY, String(Date.now()));
     hidePage();
     location.assign(signInUrl());
