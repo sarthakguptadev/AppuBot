@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BotAccessory, BotShape } from '@appubot/protocol';
+import { BOT_COLORS, BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botFilterDefs, botFinish, botPointerInk, mixHex, orbTones } from './botAvatar';
 import { CHARACTER_PHOTO_FIGURE, characterBox, lowestBetween } from './characters';
 import { botMood, motionSeed } from './botMotion';
@@ -178,6 +178,14 @@ describe('what a bot wears', () => {
     // the cap sits on the head, as wide as it, not between the ears
     const cap = characterBox(cat.wear!.front[1]!.d)!;
     expect(cap.x1 - cap.x0).toBeGreaterThan(30);
+  });
+
+  it('has its beret in the light colour on a red body, where the red one is lost, and what it wears in its own colour elsewhere', () => {
+    const beret = (color: string) => JSON.stringify(botAvatarLook('circle', color, 'beret').wear);
+    for (const c of BOT_COLORS) expect(beret(c), c).toContain('#F7E6D2');
+    // on a light sandy body the light one is lost, so it is the red one there
+    expect(beret('#F4D9B0')).toContain('#FF5A6E');
+    expect(JSON.stringify(botAvatarLook('circle', '#FFA826', 'cap').wear)).toContain('#2F6BFF');
   });
 
   it('wears nothing it does not know, and draws what it wears in the still picture', () => {

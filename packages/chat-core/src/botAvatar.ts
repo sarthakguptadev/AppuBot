@@ -219,7 +219,7 @@ export function botFilterDefs(prefix = 'ab-bot-', only?: readonly (keyof typeof 
 
 /* ---------------------------------------------------------------- what it wears */
 
-/** Each accessory's own colour, and the one it takes instead on a body it would vanish against. */
+/** Each accessory's own colour, and the one it takes instead on a body it would vanish against (unless that one would too, and more). */
 const WEAR_COLORS: Readonly<Record<BotAccessory, readonly [string, string]>> = {
   cap: ['#FFD233', '#2F6BFF'], headphones: ['#C9B6FF', '#FFC6E4'], beret: ['#F7E6D2', '#FF5A6E'], bow: ['#FFB3D9', '#D9CCFF'],
   glasses: ['#ffffff', '#ffffff'], daisies: ['#ffffff', '#ffffff'],
@@ -233,10 +233,14 @@ const GLASSES = { dx: 13.4, k: 0.78, r: 12.4, stroke: 3.4, reach: { yaw: 5, pitc
 
 function wearColor(kind: BotAccessory, body: string): string {
   const [a, b] = WEAR_COLORS[kind];
-  const [h1, s1, l1] = hsl(a);
   const [h2, , l2] = hsl(body);
-  const dh = Math.min(Math.abs(h1 - h2), 360 - Math.abs(h1 - h2));
-  return (s1 < 0.1 ? Math.abs(l1 - l2) < 0.14 : dh < 38 && Math.abs(l1 - l2) < 0.3) ? b : a;
+  const off = (c: string): number => Math.abs(hsl(c)[2] - l2);
+  const lost = (c: string): boolean => {
+    const [h1, s1] = hsl(c);
+    const dh = Math.min(Math.abs(h1 - h2), 360 - Math.abs(h1 - h2));
+    return s1 < 0.1 ? off(c) < 0.14 : dh < 38 && off(c) < 0.3;
+  };
+  return lost(a) && (!lost(b) || off(b) > off(a)) ? b : a;
 }
 
 type Place = (x: number, y: number) => Pt;
