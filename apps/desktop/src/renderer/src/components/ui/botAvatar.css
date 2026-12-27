@@ -39,7 +39,12 @@
   .ab-bot *, .ab-bot { animation: none !important; transition: none !important; }
   .ab-bot { scale: none !important; }
   .ab-bot.ab-bot .ab-bot-dot-1 { opacity: 1; }
+  /* working in a list without its motion (data-busy): it stands leaning, three still dots by its head */
+  .ab-bot[data-busy] .ab-bot-tilt { transform: rotate(-9deg); }
+  .ab-bot[data-busy] .ab-bot-busy { display: flex; }
 }
+.ab-bot-busy { position: absolute; inset-inline-end: -10%; top: 0; display: none; gap: max(1px, 4%); width: 46%; }
+.ab-bot-busy > i { flex: 1; aspect-ratio: 1; border-radius: 50%; background: var(--ab-fg); box-shadow: 0 0 0 1.5px var(--ab-coat-solid, var(--ab-bg)); }
 
 /* The drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size (botSolid.ts). */
 .ab-bot-stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }

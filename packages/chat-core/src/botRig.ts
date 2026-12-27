@@ -205,9 +205,9 @@ export interface BotBeats { ms: number; beats: readonly BotBeat[] }
 /**
  * Each mood's looks over its loop. tool: still a moment, looks down to the left as if reading, reads along to the
  * right, looks back up at you, glances down once more, faces you. ponder (thinking in a small place): looks up to one
- * side, holds, then the other.
+ * side, holds, then the other. typing (in a list, `busy`): its eyes run along the line it writes and jump back.
  */
-export const BOT_BEATS: Readonly<Record<'tool' | 'ponder', BotBeats>> = {
+export const BOT_BEATS: Readonly<Record<'tool' | 'ponder' | 'typing', BotBeats>> = {
   tool: {
     ms: 9600,
     beats: [[0, 0, 0, 0, 0], [1400, -12, -6, -2.6, 1.8], [2900, -4, -6, 0.6, 1.8], [4200, 10, -6, 2.6, 1.8], [6000, 0, 3, 0, -1.4], [7600, -6, -4, -1.6, 1.4], [8900, 0, 0, 0, 0]],
@@ -215,6 +215,10 @@ export const BOT_BEATS: Readonly<Record<'tool' | 'ponder', BotBeats>> = {
   ponder: {
     ms: 5200,
     beats: [[0, 0, 0, 0, 0], [700, -16, 7, -2.4, -1.6], [2700, 16, 7, 2.4, -1.6], [4600, 0, 0, 0, 0]],
+  },
+  typing: {
+    ms: 2760,
+    beats: [[0, -24, -5, -4, 1.8], [500, -18, -5, -2, 1.8], [1000, -10, -5, 0.4, 1.8], [1500, -4, -5, 2, 1.8], [2000, 0, 3, 0.6, -0.8]],
   },
 };
 /** A resting glance to the right (mirrored for the left): the eyes go, the head follows, holds, looks back. */
@@ -264,6 +268,8 @@ export interface BotRigState {
   actAt?: number;
   /** dozing at rest (a long quiet) */
   doze?: boolean;
+  /** in a place where its whole body moves while it works (BOT_BUSY): its eyes are busy while it types too */
+  busy?: boolean;
 }
 const YAW = 0, PITCH = 2, EX = 4, EY = 6, SX = 8, SY = 10, JOY = 12, LID = 14;
 const SLOTS = [EX, EY, YAW, PITCH, SX, SY, JOY, LID] as const;
@@ -345,6 +351,7 @@ export function botRigTargets(s: BotRigState, now: number): number[] {
     add(work?.face ?? BOT_BEATS.tool, now - s.since, true, 1);
     if (work?.eye) { sx *= work.eye[0]; sy *= work.eye[1]; }
   } else if (s.compact && pose.form === 'dots') add(BOT_BEATS.ponder, now - s.since + s.offset * BOT_BEATS.ponder.ms, true, 1);
+  else if (s.busy && s.mood === 'typing') add(BOT_BEATS.typing, now - s.since, true, 1);
   const a = actAt(s, now);
   if (a) {
     const t = now - s.actAt!;
@@ -433,6 +440,8 @@ export class BotRig {
   act(act: BotAct, now: number): void { botRigAct(this.s, act, now); }
   /** What the running tool step is about (botWorkKind). */
   setWork(work: BotWork | undefined): void { this.s.work = work; }
+  /** Whether its whole body moves while it works (BOT_BUSY). */
+  setBusy(on: boolean): void { this.s.busy = on; }
   /** Doze at rest, or wake. */
   setDoze(on: boolean): void { this.s.doze = on; }
   step(now: number): BotFacePose { return botRigStep(this.s, now); }
