@@ -18,6 +18,8 @@
 html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .app-shell:not([data-lead="rail"]) > .rail-edge::after {
   content: ''; position: absolute; inset-block: 0; left: 100%; background: var(--ab-content); border-left: var(--ab-hair) solid var(--ab-hairline); pointer-events: none;
 }
+/* What stands in the list's column keeps as far from that line as from the one at its end (8px, Sidebar.tsx). */
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }
 @media (prefers-reduced-motion: reduce) {
   .rail-square, .rail-icon > svg { transition: none; }
 }

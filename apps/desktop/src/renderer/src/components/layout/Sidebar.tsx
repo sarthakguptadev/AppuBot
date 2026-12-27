@@ -911,7 +911,7 @@ export function Sidebar() {
     return <FoldedStrip rows={{ pinned, listed: filed.bots }} groups={[...pinnedGroups, ...filed.groups]} selected={{ botId: selectedBotId, groupId: selectedGroupId }} wheres={wheres} />;
   }
   return (
-    <aside className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
+    <aside className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
       <>
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 8px
             apart and off the edges: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a

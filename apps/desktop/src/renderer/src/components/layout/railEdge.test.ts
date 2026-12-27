@@ -23,6 +23,14 @@ describe('the line beside the left bar', () => {
     expect(read('MainLayout.tsx')).toContain("data-lead={isRailPage(mainPage) ? 'rail'");
   });
 
+  it('has the list\'s column as far from it as from the line at the list\'s end', () => {
+    expect(read('rail.css')).toContain('html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }');
+    const sidebar = read('Sidebar.tsx');
+    expect(sidebar.match(/rail-beside/g)).toHaveLength(1);
+    expect(sidebar).toContain("narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0'");
+    expect(sidebar).toMatch(/<nav ref=\{scroller\} data-drag-scroll className="[^"]* px-2 /);
+  });
+
   it('is the wide window\'s left bar\'s, not the phone-size bar\'s', () => {
     const rail = read('Rail.tsx');
     expect(rail.match(/rail-edge/g)).toHaveLength(1);
