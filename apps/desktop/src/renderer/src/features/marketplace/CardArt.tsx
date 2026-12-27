@@ -8,9 +8,9 @@ import { useSkillsIndex } from '../../lib/directory';
 import { artVars, lookFrom, skillLooks, skillSeed, type Look } from './cardLook';
 
 /** the gradient, then the mark, on a small square */
-export function Art({ seed, look, children }: { seed: string; look: Look; children: ReactNode }) {
+export function Art({ seed, look, size, children }: { seed: string; look: Look; size: number; children: ReactNode }) {
   return (
-    <span className="mk-art" style={artVars(seed, look)} aria-hidden>
+    <span className="mk-art" style={{ ...artVars(seed, look), '--tile': `${size}px` } as CSSProperties} aria-hidden>
       <span className="mk-art-bg" />
       <span className="mk-art-mark">{children}</span>
     </span>
@@ -36,8 +36,8 @@ export function BotTile({ look, size = 40 }: { look: BotFile['look']; size?: num
   );
 }
 
-/** a skill's gradient, with a book on it */
-export function SkillTile({ slug, color, size = 24 }: { slug: string; color: string; size?: number }) {
+/** a skill's gradient, with a book on it (40px in a row, 56 in its sheet) */
+export function SkillTile({ slug, color, size = 40 }: { slug: string; color: string; size?: number }) {
   const { seed, look } = useSkillLook(slug, color);
-  return <Art seed={seed} look={look}><Icon icon={BookOpen} size={size} className="mk-art-icon" /></Art>;
+  return <Art seed={seed} look={look} size={size}><Icon icon={BookOpen} size={size / 2} className="mk-art-icon" /></Art>;
 }

@@ -139,7 +139,7 @@ export function SkillRow({ skill: s }: { skill: MarketSkill }) {
     return bots.filter((b) => ids.includes(b.id));
   }, [bots, skills, s.slug]);
   const open = () => openMarketSheet({ kind: 'skill', slug: s.slug });
-  return <ItemRow name={s.name} line={s.line} tile={<SkillTile slug={s.slug} color={s.color} size={20} />} onOpen={open} action={on.length ? <Added bots={on} onOpen={open} /> : undefined} />;
+  return <ItemRow name={s.name} line={s.line} tile={<SkillTile slug={s.slug} color={s.color} />} onOpen={open} action={on.length ? <Added bots={on} onOpen={open} /> : undefined} />;
 }
 
 /** a bot added from here, or a skill some bots have (their names on hover); it opens the sheet */
