@@ -13,6 +13,10 @@ const skill = (slug: string, category: string, added: string, name = slug) => ({
 const skills = { updatedAt: '', categories: [{ id: 'documents', name: 'Documents' }, { id: 'design', name: 'Design' }, { id: 'writing', name: 'Writing' }], skills: [skill('pdf', 'documents', '2026-12-08', 'PDF'), skill('docx', 'documents', '2026-12-08'), skill('taste', 'design', '2026-12-09')] };
 
 describe('the Marketplace', () => {
+  it('opens on All', () => {
+    expect(useMarketplace.getInitialState()).toMatchObject({ tab: 'all', query: '', category: '', open: null });
+  });
+
   it('finds skills by any of their words and category, newest first', () => {
     expect(filterSkills(skills, '', '').map((s) => s.slug)).toEqual(['taste', 'pdf', 'docx']);
     expect(filterSkills(skills, 'pdf things', '').map((s) => s.slug)).toEqual(['pdf']);
@@ -51,6 +55,7 @@ describe('the Marketplace', () => {
   it('chips only the categories that hold something, with their counts', () => {
     expect(categoryChips('skills', null, skills)).toEqual([{ id: 'documents', name: 'Documents', count: 2 }, { id: 'design', name: 'Design', count: 1 }]);
     expect(categoryChips('bots', null, skills)).toEqual([]);
+    expect(categoryChips('all', null, skills)).toEqual([]);
   });
 
   it('opens a site Add on its tab with its sheet, and nothing for a bad one', () => {
