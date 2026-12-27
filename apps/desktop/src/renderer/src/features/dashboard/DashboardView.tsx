@@ -10,6 +10,7 @@ import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type G
 import { AlertTriangle, AppWindow, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
@@ -86,6 +87,7 @@ export function DashboardView() {
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   const bot = useBoardBot();
+  useStartRead('dashboard', !!data || failed);
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (

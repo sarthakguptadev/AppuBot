@@ -10,6 +10,7 @@ import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Refre
 import { Button, Dialog, EmptyState, FilterChip, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -178,6 +179,7 @@ export function LibraryView() {
   const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
   /** the files wait for the folders too, so the folder tiles and the type chips never land above them and push them down */
   const reading = items === null || (failed === null && folders.list === null);
+  useStartRead('library', !reading);
 
   const ask = (g: number, filters: Filters, after?: string, from = activeComputer()) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {

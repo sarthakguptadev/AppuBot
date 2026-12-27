@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } fr
 import { AlertCircle, Search } from '../../components/ui/icons';
 import { Button, EmptyState, FilterChip, Icon } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
@@ -32,6 +33,7 @@ export function MarketplaceView() {
   // Escape goes back to the chat (a sheet open takes its own Escape first)
   useEscapeClosesPage();
   const list = tab === 'bots' ? bots : skills;
+  useStartRead('marketplace', tab !== 'all' || !!(bots.index || bots.failed));
   const chips = useMemo(() => categoryChips(tab, bots.index, skills.index), [tab, bots.index, skills.index]);
   const [sizer, actionWidth] = useActionWidth();
   const shownBots = useMemo(() => (bots.index ? filterBots(bots.index, query, category) : []), [bots.index, query, category]);
