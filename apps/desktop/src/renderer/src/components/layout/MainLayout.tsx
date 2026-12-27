@@ -2,6 +2,7 @@ import { Activity, useEffect, useLayoutEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
 import { cn, isDialogOpen } from '../ui';
+import { useChatIsIn } from '../../lib/chatIsIn';
 import { useHotkey } from '../../lib/hooks';
 import { canUndoHere, undoHere } from '../../lib/done';
 import { isEditable } from '../ui/contextMenuEvents';
@@ -29,7 +30,7 @@ import { isRailPage, takesList, type RailPage } from './railPages';
 import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
-import { IS_MAC, IS_WEB } from '../../lib/platform';
+import { IS_MAC } from '../../lib/platform';
 import { TAB_ROW } from '../../lib/tabRow';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
@@ -180,17 +181,6 @@ function preloadPages(): () => void {
   };
   id = requestIdleCallback(next, { timeout: 3000 });
   return () => cancelIdleCallback(id);
-}
-
-/**
- * What can wait may come now. In the web app that code is a download, and it waits for the chat on screen: on a slow
- * connection it held up the socket and the messages by a second. Elsewhere it is on the disk.
- */
-function useChatIsIn(): boolean {
-  const now = useStore((s) => !IS_WEB || (s.conn === 'connected' && (!s.selectedThreadId || !!s.convo[s.selectedThreadId]?.loaded)));
-  const [was, setWas] = useState(now);
-  if (now && !was) setWas(true);
-  return was;
 }
 
 function SettingsHost() {
