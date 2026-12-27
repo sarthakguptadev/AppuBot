@@ -3,17 +3,18 @@
 // Import, then this one's actions: Version history, Rename, Move to folder, Pause or Resume, Duplicate, Export, Dry run
 // and Delete workflow. A rename here, and naming a new folder, happen in place of the button.
 import { useEffect, useRef, useState } from 'react';
-import { newId, type Workflow, type WorkflowRun, type WorkflowVersionInfo } from '@appubot/protocol';
+import { isLiveRun, newId, type Workflow, type WorkflowRun, type WorkflowVersionInfo } from '@appubot/protocol';
 import { NO_FOLDERS, folderOf } from '@appubot/chat-core';
 import { Check, ChevronDown, Copy, Download, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2, Upload } from '../../components/ui/icons';
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
 import { dismissToast, pushToast } from '../../lib/store';
+import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { runTime } from './Hud';
 import { VERSION_NOTE } from './Versions';
 import { useWorkflowAccess } from './access';
-import { FOLDERS_KEY, asFolders, changeFolders, createWorkflow, loadFolders } from './workflowsClient';
+import { FOLDERS_KEY, asFolders, changeFolders, createWorkflow, loadFolders, useRuns } from './workflowsClient';
 
 /** a run's outcome as a status dot's tone */
 export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' | 'error' | 'warn'> = {
@@ -41,6 +42,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   const readOnly = lockedHere || access.readOnly;
   const { data } = useRemembered<unknown>(FOLDERS_KEY, loadFolders);
   const folders = asFolders(data) ?? NO_FOLDERS;
+  const runs = useRuns((s) => s.byWorkflow);
   const [edit, setEdit] = useState<Edit | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const failed = () => pushToast({ title: t('workflows.folders.failed'), level: 'error' });
@@ -77,11 +79,13 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   const mark = (on: boolean) => <span className="grid size-4 shrink-0 place-items-center">{on ? <Icon icon={Check} size={14} /> : null}</span>;
   const meta = (text: string) => <span className="ms-4 shrink-0 text-note text-muted">{text}</span>;
   const inFolder = (id: string | null) => list.filter((x) => folderOf(folders, x.id) === id);
+  // with no tab to show it (the web), the list says which workflow is running
+  const running = (x: Workflow) => { const last = runs[x.id]?.[0] ?? x.lastRun; return IS_WEB && !!last && isLiveRun(last); };
   const row = (x: Workflow): Omit<MenuItem, 'items' | 'more'> => ({
     label: x.name,
     current: x.id === w.id,
     leading: mark(x.id === w.id),
-    hint: <span className="ms-4 shrink-0 text-note text-muted tabular-nums">{isPaused(x) ? t('workflows.paused') : tn('workflows.steps', stepCount(x))}</span>,
+    hint: <span className="ms-4 shrink-0 text-note text-muted tabular-nums">{running(x) ? t('workflows.tabs.running') : isPaused(x) ? t('workflows.paused') : tn('workflows.steps', stepCount(x))}</span>,
     onSelect: () => onPick(x.id),
   });
   const items: MenuItems = [
@@ -132,7 +136,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   ];
 
   return (
-    <div data-hud className="absolute left-2 top-2 z-10">
+    <div data-hud className="wf-corner absolute left-2 top-2 z-10">
       {edit ? (
         <CornerField
           label={edit.kind === 'workflow' ? t('workflows.name') : t('workflows.folders.name')}
@@ -151,13 +155,18 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
           trigger={(p) => (
             <button {...p} ref={button} type="button" aria-label={t('workflows.switch')} className="wf-switch">
               <Icon icon={LayoutGrid} size={16} className="text-[var(--wf-fg-2)]" />
-              {t('workflows.all')}
-              <span className="tabular-nums text-[var(--wf-muted)]">{list.length}</span>
+              <span className="wf-switch-all">{t('workflows.all')}</span>
+              <span className="wf-switch-all tabular-nums text-[var(--wf-muted)]">{list.length}</span>
               <Icon icon={ChevronDown} size={14} className="text-[var(--wf-muted)]" />
             </button>
           )}
         />
       )}
+      {IS_WEB && edit?.kind !== 'workflow' ? (
+        <button type="button" disabled={readOnly} title={w.name} onClick={() => setEdit({ kind: 'workflow', value: w.name })} className="wf-corner-name">
+          <span className="truncate">{w.name}</span>
+        </button>
+      ) : null}
     </div>
   );
 }

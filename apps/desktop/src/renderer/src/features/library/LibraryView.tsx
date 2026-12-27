@@ -17,6 +17,8 @@ import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform';
+import { ComputerPicker } from '../cloud/ComputerPicker';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
@@ -380,6 +382,28 @@ export function LibraryView() {
       : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
+  // on the web the page has one row: the chips and the actions over the files, level with the search beside them
+  const narrow = useStore((st) => st.narrow);
+  const oneRow = IS_WEB && !narrow;
+  const chips = counts && total > 0 && failed === null && !reading
+    ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null;
+  const actions = sel.on ? (
+    <div inert={busy} className="flex items-center gap-1">
+      <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={HEADER_TEXT}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+      <button type="button" disabled={busy} onClick={endSelect} className={cn(HEADER_TEXT, 'text-fg')}>{t('library.done')}</button>
+    </div>
+  ) : (
+    <>
+      {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
+        if (!newHere) go({ kind: 'bot', botId });
+        folders.create(botId, parentId, 'tile');
+      }} /> : null}
+      <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
+      <ViewSwitch view={view} onChange={setView} />
+      {order.length || reading ? <button type="button" disabled={reading} onClick={() => setSel({ ...NO_SELECTION, on: true })} className={HEADER_TEXT}>{t('library.select')}</button> : null}
+    </>
+  );
+
   return (
     <MotionConfig reducedMotion="user">
     <FoldersContext.Provider value={folders}>
@@ -389,26 +413,11 @@ export function LibraryView() {
         <PageFrame
           bare
           className={LIB_ROOT}
-          computer
+          computer={!oneRow}
           // no place name over the files (the places list beside them says where you are); screen readers still hear it
           titleHidden
           title={placeName}
-          actions={sel.on ? (
-            <div inert={busy} className="flex items-center gap-1">
-              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={HEADER_TEXT}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
-              <button type="button" disabled={busy} onClick={endSelect} className={cn(HEADER_TEXT, 'text-fg')}>{t('library.done')}</button>
-            </div>
-          ) : (
-            <>
-              {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
-                if (!newHere) go({ kind: 'bot', botId });
-                folders.create(botId, parentId, 'tile');
-              }} /> : null}
-              <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
-              <ViewSwitch view={view} onChange={setView} />
-              {order.length || reading ? <button type="button" disabled={reading} onClick={() => setSel({ ...NO_SELECTION, on: true })} className={HEADER_TEXT}>{t('library.select')}</button> : null}
-            </>
-          )}
+          actions={oneRow ? undefined : actions}
           panelClassName="lib-body flex-row"
         >
           <div className="contents" inert={busy}>
@@ -423,6 +432,7 @@ export function LibraryView() {
             />
           </div>
           <div className="lib-files relative flex min-w-0 flex-1 flex-col">
+            {oneRow ? <div className="lib-top">{chips}<div className="page-bare-actions"><ComputerPicker variant="page" />{actions}</div></div> : null}
             <div
               ref={scroller}
               data-drag-scroll
@@ -431,9 +441,9 @@ export function LibraryView() {
               className={cn('min-h-0 flex-1 overflow-y-auto', sel.keys.size || busy ? 'pb-24' : 'pb-6', marquee.box && 'select-none')}
               aria-busy={items === null || more || undefined}
             >
-              <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full pt-[11px]', AREA)}>
+              <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full', oneRow ? 'pt-1' : 'pt-[11px]', AREA)}>
                 {(tiles.length || ghost) && !reading ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} ghost={ghost} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
-                {counts && total > 0 && failed === null && !reading ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
+                {oneRow ? null : chips}
                 <PickerContext.Provider value={picker}><WorkflowPlace.Provider value={f.place.kind === 'workflow' ? f.place.workflowId : null}>{body}</WorkflowPlace.Provider></PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
@@ -674,7 +684,7 @@ function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: num
     );
   };
   return (
-    <div role="tablist" aria-label={t('library.types')} className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
+    <div role="tablist" aria-label={t('library.types')} className="lib-types flex min-h-8 shrink-0 flex-wrap items-center gap-1 pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
       {chip('all', total)}
       {shown.map((k) => chip(k, counts[k] ?? 0))}
     </div>

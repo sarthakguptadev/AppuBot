@@ -134,7 +134,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
     ...(older ? ['separator' as const, { label: t('workflows.olderRuns'), stay: true, onSelect: onOlder }] : []),
   ];
   return (
-    <div className="no-drag flex items-center gap-1">
+    <div className="wf-controls no-drag flex items-center gap-1">
       {viewing && current ? (
         <span className="wf-status">
           <Icon icon={History} size={16} className="text-[var(--wf-muted)]" />
@@ -144,10 +144,10 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
         </span>
       ) : null}
       {paused ? (
-        <>
-          <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg)]"><Icon icon={PauseCircle} size={16} className="text-[var(--wf-muted)]" />{t('workflows.paused')}</span>
+        <span className="wf-paused flex items-center gap-1">
+          <span className="wf-paused-label flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg)]"><Icon icon={PauseCircle} size={16} className="text-[var(--wf-muted)]" /><span>{t('workflows.paused')}</span></span>
           {onResume ? <Tip label={t('workflows.resume')} side="bottom"><button type="button" aria-label={t('workflows.resume')} onClick={onResume} className="wf-top-icon"><Icon icon={Play} size={17} /></button></Tip> : null}
-        </>
+        </span>
       ) : null}
       {focus && focusRun ? (
         <button type="button" className="wf-status wf-step" data-tone={focus.status} onClick={() => onShowStep(focusRun.nodes[focus.index]!.id)}>
@@ -173,7 +173,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
           )}
         />
       ) : null}
-      {past.length && (canRun || going) ? <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" /> : null}
+      {past.length && (canRun || going) ? <span className="wf-run-sep mx-1.5 h-5 w-px bg-[var(--wf-line)]" /> : null}
       {going ? (
         <>
           {open.length > 1 ? (
@@ -187,7 +187,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
                 ]}
                 trigger={(p) => <button {...p} type="button" className="wf-top-btn"><StatusOrb state="working" size={14} />{t('workflows.openRuns', { n: open.length })}</button>}
               />
-              <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
+              <span className="wf-run-sep mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
             </>
           ) : null}
           <span className="wf-status tabular-nums">
@@ -199,7 +199,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
       ) : canRun ? (
         <Tip label={t('workflows.runWorkflow')} keys={[MOD, '↵']} side="bottom">
           <button key="run" type="button" onClick={onRun} className={cn('wf-cta h-[26px] px-3 text-[14px]', morph('run'))}>
-            <Icon icon={Play} size={14} />{t('workflows.runWorkflow')}
+            <Icon icon={Play} size={14} /><span className="wf-run-label">{t('workflows.runWorkflow')}</span>
           </button>
         </Tip>
       ) : null}

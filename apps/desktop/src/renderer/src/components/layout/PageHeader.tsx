@@ -20,8 +20,8 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
   computer?: boolean;
   /**
    * no top bar: the page's panel runs to the window's top and what the bar held comes down into it as a slim row at its
-   * top (the title only when it is the page's own control, `titleHidden` leaves it to screen readers; the computer picker
-   * and the actions at its end), the room between them dragging the window (pageBare.css).
+   * top (the title only when it is the page's own control, `titleHidden` leaves it to screen readers; the page's `tabs`
+   * at its start, the computer picker and the actions at its end), the room between them dragging the window (pageBare.css).
    */
   bare?: boolean;
   className?: string; panelClassName?: string; children: ReactNode;
@@ -34,6 +34,7 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="page-bare-row drag">
             {titleHidden ? <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1> : <h1 id={id} ref={titleRef} tabIndex={-1} className="page-bare-title no-drag">{title}</h1>}
+            {tabs ? <div className="page-bare-tabs no-drag">{tabs}</div> : null}
             {acts ? <div className="page-bare-actions no-drag">{acts}</div> : null}
           </div>
           <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>

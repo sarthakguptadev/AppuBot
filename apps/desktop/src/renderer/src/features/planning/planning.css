@@ -21,6 +21,12 @@
 .plan-tab-shape::before { left: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
 .plan-tab-shape::after { right: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
 
+/* the web's one row: the range over the calendar's start, the steps and the views over its end (clear of the scrollbar) */
+.planning-page .page-bare-row { padding-inline: 24px; }
+@media (hover: hover) and (pointer: fine) { html[data-platform='web']:not([data-narrow]) .planning-page .page-bare-row { padding-inline-end: 34px; } }
+.planning-page .page-bare-actions { flex: none; gap: 12px; }
+.plan-steps { display: flex; align-items: center; gap: 2px; }
+
 /* the page: the range over the calendar, day cards on the page's colour, the next runs in a card beside them */
 .plan-body { background: var(--page-canvas); color: var(--page-fg); }
 .plan-range { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-3xl); font-weight: 600; line-height: 32px; letter-spacing: var(--page-tight); color: var(--page-fg); font-variant-numeric: tabular-nums; }

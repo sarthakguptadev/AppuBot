@@ -12,6 +12,7 @@ import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
+import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -141,6 +142,8 @@ export function WorkflowsView() {
 
   const pick = (id: string) => {
     if (id === shownId) return;
+    // with no tab to come back by (the web), a blank workflow left as it was made is gone
+    if (IS_WEB && blanksHere.length) setBlanks(blanksHere.filter((b) => b.id === id));
     setTrail(visit(trail, id, shownId || undefined));
     setTabs(openTab(drawn, id), id);
   };
@@ -165,7 +168,7 @@ export function WorkflowsView() {
   // + opens a new blank workflow in a new tab at the end of the row; nothing is saved yet
   const newTab = () => {
     const b = blankWorkflow(t('workflows.new'));
-    setBlanks([...blanksHere, b]);
+    setBlanks(IS_WEB ? [b] : [...blanksHere, b]);
     setTrail(visit(trail, b.id, shownId || undefined));
     setTabs(openTab(drawn, b.id), b.id);
   };
@@ -240,14 +243,15 @@ export function WorkflowsView() {
   const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
 
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
-  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
-  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
+  if (failed && !data && !old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
+  if (old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
   return (
     <PageFrame
       title={t('workflows.title')}
       titleHidden
+      bare={IS_WEB}
       className="wf-root"
       computer
       lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : <PageHistoryNav />}

@@ -156,6 +156,23 @@
 .wf-tab-shape::after { right: calc(-1 * var(--wf-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--wf-shape-curve), var(--wf-shape-line) var(--wf-shape-curve), var(--wf-shape-line) calc(var(--wf-shape-curve) + 1px), transparent calc(var(--wf-shape-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--wf-shape-curve), var(--wf-canvas) var(--wf-shape-curve)); }
 @keyframes wf-tab-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wf-tab, .wf-tab-shape { transition: none; animation: none; } }
+/* On the web there is no bar: the board runs to the top and the run controls float on it, each on its own ground like
+   All workflows across from them, which has the workflow's name beside it (a click renames it). Both are level with
+   the first row of every other page (pageBare.css). */
+html[data-platform='web'] .page-frame.wf-root.page-frame-bare .page-bare-row { position: absolute; z-index: 11; top: 10px; inset-inline-end: 12px; height: auto; min-height: 0; padding: 0; }
+html[data-platform='web'] .wf-corner { top: 10px; display: flex; max-width: calc(100% - 16px); align-items: center; gap: 4px; }
+.wf-root.page-frame-bare :is(.wf-controls, .page-bare-actions) { gap: 8px; }
+.wf-root.page-frame-bare .wf-run-sep { display: none; }
+.wf-root.page-frame-bare .page-bare-actions :is(.wf-status, .wf-paused, .wf-top-btn, .page-top-btn, .wf-stop) { height: var(--wf-h-md); margin: 0; border-radius: 8px; background: var(--wf-bar); box-shadow: 0 0 0 1px var(--wf-bar-ring); }
+.wf-root.page-frame-bare .page-bare-actions :is(.wf-step, .wf-top-btn, .page-top-btn, .wf-stop):is(:hover, [aria-expanded='true']) { background: var(--wf-tool-on); }
+.wf-root.page-frame-bare .wf-paused { gap: 0; padding-inline-end: 2px; }
+.wf-root.page-frame-bare .wf-paused-label { padding-inline: 10px 4px; }
+.wf-root.page-frame-bare .page-bare-actions .wf-cta { height: var(--wf-h-md); padding-inline: 12px; }
+.wf-root.page-frame-bare .wf-count { background: transparent; box-shadow: none; padding: 0; min-width: 0; }
+html[data-platform='web'] .wf-updating { top: 50px; inset-inline-end: 12px; }
+html[data-platform='web'] .wf-unsaved { inset-inline-end: auto; }
+.wf-corner-name { display: flex; min-width: 0; max-width: 280px; height: var(--wf-h-md); align-items: center; padding: 0 8px; border-radius: 8px; font-size: var(--wf-text-md); color: var(--wf-fg-2); outline: none; }
+.wf-corner-name:enabled:is(:hover, :focus-visible) { background: var(--wf-hover); color: var(--wf-fg); }
 .wf-box[data-deleted] > * { visibility: hidden; }
 .wf-box { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--wf-canvas); }
 .wf-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--wf-cta); color: var(--wf-cta-fg); font-weight: 500; white-space: nowrap; }

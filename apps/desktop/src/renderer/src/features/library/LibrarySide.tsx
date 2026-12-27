@@ -225,7 +225,7 @@ export function LibrarySide({ place, here, onPlace, places, query, onQuery, sear
 
   return (
     <nav ref={nav} aria-label={t('library.places')} onKeyDown={onKey} data-open={listing || undefined} className="lib-side flex w-[280px] min-w-[220px] shrink-0 flex-col border-e border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] max-[720px]:w-[clamp(150px,36%,280px)] max-[720px]:min-w-[150px]">
-      <div className="px-[11px] pt-[11px] pb-1.5">
+      <div className="lib-side-top px-[11px] pt-[11px] pb-1.5">
         <label className={SEARCH}>
           <Icon icon={Search} size={16} className="shrink-0" />
           <input
