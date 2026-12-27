@@ -255,6 +255,86 @@ export const BOT_WORK_MOTION: Readonly<Record<BotWork, { body: readonly BotTrack
   },
 };
 
+/* ---------------------------------------------------------------- busy in a list (2026-12-27) */
+
+/** What a bot does with its whole body while it works in a small place (BOT_BUSY): by its mood, and on a tool step by the step's kind. */
+export type BotBusy = 'listen' | 'ponder' | 'type' | BotWork;
+
+/** The busy motion of a mood shown in a small place: none at rest, happy or waiting on you. */
+export function botBusy(mood: BotMood, work?: BotWork): BotBusy | undefined {
+  switch (mood) {
+    case 'listening': return 'listen';
+    case 'thinking': case 'working': return 'ponder';
+    case 'typing': return 'type';
+    case 'tool': return work ?? 'read';
+    default: return undefined;
+  }
+}
+
+/** One soft bob over `ms`: down into a squash `k`, up `y` units and a little taller, down again. */
+const bobs = (ms: number, y: number, k: number): BotTrack[] => [
+  { layer: 'tilt', prop: 'translate', ms, keys: [[0, O], [ms * 0.14, O, 'out'], [ms * 0.52, up(y), 'in'], [ms * 0.9, O], [ms, O]] },
+  { layer: 'tilt', prop: 'scale', ms, keys: [[0, sq(k)], [ms * 0.28, sq(-k * 0.6)], [ms * 0.6, ONE], [ms * 0.88, ONE, 'out'], [ms, sq(k)]] },
+];
+
+/**
+ * Working in a small place (a list's row, a tab, a pinned tile, a group's tile) the whole body moves, so it reads at a
+ * glance there: the face alone is a pixel or two. On the `tilt` layer, turning and squashing on the body's foot
+ * (`botAvatarLook`'s `base`), times busyReach for its size. Each track's length divides the longest one's.
+ *   listen  a slow stretch up toward you
+ *   ponder  leans to the side it looks to, then the other (in step with BOT_BEATS.ponder), bobbing as it goes
+ *   type    quick light bounces, rocking a little
+ *   read    leans along the line it reads (in step with BOT_BEATS.tool), nodding at each
+ *   write   leans over its work: three taps and a pause
+ *   browse  sways wide from one side to the other (in step with its looks)
+ *   run     hops from foot to foot
+ */
+export const BOT_BUSY: Readonly<Record<BotBusy, readonly BotTrack[]>> = {
+  listen: bobs(1500, 2.5, 0.05),
+  ponder: [
+    { layer: 'tilt', prop: 'rotate', ms: 5200, keys: [[0, 2], [700, -2], [1500, -9], [2600, -7], [3500, 9], [4500, 7], [5200, 2]] },
+    ...bobs(1300, 3.5, 0.05),
+  ],
+  type: [
+    { layer: 'tilt', prop: 'rotate', ms: 1840, keys: [[0, -4], [920, 4], [1840, -4]] },
+    ...bobs(920, 5, 0.08),
+  ],
+  read: [
+    { layer: 'tilt', prop: 'rotate', ms: 9600, keys: [[0, 0], [1300, 0], [2200, -8], [3000, -6], [4900, 8], [5900, 7], [6900, 0], [7700, -1], [8500, -6], [9600, 0]] },
+    ...bobs(1200, 2.5, 0.06),
+  ],
+  write: [
+    { layer: 'tilt', prop: 'rotate', ms: 6000, keys: [[0, -7], [3000, 0], [5300, 7], [6000, -7]] },
+    { layer: 'tilt', prop: 'scale', ms: 1500, keys: [[0, ONE], [130, sq(0.1), 'out'], [270, ONE], [400, sq(0.1), 'out'], [540, ONE], [670, sq(0.1), 'out'], [860, sq(-0.03)], [1500, ONE]] },
+  ],
+  browse: [
+    { layer: 'tilt', prop: 'rotate', ms: 4800, keys: [[0, 0], [500, 0], [1400, -9], [2100, -6], [3400, 9], [4100, 7], [4800, 0]] },
+    ...bobs(1200, 2.5, 0.04),
+  ],
+  run: [
+    { layer: 'tilt', prop: 'rotate', ms: 1640, keys: [[0, -5], [820, 5], [1640, -5]] },
+    ...bobs(820, 6, 0.09),
+  ],
+};
+
+/** How much further the busy motion goes in a small avatar and less far in a large one: 1 in a list's row (36 px). */
+export const busyReach = (size: number): number => Math.min(1.6, Math.max(0.7, r3((36 / size) ** 0.7)));
+
+/** Where a bot busy with `b` holds its body `t` ms into its loop: viewBox units, degrees and scales, `reach` (busyReach) applied. */
+export function busyAt(b: BotBusy, t: number, reach = 1): { x: number; y: number; turn: number; sx: number; sy: number } {
+  const at = { x: 0, y: 0, turn: 0, sx: 1, sy: 1 };
+  for (const tr of BOT_BUSY[b]) {
+    const v = sampleTrack(tr, t, true, 0);
+    if (tr.prop === 'rotate') at.turn = v * reach;
+    else if (tr.prop === 'translate') { at.x = v * reach; at.y = sampleTrack(tr, t, true, 1) * reach; }
+    else if (tr.prop === 'scale') { at.sx = 1 + (v - 1) * reach; at.sy = 1 + (sampleTrack(tr, t, true, 1) - 1) * reach; }
+  }
+  return at;
+}
+
+/** How long a busy loop takes to come round, ms. */
+export const busyMs = (b: BotBusy): number => Math.max(...BOT_BUSY[b].map((t) => t.ms));
+
 /** The parts a body can move on its own (botAvatar.ts BOT_PARTS, drawn in scripts/bot-shapes.mjs). */
 export type BotPartName = 'ear-l' | 'ear-r' | 'antenna' | 'petals' | 'points' | 'leaves' | 'tips';
 

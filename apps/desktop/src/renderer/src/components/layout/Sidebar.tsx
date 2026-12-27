@@ -150,12 +150,28 @@ function openAway(where: Where, bot: Bot, main: Thread | undefined): void {
   void openOnComputer(where.c.key, { botId: bot.id, ...(main ?? bot.mainThreadId ? { threadId: main?.id ?? bot.mainThreadId } : {}) });
 }
 
+/** how long a group's member stays live after its work, to ease back to rest */
+const FACE_REST_MS = 1200;
+
+/** A group's member: still, except while it works on the web. */
+function GroupFace({ bot, size, works }: { bot: Bot; size: number; works: boolean }) {
+  const on = IS_WEB && works;
+  const [live, setLive] = useState(on);
+  useEffect(() => {
+    if (on) { setLive(true); return; }
+    const done = setTimeout(() => setLive(false), FACE_REST_MS);
+    return () => clearTimeout(done);
+  }, [on]);
+  return <BotAvatar bot={bot} size={size} still={!on && !live} compact={on || live} mood={on ? 'working' : 'rest'} cheer={false} className="ab-bot-calm" />;
+}
+
 /**
  * A group's picture. In the sidebar its members sit on the corners of a shape that slowly turns, each bot upright
  * (Reduce motion holds it still); an empty group shows the people icon. The room's header (`bare`, a breadcrumb's
- * size, too small for a shape) lays every member in a row, each next one over the one before.
+ * size, too small for a shape) lays every member in a row, each next one over the one before. On the web a member that
+ * is `working` (bot ids) moves as it does in its own row.
  */
-export function GroupTile({ members, size = AVATAR, bare = false }: { members: Bot[]; size?: number; bare?: boolean }) {
+export function GroupTile({ members, working, size = AVATAR, bare = false }: { members: Bot[]; working?: readonly string[]; size?: number; bare?: boolean }) {
   const tile = useRef<HTMLSpanElement>(null);
   useOffscreenPause(tile, !bare && members.length > 1);
   if (!members.length) return <span className="grid shrink-0 place-items-center text-muted" style={{ width: size, height: size }}><Icon icon={Users} size={Math.round(size * 0.5)} /></span>;
@@ -169,7 +185,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
         {shown.map((b, k) => (
           <span key={b.id} className="absolute grid place-items-center" style={{ left: points[k]!.x - avatar / 2, top: points[k]!.y - avatar / 2, width: avatar, height: avatar }}>
             <span className={cn('grid place-items-center', spin && 'motion-reduce:!animate-none')} style={spin ? { animation: `ab-orbit-upright ${turn}` } : undefined}>
-              <BotAvatar bot={b} size={avatar} still />
+              <GroupFace bot={b} size={avatar} works={!!working?.includes(b.id)} />
             </span>
           </span>
         ))}
@@ -182,7 +198,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
     <span aria-hidden className="flex shrink-0 items-center">
       {shown.map((b, k) => (
         <span key={b.id} className="grid shrink-0 place-items-center" style={{ marginLeft: k ? -Math.round(size * 0.38) : 0, zIndex: k + 1 }}>
-          <BotAvatar bot={b} size={size} still />
+          <GroupFace bot={b} size={size} works={!!working?.includes(b.id)} />
         </span>
       ))}
     </span>
@@ -227,7 +243,7 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
       <OutTip where={where}>
       <button type="button" aria-current={selected || undefined} data-chat-row onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
         <span className="relative grid size-9 shrink-0 place-items-center">
-          <GroupTile members={members} />
+          <GroupTile members={members} working={group.working} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
@@ -304,7 +320,7 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
         className={cn(TILE_BUTTON, where?.out && OUT)}
       >
         <span className="relative grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}>
-          <GroupTile members={members} size={PINNED_AVATAR} />
+          <GroupTile members={members} working={group.working} size={PINNED_AVATAR} />
         </span>
         <span className="flex max-w-full min-w-0 items-center gap-1">
           <span className={TILE_NAME}>{group.name}</span>
@@ -365,7 +381,8 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         }}
         className={cn(ROW_BUTTON, where?.out && OUT)}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
+        <BotAvatar bot={bot} size={AVATAR} presence={IS_WEB && need && !expanded ? null : presence} badge compact mood={presence === 'working' ? work ?? 'working' : presence ?? undefined} work={kind} />
+        {IS_WEB && presence === 'working' ? <span className="sr-only">{t('shared.roster.working')}</span> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
@@ -483,6 +500,7 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
       >
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
+          {IS_WEB && presence ? <span className="sr-only">{t(presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou')}</span> : null}
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
@@ -665,12 +683,14 @@ const STRIP_RULE = 'my-1 h-px w-6 shrink-0 bg-[color-mix(in_srgb,var(--ab-fg)_10
 
 /** A bot in the folded strip: its avatar with its presence, its name in the tooltip; a click opens it as its row would. */
 function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; where?: Where }) {
+  const t = useT();
   const work = useRowMood(where, r.presence === 'working' ? r.bot.id : undefined);
+  const doing = IS_WEB && r.presence ? t(r.presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou') : null;
   return (
     <Tooltip label={where?.out ? `${r.bot.name} · ${where.out}` : r.bot.name} side="right">
       <button
         type="button"
-        aria-label={r.bot.name}
+        aria-label={doing ? `${r.bot.name}, ${doing}` : r.bot.name}
         aria-current={selected || undefined}
         data-chat-row
         onClick={() => {
@@ -689,17 +709,18 @@ function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; wh
 
 /** A group in the folded strip: its members' tile, its name in the tooltip. */
 function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean; where?: Where }) {
+  const t = useT();
   return (
     <Tooltip label={g.group.name} side="right">
       <button
         type="button"
-        aria-label={g.group.name}
+        aria-label={IS_WEB && g.group.working.length ? `${g.group.name}, ${t('shared.roster.working')}` : g.group.name}
         aria-current={selected || undefined}
         data-chat-row
         onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: g.group.id }) : ui.selectGroup(g.group.id))}
         className={cn(STRIP_BOT, selected && STRIP_ON, where?.out && OUT)}
       >
-        <GroupTile members={g.members} />
+        <GroupTile members={g.members} working={g.group.working} />
       </button>
     </Tooltip>
   );
