@@ -894,7 +894,7 @@ export default {
   'shared.credit.used.geist': 'Die Schrift der Desktop-App und der Plankarten, wie auf appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Einige Agenten-Logos. CC0 1.0: keine Namensnennung nötig; die Logos sind Marken ihrer Eigentümer.',
   'shared.credit.used.instrumentSans': 'Die Schrift der Überschriften in der Handy-App und auf den Installationsbildschirmen. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Die Bilder von Personen ohne Foto (der Stil Glass, CC0 1.0).',
+  'shared.credit.used.dicebear': 'Die Bilder von Personen ohne Foto (der Stil Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Die Schrift für Code, Befehle und Dateinamen. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Text, wo die Systemschrift fehlt. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Die Symbole der Desktop-App.',

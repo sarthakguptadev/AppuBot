@@ -894,7 +894,7 @@ export default {
   'shared.credit.used.geist': 'La police de l’app de bureau et des cartes de forfaits, comme sur appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Certains logos d’agents. CC0 1.0 : aucune attribution requise ; les logos sont des marques de leurs propriétaires.',
   'shared.credit.used.instrumentSans': 'La police des titres dans l’app mobile et sur les écrans d’installation. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Les images des personnes sans photo (son style Glass, CC0 1.0).',
+  'shared.credit.used.dicebear': 'Les images des personnes sans photo (son style Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'La police du code, des commandes et des noms de fichiers. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Le texte là où la police du système n’est pas disponible. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Les icônes de l’app de bureau.',

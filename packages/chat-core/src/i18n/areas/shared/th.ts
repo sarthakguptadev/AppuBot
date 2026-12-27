@@ -837,7 +837,7 @@ export default {
   'shared.credit.used.geist': 'แบบอักษรของแอปเดสก์ท็อปและการ์ดแผน เหมือนกับ appu.bot (@fontsource-variable/geist 5.3.0) SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors',
   'shared.credit.used.simpleIcons': 'โลโก้เอเจนต์บางส่วน CC0 1.0: ไม่ต้องระบุที่มา โลโก้เป็นเครื่องหมายการค้าของเจ้าของ',
   'shared.credit.used.instrumentSans': 'แบบอักษรหัวข้อในแอปโทรศัพท์และหน้าจอติดตั้ง SIL Open Font License 1.1',
-  'shared.credit.used.dicebear': 'รูปของคนที่ไม่มีรูปถ่าย (สไตล์ Glass, CC0 1.0)',
+  'shared.credit.used.dicebear': 'รูปของคนที่ไม่มีรูปถ่าย (สไตล์ Lorelei, CC0 1.0)',
   'shared.credit.used.jetbrainsMono': 'แบบอักษรของโค้ด คำสั่ง และชื่อไฟล์ SIL Open Font License 1.1',
   'shared.credit.used.inter': 'ข้อความในกรณีที่ไม่มีแบบอักษรของระบบ SIL Open Font License 1.1',
   'shared.credit.used.lucide': 'ไอคอนในแอปเดสก์ท็อป',

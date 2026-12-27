@@ -837,7 +837,7 @@ export default {
   'shared.credit.used.geist': '데스크톱 앱과 요금제 카드의 서체로, appu.bot과 같습니다(@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': '일부 에이전트 로고. CC0 1.0: 출처 표기 불필요, 로고는 각 소유자의 상표입니다.',
   'shared.credit.used.instrumentSans': '휴대폰 앱과 설치 화면의 제목 서체. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': '사진이 없는 사람의 그림(Glass 스타일, CC0 1.0).',
+  'shared.credit.used.dicebear': '사진이 없는 사람의 그림(Lorelei 스타일, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': '코드, 명령, 파일 이름의 서체. SIL Open Font License 1.1.',
   'shared.credit.used.inter': '시스템 서체가 없을 때의 본문 서체. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': '데스크톱 앱의 아이콘.',
