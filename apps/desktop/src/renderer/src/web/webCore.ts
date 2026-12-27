@@ -197,7 +197,8 @@ export class WebCore implements GatewayLike {
     void (async () => {
       const kept = await readAhead().start;
       // what is on screen comes from what is kept (the view here, the bots and chats in cloudClient.ts), and everything is asked for behind it
-      const ownFirst = !lastSlot() && (!kept || kept.view.brainWire === true);
+      // a page that names nobody was made for no session: there is no cloud to connect to before the account says so
+      const ownFirst = !!pagePerson() && !lastSlot() && (!kept || kept.view.brainWire === true);
       if (ownFirst) this.early = openBrainEarly();
       const read = this.refresh().catch(() => undefined);
       if (kept) await this.showKept(kept.account, kept.view); else await read;

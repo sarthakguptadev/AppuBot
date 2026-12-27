@@ -4,6 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const early = vi.hoisted(() => vi.fn(async () => false));
+vi.mock('../features/cloud/brainEarly', async (orig) => ({ ...(await orig<object>()), openBrainEarly: early }));
 const kv = new Map<string, unknown>();
 vi.mock('./webNative', async (orig) => ({
   ...(await orig<typeof import('./webNative')>()),
@@ -86,6 +88,14 @@ describe('what this browser keeps of a person', () => {
     }
     // and nothing of the person before is left once somebody else is read here
     expect([...kv.keys()].filter((k) => k.includes('ada'))).toEqual([]);
+  });
+
+  it('connects ahead of the account only where the page names its person', async () => {
+    early.mockClear();
+    (await open({ person: null, account: 'acc_ada' })).core.close();
+    expect(early).not.toHaveBeenCalled();
+    (await open({ person: 'ada-hash', account: 'acc_ada' })).core.close();
+    expect(early).toHaveBeenCalledTimes(1);
   });
 
   it('is all gone at a sign-out, the screen with it, and nothing puts it back', async () => {
