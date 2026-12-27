@@ -18,6 +18,7 @@ const { closeFileViewer, useFileViewer } = await import('../../features/files/op
 const { WORKFLOWS_KEY } = await import('../../features/workflows/workflowsClient');
 const { setSidebarFolded } = await import('./sidebarFold');
 const { TabRow } = await import('./TabRow');
+const { ThreadView } = await import('../../features/chat/ThreadView');
 
 const bot = (id: string) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), slug: id, pinned: false, createdAt: 0, updatedAt: 0 });
 const wf = (id: string, name: string) => ({ id, name, nodes: [], edges: [], createdAt: 0, updatedAt: 0 });
@@ -154,5 +155,13 @@ describe('the row', () => {
     expect(fold!.disabled).toBe(false);
     await does(() => fold!.click());
     expect([start().style.width, 'folded' in start().dataset]).toEqual(['116px', true]);
+  });
+
+  it('has the only back and forward with no chat open; a phone-size window, without the row, keeps the chat\'s own', async () => {
+    setState({ bots: [], groups: [], selectedBotId: null });
+    await act(async () => { root.render(createElement(ThreadView)); });
+    expect([host.querySelector('h1')?.className, host.querySelector('.page-top')]).toEqual(['sr-only', null]);
+    await does(() => setState({ narrow: true }));
+    expect(host.querySelectorAll('.page-top .page-history button')).toHaveLength(2);
   });
 });

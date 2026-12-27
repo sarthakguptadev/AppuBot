@@ -8,6 +8,7 @@ import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
+import { TAB_ROW } from '../../lib/tabRow';
 import { ApprovalBar } from './ApprovalBar';
 import { HeldBar } from './HeldBar';
 import { LimitNotice, useLimitNotice } from './LimitNotice';
@@ -90,6 +91,12 @@ function ComputerAccessPill({ botName, onDismiss, chip, index }: { botName: stri
 function NotificationsPill({ onDismiss, chip, index }: { onDismiss: () => void; chip?: boolean; index?: number }) {
   const t = useT();
   return <SetupPill chip={chip} index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+}
+
+/** the top of the card with no chat in it: back and forward, unless the window's row of tabs has them (TabRow.tsx) */
+function EmptyTop({ title }: { title: string }) {
+  const narrow = useStore((s) => s.narrow);
+  return TAB_ROW && !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} titleHidden lead={<PageHistoryNav />} />;
 }
 
 /**
@@ -234,7 +241,7 @@ export function ThreadView() {
   if (!bot && cloudPaused) {
     return (
       <div className={chatFrame(panelOpen)}>
-        <PageTop title={t('cloud.stateNotice.onHold')} titleHidden lead={<PageHistoryNav />} />
+        <EmptyTop title={t('cloud.stateNotice.onHold')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden"><PausedCloud /></div>
       </div>
     );
@@ -242,7 +249,7 @@ export function ThreadView() {
   if (!bot && anyChat) {
     return (
       <div className={chatFrame(panelOpen)}>
-        <PageTop title={t('chat.tabs.none')} titleHidden lead={<PageHistoryNav />} />
+        <EmptyTop title={t('chat.tabs.none')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <EmptyState className="flex-1 pb-20" title={t('chat.tabs.none')} />
         </div>
@@ -252,7 +259,7 @@ export function ThreadView() {
   if (!bot) {
     return (
       <div className={chatFrame(panelOpen)}>
-        <PageTop title={t('chat.firstBot.title')} titleHidden lead={<PageHistoryNav />} />
+        <EmptyTop title={t('chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <EmptyState
             className="flex-1 pb-20"
