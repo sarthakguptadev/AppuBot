@@ -719,7 +719,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   const [scroller, edges] = useScrollEdges();
   const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
   return (
-    <aside className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
+    <aside data-list="folded" className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
       {IS_WEB ? null : <div className="drag h-16 shrink-0" />}
       <nav ref={scroller} data-drag-scroll className={cn('min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none]', IS_WEB ? 'pt-1' : 'pt-2')} style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
         <ul className="flex flex-col items-center gap-1">
@@ -914,7 +914,7 @@ export function Sidebar() {
     return <FoldedStrip rows={{ pinned, listed: filed.bots }} groups={[...pinnedGroups, ...filed.groups]} selected={{ botId: selectedBotId, groupId: selectedGroupId }} wheres={wheres} />;
   }
   return (
-    <aside className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
+    <aside data-list="open" className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
       <>
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 8px
             apart and off the edges: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
