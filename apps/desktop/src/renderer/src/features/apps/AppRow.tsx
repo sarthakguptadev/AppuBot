@@ -43,15 +43,17 @@ const PILL =
   'ab-press ab-pill squircle no-drag inline-flex h-control shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-medium tracking-ui text-fg ' +
   'hover:bg-surface-3 focus-visible:outline-none';
 
-/** Added at the end of a Marketplace row */
-export const ADDED_PILL =
-  'ab-press ab-pill squircle no-drag inline-flex h-control-sm shrink-0 items-center gap-1 rounded-control-sm bg-[var(--page-hover)] px-2.5 text-ui text-muted ' +
-  'hover:bg-[var(--page-pressed)] hover:text-fg aria-expanded:bg-[var(--page-pressed)] focus-visible:bg-[var(--page-pressed)] focus-visible:outline-none';
+/** The button at the end of a Marketplace row: as wide as its place, which every row has the same */
+export const ROW_BUTTON =
+  'mk-btn ab-press ab-pill squircle no-drag relative inline-flex h-control-sm w-full shrink-0 items-center justify-center gap-1 rounded-control-sm bg-surface-2 px-pad-sm text-ui font-medium tracking-ui whitespace-nowrap ' +
+  'hover:bg-surface-3 aria-expanded:bg-surface-3 focus-visible:bg-surface-3 focus-visible:outline-none';
+/** what it is once the item is there */
+export const ROW_ADDED = `${ROW_BUTTON} text-muted hover:text-fg`;
 
 /**
  * The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Add another account and Disconnect
- * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green; on a
- * Marketplace row (`pill`) Added is a quiet pill.
+ * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green; `pill` is a
+ * Marketplace row's button.
  */
 export function AppAction({ toolkit: t, conns, listed = false, pill = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean; pill?: boolean }) {
   const tr = useT();
@@ -65,7 +67,7 @@ export function AppAction({ toolkit: t, conns, listed = false, pill = false }: {
   if (pending || starting || signingIn) {
     return (
       <Tooltip label={pending || signingIn ? tr('apps.row.finishSignIn') : tr('apps.conn.connecting')}>
-        <button type="button" aria-label={tr('apps.row.connecting', { name: t.name })} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
+        <button type="button" aria-label={tr('apps.row.connecting', { name: t.name })} className={pill ? ROW_BUTTON : cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
           <Spinner size={13} />
         </button>
       </Tooltip>
@@ -84,13 +86,13 @@ export function AppAction({ toolkit: t, conns, listed = false, pill = false }: {
           <button
             {...p}
             type="button"
-            className={pill ? ADDED_PILL : cn(
+            className={pill ? ROW_ADDED : cn(
               'ab-pill squircle no-drag group/added inline-flex h-control shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
               // the word ends at the row's edge, like the pills above and below it
               listed ? '-me-2 font-medium text-success' : 'text-muted hover:text-fg',
             )}
           >
-            {listed ? null : <Icon icon={Check} size={pill ? 13 : 14} />}
+            {listed || pill ? null : <Icon icon={Check} size={14} />}
             {listed ? tr('apps.row.connected') : tr('apps.row.added')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
             <Icon icon={ChevronDown} size={12} className={listed || pill ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
@@ -103,7 +105,7 @@ export function AppAction({ toolkit: t, conns, listed = false, pill = false }: {
   if (t.authKind === 'none' && !isDirectApp(t.slug)) {
     return (
       <Tooltip label={tr('apps.row.noSignIn')}>
-        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />{tr('apps.row.ready')}</span>
+        <span className={cn('inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted', pill && 'w-full justify-center')}>{pill ? null : <Icon icon={Check} size={14} />}{tr('apps.row.ready')}</span>
       </Tooltip>
     );
   }

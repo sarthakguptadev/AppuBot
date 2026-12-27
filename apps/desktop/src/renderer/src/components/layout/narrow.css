@@ -107,13 +107,15 @@ html[data-narrow] .lib-side label { height: 40px; }
 html[data-narrow] .lib-side-here { height: 44px; margin-top: 6px; font-size: var(--text-touch); }
 html[data-narrow] .lib-side [data-side-row] { min-height: 44px; }
 
-/* the Marketplace: its search on a line of its own, under its tabs */
-html[data-narrow] .mk-root .page-bare-row { flex-wrap: wrap; padding: 10px var(--mk-pad) 6px; }
-html[data-narrow] .mk-root .page-bare-tabs { width: calc(100% + 24px); margin-inline: -12px; }
-html[data-narrow] .mk-kinds > * { height: 40px; }
-html[data-narrow] .mk-root .page-bare-actions { width: 100%; flex-wrap: wrap; margin: 0; }
-html[data-narrow] .mk-search { width: 100%; height: 40px; }
+/* the Marketplace: its search the full width, its chips past the edges and on sideways, and what a finger presses reaching past what it sees */
+html[data-narrow] .filter-chip { height: var(--spacing-control-lg); padding-inline: var(--spacing-pad); }
+html[data-narrow] .mk-root { --mk-pad: 16px; }
+html[data-narrow] .mk-search { height: var(--spacing-control-xl); }
 html[data-narrow] .mk-search input { font-size: var(--text-touch); }
+html[data-narrow] .mk-chips { margin-inline: calc(-1 * var(--mk-pad)); padding-inline: var(--mk-pad); overflow-x: auto; scrollbar-width: none; }
+html[data-narrow] .mk-btn { height: var(--spacing-control); }
+html[data-narrow] :is(.mk-btn, .mk-all)::after { content: ''; position: absolute; inset: -8px 0; }
+html[data-narrow] .mk-scroll::-webkit-scrollbar { width: 0; }
 
 /* the workflow board: its zoom over its tools, which scroll where they don't fit */
 html[data-narrow] [data-wf-tools] { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }

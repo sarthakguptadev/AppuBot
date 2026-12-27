@@ -37,7 +37,8 @@ html:not([data-narrow]) [data-lib-slim] .lib-side-top > * { flex: 1 1 0; }
 html[data-platform='web']:not([data-narrow]) .lib-side-top { padding-top: var(--page-row-in); }
 .lib-top { display: flex; flex: none; align-items: center; gap: 12px; height: var(--page-row); padding-inline: 16px; }
 .lib-top .page-bare-actions { flex: none; }
-.lib-top .lib-types { min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.lib-top .lib-types { min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; padding: 0; padding-inline-end: 20px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+.lib-top .lib-types:dir(rtl) { mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent); }
 
 /* No files yet (LibraryStart.tsx): a clip's play mark and a picture, drawn in the page's own pixels (--u, emptyPage.css).
    The page's buttons stay over it. */
