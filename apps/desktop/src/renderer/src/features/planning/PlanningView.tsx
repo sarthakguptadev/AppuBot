@@ -13,6 +13,7 @@ import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
@@ -81,9 +82,11 @@ function useZoneMove(routines: readonly Routine[], loaded: boolean): void {
       )));
       const moved = done.filter(Boolean).length;
       const failed = done.length - moved;
-      pushToast(failed === 0 ? { title: t('planning.tz.moved', { count: moved }), level: 'success' }
-        : moved ? { title: t('planning.tz.partly', { moved, failed }), level: 'warning' }
+      if (!failed) pushDone({ title: t('planning.tz.moved', { count: moved }), level: 'success' });
+      else {
+        pushToast(moved ? { title: t('planning.tz.partly', { moved, failed }), level: 'warning' }
           : { title: t('planning.tz.failed'), level: 'error' });
+      }
     };
     if (getState().toasts.some((x) => x.id === id)) return;
     pushToast({

@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { PLAN_SIGN_IN_ENDED, type PlanId, type PlanSignIn, type PlansView } from '@appubot/protocol';
 import { errorMessage } from '../../lib/gateway';
 import { pushToast, ui } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t } from '../../lib/i18n';
 import { openedPlans } from '../billing/Locked';
 import { useCloud } from '../cloud/cloudAccount';
@@ -102,7 +103,7 @@ function follow(s: PlanSignIn): void {
 async function finished(s: PlanSignIn): Promise<void> {
   if (s.state === 'done') {
     await loadPlans();
-    pushToast({ title: t('brain.plan.connected', { name: PLAN_NAMES[s.plan] }), level: 'success' });
+    pushDone({ title: t('brain.plan.connected', { name: PLAN_NAMES[s.plan] }), level: 'success' });
   }
 }
 
@@ -152,7 +153,7 @@ export async function disconnectPlan(plan: PlanId): Promise<void> {
   try {
     await brainCall('brain.planDisconnect', { plan });
     await loadPlans();
-    pushToast({ title: t('brain.plan.disconnected', { name: PLAN_NAMES[plan] }), level: 'success' });
+    pushDone({ title: t('brain.plan.disconnected', { name: PLAN_NAMES[plan] }), level: 'success' });
   } catch (e) {
     pushToast({ title: t('brain.plan.disconnect'), body: errorMessage(e), level: 'error' });
   } finally {

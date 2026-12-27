@@ -4,7 +4,7 @@ import { Button, Dialog, Field, Input } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { useThisComputer } from '../cloud/thisComputer';
-import { pushToast } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { ProviderMark } from './providerLogos';
 import { useT } from '../../lib/i18n';
 
@@ -29,7 +29,7 @@ export function KeysDialog({ provider: p, method, onClose }: { provider: Provide
     setBusy(false);
     if (!r) return;
     if (!r.ok) return setError(r.message ?? t('agents.keys.rejected', { name: p.name }));
-    pushToast({ title: t('agents.keys.saved', { name: p.name }), body: r.message, level: 'success' });
+    pushDone({ title: t('agents.keys.saved', { name: p.name }), body: r.message, level: 'success' });
     onClose();
   };
 

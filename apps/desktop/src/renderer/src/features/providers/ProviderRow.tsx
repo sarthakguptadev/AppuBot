@@ -9,6 +9,7 @@ import { machineParams, t, useT } from '../../lib/i18n';
 import { LockedButton } from '../billing/Locked';
 import { useThisComputer } from '../cloud/thisComputer';
 import { pushToast, setState, ui } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 
 import { KeysDialog } from './KeysDialog';
 import { refreshCatalog } from './useChoices';
@@ -69,7 +70,7 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     if (r && onCloud && r.ok && deviceSignIn(p)) { await refreshProviders([p.id]); setSignIn(true); }
     else if (r && r.terminal) pushToast({ title: tr('agents.install.title', { name: p.name }), body: r.output.slice(-240) || tr('agents.install.followSteps', { terminal: terminalLabel() }), level: 'info' });
     // installed by AppuBot itself (its own download or its maker's installer): the row reads "Not logged in" now
-    else if (r) pushToast({ title: r.ok ? tr('agents.install.done', { name: p.name }) : tr('agents.install.notDone', { name: p.name }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
+    else if (r) (r.ok ? pushDone : pushToast)({ title: r.ok ? tr('agents.install.done', { name: p.name }) : tr('agents.install.notDone', { name: p.name }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
     setBusy(null);
   };
   const login = async (m: AuthMethod | undefined = methods[0]) => {
@@ -95,7 +96,7 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
       danger: true,
       onConfirm: async () => {
         const r = await call('providers.logout', { id: p.id }, { errorTitle: tr('agents.logout.failed', { name: p.name }) });
-        if (r) pushToast({ title: r.ok ? tr('agents.logout.done', { name: p.name }) : tr('agents.logout.failed', { name: p.name }), body: r.message, level: r.ok ? 'success' : 'warning' });
+        if (r) (r.ok ? pushDone : pushToast)({ title: r.ok ? tr('agents.logout.done', { name: p.name }) : tr('agents.logout.failed', { name: p.name }), body: r.message, level: r.ok ? 'success' : 'warning' });
       },
     });
   const clearKeys = () =>

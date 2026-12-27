@@ -13,6 +13,7 @@ import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
@@ -265,7 +266,7 @@ export function LibraryView() {
     setBar({ face: 'normal' });
     if (last) void native().showInFolder(last);
     if (failedN) pushToast({ level: 'error', title: tn('library.saveFailed', failedN) });
-    else pushToast({ level: 'success', title: tn('library.saved', files.length) });
+    else pushDone({ level: 'success', title: tn('library.saved', files.length) });
   };
 
   const remove = async () => {
@@ -289,7 +290,7 @@ export function LibraryView() {
       pushToast({ level: 'error', title: tn('library.deleteFailed', failedN) });
     } else {
       endSelect();
-      pushToast({ level: 'success', title: tn('library.deleted', all.length) });
+      pushDone({ level: 'success', title: tn('library.deleted', all.length) });
     }
   };
 

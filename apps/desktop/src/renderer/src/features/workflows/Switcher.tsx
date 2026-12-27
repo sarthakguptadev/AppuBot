@@ -8,6 +8,7 @@ import { NO_FOLDERS, folderOf } from '@appubot/chat-core';
 import { Check, ChevronDown, Copy, Download, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2, Upload } from '../../components/ui/icons';
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
 import { dismissToast, pushToast } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
@@ -63,7 +64,9 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   const deleteFolder = async (f: { id: string; name: string }) => {
     const ids = inFolder(f.id).map((x) => x.id);
     if (!(await changeFolders({ type: 'delete', folderId: f.id }))) { failed(); return; }
-    const toast = pushToast({ title: t('workflows.deletedName', { name: f.name }), level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); folder({ type: 'create', id: f.id, name: f.name, ...(ids.length ? { workflowIds: ids } : {}) }); } }] });
+    const toast = newId('t');
+    const undo = () => folder({ type: 'create', id: f.id, name: f.name, ...(ids.length ? { workflowIds: ids } : {}) });
+    pushDone({ id: toast, title: t('workflows.deletedName', { name: f.name }), level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }] }, undo);
   };
   const endEdit = (keep: boolean) => {
     const e = edit;

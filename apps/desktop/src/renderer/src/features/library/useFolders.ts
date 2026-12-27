@@ -8,6 +8,7 @@ import { LIBRARY_MOVE_MAX, changeFolders, newId, type LibraryFolderChange, type 
 import { errorMessage, rpc } from '../../lib/gateway';
 import { onLibraryFolders } from '../../lib/events';
 import { pushToast, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t, tn } from '../../lib/i18n';
 import { batches, childrenOf, freeName, subtreeOf, type FolderInfo } from './folders';
 import { botName } from './botNames';
@@ -42,6 +43,11 @@ export interface FolderOps {
 
 export const FoldersContext = createContext<FolderOps | null>(null);
 export const useFolderOps = (): FolderOps | null => useContext(FoldersContext);
+
+/** files or a folder went somewhere else: said, with the way back */
+function sayMoved(title: string, undo: () => void): void {
+  pushDone({ level: 'success', title, actions: [{ label: t('library.undo'), onClick: undo }] }, undo);
+}
 
 type Snapshot = LibraryFolders;
 const EMPTY: Snapshot = { rev: 0, folders: [], stats: {} };
@@ -166,14 +172,10 @@ export function useFolders(o: {
     made.current.delete(id);
     if (!m) return;
     const name = q.current.shown?.folders.find((f) => f.id === id)?.name ?? '';
-    pushToast({
-      level: 'success',
-      title: tn('library.moved', m.files.length, { folder: name }),
-      actions: [{ label: t('library.undo'), onClick: () => {
-        const f = q.current.shown?.folders.find((x) => x.id === id);
-        if (f) { change({ type: 'delete', id }); live.current.onGone(new Set([id]), f.botId); }
-        putBack(m.files, m.from);
-      } }],
+    sayMoved(tn('library.moved', m.files.length, { folder: name }), () => {
+      const f = q.current.shown?.folders.find((x) => x.id === id);
+      if (f) { change({ type: 'delete', id }); live.current.onGone(new Set([id]), f.botId); }
+      putBack(m.files, m.from);
     });
   };
   /** an open name field ends, keeping its name; a waiting toast shows */
@@ -195,11 +197,7 @@ export function useFolders(o: {
         if (left) return;
         live.current.onChanged();
         const name = folderId ? q.current.shown?.folders.find((f) => f.id === folderId)?.name ?? '' : '';
-        pushToast({
-          level: 'success',
-          title: folderId ? tn('library.moved', files.length, { folder: name }) : tn('library.takenOut', files.length),
-          actions: [{ label: t('library.undo'), onClick: () => putBack(files, from) }],
-        });
+        sayMoved(folderId ? tn('library.moved', files.length, { folder: name }) : tn('library.takenOut', files.length), () => putBack(files, from));
       }, () => live.current.onMoved(from));
     }
   };
@@ -247,13 +245,9 @@ export function useFolders(o: {
       live.current.onGone(ids, f.botId);
       change({ type: 'delete', id }, (r) => {
         live.current.onChanged();
-        pushToast({
-          level: 'success',
-          title: t('library.folder.deleted', { name: f.name, bot }),
-          actions: [{ label: t('library.undo'), onClick: () => {
-            live.current.onMoved(new Map((r.dropped ?? []).map((p) => [p.key, p.folderId])));
-            change({ type: 'restore', folders: gone, placed: r.dropped ?? [] }, () => live.current.onChanged());
-          } }],
+        sayMoved(t('library.folder.deleted', { name: f.name, bot }), () => {
+          live.current.onMoved(new Map((r.dropped ?? []).map((p) => [p.key, p.folderId])));
+          change({ type: 'restore', folders: gone, placed: r.dropped ?? [] }, () => live.current.onChanged());
         });
       });
     },
@@ -269,13 +263,9 @@ export function useFolders(o: {
       const ok = change({ type: 'move', id, parentId, ...(before ? { before } : {}) });
       if (!ok || from === parentId) return;
       const place = parentId ? q.current.shown?.folders.find((x) => x.id === parentId)?.name ?? '' : botName(bots, f.botId);
-      pushToast({
-        level: 'success',
-        title: t('library.folder.moved', { name: f.name, place }),
-        actions: [{ label: t('library.undo'), onClick: () => {
-          const back = next && q.current.shown?.folders.some((x) => x.id === next && x.parentId === from) ? next : undefined;
-          change({ type: 'move', id, parentId: from, ...(back ? { before: back } : {}) });
-        } }],
+      sayMoved(t('library.folder.moved', { name: f.name, place }), () => {
+        const back = next && q.current.shown?.folders.some((x) => x.id === next && x.parentId === from) ? next : undefined;
+        change({ type: 'move', id, parentId: from, ...(back ? { before: back } : {}) });
       });
     },
     settle,

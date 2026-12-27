@@ -9,6 +9,7 @@ import { getLocale } from '@appubot/chat-core';
 import { machineParams, t, useT } from '../../lib/i18n';
 import { IS_MAC, IS_WEB } from '../../lib/platform';
 import { pushToast, setState, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { ProviderMark } from '../providers/providerLogos';
 import { useBrainComputer } from '../brain/brainSandbox';
 import { cloudClientIfAny, useCloudLink } from './cloudClient';
@@ -63,7 +64,7 @@ function ClaudeTokenDialog({ provider: p, onClose }: { provider: Provider; onClo
     try {
       const r = await rpc('providers.setKeys', { id: p.id, methodId: method?.id ?? CLAUDE_TOKEN_METHOD, values: { [CLAUDE_TOKEN_VAR]: value } });
       if (!r.ok) { setError(r.message ?? t('cloud.agents.badToken', { name: p.name })); return; }
-      pushToast({ title: cloudWords('cloud.agents.signedInCloud', { name: p.name }), body: r.message, level: 'success' });
+      pushDone({ title: cloudWords('cloud.agents.signedInCloud', { name: p.name }), body: r.message, level: 'success' });
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -156,7 +157,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
     const l = payload as DeviceLogin;
     if (l.id !== p.id) return;
     setLogin(l);
-    if (l.state === 'done') pushToast({ title: here ? t('cloud.agents.signedInHere', { name: p.name }) : cloudWords('cloud.agents.signedInCloud', { name: p.name }), level: 'success' });
+    if (l.state === 'done') pushDone({ title: here ? t('cloud.agents.signedInHere', { name: p.name }) : cloudWords('cloud.agents.signedInCloud', { name: p.name }), level: 'success' });
   }), [p.id]);
   // started once (a second mount in development must not start a second login)
   useEffect(() => {
@@ -327,7 +328,7 @@ async function signInOnDesktop(p: Provider, m: AuthMethod | undefined): Promise<
   if (!(await openBotComputer(null, { signIn: p.name }))) return;
   try {
     const r = await rpc('providers.authenticate', { id: p.id, methodId: m?.id }, { timeoutMs: 15 * 60_000 });
-    pushToast({ title: r.ok ? cloudWords('cloud.agents.signedInCloud', { name: p.name }) : t('cloud.agents.finishDesktop'), body: r.message, level: r.ok ? 'success' : 'info' });
+    (r.ok ? pushDone : pushToast)({ title: r.ok ? cloudWords('cloud.agents.signedInCloud', { name: p.name }) : t('cloud.agents.finishDesktop'), body: r.message, level: r.ok ? 'success' : 'info' });
   } catch (e) {
     pushToast({ title: t('cloud.agents.couldntSignIn', { name: p.name }), body: errorMessage(e), level: 'error' });
   }

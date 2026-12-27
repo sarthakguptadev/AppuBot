@@ -14,6 +14,7 @@ import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { errorMessage } from '../../lib/gateway';
 import { t, useT } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { brainCall, useBrain } from './brainStore';
 
 const parentOf = (path: string): string => {
@@ -80,7 +81,7 @@ function HomeRow({ f, path, onOpen }: { f: BrainFile; path: string; onOpen: (p: 
     setBusy(true);
     try {
       const r = await brainCall('brain.download', { path }, 120_000);
-      pushToast({
+      pushDone({
         title: t('brain.files.saved'), body: f.name, level: 'success',
         actions: [{ label: SHOW_IN_FOLDER, onClick: () => void native().showInFolder(r.path) }],
       });

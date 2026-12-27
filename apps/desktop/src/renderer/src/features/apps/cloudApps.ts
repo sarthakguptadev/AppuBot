@@ -17,6 +17,7 @@ import { APPS_SIGNED_IN_LINK, type AppToolkit } from '@appubot/protocol';
 import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast, setState, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t as tr } from '../../lib/i18n';
 import { cloudWords } from '../cloud/cloudWords';
 
@@ -83,7 +84,7 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
     await connected(client);
     const r = await client.call('apps.finishSignIn', back);
     if (onCloud()) setState({ apps: r.status });
-    if (r.ok) pushToast({ title: tr('apps.cloud.ready'), body: cloudWords('apps.cloud.ready.body'), level: 'success' });
+    if (r.ok) pushDone({ title: tr('apps.cloud.ready'), body: cloudWords('apps.cloud.ready.body'), level: 'success' });
     else if (!back.error) pushToast({ title: tr('apps.cloud.notFinished'), body: r.status.error ?? tr('apps.cloud.notFinished.body'), level: 'error' });
   } catch (e) {
     pushToast({ title: tr('apps.cloud.finishFailed'), body: errorMessage(e), level: 'error' });

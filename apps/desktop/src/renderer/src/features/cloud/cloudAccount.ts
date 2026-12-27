@@ -9,6 +9,7 @@ import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerCla
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
@@ -329,14 +330,14 @@ export async function loadTeam(team: string): Promise<CloudTeam | undefined> {
 export async function inviteToTeam(team: string, email: string, role: CloudTeamRole = 'member'): Promise<boolean> {
   const r = await act(busyKey('invite', team), t('cloud.account.err.invite'), () => cloudCall('cloudAccount.invite', { team, email, role }));
   takeTeam(r);
-  if (r) pushToast({ title: t('cloud.account.inviteSent'), body: t('cloud.account.inviteSent.body', { email }), level: 'success' });
+  if (r) pushDone({ title: t('cloud.account.inviteSent'), body: t('cloud.account.inviteSent.body', { email }), level: 'success' });
   return !!r;
 }
 
 export async function resendInvite(team: string, inviteId: string): Promise<void> {
   const r = await act(busyKey(`resend-${inviteId}`, team), t('cloud.account.err.resend'), () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
   takeTeam(r);
-  if (r) pushToast({ title: t('cloud.account.inviteResent'), level: 'success' });
+  if (r) pushDone({ title: t('cloud.account.inviteResent'), level: 'success' });
 }
 
 /** Admins: take an invite back; `dropSeat` also lowers the seats by one at the renewal. */
@@ -380,7 +381,7 @@ export async function leaveTeam(team: string): Promise<boolean> {
 /** Accept an invite addressed to this person's email: the team's computer joins the switcher. */
 export async function acceptInvite(inviteId: string): Promise<boolean> {
   const r = await act(busyKey(`accept-${inviteId}`), t('cloud.account.err.join'), () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
-  if (r) { pushToast({ title: t('cloud.account.joined', { team: r.name }), body: t('cloud.account.joined.body'), level: 'success' }); await loadCloud(); }
+  if (r) { pushDone({ title: t('cloud.account.joined', { team: r.name }), body: t('cloud.account.joined.body'), level: 'success' }); await loadCloud(); }
   return !!r;
 }
 

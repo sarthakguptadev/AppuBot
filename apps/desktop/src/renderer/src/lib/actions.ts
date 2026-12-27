@@ -9,6 +9,7 @@ import {
   byId, dropLocalReply, getState, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
   type Conversation,
 } from './store';
+import { pushDone } from './done';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { forgetBot, leaveBot } from './botRemoval';
@@ -32,7 +33,7 @@ export async function call<M extends MethodName>(
   const on = activeComputer();
   try {
     const res = await rpc(method, params, opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : undefined);
-    if (opts.success) pushToast({ title: opts.success, level: 'success' });
+    if (opts.success) pushDone({ title: opts.success, level: 'success' });
     return res;
   } catch (e) {
     toastCallError(e, opts.errorTitle, on);

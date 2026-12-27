@@ -22,6 +22,7 @@ import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } fro
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
 import { dismissToast, getState, macSettingsOf, pushToast } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { playSound } from '../../../lib/sounds';
 
 type Theme = Settings['theme'];
@@ -79,14 +80,14 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
     void updateMacSettings({ customThemes: custom.filter((c) => c.id !== p.id), ...(wasOn ? { palette: DEFAULT_PALETTE } : {}) }).then((ok) => {
       if (!ok) return;
       const toast = `theme-removed-${p.id}`;
-      pushToast({
+      const undo = () => {
+        const now = macSettingsOf(getState())?.customThemes ?? [];
+        void updateMacSettings({ customThemes: withThemeBack(now, p, at), ...(wasOn ? { palette: p.id } : {}) });
+      };
+      pushDone({
         id: toast, title: t('appearance.theme.removed', { name: nameOf(p) }), level: 'info',
-        actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => {
-          dismissToast(toast);
-          const now = macSettingsOf(getState())?.customThemes ?? [];
-          void updateMacSettings({ customThemes: withThemeBack(now, p, at), ...(wasOn ? { palette: p.id } : {}) });
-        } }],
-      });
+        actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }],
+      }, undo);
     });
   };
   return (

@@ -1,4 +1,5 @@
 import { pushToast } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t } from '../../lib/i18n';
 import { bytesAt } from '../../lib/blobUrl';
 
@@ -8,7 +9,7 @@ import { bytesAt } from '../../lib/blobUrl';
  */
 export function copyText(text: string): void {
   void navigator.clipboard.writeText(text).then(
-    () => pushToast({ title: t('chat.markdown.copied'), level: 'success' }),
+    () => pushDone({ title: t('chat.markdown.copied'), level: 'success' }),
     () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
   );
 }

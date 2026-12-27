@@ -15,6 +15,7 @@ import { TAB_ROW } from '../../lib/tabRow';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
 import { SIDEBAR_WIDTH, chatThreadFor, getState, pushToast, setState, threadFor, ui, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -448,7 +449,7 @@ function useBotMenu({ bot, where, chat, unread, threadsOf }: {
       makeGroup: () => there(() => { if (getState().groupsSupported) ui.openModal({ kind: 'group', withBotId: bot.id }); }),
       openWorkspace: () => (away ? void localGateway().call('system.openPath', { path: bot.workspace }).catch(() => undefined) : void call('system.openPath', { path: bot.workspace })),
       copyId: () => void navigator.clipboard.writeText(bot.id).then(
-        () => pushToast({ title: t('ui.code.copied'), level: 'success' }),
+        () => pushDone({ title: t('ui.code.copied'), level: 'success' }),
         () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
       ),
       remove: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),

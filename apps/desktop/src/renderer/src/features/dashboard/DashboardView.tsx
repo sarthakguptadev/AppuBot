@@ -15,6 +15,7 @@ import { useThisComputer } from '../cloud/thisComputer';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
 import { useWindowEntry } from './windowEntry';
@@ -214,7 +215,8 @@ function Board({ cards }: { cards: DashboardCard[] }) {
     void change({ cards: cards.filter((c) => c.id !== card.id) }, () => rpc('dashboard.remove', { id: card.id }), failTitle).then((ok) => {
       if (!ok) return;
       const toast = `dashboard-removed-${card.id}`;
-      pushToast({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle)); } }] });
+      const undo = () => void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle));
+      pushDone({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }] }, undo);
     });
   };
 

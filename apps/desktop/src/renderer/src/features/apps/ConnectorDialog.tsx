@@ -6,7 +6,8 @@ import {
   BotAvatar, Button, CardSection, Dialog, FIELD_HINT, FIELD_LABEL, Field, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION,
   SETTINGS_ROW_TITLE, SettingsSegmented, Spinner, StatusDot, Switch, Textarea, cn,
 } from '../../components/ui';
-import { pushToast, useStore } from '../../lib/store';
+import { useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { checkConnector, removeConnector, saveConnector, setConnectorBots, setConnectorTool, signInConnector, signOutConnector, useConnector } from './connectorsData';
 import { connectorSummary, joinArgs, splitArgs } from './connectorText';
 import { tn, useT } from '../../lib/i18n';
@@ -223,7 +224,7 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
     for (const c of found.connectors) { const s = await saveConnector(c); if (s) saved.push(s); }
     setBusy(false);
     if (!saved.length) return;
-    pushToast({ title: saved.length === 1 ? tr('apps.cd.added', { name: saved[0]!.name }) : tn('apps.cd.addedN', saved.length), level: 'success' });
+    pushDone({ title: saved.length === 1 ? tr('apps.cd.added', { name: saved[0]!.name }) : tn('apps.cd.addedN', saved.length), level: 'success' });
     onDone(saved.length === 1 ? saved[0] : undefined);
   };
   return (

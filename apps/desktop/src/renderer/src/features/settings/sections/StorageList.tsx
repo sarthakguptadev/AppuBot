@@ -10,6 +10,7 @@ import { confirm } from '../../../lib/actions';
 import { GatewayError, errorMessage, rpc } from '../../../lib/gateway';
 import { remember } from '../../../lib/remembered';
 import { pushToast, useStore } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { t, tn, useT } from '../../../lib/i18n';
 import { listNames } from '../../transfer/transferPlan';
 import { PAGE, SEARCH_FROM, firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick, type StorageOrder } from '../storagePick';
@@ -70,7 +71,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         const r = await rpc('storage.remove', { part, ids }, { timeoutMs: 180_000 });
         remember('storage', r.summary);
         if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}) });
-        else pushToast({ level: 'success', title: t('prefs.storage.deleted', { what }) });
+        else pushDone({ level: 'success', title: t('prefs.storage.deleted', { what }) });
         await load();
       },
     });

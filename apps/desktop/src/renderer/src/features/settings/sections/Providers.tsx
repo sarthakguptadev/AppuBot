@@ -10,6 +10,7 @@ import { machineParams, t, tn, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { native } from '../../../lib/native';
 import { agentRowId, byId, pushToast, setState, ui, upsertBy, useStore } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
 import { AddMark } from '../../providers/providerLogos';
 import { AddDialog } from '../../providers/AddDialog';
@@ -78,7 +79,7 @@ async function updateProvider(p: Provider): Promise<void> {
   try { r = await updateAgent(p); } catch (e) { toastCallError(e, t('prefs.providers.updateFailed', { name: p.name })); return; }
   // the agent's own update notice, when it's up, already tells the outcome
   if (useStore.getState().toasts.some((t) => t.id === `agent-update:${p.id}`)) return;
-  pushToast(r.ok
+  (r.ok ? pushDone : pushToast)(r.ok
     ? { title: t('prefs.providers.updated', { name: p.name }), body: r.message, level: 'success' }
     : { title: t('prefs.providers.updateFailed', { name: p.name }), body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
 }

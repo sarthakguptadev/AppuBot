@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronsUpDown, X } from '../../components/ui/icons
 import { BotAvatar, Button, FIELD_CLASS, Icon, MENU_ITEM, MENU_ITEM_IDLE, Menu, Popover, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useT } from '../../lib/i18n';
 import { SchedulePicker } from '../routines/SchedulePicker';
 import { DEFAULT_SENTENCE, dateValue, scheduleFields, type Sentence } from '../routines/scheduleSentence';
@@ -210,7 +211,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     }
     setSaving(false);
     featureUsed('planning');
-    pushToast({ title: t('routines.created'), level: 'success' });
+    pushDone({ title: t('routines.created'), level: 'success' });
     if (droppedSettings(sent, res)) pushToast({ title: t('planning.create.older'), level: 'warning' });
     setState((s) => ({ routines: upsertBy(s.routines, res, byId) }));
     ended.current = 'saved';

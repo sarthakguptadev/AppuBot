@@ -11,6 +11,7 @@ import { Icon, inFocusedField, openContextMenu, type MenuItems } from '../../com
 import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import { dismissToast, pushToast } from '../../lib/store';
+import { IS_WEB } from '../../lib/platform';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { BranchLabels } from './steps/ConditionBody';
@@ -285,6 +286,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     setSelected(new Set());
     const said = gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size });
     say(said);
+    // on the web ⌘Z on the board is the way back, with no notice
+    if (IS_WEB) { stage.current?.focus(); return; }
     // Undo on the notice takes the delete back while nothing has changed on the board since
     const toast = stepNotice({ title: said, level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); if (boardRef.current.doc === after) boardRef.current.undo(); } }] });
   };

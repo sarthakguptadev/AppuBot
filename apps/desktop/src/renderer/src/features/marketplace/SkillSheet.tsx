@@ -8,6 +8,7 @@ import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { pushToast, setState, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { refreshSkills, useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
 import { skillKey } from '../skills/SkillsPanel';
@@ -49,7 +50,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       const k = await rpc('skills.install', { botId: bot.id, slug: skill.slug });
       setState((s) => ({ skills: upsertBy(s.skills, k, skillKey) }));
       featureUsed('marketplace');
-      pushToast({ title: t('marketplace.added', { name: bot.name }), level: 'success' });
+      pushDone({ title: t('marketplace.added', { name: bot.name }), level: 'success' });
       onClose();
     } catch (e) {
       pushToast(tooOld(e)

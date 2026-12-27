@@ -8,6 +8,7 @@ import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { useThisComputer } from '../cloud/thisComputer';
 import { byId, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { ProviderActions, ProviderStatusBadge, refreshProviders } from './ProviderRow';
 import { reloadEndpoints, useEndpoints } from './endpoints';
 import { AddMark } from './providerLogos';
@@ -246,7 +247,7 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
     const hint = await makeOpenCodeReady();
     await Promise.all([reloadEndpoints(), refreshProviders()]);
     setSaving(false);
-    pushToast({
+    (hint ? pushToast : pushDone)({
       title: edit ? tr('agents.custom.saved', { name: res.name }) : tr('agents.custom.added', { name: res.name }),
       body: hint ?? tn('agents.custom.inList', res.models.length),
       level: hint ? 'warning' : 'success',

@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const build = vi.hoisted(() => ({ web: true }));
+vi.mock('./platform', async (orig) => {
+  const real = await orig<typeof import('./platform')>();
+  return Object.defineProperty({ ...real }, 'IS_WEB', { get: () => build.web, enumerable: true });
+});
+
+import { canUndoHere, pushDone, undoHere } from './done';
+import { getState, setState } from './store';
+
+const said = () => getState().toasts.map((x) => x.title);
+
+beforeEach(() => {
+  build.web = true;
+  setState({ toasts: [], mainPage: 'dashboard', selectedBotId: 'b1', selectedGroupId: null, settingsSection: null });
+  while (canUndoHere()) undoHere();
+});
+
+describe('saying the person’s own action worked', () => {
+  it('shows nothing on the web, and the notice on the desktop', () => {
+    pushDone({ title: 'Copied', level: 'success' });
+    expect(said()).toEqual([]);
+    expect(canUndoHere()).toBe(false);
+    build.web = false;
+    pushDone({ title: 'Copied', level: 'success' }, () => undefined);
+    expect(said()).toEqual(['Copied']);
+    expect(canUndoHere()).toBe(false);
+  });
+
+  it('undoes the last thing first, each once', () => {
+    const undone: string[] = [];
+    pushDone({ title: 'One removed', level: 'info' }, () => undone.push('one'));
+    pushDone({ title: 'Two removed', level: 'info' }, () => undone.push('two'));
+    undoHere();
+    expect(undone).toEqual(['two']);
+    undoHere();
+    undoHere();
+    expect(undone).toEqual(['two', 'one']);
+    expect(said()).toEqual([]);
+  });
+
+  it('leaves alone what was done on another page', () => {
+    const undone = vi.fn();
+    pushDone({ title: 'Removed', level: 'info' }, undone);
+    setState({ mainPage: 'library' });
+    expect(canUndoHere()).toBe(false);
+    undoHere();
+    expect(undone).not.toHaveBeenCalled();
+  });
+});

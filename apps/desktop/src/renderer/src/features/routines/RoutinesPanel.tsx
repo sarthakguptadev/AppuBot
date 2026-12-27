@@ -7,7 +7,8 @@ import { call, confirm, openThread } from '../../lib/actions';
 import { optimisticCall } from '../../lib/optimistic';
 import { routineScheduleText, timeAgo, timeUntil } from '@appubot/chat-core';
 import { useNow } from '../../lib/hooks';
-import { byId, getState, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { byId, getState, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
@@ -16,7 +17,7 @@ export async function runRoutineNow(r: Routine): Promise<void> {
   const thread = await call('routines.runNow', { id: r.id }, { errorTitle: t('routines.error.run') });
   if (!thread) return;
   setState((s) => ({ threads: upsertBy(s.threads, thread, byId) }));
-  pushToast({ title: t('routines.running', { name: r.name }), level: 'info', threadId: thread.id });
+  pushDone({ title: t('routines.running', { name: r.name }), level: 'info', threadId: thread.id });
   await openThread(thread.id);
 }
 

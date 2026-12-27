@@ -3,6 +3,8 @@ import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
 import { cn, isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
+import { canUndoHere, undoHere } from '../../lib/done';
+import { isEditable } from '../ui/contextMenuEvents';
 import { chordMatches, closeTabKey, commandChord, tabStepKey, type KeyCommand } from '../../lib/keys';
 import { closeChatTab, cycleChatTab, tabsNow, watchChatTabs } from './chatTabState';
 import { toggleBotPanel } from '../../features/chat/ChatHeader';
@@ -56,6 +58,9 @@ function useShortcuts(): void {
     const m = getState().modal;
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
+  // on the web, ⌘Z takes back what a notice's Undo would (lib/done.ts); a field being typed in keeps its own undo
+  useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'z'
+    && !isEditable(e.target) && !isEditable(document.activeElement) && !isDialogOpen() && canUndoHere(), undoHere);
   useHotkey((e) => is(e, 'settings'), () => openSettingsHere());
   useHotkey((e) => is(e, 'keyboard'), () => openSettingsHere('keyboard'));
   // ⇧Esc from anywhere in the window: back to typing in the chat on screen (not while a dialog holds the keys)
