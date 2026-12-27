@@ -13,6 +13,7 @@ import { pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from '../chat/Markdown';
 import { FileTile, ImageBox } from '../chat/MediaParts';
+import { useDeletedParts } from '../chat/deletedParts';
 import { AnsweredLookContext, type AnsweredLook } from '../chat/Answered';
 import { SEND } from '../chat/Composer';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
@@ -82,8 +83,9 @@ export function Bubble({ m, steps, bot }: { m: Message; steps: readonly Workflow
   const asked = questions.length ? m.parts.findIndex((p) => p.type === 'question') : -1;
   const text = messageText(asked < 0 ? m : { parts: m.parts.slice(0, asked) });
   const later = asked < 0 ? '' : messageText({ parts: m.parts.slice(asked) });
-  const files = m.parts.flatMap((p) => (p.type === 'file' ? [p.file] : []));
-  const images = m.parts.flatMap((p) => (p.type === 'image' ? [{ part: p }] : []));
+  const deleted = useDeletedParts(m);
+  const files = m.parts.flatMap((p, i) => (p.type === 'file' && !deleted.has(i) ? [p.file] : []));
+  const images = m.parts.flatMap((p, i) => (p.type === 'image' && !deleted.has(i) ? [{ part: p }] : []));
   if (!own && m.status === 'error' && !text && !later) return <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p>;
   return (
     <div className="wf-chat-entry" data-own={own ? '' : undefined}>
