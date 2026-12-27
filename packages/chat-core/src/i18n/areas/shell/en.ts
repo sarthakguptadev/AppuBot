@@ -248,7 +248,7 @@ export const en = {
   'marketplace.categories': 'Categories',
   'marketplace.all': 'All',
   'marketplace.recommended': 'Recommended',
-  'marketplace.seeAll': 'See all',
+  'marketplace.seeAll': 'View all',
   'marketplace.empty': 'Nothing found',
   'marketplace.failed': 'Couldn’t load the Marketplace',
   'marketplace.bot': 'Bot',

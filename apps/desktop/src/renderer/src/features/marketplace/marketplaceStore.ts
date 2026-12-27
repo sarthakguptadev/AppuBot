@@ -27,7 +27,8 @@ interface MarketState {
 
 export const useMarketplace = create<MarketState>()(() => ({ tab: 'all', query: '', category: '', open: null, appsView: 'browse', appsAdd: false }));
 
-export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? {} : { tab, category: '' }));
+/** a kind's chip: that kind, every category (the one on screen pressed again leaves its category, or the connected apps) */
+export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? { category: '', appsView: 'browse' } : { tab, category: '' }));
 export const setMarketQuery = (query: string): void => useMarketplace.setState(query.trim() ? { query, appsView: 'browse' } : { query });
 export const setMarketCategory = (category: string): void => useMarketplace.setState({ category, appsView: 'browse' });
 export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open, appsAdd: false });

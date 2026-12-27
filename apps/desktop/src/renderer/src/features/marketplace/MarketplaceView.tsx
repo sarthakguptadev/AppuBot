@@ -1,24 +1,24 @@
-// The Marketplace: every bot and skill on appu.bot and every app a bot can use, in the rail beside Workflows. Its top
-// row picks All, Bots, Skills or Apps and searches; All has some of each (AllTab), the others their categories as chips
-// on a bar that stays put (as many as fit, the rest under More), then every item as a row. A row opens its sheet
+// The Marketplace: every bot and skill on appu.bot and every app a bot can use, in the rail beside Workflows. Over the
+// list, and staying put as it scrolls, the search across the page and one row of chips: All, Bots, Skills or Apps, then
+// the chosen kind's categories (as many as fit, the rest under More). All has some of each kind (AllTab), the others
+// every item as a row. A row opens its sheet
 // (BotSheet, SkillSheet, AppSheet), where Add brings it in; a bot's or skill's own Add opens the same sheet, an app's
 // connects it; a bot already added from here, or a skill a bot has, says Added. A site Add opens a sheet here too
 // (marketplaceStore.ts), so nothing is added before Add.
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { AlertCircle, Search } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, cn } from '../../components/ui';
-import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { Button, EmptyState, FilterChip, Icon } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
+import { ComputerPicker } from '../cloud/ComputerPicker';
 import { categoryChips, clearMarketSearch, filterBots, filterSkills, openMarketSheet, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
 import { AllTab } from './AllTab';
 import { AppSheet } from './AppSheet';
-import { AppsTab } from './AppsTab';
+import { AppCategories, AppsTab } from './AppsTab';
 import { BotSheet } from './BotSheet';
-import { TAB_LOOKS } from './kinds';
-import { BotRow, CategoryChips, Loading, SkillRow } from './MarketRow';
+import { ActionSizer, BotRow, CategoryChips, Loading, SkillRow, useActionWidth } from './MarketRow';
 import { SkillSheet } from './SkillSheet';
 import './marketplace.css';
 
@@ -33,7 +33,7 @@ export function MarketplaceView() {
   useEscapeClosesPage();
   const list = tab === 'bots' ? bots : skills;
   const chips = useMemo(() => categoryChips(tab, bots.index, skills.index), [tab, bots.index, skills.index]);
-  const total = tab === 'bots' ? bots.index?.bots.length ?? 0 : skills.index?.skills.length ?? 0;
+  const [sizer, actionWidth] = useActionWidth();
   const shownBots = useMemo(() => (bots.index ? filterBots(bots.index, query, category) : []), [bots.index, query, category]);
   const shownSkills = useMemo(() => (skills.index ? filterSkills(skills.index, query, category) : []), [skills.index, query, category]);
   const count = tab === 'bots' ? shownBots.length : shownSkills.length;
@@ -60,21 +60,19 @@ export function MarketplaceView() {
   }
 
   return (
-    <PageFrame
-      bare
-      titleHidden
-      title={t('marketplace.title')}
-      className="mk-root"
-      computer
-      tabs={<Kinds value={tab} onChange={setMarketTab} />}
-      actions={<SearchField value={query} onChange={setMarketQuery} />}
-    >
-      <div className="mk-scroll">
-        {chips.length ? (
-          <div className="mk-bar">
-            <CategoryChips key={tab} categories={chips} total={total} value={category} />
-          </div>
-        ) : null}
+    <PageFrame bare titleHidden title={t('marketplace.title')} className="mk-root">
+      <div className="mk-top">
+        <div className="mk-find">
+          <SearchField value={query} onChange={setMarketQuery} />
+          <ComputerPicker variant="page" />
+        </div>
+        <div className="mk-chips">
+          <Kinds value={tab} onChange={setMarketTab} />
+          {tab === 'apps' ? <AppCategories value={category} /> : <CategoryChips key={tab} categories={chips} value={category} />}
+        </div>
+      </div>
+      <div className="mk-scroll" style={{ '--mk-act': actionWidth ? `${actionWidth}px` : undefined } as CSSProperties}>
+        <ActionSizer of={sizer} />
         {body}
       </div>
       <BotSheet slug={open?.kind === 'bot' ? open.slug : null} onClose={() => openMarketSheet(null)} />
@@ -86,7 +84,7 @@ export function MarketplaceView() {
 
 const TABS: readonly MarketTab[] = ['all', 'bots', 'skills', 'apps'];
 
-/** All, Bots, Skills or Apps, at the top row's start; ← → Home End move between them */
+/** All, Bots, Skills or Apps, at the chips' start; ← → Home End move between them */
 function Kinds({ value, onChange }: { value: MarketTab; onChange: (v: MarketTab) => void }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
@@ -99,17 +97,10 @@ function Kinds({ value, onChange }: { value: MarketTab; onChange: (v: MarketTab)
     row.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
   };
   return (
-    <div ref={row} role="tablist" aria-label={t('marketplace.title')} onKeyDown={onKey} className="mk-kinds">
+    <div ref={row} role="tablist" aria-label={t('marketplace.title')} onKeyDown={onKey} className="mk-group">
       {TABS.map((v) => {
         const on = v === value;
-        const { icon, label, tone } = TAB_LOOKS[v];
-        return (
-          <button key={v} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onChange(v)} className={cn(SEGMENT, 'h-8 shrink-0 px-3 text-copy font-medium', on ? 'text-fg' : 'text-muted hover:bg-[var(--page-hover)] hover:text-fg')}>
-            {on ? <SegmentChip raised={false} /> : null}
-            <Icon icon={icon} size={16} className={cn('relative', tone)} />
-            <span className="relative">{t(label)}</span>
-          </button>
-        );
+        return <FilterChip key={v} role="tab" aria-selected={on} tabIndex={on ? 0 : -1} on={on} label={t(`marketplace.${v}`)} onClick={() => onChange(v)} />;
       })}
     </div>
   );
@@ -119,7 +110,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
   const t = useT();
   return (
     <label className="mk-search">
-      <Icon icon={Search} size={14} className="shrink-0" />
+      <Icon icon={Search} size={16} className="shrink-0" />
       <input
         type="search"
         value={value}
