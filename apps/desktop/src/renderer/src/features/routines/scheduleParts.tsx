@@ -9,7 +9,7 @@ import { tn, useT } from '../../lib/i18n';
 import { DEFAULT_WINDOW, HOUR_STEPS, WEEKDAYS, dateValue, runsPerDay, type HoursWindow } from './scheduleSentence';
 
 /** a part of the sentence: its value, opening its choices */
-export const CHIP = 'sched-chip squircle inline-flex h-control-sm min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[4px] bg-surface-2 px-3 text-copy whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] disabled:opacity-50';
+export const CHIP = 'sched-chip ab-pill squircle inline-flex h-control-sm min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-control-sm bg-surface-2 px-3 text-copy whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] disabled:opacity-50';
 /** the days in the strip: Sunday first */
 const STRIP = [0, 1, 2, 3, 4, 5, 6];
 

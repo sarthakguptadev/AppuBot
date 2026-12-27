@@ -592,10 +592,12 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
           />
         </div>
         {bad.length ? <p className="-mt-2 text-note text-warning">{t(bad.some((b) => onTeam.has(b)) ? (bad.some((b) => !onTeam.has(b)) ? 'cloud.teams.bad.both' : 'cloud.teams.bad.onTeam') : 'cloud.teams.bad.notEmail')}</p> : null}
-        {ws ? null : <div className="flex flex-wrap items-center gap-3">
-          <span className={FIELD_LABEL}>{t('cloud.teams.role')}</span>
-          <SettingsSegmented label={t('cloud.teams.role')} value={role} onChange={setRole} options={[{ value: 'member', label: t('cloud.teams.member') }, { value: 'admin', label: t('cloud.teams.admin') }]} />
-          <span className="text-note text-muted">{teamRoleNote(role)}</span>
+        {ws ? null : <div className="flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={FIELD_LABEL}>{t('cloud.teams.role')}</span>
+            <span className="text-end text-note text-muted">{teamRoleNote(role)}</span>
+          </div>
+          <SettingsSegmented fill label={t('cloud.teams.role')} value={role} onChange={setRole} options={[{ value: 'member', label: t('cloud.teams.member') }, { value: 'admin', label: t('cloud.teams.admin') }]} />
         </div>}
         {short > 0 && ws ? (
           <div role="alert" className="flex items-center gap-2.5 rounded-card bg-warning-soft p-3 text-ui text-warning">
