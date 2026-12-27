@@ -343,7 +343,7 @@ function RolePicker({ team, id, role, email }: { team: string; id: string; role:
 }
 
 const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
-const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_104px_112px_28px] items-center gap-3 px-4 py-2.5';
+const ROW_GRID = 'team-row grid grid-cols-[minmax(0,1fr)_104px_112px_28px] items-center gap-3 px-4 py-2.5';
 
 /** The team's people: everyone sees the list; admins change roles, remove people, resend and take invites back. */
 export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: CloudTeamView }) {
