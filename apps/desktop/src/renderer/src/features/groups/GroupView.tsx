@@ -72,7 +72,7 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
         align="center"
         trigger={(p) => (
           <button {...p} type="button" aria-label={tr('groups.view.actions')} className="chat-identity-btn no-drag">
-            <span className="chat-identity-orb">{IS_WEB ? <GroupTile members={members} size={STANDING[Math.min(members.length, STANDING.length - 1)]} bare /> : <GroupTile members={members} size={34} bare={members.length < 2} />}</span>
+            <span className="chat-identity-orb">{IS_WEB ? <GroupTile members={members} working={group.working} size={STANDING[Math.min(members.length, STANDING.length - 1)]} bare /> : <GroupTile members={members} size={34} bare={members.length < 2} />}</span>
             <span className="chat-identity-name"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
           </button>
         )}

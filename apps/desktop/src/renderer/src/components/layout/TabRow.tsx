@@ -249,8 +249,10 @@ interface ShellProps {
 }
 
 /** one tab: what it shows (`face`, `title`, `after` it), its × and `own` rows over its menu's Close ones */
-function TabShell({ id, picked, lone, menuOpen, onDown, onOpen, onClose, onMenu, onKey, face, title, after, own }: ShellProps & {
+function TabShell({ state, id, picked, lone, menuOpen, onDown, onOpen, onClose, onMenu, onKey, face, title, after, own }: ShellProps & {
   face: ReactNode; title: string; after?: ReactNode; own?: () => MenuItems;
+  /** what it is doing, for a screen reader */
+  state?: string | false;
 }) {
   const t = useT();
   return (
@@ -258,7 +260,7 @@ function TabShell({ id, picked, lone, menuOpen, onDown, onOpen, onClose, onMenu,
       role="tab"
       tabIndex={picked ? 0 : -1}
       aria-selected={picked}
-      aria-label={title}
+      aria-label={state ? `${title}, ${state}` : title}
       data-tab-id={id}
       data-menu-open={menuOpen ? '' : undefined}
       title={title}
@@ -320,7 +322,7 @@ function WorkflowTab({ workflowId, ...shell }: ShellProps & { workflowId: string
   return <TabShell {...shell} face={<Icon icon={Waypoints} size={16} />} title={name} after={running ? dot(t('workflows.tabs.running'), 'bg-[var(--page-success)]') : null} />;
 }
 
-/** a bot's chat: its face (working while a chat of its runs), and a dot while a reply in any of its threads is unread */
+/** a bot's chat: its face (working while a chat of its runs), and a dot while it waits on you, or while a reply in any of its threads is unread */
 function BotTab({ botId, ...shell }: ShellProps & { botId: string }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === botId));
   return bot ? <KnownBotTab bot={bot} {...shell} /> : null;
@@ -329,14 +331,15 @@ function KnownBotTab({ bot, ...shell }: ShellProps & { bot: Bot }) {
   const t = useT();
   const work = useWorkMood(bot.id);
   const kind = useWorkKind(bot.id);
-  const needsYou = useStore((s) => s.pendingPermissions.some((p) => !p.resolvedAt && s.threads.some((x) => x.id === p.threadId && x.botId === bot.id)));
+  const needsYou = useStore((s) => s.threads.some((x) => x.botId === bot.id && (x.status === 'waiting' || s.pendingPermissions.some((p) => !p.resolvedAt && p.threadId === x.id))));
   const unread = useStore((s) => s.threads.some((x) => x.botId === bot.id && !!s.unread[x.id]));
   return (
     <TabShell
       {...shell}
       title={bot.name}
+      state={needsYou ? t('shared.roster.needsYou') : !!work && t('shared.roster.working')}
       face={<BotAvatar bot={bot} size={20} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} work={kind} className="ab-bot-calm" />}
-      after={unread ? dot(t('sidebar.unread'), 'bg-unread') : null}
+      after={needsYou ? dot(t('sidebar.needsYou'), 'bg-attention') : unread ? dot(t('sidebar.unread'), 'bg-unread') : null}
     />
   );
 }
@@ -352,7 +355,8 @@ function GroupTab({ groupId, ...shell }: ShellProps & { groupId: string }) {
     <TabShell
       {...shell}
       title={group.name}
-      face={<GroupTile members={members} size={20} bare />}
+      state={!!group.working.length && t('shared.roster.working')}
+      face={<GroupTile members={members} working={group.working} size={20} bare />}
       own={() => [{ label: t('groups.view.settings'), icon: Settings, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) }]}
     />
   );
