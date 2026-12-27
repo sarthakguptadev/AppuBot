@@ -141,12 +141,6 @@ importers:
       '@composio/core':
         specifier: ^0.22.0
         version: 0.22.0(ws@8.22.0)(zod@4.6.6)
-      '@dicebear/core':
-        specifier: 11.2.1
-        version: 11.2.1
-      '@dicebear/styles':
-        specifier: 11.2.1
-        version: 11.2.1
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
@@ -644,13 +638,6 @@ packages:
     engines: {node: '>=22.22.3'}
     peerDependencies:
       zod: '>=3.25.76 <5'
-
-  '@dicebear/core@11.2.1':
-    resolution: {integrity: sha512-1Y2stXecpOYSn1JwUDi/2RD6YvBF6w83LZlv9vGDNP989cRCCuKo3p8G9Nyn7QWfYfXF4H6BoRsqgdscZhTFOg==}
-    engines: {node: '>=22.0.0'}
-
-  '@dicebear/styles@11.2.1':
-    resolution: {integrity: sha512-cPtytQkm2WwnniTjePWZI2jcdFVCGbQj1OLUnSr19MwF18/1ZfM/3W2freOoHguEK7ex1jFJ8KTjFGbMuLKSnQ==}
 
   '@duckdb/node-api@2.0.1-r.1':
     resolution: {integrity: sha512-YAuAEZOgd511AZkXl0i3c7WFlTdIE6hEa5avih+fwJ+FYgkhgyis9IU7b++IEadT2+9tGRh8QZK9qALOtLwdXw==}
@@ -5144,10 +5131,6 @@ snapshots:
       '@cfworker/json-schema': 4.1.1
       dequal: 2.0.3
       zod: 4.6.6
-
-  '@dicebear/core@11.2.1': {}
-
-  '@dicebear/styles@11.2.1': {}
 
   '@duckdb/node-api@2.0.1-r.1':
     dependencies:

@@ -837,7 +837,6 @@ export default {
   'shared.credit.used.geist': 'デスクトップアプリとプランカードの書体 (appu.bot と同じ、@fontsource-variable/geist 5.3.0)。SIL Open Font License 1.1、Copyright 2024 The Geist Project Authors。',
   'shared.credit.used.simpleIcons': '一部のエージェントのロゴ。CC0 1.0: クレジット表記は不要。ロゴは各所有者の商標です。',
   'shared.credit.used.instrumentSans': 'スマートフォンアプリとインストール画面の見出しの書体。SIL Open Font License 1.1。',
-  'shared.credit.used.dicebear': '写真のない人の画像 (Lorelei スタイル、CC0 1.0)。',
   'shared.credit.used.jetbrainsMono': 'コード、コマンド、ファイル名の書体。SIL Open Font License 1.1。',
   'shared.credit.used.inter': 'システムの書体がない場合のテキスト。SIL Open Font License 1.1。',
   'shared.credit.used.lucide': 'デスクトップアプリのアイコン。',

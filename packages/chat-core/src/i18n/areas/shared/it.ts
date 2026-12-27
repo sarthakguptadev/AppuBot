@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'Il carattere dell’app desktop e delle schede dei piani, come su appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Alcuni loghi degli agenti. CC0 1.0: nessuna attribuzione richiesta; i loghi sono marchi dei rispettivi proprietari.',
   'shared.credit.used.instrumentSans': 'Il carattere dei titoli nell’app per telefono e nelle schermate di installazione. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Le immagini delle persone senza foto (il suo stile Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Il carattere di codice, comandi e nomi di file. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Il testo dove manca il carattere di sistema. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Le icone dell’app desktop.',

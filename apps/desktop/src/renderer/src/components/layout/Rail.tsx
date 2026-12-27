@@ -202,7 +202,7 @@ function AccountButton() {
     signingIn,
     plan,
     ...(unread ? { supportUnread: <span role="img" aria-label={t('sidebar.unread')} data-dot="unread" className={MENU_DOT} /> } : {}),
-    ...(email && name ? { who: { label: name, leading: <PersonAvatar email={email} size={16} photoUrl={view?.account?.photoUrl} /> } } : {}),
+    ...(email && name ? { who: { label: name, leading: <PersonAvatar email={email} name={view?.account?.name} size={16} photoUrl={view?.account?.photoUrl} /> } } : {}),
     on: {
       signIn: () => void signInToCloud(),
       createAccount: () => void signInToCloud({ signup: true }),
@@ -229,7 +229,7 @@ function AccountButton() {
         <RailButton {...p} round label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>
           {email
             // signed in, the picture fills the button: the same circle as its hover fill (owner, 18 Dec)
-            ? <PersonAvatar own email={email} size={RAIL_AVATAR} photoUrl={view?.account?.photoUrl} />
+            ? <PersonAvatar email={email} name={view?.account?.name} size={RAIL_AVATAR} photoUrl={view?.account?.photoUrl} />
             : <Icon icon={User} {...RAIL_ICON} />}
           {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
         </RailButton>

@@ -1007,7 +1007,6 @@ export default {
   'shared.credit.used.geist': 'Шрифт приложения для компьютера и карточек планов, как на appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Некоторые логотипы агентов. CC0 1.0: указание авторства не требуется; логотипы — товарные знаки их владельцев.',
   'shared.credit.used.instrumentSans': 'Шрифт заголовков в приложении для телефона и на экранах установки. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'Картинки людей без фото (стиль Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'Шрифт кода, команд и имён файлов. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Текст там, где нет системного шрифта. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Значки в приложении для компьютера.',

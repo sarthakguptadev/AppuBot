@@ -894,7 +894,6 @@ export default {
   'shared.credit.used.geist': 'A fonte do app para desktop e dos cartões de plano, como em appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Alguns logos de agentes. CC0 1.0: não exige atribuição; os logos são marcas dos seus donos.',
   'shared.credit.used.instrumentSans': 'A fonte dos títulos no app para celular e nas telas de instalação. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'As imagens das pessoas sem foto (o estilo Lorelei, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'A fonte de código, comandos e nomes de arquivo. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'O texto onde a fonte do sistema não está disponível. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'Os ícones do app para computador.',

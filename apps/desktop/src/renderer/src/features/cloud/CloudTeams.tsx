@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  CLOUD_ENDED_KEEP_DAYS, keepDaysText, profilePhoto,
+  CLOUD_ENDED_KEEP_DAYS, keepDaysText, personInitials, profilePhoto,
   cloudText, teamLoginsOptions, peopleText, priceText, seatDropOffer, shortDate,
   computerDisplayName, contactPill, planSeatsText, teamRoleNote, workPrice,
 } from '@appubot/chat-core';
@@ -8,6 +8,7 @@ import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudI
 import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
 import { Badge, Button, CachedImg, Dialog, FIELD_LABEL, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
+import { isDecoded } from '../../lib/imageCache';
 import { t, tn, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { SettingsGroup } from '../settings/sections/shared';
@@ -20,7 +21,6 @@ import { forgetTeamCloud } from './cloudClient';
 import { openSupport } from '../support/support';
 import { cloudPhase, inviteEmails, memberRows, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
 import { teamComputerLong } from './names';
-import { personGround, usePersonFace } from './personPicture';
 import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from './PlanParts';
 
 /*
@@ -34,40 +34,47 @@ import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '.
 
 const isBusy = (k: string, team?: string) => (s: { busy: Partial<Record<string, true>> }) => !!s.busy[busyKey(k, team)];
 
+/** under this many pixels two letters are too small to read, and the first stands alone */
+const TWO_LETTERS_FROM = 24;
+
 /**
- * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) when
- * there is one and it loads, else the face made from their email, whose ground is drawn alone until the faces are
- * loaded. `dashed` is someone invited who hasn't joined, `own` the account's own picture.
+ * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) once
+ * it is here, until then and without one their initials (chat-core's `personInitials`: the name's, else the email's) in
+ * the muted colour on quiet grey, or a person where there is no letter. `dashed` is someone invited who hasn't joined.
  */
-export function PersonAvatar({ email, size = 32, dashed, own, photoUrl }: { email: string; size?: number; dashed?: boolean; own?: boolean; photoUrl?: string }) {
-  const [broken, setBroken] = useState<string | null>(null);
+export function PersonAvatar({ email, name, size = 32, dashed, photoUrl }: { email: string; name?: string | undefined; size?: number; dashed?: boolean; photoUrl?: string }) {
   const photo = dashed ? null : profilePhoto(photoUrl, size * 2);
-  const src = photo === broken ? null : photo;
-  const face = usePersonFace(src ? null : email, own);
-  if (src) {
-    return (
-      <CachedImg
-        aria-hidden
-        alt=""
-        src={src}
-        referrerPolicy="no-referrer"
-        draggable={false}
-        onError={() => setBroken(src)}
-        className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] object-cover"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  const look = {
-    'aria-hidden': true,
-    className: cn('block rounded-full outline outline-1 -outline-offset-1 outline-black/10', dashed ? 'size-full opacity-55' : 'shrink-0'),
-    style: { backgroundColor: personGround(email), ...(dashed ? {} : { width: size, height: size }) },
-  };
-  const picture = face ? <img alt="" src={face} draggable={false} {...look} /> : <span {...look} />;
-  if (!dashed) return picture;
+  const [tried, setTried] = useState<{ src: string; loaded: boolean } | null>(null);
+  const loaded = !!photo && (tried?.src === photo ? tried.loaded : isDecoded(photo));
+  const failed = tried?.src === photo && !tried.loaded;
+  const initials = personInitials(email, name);
+  const small = size < TWO_LETTERS_FROM;
+  const letters = small ? (/^\P{M}\p{M}*/u.exec(initials)?.[0] ?? '') : initials;
+  const px = dashed ? size - 6 : size;
+  const circle = (
+    <span
+      aria-hidden
+      className={cn('relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-surface-3 font-medium leading-none text-muted', dashed && 'opacity-60')}
+      style={{ width: px, height: px, fontSize: size * (small ? 0.62 : 0.38) }}
+    >
+      {loaded ? null : letters || <User size={px * 0.56} />}
+      {photo && !failed ? (
+        <CachedImg
+          alt=""
+          src={photo}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onLoad={() => setTried({ src: photo, loaded: true })}
+          onError={() => setTried({ src: photo, loaded: false })}
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
+    </span>
+  );
+  if (!dashed) return circle;
   return (
     <span aria-hidden className="flex shrink-0 rounded-full border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_36%,transparent)] p-[2px]" style={{ width: size, height: size }}>
-      {picture}
+      {circle}
     </span>
   );
 }
@@ -392,7 +399,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
           return (
             <div key={r.id} className={cn(ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
               <div className="flex min-w-0 items-center gap-3">
-                <PersonAvatar email={r.email} dashed={r.invited} {...(r.you && view.account ? { photoUrl: view.account.photoUrl } : {})} />
+                <PersonAvatar email={r.email} dashed={r.invited} {...(r.you && view.account ? { name: view.account.name, photoUrl: view.account.photoUrl } : {})} />
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-1.5 text-copy font-medium text-fg">
                     <span className="selectable truncate">{r.email}</span>

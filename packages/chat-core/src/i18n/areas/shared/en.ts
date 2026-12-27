@@ -1049,7 +1049,6 @@ export const en = {
   'shared.credit.used.geist': 'The desktop app\'s typeface, and the plan cards\', as appu.bot is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Some agent logos. CC0 1.0: no attribution needed; the logos are their owners\' trademarks.',
   'shared.credit.used.instrumentSans': 'The face of headings in the phone app and on the install screens. SIL Open Font License 1.1.',
-  'shared.credit.used.dicebear': 'The pictures of people without a photo (its Lorelei style, CC0 1.0).',
   'shared.credit.used.jetbrainsMono': 'The face of code, commands and file names. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Text where the system\'s own face isn\'t there. SIL Open Font License 1.1.',
   'shared.credit.used.lucide': 'The desktop app\'s icons.',

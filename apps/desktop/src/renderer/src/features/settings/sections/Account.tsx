@@ -287,7 +287,7 @@ function YouGroup({ view }: { view: CloudAccountView }) {
       <SettingsCard>
         {view.signedIn ? (
           <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 py-4')}>
-            {email ? <PersonAvatar email={email} size={40} photoUrl={view.account?.photoUrl} /> : null}
+            {email ? <PersonAvatar email={email} name={name} size={40} photoUrl={view.account?.photoUrl} /> : null}
             <div className="min-w-0 flex-1">
               <h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}>{name ?? email ?? t('cloud.account.signedIn')}</h3>
               {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}>{email}</p> : null}
