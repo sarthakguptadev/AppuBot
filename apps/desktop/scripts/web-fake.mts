@@ -10,6 +10,7 @@
  * `FAKE_SANDBOXES=1` with it: the account has several computers on demand, one for each bot.
  * `FAKE_DEVICES=<n>` with it: the account's bots can work on n devices (Settings › Devices; 0: none yet, `FAKE_DEVICES_PLAN=free`:
  * none can be made; not given: the cloud doesn't name them), made, woken and deleted here. The rates are made up (`FAKE_DEVICE_RATES=cpu,memory,disk` for others).
+ * `FAKE_BOT_COMPUTER=1` with it: it also keeps the computer each bot starts on.
  * `FAKE_SHARED=1`: the person is on Sam's plan, whose bots run in the cloud, and has none of their own (with
  * `FAKE_BRAIN=1`, theirs too, played by the same core). Only asks that name Sam's account reach Sam's;
  * `POST /v1/fake/unshare` takes the person off it, their connections to it ended.
@@ -23,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { randomBytes } from 'node:crypto';
-import { CloudComputerSchema, CloudOverviewSchema, CloudPairedDevicesSchema, CloudPairResponseSchema, PAIRED_DEVICES_MAX, WORK_DEVICES_FEATURE, type CloudComputer, type PlanId, type PlanOption, type PlanSignIn, type SandboxComputer, type WorkDevice, type WorkDevices } from '@appubot/protocol';
+import { CloudComputerSchema, CloudOverviewSchema, CloudPairedDevicesSchema, CloudPairResponseSchema, BOT_COMPUTER_FEATURE, PAIRED_DEVICES_MAX, WORK_DEVICES_FEATURE, type CloudComputer, type PlanId, type PlanOption, type PlanSignIn, type SandboxComputer, type WorkDevice, type WorkDevices } from '@appubot/protocol';
 import { createCore } from '../src/main/core/app';
 import type { CloudDeps } from '../src/main/core/context';
 import { FakeRuntime } from '../src/main/core/testing/fakeRuntime';
@@ -290,7 +291,7 @@ function deviceCall(method: string, p: Record<string, unknown>): unknown {
 function withDevices(text: string): string {
   if (!text.startsWith('{"type":"hello"')) return text;
   const f = JSON.parse(text) as { ok?: boolean; features?: string[] };
-  return f.ok ? JSON.stringify({ ...f, features: [...(f.features ?? []), WORK_DEVICES_FEATURE] }) : text;
+  return f.ok ? JSON.stringify({ ...f, features: [...(f.features ?? []), WORK_DEVICES_FEATURE, ...(process.env.FAKE_BOT_COMPUTER === '1' ? [BOT_COMPUTER_FEATURE] : [])] }) : text;
 }
 const wire = new WebSocketServer({ noServer: true });
 function brainSocket(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void {

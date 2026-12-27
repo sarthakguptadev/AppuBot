@@ -316,6 +316,8 @@ export const Keyboard = createIcon(lucide.Keyboard, 'Keyboard');
 /* ---------- devices ---------- */
 export const Laptop = createIcon(lucide.Laptop, 'Laptop');
 export const Monitor = createIcon(lucide.Monitor, 'Monitor');
+/** the computer a bot starts on */
+export const Computer = createIcon(lucide.Computer, 'Computer');
 export const Maximize2 = createIcon(lucide.Maximize2, 'Maximize2');
 export const MonitorUp = createIcon(lucide.MonitorUp, 'MonitorUp');
 export const MonitorSmartphone = createIcon(lucide.MonitorSmartphone, 'MonitorSmartphone');
