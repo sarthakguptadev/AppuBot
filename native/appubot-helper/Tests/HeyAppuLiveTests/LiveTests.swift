@@ -311,7 +311,9 @@ final class LiveTests: XCTestCase {
     }
 
     func testTextForOneFieldGoesIntoThatFieldOnly() throws {
-        var win = 0
+        // a popover's fields are its window's to accessibility, and to the driver that lists them
+        guard let search = try controls()["search"] else { return XCTFail("the window isn't shown") }
+        let win = try windowId(at: CGPoint(x: search.midX, y: search.midY))
         var pw = CGRect.zero, user = CGRect.zero, submit = CGRect.zero
         func open() throws {
             let mark = fixture.count
@@ -321,7 +323,6 @@ final class LiveTests: XCTestCase {
             let c = try controls()
             guard let p = c["password"], let u = c["username"], let s = c["signin_submit"] else { throw Failure("the popover isn't shown") }
             (pw, user, submit) = (p, u, s)
-            win = try windowId(at: CGPoint(x: pw.midX, y: pw.midY))
         }
         func at(_ x: CGFloat, _ y: CGFloat, _ more: [String: Any] = [:]) -> [String: Any] {
             ["pid": Int(fixture.pid), "window_id": win, "x": Double(x), "y": Double(y)].merging(more) { $1 }
@@ -329,7 +330,8 @@ final class LiveTests: XCTestCase {
         /// Presses Sign in, which closes the popover: what its fields held.
         func signedIn() throws -> [String: Any]? {
             let mark = fixture.count
-            try request("window_click", at(submit.midX, submit.midY))
+            try request("ha_send", ["id": "in\(mark)", "gen": 0, "mode": "background", "app": fixtureApp,
+                                    "line": ["verb": "click", "at": ["x": submit.midX, "y": submit.midY], "button": "left", "count": 1]])
             return fixture.wait(3, from: mark) { $0["ev"] as? String == "signin" }
         }
         try open()
