@@ -63,7 +63,7 @@ const PINNED_AVATAR = 56;
 /** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
 const TILE = 'squircle relative h-full min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-full min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-1.5 outline-none';
-const TILE_NAME = 'min-w-0 truncate text-ui font-medium text-fg';
+const TILE_NAME = 'min-w-0 truncate text-ui leading-[17px] font-medium text-fg';
 /** the computer's icon after a tile's name, and after a row's: the name's size */
 const TILE_MARK = 13;
 const ROW_MARK = 15;
@@ -73,8 +73,8 @@ const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[in
 /** under the pointer or holding keyboard focus: a lighter wash than the chosen row's, faded in over 120ms */
 const ROW_HOVER = 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] ab-within data-focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none';
-const ROW_NAME = 'min-w-0 truncate text-lead font-semibold tracking-ui text-fg';
-const ROW_PREVIEW = 'truncate text-ui';
+const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
+const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /**
  * the chevron right after a bot's name, the only thing that shows or hides its threads: a round 28px button over the
