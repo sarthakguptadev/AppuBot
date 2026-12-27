@@ -85,6 +85,17 @@ html[data-narrow] .settings-sheet > div:has(.settings-head), html[data-narrow] .
 html[data-narrow] [data-settings-scroller] { margin: 0; scrollbar-gutter: auto; }
 html[data-narrow] .settings-page { padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
 
+/* a team's people: who it is with the ⋯, the role and the date (or the invite) under it, and a ⋯ a finger can hit */
+html[data-narrow] .team-row { grid-template-columns: auto minmax(0, 1fr) 28px; row-gap: 6px; }
+html[data-narrow] .team-row > :nth-child(1) { grid-column: 1 / 3; }
+/* (an email too long is cut at its end in Arabic too, so whose it is stays) */
+html[data-narrow] .team-row > :nth-child(1) .selectable { direction: ltr; }
+html[data-narrow] .team-row > :nth-child(2) { margin-inline-start: 44px; }
+html[data-narrow] .team-row > :nth-child(3) { grid-column: 2 / 4; }
+html[data-narrow] .team-row > :nth-child(4) { grid-area: 1 / 3; }
+html[data-narrow] .team-row > :nth-child(4) button { position: relative; }
+html[data-narrow] .team-row > :nth-child(4) button::after { content: ''; position: absolute; inset: -8px; }
+
 /* the rail pages: the full width under the notch */
 html[data-narrow] .page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
 html[data-narrow] .app-main { padding: 0; }
