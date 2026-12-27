@@ -171,7 +171,7 @@ export function TransferSection() {
       {devicesPage ? null : <DesktopControlGroup />}
 
       <SettingsGroup title={TRANSFER_SECRETS_TITLE} bare>
-        <div className="flex gap-2.5 rounded-card border border-[var(--ab-hairline)] px-4 py-3 text-copy leading-snug text-muted">
+        <div className="flex gap-2.5 rounded-card border border-[var(--ab-hairline)] px-4 py-3 text-copy text-muted">
           <Icon icon={LockKeyhole} size={15} className="mt-0.5 shrink-0" />
           <span>{t('prefs.transfer.secrets', { target: target.name })}</span>
         </div>

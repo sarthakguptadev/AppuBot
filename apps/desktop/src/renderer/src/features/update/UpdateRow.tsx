@@ -41,7 +41,7 @@ function Words({ title, version }: { title: string; version?: string }) {
   const t = useT();
   return (
     <span className="flex min-w-0 flex-1 flex-col leading-tight">
-      <span className="truncate text-ui font-semibold tracking-ui text-fg">{title}</span>
+      <span className="truncate text-ui font-medium tracking-ui text-fg">{title}</span>
       {version ? <span className="truncate text-note tabular-nums text-muted">{t('update.version', { version })}</span> : null}
     </span>
   );

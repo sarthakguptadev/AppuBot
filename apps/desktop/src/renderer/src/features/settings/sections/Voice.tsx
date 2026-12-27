@@ -413,7 +413,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
         ) : null}
       </SettingsCard>
       {kind === 'stt' ? (
-        <p className="text-note leading-normal text-muted">
+        <p className="text-note text-muted">
           <Trans
             k="prefs.voice.legend"
             params={{

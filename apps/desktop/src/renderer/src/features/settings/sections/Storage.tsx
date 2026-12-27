@@ -82,7 +82,7 @@ function SpaceHead({ parts, total, where, cleanedAt, freedBytes, hot, onHot }: {
           {/* the figure rolls when a clean-up changes it; its unit stands beside it (rolled as one text the space between went) */}
           <div className="flex items-baseline gap-1.5 text-heading leading-none font-medium tracking-ui text-fg tabular-nums">
             <RollingText text={amount} />
-            {unit ? <span className="text-title font-medium text-fg-2">{unit}</span> : null}
+            {unit ? <span className="text-lead font-medium text-fg-2">{unit}</span> : null}
           </div>
           <p className="mt-1.5 text-ui text-muted">{t('prefs.storage.where', { where })}</p>
         </div>

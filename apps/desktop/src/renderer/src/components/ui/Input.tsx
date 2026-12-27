@@ -15,7 +15,7 @@ export const FIELD_CLASS =
   'transition-[box-shadow,background-color] duration-150 ease-rare hover:bg-surface-3 ' +
   'focus:bg-surface-2 ' +
   'disabled:opacity-50 aria-[invalid=true]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ab-danger)_70%,transparent)]';
-export const FIELD_SHAPE = 'ab-pill h-9 rounded-control px-3';
+export const FIELD_SHAPE = 'ab-pill h-control-lg rounded-control px-pad';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} data-slot="input" className={cn(FIELD_CLASS, FIELD_SHAPE, className)} {...rest} />;
@@ -29,7 +29,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
         ref={ref}
         data-slot="textarea"
         rows={minRows}
-        className={cn(FIELD_CLASS, 'resize-none rounded-control-lg px-3 py-2.5 leading-relaxed [field-sizing:content]', className)}
+        className={cn(FIELD_CLASS, 'resize-none rounded-form px-pad py-2 [field-sizing:content]', className)}
         style={{ maxHeight, ...style }}
         {...rest}
       />
@@ -45,7 +45,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
  */
 export function Select({ className, children, fit, native, small, value, onChange, disabled, id, ...aria }: {
   children: ReactNode;
-  /** the 28px field of a page's header controls */
+  /** a page header's (control-sm) */
   small?: boolean;
   value?: string | number;
   onChange?: (e: { target: { value: string } }) => void;
@@ -92,7 +92,7 @@ export function Select({ className, children, fit, native, small, value, onChang
           id={id}
           disabled={disabled}
           data-slot="select"
-          className={cn(FIELD_CLASS, small ? 'ab-pill h-7 rounded-control-sm ps-3 pe-2.5 text-copy font-medium' : FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start', fit && 'w-auto')}
+          className={cn(FIELD_CLASS, small ? 'ab-pill h-control-sm rounded-control-sm px-pad-sm text-ui font-medium' : FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start', fit && 'w-auto')}
         >
           <span className="min-w-0 flex-1 truncate">{options.find((o) => o.value === chosen)?.label}</span>
           <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
@@ -103,9 +103,9 @@ export function Select({ className, children, fit, native, small, value, onChang
 }
 
 /** A field's label: Settings' row title, a step smaller (dialogs stack many). Also for groups that aren't one field. */
-export const FIELD_LABEL = 'text-ui font-semibold tracking-ui text-fg';
+export const FIELD_LABEL = 'text-ui font-medium tracking-ui text-fg';
 /** The line under a field: Settings' row description. */
-export const FIELD_HINT = 'text-note leading-normal text-muted';
+export const FIELD_HINT = 'text-note text-muted';
 
 export function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (

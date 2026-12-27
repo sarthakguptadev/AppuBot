@@ -94,9 +94,9 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
           <Icon icon={danger ? AlertTriangle : Info} size={20} />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="text-[16px] leading-snug font-semibold tracking-ui text-fg">{shown?.title}</h2>
-          {shown?.body ? <p className="mt-1 text-copy leading-normal text-muted">{shown.body}</p> : null}
-          {error ? <p role="alert" className="mt-3 text-ui leading-snug text-danger">{error}</p> : null}
+          <h2 className="text-title font-semibold tracking-ui text-fg">{shown?.title}</h2>
+          {shown?.body ? <p className="mt-1 text-copy text-muted">{shown.body}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-ui text-danger">{error}</p> : null}
         </div>
       </div>
     </Dialog>
@@ -124,7 +124,7 @@ function QuitDialog() {
         </>
       }
     >
-      <p className="text-copy leading-relaxed text-fg-2">{quitBody(working)}</p>
+      <p className="text-copy text-fg-2">{quitBody(working)}</p>
     </Dialog>
   );
 }

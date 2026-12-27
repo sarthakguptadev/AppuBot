@@ -409,7 +409,7 @@ export function BillingView() {
               />
             ))}
           </SettingsCard>
-          <p className="px-[var(--st-inset)] text-note leading-5 text-muted">{t('billing.paymentsNote')}</p>
+          <p className="px-[var(--st-inset)] text-note text-muted">{t('billing.paymentsNote')}</p>
         </SettingsGroup>
       ) : null}
 

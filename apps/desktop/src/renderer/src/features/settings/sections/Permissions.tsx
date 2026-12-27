@@ -68,7 +68,7 @@ export function ComputerPermissionsGroup() {
     <SettingsGroup title={PERMISSIONS_TITLE} action={<CheckAgain />} bare>
       <PermissionRows settings />
       {computerMissing && IS_MAC ? (
-        <p className="px-4 text-note leading-snug text-muted">{t('prefs.permissions.restartNote')}</p>
+        <p className="px-4 text-note text-muted">{t('prefs.permissions.restartNote')}</p>
       ) : null}
     </SettingsGroup>
   );

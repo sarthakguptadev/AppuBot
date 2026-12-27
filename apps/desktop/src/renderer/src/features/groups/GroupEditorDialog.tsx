@@ -74,7 +74,7 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-1.5 text-copy font-medium text-fg">
                     {b.name}
-                    {b.chief ? <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-muted"><span className="inline-flex" style={{ color: CHIEF_BADGE.gold }}><Icon icon={Star} size={11} /></span>{t('bots.panel.chief')}</span> : null}
+                    {b.chief ? <span className="inline-flex items-center gap-0.5 text-tiny font-normal text-muted"><span className="inline-flex" style={{ color: CHIEF_BADGE.gold }}><Icon icon={Star} size={11} /></span>{t('bots.panel.chief')}</span> : null}
                   </span>
                   {b.job ? <span className="truncate text-note text-muted">{b.job}</span> : null}
                 </span>
@@ -88,7 +88,7 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
             <Menu
               align="end"
               trigger={(p) => (
-                <button {...p} type="button" aria-label={t('groups.editor.leadAria', { name: leadLabel })} className="flex h-8 items-center gap-1.5 ab-pill squircle rounded-control px-2 text-copy text-fg hover:bg-fg/5 aria-expanded:bg-fg/5">
+                <button {...p} type="button" aria-label={t('groups.editor.leadAria', { name: leadLabel })} className="flex h-control items-center gap-1.5 ab-pill squircle rounded-control px-2 text-copy text-fg hover:bg-fg/5 aria-expanded:bg-fg/5">
                   {leadBot ?? firstChief ? <BotAvatar bot={(leadBot ?? firstChief)!} size={18} still /> : null}
                   <span className="max-w-[12rem] truncate">{leadLabel}</span>
                   <Icon icon={ChevronDown} size={13} className="text-muted" />

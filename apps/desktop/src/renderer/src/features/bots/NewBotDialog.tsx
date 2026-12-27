@@ -143,13 +143,13 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
             placeholder={t('bots.new.namePlaceholder')}
             aria-label={t('bots.name')}
             maxLength={60}
-            className="ab-pill squircle h-9 w-full rounded-control bg-transparent px-10 text-center text-lead text-fg outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
+            className="ab-pill squircle h-control-lg w-full rounded-control bg-transparent px-10 text-center text-lead text-fg outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
           />
           <button
             type="button"
             onClick={reroll}
             aria-label={t('bots.new.anotherName')}
-            className="ab-pill ab-press squircle absolute top-1/2 end-1 grid size-7 -translate-y-1/2 place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg"
+            className="ab-pill ab-press squircle absolute top-1/2 end-1 grid size-control-sm -translate-y-1/2 place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg"
           >
             <Icon icon={Dice} size={16} />
           </button>

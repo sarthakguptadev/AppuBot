@@ -110,7 +110,7 @@ function MessageDetails({ m }: { m: GroupMessage }) {
     <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
-        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
+        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-control-xs place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
           { label: m.from.kind === 'user' ? tr('groups.view.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
@@ -180,12 +180,12 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
-          {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+          {first ? <div className="mb-0.5 truncate text-ui font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
           <ChatMarkdown text={text} />
         </Bubble>
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
@@ -209,7 +209,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
-      <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
+      <span className={cn('text-copy text-muted', !needsYou && 'shimmer-group')}>
         {needsYou ? tr('groups.working.waiting', { name: bot.name }) : <Trans k="groups.working.working" params={{ name: bot.name, time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />}
       </span>
     </div>
@@ -357,8 +357,8 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
     <div className="chat-landing relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
-        <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
+        <h1 className="mt-4 text-display font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
+        <p className="mt-2 max-w-[30rem] text-copy text-muted">
           {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : failed ? tr('groups.error.read') : tr('groups.loading')}
         </p>
         {failed && !loaded ? <Button size="sm" className="mt-4" onClick={onRetry}>{tr('chat.failure.retry')}</Button> : null}
@@ -369,7 +369,7 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
                 key={t}
                 type="button"
                 onClick={() => onPick(t)}
-                className="ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
+                className="ab-press ab-pill squircle inline-flex h-control-lg items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
               >
                 {t}
               </button>

@@ -38,7 +38,7 @@ const needsUpdateThere = (): string => t('transfer.needsUpdate');
 
 function Note({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warn' | 'ok' }) {
   return (
-    <div className={cn(SETTINGS_ROW, 'flex gap-2 text-copy leading-snug', tone === 'warn' ? 'text-fg' : 'text-muted')}>
+    <div className={cn(SETTINGS_ROW, 'flex gap-2 text-copy', tone === 'warn' ? 'text-fg' : 'text-muted')}>
       {tone === 'warn' ? <Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0 text-attention" /> : null}
       {tone === 'ok' ? <Icon icon={CircleCheck} size={14} className="mt-0.5 shrink-0 text-success" /> : null}
       <span>{children}</span>
@@ -237,7 +237,7 @@ export function GitCarryGroup() {
           >
             {dst.sshKey ? <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyKey()}>{tr('transfer.git.copy')}</Button> : <Button size="sm" variant="ghost" loading={busy === 'key'} disabled={!!busy} onClick={() => void makeKey()}>{tr('transfer.git.makeKey')}</Button>}
           </SettingRow>
-          {dst.sshKey ? <div className={cn(SETTINGS_ROW, 'selectable break-all font-mono text-note leading-snug text-muted')}>{dst.sshKey}</div> : null}
+          {dst.sshKey ? <div className={cn(SETTINGS_ROW, 'selectable break-all font-mono text-note text-muted')}>{dst.sshKey}</div> : null}
         </>
       )}
     </SettingsGroup>
@@ -271,7 +271,7 @@ export function LentFolders({ mac, busy, none, onFolders, onWritable, children }
         </div>
       )) : <Note>{none}</Note>}
       <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center justify-between gap-3')}>
-        <span className="text-note leading-snug text-muted">{tr('transfer.files.neverLent')}</span>
+        <span className="text-note text-muted">{tr('transfer.files.neverLent')}</span>
         <span className="flex shrink-0 gap-2">
           {children}
           <Button size="sm" variant="ghost" icon={FolderOpen} disabled={busy} onClick={() => void add()}>{tr('transfer.files.addFolder')}</Button>

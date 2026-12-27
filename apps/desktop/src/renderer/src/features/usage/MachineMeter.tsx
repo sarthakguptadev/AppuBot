@@ -107,7 +107,7 @@ export function MachineMeter() {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} align="end" label={computer.cap} className="w-[280px] p-0">
         <div className="flex flex-col">
-          <div className="px-4 pt-3.5 pb-1 text-copy font-semibold text-fg">{computer.cap}</div>
+          <div className="px-4 pt-3.5 pb-1 text-copy font-medium text-fg">{computer.cap}</div>
           <div className="flex flex-col gap-4 px-4 py-3">
             <Row icon={Cpu} name={t('prefs.usage.machine.cpu')} reading={r.cpu} detail={tn('prefs.usage.machine.cores', load.cores)} />
             <Row icon={MemoryStick} name={t('prefs.usage.machine.memory')} reading={r.memory} detail={used(load.memory)} />

@@ -72,7 +72,7 @@ function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; o
             : <Button size="sm" variant="secondary" onClick={() => void native().openExternal(siteUrl('/download'))}>{t('devices.laptop.get')}</Button>}
         </div>
       </SettingsCard>
-      {error ? <p role="alert" className="mt-3 text-ui leading-[18px] text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 text-ui text-danger">{error}</p> : null}
     </>
   );
 }
@@ -135,12 +135,12 @@ function StaysForm({ list, footer, onClose, onAdded }: { list: WorkDevices; foot
       <Group label={t('devices.disk')}>
         <SettingsSegmented fill label={t('devices.disk')} value={String(disks.includes(disk) ? disk : disks[0]!)} onChange={(v) => setDisk(Number(v))} options={disks.map((d) => ({ value: String(d), label: t('devices.gb', { count: d }) }))} />
       </Group>
-      <div className="mt-1 flex flex-col gap-2">
-        <div className="rounded-pop border-[length:var(--ab-hair)] border-[var(--ab-hairline)] px-3 py-3">
+      <div className="flex flex-col gap-2">
+        <div className="rounded-form border-[length:var(--ab-hair)] border-[var(--ab-hairline)] px-pad py-3">
           <PriceRow label={t('devices.awake')} credits={price.awake} main />
           <PriceRow label={t('devices.state.asleep')} credits={price.asleep} />
         </div>
-        <p className={cn('text-ui leading-[1.4]', said ? 'text-danger' : 'text-muted')} role={said ? 'alert' : undefined} title={deviceSize(shape)}>
+        <p className={cn('text-ui', said ? 'text-danger' : 'text-muted')} role={said ? 'alert' : undefined} title={deviceSize(shape)}>
           {said || `${t('devices.asItRuns')} ${t('devices.stays.desc')}`}
         </p>
       </div>
@@ -159,7 +159,7 @@ function PriceRow({ label, credits, main }: { label: string; credits: string; ma
     <div className={cn('flex items-baseline justify-between gap-4', !main && 'mt-1.5')}>
       <span className={cn('text-copy', main ? 'text-fg' : 'text-muted')}>{label}</span>
       <span className="text-ui text-muted">
-        <Trans k="devices.perHour" params={{ credits: <span className={cn('tabular-nums', main ? 'text-[20px] leading-6 font-semibold tracking-ui text-fg' : 'text-copy text-fg-2')}>{credits}</span> }} />
+        <Trans k="devices.perHour" params={{ credits: <span className={cn('tabular-nums', main ? 'text-title font-semibold tracking-ui text-fg' : 'text-copy text-fg-2')}>{credits}</span> }} />
       </span>
     </div>
   );

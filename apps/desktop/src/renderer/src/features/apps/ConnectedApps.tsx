@@ -37,7 +37,7 @@ const NO_CONNS: AppConnection[] = [];
 export function Problem({ text, onRetry }: { text: string; onRetry?: () => void }) {
   const tr = useT();
   return (
-    <div className="flex items-start gap-2 py-2 text-copy leading-snug text-muted">
+    <div className="flex items-start gap-2 py-2 text-copy text-muted">
       <Icon icon={AlertCircle} size={15} className="mt-px shrink-0 text-danger" />
       <span className="selectable min-w-0 flex-1">{text}</span>
       {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>{tr('apps.view.retry')}</button> : null}
@@ -64,7 +64,7 @@ export function Trouble() {
   if (!apps?.error) return null;
   return (
     <div className="flex flex-col gap-2 rounded-card border border-[color-mix(in_srgb,var(--ab-danger)_30%,transparent)] bg-danger-soft px-3.5 py-3">
-      <p className="selectable text-copy leading-snug text-danger">{apps.error}</p>
+      <p className="selectable text-copy text-danger">{apps.error}</p>
       {apps.configured ? null : <div><SignInButton size="sm" again /></div>}
     </div>
   );
@@ -114,7 +114,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
           aria-label={tr('apps.view.addAccountOf', { name: t.name })}
           disabled={busy}
           onClick={() => void startConnect(t)}
-          className="no-drag -ms-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none"
+          className="no-drag -ms-1 inline-flex h-control-xs items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none"
         >
           {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}{tr('apps.row.addAccount')}
         </button>
@@ -133,9 +133,9 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
       <div className="flex min-w-0 items-center gap-3">
         <AppLogo toolkit={t} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
+          <div className="truncate text-copy font-medium text-fg">{t.name}</div>
           {/* signed out, no bot has it: the switches come back with the connection */}
-          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">{tr('apps.view.signedOut')}</div>}
+          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy text-warning">{tr('apps.view.signedOut')}</div>}
         </div>
         <AppAction toolkit={t} conns={conns} listed />
       </div>
@@ -155,7 +155,7 @@ export function ConnectedApps() {
   const shown = all ? total : Math.min(total, CONNECTED_SHOWN);
   return (
     <section className="@container w-full pt-2">
-      <p className="mb-2 text-ui leading-snug text-muted">{tr('apps.view.connectedHint')}</p>
+      <p className="mb-2 text-ui text-muted">{tr('apps.view.connectedHint')}</p>
       <div className={COLUMNS}>
         {connected.loading
           ? Array.from({ length: shown || 2 }, (_, i) => <AppRowSkeleton key={i} />)

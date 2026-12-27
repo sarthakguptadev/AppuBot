@@ -350,7 +350,7 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
         </div>
       ) : null}
 
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         {found && !noList ? <Button variant="ghost" className="order-first me-auto" loading={probing} onClick={() => void probe()}>{tr('agents.custom.findAgain')}</Button> : null}
         {noList && !checked && !edit
@@ -428,7 +428,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
       <Field label={tr('agents.custom.usageCommand')} hint={tr('agents.custom.usageCommandHint')}>
         <Input value={usage} onChange={(e) => setUsage(e.target.value)} placeholder="/usage" maxLength={USAGE_COMMAND_MAX} spellCheck={false} className="font-mono text-copy" />
       </Field>
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy}>{tr('agents.custom.addAgent')}</Button>
       </FooterActions>

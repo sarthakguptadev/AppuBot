@@ -124,7 +124,7 @@ function Allowed({ people, placeholder, anchor, onChange, toId = (s) => s.trim()
       {people.length ? (
         <div className="flex flex-wrap gap-1.5">
           {people.map((u) => (
-            <span key={u.id} title={u.name ? u.id : undefined} className="ab-pill squircle inline-flex h-7 items-center gap-1 rounded-control-sm bg-surface-2 pe-1 ps-2.5 text-ui text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+            <span key={u.id} title={u.name ? u.id : undefined} className="ab-pill squircle inline-flex h-control-sm items-center gap-1 rounded-control-sm bg-surface-2 pe-1 ps-2.5 text-ui text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
               {label(u)}
               <button
                 type="button"
@@ -168,7 +168,7 @@ function ChannelHeader({ kind, sub, error, live, badge, waiting, open, onToggle,
             {waiting ? <span title={t('prefs.channels.requests')}><Badge tone="accent">{waiting}</Badge></span> : null}
             {error ? null : badge}
           </span>
-          {error ? <span className="selectable mt-0.5 block text-copy leading-5 text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
+          {error ? <span className="selectable mt-0.5 block text-copy text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
         </span>
         <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} />
       </button>
@@ -474,7 +474,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
     <section className="flex flex-col items-start gap-2.5">
       <h3 className={SETTINGS_ROW_TITLE}>{m.pairingCode ? t('prefs.channels.whatsapp.enterCode') : t('prefs.channels.whatsapp.phone')}</h3>
       {m.pairingCode ? (
-        <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-[18px] tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+        <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-title tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
           {m.pairingCode.length === 8 ? `${m.pairingCode.slice(0, 4)}-${m.pairingCode.slice(4)}` : m.pairingCode}
         </span>
       ) : (
@@ -510,7 +510,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       />
       {open ? (
         <div id={bodyId} className={BODY}>
-          <p className="text-copy leading-5 text-warning">{t('prefs.channels.whatsapp.unofficial')}</p>
+          <p className="text-copy text-warning">{t('prefs.channels.whatsapp.unofficial')}</p>
           <div className="flex items-center gap-3">
             <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('prefs.channels.whatsapp.number')}</h3>
             <SettingsSegmented
@@ -597,7 +597,7 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       <WhatsappQr text={m.link} alt={t('prefs.channels.imessage.qrAlt')} />
       <div className="flex min-w-0 flex-col items-start gap-1">
         <h3 className={SETTINGS_ROW_TITLE}>{t('prefs.channels.imessage.text')}</h3>
-        <span className="selectable text-[18px] leading-7 font-medium tabular-nums text-fg">{m.handle ?? number}</span>
+        <span className="selectable text-title font-medium tabular-nums text-fg">{m.handle ?? number}</span>
       </div>
     </div>
   ) : null;

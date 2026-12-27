@@ -30,7 +30,7 @@ function BotsList({ toolkit: t }: { toolkit: AppToolkit }) {
           );
         })}
       </ul>
-      <p className="hairline-t mt-[5px] px-2.5 pt-2 pb-1.5 text-note leading-snug text-muted">{tr('apps.access.newBots')}</p>
+      <p className="hairline-t mt-[5px] px-2.5 pt-2 pb-1.5 text-note text-muted">{tr('apps.access.newBots')}</p>
     </div>
   );
 }

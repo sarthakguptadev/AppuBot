@@ -159,13 +159,13 @@ export function WhatsNewCard() {
               aria-label={t('whatsNew.cardAria', { title: lead.title })}
               className="no-drag flex w-full flex-col rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] px-3 pt-2.5 pb-3 pe-9 text-start shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:outline-none"
             >
-              <span className="flex items-center gap-1.5 text-note leading-[18px] font-semibold text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
+              <span className="flex items-center gap-1.5 text-note font-medium text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
                 <Logo size={14} />
                 {t('whatsNew.newIn')}
               </span>
-              <span className="mt-1 text-ui leading-[18px] font-semibold tracking-ui text-fg">{lead.title}</span>
-              <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.summary ?? lead.description}</span>
-              <span className="mt-2 flex items-center gap-1 text-[12.5px] leading-[17px] font-medium text-fg">
+              <span className="mt-1 text-ui font-medium tracking-ui text-fg">{lead.title}</span>
+              <span className="mt-0.5 line-clamp-2 text-ui text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.summary ?? lead.description}</span>
+              <span className="mt-2 flex items-center gap-1 text-ui font-medium text-fg">
                 {t('whatsNew.see')}
                 <Icon icon={ArrowRight} size={13} className="text-fg-2 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg" />
               </span>
@@ -215,7 +215,7 @@ function ReleaseFilm({ src }: { src: string }) {
         type="button"
         aria-label={muted ? t('whatsNew.soundOn') : t('whatsNew.soundOff')}
         onClick={toggle}
-        className="absolute end-2.5 bottom-2.5 flex size-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
+        className="absolute end-2.5 bottom-2.5 flex size-control items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md hover:bg-black/75"
       >
         <Icon icon={muted ? VolumeOff : VolumeHigh} size={16} />
       </button>
@@ -247,7 +247,7 @@ export function ReleaseArt({ notes, className }: { notes: ReleaseNotes; classNam
       ) : !picture ? (
         <div className="absolute inset-x-0 top-[34%] flex -translate-y-1/2 flex-col items-center gap-2.5">
           <Logo size={30} />
-          <span className="text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums" style={{ color: dark ? HEADER_INK.dark : HEADER_INK.light }}>{notes.version}</span>
+          <span className="text-display leading-none font-semibold tracking-[-0.02em] tabular-nums" style={{ color: dark ? HEADER_INK.dark : HEADER_INK.light }}>{notes.version}</span>
         </div>
       ) : null}
     </div>
@@ -257,7 +257,7 @@ export function ReleaseArt({ notes, className }: { notes: ReleaseNotes; classNam
 function Stat({ stat, divider }: { stat: ReleaseStat; divider: boolean }) {
   const bar = (b: ReleaseStat['before'], after: boolean) => (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2 text-note leading-4">
+      <div className="flex items-baseline justify-between gap-2 text-note">
         <span className="text-muted">{b.label}</span>
         <span className="truncate font-medium text-fg tabular-nums">{b.value}</span>
       </div>
@@ -268,8 +268,8 @@ function Stat({ stat, divider }: { stat: ReleaseStat; divider: boolean }) {
   );
   return (
     <div className={cn('flex min-w-0 flex-1 flex-col px-5', divider && 'shadow-[inset_.5px_0_0_var(--ab-hairline)]')}>
-      <span className="text-[36px] leading-none font-semibold tracking-[-0.03em] text-fg tabular-nums">{stat.value}</span>
-      <span className="mt-1.5 truncate text-copy leading-5 text-fg-2">{stat.label}</span>
+      <span className="text-display leading-none font-semibold tracking-[-0.03em] text-fg tabular-nums">{stat.value}</span>
+      <span className="mt-1.5 truncate text-copy text-fg-2">{stat.label}</span>
       <div className="mt-2.5 flex flex-col gap-1.5">{bar(stat.before, false)}{bar(stat.after, true)}</div>
     </div>
   );
@@ -281,8 +281,8 @@ function Features({ notes, icons }: { notes: ReleaseNotes; icons?: boolean }) {
       <ul className="flex flex-col gap-4">
         {notes.features.map((f) => (
           <li key={f.id} className="flex flex-col gap-0.5">
-            <h3 className="text-copy leading-snug font-medium text-fg">{f.title}</h3>
-            <p className="text-copy leading-relaxed text-fg-2">{f.description}</p>
+            <h3 className="text-copy font-medium text-fg">{f.title}</h3>
+            <p className="text-copy text-fg-2">{f.description}</p>
           </li>
         ))}
       </ul>
@@ -294,8 +294,8 @@ function Features({ notes, icons }: { notes: ReleaseNotes; icons?: boolean }) {
         <li key={f.id} className="flex gap-3.5">
           <span aria-hidden className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-3 text-fg-2"><Icon icon={ICONS[f.icon ?? 'sparkles']} size={17} /></span>
           <div className="min-w-0 flex-1 pt-px">
-            <h3 className="text-copy leading-5 font-semibold tracking-ui text-fg">{f.title}</h3>
-            <p className="mt-0.5 line-clamp-2 text-copy leading-[1.5] text-fg-2">{f.summary ?? f.description}</p>
+            <h3 className="text-copy font-medium tracking-ui text-fg">{f.title}</h3>
+            <p className="mt-0.5 line-clamp-2 text-copy text-fg-2">{f.summary ?? f.description}</p>
           </div>
         </li>
       ))}
@@ -331,7 +331,7 @@ export function WhatsNewDialog() {
       bodyClassName="flex flex-col overflow-hidden p-0"
       footer={
         <div className="flex w-full flex-col gap-2.5">
-          <Button variant="primary" size="lg" className="w-full" onClick={close}>{t('whatsNew.gotIt')}</Button>
+          <Button variant="primary" size="md" className="w-full" onClick={close}>{t('whatsNew.gotIt')}</Button>
           <div className="grid grid-cols-[1fr_auto_1fr] items-center">
             <div>
               {previous ? (
@@ -359,10 +359,10 @@ export function WhatsNewDialog() {
             </div>
             <div className="shrink-0 px-6 pt-4 pb-3">
               <div className="flex items-baseline gap-2">
-                <h2 className="text-title leading-6 font-semibold tracking-ui text-fg tabular-nums">{release.version}</h2>
+                <h2 className="text-title font-semibold tracking-ui text-fg tabular-nums">{release.version}</h2>
                 <span className="text-ui text-muted">{releaseDate(release.version)}</span>
               </div>
-              <p className="mt-0.5 text-copy leading-5 text-fg-2">{releaseHeadline(release)}</p>
+              <p className="mt-0.5 text-copy text-fg-2">{releaseHeadline(release)}</p>
             </div>
             <div ref={scroller} data-autofocus tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-5 outline-none [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]">
               <Features notes={release} icons />
@@ -419,7 +419,7 @@ export function WhatsNewSection() {
       >
         <ReleaseArt notes={current} className="rounded-[10px]" />
         <span className="flex items-center gap-2 px-2">
-          <span className="text-copy font-semibold tracking-ui text-fg tabular-nums">{current.version}</span>
+          <span className="text-copy font-medium tracking-ui text-fg tabular-nums">{current.version}</span>
           <span className="min-w-0 flex-1 truncate text-copy text-muted">{releaseHeadline(current)}</span>
           <Icon icon={ArrowRight} size={14} className="shrink-0 text-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg" />
         </span>

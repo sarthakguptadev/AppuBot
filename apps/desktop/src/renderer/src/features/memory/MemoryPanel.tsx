@@ -122,7 +122,7 @@ export function MemoryPanel() {
   return (
     <div className="flex h-full flex-col">
       {stats.overCap ? (
-        <p className="px-5 pb-2.5 text-note leading-snug text-warning">{t('memory.overCap', { cap: MEMORY_CAP_LABEL })}</p>
+        <p className="px-5 pb-2.5 text-note text-warning">{t('memory.overCap', { cap: MEMORY_CAP_LABEL })}</p>
       ) : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col px-4 pt-1">
@@ -152,7 +152,7 @@ export function MemoryPanel() {
       </div>
 
       <div className="px-4"><PageFoot>
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted select-text" title={path}>
+        <span className="min-w-0 flex-1 truncate font-mono text-tiny text-muted select-text" title={path}>
           {path || ' '}
         </span>
         {busy ? <span role="status" className="shrink-0">{t('memory.saving')}</span>

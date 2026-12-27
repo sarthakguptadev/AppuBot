@@ -47,7 +47,7 @@ export function ComputerPicker({ className, variant = 'field' }: { className?: s
           type="button"
           aria-label={label}
           data-computer-picker={on.key}
-          className={variant === 'page' ? 'page-top-btn min-w-0 pe-1.5 outline-none' : cn(FIELD_CLASS, 'ab-pill flex h-7 min-w-0 items-center gap-2 rounded-control-sm ps-2.5 pe-2.5 text-start text-copy font-medium')}
+          className={variant === 'page' ? 'page-top-btn min-w-0 pe-1.5 outline-none' : cn(FIELD_CLASS, 'ab-pill flex h-control-sm min-w-0 items-center gap-2 rounded-control-sm ps-2.5 pe-2.5 text-start text-copy font-medium')}
         >
           <span className="grid size-4 shrink-0 place-items-center text-fg-2">{switching ? <Spinner size={14} className="text-muted" /> : <ComputerIcon c={{ ...on, warn: false }} size={16} />}</span>
           <span className="min-w-0 truncate">{on.name}</span>
