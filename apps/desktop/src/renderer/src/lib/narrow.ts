@@ -3,10 +3,10 @@
  * full width, never side by side (MainLayout, components/layout/narrow.css). The store's `narrow` says whether the window
  * is, and `html[data-narrow]` says it to the styles. The desktop window is never this narrow.
  */
+import { isNarrow } from './narrowWidth';
 import { IS_WEB } from './platform';
 import { getState, setState } from './store';
 
-export const NARROW_PX = 720;
 /** a visible area this much shorter than the window's: the on-screen keyboard is up */
 const KEYBOARD_PX = 120;
 
@@ -20,7 +20,7 @@ export function watchNarrow(): () => void {
   if (!on()) return () => undefined;
   const root = document.documentElement;
   const width = () => {
-    const narrow = window.innerWidth <= NARROW_PX;
+    const narrow = isNarrow();
     if (narrow !== getState().narrow) setState({ narrow });
     root.toggleAttribute('data-narrow', narrow);
   };

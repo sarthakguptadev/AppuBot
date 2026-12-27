@@ -550,6 +550,8 @@ let firstPending = 0;
 /** written this long after the last change, or at most this long after the first while changes keep coming */
 const SAVE_QUIET_MS = 2000;
 const SAVE_MAX_WAIT_MS = 10_000;
+/** the first copy of a computer, which has none to open from yet: soon, since what a page writes as it closes can be lost (Safari) */
+const SAVE_FIRST_WAIT_MS = 1000;
 
 /** Write the on-screen cloud computer's copy now (a switch away, the window hiding), if it holds a good one. */
 function saveCopyNow(): void {
@@ -577,7 +579,9 @@ function saveSoon(): void {
   const now = Date.now();
   if (!firstPending) firstPending = now;
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveCopyNow, Math.max(0, Math.min(SAVE_QUIET_MS, firstPending + SAVE_MAX_WAIT_MS - now)));
+  const key = screenKey();
+  const most = !key || copies.has(key) || useCloudLink.getState().cached ? SAVE_MAX_WAIT_MS : SAVE_FIRST_WAIT_MS;
+  saveTimer = setTimeout(saveCopyNow, Math.max(0, Math.min(SAVE_QUIET_MS, firstPending + most - now)));
 }
 
 /** Forget the copies of computers that aren't the person's any more (memory; the core drops the files itself). */

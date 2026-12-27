@@ -5,7 +5,7 @@
 // the last one open can't be closed. Kept on this device for each computer; a deleted or moved bot's tab, or a deleted
 // room's, leaves.
 import { create } from 'zustand';
-import { NARROW_PX } from '../../lib/narrow';
+import { NARROW_PX } from '../../lib/narrowWidth';
 import { TAB_ROW } from '../../lib/tabRow';
 import { computerOnScreen, getState, listInFront, setOpeningPick, setState, ui, useStore, type AppState } from '../../lib/store';
 import { useFileViewer } from '../../features/files/openedFile';

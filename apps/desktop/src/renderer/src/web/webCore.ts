@@ -19,6 +19,7 @@ import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ser
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
 import { browserName, browserOs, kvGet, kvSet } from './webNative';
 import { copyKey, forgetKept, hidePage, keepStart, lastSlot, pagePerson, readAhead, readKeptCopy } from './kept';
+import { PERSON_KEY, clearStorage, storageIsMine } from './ownStorage';
 import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
 import { loadCredits } from '../features/brain/credits';
 import { IDLE_CLOSE_MS } from '../features/cloud/cloudHold';
@@ -85,6 +86,7 @@ let leaving = false;
 function startOver(): void {
   if (leaving) return;
   leaving = true;
+  storageIsMine();
   hidePage();
   location.reload();
 }
@@ -282,6 +284,7 @@ export class WebCore implements GatewayLike {
     this.unfollow();
     closeBrainEarly();
     void forgetKept();
+    storageIsMine();
     // once a minute at most: a session the backend keeps refusing right after a sign-in shows the error instead of a loop
     const last = Number(sessionStorage.getItem(SIGN_IN_AT_KEY) ?? 0);
     if (Date.now() - last < 60_000) { forgetWindowCloud(); this.setState('unauthorized', 'Signing in didn’t work. Reload the page to try again.'); return; }
@@ -485,6 +488,7 @@ export class WebCore implements GatewayLike {
   private async signOut(): Promise<{ ok: true }> {
     await fetch(`${WEB_BASE}/account/sign-out`, { method: 'POST', credentials: 'same-origin', headers: { [WEB_HEADER]: '1' } }).catch(() => undefined);
     await forgetKept();
+    clearStorage();
     this.pairings = {};
     try { localStorage.setItem(SIGNED_OUT_KEY, String(Date.now())); } catch { /* private mode */ }
     this.toSignIn();
@@ -585,7 +589,7 @@ export class WebCore implements GatewayLike {
     if (away >= AWAY_READ_MS) void this.refresh();
   };
 
-  private readonly onStorage = (e: StorageEvent): void => { if (e.key === SIGNED_OUT_KEY) void this.refresh(); };
+  private readonly onStorage = (e: StorageEvent): void => { if (e.key === SIGNED_OUT_KEY || (e.key === PERSON_KEY && !storageIsMine())) void this.refresh(); };
 
   /** The push only speaks of computers waking and sleeping: an account whose clouds are all brains has none. */
   private hasPush(): boolean {

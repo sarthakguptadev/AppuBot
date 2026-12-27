@@ -8,6 +8,7 @@ import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
+import { isNarrow } from './narrowWidth';
 import { COMPUTER_USE, IS_WEB } from './platform';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
@@ -475,7 +476,8 @@ const initial: AppState = {
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, workflowId: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
-  narrow: false, chatOpen: false,
+  // right from the start: what this browser keeps is drawn before MainLayout follows the width
+  narrow: isNarrow(), chatOpen: false,
   rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: loadListWidth(),
   settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
