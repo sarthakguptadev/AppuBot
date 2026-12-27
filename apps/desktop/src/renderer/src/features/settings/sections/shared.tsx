@@ -136,7 +136,7 @@ export function SettingRow({ title, description, children, className, controlCla
   return (
     <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
       <div className="flex flex-col gap-3 @min-[400px]:flex-row @min-[400px]:items-center @min-[400px]:justify-between @min-[400px]:gap-8">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className={SETTINGS_ROW_TITLE}>{title}</h3>
           </div>

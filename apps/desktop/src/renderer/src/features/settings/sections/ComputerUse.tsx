@@ -8,6 +8,7 @@ import { refreshComputerStatus } from '../../computer/PermissionRows';
 import { WORK_IN_BACKGROUND_TITLE } from '../nav';
 import { ComputerPermissionsGroup } from './Permissions';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
+import { useDevicesCloud } from '../../devices/devicesPage';
 import { InfoRow, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
 
 type ComputerSettings = Settings['computer'];
@@ -25,6 +26,8 @@ export function ComputerUseSection() {
   const status = useStore((s) => s.computer);
   // the cloud computer draws no cursor and has no system permissions to give (SystemInfo.cloud)
   const lacks = useCloudLacks();
+  // a computer there is made as a bot needs it: none up is no fault, and its screen is watched another way
+  const onDemand = useDevicesCloud();
 
   useEffect(() => { void refreshComputerStatus(); }, []);
 
@@ -37,9 +40,11 @@ export function ComputerUseSection() {
         <SettingRow title={t('prefs.computer.allow')} description={t('prefs.computer.allow.desc')}>
           <Switch label={t('prefs.computer.allow')} checked={c.enabled} onChange={(enabled) => updateComputer(c, { enabled })} />
         </SettingRow>
-        <SettingRow title={t('prefs.computer.liveView')} description={t('prefs.computer.liveView.desc')}>
-          <Switch label={t('prefs.computer.liveView')} checked={c.liveView} disabled={!c.enabled} onChange={(liveView) => updateComputer(c, { liveView })} />
-        </SettingRow>
+        {onDemand ? null : (
+          <SettingRow title={t('prefs.computer.liveView')} description={t('prefs.computer.liveView.desc')}>
+            <Switch label={t('prefs.computer.liveView')} checked={c.liveView} disabled={!c.enabled} onChange={(liveView) => updateComputer(c, { liveView })} />
+          </SettingRow>
+        )}
         {/* your AppuBot computer: the bots always work on its real screen (it is theirs); people step in with live view's Take control */}
         {lacks.background ? null : (
           <SettingRow title={WORK_IN_BACKGROUND_TITLE} description={t('prefs.computer.background.desc', machineParams())}>
@@ -58,7 +63,7 @@ export function ComputerUseSection() {
 
       <ComputerPermissionsGroup />
 
-      {status && !status.available ? <SettingsGroup title={t('prefs.computer.status')}>
+      {status && !status.available && !onDemand ? <SettingsGroup title={t('prefs.computer.status')}>
         <InfoRow label={t('prefs.computer.backend')}>
           {status ? t(BACKEND_LABEL[status.backend]) : '-'}
         </InfoRow>

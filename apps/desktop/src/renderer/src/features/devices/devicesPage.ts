@@ -5,7 +5,7 @@
  */
 import type { CloudAccountView } from '@appubot/protocol';
 import { planPaused } from '@appubot/chat-core';
-import { setBackupsHere, setDataDownloadHere, setDevicesPage } from '../../lib/store';
+import { setBackupsHere, setDataDownloadHere, setDevicesPage, setLiveViewHere } from '../../lib/store';
 import { brainComputerView, useBrainComputer } from '../brain/brainSandbox';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -47,6 +47,7 @@ const devicesCloud = (): boolean => {
   return computer === 'cloud' && brainComputerView(useCloud.getState().view, team);
 };
 setDevicesPage(() => devicesCloud() && useWorkDevices.getState().supported);
+setLiveViewHere(() => !devicesCloud());
 // its computers keep nothing, so there is nothing to back up or restore
 const backedUp = (): boolean => {
   const { computer, team } = useCloudLink.getState();
