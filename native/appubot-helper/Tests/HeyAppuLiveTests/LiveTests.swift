@@ -298,6 +298,60 @@ final class LiveTests: XCTestCase {
         XCTAssertNotNil(other["private"])
     }
 
+    // MARK: - text for one field
+
+    /// The fixture's window in front at a screen point.
+    func windowId(at pt: CGPoint) throws -> Int {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list where w[kCGWindowOwnerPID as String] as? Int == Int(fixture.pid) {
+            guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b), r.contains(pt) else { continue }
+            return w[kCGWindowNumber as String] as! Int
+        }
+        throw Failure("no window of the fixture at \(pt)")
+    }
+
+    func testTextForOneFieldGoesIntoThatFieldOnly() throws {
+        var win = 0
+        var pw = CGRect.zero, user = CGRect.zero, submit = CGRect.zero
+        func open() throws {
+            let mark = fixture.count
+            fixture.write("open_popover")
+            XCTAssertNotNil(fixture.wait(5, from: mark) { $0["ev"] as? String == "popover_open" })
+            Thread.sleep(forTimeInterval: 0.4)
+            let c = try controls()
+            guard let p = c["password"], let u = c["username"], let s = c["signin_submit"] else { throw Failure("the popover isn't shown") }
+            (pw, user, submit) = (p, u, s)
+            win = try windowId(at: CGPoint(x: pw.midX, y: pw.midY))
+        }
+        func at(_ x: CGFloat, _ y: CGFloat, _ more: [String: Any] = [:]) -> [String: Any] {
+            ["pid": Int(fixture.pid), "window_id": win, "x": Double(x), "y": Double(y)].merging(more) { $1 }
+        }
+        /// Presses Sign in, which closes the popover: what its fields held.
+        func signedIn() throws -> [String: Any]? {
+            let mark = fixture.count
+            try request("window_click", at(submit.midX, submit.midY))
+            return fixture.wait(3, from: mark) { $0["ev"] as? String == "signin" }
+        }
+        try open()
+        XCTAssertEqual(try request("window_field", at(pw.midX, pw.midY))["secure"] as? Bool, true)
+        XCTAssertEqual(try request("window_field", at(user.midX, user.midY))["secure"] as? Bool, false)
+        // not a password field, not a field at all, and a password field that isn't where it was seen
+        for (x, y) in [(user.midX, user.midY), (submit.midX, submit.midY), (pw.midX, pw.midY + 8)] {
+            XCTAssertThrowsError(try request("window_type", at(x, y, ["text": "made-up-1234", "only": "password"]))) { XCTAssertTrue("\($0)".contains("wrong_field"), "\($0)") }
+        }
+        XCTAssertThrowsError(try request("window_type", at(submit.midX, submit.midY, ["text": "made-up-1234", "only": "field"]))) { XCTAssertTrue("\($0)".contains("wrong_field"), "\($0)") }
+        let none = try signedIn()
+        XCTAssertEqual(none?["user"] as? String, "", "nothing was typed")
+        XCTAssertEqual(none?["passwordLength"] as? Int, 0, "nothing was typed")
+        Thread.sleep(forTimeInterval: 0.5)
+        try open()
+        try request("window_type", at(user.midX, user.midY, ["text": "ada", "only": "field"]))
+        try request("window_type", at(pw.midX, pw.midY, ["text": "made-up-1234", "only": "password"]))
+        let both = try signedIn()
+        XCTAssertEqual(both?["user"] as? String, "ada")
+        XCTAssertEqual(both?["passwordLength"] as? Int, 12)
+    }
+
     // MARK: - scrolling
 
     /// Where the list ends up after a scroll line, in points (the last report once it has settled).
