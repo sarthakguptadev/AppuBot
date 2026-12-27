@@ -47,6 +47,8 @@ const DEBOUNCE_MS = 150;
 const AHEAD_PX = 800;
 /** while the computer still reads its chats, the page asks again this often */
 const INDEXING_MS = 1500;
+/** under this width the page has no room for its places beside its files */
+const SLIM_PX = 720;
 /** the files' area: 11px from the top, 16px from the sides */
 const AREA = 'px-4';
 
@@ -387,6 +389,19 @@ export function LibraryView() {
   // on the web the page has one row: the chips and the actions over the files, level with the search beside them
   const narrow = useStore((st) => st.narrow);
   const oneRow = IS_WEB && !narrow;
+  // beside the bots' list the page can be narrow in a wide window too
+  const files = useRef<HTMLDivElement>(null);
+  const [small, setSmall] = useState(false);
+  useLayoutEffect(() => {
+    const page = files.current?.parentElement;
+    if (!page || !TAB_ROW) return undefined;
+    const fit = () => { if (page.offsetWidth) setSmall(page.offsetWidth < SLIM_PX); };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(page);
+    return () => ro.disconnect();
+  }, []);
+  const slim = narrow || small;
   const chips = counts && total > 0 && failed === null && !reading
     ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null;
   const actions = sel.on ? (
@@ -411,7 +426,7 @@ export function LibraryView() {
     <FoldersContext.Provider value={folders}>
     <DragContext.Provider value={drag.ops}>
       {viewing ? <FilePage /> : null}
-      <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
+      <div className={cn('contents', viewing && 'hidden')} data-lib-slim={slim || undefined} inert={viewing}>
         <PageFrame
           bare
           className={LIB_ROOT}
@@ -426,6 +441,7 @@ export function LibraryView() {
             <LibrarySide
               place={f.place}
               here={placeName}
+              slim={slim}
               onPlace={go}
               places={places.data}
               query={f.query}
@@ -433,7 +449,7 @@ export function LibraryView() {
               searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: names.get(placeBot.id) ?? placeBot.name }) : t('library.search')}
             />
           </div>
-          <div className="lib-files relative flex min-w-0 flex-1 flex-col">
+          <div ref={files} className="lib-files relative flex min-w-0 flex-1 flex-col">
             {oneRow ? <div className="lib-top">{chips}<div className="page-bare-actions"><ComputerPicker variant="page" />{actions}</div></div> : null}
             <div
               ref={scroller}

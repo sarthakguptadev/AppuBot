@@ -33,9 +33,9 @@ export function PlanSkeleton({ view }: { view: 'day' | 'week' | 'month' }) {
       {view === 'day' ? (
         <div className="plan-ghost flex flex-col gap-2">{Array.from({ length: 4 }, (_, i) => <div key={i} className={cn(bar, 'h-12')} />)}</div>
       ) : (
-        <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
+        <div className="grid grid-cols-7 gap-1.5 plan-list:grid-cols-1">
           {Array.from({ length: cards }, (_, i) => (
-            <div key={i} className={cn('plan-ghost flex flex-col gap-1', view === 'week' ? 'min-h-48' : 'min-h-28', '@max-[920px]:min-h-0')}>
+            <div key={i} className={cn('plan-ghost flex flex-col gap-1', view === 'week' ? 'min-h-48' : 'min-h-28', 'plan-list:min-h-0')}>
               <div className={cn(bar, 'h-7 w-1/2')} />
               <div className={cn(bar, 'h-8')} />
               <div className={cn(bar, 'h-8')} />

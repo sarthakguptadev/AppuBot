@@ -19,6 +19,19 @@ html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important
   --ab-agent-bubble: var(--page-panel); --color-agent-bubble: var(--page-panel);
 }
 
+/* With little room (a phone-size window, or a small one with the bots' list open) the files have the full width, their
+   places over them from the one it is in. */
+[data-lib-slim] .lib-side { width: 100%; min-width: 0; border: 0; }
+[data-lib-slim] .lib-side:not([data-open]) > .lib-side-places { display: none; }
+[data-lib-slim] .lib-side[data-open] { flex: 1 1 auto; min-height: 0; }
+[data-lib-slim] .page-frame:has(.lib-side[data-open]) .lib-files { display: none; }
+[data-lib-slim] .lib-body { flex-direction: column; }
+.lib-side-here { display: flex; width: 100%; height: 36px; align-items: center; gap: 10px; padding-inline: 10px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+.lib-side-here:hover { background: var(--page-hover); }
+.lib-side-here:active { background: var(--page-pressed); }
+html:not([data-narrow]) [data-lib-slim] .lib-side-top { display: flex; align-items: center; gap: 8px; padding-inline: 16px; }
+html:not([data-narrow]) [data-lib-slim] .lib-side-top > * { flex: 1 1 0; }
+
 /* On the web, one row over the page: the search over the places, the type chips and the page's buttons over the files,
    level with the first row of every other page (pageBare.css). The chips scroll sideways where they don't fit. */
 html[data-platform='web']:not([data-narrow]) .lib-side-top { padding-top: var(--page-row-in); }

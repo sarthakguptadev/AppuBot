@@ -5,6 +5,11 @@
 @import "./components/layout/page.css"; /* the rail pages' scale, colours, frame and top bar (PageFrame) */
 @import "./themes/messages.css"; /* the Messages theme (html[data-theme="messages"]; lib/appearance.ts) */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Planning's days one under the other, in a page too narrow for a week across: narrower on the web, where the bots' list stands beside it */
+@custom-variant plan-list {
+  @container (max-width: 800px) { @slot; }
+  @container (max-width: 920px) { html:not([data-platform='web']) & { @slot; } }
+}
 
 /* Fontsource registers "<Family> Variable" for variable fonts. One face for the whole app, headings included: Geist
    (bundled, main.tsx), as appu.bot and the plan cards are set; a script it doesn't carry (Devanagari, Arabic, CJK,

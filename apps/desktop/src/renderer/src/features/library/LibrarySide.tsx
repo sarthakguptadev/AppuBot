@@ -49,7 +49,7 @@ const INDENT = 18;
 const ROW_BUTTON = 'grid size-6 place-items-center rounded-[6px] outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
 const SEARCH = 'squircle no-drag flex h-[var(--page-h-md)] items-center gap-2 rounded-[8px] bg-[var(--page-card)] px-2.5 text-muted shadow-[0_0_0_1px_var(--page-bar-ring)]';
 
-export function LibrarySide({ place, here, onPlace, places, query, onQuery, searchLabel }: {
+export function LibrarySide({ place, slim, here, onPlace, places, query, onQuery, searchLabel }: {
   place: Place;
   /** the place's name */
   here: string;
@@ -58,6 +58,8 @@ export function LibrarySide({ place, here, onPlace, places, query, onQuery, sear
   query: string;
   onQuery: (q: string) => void;
   searchLabel: string;
+  /** no room for the places beside the files (LibraryView) */
+  slim: boolean;
 }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
@@ -100,10 +102,9 @@ export function LibrarySide({ place, here, onPlace, places, query, onQuery, sear
   const faded = (botId: string | null) => !!dragging && (botId === null || (dragBot !== ANY_BOT && botId !== dragBot));
   const fav = (id: string) => setSide({ favs: side.favs.includes(id) ? side.favs.filter((k) => k !== id) : [...side.favs, id] });
   const current = placeKey(place);
-  // a narrow window shows the files at the full width: the places open over them from the one it is in, and close on a pick
-  const narrow = useStore((s) => s.narrow);
+  // with little room the files have the full width: the places open over them from the one it is in, and close on a pick
   const [listing, setListing] = useState(false);
-  useEffect(() => setListing(false), [current, narrow]);
+  useEffect(() => setListing(false), [current, slim]);
   const mayAdd = ops ? canNest(folders, ops.byId, null) : false;
   const workflows = useMemo(() => sideWorkflows(places?.workflows ?? []), [places]);
 
@@ -240,7 +241,7 @@ export function LibrarySide({ place, here, onPlace, places, query, onQuery, sear
             className="h-full min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
-        {narrow ? (
+        {slim ? (
           <button type="button" aria-expanded={listing} onClick={() => setListing((v) => !v)} className="lib-side-here">
             <Icon icon={FolderOpen} size={16} />
             <span className="min-w-0 flex-1 truncate text-start">{here}</span>

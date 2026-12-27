@@ -11,7 +11,7 @@ import { AppWindow, ArrowLeft, ArrowRight, ArrowRightToLine, Plus, Search, Setti
 import { GroupTile } from './Sidebar';
 import { closeChatTab, closeChatTabsRight, closeOtherChatTabs, moveChatTab, openNewTab, showTab, useTabRow, type TabId } from './chatTabState';
 import { goHistory, useHistoryCan } from './chatNav';
-import { RAIL_PAGES, isRailPage } from './railPages';
+import { RAIL_PAGES } from './railPages';
 import { FOLDED_WIDTH, toggleSidebar, useSidebarFold } from './sidebarFold';
 import type { Place } from './chatHistory';
 import { typeGlyph } from '../../features/library/glyph';
@@ -40,13 +40,11 @@ function RowStart() {
   const t = useT();
   const folded = useSidebarFold((s) => s.folded);
   const list = useStore((s) => s.sidebarWidth);
-  // a page that takes the list's place has none to fold; the button stays, so nothing in the row moves
-  const noList = useStore((s) => isRailPage(s.mainPage));
   const can = useHistoryCan();
   const fold = t(folded ? 'sidebar.unfold' : 'prefs.keys.sidebar');
   return (
     <div className="tab-row-start" data-folded={folded ? '' : undefined} style={{ width: RAIL_WIDTH + (folded ? FOLDED_WIDTH : list) }}>
-      <Tooltip label={fold} keys={commandLabel('sidebar')} side="bottom"><button type="button" aria-label={fold} aria-expanded={!folded} aria-keyshortcuts="Meta+B Control+B" disabled={noList} onClick={toggleSidebar} className="tab-row-btn"><Icon icon={SidebarLeft} size={17} /></button></Tooltip>
+      <Tooltip label={fold} keys={commandLabel('sidebar')} side="bottom"><button type="button" aria-label={fold} aria-expanded={!folded} aria-keyshortcuts="Meta+B Control+B" onClick={toggleSidebar} className="tab-row-btn"><Icon icon={SidebarLeft} size={17} /></button></Tooltip>
       <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!can.back} onClick={() => goHistory('back')} className="tab-row-btn"><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
       <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!can.forward} onClick={() => goHistory('forward')} className="tab-row-btn"><Icon icon={ArrowRight} size={17} /></button></Tooltip>
     </div>

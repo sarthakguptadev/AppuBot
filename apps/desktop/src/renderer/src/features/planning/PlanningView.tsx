@@ -253,13 +253,13 @@ export function PlanningView() {
             ) : (
               <div className="flex min-w-0 flex-col gap-1.5">
                 {view === 'month' ? (
-                  <div className="grid grid-cols-7 gap-1.5 @max-[920px]:hidden" aria-hidden>
+                  <div className="grid grid-cols-7 gap-1.5 plan-list:hidden" aria-hidden>
                     {shown.slice(0, 7).map((d) => (
                       <span key={d} className="plan-weekday">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
                     ))}
                   </div>
                 ) : null}
-                <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
+                <div className="grid grid-cols-7 gap-1.5 plan-list:grid-cols-1">
                   {shown.map((d) => {
                     const outside = view === 'month' && new Date(d).getMonth() !== month;
                     return (
@@ -401,9 +401,9 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         'plan-day group/day relative flex min-w-0 flex-col gap-1',
         onCreate && 'plan-day-open cursor-pointer',
         view === 'week' ? 'min-h-48' : 'min-h-28',
-        '@max-[920px]:min-h-0',
-        '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
-        outside && '@max-[920px]:hidden',
+        'plan-list:min-h-0',
+        'plan-list:grid plan-list:grid-cols-[80px_minmax(0,1fr)] plan-list:items-start plan-list:gap-1',
+        outside && 'plan-list:hidden',
       )}
     >
       <button
@@ -412,7 +412,7 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         aria-label={t('planning.showDay', { day: longDay(day) })}
         className={cn('plan-day-head', ROW)}
       >
-        <span className={cn('plan-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+        <span className={cn('plan-muted', view === 'month' && 'hidden plan-list:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
         <span className="plan-day-number">{date.getDate()}</span>
       </button>
       {onCreate ? (

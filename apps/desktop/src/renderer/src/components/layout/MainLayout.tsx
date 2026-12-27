@@ -22,8 +22,8 @@ import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 import { TabRow } from './TabRow';
 import { StartPage } from './StartPage';
-import { isRailPage, type RailPage } from './railPages';
-import { toggleSidebar, useSidebarFold } from './sidebarFold';
+import { isRailPage, takesList, type RailPage } from './railPages';
+import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
 import { IS_MAC } from '../../lib/platform';
@@ -195,6 +195,7 @@ export function MainLayout() {
   useShortcuts();
   useWindowGlass();
   useLayoutEffect(watchNarrow, []);
+  useLayoutEffect(watchListRoom, []);
   useEffect(watchBackSwipe, []);
   useReadTracking();
   useChatInFront();
@@ -203,7 +204,7 @@ export function MainLayout() {
   useAskNudge();
   // an update ready shows on the sidebar's card; with the sidebar off screen, as a toast
   const sidebarFolded = useSidebarFold((s) => s.folded);
-  useUpdateToast(!isRailPage(mainPage) && !sidebarFolded);
+  useUpdateToast(!takesList(mainPage) && !sidebarFolded);
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame
@@ -257,10 +258,10 @@ export function MainLayout() {
   const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
 
   const shell = (
-    <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={isRailPage(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
+    <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={takesList(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
       {view === 'chat' ? null : <Rail />}
-      {/* a rail page fills the window from the rail to its edge: the chat list steps aside */}
-      <Activity mode={(narrow ? view !== 'list' : isRailPage(mainPage)) ? 'hidden' : 'visible'}>
+      {/* beside every page under the row of tabs, one and the same; without it a rail page fills the window from the rail to its edge and the list steps aside */}
+      <Activity mode={(narrow ? view !== 'list' : takesList(mainPage)) ? 'hidden' : 'visible'}>
         <Sidebar />
       </Activity>
       {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /></div> : null}

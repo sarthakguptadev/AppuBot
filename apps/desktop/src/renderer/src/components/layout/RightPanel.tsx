@@ -24,7 +24,7 @@ import { PanelRow, PanelRows } from './PanelRows';
 import { ResizeHandle } from './ResizeHandle';
 import { closeRightPanel } from './closeRightPanel';
 import { FOLDED_WIDTH, useSidebarFold } from './sidebarFold';
-import { isRailPage } from './railPages';
+import { takesList } from './railPages';
 import { commandLabel } from '../../lib/keys';
 import { useT } from '../../lib/i18n';
 
@@ -140,7 +140,7 @@ export function RightPanel() {
   const wanted = useStore((s) => s.rightWidth);
   const narrow = useStore((s) => s.narrow);
   const folded = useSidebarFold((s) => s.folded);
-  const sidebar = useStore((s) => (isRailPage(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
+  const sidebar = useStore((s) => (takesList(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
