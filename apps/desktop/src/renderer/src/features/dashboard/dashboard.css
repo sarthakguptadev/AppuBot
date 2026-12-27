@@ -1,10 +1,13 @@
 /* The Dashboard (DashboardView.tsx): 4 columns of 136px rows on the page canvas, cards in the page's card colour with
-   a hairline and 16px corners (in a browser tab the page's own card's, less the 8px they stand in from it), the grip, the ⋯ and the corner's L as ghost controls; the series colours its charts and
-   bars draw with, for light and dark. The surfaces, text, radii and motion are the shared page tokens (page.css). */
+   a hairline and 16px corners (in a browser tab the page's own card's, less the 8px they stand in from it), the grip,
+   the ⋯ and the corner's L as ghost controls; the series colours its charts and bars draw with, for light and dark. The
+   surfaces, text, radii and motion are the shared page tokens (page.css). */
 .dash-board {
   --dash-1: #ee7944; --dash-2: #2e8eff; --dash-3: #3f9f1f; --dash-4: #d99a1a; --dash-5: #8a5cf6; --dash-6: #e0457b;
   --dash-card: var(--page-card);
   --dash-r: var(--page-r-card);
+  /* a box inside a card, 8px in from its foot: never rounder than the card */
+  --dash-r-in: max(4px, calc(var(--dash-r) - 8px));
   --dash-grid: color-mix(in srgb, var(--ab-fg) 8%, transparent);
   color: var(--page-fg);
 }
@@ -92,7 +95,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 
 /* the Allow over a card's body: the card's inner panel */
 .dash-ask {
-  border-radius: var(--page-r-row);
+  border-radius: var(--dash-r-in);
   background: var(--page-panel);
 }
 
@@ -102,13 +105,13 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-card .chat-markdown > :first-child { margin-top: 0; }
 
 /* code (and a diagram that can't be drawn) under the title: the frame runs to the card's edges, past the body's inset */
-.dash-bleed { margin: 0 -12px -8px; height: calc(100% + 8px); }
+.dash-bleed { margin: 0 calc(var(--ab-hair) - 12px) calc(var(--ab-hair) - 8px); height: calc(100% + 8px - var(--ab-hair)); --dash-r-foot: calc(var(--dash-r) - var(--ab-hair)); }
 /* a diagram fitted to its card */
 .dash-mermaid .chat-markdown-mermaid { display: contents; }
 .dash-mermaid svg { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
-/* a kanban column inside the card, and its cards concentric with it (12px less the 6px inset) */
-.dash-lane { border-radius: var(--page-r-row); background: var(--page-panel); }
-.dash-lane-card { border-radius: 6px; background: var(--dash-card); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent); }
+/* a kanban column inside the card, and its cards no rounder than it */
+.dash-lane { border-radius: var(--dash-r-in); background: var(--page-panel); }
+.dash-lane-card { border-radius: 4px; background: var(--dash-card); box-shadow: inset 0 0 0 var(--ab-hair) color-mix(in srgb, var(--ab-fg) 7%, transparent); }
 .dash-audio { height: 36px; }
 /* a note's diagrams fit its card instead of scrolling sideways */
 .dash-card .chat-markdown .chat-markdown-mermaid svg { max-width: 100%; }
@@ -121,8 +124,8 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-note .chat-markdown a { color: var(--ab-fg); font-weight: 600; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
 .dash-note .chat-markdown a::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-inline-end: .25em; vertical-align: -.14em; background: var(--ab-fg-2); -webkit-mask: var(--dash-link-mark) center / contain no-repeat; mask: var(--dash-link-mark) center / contain no-repeat; }
 /* a table as a grid in a rounded box: a quiet header row, hairlines between the cells */
-.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--page-ring-strong); border-radius: var(--page-r-row); overflow: hidden; }
-.dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--page-ring-strong); border-top: 1px solid var(--page-ring-strong); padding: 6px 12px; height: 36px; }
+.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: var(--ab-hair) solid var(--page-ring-strong); border-radius: var(--dash-r-in); overflow: hidden; }
+.dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: var(--ab-hair) solid var(--page-ring-strong); border-top: var(--ab-hair) solid var(--page-ring-strong); padding: 6px 12px; height: 36px; }
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
 

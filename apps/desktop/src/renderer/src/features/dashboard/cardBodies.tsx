@@ -142,7 +142,7 @@ function ImageBody({ data }: { data: Extract<DashboardCard, { kind: 'image' }>['
   return (
     <img
       src={fileUrl(data.url)} alt={data.alt ?? ''} draggable={false}
-      className={cn('squircle h-full w-full rounded-[12px]', data.fit === 'contain' ? 'object-contain' : 'object-cover')}
+      className={cn('squircle h-full w-full rounded-[var(--dash-r-in)]', data.fit === 'contain' ? 'object-contain' : 'object-cover')}
     />
   );
 }

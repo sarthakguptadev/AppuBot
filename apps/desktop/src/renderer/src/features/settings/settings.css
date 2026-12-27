@@ -29,7 +29,7 @@
 .settings-sheet .settings-card > * { border-width: 0; }
 .settings-sheet .settings-card > * + * {
   background-image: linear-gradient(var(--st-row-line), var(--st-row-line));
-  background-size: calc(100% - 2 * var(--st-inset)) 1px; background-position: var(--st-inset) 0; background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--st-inset)) var(--ab-hair); background-position: var(--st-inset) 0; background-repeat: no-repeat;
 }
 /* a card that draws its own layout (no rows): the old breathing room above and below */
 .settings-sheet .settings-card.settings-card-loose { padding-block: 8px; }
@@ -70,11 +70,11 @@
    triggers): a pill with a hairline round it on the card's own fill, a small chevron */
 .settings-sheet select[data-slot="select"] {
   height: var(--st-control); border-radius: 9999px; padding: 0 28px 0 11px; font-size: var(--st-text); line-height: var(--st-line);
-  background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
+  background: transparent; box-shadow: inset 0 0 0 var(--ab-hair) var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet :is(button[data-slot="select"], .field-trigger) {
   height: var(--st-control); border-radius: 9999px; padding-inline: calc(var(--st-control-pad) - 1px) calc(var(--st-control-pad) - 3px); font-size: var(--st-text); gap: 6px;
-  background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
+  background: transparent; box-shadow: inset 0 0 0 var(--ab-hair) var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet button[data-slot="select"] > svg { width: calc(var(--st-text) - 2px); height: calc(var(--st-text) - 2px); color: var(--ab-fg); }
 .settings-sheet :is(select[data-slot="select"], button[data-slot="select"], .field-trigger):not(:disabled):hover { background: var(--st-card-hover); }

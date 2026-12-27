@@ -47,7 +47,7 @@ const DROP_ROW = 'data-[drop-on=into]:bg-accent-soft data-[drop-on=into]:shadow-
 const INDENT = 18;
 /** a row's small round button (star, plus, ⋯) */
 const ROW_BUTTON = 'grid size-6 place-items-center rounded-[6px] outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
-const SEARCH = 'squircle no-drag flex h-[var(--page-h-md)] items-center gap-2 rounded-[8px] bg-[var(--page-card)] px-2.5 text-muted shadow-[0_0_0_1px_var(--page-bar-ring)]';
+const SEARCH = 'squircle no-drag flex h-[var(--page-h-md)] items-center gap-2 rounded-[8px] bg-[var(--page-card)] px-2.5 text-muted shadow-[0_0_0_var(--ab-hair)_var(--page-bar-ring)]';
 
 export function LibrarySide({ place, here, onPlace, places, query, onQuery, searchLabel }: {
   place: Place;

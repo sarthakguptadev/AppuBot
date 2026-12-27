@@ -68,7 +68,7 @@ export function FramedBody({ card }: { card: DashboardCard }) {
   return (
     <div ref={host} className={cn(app ? 'dash-bleed' : 'h-full', 'relative')}>
       {live ? (
-        <Frame key={`${run}:${src}`} src={src} title={card.title} tag={`dashboard:${card.id}`} watch={app} onPause={() => setPaused(true)} className={app ? 'rounded-b-[20px]' : 'rounded-[12px]'} />
+        <Frame key={`${run}:${src}`} src={src} title={card.title} tag={`dashboard:${card.id}`} watch={app} onPause={() => setPaused(true)} className={app ? 'rounded-b-[var(--dash-r-foot)]' : 'rounded-[var(--dash-r-in)]'} />
       ) : paused ? (
         <div className="grid h-full place-items-center">
           <Button size="xs" variant="secondary" onClick={() => reloadCard(card.id)}><Icon icon={RotateCw} size={13} />{t('dashboard.paused')}</Button>

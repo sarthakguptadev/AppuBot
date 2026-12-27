@@ -32,8 +32,8 @@ const KEY = 'dashboard';
 /** the slide of the cards a person's change moves, and the settle of a resized card into its slot */
 const SLIDE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
 const SETTLE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
-/** kinds whose body may draw past the card (a chart's tooltip, a number's line) */
-const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis']);
+/** kinds whose body may draw past the card (a chart's tooltip, a number's line) or run to its edges (.dash-bleed) */
+const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis', 'code', 'mermaid', 'app']);
 
 /** an Allow's answer: the board as the computer has it now */
 const keep = (p: Promise<Dashboard>): void => { void p.then((d) => remember(KEY, d), (e: unknown) => toastCallError(e)); };

@@ -166,7 +166,7 @@ export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 40 | 4
 
 /** a tile's edge: a hairline that darkens under the pointer */
 function Edge() {
-  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--page-card-ring)] group-hover/tile:shadow-[inset_0_0_0_1px_var(--page-ring-strong)]" />;
+  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] border-(length:--ab-hair) border-[var(--ab-hairline)] group-hover/tile:border-[color-mix(in_srgb,var(--page-fg)_18%,transparent)]" />;
 }
 
 /** the actions a file has, in its ⋯ menu */

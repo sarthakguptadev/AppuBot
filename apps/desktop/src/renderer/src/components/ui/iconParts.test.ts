@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Copy, CreditCard, Globe, Palette, Search } from 'lucide';
+import { Copy, CreditCard, Globe, GripVertical, Palette, Search } from 'lucide';
 import { mergeIconParts } from './iconParts';
 
 describe('an icon’s shapes as one path', () => {
@@ -24,6 +24,13 @@ describe('an icon’s shapes as one path', () => {
 
   it('starts a path from its own place after another one', () => {
     expect(mergeIconParts([['path', { d: 'M9 9h2' }], ['path', { d: 'm3 4 5 6' }]])[0]!.d).toBe('M9 9h2 M0 0m3 4 5 6');
+  });
+
+  it('closes the middle of small circles, so a drag handle’s dots are solid at any size', () => {
+    const grip = mergeIconParts(GripVertical);
+    expect(grip).toHaveLength(1);
+    expect(grip[0]!.d.match(/h\.01/g)).toHaveLength(6);
+    expect(mergeIconParts([['circle', { cx: '12', cy: '12', r: '3' }]])[0]!.d).not.toContain('h.01');
   });
 
   it('keeps filled dots apart from the outline', () => {
