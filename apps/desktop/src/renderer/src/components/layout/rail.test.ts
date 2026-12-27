@@ -110,37 +110,46 @@ describe('rail', async () => {
     expect(html).not.toContain('aria-label="Add a');
   });
 
-  it('keeps the Dashboard in the ⋯ while it has no cards, every page there with its pin, and in the rail once pinned', async () => {
+  it('has every page in the rail, in order, then the ⋯, until the person unpins one', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    const labels = () => [...rail().matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, -1);
     railPins.pins = {};
-    const buttons = [...rail().matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    expect(buttons.some((b) => b.includes('aria-label="Dashboard"'))).toBe(false);
-    const library = buttons.findIndex((b) => b.includes('aria-label="Library"'));
-    expect(buttons[buttons.findIndex((b) => b.includes('aria-label="Bots"')) + 1]).toBe(buttons[library]);
-    // the ⋯ after the last page, dressed as they are
-    const more = buttons.find((b) => b.includes('aria-label="More"'))!;
-    expect(buttons.indexOf(more)).toBe(buttons.findIndex((b) => b.includes('aria-label="Marketplace"')) + 1);
-    expect(more).toContain('aria-haspopup="menu"');
-    // the person unpinned the Library: it leaves the rail
-    railPins.pins = { library: false };
-    expect(rail()).not.toContain('aria-label="Library"');
-    railPins.pins = { dashboard: true };
-    expect(rail()).toContain('aria-label="Dashboard"');
+    expect(labels()).toEqual(['Bots', 'Dashboard', 'Library', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    expect(/<button[^>]*aria-label="More"[^>]*>/.exec(rail())![0]).toContain('aria-haspopup="menu"');
+    railPins.pins = { library: false, planning: true };
+    expect(labels()).toEqual(['Bots', 'Dashboard', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    // an unpinned page stays out while it is the one open: the ⋯ is filled for it
+    const first = useStore.getInitialState();
+    const was = first.mainPage;
+    first.mainPage = 'library';
+    try {
+      expect(labels()).not.toContain('Library');
+      expect(/<button[^>]*data-rail-on[^>]*>/.exec(rail())![0]).toContain('aria-label="More"');
+    } finally { first.mainPage = was; }
     const { railPinned } = await import('./railPages');
-    // with neither choice: the Dashboard with a card or open, the others always
-    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: null })).toBe(false);
-    expect(railPinned('dashboard', {}, { dashboardCards: 2, open: null })).toBe(true);
-    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: 'dashboard' })).toBe(true);
-    expect(railPinned('dashboard', { dashboard: false }, { dashboardCards: 2, open: 'dashboard' })).toBe(false);
-    expect(railPinned('marketplace', {}, { dashboardCards: 0, open: null })).toBe(true);
-    expect(railPinned('planning', {}, { dashboardCards: 0, open: null })).toBe(false);
-    expect(railPinned('planning', {}, { dashboardCards: 0, open: 'planning' })).toBe(true);
-    expect(railPinned('planning', { planning: true }, { dashboardCards: 0, open: null })).toBe(true);
+    expect(railPinned('dashboard', {})).toBe(true);
+    expect(railPinned('dashboard', { dashboard: false })).toBe(false);
+    expect(railPinned('dashboard', { dashboard: true })).toBe(true);
+  });
+
+  it('has the first four pinned pages in a phone-size bar, the ⋯ filled while another is open', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const first = useStore.getInitialState();
+    const was = { narrow: first.narrow, mainPage: first.mainPage };
+    const labels = () => [...rail().matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, -1);
+    Object.assign(first, { narrow: true, mainPage: 'marketplace' });
+    try {
+      railPins.pins = {};
+      expect(labels()).toEqual(['Bots', 'Dashboard', 'Library', 'Planning', 'Workflows', 'More']);
+      expect(/<button[^>]*data-rail-on[^>]*>/.exec(rail())![0]).toContain('aria-label="More"');
+      railPins.pins = { dashboard: false };
+      expect(labels()).toEqual(['Bots', 'Library', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    } finally { Object.assign(first, was); }
   });
 
   it('has the Dashboard right under the Bots tab, a rounded square dressed as the tab is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { dashboard: true };
+    railPins.pins = {};
     const html = rail();
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const tab = buttons.findIndex((b) => b.includes('aria-label="Bots"'));
@@ -160,7 +169,7 @@ describe('rail', async () => {
 
   it('has the Library under the Dashboard, dressed as it is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { dashboard: true };
+    railPins.pins = {};
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());
@@ -176,7 +185,7 @@ describe('rail', async () => {
 
   it('has Workflows last of the pages, under Planning, dressed as they are', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { ...railPins.pins, planning: true };
+    railPins.pins = {};
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());
@@ -189,7 +198,7 @@ describe('rail', async () => {
 
   it('has one square for the whole rail, behind the one button open, and a filled icon for every tab and page', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = Object.fromEntries(['dashboard', 'library', 'planning', 'workflows', 'marketplace'].map((p) => [p, true]));
+    railPins.pins = {};
     const html = rail();
     expect(html.match(/class="rail-square /g)).toHaveLength(1);
     const on = [...html.matchAll(/<button[^>]*data-rail-on[^>]*>/g)].map((m) => m[0]);
