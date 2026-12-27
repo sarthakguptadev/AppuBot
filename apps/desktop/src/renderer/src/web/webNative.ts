@@ -5,6 +5,7 @@
  * no-op, and the pages that offer it say so (`IS_WEB` in lib/platform.ts).
  */
 import type { AppuBotDesktopApi } from '../../../preload/api';
+import { storageIsMine } from './ownStorage';
 import { webAnalytics } from './webAnalytics';
 
 type Os = AppuBotDesktopApi['platform'];
@@ -72,7 +73,9 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
     q.onerror = () => reject(q.error ?? new Error('read failed'));
   });
 }
+/** Keeps a value (`undefined`: forgets it); a page whose person is gone keeps nothing more. */
 export async function kvSet(key: string, value: unknown): Promise<void> {
+  if (value !== undefined && !storageIsMine()) return;
   const db = await pictureDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PICTURE_STORE, 'readwrite');
@@ -165,7 +168,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
         return f ? new Uint8Array(await f.arrayBuffer()) : null;
       }
       if (req.op === 'save') { await kvSet('chatPicture', req.bytes); return true; }
-      if (req.op === 'load') return (await kvGet<Uint8Array>('chatPicture').catch(() => undefined)) ?? null;
+      if (req.op === 'load') return !storageIsMine() ? null : (await kvGet<Uint8Array>('chatPicture').catch(() => undefined)) ?? null;
       await kvSet('chatPicture', undefined).catch(() => undefined);
       return true;
     },

@@ -96,7 +96,8 @@ describe('what this browser keeps of a person', () => {
     await o.core.call('cloudAccount.signOut' as never, {} as never);
     await o.read();
     await o.core.call('cloudAccount.cacheSet', { data: 'late' });
-    expect([...kv.keys()]).toEqual(['chatPicture']);
+    // their own picture behind the chat too
+    expect([...kv.keys()]).toEqual([]);
     expect(root.style.visibility).toBe('hidden');
     expect(went).toHaveLength(1);
     vi.unstubAllGlobals();

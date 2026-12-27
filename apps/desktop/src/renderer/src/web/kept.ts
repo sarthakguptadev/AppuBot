@@ -6,10 +6,8 @@
  * nothing. It goes with the session (sign-out here, a session found over, the sign-in page: apps/cloud pages/signIn.ts).
  */
 import type { CloudAccountView } from '@appubot/protocol';
+import { pagePerson } from './ownStorage';
 import { kvGet, kvKeys, kvSet } from './webNative';
-
-/** the person the page was answered for, as the backend names them to their own browser; null: it didn't say */
-export const pagePerson = (): string | null => (typeof document === 'undefined' ? null : document.querySelector?.<HTMLMetaElement>('meta[name="appubot-person"]')?.content || null);
 
 export interface KeptStart { account: string; view: CloudAccountView }
 export interface KeptCopy { data: string; savedAt: number }

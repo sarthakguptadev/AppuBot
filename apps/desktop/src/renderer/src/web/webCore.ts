@@ -18,8 +18,8 @@ import {
 import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, serverOfSlot, teamOfSlot } from '@appubot/chat-core';
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
 import { browserName, browserOs, kvGet, kvSet } from './webNative';
-import { copyKey, forgetKept, hidePage, keepStart, lastSlot, pagePerson, readAhead, readKeptCopy } from './kept';
-import { PERSON_KEY, clearStorage, storageIsMine } from './ownStorage';
+import { copyKey, forgetKept, hidePage, keepStart, lastSlot, readAhead, readKeptCopy } from './kept';
+import { PERSON_KEY, clearStorage, pagePerson, storageIsMine } from './ownStorage';
 import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
 import { loadCredits } from '../features/brain/credits';
 import { IDLE_CLOSE_MS } from '../features/cloud/cloudHold';
@@ -487,8 +487,8 @@ export class WebCore implements GatewayLike {
 
   private async signOut(): Promise<{ ok: true }> {
     await fetch(`${WEB_BASE}/account/sign-out`, { method: 'POST', credentials: 'same-origin', headers: { [WEB_HEADER]: '1' } }).catch(() => undefined);
-    await forgetKept();
     clearStorage();
+    await Promise.all([forgetKept(), kvSet('chatPicture', undefined).catch(() => undefined)]);
     this.pairings = {};
     try { localStorage.setItem(SIGNED_OUT_KEY, String(Date.now())); } catch { /* private mode */ }
     this.toSignIn();
