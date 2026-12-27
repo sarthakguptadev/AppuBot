@@ -14,7 +14,7 @@ import { IS_WEB, shortcut } from '../../lib/platform';
 import { TAB_ROW } from '../../lib/tabRow';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
-import { SIDEBAR_WIDTH, chatThreadFor, getState, pushToast, setState, threadFor, ui, useStore } from '../../lib/store';
+import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -986,7 +986,7 @@ export function Sidebar() {
         <ConnectApps />
       </>
 
-      {narrow ? null : <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />}
+      {narrow ? null : <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} onWidth={setListWidth} onReset={() => setListWidth(SIDEBAR_WIDTH)} />}
     </aside>
   );
 }
