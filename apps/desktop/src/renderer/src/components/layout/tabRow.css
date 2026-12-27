@@ -17,10 +17,10 @@
 .tab-row-list[data-more-after] { mask-image: linear-gradient(to left, transparent, #000 28px); }
 .tab-row-list[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
-.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: 34px; padding-inline: 12px 7px; border-radius: 9999px; color: var(--page-muted); font-size: 14px; line-height: 20px; cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
-.open-tab:hover { background: var(--page-hover); color: var(--page-fg); }
-.open-tab[data-menu-open] { background: var(--page-pressed); color: var(--page-fg); }
-.open-tab[aria-selected='true'] { background: var(--page-pressed); color: var(--page-fg); font-weight: 500; }
+/* every tab has a fill: light at rest, a step more under the pointer, the current one the strongest */
+.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: 34px; padding-inline: 12px 7px; border-radius: 9999px; --open-tab-fill: var(--page-hover); background: var(--open-tab-fill); color: var(--page-muted); font-size: 14px; line-height: 20px; cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
+.open-tab:is(:hover, [data-menu-open]) { --open-tab-fill: var(--page-pressed); color: var(--page-fg); }
+.open-tab[aria-selected='true'] { --open-tab-fill: color-mix(in srgb, var(--page-fg) 16%, transparent); color: var(--page-fg); font-weight: 500; }
 .open-tab:focus-visible { box-shadow: 0 0 0 2px var(--page-ring-strong); }
 .open-tab-face { display: grid; flex: none; place-items: center; min-width: 20px; }
 .open-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -28,7 +28,7 @@
 .open-tab:is(:hover, :focus-visible, [aria-selected='true'], [data-menu-open]) .open-tab-close { opacity: 1; }
 .open-tab-close:hover { background: var(--page-hover); color: var(--page-fg); }
 .open-tab-close:active { background: var(--page-pressed); }
-.tab-row-list[data-dragging] .open-tab[data-dragged] { z-index: 2; transition: none; }
+.tab-row-list[data-dragging] .open-tab[data-dragged] { z-index: 2; background: linear-gradient(var(--open-tab-fill) 0 0), var(--ground, var(--ab-coat-solid)); transition: none; }
 @media (hover: none) { .open-tab-close { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .open-tab, .open-tab-close { transition: none; } }
 /* the window's frame keeps its places in right-to-left languages (index.css): the tabs run from the list, each reads its own way */
