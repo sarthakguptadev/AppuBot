@@ -184,7 +184,7 @@ export default {
   'chat.setup.computerAccess': '{name} को अपना {machine} इस्तेमाल करने दें',
   'chat.setup.notifications': 'सूचनाएँ चालू करें',
   'chat.firstBot.title': 'अपना पहला बॉट बनाएँ',
-  'chat.firstBot.body': 'बॉट एक सहायक है जिसका अपना काम, वर्कस्पेस और मेमोरी होती है। यह {thisMachine} का इस्तेमाल करता है और आपको फ़ोन पर और Telegram में जवाब देता है।',
+  'chat.firstBot.body': 'उसे एक नाम और एक काम दें, फिर चैट में बताएँ कि आपको क्या चाहिए।',
   'chat.firstBot.new': 'नया बॉट',
   'chat.tool.noOutput': 'कोई आउटपुट नहीं',
   'chat.tool.newFile': 'नई फ़ाइल',

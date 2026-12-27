@@ -181,7 +181,7 @@ export default {
   'chat.setup.computerAccess': '{name}이(가) {machine}를 사용하도록 허용',
   'chat.setup.notifications': '알림 켜기',
   'chat.firstBot.title': '첫 봇 만들기',
-  'chat.firstBot.body': '봇은 자신만의 일, 작업 공간, 메모리를 가진 도우미입니다. {thisMachine}를 사용하며 휴대폰과 Telegram에서 답장합니다.',
+  'chat.firstBot.body': '이름과 할 일을 정한 다음, 필요한 것을 채팅으로 말해 주세요.',
   'chat.firstBot.new': '새 봇',
   'chat.tool.noOutput': '출력 없음',
   'chat.tool.newFile': '새 파일',

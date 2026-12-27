@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, ownThread, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
-import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
+import { Bell, MonitorSmartphone, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -21,6 +21,7 @@ import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/Permiss
 import { turnOnNotifications, useNotificationsBlocked } from '../notifications/access';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { EmptyThread } from './EmptyThread';
+import { FirstBot } from './FirstBot';
 import { StartProblem } from './StartProblem';
 import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
@@ -261,12 +262,7 @@ export function ThreadView() {
       <div className={chatFrame(panelOpen)}>
         <EmptyTop title={t('chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-          <EmptyState
-            className="flex-1 pb-20"
-            title={t('chat.firstBot.title')}
-            body={t('chat.firstBot.body', machineParams())}
-            action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{t('chat.firstBot.new')}</Button>}
-          />
+          <FirstBot />
         </div>
       </div>
     );

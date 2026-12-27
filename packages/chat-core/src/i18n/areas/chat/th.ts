@@ -181,7 +181,7 @@ export default {
   'chat.setup.computerAccess': 'ให้ {name} ใช้{machine}ของคุณ',
   'chat.setup.notifications': 'เปิดการแจ้งเตือน',
   'chat.firstBot.title': 'สร้างบอทตัวแรกของคุณ',
-  'chat.firstBot.body': 'บอทคือผู้ช่วยที่มีงาน พื้นที่ทำงาน และความจำเป็นของตัวเอง ใช้{thisMachine} และตอบคุณทางโทรศัพท์และใน Telegram',
+  'chat.firstBot.body': 'ตั้งชื่อและมอบงานให้บอท แล้วบอกในแชทว่าคุณต้องการอะไร',
   'chat.firstBot.new': 'บอทใหม่',
   'chat.tool.noOutput': 'ไม่มีผลลัพธ์',
   'chat.tool.newFile': 'ไฟล์ใหม่',

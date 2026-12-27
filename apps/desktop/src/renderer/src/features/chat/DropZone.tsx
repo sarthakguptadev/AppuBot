@@ -7,6 +7,16 @@ import { t, useT } from '../../lib/i18n';
 export const DROP_EVENT = 'appubot:drop-files';
 export interface DropRequest { draftKey: string; files: globalThis.File[] }
 
+/** files picked on another page for a chat that isn't on screen yet: its composer takes them when it shows */
+let left: DropRequest | null = null;
+export function leaveFiles(draftKey: string, files: globalThis.File[]): void { left = { draftKey, files }; }
+export function takeFiles(draftKey: string): globalThis.File[] {
+  if (left?.draftKey !== draftKey) return [];
+  const { files } = left;
+  left = null;
+  return files;
+}
+
 /** a drag that carries files (not text or a link dragged out of a message) */
 export const carriesFiles = (types: readonly string[]): boolean => types.includes('Files');
 

@@ -190,7 +190,7 @@ export default {
   'chat.setup.computerAccess': 'Разрешите {name} пользоваться вашим компьютером ({machine})',
   'chat.setup.notifications': 'Включите уведомления',
   'chat.firstBot.title': 'Создайте первого бота',
-  'chat.firstBot.body': 'Бот — это помощник со своей задачей, рабочим пространством и памятью. Он работает на: {thisMachine} и отвечает вам на телефоне и в Telegram.',
+  'chat.firstBot.body': 'Дайте ему имя и задачу, а потом напишите в чате, что вам нужно.',
   'chat.firstBot.new': 'Новый бот',
   'chat.tool.noOutput': 'Нет вывода',
   'chat.tool.newFile': 'новый файл',

@@ -185,7 +185,7 @@ export const en = {
   'chat.setup.computerAccess': 'Let {name} use your {machine}',
   'chat.setup.notifications': 'Turn on notifications',
   'chat.firstBot.title': 'Make your first bot',
-  'chat.firstBot.body': 'A bot is a helper with its own job, workspace and memory. It works on {thisMachine} and answers you on your phone and on Telegram.',
+  'chat.firstBot.body': 'Give it a name and a job, then tell it what you need in chat.',
   'chat.firstBot.new': 'New bot',
   'chat.tool.noOutput': 'No output',
   'chat.tool.newFile': 'new file',

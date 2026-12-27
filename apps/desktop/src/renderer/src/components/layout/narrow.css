@@ -30,7 +30,7 @@ html[data-narrow] .sidebar-top button { width: 44px; height: 44px; }
 html[data-narrow] .bot-chevron { opacity: 1; }
 
 /* the open chat */
-html[data-narrow] .chat-identity-frame { --chat-top-room: calc(88px + env(safe-area-inset-top, 0px)); }
+html[data-narrow] .chat-identity-frame { --chat-top-room: calc(var(--chat-identity-room, 88px) + env(safe-area-inset-top, 0px)); }
 html[data-narrow] .chat-identity { top: env(safe-area-inset-top, 0px); }
 html[data-narrow] .chat-identity .chat-identity-mini { width: 44px; height: 44px; }
 html[data-narrow] .chat-identity-side { top: 8px; }

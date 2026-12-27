@@ -29,7 +29,7 @@ const show = async (cards: unknown[], state: object) => {
   setState({ remembered: { dashboard: { at: 1, value: board } }, threads: [], selectedThreadId: null, selectedGroupId: null, mainPage: 'dashboard', modal: null, ...state } as never);
   await act(async () => { root.render(createElement(DashboardView)); });
 };
-const press = async () => { await act(async () => { host.querySelector<HTMLButtonElement>('.dash-start button')!.click(); }); };
+const press = async () => { await act(async () => { host.querySelector<HTMLButtonElement>('.empty-page button')!.click(); }); };
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,7 +47,7 @@ afterEach(async () => {
 describe('the Dashboard with no cards', () => {
   it('opens the chat of the bot last open with the request in its box, not sent', async () => {
     await show([], { bots: [bot('b1', 'Appu'), bot('b2', 'Ledger')], selectedBotId: 'b2' });
-    expect(host.querySelector('.dash-start button')!.textContent).toBe('Ask Ledger');
+    expect(host.querySelector('.empty-page button')!.textContent).toBe('Ask Ledger');
     await press();
     expect(getState().selectedBotId).toBe('b2');
     expect(getState().mainPage).toBeNull();
@@ -65,14 +65,14 @@ describe('the Dashboard with no cards', () => {
 
   it('offers a new bot when there is none', async () => {
     await show([], { bots: [], selectedBotId: null });
-    expect(host.querySelector('.dash-start button')!.textContent).toBe('New bot');
+    expect(host.querySelector('.empty-page button')!.textContent).toBe('New bot');
     await press();
     expect(getState().modal).toEqual({ kind: 'new-bot' });
   });
 
   it('is gone once there is a card', async () => {
     await show([card], { bots: [bot('b1', 'Appu')], selectedBotId: 'b1' });
-    expect(host.querySelector('.dash-start')).toBeNull();
+    expect(host.querySelector('.empty-page')).toBeNull();
     expect(host.querySelector('.dash-grid')).toBeTruthy();
   });
 });

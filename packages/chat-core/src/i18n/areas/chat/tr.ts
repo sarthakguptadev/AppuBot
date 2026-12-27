@@ -184,7 +184,7 @@ export default {
   'chat.setup.computerAccess': '{name} adlı botun {machine} kullanmasına izin verin',
   'chat.setup.notifications': 'Bildirimleri açın',
   'chat.firstBot.title': 'İlk botunuzu oluşturun',
-  'chat.firstBot.body': 'Bot; kendi işi, çalışma alanı ve belleği olan bir yardımcıdır. {thisMachine} üzerinde çalışır ve size telefonunuzda ve Telegram’da yanıt verir.',
+  'chat.firstBot.body': 'Ona bir ad ve bir iş verin, sonra sohbette ne istediğinizi söyleyin.',
   'chat.firstBot.new': 'Yeni bot',
   'chat.tool.noOutput': 'Çıktı yok',
   'chat.tool.newFile': 'yeni dosya',

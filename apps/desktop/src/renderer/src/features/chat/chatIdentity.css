@@ -5,7 +5,7 @@
    what sits at the chat's top (the messages, an empty chat's landing, the new-messages pill, the scroll rail) keeps
    clear of the bot */
 .chat-identity-frame {
-  position: relative; --chat-top-room: 88px;
+  position: relative; --chat-top-room: var(--chat-identity-room, 88px);
   /* where the messages have gone on their way up, just under the name, and where they start to: the first one's rest */
   --chat-fade-from: calc(var(--chat-top-room) - 8px); --chat-fade-to: calc(var(--chat-top-room) + 14px);
 }
@@ -79,3 +79,11 @@ html.dark { --raised-shade: .4; }
 }
 /* the header's disc casts no shadow on the name under it */
 .chat-identity .chat-identity-orb { box-shadow: none; }
+/* On the web there is no disc: the bot itself, larger, stands on its name. Whatever its shape and what it wears, its
+   lowest point (--ab-under, BotAvatar.tsx) is a little over the pill's top edge. A group's members stand on it side by side. */
+html[data-platform='web'] { --chat-identity-room: 92px; }
+html[data-platform='web'] .chat-identity { --orb-size: 52px; --orb-tuck: 4px; padding-top: 6px; }
+html[data-platform='web'] .chat-identity .chat-identity-orb { width: auto; min-width: var(--orb-size); place-items: end center; background: none; border: 0; border-radius: 0; }
+html[data-platform='web'] .chat-identity .chat-identity-orb > span { align-items: flex-end; }
+html[data-platform='web'] .chat-identity .chat-identity-orb .ab-bot { margin-bottom: calc(-1 * var(--ab-under, 0px)); }
+html[data-platform='web'] .chat-identity .chat-identity-dot { inset: auto; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }
