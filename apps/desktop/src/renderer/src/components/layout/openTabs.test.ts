@@ -16,7 +16,7 @@ const { placeKey, readRow, rowKey } = await import('./chatTabsModel');
 const { goHistory, canGoHistory } = await import('./chatNav');
 const { closeFileViewer, useFileViewer } = await import('../../features/files/openedFile');
 const { WORKFLOWS_KEY } = await import('../../features/workflows/workflowsClient');
-const { setSidebarFolded } = await import('./sidebarFold');
+const { setSidebarFolded, watchListRoom } = await import('./sidebarFold');
 const { TabRow } = await import('./TabRow');
 const { ThreadView } = await import('../../features/chat/ThreadView');
 
@@ -146,15 +146,31 @@ describe('the row', () => {
     expect(names()).toEqual(['Ada', 'Team', 'Beta']);
   });
 
-  it('starts its tabs in one place on every page, moved only by folding the list', async () => {
+  it('starts its tabs in one place on every page, moved only by folding the list, which any page can', async () => {
     const [fold] = start().querySelectorAll('button');
     const width = start().style.width;
     await does(() => ui.openPage('library'));
-    expect([start().style.width, fold!.disabled]).toEqual([width, true]);
-    await does(() => ui.selectBot('ada'));
-    expect(fold!.disabled).toBe(false);
+    expect([start().style.width, fold!.disabled]).toEqual([width, false]);
     await does(() => fold!.click());
     expect([start().style.width, 'folded' in start().dataset]).toEqual(['116px', true]);
+    await does(() => ui.selectBot('ada'));
+    expect([start().style.width, 'folded' in start().dataset]).toEqual(['116px', true]);
+  });
+
+  it('folds the list by itself where a page has no room beside it, and has it back as it was', async () => {
+    const folded = () => 'folded' in start().dataset;
+    const at = async (width: number) => { await does(() => { window.innerWidth = width; window.dispatchEvent(new Event('resize')); }); return folded(); };
+    window.innerWidth = 1470;
+    const stopRoom = watchListRoom();
+    try {
+      expect([await at(960), await at(959), await at(1470)]).toEqual([false, true, false]);
+      await at(900);
+      await does(() => start().querySelector('button')!.click());
+      expect([folded(), await at(1470), await at(900)]).toEqual([false, false, true]);
+      await at(1470);
+      await does(() => setSidebarFolded(true));
+      expect([await at(900), await at(1470)]).toEqual([true, true]);
+    } finally { stopRoom(); }
   });
 
   it('has the only back and forward with no chat open; a phone-size window, without the row, keeps the chat\'s own', async () => {

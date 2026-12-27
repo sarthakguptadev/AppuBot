@@ -23,10 +23,10 @@ describe('the list in the page\'s card', () => {
     expect(block(`${CARD} > .app-shell:not([data-lead='rail']) > .app-main`)).toContain('border-top-left-radius: 0; border-bottom-left-radius: 0;');
   });
 
-  it('is only beside the list, open or folded, and not in the Messages theme', () => {
+  it('is under the list, open or folded, and not in the Messages theme', () => {
     expect(row.match(/^.*\[data-list.*\{/gm)!.every((x) => x.startsWith(CARD))).toBe(true);
     expect(read('Sidebar.tsx').match(/data-list="(open|folded)"/g)).toEqual(['data-list="folded"', 'data-list="open"']);
-    expect(read('MainLayout.tsx')).toContain("data-lead={isRailPage(mainPage) ? 'rail'");
+    expect(read('MainLayout.tsx')).toContain("data-lead={takesList(mainPage) ? 'rail'");
   });
 
   it('has the list\'s column as far from the card\'s edge as from the line at the list\'s end', () => {
