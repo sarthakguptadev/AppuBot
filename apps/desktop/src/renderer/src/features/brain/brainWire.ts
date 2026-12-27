@@ -134,6 +134,12 @@ export function brainTransport(account?: string): BrainWireTransport {
   return t;
 }
 
+/** a card's page as the backend names it: `/dashboard-pages/<id>?v=<its own viewing key>…`, and nothing else */
+const CARD_PAGE = /^\/dashboard-pages\/[\w-]+\?[\w.=&%-]+$/;
+/** A card's page at the gateway under `base`, for a sandboxed frame: its viewing key is its own, no session is needed. */
+export const cardPageUrl = (base: string, path: string, dark: boolean): string | null =>
+  (CARD_PAGE.test(path) ? `${brainGatewayBase(base)}${path}&theme=${dark ? 'dark' : 'light'}` : null);
+
 /** how long the brain may take to say hello: it is always up, but a cold object and a ticket come first */
 const CONNECT_TIMEOUT_MS = 20_000;
 
@@ -168,6 +174,8 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
   });
   return Object.assign(client, {
     wireFetch: t.fetch,
+    // the web's gateway has an address a frame can load; the desktop's is reached through main only
+    ...(t.base.startsWith('http') ? { pageUrl: (path: string, dark: boolean) => cardPageUrl(t.base, path, dark) } : {}),
     upload: async (file: Blob, name: string): Promise<FileAttachment> => {
       const form = new FormData();
       form.append('file', file, name);

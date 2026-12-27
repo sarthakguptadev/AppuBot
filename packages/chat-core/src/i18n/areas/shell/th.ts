@@ -1181,6 +1181,7 @@ export default {
   'dashboard.remove': 'ลบ',
   'dashboard.allow': 'อนุญาต',
   'dashboard.dontAllow': 'ไม่อนุญาต',
+  'dashboard.review': 'ดูรายละเอียด',
   'dashboard.allowThere': 'อนุญาตใน AppuBot บน {name}',
   'dashboard.every': 'ทุก {time}',
   'dashboard.reload': 'โหลดใหม่',

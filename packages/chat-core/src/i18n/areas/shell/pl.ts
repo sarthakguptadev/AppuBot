@@ -1262,6 +1262,7 @@ export default {
   'dashboard.remove': 'Usuń',
   'dashboard.allow': 'Zezwól',
   'dashboard.dontAllow': 'Nie zezwalaj',
+  'dashboard.review': 'Sprawdź',
   'dashboard.allowThere': 'Zezwól w AppuBot na {name}',
   'dashboard.every': 'Co {time}',
   'dashboard.reload': 'Załaduj ponownie',

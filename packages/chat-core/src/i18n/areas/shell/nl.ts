@@ -1208,6 +1208,7 @@ export default {
   'dashboard.remove': 'Verwijderen',
   'dashboard.allow': 'Toestaan',
   'dashboard.dontAllow': 'Niet toestaan',
+  'dashboard.review': 'Bekijken',
   'dashboard.allowThere': 'Sta het toe in AppuBot op {name}',
   'dashboard.every': 'Elke {time}',
   'dashboard.reload': 'Opnieuw laden',

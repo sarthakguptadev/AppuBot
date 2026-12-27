@@ -1258,6 +1258,7 @@ export const en = {
   'dashboard.remove': 'Delete',
   'dashboard.allow': 'Allow',
   'dashboard.dontAllow': 'Don\'t allow',
+  'dashboard.review': 'Review',
   'dashboard.allowThere': 'Allow it in AppuBot on {name}',
   'dashboard.every': 'Every {time}',
   'dashboard.reload': 'Reload',

@@ -1262,6 +1262,7 @@ export default {
   'dashboard.remove': 'Видалити',
   'dashboard.allow': 'Дозволити',
   'dashboard.dontAllow': 'Не дозволяти',
+  'dashboard.review': 'Переглянути',
   'dashboard.allowThere': 'Дозвольте в AppuBot на {name}',
   'dashboard.every': 'Кожні {time}',
   'dashboard.reload': 'Перезавантажити',

@@ -1208,6 +1208,7 @@ export default {
   'dashboard.remove': 'Elimina',
   'dashboard.allow': 'Consenti',
   'dashboard.dontAllow': 'Non consentire',
+  'dashboard.review': 'Esamina',
   'dashboard.allowThere': 'Consentilo in AppuBot su {name}',
   'dashboard.every': 'Ogni {time}',
   'dashboard.reload': 'Ricarica',

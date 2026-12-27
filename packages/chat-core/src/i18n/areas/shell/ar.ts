@@ -1316,6 +1316,7 @@ export default {
   'dashboard.remove': 'حذف',
   'dashboard.allow': 'السماح',
   'dashboard.dontAllow': 'عدم السماح',
+  'dashboard.review': 'مراجعة',
   'dashboard.allowThere': 'اسمح بذلك في AppuBot على {name}',
   'dashboard.every': 'كل {time}',
   'dashboard.reload': 'إعادة التحميل',

@@ -1181,6 +1181,7 @@ export default {
   'dashboard.remove': '删除',
   'dashboard.allow': '允许',
   'dashboard.dontAllow': '不允许',
+  'dashboard.review': '查看',
   'dashboard.allowThere': '请在{name}上的 AppuBot 中允许',
   'dashboard.every': '每 {time}',
   'dashboard.reload': '重新加载',

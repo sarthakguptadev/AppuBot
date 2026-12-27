@@ -197,6 +197,7 @@ function apps(): DashboardCard[] {
     { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
     { ...at, id: 'game', title: 'Catch the dot', kind: 'app', x: 5, y: 0, w: 4, h: 5, data: { html: GAME } },
     { ...at, id: 'btc', title: 'Bitcoin', kind: 'app', x: 9, y: 0, w: 3, h: 3, data: { html: PRICES }, network: { origins: ['https://api.coingecko.com'], allowed: false } },
+    { ...at, id: 'weather', title: 'Weather', kind: 'number', x: 9, y: 6, w: 3, h: 2, data: { value: '–', unit: '°C', caption: 'Pune' }, source: { kind: 'url', target: 'https://api.open-meteo.com/v1/forecast?latitude=18.52&longitude=73.86&current=temperature_2m', everyS: 1800, pick: 'current.temperature_2m', allowed: false } },
     { ...at, id: 'split', title: 'Dinner', kind: 'app', x: 0, y: 5, w: 5, h: 5, data: { html: PLAIN } },
     { ...at, id: 'cover', title: 'Cover art', kind: 'image', x: 9, y: 3, w: 3, h: 3, data: { url: 'https://images.example.com/cover.jpg' }, network: { origins: ['https://images.example.com'], allowed: false } },
   ]);

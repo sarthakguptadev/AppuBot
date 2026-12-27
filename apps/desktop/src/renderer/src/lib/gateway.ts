@@ -20,6 +20,8 @@ export interface GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;
+  /** where a Dashboard card's page loads from for a frame, on a computer with a web address of its own for it; null for any other path */
+  pageUrl?(path: string, dark: boolean): string | null;
   /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
   serverFeatures?: readonly string[];
   /** what this connection may do on the computer (its hello's `role`; null before it) */
@@ -153,6 +155,12 @@ export function pageFrameUrl(path: string, dark: boolean): string | null {
   const url = localGatewayUrl(path);
   if (url) return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
   return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
+}
+
+/** Where a Dashboard card's page loads from: the computer on screen's own address for it when it has one, else as `pageFrameUrl`. */
+export function cardFrameUrl(path: string, dark: boolean): string | null {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  return g?.pageUrl?.(path, dark) ?? pageFrameUrl(path, dark);
 }
 
 /**

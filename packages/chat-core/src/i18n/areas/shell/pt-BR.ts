@@ -1208,6 +1208,7 @@ export default {
   'dashboard.remove': 'Excluir',
   'dashboard.allow': 'Permitir',
   'dashboard.dontAllow': 'Não permitir',
+  'dashboard.review': 'Revisar',
   'dashboard.allowThere': 'Permita no AppuBot em {name}',
   'dashboard.every': 'A cada {time}',
   'dashboard.reload': 'Recarregar',
