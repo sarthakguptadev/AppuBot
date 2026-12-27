@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "Diambil dari Kredit Penggunaan Anda selama berjalan.",
   "devices.atLimit": "Anda tidak bisa punya lebih banyak sekaligus.",
   "devices.asks": "Bot bertanya sebelum bertindak di sini",
+  "devices.asks.desc": "Jika mati, setiap bot mengikuti izinnya sendiri.",
+  "devices.asks.there": "Matikan ini dari aplikasi AppuBot di komputer itu.",
   "devices.openScreen": "Buka layar",
   "devices.folders": "Folder yang boleh dibaca bot",
   "devices.wake": "Bangunkan",

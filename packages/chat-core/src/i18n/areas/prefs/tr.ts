@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "Çalıştıkça Kullanım Kredilerinden düşülür.",
   "devices.atLimit": "Aynı anda daha fazlasına sahip olamazsın.",
   "devices.asks": "Botlar burada bir şey yapmadan önce sorar",
+  "devices.asks.desc": "Kapalıyken her bot kendi izinlerine uyar.",
+  "devices.asks.there": "Bunu o bilgisayardaki AppuBot uygulamasından kapat.",
   "devices.openScreen": "Ekranı aç",
   "devices.folders": "Botların okuyabileceği klasörler",
   "devices.wake": "Uyandır",

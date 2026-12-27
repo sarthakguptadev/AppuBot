@@ -82,7 +82,7 @@ const FILL: Record<LimitTone, string> = { ok: 'bg-fg', low: 'bg-attention', out:
 export function UsageCardView({ card, onPlans }: { card: UsageCard; onPlans: () => void }) {
   return (
     <div className={cn(SETTINGS_ROW, 'usage-limit flex')} role="group" aria-label={card.title}>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1">
         <h3 className={cn(SETTINGS_ROW_TITLE, 'break-words')}>{card.title}</h3>
         {card.line || card.note ? (
           <p className={cn(SETTINGS_ROW_DESCRIPTION, 'usage-line')}>
@@ -119,7 +119,7 @@ function ComputerCard({ computer: c, now }: { computer: SandboxComputer; now: nu
   };
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-4')} role="group" aria-label={title}>
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0">
         <h3 className={cn(SETTINGS_ROW_TITLE, 'break-words')}>{title}</h3>
         <p className={cn(SETTINGS_ROW_DESCRIPTION, 'usage-line', failed && 'text-danger')}>{detail}</p>
       </div>

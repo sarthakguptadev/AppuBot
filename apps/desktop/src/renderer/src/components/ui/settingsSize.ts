@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 /**
  * True for what Settings opens: a dialog, menu or popover is drawn outside its window (a portal), so it asks here whether
- * it takes Settings' larger sizes (settingsSize.css) or the app's own.
+ * it takes Settings' sizes (settingsSize.css) or the app's own.
  */
 export const SettingsSize = createContext(false);
 

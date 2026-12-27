@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "运行时从你的使用额度中扣除。",
   "devices.atLimit": "不能同时拥有更多。",
   "devices.asks": "机器人在这里操作前先询问",
+  "devices.asks.desc": "关闭时，每个机器人遵循自己的权限。",
+  "devices.asks.there": "在那台电脑上的 AppuBot 应用中关闭。",
   "devices.openScreen": "打开屏幕",
   "devices.folders": "机器人可以读取的文件夹",
   "devices.wake": "唤醒",

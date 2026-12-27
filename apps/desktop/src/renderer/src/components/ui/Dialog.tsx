@@ -62,7 +62,7 @@ export const MODAL_BACKDROP = 'bg-[color-mix(in_srgb,var(--ab-content)_64%,trans
 export const MODAL_SURFACE =
   'squircle rounded-sheet bg-[var(--ab-content)] text-fg shadow-[0_0_0_var(--ab-hair)_var(--ab-hairline),0_25px_50px_-12px_rgba(0,0,0,.4)]';
 
-const sizes = { sm: 'w-[calc(400px*var(--st-grow,1))]', md: 'w-[calc(520px*var(--st-grow,1))]', lg: 'w-[calc(720px*var(--st-grow,1))]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
+const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
 
 export interface DialogProps {
   open: boolean;

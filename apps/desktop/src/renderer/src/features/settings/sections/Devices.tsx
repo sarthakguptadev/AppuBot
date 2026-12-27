@@ -10,7 +10,7 @@ import { useNow } from '../../../lib/hooks';
 import { native } from '../../../lib/native';
 import { machineParams, t, useT } from '../../../lib/i18n';
 import { setState, ui, useStore } from '../../../lib/store';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings, useSolo } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
 import { TailscaleGuide } from '../TailscaleGuide';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
@@ -75,7 +75,7 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <div className="relative ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
         <Icon icon={PLATFORM_ICON[d.platform] ?? MonitorSmartphone} size={18} />
-        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--st-card)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
+        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute end-0 bottom-0 size-2.5 ring-2 ring-[var(--st-card)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
       </div>
       {/* where the name and the buttons don't fit side by side, the buttons go under it */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
@@ -211,12 +211,6 @@ export function DevicesSection() {
   const cloudItself = useDevicesCloud();
   const [opened, setOpened] = useState<string | null>(null);
   const back = useCallback(() => setOpened(null), []);
-  useSolo(!!opened);
-  useEffect(() => {
-    if (!opened) return;
-    setState({ settingsInner: back });
-    return () => setState({ settingsInner: null });
-  }, [opened, back]);
 
   useEffect(() => {
     let alive = true;
@@ -229,7 +223,7 @@ export function DevicesSection() {
   );
   const others = sorted.filter((d) => d.id !== selfId);
 
-  if (opened) return <DeviceDetail id={opened} onBack={back} />;
+  if (opened) return <DeviceDetail id={opened} onBack={back} onOpen={setOpened} />;
 
   return (
     <div className="space-y-6">

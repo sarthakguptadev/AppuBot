@@ -883,6 +883,8 @@ export const en = {
   'devices.asItRuns': 'Taken from your Usage Credits as it runs.',
   'devices.atLimit': 'You can’t have more of these at once.',
   'devices.asks': 'Bots ask before acting here',
+  'devices.asks.desc': 'When off, each bot follows its own permissions.',
+  'devices.asks.there': 'Turn this off in the AppuBot app on that computer.',
   'devices.openScreen': 'Open screen',
   'devices.folders': 'Folders bots may read',
   'devices.wake': 'Wake',

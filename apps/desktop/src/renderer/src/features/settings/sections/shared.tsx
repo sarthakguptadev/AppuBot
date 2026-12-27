@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
 import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
 import { PLATFORM } from '../../../lib/platform';
-import { settingsPartAnchor, type SettingsSection } from '../../../lib/store';
+import { setState, settingsPartAnchor, type SettingsSection } from '../../../lib/store';
 import { settingAnchorId } from '../nav';
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
@@ -30,7 +31,8 @@ export function SettingsGroup({ id, title, action, children, className, bare }: 
   return (
     <section id={id ?? (title ? settingAnchorId(title) : undefined)} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
-        <div className="flex items-center justify-between gap-4 px-[var(--st-inset)]">
+        // its buttons end at the card's own edge, as the card's do
+        <div className={cn('flex items-center justify-between gap-4 ps-[var(--st-inset)]', !action && 'pe-[var(--st-inset)]')}>
           <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}><span className="truncate">{title}</span></h2>
           {action ? <div className="settings-action flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
         </div>
@@ -94,6 +96,37 @@ export function SettingsPart({ id, title, children }: { id?: SettingsSection; ti
   );
 }
 
+/** The page's title, and that of a view opened in its place. */
+export const SETTINGS_PAGE_TITLE = 'min-w-0 flex-1 text-heading font-medium tracking-[-0.01em] text-fg';
+const InnerHeadContext = createContext<HTMLElement | null>(null);
+/** Where such a view puts its title: the page's header (SettingsView.tsx), which draws the way back while one is open. */
+export const InnerHeadSlot = InnerHeadContext.Provider;
+
+/**
+ * A view a page opens in its own place (one device, a list of models): it shows alone, and its title takes the page's.
+ * `face`: a picture of what it is, before the title.
+ */
+export function InnerPage({ title, face, onBack, children }: { title: ReactNode; face?: ReactNode; onBack: () => void; children: ReactNode }) {
+  const head = useContext(InnerHeadContext);
+  const back = useRef(onBack);
+  useLayoutEffect(() => { back.current = onBack; });
+  useSolo(true);
+  useLayoutEffect(() => {
+    setState({ settingsInner: () => back.current() });
+    return () => setState({ settingsInner: null });
+  }, []);
+  return (
+    <>
+      {head ? createPortal(
+        <>
+          {face}
+          <h1 className={SETTINGS_PAGE_TITLE}>{typeof title === 'string' ? <span className="line-clamp-2 break-words">{title}</span> : title}</h1>
+        </>, head) : null}
+      {children}
+    </>
+  );
+}
+
 /** One title/description + control row inside a settings card. */
 export function SettingRow({ title, description, children, className, controlClassName }: {
   title: ReactNode; description?: ReactNode; children?: ReactNode; className?: string;
@@ -103,7 +136,7 @@ export function SettingRow({ title, description, children, className, controlCla
   return (
     <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
       <div className="flex flex-col gap-3 @min-[400px]:flex-row @min-[400px]:items-center @min-[400px]:justify-between @min-[400px]:gap-8">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className={SETTINGS_ROW_TITLE}>{title}</h3>
           </div>

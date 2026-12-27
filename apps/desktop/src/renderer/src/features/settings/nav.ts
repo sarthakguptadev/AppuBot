@@ -2,7 +2,7 @@ import { ChartArea, CreditCard, type LucideIcon } from '../../components/ui/icon
 import {
   SettingsAbout, SettingsAccount, SettingsAppearance, SettingsBots, SettingsComputerUse, SettingsConnections, SettingsData, SettingsDevices, SettingsGeneral, SettingsNotifications, SettingsVoice,
 } from './settingsIcons';
-import { SETTINGS_PAGE_IDS, SETTINGS_PART_PAGE, settingsBackups, settingsDataDownload, settingsPageOf, type SettingsPageId, type SettingsPartId, type SettingsSection } from '../../lib/store';
+import { SETTINGS_PAGE_IDS, SETTINGS_PART_PAGE, settingsBackups, settingsDataDownload, settingsLiveView, settingsPageOf, type SettingsPageId, type SettingsPartId, type SettingsSection } from '../../lib/store';
 import { heyAppuAvailable } from '@appubot/protocol';
 import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
@@ -373,7 +373,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('devices', key('prefs.tailscale.guide'), 'prefs.kw.tailscaleGuide'),
   ...(SHOW_COMPUTER_SETTINGS ? [
     entry('computer', key('prefs.computer.allow'), 'prefs.kw.allowComputerUse'),
-    entry('computer', key('prefs.computer.liveView'), 'prefs.kw.liveView'),
+    Object.assign(entry('computer', key('prefs.computer.liveView'), 'prefs.kw.liveView'), { here: settingsLiveView }),
     entry('computer', () => WORK_IN_BACKGROUND_TITLE, 'prefs.kw.workInBackground'),
     entry('computer', key('prefs.computer.cursor'), 'prefs.kw.cursor'),
     entry('computer', key('prefs.computer.quick'), 'prefs.kw.quickTurns'),

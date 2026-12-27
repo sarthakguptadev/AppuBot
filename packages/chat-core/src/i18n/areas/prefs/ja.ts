@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "動いた分だけ利用クレジットから引かれます。",
   "devices.atLimit": "同時にこれ以上は持てません。",
   "devices.asks": "ここで操作する前にボットが確認する",
+  "devices.asks.desc": "オフのときは、各ボットの権限に従います。",
+  "devices.asks.there": "そのコンピュータの AppuBot アプリからオフにしてください。",
   "devices.openScreen": "画面を開く",
   "devices.folders": "ボットが読めるフォルダ",
   "devices.wake": "起こす",
