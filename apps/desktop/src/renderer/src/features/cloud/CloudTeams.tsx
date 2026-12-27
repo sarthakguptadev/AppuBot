@@ -60,8 +60,8 @@ export function PersonAvatar({ email, size = 32, dashed, photoUrl }: { email: st
   }
   const look = {
     'aria-hidden': true,
-    className: cn('block rounded-full', dashed ? 'size-full opacity-55' : 'shrink-0'),
-    style: { background: personGround(email), ...(dashed ? {} : { width: size, height: size }) },
+    className: cn('block rounded-full outline outline-1 -outline-offset-1 outline-black/10', dashed ? 'size-full opacity-55' : 'shrink-0'),
+    style: { backgroundColor: personGround(email), ...(dashed ? {} : { width: size, height: size }) },
   };
   const picture = face ? <img alt="" src={face} draggable={false} {...look} /> : <span {...look} />;
   if (!dashed) return picture;

@@ -46,7 +46,8 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 
 /** `personFace`, drawing again when the faces are here: loaded for the first `email` asked for, in a quiet moment once the chat is in. */
 export function usePersonFace(email: string | null): string | null {
-  const face = useSyncExternalStore(subscribe, () => (email === null ? null : personFace(email)));
+  const now = () => (email === null ? null : personFace(email));
+  const face = useSyncExternalStore(subscribe, now, now);
   const wanted = useChatIsIn() && email !== null && !face;
   useEffect(() => {
     if (!wanted) return undefined;
