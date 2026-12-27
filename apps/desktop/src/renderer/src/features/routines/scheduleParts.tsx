@@ -9,7 +9,7 @@ import { tn, useT } from '../../lib/i18n';
 import { DEFAULT_WINDOW, HOUR_STEPS, WEEKDAYS, dateValue, runsPerDay, type HoursWindow } from './scheduleSentence';
 
 /** a part of the sentence: its value, opening its choices */
-export const CHIP = 'sched-chip squircle inline-flex h-7 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[4px] bg-surface-2 px-3 text-lead whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] disabled:opacity-50';
+export const CHIP = 'sched-chip squircle inline-flex h-control-sm min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[4px] bg-surface-2 px-3 text-copy whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] disabled:opacity-50';
 /** the days in the strip: Sunday first */
 const STRIP = [0, 1, 2, 3, 4, 5, 6];
 
@@ -83,7 +83,7 @@ const periods = (): [string, string] => {
   return [part(9) ?? 'AM', part(21) ?? 'PM'];
 };
 
-const SEGMENT = 'h-9 w-12 rounded-[8px] bg-surface-2 text-center text-lead text-fg tabular-nums outline-none focus:bg-surface-3';
+const SEGMENT = 'h-control-lg w-12 rounded-[8px] bg-surface-2 text-center text-copy text-fg tabular-nums outline-none focus:bg-surface-3';
 
 function ClockInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const t = useT();
@@ -271,7 +271,7 @@ export function HoursChip({ label, window, every, minute, onWindow, onEvery }: {
         aria-checked={on}
         tabIndex={on ? 0 : -1}
         onClick={() => pick(between)}
-        className={cn('squircle flex min-h-9 w-full items-center gap-2 rounded-[8px] px-3 py-2 text-start text-lead text-fg outline-none hover:bg-surface-2', on && 'bg-surface-2')}
+        className={cn('squircle flex min-h-9 w-full items-center gap-2 rounded-[8px] px-3 py-2 text-start text-copy text-fg outline-none hover:bg-surface-2', on && 'bg-surface-2')}
       >
         <span className="min-w-0 flex-1">{name}</span>
         {on ? <Icon icon={Check} size={16} className="shrink-0 text-fg" /> : null}
@@ -289,14 +289,14 @@ export function HoursChip({ label, window, every, minute, onWindow, onEvery }: {
           <div className="flex flex-col gap-1.5 px-3 pt-1 pb-2">
             <div className="flex items-center gap-2">
               <TimeChip label={t('planning.sched.start')} value={window.start} onChange={(start) => onWindow({ ...window, start })} />
-              <span aria-hidden className="text-lead text-muted">–</span>
+              <span aria-hidden className="text-copy text-muted">–</span>
               <TimeChip label={t('planning.sched.end')} value={window.end} onChange={(end) => onWindow({ ...window, end })} />
             </div>
             <p aria-live="polite" className="text-copy text-muted">{tn('planning.sched.runsPerDay', runsPerDay({ window, every }))}</p>
           </div>
         ) : null}
         <div className="flex items-center justify-between gap-2 pt-2 pe-1 pb-1 ps-3 hairline-t">
-          <span aria-hidden className="text-lead text-fg-2">{t('planning.sched.repeat')}</span>
+          <span aria-hidden className="text-copy text-fg-2">{t('planning.sched.repeat')}</span>
           <Menu
             align="end"
             label={t('planning.sched.repeat')}

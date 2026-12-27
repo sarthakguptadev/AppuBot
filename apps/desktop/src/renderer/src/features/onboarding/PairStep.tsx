@@ -92,7 +92,7 @@ export function PairStep({ onNext, onSkip = onNext, onBack }: { onNext: () => vo
               <div className="mt-0.5 text-ui text-muted">{t('onboarding.pair.digits')}</div>
             </Step>
           </ol>
-          <div className="mt-7 flex items-start gap-2 text-note leading-snug text-muted">
+          <div className="mt-7 flex items-start gap-2 text-note text-muted">
             <Icon icon={ShieldCheck} size={15} className="mt-px shrink-0 text-success" />
             <span>{reach}</span>
           </div>
@@ -106,11 +106,11 @@ export function PairStep({ onNext, onSkip = onNext, onBack }: { onNext: () => vo
 function Step({ n, title, done, children }: { n: number; title: ReactNode; done: boolean; children?: ReactNode }) {
   return (
     <li className="flex items-start gap-3.5">
-      <span className={cn('flex size-[26px] shrink-0 items-center justify-center rounded-full text-ui font-semibold tabular-nums transition-colors', done ? 'bg-success text-white' : 'bg-surface-2 text-fg')}>
+      <span className={cn('flex size-[26px] shrink-0 items-center justify-center rounded-full text-ui font-medium tabular-nums transition-colors', done ? 'bg-success text-white' : 'bg-surface-2 text-fg')}>
         {done ? <Icon icon={Check} size={13} strokeWidth={2.6} /> : n}
       </span>
       <div className="min-w-0 pt-[3px]">
-        <div className="text-lead leading-snug text-fg">{title}</div>
+        <div className="text-lead text-fg">{title}</div>
         {children}
       </div>
     </li>

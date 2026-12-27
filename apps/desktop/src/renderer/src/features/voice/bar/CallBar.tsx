@@ -228,8 +228,8 @@ function CallTranscript({ said, botName }: { said: Said[]; botName: string }) {
     <div ref={box} className="flex max-h-[240px] flex-col gap-2.5 overflow-y-auto overscroll-contain px-3.5 py-3" aria-live="polite">
       {said.length ? said.map((x) => (
         <div key={x.id} className={cn('flex flex-col gap-0.5', x.id === 'heard' && 'opacity-60')}>
-          <span className="text-note font-semibold text-muted">{x.mine ? t('voice.call.you') : botName}</span>
-          <p className="whitespace-pre-wrap text-ui leading-snug text-fg">{x.text}</p>
+          <span className="text-note font-medium text-muted">{x.mine ? t('voice.call.you') : botName}</span>
+          <p className="whitespace-pre-wrap text-ui text-fg">{x.text}</p>
         </div>
       )) : <p className="py-5 text-center text-note text-muted">{t('voice.call.nothingSaid')}</p>}
     </div>
@@ -307,7 +307,7 @@ export function CallBar({
       <header className="flex items-center gap-2.5 px-3.5 pt-3.5">
         <BotAvatar bot={bot} size={36} mood={mood} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-copy font-semibold tracking-ui">{bot.name}</div>
+          <div className="truncate text-copy font-medium tracking-ui">{bot.name}</div>
           <div className="truncate text-note text-muted" aria-live="polite">{status}</div>
         </div>
         <span className="text-note tabular-nums text-muted">{clock(now - since)}</span>

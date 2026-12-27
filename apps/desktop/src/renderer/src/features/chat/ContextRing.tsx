@@ -64,7 +64,7 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
             <div className={cn('h-full rounded-full bg-current', tone)} style={{ width: `${Math.max(2, pct)}%` }} />
           </div>
           <p className="text-note tabular-nums text-muted">{t('chat.context.tokens', { used: formatTokens(ctx.used), size: formatTokens(ctx.size) })}</p>
-          <p className="text-note leading-snug text-muted">
+          <p className="text-note text-muted">
             {t('chat.context.explain', { name })}
           </p>
           {canCompact ? (

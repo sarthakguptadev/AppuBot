@@ -38,8 +38,8 @@ export function NoticeCard({ icon, tone, spinning, title, detail, children }: {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-copy font-medium text-fg" title={title}>{title}</p>
-        {typeof detail === 'string' ? <p className="mt-0.5 line-clamp-2 text-note leading-snug text-muted">{detail}</p>
-          : detail ? <div className="mt-0.5 text-note leading-snug text-muted">{detail}</div> : null}
+        {typeof detail === 'string' ? <p className="mt-0.5 line-clamp-2 text-note text-muted">{detail}</p>
+          : detail ? <div className="mt-0.5 text-note text-muted">{detail}</div> : null}
       </div>
       {children ? <div className="flex shrink-0 items-center gap-1">{children}</div> : null}
     </motion.div>

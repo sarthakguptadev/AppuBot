@@ -63,26 +63,26 @@ export function AddMenu({ at, view, compact, only, onPick, onClose, anchor }: {
         if (e.key === 'Enter' && flat[hi]) { e.preventDefault(); onPick(flat[hi]!); }
       }}
     >
-      {compact ? <div className="px-2 pt-1 text-[11px] text-[var(--wf-muted)]">{t('workflows.addConnected')}</div> : null}
+      {compact ? <div className="px-2 pt-1 text-tiny text-[var(--wf-muted)]">{t('workflows.addConnected')}</div> : null}
       <label className="flex h-8 items-center gap-2 rounded-[8px] bg-[var(--wf-panel)] px-2.5">
         <Icon icon={Search} size={14} className="text-[var(--wf-muted)]" />
-        <input autoFocus aria-label={t('workflows.searchSteps')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('workflows.searchSteps')} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--wf-placeholder)]" />
+        <input autoFocus aria-label={t('workflows.searchSteps')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('workflows.searchSteps')} className="min-w-0 flex-1 bg-transparent text-ui outline-none placeholder:text-[var(--wf-placeholder)]" />
       </label>
       {flat.length ? sections.map((s) => (
         <div key={s.id} className="flex flex-col">
-          <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-[var(--wf-muted)]">{t(`workflows.section.${s.id}`)}</div>
+          <div className="px-2 pb-0.5 pt-1.5 text-tiny font-medium text-[var(--wf-muted)]">{t(`workflows.section.${s.id}`)}</div>
           {s.kinds.map((k) => {
             const on = flat[hi] === k;
             return (
               <button key={k} type="button" onClick={() => onPick(k)} onPointerEnter={() => setHi(flat.indexOf(k))}
-                className={cn('flex h-9 items-center gap-2.5 rounded-[10px] px-2 text-start text-[13px] text-[var(--wf-fg)]', on && 'bg-[var(--wf-hover)]')}>
+                className={cn('flex h-9 items-center gap-2.5 rounded-[10px] px-2 text-start text-ui text-[var(--wf-fg)]', on && 'bg-[var(--wf-hover)]')}>
                 <span className="wf-tile"><Icon icon={KIND_ICON[k]} size={13} /></span>
                 {t(`workflows.kind.${k}`)}
               </button>
             );
           })}
         </div>
-      )) : <div className="px-2 py-3 text-[12px] text-[var(--wf-muted)]">{t('workflows.noMatch', { q: q.trim() })}</div>}
+      )) : <div className="px-2 py-3 text-note text-[var(--wf-muted)]">{t('workflows.noMatch', { q: q.trim() })}</div>}
     </div>
   );
 }

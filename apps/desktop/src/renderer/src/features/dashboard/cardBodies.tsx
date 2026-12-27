@@ -60,8 +60,8 @@ function NumberBody({ data }: { data: Extract<DashboardCard, { kind: 'number' }>
   const caption = data.caption ?? data.change;
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <span dir="auto" className="w-full truncate text-[18px] leading-[1.1] font-semibold tabular-nums text-fg">{data.unit ? `${value} ${data.unit}` : value}</span>
-      {caption ? <p dir="auto" className="w-full text-[12px] leading-4 break-words text-fg-2">{caption}</p> : null}
+      <span dir="auto" className="w-full truncate text-title font-semibold tabular-nums text-fg">{data.unit ? `${value} ${data.unit}` : value}</span>
+      {caption ? <p dir="auto" className="w-full text-note break-words text-fg-2">{caption}</p> : null}
     </div>
   );
 }

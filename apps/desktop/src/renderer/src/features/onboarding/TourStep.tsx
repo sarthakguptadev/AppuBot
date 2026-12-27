@@ -58,7 +58,7 @@ export function TourStep({ onNext, onSkip = onNext, onBack }: { onNext: () => vo
           >
             <div aria-hidden><Mock width={MOCK_WIDTH} playing /></div>
             <div className="flex max-w-[520px] flex-col items-center gap-3">
-              <Headline className="[@media(max-height:760px)]:text-[32px]">{title}</Headline>
+              <Headline>{title}</Headline>
               <Lead>{body}</Lead>
             </div>
           </motion.div>

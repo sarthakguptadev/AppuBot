@@ -320,8 +320,8 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           </div>
           {found.length > 8 ? (
             <div className="relative">
-              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-muted" />
-              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="h-8 ps-8 text-copy" />
+              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-muted" />
+              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="ps-9" />
             </div>
           ) : null}
           {found.length ? (
@@ -342,10 +342,10 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           <div className="flex gap-2">
             <Input
               value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={tr('agents.custom.addByName')} spellCheck={false}
-              className="h-8 flex-1 font-mono text-ui"
+              className="flex-1 font-mono"
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}
             />
-            <Button size="sm" variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
+            <Button variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
           </div>
         </div>
       ) : null}

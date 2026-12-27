@@ -47,7 +47,7 @@ export function SelectionBar({ at, below, count, name, locked, grouped, extra, o
   return (
     <div data-hud role="toolbar" aria-label={t('workflows.selection', { n: count })} data-side={below ? 'below' : undefined}
       className="wf-selbar" style={{ left: at.x, top: at.y }} onPointerDown={(e) => e.stopPropagation()}>
-      {count > 1 ? <><span className="px-2 text-[12px] tabular-nums text-[var(--wf-muted)]">{t('workflows.selected', { n: count })}</span><span className="wf-bar-sep" aria-hidden /></> : null}
+      {count > 1 ? <><span className="px-2 text-note tabular-nums text-[var(--wf-muted)]">{t('workflows.selected', { n: count })}</span><span className="wf-bar-sep" aria-hidden /></> : null}
       {extra ? <>{extra}<span className="wf-bar-sep" aria-hidden /></> : null}
       {onCopyText ? <>{btn(t('workflows.copyText'), ClipboardCopy, onCopyText)}<span className="wf-bar-sep" aria-hidden /></> : null}
       {btn(t('workflows.duplicate'), Copy, onDuplicate, { keys: [MOD, 'D'] })}

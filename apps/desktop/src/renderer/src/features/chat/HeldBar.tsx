@@ -71,11 +71,11 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
           {held.waiting ? (time ? t('chat.hold.waiting', { time }) : t('chat.hold.waitingLater')) : t('chat.hold.status')}
         </span>
       </div>
-      <p className="mt-1 ps-[22px] text-note leading-snug text-muted">{fromChannel
+      <p className="mt-1 ps-[22px] text-note text-muted">{fromChannel
           ? time ? t('chat.hold.detailChannel', { agent: bot.name, time }) : t('chat.hold.detailChannelLater', { agent: bot.name })
           : time ? t('chat.hold.detail', { time }) : t('chat.hold.detailLater')}</p>
       {error ? (
-        <p role="alert" className="mt-2 flex items-start gap-1.5 ps-[22px] text-note leading-snug text-danger">
+        <p role="alert" className="mt-2 flex items-start gap-1.5 ps-[22px] text-note text-danger">
           <Icon icon={AlertCircle} size={13} className="mt-px shrink-0" />
           <span className="selectable min-w-0 break-words">{t('chat.hold.failed', { error })}</span>
         </p>

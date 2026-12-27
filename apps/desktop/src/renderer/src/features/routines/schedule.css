@@ -15,14 +15,13 @@
 }
 .sched-phrase { display: inline-flex; flex: none; align-items: center; gap: 8px; }
 .sched-phrase[data-flex] { min-width: 0; flex-shrink: 1; }
-.sched-word { color: var(--ab-muted); font-size: 15px; line-height: 20px; white-space: nowrap; }
+.sched-word { color: var(--ab-muted); font-size: var(--text-copy); line-height: var(--text-copy--line-height); white-space: nowrap; }
 
 .sched-row:not([data-fit='roomy']) { gap: 6px; }
 .sched-row:not([data-fit='roomy']) .sched-chips { gap: 6px; }
 .sched-row:not([data-fit='roomy']) .sched-phrase { gap: 4px; }
-.sched-row:not([data-fit='roomy']) .sched-word { font-size: 14px; }
 .sched-row:not([data-fit='roomy']) .sched-icon svg { width: 14px; height: 14px; }
-.sched-row:not([data-fit='roomy']) .sched-chip { gap: 4px; padding-inline: 8px; font-size: 14px; }
+.sched-row:not([data-fit='roomy']) .sched-chip { gap: 4px; padding-inline: 8px; }
 .sched-row:is([data-fit='tight'], [data-fit='minimal']) [data-optional] { display: none; }
 .sched-row:is([data-fit='tight'], [data-fit='minimal']), .sched-row:is([data-fit='tight'], [data-fit='minimal']) .sched-chips { gap: 4px; }
 .sched-row:is([data-fit='tight'], [data-fit='minimal']) .sched-icon { width: 24px; height: 24px; align-self: center; }

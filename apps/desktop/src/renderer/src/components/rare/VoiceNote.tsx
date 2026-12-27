@@ -99,7 +99,7 @@ const pointOnPill = (distance: number, width: number, height: number) => {
 
 
 const SIZES = {
-  sm: { height: 40, gap: 8, bar: 2, barGap: 2, pad: 12, text: "text-[11px]" },
+  sm: { height: 40, gap: 8, bar: 2, barGap: 2, pad: 12, text: "text-tiny" },
   md: { height: 52, gap: 10, bar: 3, barGap: 3, pad: 14, text: "text-note" },
   lg: { height: 64, gap: 12, bar: 3, barGap: 4, pad: 16, text: "text-copy" },
 } as const;

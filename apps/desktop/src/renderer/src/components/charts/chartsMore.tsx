@@ -13,7 +13,7 @@ import { Glide, HeldTip, Tip, dateLabels, niceTicks, seriesColor, unitFormat, us
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
-const AXIS = 'fill-[var(--ab-muted)] text-[12px] tabular-nums';
+const AXIS = 'fill-[var(--ab-muted)] text-note tabular-nums';
 const PLOT = 'dash-plot absolute inset-0 outline-none';
 const textW = (s: string) => s.length * 6.6 + 2;
 
@@ -101,7 +101,7 @@ export function Sankey({ data, width, height, title }: BodyProps) {
           {lay.nodes.map((n, i) => (
             <g key={i} onPointerMove={(e) => at(e, 'node', i)}>
               <rect x={n.x} y={n.y} width={16} height={n.h} rx={Math.min(4, n.h / 2)} fill={n.colour} className="dash-node-in" style={{ animationDelay: `${450 + Math.min(i, 10) * 20}ms` }} />
-              <text x={n.x + 22} y={n.y + n.h / 2} dy="0.32em" className="dash-fade fill-[var(--ab-fg)] text-[12px] font-medium" style={{ animationDelay: '800ms', animationDuration: '300ms' }}>
+              <text x={n.x + 22} y={n.y + n.h / 2} dy="0.32em" className="dash-fade fill-[var(--ab-fg)] text-note font-medium" style={{ animationDelay: '800ms', animationDuration: '300ms' }}>
                 {n.name}<tspan className="fill-[var(--ab-muted)] font-normal tabular-nums">{`  ${fmt(n.value, true)}`}</tspan>
               </text>
             </g>
@@ -402,7 +402,7 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
         </div>
         {groups.length > 1 ? (
           <div className="ms-auto flex flex-wrap gap-x-3 gap-y-1">
-            {groups.map((g, i) => <span key={i} className="flex items-center gap-1.5 text-[12px] font-medium text-fg"><span aria-hidden className="size-2.5 rounded-full" style={{ background: seriesColor(i) }} />{g}</span>)}
+            {groups.map((g, i) => <span key={i} className="flex items-center gap-1.5 text-note font-medium text-fg"><span aria-hidden className="size-2.5 rounded-full" style={{ background: seriesColor(i) }} />{g}</span>)}
           </div>
         ) : null}
       </div>
