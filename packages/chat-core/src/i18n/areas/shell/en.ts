@@ -1221,6 +1221,8 @@ export const en = {
   'rail.keep': 'Keep {name} in the rail',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Ask one of your bots to add a chart, a number or a note here.',
+  'dashboard.start.title': 'Add your first card',
+  'dashboard.start.draft': 'Help me set up my Dashboard. Ask me what I want to see on it, then add the cards.',
   'dashboard.openImage': 'Open image',
   'dashboard.chart.total': 'Total',
   'dashboard.chart.remaining': 'Remaining',

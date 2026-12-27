@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': 'Tieni {name} nella barra',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Chiedi a uno dei tuoi bot di mettere qui un grafico, un numero o una nota.',
+  'dashboard.start.title': 'Aggiungi la tua prima scheda',
+  'dashboard.start.draft': 'Aiutami a preparare la mia Dashboard. Chiedimi cosa voglio vederci, poi aggiungi le schede.',
   'dashboard.openImage': 'Apri immagine',
   'dashboard.chart.total': 'Totale',
   'dashboard.chart.remaining': 'Rimanente',

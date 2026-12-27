@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': '{name}をレールに表示',
   'dashboard.title': 'ダッシュボード',
   'dashboard.empty': 'ボットに頼んで、グラフや数値、メモをここに追加しましょう。',
+  'dashboard.start.title': '最初のカードを追加',
+  'dashboard.start.draft': 'ダッシュボードの準備を手伝って。何を表示したいか聞いてから、カードを追加して。',
   'dashboard.openImage': '画像を開く',
   'dashboard.chart.total': '合計',
   'dashboard.chart.remaining': '残り',

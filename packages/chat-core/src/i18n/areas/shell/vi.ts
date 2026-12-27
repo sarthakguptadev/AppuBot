@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': 'Giữ {name} trên thanh bên',
   'dashboard.title': 'Bảng điều khiển',
   'dashboard.empty': 'Hãy nhờ một bot của bạn thêm biểu đồ, con số hoặc ghi chú vào đây.',
+  'dashboard.start.title': 'Thêm thẻ đầu tiên của bạn',
+  'dashboard.start.draft': 'Giúp tôi thiết lập Bảng điều khiển. Hãy hỏi tôi muốn xem gì trên đó, rồi thêm các thẻ.',
   'dashboard.openImage': 'Mở hình ảnh',
   'dashboard.chart.total': 'Tổng',
   'dashboard.chart.remaining': 'Còn lại',

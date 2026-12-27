@@ -1279,6 +1279,8 @@ export default {
   'rail.keep': 'إبقاء {name} في الشريط',
   'dashboard.title': 'لوحة المعلومات',
   'dashboard.empty': 'اطلب من أحد بوتاتك إضافة رسم بياني أو رقم أو ملاحظة هنا.',
+  'dashboard.start.title': 'أضف بطاقتك الأولى',
+  'dashboard.start.draft': 'ساعدني في إعداد لوحة المعلومات. اسألني عمّا أريد رؤيته فيها، ثم أضف البطاقات.',
   'dashboard.openImage': 'فتح الصورة',
   'dashboard.chart.total': 'الإجمالي',
   'dashboard.chart.remaining': 'المتبقي',

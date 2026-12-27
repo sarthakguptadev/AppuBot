@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': 'เก็บ {name} ไว้ในแถบ',
   'dashboard.title': 'แดชบอร์ด',
   'dashboard.empty': 'ขอให้บอตของคุณเพิ่มกราฟ ตัวเลข หรือโน้ตไว้ที่นี่',
+  'dashboard.start.title': 'เพิ่มการ์ดใบแรกของคุณ',
+  'dashboard.start.draft': 'ช่วยจัดแดชบอร์ดให้หน่อย ถามก่อนว่าอยากเห็นอะไรบนนั้น แล้วค่อยเพิ่มการ์ด',
   'dashboard.openImage': 'เปิดรูปภาพ',
   'dashboard.chart.total': 'รวม',
   'dashboard.chart.remaining': 'คงเหลือ',

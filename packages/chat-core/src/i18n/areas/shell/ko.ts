@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': '{name}을(를) 레일에 고정',
   'dashboard.title': '대시보드',
   'dashboard.empty': '봇에게 여기에 차트, 숫자 또는 메모를 추가해 달라고 해 보세요.',
+  'dashboard.start.title': '첫 카드를 추가해 보세요',
+  'dashboard.start.draft': '내 대시보드를 꾸미는 걸 도와줘. 무엇을 보고 싶은지 물어본 다음 카드를 추가해 줘.',
   'dashboard.openImage': '이미지 열기',
   'dashboard.chart.total': '합계',
   'dashboard.chart.remaining': '남음',

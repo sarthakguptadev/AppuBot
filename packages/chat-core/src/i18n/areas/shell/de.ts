@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': '{name} in der Leiste behalten',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Bitte einen deiner Bots, hier ein Diagramm, eine Zahl oder eine Notiz abzulegen.',
+  'dashboard.start.title': 'Füge deine erste Karte hinzu',
+  'dashboard.start.draft': 'Hilf mir, mein Dashboard einzurichten. Frag mich, was ich darauf sehen möchte, und füge dann die Karten hinzu.',
   'dashboard.openImage': 'Bild öffnen',
   'dashboard.chart.total': 'Gesamt',
   'dashboard.chart.remaining': 'Übrig',

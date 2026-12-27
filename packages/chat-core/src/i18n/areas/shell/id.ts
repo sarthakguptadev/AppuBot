@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': 'Simpan {name} di bilah',
   'dashboard.title': 'Dasbor',
   'dashboard.empty': 'Minta salah satu bot kamu menaruh grafik, angka, atau catatan di sini.',
+  'dashboard.start.title': 'Tambahkan kartu pertamamu',
+  'dashboard.start.draft': 'Bantu saya menyiapkan Dasbor. Tanyakan apa yang ingin saya lihat di sana, lalu tambahkan kartunya.',
   'dashboard.openImage': 'Buka gambar',
   'dashboard.chart.total': 'Total',
   'dashboard.chart.remaining': 'Sisa',

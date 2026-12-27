@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': '{name} in de balk houden',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Vraag een van je bots om hier een grafiek, een getal of een notitie te zetten.',
+  'dashboard.start.title': 'Voeg je eerste kaart toe',
+  'dashboard.start.draft': 'Help me mijn dashboard in te richten. Vraag me wat ik erop wil zien en voeg dan de kaarten toe.',
   'dashboard.openImage': 'Afbeelding openen',
   'dashboard.chart.total': 'Totaal',
   'dashboard.chart.remaining': 'Resterend',

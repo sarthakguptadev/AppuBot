@@ -21,7 +21,50 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 /* the board's room under the header: the canvas, the cards 8px in from its edges */
 .dash-box { background: var(--page-canvas); }
 
-/* the board with no cards: one row on a card */
+/* the board with no cards yet (DashboardStart.tsx), in the middle of the page: `--u` is the drawing's pixel, smaller in a
+   narrow or a short window. It fills the page behind the top row, so the middle is the whole page's own */
+.dash-board > .page-panel { position: relative; }
+.dash-board .page-bare-row { position: relative; z-index: 1; }
+.dash-start {
+  position: absolute; inset: 0; container-type: size;
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px;
+  padding: 24px 16px; text-align: center;
+  --dash-start-ink: var(--ab-accent);
+}
+.dash-start-art { --u: min(1px, 100cqw / 540, 44cqh / 236); position: relative; flex: none; width: calc(540 * var(--u)); height: calc(236 * var(--u)); }
+.dash-start-tile {
+  position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: calc(10 * var(--u));
+  padding: calc(16 * var(--u)); border-radius: calc(20 * var(--u));
+  background: var(--dash-card);
+  box-shadow: 0 0 0 1px var(--page-card-ring), 0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(0, 0, 0, 0.08);
+  transform: rotate(var(--turn, 0deg));
+  animation: dash-start-in 480ms var(--page-ease) both;
+}
+.dark .dash-start-tile { box-shadow: 0 0 0 1px var(--page-card-ring), 0 calc(12 * var(--u)) calc(32 * var(--u)) rgba(0, 0, 0, 0.32); }
+.dash-start-tile[data-tile='number'] { --turn: -6deg; --from: 48px; left: calc(16 * var(--u)); top: calc(48 * var(--u)); width: calc(184 * var(--u)); height: calc(148 * var(--u)); animation-delay: 60ms; }
+.dash-start-tile[data-tile='note'] { --turn: 6deg; --from: -48px; left: calc(340 * var(--u)); top: calc(48 * var(--u)); width: calc(184 * var(--u)); height: calc(148 * var(--u)); animation-delay: 60ms; }
+.dash-start-tile[data-tile='note'] { padding-left: calc(40 * var(--u)); }
+.dash-start-tile[data-tile='chart'] { left: calc(142 * var(--u)); top: calc(20 * var(--u)); width: calc(256 * var(--u)); height: calc(188 * var(--u)); }
+/* a line of words */
+.dash-start-tile i { flex: none; width: 72%; height: calc(8 * var(--u)); border-radius: 99px; background: color-mix(in srgb, var(--page-fg) 10%, transparent); }
+.dash-start-tile i[data-title] { width: 40%; margin-bottom: calc(4 * var(--u)); background: color-mix(in srgb, var(--page-fg) 22%, transparent); }
+.dash-start-tile i:nth-child(3) { width: 88%; }
+.dash-start-tile i:nth-child(4) { width: 64%; }
+.dash-start-tile[data-tile='number'] i:not([data-title]) { width: 56%; }
+.dash-start-tile b { font-size: calc(46 * var(--u)); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--page-fg); }
+.dash-start-tile svg { flex: 1; width: 100%; min-height: 0; overflow: visible; }
+.dash-start-curve { fill: none; stroke: var(--dash-start-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.dash-start-plot { animation: dash-reveal 900ms cubic-bezier(0.33, 1, 0.68, 1) 200ms both; }
+.dash-start-text { display: grid; gap: 8px; max-width: 100%; }
+.dash-start-title { margin: 0; font-size: var(--page-text-display); font-weight: 500; line-height: 1.2; letter-spacing: var(--page-tight); text-wrap: balance; color: var(--page-fg); }
+.dash-start-line { margin: 0; font-size: var(--page-text-lg); line-height: 22px; text-wrap: balance; color: var(--page-muted); }
+@container (max-width: 480px) { .dash-start-title { font-size: var(--page-text-3xl); } }
+@container (max-height: 290px) { .dash-start-art { display: none; } }
+/* the two behind come out from under the chart */
+@keyframes dash-start-in { from { opacity: 0; transform: translate(var(--from, 0), 12px); } }
+@media (prefers-reduced-motion: reduce) { .dash-start-tile, .dash-start-plot { animation: none; } }
+
+/* the board that didn't load: one row on a card */
 .dash-notice { border-radius: var(--page-r-card); background: var(--dash-card); box-shadow: 0 0 0 1px var(--page-card-ring); }
 
 /* 4 equal columns of 136px rows, 8px apart, the cards packed densely in the board's order */

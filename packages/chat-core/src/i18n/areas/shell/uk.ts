@@ -1225,6 +1225,8 @@ export default {
   'rail.keep': 'Залишити {name} на панелі',
   'dashboard.title': 'Панель',
   'dashboard.empty': 'Попросіть одного зі своїх ботів додати сюди графік, число або нотатку.',
+  'dashboard.start.title': 'Додайте першу картку',
+  'dashboard.start.draft': 'Допоможи мені налаштувати панель. Запитай, що я хочу на ній бачити, а потім додай картки.',
   'dashboard.openImage': 'Відкрити зображення',
   'dashboard.chart.total': 'Усього',
   'dashboard.chart.remaining': 'Залишилося',

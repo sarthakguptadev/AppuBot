@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': 'Garder {name} dans la barre',
   'dashboard.title': 'Tableau de bord',
   'dashboard.empty': 'Demande à l’un de tes bots d’ajouter ici un graphique, un chiffre ou une note.',
+  'dashboard.start.title': 'Ajoute ta première carte',
+  'dashboard.start.draft': 'Aide-moi à préparer mon tableau de bord. Demande-moi ce que je veux y voir, puis ajoute les cartes.',
   'dashboard.openImage': 'Ouvrir l’image',
   'dashboard.chart.total': 'Total',
   'dashboard.chart.remaining': 'Restant',

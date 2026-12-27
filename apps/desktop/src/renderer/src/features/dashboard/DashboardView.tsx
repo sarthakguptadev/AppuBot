@@ -13,16 +13,16 @@ import { PageFrame } from '../../components/layout/PageHeader';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { useThisComputer } from '../cloud/thisComputer';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
-import { openBot, toastCallError } from '../../lib/actions';
+import { toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
 import { useWindowEntry } from './windowEntry';
-import { drafts } from '../chat/attachments';
 import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
 import { t as tr, useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
+import { DashboardStart, draftTo } from './DashboardStart';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -76,11 +76,7 @@ function askBot(card: DashboardCard, text: string): void {
     );
     return;
   }
-  openBot(card.botId!);
-  const thread = getState().selectedThreadId;
-  const key = thread ? `thread:${thread}` : `bot:${card.botId}`;
-  const typed = (drafts.get(key) ?? '').trimEnd();
-  drafts.set(key, typed ? `${typed}\n\n${text}` : text);
+  draftTo(card.botId!, text);
 }
 
 export function DashboardView() {
@@ -92,7 +88,7 @@ export function DashboardView() {
   return (
     <PageFrame bare titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()} actions={<WindowButton />}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
-        {data && !cards.length ? <Notice text={t('dashboard.empty')} />
+        {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
             : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
         {cards.length ? <Board cards={cards} /> : null}

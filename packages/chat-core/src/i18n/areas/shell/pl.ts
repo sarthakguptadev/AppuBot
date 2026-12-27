@@ -1225,6 +1225,8 @@ export default {
   'rail.keep': 'Zostaw {name} na pasku',
   'dashboard.title': 'Pulpit',
   'dashboard.empty': 'Poproś jednego ze swoich botów, by dodał tu wykres, liczbę lub notatkę.',
+  'dashboard.start.title': 'Dodaj pierwszą kartę',
+  'dashboard.start.draft': 'Pomóż mi przygotować mój pulpit. Zapytaj, co chcę na nim widzieć, a potem dodaj karty.',
   'dashboard.openImage': 'Otwórz obraz',
   'dashboard.chart.total': 'Łącznie',
   'dashboard.chart.remaining': 'Pozostało',

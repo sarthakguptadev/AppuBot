@@ -1144,6 +1144,8 @@ export default {
   'rail.keep': '将 {name} 保留在侧栏',
   'dashboard.title': '仪表板',
   'dashboard.empty': '让你的某个机器人在这里放一张图表、一个数字或一条笔记。',
+  'dashboard.start.title': '添加你的第一张卡片',
+  'dashboard.start.draft': '帮我布置仪表板。先问我想在上面看到什么，然后添加卡片。',
   'dashboard.openImage': '打开图片',
   'dashboard.chart.total': '总计',
   'dashboard.chart.remaining': '剩余',

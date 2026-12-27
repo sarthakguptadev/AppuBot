@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': 'Manter {name} na barra',
   'dashboard.title': 'Painel',
   'dashboard.empty': 'Peça a um dos seus bots para colocar aqui um gráfico, um número ou uma nota.',
+  'dashboard.start.title': 'Adicione seu primeiro cartão',
+  'dashboard.start.draft': 'Me ajude a montar meu painel. Pergunte o que quero ver nele e depois adicione os cartões.',
   'dashboard.openImage': 'Abrir imagem',
   'dashboard.chart.total': 'Total',
   'dashboard.chart.remaining': 'Restante',

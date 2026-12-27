@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': '{name} çubukta kalsın',
   'dashboard.title': 'Pano',
   'dashboard.empty': 'Botlarından birinden buraya bir grafik, bir sayı ya da bir not eklemesini iste.',
+  'dashboard.start.title': 'İlk kartını ekle',
+  'dashboard.start.draft': 'Panomu hazırlamama yardım et. Orada ne görmek istediğimi sor, sonra kartları ekle.',
   'dashboard.openImage': 'Görseli aç',
   'dashboard.chart.total': 'Toplam',
   'dashboard.chart.remaining': 'Kalan',

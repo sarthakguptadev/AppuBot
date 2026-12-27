@@ -1171,6 +1171,8 @@ export default {
   'rail.keep': '{name} রেলে রাখুন',
   'dashboard.title': 'ড্যাশবোর্ড',
   'dashboard.empty': 'তোমার কোনো বটকে এখানে একটি চার্ট, একটি সংখ্যা বা একটি নোট যোগ করতে বলো।',
+  'dashboard.start.title': 'তোমার প্রথম কার্ড যোগ করো',
+  'dashboard.start.draft': 'আমার ড্যাশবোর্ড সাজাতে সাহায্য করো। আমি সেখানে কী দেখতে চাই জিজ্ঞেস করো, তারপর কার্ডগুলো যোগ করো।',
   'dashboard.openImage': 'ছবি খুলুন',
   'dashboard.chart.total': 'মোট',
   'dashboard.chart.remaining': 'বাকি',
