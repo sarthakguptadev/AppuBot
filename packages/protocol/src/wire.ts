@@ -127,6 +127,11 @@ export const ONE_ACCOUNT_FEATURE = 'one-account';
  * asks for them, and has a place to add one, only there.
  */
 export const WORK_DEVICES_FEATURE = 'work-devices';
+/**
+ * `bot-computer`: a cloud that names it keeps the computer a bot starts on (`Bot.computerId`); an app shows which it is,
+ * and takes a pick, only there.
+ */
+export const BOT_COMPUTER_FEATURE = 'bot-computer';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);

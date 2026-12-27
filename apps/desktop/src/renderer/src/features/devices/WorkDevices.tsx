@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { deleteNote, deviceNote, deviceSize, deviceState, sortedDevices } from '@appubot/chat-core';
 import type { WorkDevice, WorkDeviceAsks } from '@appubot/protocol';
-import { ChevronLeft, ChevronRight, Laptop, Monitor, Plus } from '../../components/ui/icons';
+import { ChevronLeft, ChevronRight, Laptop, Monitor, Plus, Zap } from '../../components/ui/icons';
 import { Button, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, StatusDot, Switch, cn } from '../../components/ui';
 import { confirm, toastCallError } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
@@ -29,12 +29,15 @@ export function useLoadDevices(open: boolean): void {
 
 const DOT = { starting: 'warn', on: 'online', asleep: 'idle', offline: 'idle', failed: 'error' } as const;
 
+/** `new`: one made when a bot needs it; `add`: one more. Anything else is a computer. */
+const KIND_ICON: Partial<Record<string, typeof Monitor>> = { laptop: Laptop, new: Zap, add: Plus };
+
 /** Its kind on a disc; `state`: a dot of its colour too, as the places signed in have. */
 export function DeviceTile({ kind, state }: { kind: string; state?: WorkDevice['state'] }) {
   return (
     <span className="ab-pill squircle relative flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
-      <Icon icon={kind === 'laptop' ? Laptop : Monitor} size={18} />
-      {state ? <StatusDot tone={DOT[state]} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--st-card)]" /> : null}
+      <Icon icon={KIND_ICON[kind] ?? Monitor} size={18} />
+      {state ? <StatusDot tone={DOT[state]} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--st-card,var(--ab-surface))]" /> : null}
     </span>
   );
 }

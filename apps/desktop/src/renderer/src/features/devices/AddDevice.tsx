@@ -19,6 +19,11 @@ import { addThisLaptop, useThisLaptop } from './ThisLaptop';
 import { makeDevice, useWorkDevices } from './deviceStore';
 
 export function AddDeviceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
+  return <StaysDialog title={useT()('devices.add')} onClose={onClose} onAdded={onAdded} first={(p) => <Pick {...p} onClose={onClose} onAdded={onAdded} />} />;
+}
+
+/** A first step of its own (`first`), and a computer that stays's form as the second. */
+export function StaysDialog({ title, first, onClose, onAdded }: { title: string; first: (p: { list: WorkDevices | null; onStays: () => void }) => ReactNode; onClose: () => void; onAdded: (id: string) => void }) {
   const t = useT();
   const [step, setStep] = useState<'pick' | 'stays'>('pick');
   const list = useWorkDevices((s) => s.list);
@@ -34,11 +39,11 @@ export function AddDeviceDialog({ onClose, onAdded }: { onClose: () => void; onA
   }, [stays]);
   return (
     <Dialog
-      open onClose={onClose} size="md" title={t(stays ? 'devices.stays' : 'devices.add')}
+      open onClose={onClose} size="md" title={stays ? t('devices.stays') : title}
       {...(stays ? { onBack: () => setStep('pick'), footer: <div ref={setFooter} className="contents" /> } : { bodyClassName: 'pb-6' })}
     >
       <div ref={body}>
-        {stays ? <StaysForm list={list} footer={footer} onClose={onClose} onAdded={onAdded} /> : <Pick list={list} onClose={onClose} onStays={() => setStep('stays')} onAdded={onAdded} />}
+        {stays ? <StaysForm list={list} footer={footer} onClose={onClose} onAdded={onAdded} /> : first({ list, onStays: () => setStep('stays') })}
       </div>
     </Dialog>
   );
@@ -56,12 +61,10 @@ function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; o
     setError('');
     try { onAdded(await addThisLaptop(macName)); } catch (e) { setError(errorMessage(e) || t('devices.addFailed')); setBusy(false); }
   };
-  const plans = (): void => { onClose(); ui.openPlans(); };
-  const locked = list?.refused === 'plan';
   return (
     <>
       <SettingsCard>
-        <Choice kind="stays" title={t('devices.stays')} desc={t('devices.stays.desc')} upgrade={locked} onClick={locked ? plans : onStays} disabled={!locked && !list?.offers.length} />
+        <StaysChoice title={t('devices.stays')} list={list} onClose={onClose} onStays={onStays} />
         <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
           <DeviceTile kind="laptop" />
           <span className="min-w-0 flex-1">
@@ -75,6 +78,14 @@ function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; o
       {error ? <p role="alert" className="mt-3 text-ui text-danger">{error}</p> : null}
     </>
   );
+}
+
+/** The way to the form; on a plan with no computers that stay, to the plans. */
+export function StaysChoice({ kind = 'stays', title, list, onClose, onStays }: { kind?: string; title: string; list: WorkDevices | null; onClose: () => void; onStays: () => void }) {
+  const t = useT();
+  const locked = list?.refused === 'plan';
+  const plans = (): void => { onClose(); ui.openPlans(); };
+  return <Choice kind={kind} title={title} desc={t('devices.stays.desc')} upgrade={locked} onClick={locked ? plans : onStays} disabled={!locked && !list?.offers.length} />;
 }
 
 function Choice({ kind, title, desc, upgrade, disabled, onClick }: { kind: string; title: string; desc?: string; upgrade: boolean; disabled?: boolean; onClick: () => void }) {

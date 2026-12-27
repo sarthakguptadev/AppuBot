@@ -442,7 +442,7 @@ export async function duplicateBot(bot: { id: string; name: string }): Promise<B
 export async function updateBot(bot: { id: string; name: string }, patch: MethodParams<'bots.update'>['patch'], opts: { errorTitle?: string } = {}): Promise<Bot | undefined> {
   const fields = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Record<string, unknown>;
   // `''` clears these on the computer (protocol `patchOf`): the bot has none until it says otherwise
-  for (const k of ['characterId', 'modelId', 'modeId']) if (fields[k] === '') fields[k] = undefined;
+  for (const k of ['characterId', 'modelId', 'modeId', 'computerId']) if (fields[k] === '') fields[k] = undefined;
   return optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields }],
     () => onBot(bot.id, (id) => rpc('bots.update', { id, patch })),
