@@ -96,9 +96,9 @@ html[data-narrow] .page-bare-row { min-height: 48px; padding-inline: 12px; }
 html[data-narrow] .page-bare-actions > button { min-width: 40px; height: 40px; }
 
 /* Planning: the range on a line of its own, its steps and views under it */
-html[data-narrow] .planning-page .page-bare-row:has(button) { flex-wrap: wrap; row-gap: 4px; padding: 10px 16px 4px; }
+html[data-narrow] .planning-page .page-bare-row:has(button) { flex-wrap: wrap; row-gap: 4px; padding: 10px 24px 4px; }
 html[data-narrow] .planning-page .page-bare-tabs { width: 100%; }
-html[data-narrow] .planning-page .page-bare-actions { width: 100%; justify-content: space-between; margin: 0; }
+html[data-narrow] .planning-page .page-bare-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; margin: 0; }
 
 /* the Library: the files at the full width, its places over them from the one it is in */
 html[data-narrow] .lib-side { width: 100%; min-width: 0; border: 0; }

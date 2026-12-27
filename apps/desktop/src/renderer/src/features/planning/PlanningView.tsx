@@ -1,6 +1,7 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
+// The app has a top bar for the steps and the views; the web has one row over the calendar for them and the range.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';

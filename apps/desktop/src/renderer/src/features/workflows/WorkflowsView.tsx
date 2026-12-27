@@ -4,6 +4,8 @@
 // board, All workflows (every workflow and this one's actions), the tools, the zoom bar and the minimap. Picking a past
 // run shows it on the board, read-only, until Back to latest. With none, or after +, a blank one opens on the board,
 // saved once it is changed, run or renamed.
+// The web has no bar: the board runs to the top, the run controls float on it, and All workflows and the name beside it
+// (Switcher.tsx) do what the tabs do in the app; a blank workflow left untouched is gone.
 import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';

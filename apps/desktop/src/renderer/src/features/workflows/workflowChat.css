@@ -33,6 +33,9 @@
   bottom: calc(var(--wf-chat-inset) * 2 + var(--wf-chat-bar) - 2px);
   height: min(560px, calc(100% - var(--wf-chat-inset) * 3 - var(--wf-chat-bar) + 2px));
 }
+/* on the web the run controls float over the board's top (workflows.css): in a low window the panel ends under them */
+html[data-platform='web']:not([data-narrow]) .wf-chat:not([data-minimized]) { max-height: calc(100% - var(--wf-chat-inset) - var(--page-row) + 2px); }
+html[data-platform='web']:not([data-narrow]) .wf-chat[data-lifted]:not([data-minimized]) { max-height: calc(100% - var(--wf-chat-inset) * 2 - var(--wf-chat-bar) - var(--page-row) + 4px); }
 .wf-chat[data-minimized] {
   width: fit-content;
   max-width: 380px;

@@ -13,11 +13,13 @@ html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='rail']
 html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='folded'] .page-bare-row { padding-left: max(12px, calc(var(--page-lights-end) + 14px - 116px)); }
 html:is([data-platform='win32'], [data-platform='linux']) .page-bare-row { padding-inline-end: calc(8px + var(--wco-right)); }
 /* A browser tab has its own back, forward and title, so on the web every page is bare: its first row is level with the
-   rail's first button (36px, 8px from the top) on each of them, and a row with nothing in it takes no room. */
+   rail's first button (36px, 8px from the top) on each of them, and a row with nothing in it takes no room. The row's
+   height is set here alone: --page-row, and where a 32px control in its middle starts, --page-row-in. */
+html[data-platform='web'] { --page-row: 52px; --page-row-in: calc((var(--page-row) - 32px) / 2); }
 html[data-platform='web']:not([data-narrow]) .page-frame-bare > .page-panel { margin-top: 0; }
-html[data-platform='web']:not([data-narrow]) .page-frame-bare .page-bare-row { height: 52px; min-height: 0; padding-block: 0; }
+html[data-platform='web']:not([data-narrow]) .page-frame-bare .page-bare-row { height: var(--page-row); min-height: 0; padding-block: 0; }
 html[data-platform='web'] .page-frame-bare .page-bare-row:not(:has(button, input, .page-bare-title)) { height: 0; min-height: 0; padding-block: 0; }
-html[data-platform='web']:not([data-narrow]) .search-top { padding-top: 6px; }
+html[data-platform='web']:not([data-narrow]) .search-top { padding-top: calc(var(--page-row-in) - 4px); }
 /* On the glass frame, Dashboard and Library sit on the window's glass like the rail beside them: everything behind
    their cards shows the desktop through the coat, and only the cards (and Library's own panels) stay solid. */
 html[data-glass="on"] .content-card:is([data-page='dashboard'], [data-page='library']) { background: transparent; }

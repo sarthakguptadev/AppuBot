@@ -21,7 +21,7 @@ html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important
 
 /* On the web, one row over the page: the search over the places, the type chips and the page's buttons over the files,
    level with the first row of every other page (pageBare.css). The chips scroll sideways where they don't fit. */
-html[data-platform='web']:not([data-narrow]) .lib-side-top { padding-top: 10px; }
-.lib-top { display: flex; flex: none; align-items: center; gap: 12px; height: 52px; padding-inline: 16px; }
+html[data-platform='web']:not([data-narrow]) .lib-side-top { padding-top: var(--page-row-in); }
+.lib-top { display: flex; flex: none; align-items: center; gap: 12px; height: var(--page-row); padding-inline: 16px; }
 .lib-top .page-bare-actions { flex: none; }
 .lib-top .lib-types { min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; padding: 0; overflow-x: auto; scrollbar-width: none; }

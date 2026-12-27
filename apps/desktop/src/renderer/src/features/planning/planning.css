@@ -21,9 +21,10 @@
 .plan-tab-shape::before { left: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
 .plan-tab-shape::after { right: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
 
-/* the web's one row: the range over the calendar's start, the steps and the views over its end (clear of the scrollbar) */
+/* the web's one row: the range over the calendar's start, the steps and the views over its end, each
+   keeping a scrollbar's room so their ends meet whether the calendar scrolls or not */
 .planning-page .page-bare-row { padding-inline: 24px; }
-@media (hover: hover) and (pointer: fine) { html[data-platform='web']:not([data-narrow]) .planning-page .page-bare-row { padding-inline-end: 34px; } }
+html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-body) { overflow: hidden scroll; }
 .planning-page .page-bare-actions { flex: none; gap: 12px; }
 .plan-steps { display: flex; align-items: center; gap: 2px; }
 
