@@ -364,7 +364,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
   return (
     <SettingsGroup title={TEAM_PEOPLE_TITLE} bare>
       <div className="squircle overflow-hidden rounded-card bg-surface shadow-raised">
-        <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
+        <div className="team-find flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
           <div role="tablist" aria-label={t('cloud.teams.people')} className="flex gap-0.5">
             <TabButton on={tab === 'all'} onClick={() => setTab('all')} label={t('cloud.teams.everyone')} count={everyone} />
             {admin && invitedCount ? <TabButton on={tab === 'invited'} onClick={() => setTab('invited')} label={t('cloud.view.invited')} count={invitedCount} /> : null}
