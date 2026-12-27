@@ -265,6 +265,9 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
    browsers round a border to whole pixels and never to none, wherever a dragged sidebar leaves it. */
 :root { --ab-hair: 1px; }
 @media (min-resolution: 1.5dppx) { :root { --ab-hair: .5px; } }
+/* the corner of the page's card in a browser tab (tabRow.css). A card inside it takes its own from this one, less how
+   far in it stands, so the gap between the two is as wide round the corner as along the sides */
+:root { --ab-page-r: 14px; }
 html[data-glass="on"] .app-main { padding: 0; }
 /* A browser tab has no desktop behind it: the rail and the sidebar are the theme's own frame tone, flat. The Messages
    theme lights its ground softly from two corners, under the coat. */

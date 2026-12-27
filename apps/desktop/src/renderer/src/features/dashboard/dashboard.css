@@ -1,9 +1,10 @@
 /* The Dashboard (DashboardView.tsx): 4 columns of 136px rows on the page canvas, cards in the page's card colour with
-   a 1px ring and 16px corners, the grip, the ⋯ and the corner's L as ghost controls; the series colours its charts and
+   a hairline and 16px corners (in a browser tab the page's own card's, less the 8px they stand in from it), the grip, the ⋯ and the corner's L as ghost controls; the series colours its charts and
    bars draw with, for light and dark. The surfaces, text, radii and motion are the shared page tokens (page.css). */
 .dash-board {
   --dash-1: #ee7944; --dash-2: #2e8eff; --dash-3: #3f9f1f; --dash-4: #d99a1a; --dash-5: #8a5cf6; --dash-6: #e0457b;
   --dash-card: var(--page-card);
+  --dash-r: var(--page-r-card);
   --dash-grid: color-mix(in srgb, var(--ab-fg) 8%, transparent);
   color: var(--page-fg);
 }
@@ -11,6 +12,7 @@
   --dash-1: #f38858; --dash-2: #4f9fff; --dash-3: #6ab93f; --dash-4: #feb12b; --dash-5: #a07cff; --dash-6: #ec6a9a;
   --dash-grid: color-mix(in srgb, var(--ab-fg) 9%, transparent);
 }
+.app-tabbed .dash-board { --dash-r: calc(var(--ab-page-r) - 8px); }
 .dark:has(#ab-palette) .dash-board { --dash-card: var(--ab-tone-raised); }
 /* the board's text in the page's own colours, unless a theme or palette sets the app's */
 html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
@@ -30,7 +32,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 @media (prefers-reduced-motion: reduce) { .dash-art-plot { animation: none; } }
 
 /* the board that didn't load: one row on a card */
-.dash-notice { border-radius: var(--page-r-card); background: var(--dash-card); box-shadow: 0 0 0 1px var(--page-card-ring); }
+.dash-notice { border: var(--ab-hair) solid var(--ab-hairline); border-radius: var(--dash-r); background: var(--dash-card) padding-box; }
 
 /* 4 equal columns of 136px rows, 8px apart, the cards packed densely in the board's order */
 .dash-grid {
@@ -40,28 +42,28 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
   grid-auto-flow: row dense;
   gap: 8px;
 }
-.dash-slot { position: relative; min-width: 0; border-radius: var(--page-r-card); }
+.dash-slot { position: relative; min-width: 0; border-radius: var(--dash-r); }
 .dash-slot:hover, .dash-slot:focus-within { z-index: 1; }
 /* where a card being resized lands */
 .dash-slot-target {
   z-index: 2;
   background: var(--page-hover);
-  outline: 1px dashed var(--page-ring-strong);
-  outline-offset: -1px;
+  outline: var(--ab-hair) dashed var(--page-ring-strong);
+  outline-offset: calc(-1 * var(--ab-hair));
 }
 
 .dash-card {
   position: relative;
   height: 100%;
-  padding: 8px 12px;
-  border-radius: var(--page-r-card);
-  background: var(--dash-card);
-  box-shadow: 0 0 0 1px var(--page-card-ring);
-  transition: box-shadow 120ms var(--page-ease);
+  padding: calc(8px - var(--ab-hair)) calc(12px - var(--ab-hair));
+  border: var(--ab-hair) solid var(--ab-hairline);
+  border-radius: var(--dash-r);
+  background: var(--dash-card) padding-box;
+  transition: border-color 120ms var(--page-ease);
 }
-.dash-card:hover, .dash-card:focus-within { box-shadow: 0 0 0 1px var(--page-ring-strong); }
-.dash-card.dash-moving { opacity: 0.72; box-shadow: 0 0 0 1px var(--page-ring-strong); }
-.dash-card.dash-floating { position: absolute; inset-inline-start: 0; top: 0; z-index: 2; box-shadow: 0 0 0 1px var(--page-ring-strong), 0 8px 24px rgba(0, 0, 0, 0.08); }
+.dash-card:hover, .dash-card:focus-within, .dash-card.dash-moving, .dash-card.dash-floating { border-color: color-mix(in srgb, var(--page-fg) 18%, transparent); }
+.dash-card.dash-moving { opacity: 0.72; }
+.dash-card.dash-floating { position: absolute; inset-inline-start: 0; top: 0; z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
 
 /* the grip, the self-refresh mark and the ⋯: ghost squares with 6px corners, the light fill under the pointer and the
    darker one while the menu is open */
@@ -75,9 +77,9 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 /* the corner's handle: an L of the border's colour, darker under the pointer, with focus, and while it moves */
 .dash-corner {
   position: absolute; inset-inline-end: 0; bottom: 0; width: 18px; height: 18px;
-  border-radius: 0 0 var(--page-r-card) 0; outline: none; cursor: nwse-resize; touch-action: none;
+  border-radius: 0 0 var(--dash-r) 0; outline: none; cursor: nwse-resize; touch-action: none;
 }
-:dir(rtl) .dash-corner, [dir="rtl"] .dash-corner { cursor: nesw-resize; border-radius: 0 0 0 var(--page-r-card); }
+:dir(rtl) .dash-corner, [dir="rtl"] .dash-corner { cursor: nesw-resize; border-radius: 0 0 0 var(--dash-r); }
 .dash-corner::after {
   content: ""; position: absolute; inset-inline-end: 4px; bottom: 4px; width: 8px; height: 8px;
   border-end-end-radius: 3px;
