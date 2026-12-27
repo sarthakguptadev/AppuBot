@@ -49,7 +49,7 @@ import { brainComputerView, computerOfBot, followSandbox, sandboxReady, useSandb
 import { followCredits } from '../brain/credits';
 import { followWorkDevices } from '../devices/deviceStore';
 import { loadWebBrainStatus } from '../brain/webBrainStatus';
-import { noSuchFile } from '../../lib/deletedFiles';
+import { filesDeleted, saysDeleted } from '../../lib/deletedFiles';
 import { cloudWords, setCloudItself } from './cloudWords';
 import { closeBrainEarly, setCloudWindow, takeBrainEarly, type EarlyBrain } from './brainEarly';
 
@@ -1085,7 +1085,8 @@ function closeSide(): void {
 export async function cloudFileBlob(client: GatewayLike, file: { id: string; name: string }): Promise<Blob> {
   if (isBrainWireClient(client)) {
     const r = await client.wireFetch(`/files/${encodeURIComponent(file.id)}?download=1`);
-    if (!r.ok) throw (await noSuchFile(r, t('cloud.files.gone'))) ?? new Error(t('cloud.files.downloadFailed', { status: r.status }));
+    if (client === cloudGateway() && (await saysDeleted(r))) filesDeleted([file.id]);
+    if (!r.ok) throw new Error(t('cloud.files.downloadFailed', { status: r.status }));
     return r.blob();
   }
   const viaChannel = fetches.get(client) ?? made?.fetch;

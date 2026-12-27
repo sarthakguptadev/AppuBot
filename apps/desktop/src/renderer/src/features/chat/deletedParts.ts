@@ -6,11 +6,9 @@
 import { useMemo } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { answerOnly, isMemoryNoticePart, layoutTurn } from '@appubot/chat-core';
-import { deletedKey, isDeleted, useDeletedFiles, type DeletedMarks } from '../../lib/deletedFiles';
+import { deletedKey, useDeletedFiles, type DeletedFiles } from '../../lib/deletedFiles';
 import { fileIdOf } from '../cloud/remoteFileCore';
 import { useRemoteComputer } from '../cloud/remoteFiles';
-
-type Written = Pick<Message, 'parts' | 'createdAt' | 'updatedAt'>;
 
 function fileOf(p: Part): string | null {
   switch (p.type) {
@@ -21,11 +19,12 @@ function fileOf(p: Part): string | null {
 }
 
 /** The places in a message of the parts whose file was deleted. */
-export function deletedParts(m: Written, marks: DeletedMarks, computer: string | null): number[] {
+export function deletedParts(m: Pick<Message, 'parts'>, files: DeletedFiles, computer: string | null): number[] {
+  if (!files.size) return [];
   const out: number[] = [];
   m.parts.forEach((p, i) => {
     const id = fileOf(p);
-    if (id && isDeleted(marks, deletedKey(computer, id), m.updatedAt ?? m.createdAt)) out.push(i);
+    if (id && files.has(deletedKey(computer, id))) out.push(i);
   });
   return out;
 }
@@ -37,9 +36,9 @@ const shows = (p: Part): boolean => {
 };
 
 /** Nothing of the message is left to show: its files were deleted and it says nothing else. `trail`: the bot's work shows over its reply. */
-export function emptied(m: Message, marks: DeletedMarks, computer: string | null, trail: boolean): boolean {
+export function emptied(m: Message, files: DeletedFiles, computer: string | null, trail: boolean): boolean {
   if (m.status !== 'complete') return false;
-  const gone = deletedParts(m, marks, computer);
+  const gone = deletedParts(m, files, computer);
   if (!gone.length) return false;
   if (m.role === 'user') return m.parts.every((p, i) => gone.includes(i) || !shows(p));
   const L = layoutTurn(m.parts);
@@ -48,8 +47,8 @@ export function emptied(m: Message, marks: DeletedMarks, computer: string | null
 }
 
 const NONE: ReadonlySet<number> = new Set();
-export function useDeletedParts(m: Written): ReadonlySet<number> {
+export function useDeletedParts(m: Pick<Message, 'parts'>): ReadonlySet<number> {
   const computer = useRemoteComputer();
-  const sig = useDeletedFiles((s) => deletedParts(m, s.marks, computer).join(' '));
+  const sig = useDeletedFiles((s) => deletedParts(m, s.files, computer).join(' '));
   return useMemo(() => (sig ? new Set(sig.split(' ').map(Number)) : NONE), [sig]);
 }

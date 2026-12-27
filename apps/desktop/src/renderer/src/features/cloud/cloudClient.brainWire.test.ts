@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION } from '@appubot/protocol';
 const localCalls: { method: string; params: unknown }[] = [];
 const wireAsks: Record<string, unknown>[] = [];
 const loads: boolean[] = [];
+let fileAnswer: { status: number; code: string } | null = null;
 let ticketAnswer: Record<string, unknown> = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
 
 vi.mock('../../lib/native', () => ({
@@ -21,6 +22,7 @@ vi.mock('../../lib/native', () => ({
     brainWire: async (req: Record<string, unknown>) => {
       wireAsks.push(req);
       if (req.op === 'ticket') return ticketAnswer;
+      if (req.op === 'fetch' && fileAnswer) return { status: fileAnswer.status, type: 'application/json', bytes: new TextEncoder().encode(JSON.stringify({ error: { code: fileAnswer.code } })) };
       if (req.op === 'fetch') return { status: 200, type: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) };
       return { error: { code: 'bad_request', message: 'no' } };
     },
@@ -79,6 +81,8 @@ import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudL
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
 import { fileBytes } from './remoteFiles';
+import { applyEvent } from '../../lib/events';
+import { useDeletedFiles } from '../../lib/deletedFiles';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -135,6 +139,25 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       expect([...await fileBytes(file(id))]).toEqual([137, 80, 78, 71]);
       expect(wireAsks).toContainEqual({ op: 'fetch', ...(team ? { account: team } : {}), path: `/files/${id}?download=1`, method: 'GET' });
     }
+  });
+
+  it('a file it says was deleted is known as that cloud’s deleted one; one that only can’t be had is not', async () => {
+    useCloud.setState({ view: { ...shared, brain: true, brainWire: true } as never, supported: true });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    const known = () => [...useDeletedFiles.getState().files];
+    const ask = async (id: string, status: number, code: string) => { fileAnswer = { status, code }; await expect(fileBytes({ id, name: 'a.png', url: `/files/${id}` })).rejects.toThrow(); };
+    await ask('f_soon', 404, 'not_found');
+    await ask('f_shut', 403, 'forbidden');
+    await ask('f_down', 502, 'internal');
+    expect(known()).toEqual([]);
+    await ask('f_gone', 404, 'deleted');
+    await expect(cloudFileBlob(gateway(), { id: 'f_page', name: 'a.html' })).rejects.toThrow();
+    applyEvent('files.deleted', { ids: ['f_told', 'f_gone'] });
+    expect(known()).toEqual(['team-acc_sam:f_gone', 'team-acc_sam:f_page', 'team-acc_sam:f_told']);
+    fileAnswer = null;
   });
 
   it('its copy is saved as a computer’s is when the window leaves it', async () => {

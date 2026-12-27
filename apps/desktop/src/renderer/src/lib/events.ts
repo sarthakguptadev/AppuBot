@@ -5,6 +5,7 @@ import { forgetBot } from './botRemoval';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { activeComputer, rpc } from './gateway';
 import { settingsFromServer } from './choices';
+import { filesDeleted } from './deletedFiles';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
@@ -429,6 +430,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState((s) => (botId && botId === s.filesBot ? { files: [f, ...s.files.filter((x) => x.id !== f.id)].slice(0, 100) } : {}));
       return;
     }
+    case 'files.deleted':
+      filesDeleted((payload as P<'files.deleted'>).ids);
+      return;
     case 'settings.updated':
       settingsFromServer(payload as P<'settings.updated'>);
       return;

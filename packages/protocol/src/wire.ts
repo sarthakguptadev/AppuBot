@@ -449,7 +449,8 @@ export const Methods = {
   /** One thread's messages, a page at a time from the newest backwards (conversation order); `before` is the oldest the caller has. */
   'threads.history': {
     params: z.object({ id: Id, before: HistoryCursor.optional(), limit: z.number().int().min(1).max(500).default(100) }),
-    result: z.object({ messages: z.array(MessageSchema), hasMore: z.boolean() }),
+    /** `deletedFiles`: the files these messages carry that were deleted since, by id; an app shows the messages without them */
+    result: z.object({ messages: z.array(MessageSchema), hasMore: z.boolean(), deletedFiles: z.array(Id).optional() }),
   },
   'threads.get': { params: z.object({ id: Id }), result: z.object({ thread: ThreadSchema, messages: z.array(MessageSchema) }) },
   /**
@@ -1513,6 +1514,8 @@ export const Events = {
   'connect.status': ConnectStatusSchema,
   /** `botId`: the bot whose chat the file belongs to (none for a file of no chat, an export) */
   'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
+  /** files that were deleted, by id: a message that carries one is shown without it */
+  'files.deleted': z.object({ ids: z.array(Id) }),
   /** the Library's folders or which file is in which changed (read `files.folders` again) */
   'library.folders': z.object({}),
   'settings.updated': SettingsSchema,

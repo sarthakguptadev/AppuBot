@@ -14,7 +14,7 @@ import { pushDone } from '../../../lib/done';
 import { t, tn, useT } from '../../../lib/i18n';
 import { listNames } from '../../transfer/transferPlan';
 import { PAGE, SEARCH_FROM, firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick, type StorageOrder } from '../storagePick';
-import { filesDeleted } from '../../cloud/remoteFiles';
+import { filesDeleted } from '../../../lib/deletedFiles';
 import { SETTINGS_ROW } from './shared';
 
 /** "3 files", "1 voice model", "2 agents", "5 logs" */

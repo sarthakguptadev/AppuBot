@@ -25,7 +25,7 @@ import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
 import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, refKey, remoteRef, type RemoteFileDeps, type RemoteProgress, type RemoteRef } from './remoteFileCore';
 import { forgetShown } from '../../lib/imageCache';
-import { NoSuchFile, markDeleted, noSuchFile, noteNoSuchFile } from '../../lib/deletedFiles';
+import { markDeleted, saysDeleted, useDeletedFiles } from '../../lib/deletedFiles';
 import { cloudWords } from './cloudWords';
 
 export { progressLabel } from './remoteFileCore';
@@ -100,7 +100,9 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     // the account's brain (its own, a shared plan's) has no channel of its own: its gateway, with the session
     if (onBrain(useCloud.getState().view, team)) {
       const res = await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}?download=1`);
-      if (!res.ok) throw (await noSuchFile(res, t('cloud.files.gone'))) ?? new Error(t('cloud.files.downloadFailed', { status: res.status }));
+      if (await saysDeleted(res)) markDeleted(ref.computer, [ref.id]);
+      if (res.status === 404) throw new Error(t('cloud.files.gone'));
+      if (!res.ok) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
       return new Uint8Array(await res.arrayBuffer());
     }
     const info = await connectionOf(team);
@@ -112,7 +114,7 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },
     );
-    if (res.status === 404) throw new NoSuchFile(t('cloud.files.gone'), false);
+    if (res.status === 404) throw new Error(t('cloud.files.gone'));
     if (res.status !== 200) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
     return res.body;
   },
@@ -194,7 +196,6 @@ function loadPreview(ref: RemoteRef, mimeType: string): void {
   void loader.show(ref, mimeType)
     .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType); })
     .catch((e: unknown) => {
-      noteNoSuchFile(ref.computer, ref.id, e);
       useRemoteFiles.setState((s) => ({ failed: { ...s.failed, [key]: { n: (s.failed[key]?.n ?? 0) + 1, at: Date.now() } } }));
       console.warn('[cloud] preview', ref.id, errorMessage(e));
     })
@@ -360,18 +361,15 @@ export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id'
 
 /* ---------- forgetting ---------- */
 
-/** Files just deleted from the computer on screen: no chat shows them from here on, and the window's copies go. */
-export function filesDeleted(ids: readonly string[]): void {
-  const computer = remoteComputer();
-  markDeleted(computer, ids);
-  if (!computer) return;
-  const keys = new Set(ids.map((id) => refKey({ computer, id, name: '' })));
-  loader.forget(keys);
-  const dropped = Object.entries(useRemoteFiles.getState().srcs).filter(([k]) => keys.has(k)).map(([, src]) => src);
-  useRemoteFiles.setState((s) => ({ srcs: Object.fromEntries(Object.entries(s.srcs).filter(([k]) => !keys.has(k))) }));
+// deleted files: the window's own copies of them go too
+useDeletedFiles.subscribe(({ files }) => {
+  loader.forget(files);
+  const dropped = Object.entries(useRemoteFiles.getState().srcs).filter(([k]) => files.has(k)).map(([, src]) => src);
+  if (!dropped.length) return;
+  useRemoteFiles.setState((s) => ({ srcs: Object.fromEntries(Object.entries(s.srcs).filter(([k]) => !files.has(k))) }));
   for (const src of dropped) dropBlobUrl(src);
   forgetShown((src) => dropped.includes(src));
-}
+});
 
 // signed out, or off a team: that computer's copies leave this Mac (and the window's pictures of them)
 useCloud.subscribe((s, prev) => {

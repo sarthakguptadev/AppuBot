@@ -20,6 +20,7 @@ import type { EventProps } from '@appubot/chat-core/analytics';
 import { track as trackEvent } from './analytics';
 import { openedPlans } from '../features/billing/Locked';
 import { cloudWords } from '../features/cloud/cloudWords';
+import { filesDeleted } from './deletedFiles';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -78,6 +79,7 @@ export async function loadConversation(threadId: string): Promise<void> {
   setState((s) => ({ convo: { ...s.convo, [threadId]: { ...s.convo[threadId]!, loading: true, failed: false } } }));
   try {
     const page = await rpc('threads.history', { id: threadId, limit: FIRST_PAGE });
+    filesDeleted(page.deletedFiles ?? []);
     mergeConversation(threadId, page.messages, { newest: true, hasMore: page.hasMore });
     loadTries.delete(threadId);
     // messages from here the computer already has: nothing more goes out for them
@@ -130,6 +132,7 @@ export async function prefetchChats(): Promise<void> {
         if (activeComputer() !== from) return;
         if (has(id)) continue;
         keepConversationLast(id);
+        filesDeleted(page.deletedFiles ?? []);
         mergeConversation(id, page.messages, { newest: true, hasMore: page.hasMore });
       } catch {
         // quiet: opening it loads it
