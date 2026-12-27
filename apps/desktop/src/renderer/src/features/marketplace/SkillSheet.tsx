@@ -72,7 +72,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
     body = (
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-          <SkillTile slug={skill.slug} color={skill.color} />
+          <SkillTile slug={skill.slug} color={skill.color} size={56} />
           <div className="min-w-0 flex-1">
             <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{skill.name}</div>
             {skill.author.name ? <div dir="auto" className="truncate text-ui text-muted">{t('bots.preview.by', { name: skill.author.name })}</div> : null}

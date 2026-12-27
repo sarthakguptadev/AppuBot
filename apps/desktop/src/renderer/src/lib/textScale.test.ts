@@ -26,7 +26,6 @@ const LINES: [string, RegExp, string][] = [
   ['components/charts/charts.tsx', /centreSize/, "a ring's number fills the ring"],
   ['features/dashboard/dashboard.css', /^\.dash-art-number /, "a card's number scales with its card"],
   ['features/dashboard/richBodies.tsx', /Math\.max\(14/, "a gauge's number scales with its card"],
-  ['features/marketplace/marketplace.css', /^\.mk-art-letter /, 'a letter as an app icon'],
   ['features/providers/providerLogos.tsx', /size \* 0\.36/, 'letters as a logo'],
   ['features/apps/ConnectorDialog.tsx', /linear-gradient/, 'a letter as an app icon'],
   ['features/chat/MermaidDiagram.tsx', /themeVariables/, "a diagram's own text, drawn as one picture"],

@@ -6,17 +6,17 @@ import { useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 import { useT } from '../../lib/i18n';
 
-/** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. `square` keeps its rounded corners in the Round look. */
+/** A logo tile (40px in a row, 56 in its sheet): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. `square` keeps its rounded corners in the Round look. */
 export function AppLogo({ toolkit, size = 40, square = false }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number; square?: boolean }) {
   const [broken, setBroken] = useState(false);
   const logo = toolkit.logo && !broken ? toolkit.logo : null;
   return (
     <span
-      style={{ width: size, height: size, '--tile-r': `${size / 4}px` } as CSSProperties}
+      style={{ width: size, height: size, '--tile-r': `${size / 4}px`, '--tile-k': Math.max(1, size / 40) } as CSSProperties}
       className={cn(
         'flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
         square ? 'squircle' : 'ab-pill',
-        logo ? 'bg-white' : 'bg-surface-2 text-lead font-medium text-fg-2',
+        logo ? 'bg-white' : 'bg-surface-2 text-[length:calc(var(--text-lead)*var(--tile-k))] font-medium text-fg-2',
       )}
     >
       {logo ? (
