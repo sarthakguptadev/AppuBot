@@ -277,7 +277,6 @@ export const en = {
   'marketplace.does.discord': 'See your profile and servers',
   'marketplace.does.supabase': 'Query tables and manage projects',
   'marketplace.does.perplexityai': 'Find answers on the web with sources',
-  'marketplace.does.twitter': 'Search, publish and like posts',
   'marketplace.does.googledocs': 'Write, edit and search documents',
   'marketplace.does.airtable': 'Read, add and update records',
   'marketplace.does.serpapi': 'Search Google, news, maps and shops',

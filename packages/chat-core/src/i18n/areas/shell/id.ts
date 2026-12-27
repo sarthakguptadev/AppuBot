@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': 'Lihat profil dan server Anda',
   'marketplace.does.supabase': 'Kueri tabel dan kelola proyek',
   'marketplace.does.perplexityai': 'Cari jawaban web dengan sumber',
-  'marketplace.does.twitter': 'Cari, kirim, dan sukai postingan',
   'marketplace.does.googledocs': 'Tulis, edit, dan cari dokumen',
   'marketplace.does.airtable': 'Baca, tambah, dan perbarui data',
   'marketplace.does.serpapi': 'Cari di Google, berita, dan peta',

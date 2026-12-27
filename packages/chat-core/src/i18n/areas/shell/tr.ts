@@ -254,7 +254,6 @@ export default {
   'marketplace.does.discord': 'Profilinizi ve sunucularınızı görme',
   'marketplace.does.supabase': 'Tablo sorgulama ve proje yönetimi',
   'marketplace.does.perplexityai': 'Web’de kaynaklı yanıtlar bulma',
-  'marketplace.does.twitter': 'Gönderi arama ve paylaşma',
   'marketplace.does.googledocs': 'Belge yazma, düzenleme ve arama',
   'marketplace.does.airtable': 'Kayıt okuma, ekleme ve güncelleme',
   'marketplace.does.serpapi': 'Google, haber ve harita araması',

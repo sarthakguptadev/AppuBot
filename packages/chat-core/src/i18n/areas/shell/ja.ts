@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': 'プロフィールとサーバーを表示',
   'marketplace.does.supabase': 'テーブルの照会とプロジェクトの管理',
   'marketplace.does.perplexityai': 'ウェブから出典付きの答えを検索',
-  'marketplace.does.twitter': 'ポストの検索、投稿、いいね',
   'marketplace.does.googledocs': 'ドキュメントの作成、編集、検索',
   'marketplace.does.airtable': 'レコードの閲覧、追加、更新',
   'marketplace.does.serpapi': 'Google、ニュース、地図、商品を検索',

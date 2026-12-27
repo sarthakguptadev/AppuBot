@@ -254,7 +254,6 @@ export default {
   'marketplace.does.discord': 'Je profiel en servers bekijken',
   'marketplace.does.supabase': 'Tabellen en projecten beheren',
   'marketplace.does.perplexityai': 'Antwoorden met bronnen vinden',
-  'marketplace.does.twitter': 'Posts zoeken, plaatsen en liken',
   'marketplace.does.googledocs': 'Documenten schrijven',
   'marketplace.does.airtable': 'Records lezen en bijwerken',
   'marketplace.does.serpapi': 'Zoeken in Google en nieuws',

@@ -262,7 +262,6 @@ export default {
   'marketplace.does.discord': 'عرض ملفك الشخصي وخوادمك',
   'marketplace.does.supabase': 'الاستعلام من الجداول وإدارة المشاريع',
   'marketplace.does.perplexityai': 'إيجاد إجابات من الويب مع مصادرها',
-  'marketplace.does.twitter': 'البحث في المنشورات ونشرها والإعجاب بها',
   'marketplace.does.googledocs': 'كتابة المستندات وتعديلها والبحث فيها',
   'marketplace.does.airtable': 'قراءة السجلات وإضافتها وتحديثها',
   'marketplace.does.serpapi': 'البحث في Google والأخبار والخرائط والتسوق',
