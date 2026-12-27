@@ -208,7 +208,7 @@ export const SEND = cn(
   'focus-visible:outline-none disabled:opacity-20',
 );
 
-const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-control-sm shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none aria-expanded:bg-surface-3 aria-expanded:text-fg';
+const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none aria-expanded:bg-surface-3 aria-expanded:text-fg';
 
 /**
  * The pill's +: it attaches files and nothing else, so a press opens the file dialog at once. Voice mode and dictation
