@@ -66,7 +66,8 @@ function emptyBoxes(): number[][] | null {
   const art = page?.querySelector('.empty-art')?.getBoundingClientRect();
   if (!page || !panel || !art) return null;
   const cards = ['left', 'right', 'middle'].map((at) => page.querySelector<HTMLElement>(`.empty-card[data-at="${at}"]`)).map((c) => (c ? [art.left + c.offsetLeft, art.top + c.offsetTop, c.offsetWidth, c.offsetHeight] : [0, 0, 0, 0]));
-  const words = ['.empty-title', '.empty-line', 'button'].map((s) => page.querySelector(s)?.getBoundingClientRect()).map((r) => (r ? [r.left, r.top, r.width, r.height] : [0, 0, 0, 0]));
+  const inked = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+  const words = ['.empty-title', '.empty-line', 'button'].map((s) => page.querySelector(s)).map((el) => (el?.tagName === 'BUTTON' ? el.getBoundingClientRect() : el && inked(el))).map((r) => (r ? [r.left, r.top, r.width, r.height] : [0, 0, 0, 0]));
   return [...cards, ...words].map(([x, y, w, h]) => [x! - panel.left - panel.width / 2, y! - panel.top - panel.height / 2, w!, h!].map(Math.round));
 }
 

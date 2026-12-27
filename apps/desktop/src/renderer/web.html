@@ -89,8 +89,9 @@
       .sk-chat i:nth-child(4) { --b: 312px; --p: .34; --h: 34px; }
       .sk-chat i:nth-child(5) { --b: 360px; --p: .46; --h: 104px; }
       .sk-chat i:nth-child(6) { --b: 478px; --p: .48; --h: 54px; }
-      .sk-head i { inset: 6px 0 auto; width: 44px; height: 44px; margin-inline: auto; }
-      .sk-head i + i { top: 54px; width: 92px; height: 28px; }
+      .sk-head i { inset: 14px 0 auto; width: 44px; height: 44px; margin-inline: auto; }
+      .sk-head i + i { top: 54px; width: 92px; height: 30px; }
+      .sk-head i:nth-child(2), .sk-empty i:nth-child(3) { background: linear-gradient(var(--sk-tone), var(--sk-tone)), var(--sk-page); box-shadow: 0 0 0 var(--sk-gap, 3px) var(--sk-page); }
       .sk-head i:last-child { inset: auto 0 16px; width: min(100% - 40px, 960px, max(46rem, 100% - 200px)); height: 43px; }
       /* the pages, each in its own plain shape */
       .sk:is(.sk-dashboard, .sk-library, .sk-planning, .sk-workflows, .sk-marketplace), html[data-start-page] #start :is(.sk-chat, .sk-head) { display: none; }
@@ -142,7 +143,7 @@
       html[data-start-empty] #start .sk-empty { display: block; }
       .sk-empty i:nth-child(-n+3) { border-radius: 20px; transform: rotate(-6deg); }
       .sk-empty i:nth-child(2) { transform: rotate(6deg); }
-      .sk-empty i:nth-child(3) { transform: none; background: linear-gradient(var(--sk-tone), var(--sk-tone)), var(--sk-page); }
+      .sk-empty i:nth-child(3) { transform: none; --sk-gap: 6px; }
       /* the app is in and its page is still being read: only the page's blocks stay */
       #start[data-rest] { z-index: 40; background: none; pointer-events: none; }
       #start[data-rest] > div > :not(:last-child) { opacity: 0; animation: none; transition: opacity 180ms ease-out; }
@@ -191,7 +192,7 @@
           <div class="sk sk-library"><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
           <div class="sk sk-planning"><i></i><i></i><i></i><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
           <div class="sk sk-workflows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk sk-marketplace"><p><i></i><i></i><i></i><i></i></p><i></i><p><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s></p></div>
+          <div class="sk sk-marketplace"><p><i></i><i></i><i></i><i></i></p><i></i><p><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s></p></div>
           <div class="sk sk-empty"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
       </div>

@@ -12,7 +12,7 @@ const html = document.documentElement;
 function start(kept: Record<string, string>, systemDark: boolean): void {
   new Function('localStorage', 'matchMedia', SCRIPT)({ getItem: (k: string) => kept[k] ?? null }, () => ({ matches: systemDark }));
 }
-afterEach(() => { html.className = ''; delete html.dataset.scheme; delete html.dataset.theme; document.head.innerHTML = ''; });
+afterEach(() => { html.className = ''; delete html.dataset.scheme; delete html.dataset.theme; delete html.dataset.startPage; html.removeAttribute('data-start-empty'); document.head.innerHTML = ''; });
 
 describe('the page before the app', () => {
   it('starts in the theme picked in Settings, else in the system\'s', () => {
@@ -30,6 +30,25 @@ describe('the page before the app', () => {
     start({ 'appubot:app-theme': 'messages', 'appubot:palette-css': ':root:root{--ab-tone-page:#fafcff}' }, false);
     expect(html.dataset.theme).toBe('messages');
     expect(document.getElementById('ab-palette')?.textContent).toContain('#fafcff');
+  });
+
+  it('takes the shape the app last had: its page, its tabs and what stood on it', () => {
+    const shape = (at: object | undefined, last: object) => {
+      start({ 'appubot:lastComputer': 'c1', 'appubot:tabs:c1': JSON.stringify({ on: 'b', tabs: [{ id: 'a' }, { id: 'b', at }] }), 'appubot:start': JSON.stringify(last) }, true);
+      return document.head.textContent ?? '';
+    };
+    expect(shape({ page: 'dashboard' }, { cards: [[2, 1]], bar: 18 })).toContain('.sk-dashboard i:nth-child(1){grid-area:span 1/span 2}');
+    expect([html.dataset.startPage, html.hasAttribute('data-start-empty')]).toEqual(['dashboard', false]);
+    expect(shape({ page: 'planning' }, { cards: [], empty: [[-128, -200, 256, 188]] })).toContain('.sk-empty i:nth-child(1){left:calc(50% + -128px)');
+    expect([html.dataset.startPage, html.hasAttribute('data-start-empty')]).toEqual(['planning', true]);
+  });
+
+  it('is the plain chat with nothing kept, or with something spoilt', () => {
+    for (const spoilt of [undefined, '{', 'null', '[]', '{"tabs":3,"rows":"x","cards":{},"empty":1}']) {
+      start(spoilt === undefined ? {} : { 'appubot:start': spoilt, 'appubot:tabs:local': spoilt, 'appubot.railPins': spoilt }, false);
+      expect([html.dataset.startPage, html.hasAttribute('data-start-empty')]).toEqual([undefined, false]);
+      expect(document.head.textContent).toContain('--sk-w:308px');
+    }
   });
 
   it('has the chat\'s own colours in web.html', () => {
