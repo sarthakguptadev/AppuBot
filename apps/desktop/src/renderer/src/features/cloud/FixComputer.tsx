@@ -44,7 +44,7 @@ export function FixComputerGroup({ computer, team, admin = true, title = fixText
           </SettingRow>
         );
       }) : null}
-      {offer.note && (offer.running || !offer.canFix) ? <p className={cn(SETTINGS_ROW, 'py-2.5 text-note leading-4 text-muted')}>{offer.note}</p> : null}
+      {offer.note && (offer.running || !offer.canFix) ? <p className={cn(SETTINGS_ROW, 'py-2.5 text-note text-muted')}>{offer.note}</p> : null}
       <RepairDialog kind={open} team={team} version={version} onClose={() => setOpen(null)} />
     </>
   );
@@ -89,7 +89,7 @@ function Keeps({ kind }: { kind: CloudRepairKind }) {
       <h3 className="text-note font-medium text-muted">{t('cloud.fix.kept')}</h3>
       <ul className="space-y-1">
         {opt.keeps.map((k) => (
-          <li key={k} className="flex items-start gap-2 text-copy leading-5 text-fg-2"><Icon icon={Check} size={14} className="mt-[3px] shrink-0 text-success" />{k}</li>
+          <li key={k} className="flex items-start gap-2 text-copy text-fg-2"><Icon icon={Check} size={14} className="mt-[3px] shrink-0 text-success" />{k}</li>
         ))}
       </ul>
       <p className={cn(SETTINGS_ROW_DESCRIPTION, 'pt-1')}>{opt.note}</p>
@@ -168,7 +168,7 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
               <p className={SETTINGS_ROW_DESCRIPTION}>{t('cloud.fix.none')}</p>
             )}
             {chosen ? (
-              <p className="flex items-start gap-2 text-copy leading-5 text-warning"><Icon icon={AlertTriangle} size={14} className="mt-[3px] shrink-0" />{resetWarning(chosen, now)}</p>
+              <p className="flex items-start gap-2 text-copy text-warning"><Icon icon={AlertTriangle} size={14} className="mt-[3px] shrink-0" />{resetWarning(chosen, now)}</p>
             ) : null}
             {chosen ? (
               <Field label={<Trans k="cloud.fix.typeToConfirm" params={{ word: <span className="font-mono">{RESET_CONFIRM_WORD}</span> }} />}>

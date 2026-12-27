@@ -53,7 +53,7 @@ export function HeyAppuSetup({ open, talkKey, onClose }: { open: boolean; talkKe
       ) : (
         <div className="flex flex-col items-center gap-3 px-2 pt-4 pb-3 text-center">
           {worked ? <Icon icon={CircleCheck} size={28} className="text-success" /> : null}
-          <p className="text-copy leading-relaxed text-fg-2">
+          <p className="text-copy text-fg-2">
             {worked ? t('heyAppu.setup.worked') : keys ? t('heyAppu.setup.try', { keys }) : t('heyAppu.setup.tryNoKey')}
           </p>
         </div>

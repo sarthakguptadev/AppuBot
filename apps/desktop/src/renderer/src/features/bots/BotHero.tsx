@@ -135,7 +135,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           max={NAME_MAX}
           required
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('bots.renameFailed') })}
-          className="font-display text-title font-medium tracking-heading text-fg"
+          className="font-display text-title font-semibold tracking-heading text-fg"
         />
         {bot.title ? (
           // the title shows only while the pointer is on the hero (or a field in it has focus): botHero.css
@@ -146,7 +146,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
             max={BOT_TITLE_MAX}
             onSave={(title) => void updateBot(bot, { title }, { errorTitle: t('bots.title.saveFailed') })}
             shown={(v) => <TitleTag title={v} className="max-w-full" />}
-            className="text-note leading-snug text-muted"
+            className="text-note text-muted"
           /></div></div>
         ) : null}
         <InlineField
@@ -156,7 +156,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           label={t('bots.job')}
           max={JOB_MAX}
           onSave={(job) => void updateBot(bot, { job }, { errorTitle: t('bots.job.saveFailed') })}
-          className="text-ui leading-snug text-muted"
+          className="text-ui text-muted"
         />
       </div>
     </div>

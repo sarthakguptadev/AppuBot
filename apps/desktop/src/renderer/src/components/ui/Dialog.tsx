@@ -155,11 +155,11 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
           <div className="px-6 pt-5 pb-1">
             <div className="flex min-h-6 items-center gap-3">
               {onBack ? <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={onBack} className="-my-1.5 -ms-3.5 -me-3" /> : null}
-              <div className="min-w-0 flex-1">{title ? <h2 id={`${id}-title`} className="text-[length:calc(18px*var(--st-grow,1))] leading-tight font-semibold tracking-ui text-fg">{title}</h2> : null}</div>
+              <div className="min-w-0 flex-1">{title ? <h2 id={`${id}-title`} className="text-title font-semibold tracking-ui text-fg">{title}</h2> : null}</div>
               {headerAction ? <div className="-my-1.5 shrink-0">{headerAction}</div> : null}
               {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={onClose} className="-my-1.5 -me-3" /> : null}
             </div>
-            {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
+            {description ? <p id={`${id}-description`} className="mt-1 text-copy text-muted">{description}</p> : null}
           </div>
         ) : null}
         <div ref={scroller} style={fadeStyle(edges)} className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}>{children}</div>

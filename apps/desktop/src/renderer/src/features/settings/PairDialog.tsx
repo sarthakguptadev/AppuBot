@@ -22,7 +22,7 @@ export function PairDialog({ open, onClose }: { open: boolean; onClose: () => vo
       footer={<Button variant="primary" data-autofocus onClick={onClose}>{t('prefs.common.done')}</Button>}
     >
       {computer.remote ? (
-        <p className="pt-2 pb-1 text-copy leading-relaxed text-fg-2">
+        <p className="pt-2 pb-1 text-copy text-fg-2">
           {cloudItself ? t('devices.signedIn.none') : t('prefs.pair.remote.body', { name: computer.name, ...machineParams() })}
         </p>
       ) : <PairingView className="pt-2 pb-1" />}

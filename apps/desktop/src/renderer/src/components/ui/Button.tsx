@@ -5,13 +5,13 @@ import { Icon } from './Icon';
 import { Spinner } from './Spinner';
 
 export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'plain' | 'danger' | 'outline';
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs';
 
 /*
- * Rare UI's controls at desktop density (the 2026-11-14 overhaul): filled, no border, a semibold label, and a
+ * Rare UI's controls at desktop density (the 2026-11-14 overhaul): filled, no border, a medium label, and a
  * press that dips to 97% and back (`.ab-press`). Pills, and circles for icon buttons, in the Round look (the
  * default: `ab-pill`, index.css); the squircles below in the Squircle look. Heights
- * 28 / 32 / 36 / 40 / 44 (Rare UI's are 40 / 48 / 56). An outline is a ring, never a border, so every variant is
+ * 28 / 32 / 36 / 44, the scale's (tokens.css). An outline is a ring, never a border, so every variant is
  * the same size. Double focus ring as before.
  */
 const variants: Record<ButtonVariant, string> = {
@@ -24,16 +24,15 @@ const variants: Record<ButtonVariant, string> = {
   danger: 'bg-danger-soft text-danger hover:bg-[color-mix(in_srgb,var(--ab-danger)_15%,transparent)]',
 };
 const sizes: Record<ButtonSize, string> = {
-  xs: 'h-7 px-2.5 text-note gap-1 rounded-control-sm',
-  sm: 'h-8 px-3 text-ui gap-1.5 rounded-[9px]',
-  md: 'h-9 px-3.5 text-copy gap-1.5 rounded-control',
-  lg: 'h-10 px-4 text-copy gap-2 rounded-control-lg',
-  xl: 'h-11 px-5 text-lead gap-2 rounded-control-lg',
-  icon: 'size-9 justify-center rounded-control',
-  'icon-sm': 'size-8 justify-center rounded-[9px]',
-  'icon-xs': 'size-7 justify-center rounded-control-sm',
+  xs: 'h-control-sm px-pad-sm text-ui gap-1 rounded-control-sm',
+  sm: 'h-control px-pad text-ui gap-beside rounded-control',
+  md: 'h-control-lg px-pad text-copy gap-beside rounded-control',
+  xl: 'h-control-xl px-5 text-lead gap-2 rounded-control-lg',
+  icon: 'size-control-lg justify-center rounded-control',
+  'icon-sm': 'size-control justify-center rounded-control',
+  'icon-xs': 'size-control-sm justify-center rounded-control-sm',
 };
-const iconSizes: Record<ButtonSize, number> = { xs: 13, sm: 15, md: 16, lg: 17, xl: 18, icon: 18, 'icon-sm': 16, 'icon-xs': 14 };
+const iconSizes: Record<ButtonSize, number> = { xs: 13, sm: 15, md: 16, xl: 18, icon: 18, 'icon-sm': 16, 'icon-xs': 14 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -58,7 +57,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       data-size={size}
       disabled={disabled || loading}
       className={cn(
-        'group/btn ab-press ab-pill squircle no-drag inline-flex shrink-0 items-center justify-center font-semibold leading-none tracking-ui whitespace-nowrap select-none',
+        'group/btn ab-press ab-pill squircle no-drag inline-flex shrink-0 items-center justify-center font-medium tracking-ui whitespace-nowrap select-none',
         'focus-visible:outline-none',
         'disabled:pointer-events-none disabled:opacity-40',
         variants[variant], sizes[size], className,

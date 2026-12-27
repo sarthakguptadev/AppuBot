@@ -127,7 +127,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
             <div className="text-ui font-medium text-fg">{tr('vault.import.where')}</div>
             <ul className="flex flex-col gap-1.5">
               {passwordExportSteps().map((s) => (
-                <li key={s.app} className="text-ui leading-snug text-muted"><span className="text-fg">{s.app}:</span> {s.steps}</li>
+                <li key={s.app} className="text-ui text-muted"><span className="text-fg">{s.app}:</span> {s.steps}</li>
               ))}
             </ul>
           </div>
@@ -176,7 +176,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
           </div>
         </div>
       )}
-      {error ? <p className="selectable mt-3 flex gap-2 text-ui leading-snug text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{error}</span></p> : null}
+      {error ? <p className="selectable mt-3 flex gap-2 text-ui text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{error}</span></p> : null}
     </Dialog>
   );
 }

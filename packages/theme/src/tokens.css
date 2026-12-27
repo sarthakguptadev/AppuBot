@@ -1,4 +1,41 @@
 /* AppuBot design tokens for Tailwind v4 (desktop). Mirror of index.ts. */
+@theme static {
+  /*
+   * The text scale: every size in the app is one of these, with its line height. Settings and what it opens use the same
+   * steps one size up (the app's components/ui/settingsSize.css). textScale.test.ts keeps other sizes out.
+   *   tiny     a count, a key cap, a tag                                          400 or 500
+   *   note     the quiet line: under a title or a field, a time                   400
+   *   ui       a label over a field or a group, a small control, a row's details  500 as a label or a control, else 400
+   *   copy     body: what is read, typed or chosen; menu and list rows            400, 500 in a control
+   *   lead     a chat's messages, a name in the bots' list                        400
+   *            and a section's title                                              600
+   *   title    a dialog's title, a card's one large number                        600
+   *   heading  a page's title                                                     500
+   *   display  an empty page's, a welcome screen's title                          500
+   *   touch    a field or a menu row on a phone (Safari zooms in on a field with smaller text)
+   */
+  --text-*: initial;
+  --text-tiny:11px; --text-tiny--line-height:16px;
+  --text-note:12px; --text-note--line-height:16px;
+  --text-ui:13px; --text-ui--line-height:18px;
+  --text-copy:14px; --text-copy--line-height:20px;
+  --text-lead:15px; --text-lead--line-height:22px;
+  --text-title:18px; --text-title--line-height:24px;
+  --text-heading:24px; --text-heading--line-height:32px;
+  --text-display:32px; --text-display--line-height:38px;
+  --text-touch:16px; --text-touch--line-height:22px;
+  /*
+   * One-line controls: a height, and the side padding and gap that go with it. Fully round in the Round look.
+   *   control-xs  a segment on its track, a small round button in a field
+   *   control-sm  a row's or a page header's button, picker or choice
+   *   control     a toolbar's button, a menu row, a row of a side list
+   *   control-lg  a form: field, button, choice. All of one form have this height, and its boxes of two or more lines
+   *               the same corner (radius-form, half of it); what is chosen inside is rounder by the inset less
+   *   control-xl  a welcome or an empty page's one button; what a finger presses on a phone
+   */
+  --spacing-control-xs:24px; --spacing-control-sm:28px; --spacing-control:32px; --spacing-control-lg:36px; --spacing-control-xl:44px;
+  --spacing-pad-sm:10px; --spacing-pad:12px; --spacing-beside:6px; --radius-form:18px;
+}
 @theme {
   --font-display: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Noto Sans Devanagari", system-ui, sans-serif;
   --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Devanagari", system-ui, sans-serif;
@@ -53,8 +90,6 @@
   --color-content: var(--ab-content);
   --color-unread: var(--ab-unread);
 
-  --text-label:12px; --text-caption:14px; --text-body:16px; --text-body-lg:18px;
-  --text-card:20px; --text-h2:28px; --text-h1:36px; --text-metric:48px; --text-hero:56px;
   --tracking-display:-0.025em; --tracking-heading:-0.02em;
 
   /* Tailwind's default radii (sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24): the transcript's and roster's classes assume them */
@@ -78,9 +113,6 @@
   --radius-pop:14px; --radius-card:16px; --radius-sheet:22px;
   /* every menu, picker and popover: an 18px panel, and its rows 13px (18 less the panel's 5px inset), never pills */
   --radius-menu:18px; --radius-menu-row:13px;
-  /* type roles (sizes only, so a role drops in wherever a size was without moving a line height): a note under
-     something, dense chrome, body, a chat's text, a card's title, a page's heading */
-  --text-note:12px; --text-ui:13px; --text-copy:14px; --text-lead:15px; --text-title:16px; --text-heading:22px;
   --tracking-ui:-0.01em;
   /* edges and lifts (light and dark values below) */
   --shadow-field:var(--ab-shadow-field);
@@ -101,6 +133,8 @@
   --ease-ui:cubic-bezier(.2,0,0,1);
   --duration-fast:.15s; --duration-normal:.2s; --duration-slow:.5s; --duration-entrance:.7s;
 }
+
+html[data-shape="squircle"] { --radius-form: 12px; }
 
 /*
  * Glass (a translucent window): on macOS the window has native vibrancy and <body> paints a translucent coat over it

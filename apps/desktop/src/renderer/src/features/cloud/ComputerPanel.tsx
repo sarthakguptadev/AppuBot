@@ -123,7 +123,7 @@ export function ComputerPanel() {
             />
           ) : null}
           {card.kind === 'live' || card.kind === 'reconnecting' ? (
-            <span className="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="pointer-events-none absolute top-2 end-2 flex size-control-sm items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
               <Icon icon={Maximize2} size={14} />
             </span>
           ) : null}
@@ -139,7 +139,7 @@ export function ComputerPanel() {
 
         {fixes.length ? (
           <div className="mt-5 flex flex-col items-center gap-2.5 text-center">
-            <p className="text-ui leading-relaxed text-muted">{fixText('unreachableHint')}</p>
+            <p className="text-ui text-muted">{fixText('unreachableHint')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptions()[k].title}…</Button>)}
             </div>
@@ -161,7 +161,7 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
         {busy ? <Spinner size={16} /> : <Icon icon={card.kind === 'asleep' ? Moon : card.kind === 'unreachable' ? Cloud : RotateCw} size={17} />}
       </span>
       <span className="max-w-[280px] text-copy font-medium text-fg-2">{card.title}</span>
-      {card.line ? <span className="line-clamp-2 max-w-[260px] text-note leading-snug text-muted">{card.line}</span> : null}
+      {card.line ? <span className="line-clamp-2 max-w-[260px] text-note text-muted">{card.line}</span> : null}
       {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>{t('cloud.panel.wake')}</Button> : null}
       {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>{t('cloud.panel.keepWatching')}</Button> : null}
       {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}

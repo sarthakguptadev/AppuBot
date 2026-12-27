@@ -18,7 +18,7 @@ export function GuideStep({ n, title, done, children }: { n: number; title: Reac
     <li className="flex gap-3">
       <span
         className={cn(
-          'mt-px flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium tabular-nums',
+          'mt-px flex size-5 shrink-0 items-center justify-center rounded-full text-tiny font-medium tabular-nums',
           done ? 'bg-success-soft text-success' : 'bg-surface-2 text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]',
         )}
         aria-hidden
@@ -30,7 +30,7 @@ export function GuideStep({ n, title, done, children }: { n: number; title: Reac
           {title}
           {done ? <Badge tone="success">{t('prefs.tailscale.stepDone')}</Badge> : null}
         </div>
-        {children ? <div className="text-ui leading-relaxed text-muted">{children}</div> : null}
+        {children ? <div className="text-ui text-muted">{children}</div> : null}
       </div>
     </li>
   );
@@ -72,14 +72,14 @@ export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {
         </GuideStep>
       </ol>
 
-      <div className="flex items-start gap-2.5 rounded-card bg-surface-2 px-3.5 py-2.5 text-ui leading-snug text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+      <div className="flex items-start gap-2.5 rounded-card bg-surface-2 px-3.5 py-2.5 text-ui text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
         <Icon icon={Wifi} size={15} className="mt-px shrink-0 text-muted" />
         <span>{t('prefs.tailscale.wifiNote', m)}</span>
       </div>
 
       <div className="space-y-1.5">
         <div className="text-note font-medium text-muted">{t('prefs.tailscale.trouble')}</div>
-        <ul className="list-disc space-y-1 ps-4 text-ui leading-relaxed text-muted marker:text-muted/60">
+        <ul className="list-disc space-y-1 ps-4 text-ui text-muted marker:text-muted/60">
           <li>{t('prefs.tailscale.trouble.connected')}</li>
           <li>{t('prefs.tailscale.trouble.awake', { ...m, keepAwake: keepAwakeTitle() })}</li>
           <li>{t('prefs.tailscale.trouble.away', m)}</li>

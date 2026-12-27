@@ -240,7 +240,7 @@ export function DevicesSection() {
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
         {!others.length && forBots ? (
-          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted')}>
+          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy text-muted')}>
             <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2"><Icon icon={Smartphone} size={18} /></span>
             <span className="min-w-0 flex-1 text-balance">{t('devices.signedIn.none')}</span>
           </div>

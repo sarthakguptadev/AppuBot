@@ -56,7 +56,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
  * fill under the pointer, and the chosen or pressed one the darker fill, in place.
  */
 const NAV_ROW =
-  'no-drag relative flex h-[var(--st-nav-row)] w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-copy leading-5 text-fg select-none outline-none ' +
+  'no-drag relative flex h-control w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-copy text-fg select-none outline-none ' +
   '';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
@@ -220,7 +220,7 @@ function SettingsContent() {
         <header className="settings-head mx-auto flex w-full max-w-4xl items-center gap-3 pe-14 ps-[calc(var(--spacing)*8+var(--st-inset))]">
           {narrow ? <button type="button" aria-label={t('common.back')} onClick={inner ?? ui.listSettings} className="settings-back" data-rtl-mirror><Icon icon={ChevronLeft} size={20} /></button> : null}
           {/* the title alone (what is on the page stays its tooltip and the search's) */}
-          <h1 title={page.description} className="min-w-0 flex-1 truncate text-[length:var(--st-page-title)] leading-[var(--st-page-line)] font-medium tracking-[-0.01em] text-fg">{page.label}</h1>
+          <h1 title={page.description} className="min-w-0 flex-1 truncate text-heading font-medium tracking-[-0.01em] text-fg">{page.label}</h1>
           {/* every computer's bots showing: which computer a computer's page is, and where its changes go */}
           {settingsPageIsComputers(section) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
         </header>

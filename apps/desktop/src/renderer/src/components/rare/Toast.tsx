@@ -79,8 +79,8 @@ export function ToastIcon({ type }: { type: Exclude<ToastType, 'default'> }) {
   );
 }
 
-export const TOAST_TITLE = 'text-copy font-semibold leading-5 tracking-ui text-fg';
-export const TOAST_DESCRIPTION = 'text-ui leading-[18px] text-muted';
+export const TOAST_TITLE = 'text-copy font-medium tracking-ui text-fg';
+export const TOAST_DESCRIPTION = 'text-ui text-muted';
 
 /** The card: the menus' surface, hairline edge and shadow, at their radius. */
 export function ToastSurface({ type = 'default', className, children, ...props }: ComponentProps<'div'> & { type?: ToastType; children: ReactNode }) {

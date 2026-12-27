@@ -105,8 +105,8 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
 function Heading({ title, line }: { title: string; line?: string }) {
   return (
     <div className="flex flex-col items-center text-center">
-      <h1 id="plans-title" className="font-display text-[32px] leading-[1.12] font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-[26px]">{title}</h1>
-      {line ? <p className="mt-2 max-w-[520px] text-copy leading-relaxed text-balance text-muted">{line}</p> : null}
+      <h1 id="plans-title" className="font-display text-display font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-heading">{title}</h1>
+      {line ? <p className="mt-2 max-w-[520px] text-copy text-balance text-muted">{line}</p> : null}
     </div>
   );
 }

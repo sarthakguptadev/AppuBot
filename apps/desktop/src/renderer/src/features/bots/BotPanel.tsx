@@ -345,7 +345,7 @@ export function BotPanel() {
               <button
                 type="button"
                 onClick={() => ui.openSettings('computer')}
-                className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-muted outline-none hover:bg-fg/5"
+                className="ab-pill squircle -me-2 inline-flex h-control-sm shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-muted outline-none hover:bg-fg/5"
               >
                 {t('bots.panel.computerUse.off')}
                 <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70" />
@@ -360,7 +360,7 @@ export function BotPanel() {
               type="button"
               onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}
               aria-label={t('bots.panel.macAccess.aria')}
-              className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5"
+              className="ab-pill squircle -me-2 inline-flex h-control-sm shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5"
             >
               <Icon icon={AlertCircle} size={14} className="shrink-0" />
               {t('bots.panel.allow')}

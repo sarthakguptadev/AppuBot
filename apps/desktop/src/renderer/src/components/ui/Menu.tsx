@@ -64,7 +64,7 @@ export const MENU_PANEL = 'glass-popover ab-pop squircle rounded-menu p-[5px]';
  * panel's own less the 5px between them (18 − 5 = 13), never a pill. Shared by the app's other lists that read as menus.
  */
 export const MENU_ITEM =
-  'menu-row squircle flex h-[34px] w-full items-center gap-1.5 rounded-menu-row px-2.5 text-start text-copy outline-none disabled:opacity-40';
+  'menu-row squircle flex h-control w-full items-center gap-beside rounded-menu-row px-pad-sm text-start text-copy outline-none disabled:opacity-40';
 /** A row with a second line under its name (a picker's option and what it does): the menu row's shape, as tall as it needs. */
 export const MENU_ITEM_TALL = 'squircle flex w-full items-start gap-1.5 rounded-menu-row px-2.5 py-2 text-start outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
@@ -303,7 +303,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   aria-checked={it.pin.on}
                   aria-label={it.pin.label}
                   onClick={it.pin.onToggle}
-                  className={cn('menu-end squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] group-hover/pin:opacity-100 group-focus-within/pin:opacity-100', it.pin.on ? 'text-fg' : 'text-muted opacity-0')}
+                  className={cn('menu-end squircle absolute end-1.5 top-1/2 grid size-control-xs -translate-y-1/2 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] group-hover/pin:opacity-100 group-focus-within/pin:opacity-100', it.pin.on ? 'text-fg' : 'text-muted opacity-0')}
                 >
                   <Icon icon={Pin} size={16} />
                 </button>
@@ -336,7 +336,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   aria-haspopup="menu"
                   aria-expanded={sub?.index === i}
                   onClick={(e) => openSub(i, e.currentTarget.parentElement ?? e.currentTarget, e.detail === 0)}
-                  className="menu-end squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
+                  className="menu-end squircle absolute end-1.5 top-1/2 grid size-control-xs -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
                 >
                   <Icon icon={MoreHorizontal} size={16} />
                 </button>

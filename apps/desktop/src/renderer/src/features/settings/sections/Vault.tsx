@@ -45,7 +45,7 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
   return (
     <div className={cn(SETTINGS_ROW, 'group flex items-center gap-3')}>
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none">
-        <span className="ab-pill squircle flex size-[calc(34px*var(--st-grow,1))] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
+        <span className="ab-pill squircle flex size-control shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
           <Icon icon={kindOf(item.kind).icon} size={16} />
         </span>
         <span className="min-w-0">
@@ -127,7 +127,7 @@ export function VaultSection() {
             </SettingsEmptyState>
           )}
           {!encrypted ? (
-            <p className="flex items-start gap-2 px-[var(--st-inset)] text-note leading-normal text-muted">
+            <p className="flex items-start gap-2 px-[var(--st-inset)] text-note text-muted">
               <Icon icon={Unlock} size={14} className="mt-0.5 shrink-0" />
               <span>
                 {unsealedRemote
@@ -169,7 +169,7 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
         className={cn('pe-9', mono && 'font-mono text-copy')}
       />
       {saved || value ? (
-        <button type="button" onClick={() => void toggle()} aria-label={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} title={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} className="absolute top-1/2 end-2 ab-pill flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
+        <button type="button" onClick={() => void toggle()} aria-label={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} title={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} className="absolute top-1/2 end-2 ab-pill flex size-control-xs -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
           <Icon icon={shown ? EyeOff : Eye} size={14} />
         </button>
       ) : null}
@@ -295,7 +295,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         <Field label={t('prefs.vault.notes')} hint={t('prefs.vault.notes.hint')}>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} maxLength={1000} />
         </Field>
-        {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+        {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
         <button type="submit" hidden />
       </form>
     </Dialog>

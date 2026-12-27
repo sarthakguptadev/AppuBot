@@ -52,10 +52,10 @@ export function CloudPane() {
           <Icon icon={server ? Server : Cloud} size={22} />
         </span>
         <div className="flex max-w-[420px] flex-col gap-1.5">
-          <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">
+          <h2 className="text-title font-semibold tracking-[-0.01em] text-fg">
             {failed ? cloudWords('cloud.pane.unreachable') : t('cloud.pane.moment')}
           </h2>
-          <p className="text-copy leading-relaxed text-muted">
+          <p className="text-copy text-muted">
             {failed
               ? link.error ?? (server || brain ? t('cloud.pane.noAnswer') : words.line ?? t('cloud.pane.noAnswer'))
               : t('cloud.pane.pickUp')}
@@ -69,7 +69,7 @@ export function CloudPane() {
         {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-start"><RepairProgress repair={running} /></div> : null}
         {fixes.length ? (
           <div className="flex max-w-[420px] flex-col items-center gap-2.5 pt-2">
-            <p className="text-copy leading-relaxed text-muted">{fixText('unreachableHint')}</p>
+            <p className="text-copy text-muted">{fixText('unreachableHint')}</p>
             <div className="flex items-center gap-2">
               {fixes.map((k) => <Button key={k} variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptions()[k].title}…</Button>)}
             </div>
@@ -104,8 +104,8 @@ export function PausedCloud() {
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 pb-20 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={CreditCard} size={22} /></span>
       <div className="flex max-w-[420px] flex-col gap-1.5">
-        <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">{t(hold ? 'cloud.stateNotice.onHold' : 'cloud.stateNotice.ended')}</h2>
-        <p className="text-copy leading-relaxed text-muted">{hold ? onHoldText(until, undefined, itself) : exportOnlyText(undefined, until)}</p>
+        <h2 className="text-title font-semibold tracking-[-0.01em] text-fg">{t(hold ? 'cloud.stateNotice.onHold' : 'cloud.stateNotice.ended')}</h2>
+        <p className="text-copy text-muted">{hold ? onHoldText(until, undefined, itself) : exportOnlyText(undefined, until)}</p>
       </div>
       <div className="flex items-center gap-2">
         {IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
