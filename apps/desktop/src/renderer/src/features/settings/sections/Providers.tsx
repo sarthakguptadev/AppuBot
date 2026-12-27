@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ArrowUp, ChevronRight, Download, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
+import { ArrowUp, ChevronRight, Download, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
 import type { ModelEndpoint, PlanId, Provider, RegistryAgent } from '@appubot/protocol';
-import { intlLocale, offeredInCloud, providerLogin } from '@appubot/chat-core';
-import { Badge, Button, Icon, Input, Switch, cn } from '../../../components/ui';
+import { CLOUD_AI_ID, intlLocale, offeredInCloud, providerLogin } from '@appubot/chat-core';
+import { Badge, Button, Icon, Input, Menu, Switch, cn } from '../../../components/ui';
 import { call, confirm, toastCallError } from '../../../lib/actions';
 import { updateAgent, updateFailureText, type AgentUpdateResult } from '../../providers/agentUpdates';
 import { optimisticCall } from '../../../lib/optimistic';
@@ -151,10 +151,10 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
   const missing = providerLogin(p).kind === 'not_installed';
   const command = [p.command, ...p.args].join(' ');
   return (
-    <div id={agentRowId(p.id)} className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'flex flex-wrap items-start gap-x-3')}>
-      <ProviderMark provider={p} size={p.profile ? 28 : 34} />
-      {/* on a phone, buttons that leave the name no room go under it */}
-      <div className="min-w-28 flex-1">
+    <div id={agentRowId(p.id)} className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'agent-row flex flex-wrap items-center gap-x-3')}>
+      <ProviderMark provider={p} size={34} />
+      {/* the same places from the end in every row: the switch, the menu, then what it needs (on a phone under its name, narrow.css) */}
+      <div className="min-w-0 flex-1">
         {/* wraps rather than truncating: in a narrow window the version and badges go under the name */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {renaming ? <RenameProfile provider={p} onDone={() => setRenaming(false)} /> : <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>
@@ -198,8 +198,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         {p.lastError ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-danger">{p.lastError}</p> : null}
         {p.update?.error ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-warning" title={p.update.error}>{p.update.error}</p> : null}
       </div>
-      <div className="ms-auto flex shrink-0 items-center gap-2 pt-1">
-        {canUpdate ? (
+      {canUpdate ? (
+        <span className="agent-primary flex shrink-0">
           <Button
             size="xs" variant="outline" icon={Download}
             loading={updating || !!p.update?.running || (!!p.registry && registry.adding.has(p.registry.id))}
@@ -208,16 +208,16 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           >
             {t('prefs.providers.update')}
           </Button>
-        ) : null}
-        <ProviderActions provider={p} />
-        {p.profile || hasProfiles ? (
-          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={hasProfiles ? t('prefs.providers.renameProfileOf', { name: p.name }) : t('prefs.providers.rename', { name: p.name })} title={t('common.rename')} onClick={() => setRenaming(true)} />
-        ) : null}
-        {!p.builtin ? (
-          <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={t('prefs.providers.removeNamed', { name: p.name })} title={t('prefs.providers.remove')} onClick={() => removeProvider(p, baseName)} />
-        ) : null}
-        <Switch label={t('prefs.providers.enable', { name: p.name })} checked={p.enabled && !p.locked} onChange={(v) => (p.locked ? ui.openPlans() : void setEnabled(p, v))} />
-      </div>
+        </span>
+      ) : null}
+      <ProviderActions
+        provider={p} className="contents"
+        more={[
+          ...(p.profile || hasProfiles ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => setRenaming(true) }] : []),
+          ...(!p.builtin ? [{ label: t('prefs.providers.remove'), icon: Trash2, danger: true, onSelect: () => removeProvider(p, baseName) }] : []),
+        ]}
+      />
+      <Switch label={t('prefs.providers.enable', { name: p.name })} checked={p.enabled && !p.locked} onChange={(v) => (p.locked ? ui.openPlans() : void setEnabled(p, v))} />
     </div>
   );
 }
@@ -254,10 +254,10 @@ export function ProvidersSection() {
   const t = useT();
   const every = useStore((s) => s.providers);
   const brain = useBrainCloud();
-  // on the new cloud AppuBot AI has its own row (its old profile of Claude Code has nothing to sign in to), and OpenCode one once a key is saved for it (Add has it until then)
-  const providers = useMemo(() => (brain ? every.filter(offeredInCloud) : every), [every, brain]);
-  const [refreshing, setRefreshing] = useState(false);
-  const [checking, setChecking] = useState(false);
+  // on the new cloud AppuBot AI is built in and always on, so it has no row, and OpenCode has one once a key is saved for it (Add has it until then)
+  const providers = useMemo(() => (brain ? every.filter((p) => p.id !== CLOUD_AI_ID && offeredInCloud(p)) : every), [every, brain]);
+  const [reading, setReading] = useState(false);
+  const run = async (read: () => Promise<void>): Promise<void> => { setReading(true); await read(); setReading(false); };
   const [dialog, setDialog] = useState<{ edit?: ModelEndpoint; plan?: PlanId } | null>(null);
   // a cloud plan asked for elsewhere (a plan that needs a new sign-in): Add opens at it
   const planAsked = usePlans((s) => s.openAt);
@@ -287,24 +287,18 @@ export function ProvidersSection() {
         bare
         title={t('settings.page.providers')}
         action={
-          <div className="flex items-center gap-2">
+          <>
             <Button id={settingAnchorId(MORE_AGENTS_TITLE)} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog({})}>
               {t('prefs.providers.add')}
             </Button>
-            <Button
-              size="xs" variant="outline" icon={ArrowUp} loading={checking}
-              title={lastCheck ? t('prefs.providers.lastChecked', { time: new Date(lastCheck).toLocaleString(intlLocale()) }) : undefined}
-              onClick={async () => { setChecking(true); await checkUpdates(); setChecking(false); }}
-            >
-              {t('prefs.providers.check')}
-            </Button>
-            <Button
-              size="xs" variant="outline" icon={RefreshCw} loading={refreshing}
-              onClick={async () => { setRefreshing(true); await refreshProviders(); setRefreshing(false); }}
-            >
-              {t('prefs.providers.refreshAll')}
-            </Button>
-          </div>
+            <Menu
+              items={[
+                { label: t('prefs.providers.check'), icon: ArrowUp, ...(lastCheck ? { hint: t('prefs.providers.lastChecked', { time: new Date(lastCheck).toLocaleString(intlLocale()) }) } : {}), onSelect: () => void run(checkUpdates) },
+                { label: t('prefs.providers.refreshAll'), icon: RefreshCw, onSelect: () => void run(refreshProviders) },
+              ]}
+              trigger={(p) => <Button {...p} size="icon-sm" variant="outline" icon={MoreHorizontal} aria-label={t('rail.more')} title={t('rail.more')} loading={reading} />}
+            />
+          </>
         }
       >
         {sorted.length ? (

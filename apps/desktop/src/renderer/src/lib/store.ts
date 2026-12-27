@@ -67,6 +67,11 @@ let dataDownloadHere = (): boolean => true;
 export function setDataDownloadHere(is: () => boolean): void { dataDownloadHere = is; }
 export const settingsDataDownload = (): boolean => dataDownloadHere();
 
+/** whether Computer use has Live view (features/devices/devicesPage.ts): a cloud that makes a computer as a bot needs it shows its screen another way */
+let liveViewHere = (): boolean => true;
+export function setLiveViewHere(is: () => boolean): void { liveViewHere = is; }
+export const settingsLiveView = (): boolean => liveViewHere();
+
 /**
  * The page an id opens: its own, or the one its section is on. Permissions' grants are on Computer use where it exists,
  * else its one row is on Notifications. An id no page has (a link from a newer version) opens General.

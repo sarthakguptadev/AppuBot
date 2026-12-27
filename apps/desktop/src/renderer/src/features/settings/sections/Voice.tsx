@@ -12,7 +12,7 @@ import {
 } from '@appubot/protocol';
 import { intlLocale, languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
 import { Badge, Button, Icon, Input, Menu, SETTINGS_ROW_BUTTON, Select, Spinner, Switch, cn, type MenuItem } from '../../../components/ui';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
+import { Check, ChevronDown, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
 import { call } from '../../../lib/actions';
 import { errorMessage, rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
@@ -28,7 +28,7 @@ import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, HEAR_WITH_TITLE, CALLS
 import { callNeeds, storedLabel, storedModels } from '../voiceChoices';
 import {
   SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsCard, SettingsEmptyState,
-  SettingsGroup, SettingsSegmented, updateSettings, useSolo,
+  SettingsGroup, SettingsSegmented, InnerPage, updateSettings,
 } from './shared';
 
 type VoiceSettings = Settings['voice'];
@@ -382,18 +382,13 @@ function ModelRowView({ row, onPick }: { row: VoiceModelRow; onPick: () => void 
 
 /** "All speech models" / "All voices": every model of a kind, the ones that don't speak English folded at the end. */
 function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: VoiceModelStatus[]; v: VoiceSettings; onBack: () => void }) {
-  const t = useT();
   const [more, setMore] = useState(false);
   const moreId = useId();
   const { rows, others } = voiceModelRows(kind, models, v);
   const title = kind === 'stt' ? ALL_SPEECH_MODELS_TITLE : ALL_VOICE_MODELS_TITLE;
   const view = (r: VoiceModelRow) => <ModelRowView key={r.info.id} row={r} onPick={() => pick(kind, r.status, v)} />;
   return (
-    <div className="space-y-4">
-      <div className="-ms-2 flex items-center gap-1">
-        <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('prefs.voice.back')} onClick={onBack} />
-        <h2 className={SETTINGS_ROW_TITLE}>{title}</h2>
-      </div>
+    <InnerPage title={title} onBack={onBack}>
       <SettingsCard>
         {rows.map(view)}
         {others.length ? (
@@ -413,7 +408,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
         ) : null}
       </SettingsCard>
       {kind === 'stt' ? (
-        <p className="text-note text-muted">
+        <p className="mt-3 px-[var(--st-inset)] text-note text-muted">
           <Trans
             k="prefs.voice.legend"
             params={{
@@ -424,7 +419,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
           />
         </p>
       ) : null}
-    </div>
+    </InnerPage>
   );
 }
 
@@ -505,8 +500,6 @@ function VoicePage({ v, status, speaksOnly }: { v: VoiceSettings; status: VoiceS
   const calls = useLiveCalls(!speaksOnly);
   const [browsing, setBrowsing] = useState<VoiceKind | null>(null);
   const [advanced, setAdvanced] = useState(() => landsInAdvanced(useStore.getState().settingsTarget));
-  // a model's list is a view of its own: the page shows it alone
-  useSolo(!!browsing);
 
   const byId = new Map(status.models.map((m) => [m.id as string, m]));
   const sttId = pickedModel('stt', v);

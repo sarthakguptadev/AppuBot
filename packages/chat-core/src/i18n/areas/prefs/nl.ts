@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "Gaat van je gebruikscredits af terwijl hij draait.",
   "devices.atLimit": "Je kunt er niet meer tegelijk hebben.",
   "devices.asks": "Bots vragen het voordat ze hier iets doen",
+  "devices.asks.desc": "Als dit uit staat, volgt elke bot zijn eigen rechten.",
+  "devices.asks.there": "Zet dit uit in de AppuBot-app op die computer.",
   "devices.openScreen": "Scherm openen",
   "devices.folders": "Mappen die bots mogen lezen",
   "devices.wake": "Wekken",

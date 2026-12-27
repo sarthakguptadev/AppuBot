@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "चलने के साथ-साथ आपके उपयोग क्रेडिट से कटता है।",
   "devices.atLimit": "आप एक साथ इससे ज़्यादा नहीं रख सकते।",
   "devices.asks": "यहाँ कुछ करने से पहले बॉट पूछें",
+  "devices.asks.desc": "बंद होने पर हर बॉट अपनी अनुमतियों के अनुसार काम करता है।",
+  "devices.asks.there": "इसे उस कंप्यूटर के AppuBot ऐप से बंद करें।",
   "devices.openScreen": "स्क्रीन खोलें",
   "devices.folders": "फ़ोल्डर जिन्हें बॉट पढ़ सकते हैं",
   "devices.wake": "जगाएँ",

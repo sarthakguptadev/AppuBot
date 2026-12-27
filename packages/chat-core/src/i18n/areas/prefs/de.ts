@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "Wird laufend von deinen Nutzungs-Credits abgezogen.",
   "devices.atLimit": "Mehr davon kannst du nicht gleichzeitig haben.",
   "devices.asks": "Bots fragen, bevor sie hier handeln",
+  "devices.asks.desc": "Ausgeschaltet gelten die eigenen Berechtigungen jedes Bots.",
+  "devices.asks.there": "Schalte das in der AppuBot-App auf diesem Computer aus.",
   "devices.openScreen": "Bildschirm öffnen",
   "devices.folders": "Ordner, die Bots lesen dürfen",
   "devices.wake": "Aufwecken",

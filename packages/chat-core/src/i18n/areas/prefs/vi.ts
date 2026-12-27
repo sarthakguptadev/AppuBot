@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "Trừ vào tín dụng sử dụng của bạn khi máy chạy.",
   "devices.atLimit": "Bạn không thể có thêm cùng lúc.",
   "devices.asks": "Bot hỏi trước khi làm gì ở đây",
+  "devices.asks.desc": "Khi tắt, mỗi bot làm theo quyền riêng của mình.",
+  "devices.asks.there": "Tắt mục này trong ứng dụng AppuBot trên máy tính đó.",
   "devices.openScreen": "Mở màn hình",
   "devices.folders": "Thư mục bot có thể đọc",
   "devices.wake": "Đánh thức",

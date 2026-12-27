@@ -43,13 +43,13 @@ export function ProviderStatusBadge({ provider, className }: { provider: Provide
 
 /**
  * The row's actions (its status is ProviderStatusBadge): Install when missing; Log in when logged out (quieter when
- * the login can't be told), a menu of its logins when it has several; a login that is a key opens `KeysDialog`; when
- * logged in, a ⋯ menu with Log in again, Log out if the agent can be signed out from here, and Remove saved key. Then
- * a per-agent refresh, which also starts an agent that can't be asked whether it is signed in, to see. `compact`
- * (onboarding's agent cards) keeps only Install / Log in. An agent the account's plan doesn't have (`locked`) keeps
+ * the login can't be told), a menu of its logins when it has several; a login that is a key opens `KeysDialog`. Then, in
+ * the same place in every row, a ⋯ menu: when logged in, Log in again, Log out if the agent can be signed out from here
+ * and Remove saved key; in all, Check again, which also starts an agent that can't be asked whether it is signed in, to
+ * see, and the row's own (`more`). `compact` (onboarding's agent cards) keeps only Install / Log in. An agent the account's plan doesn't have (`locked`) keeps
  * its sign-out, and its Log in opens the plans.
  */
-export function ProviderActions({ provider: p, className, compact }: { provider: Provider; className?: string; compact?: boolean }) {
+export function ProviderActions({ provider: p, className, compact, more = [] }: { provider: Provider; className?: string; compact?: boolean; more?: MenuItem[] }) {
   const tr = useT();
   const [busy, setBusy] = useState<'install' | 'auth' | 'refresh' | null>(null);
   /** on the cloud computer an install goes straight on into the sign-in (one press) */
@@ -126,31 +126,31 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>{tr('agents.login.action')}</Button>
   );
 
+  // its models and their levels are read again with it
+  const check = async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); void refreshCatalog('force', [p.id]); setBusy(null); };
+  const loggedIn = v.kind === 'logged_in';
+  const items: MenuItem[] = [
+    ...(!loggedIn || onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: tr('agents.login.with', { method: it.label }) })) : [{ label: tr('agents.login.again'), icon: LogIn, onSelect: () => void login() }]),
+    { label: tr('agents.checkAgain'), icon: RefreshCw, onSelect: () => void check() },
+    ...more.filter((m) => !m.danger),
+    // some CLIs (Copilot, OpenCode) have no sign-out command we can run
+    ...(loggedIn && p.canLogOut ? [{ label: tr('agents.logout.action'), icon: LogOut, danger: true, onSelect: logout }] : []),
+    ...(loggedIn && p.keysSaved.length ? [{ label: tr('agents.keys.removeMenu'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
+    ...more.filter((m) => m.danger),
+  ];
+  const primary = p.locked ? (v.kind === 'logged_in' ? null : <LockedButton size="sm">{tr('agents.login.action')}</LockedButton>) : v.kind === 'not_installed' ? (
+        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? tr('agents.install.installing') : onCloud && deviceSignIn(p) ? tr('agents.install.andLogin') : tr('agents.install.action')}</Button>
+      ) : v.login ? loginButton(v.login === 'primary' ? 'secondary' : 'ghost') : null;
+
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {signIn ? <CloudSignInDialog provider={p} onClose={() => setSignIn(false)} /> : null}
-      {p.locked ? (v.kind === 'logged_in' ? null : <LockedButton size="sm">{tr('agents.login.action')}</LockedButton>) : v.kind === 'not_installed' ? (
-        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? tr('agents.install.installing') : onCloud && deviceSignIn(p) ? tr('agents.install.andLogin') : tr('agents.install.action')}</Button>
-      ) : v.login === 'primary' ? loginButton('secondary') : null}
-      {v.login === 'secondary' && !p.locked ? loginButton('ghost') : null}
-      {v.kind === 'logged_in' && !compact ? (
+      {primary ? <span className="agent-primary flex shrink-0">{primary}</span> : null}
+      {!compact ? (
         <Menu
           className="min-w-[200px]"
-          items={[
-            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: tr('agents.login.with', { method: it.label }) })) : [{ label: tr('agents.login.again'), icon: LogIn, onSelect: () => void login() }]),
-            // some CLIs (Copilot, OpenCode) have no sign-out command we can run
-            ...(p.canLogOut ? [{ label: tr('agents.logout.action'), icon: LogOut, danger: true, onSelect: logout }] : []),
-            ...(p.keysSaved.length ? [{ label: tr('agents.keys.removeMenu'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
-          ]}
-          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={tr('agents.account', { name: p.name })} title={tr('agents.accountTitle')} loading={busy === 'auth'} />}
-        />
-      ) : null}
-      {!compact ? (
-        <Button
-          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={tr('agents.check', { name: p.name })} title={tr('agents.checkAgain')}
-          loading={busy === 'refresh'}
-          // its models and their levels are read again with it
-          onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); void refreshCatalog('force', [p.id]); setBusy(null); }}
+          items={items}
+          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={tr('agents.account', { name: p.name })} title={tr('agents.accountTitle')} loading={busy === 'refresh' || (loggedIn && busy === 'auth')} />}
         />
       ) : null}
       {keysFor ? <KeysDialog provider={p} method={keysFor} onClose={() => setKeysFor(null)} /> : null}

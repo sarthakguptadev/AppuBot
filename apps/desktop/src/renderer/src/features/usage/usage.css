@@ -6,7 +6,7 @@
 }
 .usage-report:not(:first-child) { margin-top: var(--st-gap); }
 .usage-muted { font-size: var(--text-ui); line-height: var(--text-ui--line-height); color: var(--ab-muted); }
-.usage-top-btn { display: inline-flex; min-width: 0; align-items: center; height: var(--spacing-control-sm); padding: 0 var(--spacing-pad); border-radius: 9999px; color: var(--ab-fg); white-space: nowrap; outline: none; }
+.usage-top-btn { display: inline-flex; min-width: 0; align-items: center; height: var(--st-control); padding: 0 var(--spacing-pad); border-radius: 9999px; color: var(--ab-fg); white-space: nowrap; outline: none; }
 .usage-top-btn:is(:hover, [aria-expanded='true']) { background: var(--st-hover); }
 
 /* a limit: its words, and at the other side a short bar of what is used with the percent (under them on a narrow page) */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botFilterDefs, botFinish, botPointerInk, mixHex, orbTones } from './botAvatar';
-import { characterBox } from './characters';
+import { CHARACTER_PHOTO_FIGURE, characterBox, lowestBetween } from './characters';
 import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
@@ -141,6 +141,26 @@ describe('what a bot wears', () => {
         if (a !== 'glasses') expect(box.y1 - box.y0, s + ' ' + a).toBeLessThan(bare.box.y1 - bare.box.y0);
       }
     }
+  });
+
+  it('keeps what sits on the head off the eyes, on every shape and on a character whose face is high up', () => {
+    const high = { ...CHARACTER_PHOTO_FIGURE, face: { x: 50, y: 24, s: 1 } };
+    for (const figure of [...BotShape.options, high]) {
+      for (const a of BotAccessory.options.filter((x) => x !== 'glasses' && x !== 'headphones')) {
+        const what = (typeof figure === 'string' ? figure : 'high') + ' ' + a;
+        const look = botAvatarLook(figure, '#2E8EFF', a);
+        for (const l of look.wear!.front) {
+          if (l.fill) for (const e of look.eyes) expect(lowestBetween(l.d, e.x, e.x + e.w) ?? 0, what).toBeLessThan(e.y - 1);
+          expect(characterBox(l.d)!.y0, what).toBeGreaterThan(0);
+        }
+        expect(characterBox(look.body)!.y1, what).toBeLessThan(96);
+      }
+    }
+  });
+
+  it('puts the headphones band over a crown, where it shows', () => {
+    const look = botAvatarLook('crown', '#2E8EFF', 'headphones');
+    expect(characterBox(look.wear!.back[0]!.d)!.y0).toBeLessThan(characterBox(look.body)!.y0 - 2);
   });
 
   it('keeps the eyes in their lenses behind glasses, and the moving parts with the body', () => {

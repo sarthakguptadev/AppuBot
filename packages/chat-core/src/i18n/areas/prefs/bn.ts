@@ -803,6 +803,8 @@ export default {
   "devices.asItRuns": "চলার সঙ্গে সঙ্গে আপনার ব্যবহারের ক্রেডিট থেকে কাটা হয়।",
   "devices.atLimit": "একসঙ্গে এর বেশি রাখা যায় না।",
   "devices.asks": "এখানে কিছু করার আগে বটরা জিজ্ঞেস করে",
+  "devices.asks.desc": "বন্ধ থাকলে প্রতিটি বট নিজের অনুমতি মেনে চলে।",
+  "devices.asks.there": "ওই কম্পিউটারের AppuBot অ্যাপ থেকে এটি বন্ধ করুন।",
   "devices.openScreen": "স্ক্রিন খুলুন",
   "devices.folders": "যে ফোল্ডার বটরা পড়তে পারে",
   "devices.wake": "জাগান",

@@ -5,13 +5,13 @@
 import { useState } from 'react';
 import { offersFastMode, type Settings } from '@appubot/protocol';
 import { Button, Select } from '../../../components/ui';
-import { ChevronLeft, ChevronRight } from '../../../components/ui/icons';
+import { ChevronRight } from '../../../components/ui/icons';
 import { useStore } from '../../../lib/store';
 import { LOCALES, useT } from '../../../lib/i18n';
 import { ModelPicker } from '../../providers/ModelPicker';
 import { PermissionPicker } from '../../providers/PermissionPicker';
 import { BackupList } from '../../bots/BackupModels';
-import { SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsGroup, updateSettings, useSolo } from './shared';
+import { InnerPage, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
 
 /** the pickers hug what they say, and give way (the profile's name truncating) before the row's title does */
 const CONTROL = 'sm:min-w-0 sm:max-w-[60%] sm:shrink';
@@ -20,18 +20,14 @@ const CONTROL = 'sm:min-w-0 sm:max-w-[60%] sm:shrink';
 function DefaultBackups({ settings, onBack }: { settings: Settings; onBack: () => void }) {
   const t = useT();
   return (
-    <div className="space-y-4">
-      <div className="-ms-2 flex items-center gap-1">
-        <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('common.back')} onClick={onBack} />
-        <h2 className={SETTINGS_ROW_TITLE}>{t('bots.panel.backups')}</h2>
-      </div>
+    <InnerPage title={t('bots.panel.backups')} onBack={onBack}>
       <BackupList
         settings
         list={settings.defaultBackups ?? []}
         own={{ providerId: settings.defaultProviderId, modelId: settings.defaultModelId }}
         save={(defaultBackups) => void updateSettings({ defaultBackups })}
       />
-    </div>
+    </InnerPage>
   );
 }
 
@@ -40,8 +36,6 @@ export function GlobalSection() {
   const settings = useStore((s) => s.settings);
   const backupModels = useStore((s) => !!s.system?.backupModels);
   const [backups, setBackups] = useState(false);
-  // the backup models are a view of their own: the page shows them alone
-  useSolo(backupModels && backups);
   if (!settings) return <SectionLoading />;
   if (backupModels && backups) return <DefaultBackups settings={settings} onBack={() => setBackups(false)} />;
 

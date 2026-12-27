@@ -50,7 +50,7 @@ export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base:
   const [busy, setBusy] = useState(false);
   return (
     <div className={cn(PROFILE_ROW, 'flex items-center gap-3')}>
-      <ProviderMark provider={{ id: f.of, name: f.name }} size={28} className="opacity-60" />
+      <ProviderMark provider={{ id: f.of, name: f.name }} size={34} className="opacity-60" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn('max-w-[55%] shrink-0 truncate text-fg-2', SETTINGS_ROW_TITLE)} title={f.name}>{f.name}</span>
@@ -111,7 +111,7 @@ export function AddProfileRow({ base }: { base: Provider }) {
         onClick={() => setOpen(true)}
         className={cn(PROFILE_ROW, 'flex w-full items-center gap-3 text-start text-copy text-muted hover:bg-fg/2 hover:text-fg')}
       >
-        <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
+        <span className="ab-pill flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
           <Icon icon={Plus} size={14} />
         </span>
         <span className="shrink-0">{tr('agents.profile.addNamed', { name: base.name })}</span>
@@ -122,7 +122,7 @@ export function AddProfileRow({ base }: { base: Provider }) {
   }
   return (
     <form className={cn(PROFILE_ROW, 'flex flex-wrap items-center justify-end gap-2')} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <ProviderMark provider={base} size={28} />
+      <ProviderMark provider={base} size={34} />
       <Input
         value={name} autoFocus maxLength={40} placeholder={tr('agents.profile.namePlaceholder')} aria-label={tr('agents.profile.name')} beside="xs" className="min-w-0 flex-1 basis-40"
         onChange={(e) => setName(e.target.value)}

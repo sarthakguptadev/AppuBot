@@ -782,6 +782,8 @@ export default {
   "devices.asItRuns": "실행되는 만큼 사용 크레딧에서 차감돼요.",
   "devices.atLimit": "동시에 더 가질 수 없어요.",
   "devices.asks": "여기서 작업하기 전에 봇이 물어보기",
+  "devices.asks.desc": "끄면 각 봇이 자신의 권한을 따릅니다.",
+  "devices.asks.there": "그 컴퓨터의 AppuBot 앱에서 끄세요.",
   "devices.openScreen": "화면 열기",
   "devices.folders": "봇이 읽을 수 있는 폴더",
   "devices.wake": "깨우기",
