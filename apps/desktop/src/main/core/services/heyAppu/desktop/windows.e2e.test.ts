@@ -106,7 +106,8 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
   }, 60_000);
 
   it('lists the window\'s controls without the password field', async () => {
-    const st = await cua('get_window_state', { pid: shown.pid, window_id: shown.hwnd, full_output: true, include_screenshot: false });
+    const st = await cua('get_window_state', { pid: shown.pid, window_id: shown.hwnd, full_output: true, include_screenshot: false, timeout_ms: 30_000 });
+    expect(st.structured?.truncated, `the window was not read to the end: ${String(st.structured?.truncation_reason)}`).toBe(false);
     const nodes: WalkedNode[] = ((st.structured?.elements ?? []) as Record<string, unknown>[]).map((e) => {
       const f = e.frame as { x: number; y: number; w: number; h: number } | undefined;
       return {
