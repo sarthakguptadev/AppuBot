@@ -28,7 +28,8 @@ export function toggleBotPanel(): void {
 
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
   const t = useT();
-  const reduce = useReducedMotion();
+  // on the web chatIdentity.css has the press
+  const still = useReducedMotion() || IS_WEB;
   const panelOpen = useStore((s) => s.rightOpen);
   const work = useWorkMood(bot.id);
   const kind = useWorkKind(bot.id);
@@ -68,8 +69,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           onClick={open}
           onContextMenu={menu}
           className="chat-identity-btn no-drag"
-          whileHover={reduce ? undefined : { scale: 1.05 }}
-          whileTap={reduce ? undefined : { scale: 0.9 }}
+          whileHover={still ? undefined : { scale: 1.05 }}
+          whileTap={still ? undefined : { scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 24 }}
         >
           <span className="chat-identity-orb">
