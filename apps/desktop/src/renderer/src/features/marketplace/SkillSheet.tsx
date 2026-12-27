@@ -2,7 +2,7 @@
 // screen to start; the bots that have it say Added). Add has the computer fetch it from its source (`skills.install`)
 // into that bot's skills.
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BookOpen, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
+import { AlertCircle, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard, Spinner } from '../../components/ui';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
@@ -12,7 +12,7 @@ import { refreshSkills, useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
 import { skillKey } from '../skills/SkillsPanel';
 import { botsWithSkill, skillSheetState } from './marketplaceStore';
-import { Art, useSkillLook } from './CardArt';
+import { SkillTile } from './CardArt';
 import { featureUsed } from '../../lib/analytics';
 
 /** a computer from before `skills.install` answers this */
@@ -138,10 +138,4 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       <div className="min-h-[220px]">{body}</div>
     </Dialog>
   );
-}
-
-/** the skill's gradient, with a book on it */
-function SkillTile({ slug, color }: { slug: string; color: string }) {
-  const { seed, look } = useSkillLook(slug, color);
-  return <Art seed={seed} look={look} tile><Icon icon={BookOpen} size={24} className="mk-art-icon" /></Art>;
 }

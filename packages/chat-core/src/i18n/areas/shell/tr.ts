@@ -224,6 +224,8 @@ export default {
   'marketplace.skills': 'Beceriler',
   'marketplace.categories': 'Kategoriler',
   'marketplace.all': 'Tümü',
+  'marketplace.recommended': 'Önerilenler',
+  'marketplace.seeAll': 'Tümünü gör',
   'marketplace.empty': 'Hiçbir şey bulunamadı',
   'marketplace.failed': 'Pazar yeri yüklenemedi',
   'marketplace.bot': 'Bot',

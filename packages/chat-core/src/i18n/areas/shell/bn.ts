@@ -224,6 +224,8 @@ export default {
   'marketplace.skills': 'স্কিল',
   'marketplace.categories': 'বিভাগ',
   'marketplace.all': 'সব',
+  'marketplace.recommended': 'প্রস্তাবিত',
+  'marketplace.seeAll': 'সব দেখুন',
   'marketplace.empty': 'কিছু পাওয়া যায়নি',
   'marketplace.failed': 'মার্কেটপ্লেস লোড করা যায়নি',
   'marketplace.bot': 'বট',

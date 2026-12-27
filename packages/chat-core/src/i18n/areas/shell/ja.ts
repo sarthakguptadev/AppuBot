@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': 'スキル',
   'marketplace.categories': 'カテゴリ',
   'marketplace.all': 'すべて',
+  'marketplace.recommended': 'おすすめ',
+  'marketplace.seeAll': 'すべて見る',
   'marketplace.empty': '見つかりません',
   'marketplace.failed': 'マーケットプレイスを読み込めませんでした',
   'marketplace.bot': 'ボット',

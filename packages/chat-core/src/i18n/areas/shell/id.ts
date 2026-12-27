@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': 'Skill',
   'marketplace.categories': 'Kategori',
   'marketplace.all': 'Semua',
+  'marketplace.recommended': 'Direkomendasikan',
+  'marketplace.seeAll': 'Lihat semua',
   'marketplace.empty': 'Tidak ada hasil',
   'marketplace.failed': 'Marketplace tidak dapat dimuat',
   'marketplace.bot': 'Bot',

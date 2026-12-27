@@ -1,39 +1,69 @@
-/* The Marketplace page on the shared page surfaces: the categories on a bar of the page's canvas that stays at the top
-   while the cards scroll cleanly under it, and the cards. */
-.mk-scroll { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 0 16px 24px; container-type: inline-size; }
-.mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: var(--page-canvas); }
+/* The Marketplace page on the shared page surfaces: its tabs and search in the page's top row, the categories on a bar of
+   the page's canvas that stays at the top while the rows scroll cleanly under it, and the items as plain rows, two
+   across. What the rows hold lines up with the tabs' icons and the search field's end. */
+.mk-root { --mk-pad: max(24px, calc((100% - 1120px) / 2)); --mk-in: 10px; }
+.mk-root .page-bare-row { padding: 12px var(--mk-pad) 8px; }
+.mk-root .page-bare-tabs { margin-inline-start: -12px; }
+.mk-kinds { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.mk-kinds > :focus-visible { background: var(--page-hover); }
+.mk-scroll { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 0 var(--mk-pad) 32px; container-type: inline-size; }
+/* the scrollbar's 10px come out of the end's padding, so rows end where the search field does, scrolling or not */
+@media (hover: hover) and (pointer: fine) { .mk-scroll { scrollbar-gutter: stable; padding-inline-end: calc(var(--mk-pad) - 10px); } }
+.mk-bar { position: sticky; top: 0; z-index: 2; margin-inline: -10px; padding-block: 10px; background: var(--page-canvas); }
 .mk-apps-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .mk-apps-bar > :first-child { min-width: 0; flex: 1; }
 .mk-notes { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .mk-notes:empty { display: none; }
-.mk-heading { margin: 12px 0 4px; font-size: var(--page-text-md); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
-.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; padding-top: 6px; margin: 0; }
 
-.mk-card { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); color: var(--page-fg); transition: background-color var(--page-fast) var(--page-ease), box-shadow var(--page-fast) var(--page-ease); }
-/* a card off screen skips its layout and paint until it scrolls near (its picture's blur and grain are the page's
-   heaviest drawing), holding the height it last had, or a card's usual height before it has drawn */
-.mk-card { content-visibility: auto; contain-intrinsic-size: auto 232px; }
-.mk-card:hover { background: color-mix(in srgb, var(--page-fg) 2%, var(--page-card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 18%, transparent); }
-.mk-card:has(.mk-open:active) { background: color-mix(in srgb, var(--page-fg) 5%, var(--page-card)); }
-.mk-ghost { height: 232px; background: color-mix(in srgb, var(--page-fg) 5%, transparent); box-shadow: none; }
-.mk-open { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 8px 8px 0; border-radius: var(--page-r-card) var(--page-r-card) 0 0; text-align: start; color: inherit; outline: none; user-select: none; }
-.mk-thumb { display: grid; height: 112px; overflow: hidden; border-radius: 8px; }
-.mk-text { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
-.mk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-md); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
-.mk-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.4em); font-size: var(--page-text-sm); line-height: 1.4; color: var(--page-muted); }
-.mk-foot { display: flex; align-items: center; gap: 8px; padding: 10px 8px 8px 12px; }
-.mk-meta { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-xs); color: var(--page-muted); }
+.mk-section { padding-top: 24px; }
+.mk-section + .mk-section { padding-top: 36px; }
+.mk-bar ~ .mk-section:first-of-type { padding-top: 14px; }
+.mk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mk-heading { display: flex; min-width: 0; min-height: 28px; align-items: center; gap: 10px; margin: 0; font-size: var(--page-text-lg); font-weight: 500; letter-spacing: var(--page-tight); color: var(--page-fg); }
+.mk-all { display: inline-flex; height: 28px; flex: none; align-items: center; gap: 6px; margin-inline-end: -10px; padding-inline: 10px; border-radius: 9px; font-size: var(--page-text-md); color: var(--page-muted); outline: none; }
+.mk-all:is(:hover, :focus-visible) { background: var(--page-hover); color: var(--page-fg); }
+.mk-all:active { background: var(--page-pressed); }
+.mk-failed { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: var(--page-text-md); color: var(--page-muted); }
 
-.mk-search { display: flex; align-items: center; gap: 6px; width: 200px; height: 28px; padding: 0 10px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
+.mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 0 calc(-1 * var(--mk-in)); padding-top: 8px; }
+@container (max-width: 639px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* a row off screen skips its layout and paint until it scrolls near (a skill's picture has a blur and a grain) */
+.mk-row { position: relative; display: flex; min-width: 0; align-items: center; border-radius: 14px; color: var(--page-fg); content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.mk-row:is(:hover, :has(.mk-open:focus-visible)) { background: color-mix(in srgb, var(--page-fg) 4%, transparent); }
+.mk-row:has(.mk-open:active) { background: color-mix(in srgb, var(--page-fg) 8%, transparent); }
+.mk-open { display: flex; min-width: 0; flex: 1; align-items: center; gap: 14px; padding: 8px var(--mk-in); text-align: start; color: inherit; outline: none; user-select: none; }
+.mk-tile { display: grid; width: 42px; height: 42px; flex: none; border-radius: 10.5px; }
+.mk-tile .mk-art { width: 42px; height: 42px; border-radius: 10.5px; }
+.mk-face { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10.5px; background: color-mix(in srgb, var(--face) 24%, var(--page-canvas)); }
+.mk-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
+/* cut with a fade: the text runs on into the room kept at its end, which fades out, so one that fits never fades */
+.mk-name, .mk-line { overflow: hidden; padding-inline-end: 28px; font-size: var(--page-text-md); line-height: 20px; white-space: nowrap; text-align: match-parent; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+:is(.mk-name, .mk-line):dir(rtl) { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+/* text that reads the other way than the page stands at the page's start, with dots at its end */
+html:not([dir='rtl']) :is(.mk-name, .mk-line):dir(rtl), html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { padding: 0; mask-image: none; text-overflow: ellipsis; }
+.mk-name { font-weight: 500; letter-spacing: var(--page-tight); }
+.mk-line { color: var(--page-muted); }
+.mk-act { display: flex; flex: none; align-items: center; padding-inline-end: var(--mk-in); }
+/* Add out of sight takes no room, and the keyboard still finds it */
+@media (hover: hover) and (pointer: fine) {
+  .mk-row:not(:hover, :has(:focus-visible)) .mk-add { position: absolute; opacity: 0; pointer-events: none; }
+}
+.mk-ghost { display: flex; align-items: center; gap: 14px; padding: 8px var(--mk-in); }
+.mk-ghost .mk-tile, .mk-ghost i { background: color-mix(in srgb, var(--page-fg) 6%, transparent); }
+.mk-ghost .mk-text { gap: 9px; }
+.mk-ghost i { width: 96px; height: 11px; border-radius: 9999px; }
+.mk-ghost i + i { width: min(220px, 80%); }
+
+.mk-search { display: flex; align-items: center; gap: 6px; width: 240px; height: 32px; padding: 0 12px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
 .mk-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: 13px; color: var(--ab-fg); outline: none; }
 .mk-search input::placeholder { color: var(--ab-muted, currentColor); }
 .mk-search input::-webkit-search-cancel-button { display: none; }
 
 /* an item's picture (CardArt.tsx): a grainy gradient in its colours (cardLook.ts sets --m1..--m4 and where each sits,
-   --p1..--p4) with its mark in the middle; on a card, the gradient moves a little on hover, and nothing moves under
-   Reduce motion. The same colours in both themes, so a mark reads the same on either. */
-.mk-art { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; isolation: isolate; container-type: size; background: var(--m2); }
-.mk-art-bg { position: absolute; inset: -25%; z-index: -2; filter: blur(6cqw); transition: transform 1.6s cubic-bezier(.2, .7, .2, 1);
+   --p1..--p4) with its mark in the middle, the same in both themes, so a mark reads the same on either. */
+.mk-art { position: relative; display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 16px; overflow: hidden; isolation: isolate; container-type: size; background: var(--m2); }
+.mk-art-bg { position: absolute; inset: -25%; z-index: -2; filter: blur(6cqw);
   background:
     radial-gradient(24% 36% at var(--p4), var(--m4) 0%, color-mix(in srgb, var(--m4) 85%, transparent) 30%, transparent 80%),
     radial-gradient(30% 42% at var(--p3), var(--m3) 0%, var(--m3) 30%, transparent 78%),
@@ -43,22 +73,7 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 2.2 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 220px; }
 .mk-art-mark { display: grid; place-items: center; width: 100%; height: 100%; }
-.mk-art-logo { height: 34cqh; max-width: 46cqw; object-fit: contain; }
+.mk-art-logo { height: 52cqh; max-width: 64cqw; object-fit: contain; }
 .mk-art-sq { border-radius: 22%; }
-.mk-art-letter { font-size: 40cqh; line-height: 1; font-weight: 600; letter-spacing: -.04em; }
-.mk-art-name { max-width: 86%; font-family: var(--font-display); font-size: clamp(15px, min(10cqw, 22cqh), 32px); line-height: 1.04; font-weight: 600; letter-spacing: -.025em; color: #fff; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
-.mk-art-name[data-fit="m"] { font-size: clamp(14px, min(8.6cqw, 19cqh), 28px); }
-.mk-art-name[data-fit="l"] { font-size: clamp(13px, min(7.2cqw, 16cqh), 24px); }
-/* the sheet's square, beside the name */
-.mk-art-tile { width: 56px; height: 56px; flex: none; border-radius: 16px; }
-.mk-art-tile .mk-art-logo { height: 52cqh; max-width: 64cqw; }
-.mk-art-tile .mk-art-letter { font-size: 50cqh; }
+.mk-art-letter { font-size: 50cqh; line-height: 1; font-weight: 600; letter-spacing: -.04em; }
 .mk-art-icon { color: #fff; }
-@media (prefers-reduced-motion: no-preference) {
-  .mk-card:hover .mk-art-bg { transform: scale(1.12) rotate(6deg); }
-  .mk-card .mk-art-mark > * { transition: transform .5s cubic-bezier(.2, .7, .2, 1); }
-  .mk-card:hover .mk-art-mark > * { transform: scale(1.05); }
-}
-@media (prefers-reduced-motion: reduce) { .mk-art-bg { transition: none; } }
-
-@media (prefers-reduced-motion: reduce) { .mk-card { transition: none; } }

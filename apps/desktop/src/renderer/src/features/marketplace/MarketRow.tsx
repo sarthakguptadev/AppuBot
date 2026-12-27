@@ -1,12 +1,16 @@
-// The Marketplace's shared pieces: the category chips (as many as fit, the rest under More), a card (its picture, name
-// and one line, then who made it and its action) and the grey cards shown while a list is on its way.
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, Plus } from '../../components/ui/icons';
-import { Button, Icon, Menu, cn } from '../../components/ui';
+// The Marketplace's shared pieces: the category chips (as many as fit, the rest under More), an item's row (its picture,
+// name and one line, then its action), a bot's and a skill's row, and the grey rows shown while a list is on its way.
+import { useMemo, useState, type ReactNode } from 'react';
+import type { Bot, DirectoryBot, MarketSkill } from '@appubot/protocol';
+import { Check, ChevronDown, Plus } from '../../components/ui/icons';
+import { Button, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
+import { useStore } from '../../lib/store';
 import { useChipFit } from '../apps/chips';
-import { setMarketCategory } from './marketplaceStore';
+import { ADDED_PILL } from '../apps/AppRow';
+import { BotTile, SkillTile } from './CardArt';
+import { botsFromMarket, botsWithSkill, openMarketSheet, setMarketCategory } from './marketplaceStore';
 
 const CHIP_GAP = 4;
 /** the More chip and the gap before it */
@@ -67,32 +71,65 @@ export function CategoryChips({ categories, total, value }: { categories: readon
   );
 }
 
-/** a card: its picture, name and one line, then who made it and its action (Add by default); the card opens its sheet */
-export function Card({ name, line, meta, thumb, style, onOpen, action }: { name: string; line: string; meta: string; thumb: ReactNode; style?: CSSProperties; onOpen: () => void; action?: ReactNode }) {
+/**
+ * an item: its picture, name and one line, cut with a fade; the row opens its sheet. Its action at the end is Add by
+ * default, which shows under the pointer, on keyboard focus and always on touch (`.mk-add`).
+ */
+export function ItemRow({ name, line, tile, onOpen, action }: { name: string; line: string; tile: ReactNode; onOpen: () => void; action?: ReactNode }) {
   const t = useT();
   return (
-    <article className="mk-card" style={style}>
+    <article className="mk-row squircle">
       <button type="button" className="mk-open" onClick={onOpen} aria-label={name}>
-        <span className="mk-thumb" aria-hidden>{thumb}</span>
+        <span className="mk-tile" aria-hidden>{tile}</span>
         <span className="mk-text">
           <span dir="auto" className="mk-name">{name}</span>
           <span dir="auto" className="mk-line">{line}</span>
         </span>
       </button>
-      <div className="mk-foot">
-        <span dir="auto" className="mk-meta">{meta}</span>
-        {action ?? <Button size="xs" variant="secondary" icon={Plus} onClick={onOpen} aria-label={`${t('prefs.common.add')} ${name}`}>{t('prefs.common.add')}</Button>}
+      <div className="mk-act">
+        {action ?? <Button size="xs" variant="secondary" icon={Plus} className="mk-add" onClick={onOpen} aria-label={`${t('prefs.common.add')} ${name}`}>{t('prefs.common.add')}</Button>}
       </div>
     </article>
   );
 }
 
-/** grey cards while a list is on its way the first time */
-export function Loading() {
+export function BotRow({ bot: b }: { bot: DirectoryBot }) {
+  const bots = useStore((st) => st.bots);
+  const on = useMemo(() => botsFromMarket(bots, b.slug), [bots, b.slug]);
+  const open = () => openMarketSheet({ kind: 'bot', slug: b.slug });
+  return <ItemRow name={b.name} line={b.description} tile={<BotTile look={b.look} />} onOpen={open} action={on.length ? <Added bots={on} onOpen={open} /> : undefined} />;
+}
+
+export function SkillRow({ skill: s }: { skill: MarketSkill }) {
+  const bots = useStore((st) => st.bots);
+  const skills = useStore((st) => st.skills);
+  const on = useMemo(() => {
+    const ids = botsWithSkill(skills, s.slug);
+    return bots.filter((b) => ids.includes(b.id));
+  }, [bots, skills, s.slug]);
+  const open = () => openMarketSheet({ kind: 'skill', slug: s.slug });
+  return <ItemRow name={s.name} line={s.line} tile={<SkillTile slug={s.slug} color={s.color} size={20} />} onOpen={open} action={on.length ? <Added bots={on} onOpen={open} /> : undefined} />;
+}
+
+/** a bot added from here, or a skill some bots have (their names on hover); it opens the sheet */
+function Added({ bots, onOpen }: { bots: Bot[]; onOpen: () => void }) {
+  const t = useT();
+  const label = t('marketplace.added', { name: bots.map((b) => b.name).join(', ') });
+  return (
+    <Tooltip label={label}>
+      <button type="button" onClick={onOpen} aria-label={label} className={ADDED_PILL}><Icon icon={Check} size={13} />{t('apps.row.added')}</button>
+    </Tooltip>
+  );
+}
+
+/** grey rows while a list is on its way the first time */
+export function Loading({ rows = 12 }: { rows?: number }) {
   const t = useT();
   return (
     <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="mk-grid ab-skeleton">
-      {Array.from({ length: 6 }, (_, i) => <div key={i} className="mk-card mk-ghost" />)}
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="mk-ghost"><span className="mk-tile" /><span className="mk-text"><i /><i /></span></div>
+      ))}
     </div>
   );
 }

@@ -6,15 +6,16 @@ import { useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 import { useT } from '../../lib/i18n';
 
-/** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
-export function AppLogo({ toolkit, size = 40 }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number }) {
+/** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. `square` keeps its rounded corners in the Round look. */
+export function AppLogo({ toolkit, size = 40, square = false }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number; square?: boolean }) {
   const [broken, setBroken] = useState(false);
   const logo = toolkit.logo && !broken ? toolkit.logo : null;
   return (
     <span
       style={{ width: size, height: size, '--tile-r': `${size / 4}px` } as CSSProperties}
       className={cn(
-        'ab-pill flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
+        square ? 'squircle' : 'ab-pill',
         logo ? 'bg-white' : 'bg-surface-2 text-lead font-medium text-fg-2',
       )}
     >
@@ -42,11 +43,17 @@ const PILL =
   'ab-press ab-pill squircle no-drag inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-semibold tracking-ui text-fg ' +
   'hover:bg-surface-3 focus-visible:outline-none';
 
+/** Added at the end of a Marketplace row */
+export const ADDED_PILL =
+  'ab-press ab-pill squircle no-drag inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[var(--page-hover)] px-2.5 text-ui text-muted ' +
+  'hover:bg-[var(--page-pressed)] hover:text-fg aria-expanded:bg-[var(--page-pressed)] focus-visible:bg-[var(--page-pressed)] focus-visible:outline-none';
+
 /**
  * The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Add another account and Disconnect
- * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green.
+ * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green; on a
+ * Marketplace row (`pill`) Added is a quiet pill.
  */
-export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean }) {
+export function AppAction({ toolkit: t, conns, listed = false, pill = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean; pill?: boolean }) {
   const tr = useT();
   const pending = useStore((s) => !!s.apps?.pending.includes(t.slug));
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
@@ -77,16 +84,16 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
           <button
             {...p}
             type="button"
-            className={cn(
+            className={pill ? ADDED_PILL : cn(
               'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
               // the word ends at the row's edge, like the pills above and below it
               listed ? '-me-2 font-medium text-success' : 'text-muted hover:text-fg',
             )}
           >
-            {listed ? null : <Icon icon={Check} size={14} />}
+            {listed ? null : <Icon icon={Check} size={pill ? 13 : 14} />}
             {listed ? tr('apps.row.connected') : tr('apps.row.added')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
-            <Icon icon={ChevronDown} size={12} className={listed ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
+            <Icon icon={ChevronDown} size={12} className={listed || pill ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
           </button>
         )}
       />

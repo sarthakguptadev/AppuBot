@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': 'Kỹ năng',
   'marketplace.categories': 'Danh mục',
   'marketplace.all': 'Tất cả',
+  'marketplace.recommended': 'Đề xuất',
+  'marketplace.seeAll': 'Xem tất cả',
   'marketplace.empty': 'Không tìm thấy gì',
   'marketplace.failed': 'Không tải được Chợ ứng dụng',
   'marketplace.bot': 'Bot',

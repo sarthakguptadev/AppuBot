@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': '技能',
   'marketplace.categories': '分类',
   'marketplace.all': '全部',
+  'marketplace.recommended': '推荐',
+  'marketplace.seeAll': '查看全部',
   'marketplace.empty': '未找到内容',
   'marketplace.failed': '无法加载市场',
   'marketplace.bot': '机器人',

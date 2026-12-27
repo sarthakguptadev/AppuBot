@@ -40,7 +40,7 @@ export function AppSheet({ slug, onClose }: { slug: string | null; onClose: () =
     body = (
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-          <AppArt toolkit={app} tile />
+          <AppArt toolkit={app} />
           <div className="min-w-0 flex-1">
             <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{app.name}</div>
             {connected ? <BotAccess toolkit={app} /> : cats ? <div dir="auto" className="truncate text-ui text-muted">{cats}</div> : null}

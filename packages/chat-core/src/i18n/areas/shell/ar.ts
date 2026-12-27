@@ -232,6 +232,8 @@ export default {
   'marketplace.skills': 'المهارات',
   'marketplace.categories': 'الفئات',
   'marketplace.all': 'الكل',
+  'marketplace.recommended': 'موصى بها',
+  'marketplace.seeAll': 'عرض الكل',
   'marketplace.empty': 'لا نتائج',
   'marketplace.failed': 'تعذّر تحميل المتجر',
   'marketplace.bot': 'البوت',

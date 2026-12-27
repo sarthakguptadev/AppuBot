@@ -1,18 +1,19 @@
-// A Marketplace item's picture (cardLook.ts): its gradient with the item's mark in the middle, on a card and, small,
-// at the top of its sheet.
-import { useState, type ReactNode } from 'react';
-import type { AppToolkit, DirectoryIndex, SkillsIndex } from '@appubot/protocol';
-import { cn } from '../../components/ui';
+// A Marketplace item's picture. In a row: a bot's face on its own colour, a skill's book on its gradient, an app's logo
+// tile (AppRow's AppLogo). At the top of a sheet: the item's gradient (cardLook.ts) with its mark in the middle.
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { AppToolkit, DirectoryBot, DirectoryIndex, SkillsIndex } from '@appubot/protocol';
+import { BookOpen } from '../../components/ui/icons';
+import { BotAvatar, Icon, cn } from '../../components/ui';
 import { useDirectory, useSkillsIndex } from '../../lib/directory';
 import { appLook, artVars, botLooks, lookFrom, markOn, skillLooks, skillSeed, type Look } from './cardLook';
 import looks from './appLooks.json';
 
 const APP_LOOKS = looks as Record<string, string>;
 
-/** the gradient, then the mark; `tile` is the sheet's small square */
-export function Art({ seed, look, tile, className, children }: { seed: string; look: Look; tile?: boolean; className?: string; children: ReactNode }) {
+/** the gradient, then the mark, on a small square */
+export function Art({ seed, look, children }: { seed: string; look: Look; children: ReactNode }) {
   return (
-    <span className={cn('mk-art', tile && 'mk-art-tile', className)} style={artVars(seed, look)} aria-hidden>
+    <span className="mk-art" style={artVars(seed, look)} aria-hidden>
       <span className="mk-art-bg" />
       <span className="mk-art-mark">{children}</span>
     </span>
@@ -38,19 +39,28 @@ export function useSkillLook(slug: string, color: string): { seed: string; look:
   return { seed: skillSeed(slug), look: all?.get(slug) ?? lookFrom(skillSeed(slug), [color]) };
 }
 
-/** a skill's name, in white; its longest word picks a step so it fits */
-export function SkillName({ name }: { name: string }) {
-  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  return <span dir="auto" className="mk-art-name" data-fit={longest > 11 ? 'l' : longest > 8 ? 'm' : undefined}>{name}</span>;
+/** a row's bot: its face on a tint of its colour */
+export function BotTile({ look }: { look: DirectoryBot['look'] }) {
+  return (
+    <span className="mk-face" style={{ '--face': look.color } as CSSProperties}>
+      <BotAvatar shape={look.shape} color={look.color} accessory={look.accessory ?? null} size={30} still />
+    </span>
+  );
+}
+
+/** a skill's gradient, with a book on it */
+export function SkillTile({ slug, color, size = 24 }: { slug: string; color: string; size?: number }) {
+  const { seed, look } = useSkillLook(slug, color);
+  return <Art seed={seed} look={look}><Icon icon={BookOpen} size={size} className="mk-art-icon" /></Art>;
 }
 
 /** an app's picture: its logo in its own colours on a gradient of them, or its initial when there's none */
-export function AppArt({ toolkit, tile }: { toolkit: Pick<AppToolkit, 'slug' | 'name' | 'logo'>; tile?: boolean }) {
+export function AppArt({ toolkit }: { toolkit: Pick<AppToolkit, 'slug' | 'name' | 'logo'> }) {
   const [broken, setBroken] = useState(false);
   const { look, seed } = appLook(toolkit.slug, APP_LOOKS[toolkit.slug]);
   const logo = toolkit.logo && !broken ? toolkit.logo : null;
   return (
-    <Art seed={seed} look={look} tile={tile}>
+    <Art seed={seed} look={look}>
       {logo
         ? <img src={logo} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} className={cn('mk-art-logo', look.mark === 't' && 'mk-art-sq')} />
         : <span className="mk-art-letter" style={{ color: markOn(look.colors[0]) }}>{toolkit.name.trim().charAt(0).toUpperCase()}</span>}

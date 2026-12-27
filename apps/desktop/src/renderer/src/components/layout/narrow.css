@@ -106,7 +106,10 @@ html[data-narrow] .lib-side label { height: 40px; }
 .lib-side-here:active { background: var(--page-pressed); }
 html[data-narrow] .lib-side [data-side-row] { min-height: 44px; }
 
-/* the Marketplace: its search on a line of its own */
+/* the Marketplace: its search on a line of its own, under its tabs */
+html[data-narrow] .mk-root .page-bare-row { flex-wrap: wrap; padding: 10px var(--mk-pad) 6px; }
+html[data-narrow] .mk-root .page-bare-tabs { width: calc(100% + 24px); margin-inline: -12px; }
+html[data-narrow] .mk-kinds > * { height: 40px; }
 html[data-narrow] .mk-root .page-bare-actions { width: 100%; flex-wrap: wrap; margin: 0; }
 html[data-narrow] .mk-search { width: 100%; height: 40px; }
 html[data-narrow] .mk-search input { font-size: 16px; }

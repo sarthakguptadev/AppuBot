@@ -228,6 +228,8 @@ export default {
   'marketplace.skills': 'Навички',
   'marketplace.categories': 'Категорії',
   'marketplace.all': 'Усі',
+  'marketplace.recommended': 'Рекомендовані',
+  'marketplace.seeAll': 'Переглянути всі',
   'marketplace.empty': 'Нічого не знайдено',
   'marketplace.failed': 'Не вдалося завантажити маркетплейс',
   'marketplace.bot': 'Бот',

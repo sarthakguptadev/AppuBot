@@ -224,6 +224,8 @@ export default {
   'marketplace.skills': 'Skills',
   'marketplace.categories': 'Kategorien',
   'marketplace.all': 'Alle',
+  'marketplace.recommended': 'Empfohlen',
+  'marketplace.seeAll': 'Alle ansehen',
   'marketplace.empty': 'Nichts gefunden',
   'marketplace.failed': 'Der Marktplatz konnte nicht geladen werden',
   'marketplace.bot': 'Bot',

@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': 'สกิล',
   'marketplace.categories': 'หมวดหมู่',
   'marketplace.all': 'ทั้งหมด',
+  'marketplace.recommended': 'แนะนำ',
+  'marketplace.seeAll': 'ดูทั้งหมด',
   'marketplace.empty': 'ไม่พบรายการ',
   'marketplace.failed': 'โหลดมาร์เก็ตเพลสไม่ได้',
   'marketplace.bot': 'บอท',

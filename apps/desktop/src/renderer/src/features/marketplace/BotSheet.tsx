@@ -78,5 +78,5 @@ export function BotSheet({ slug, onClose }: { slug: string | null; onClose: () =
 /** the bot's face on its gradient */
 function BotTile({ slug, color, children }: { slug: string; color: string; children: ReactNode }) {
   const look = useBotLook(slug, color);
-  return <Art seed={slug} look={look} tile>{children}</Art>;
+  return <Art seed={slug} look={look}>{children}</Art>;
 }

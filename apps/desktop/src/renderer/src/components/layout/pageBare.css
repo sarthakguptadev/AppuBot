@@ -7,6 +7,7 @@
 .page-bare-title { display: flex; min-width: 0; align-items: center; margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
 /* focused on opening so a screen reader starts there, it shows no ring */
 .page-bare-title:focus { outline: none; }
+.page-bare-tabs { min-width: 0; }
 .page-bare-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='rail'] .page-bare-row { padding-left: max(12px, calc(var(--page-lights-end) + 22px - 52px)); }
 html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='folded'] .page-bare-row { padding-left: max(12px, calc(var(--page-lights-end) + 14px - 116px)); }
@@ -38,8 +39,8 @@ html[data-glass="on"] .content-card[data-page='planning'] .page-top > .page-top-
 html[data-glass="on"] .content-card[data-page='workflows'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='workflows']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='workflows'] .page-frame { background: transparent; }
-/* Marketplace the same as Dashboard and Library: on the glass behind their cards; Marketplace's
-   category row scrolls away with the cards instead of sitting on them as a band. */
+/* Marketplace the same as Dashboard and Library: on the glass, Marketplace's rows straight on it;
+   its category row scrolls away with them instead of sitting on them as a band. */
 html[data-glass="on"] .content-card[data-page='marketplace'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='marketplace']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='marketplace'] .page-frame { --page-canvas: transparent; }

@@ -228,6 +228,8 @@ export default {
   'marketplace.skills': 'Навыки',
   'marketplace.categories': 'Категории',
   'marketplace.all': 'Все',
+  'marketplace.recommended': 'Рекомендуемые',
+  'marketplace.seeAll': 'Смотреть все',
   'marketplace.empty': 'Ничего не найдено',
   'marketplace.failed': 'Не удалось загрузить маркетплейс',
   'marketplace.bot': 'Бот',

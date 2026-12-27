@@ -222,6 +222,8 @@ export default {
   'marketplace.skills': '스킬',
   'marketplace.categories': '카테고리',
   'marketplace.all': '전체',
+  'marketplace.recommended': '추천',
+  'marketplace.seeAll': '모두 보기',
   'marketplace.empty': '찾을 수 없음',
   'marketplace.failed': '마켓플레이스를 불러올 수 없습니다',
   'marketplace.bot': '봇',
