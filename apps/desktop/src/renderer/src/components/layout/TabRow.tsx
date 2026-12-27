@@ -331,7 +331,7 @@ function KnownBotTab({ bot, ...shell }: ShellProps & { bot: Bot }) {
   const t = useT();
   const work = useWorkMood(bot.id);
   const kind = useWorkKind(bot.id);
-  const needsYou = useStore((s) => s.pendingPermissions.some((p) => !p.resolvedAt && s.threads.some((x) => x.id === p.threadId && x.botId === bot.id)));
+  const needsYou = useStore((s) => s.threads.some((x) => x.botId === bot.id && (x.status === 'waiting' || s.pendingPermissions.some((p) => !p.resolvedAt && p.threadId === x.id))));
   const unread = useStore((s) => s.threads.some((x) => x.botId === bot.id && !!s.unread[x.id]));
   return (
     <TabShell
