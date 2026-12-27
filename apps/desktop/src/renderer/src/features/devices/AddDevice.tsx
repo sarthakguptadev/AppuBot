@@ -125,11 +125,11 @@ function StaysForm({ list, footer, onClose, onAdded }: { list: WorkDevices; foot
       <Field label={t('bots.name')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" spellCheck={false} />
       </Field>
-      <Group label={t('devices.size')}>
+      <Group label={t('devices.size')} end={sizeCores(offer)}>
         <SettingsSegmented
           fill label={t('devices.size')} value={sizeId(offer)}
           onChange={(id) => { const o = list.offers.find((x) => sizeId(x) === id)!; setOffer(o); setDisk((d) => Math.min(o.disk.max, Math.max(o.disk.min, d))); }}
-          options={list.offers.map((o) => ({ value: sizeId(o), label: t('devices.gb', { count: o.memory }), detail: sizeCores(o), name: shapeShort(o) }))}
+          options={list.offers.map((o) => ({ value: sizeId(o), label: t('devices.gb', { count: o.memory }), name: shapeShort(o) }))}
         />
       </Group>
       <Group label={t('devices.disk')}>
@@ -149,8 +149,17 @@ function StaysForm({ list, footer, onClose, onAdded }: { list: WorkDevices; foot
   );
 }
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex flex-col gap-1.5"><span className={FIELD_LABEL}>{label}</span>{children}</div>;
+/** `end`: a quiet word on the label's line about what is chosen; its choice says it to a screen reader. */
+function Group({ label, end, children }: { label: string; end?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className={FIELD_LABEL}>{label}</span>
+        {end ? <span aria-hidden className="text-note text-muted tabular-nums">{end}</span> : null}
+      </div>
+      {children}
+    </div>
+  );
 }
 
 /** What it uses an hour, the number apart from its words. `main`: the one the chosen size sets, larger. */
