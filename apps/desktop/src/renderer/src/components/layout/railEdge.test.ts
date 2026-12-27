@@ -1,29 +1,35 @@
 /**
- * The line between the left bar and the bots' list on the web: the one a page has where it starts, in the same place.
+ * The bots' list on the web: inside the page's card, which starts where the left bar ends on every page.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
-const rule = /^([^\n{}]*\.rail-edge::after) \{([^}]*)\}/m.exec(read('rail.css'));
+const row = read('tabRow.css');
+const block = (selector: string) => row.slice(row.indexOf(`${selector} {`)).split('}')[0]!.split('{')[1]!;
+const CARD = "html:not([data-theme='messages']) .app-tabbed";
 
-describe('the line beside the left bar', () => {
-  it('is the page\'s own line, on the page\'s colour', () => {
-    const page = /\.content-card::before \{([^}]*)\}/.exec(read('../../index.css'))![1]!;
-    const border = /border-left: [^;]+;/.exec(page)![0];
-    expect(border).toBe('border-left: var(--ab-hair) solid var(--ab-hairline);');
-    expect(rule![2]).toContain(border);
-    expect(rule![2]).toContain('background: var(--ab-content);');
-    expect(rule![2]).toContain('inset-block: 0; left: 100%;');
+describe('the list in the page\'s card', () => {
+  it('is on the page\'s colour, in the page\'s own edge and corners', () => {
+    const page = block('.app-tabbed > .app-shell > .app-main');
+    const edge = /border: [^;]+;/.exec(block('.app-tabbed > .app-shell > .app-main::after'))![0];
+    const list = block(`${CARD} [data-list]::before`);
+    expect(page).toContain('margin: 0 8px 8px 0; border-radius: 14px;');
+    expect(list).toContain(edge);
+    expect(list).toContain('border-radius: 14px 0 0 14px;');
+    expect(list).toContain('background: var(--ab-content);');
+    expect(block(`${CARD} [data-list]`)).toContain('height: calc(100% - 8px);');
+    expect(block(`${CARD} > .app-shell:not([data-lead='rail']) > .app-main`)).toContain('border-top-left-radius: 0; border-bottom-left-radius: 0;');
   });
 
-  it('is only on the web, beside the list, and not in the Messages theme', () => {
-    expect(rule![1]).toBe('html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .app-shell:not([data-lead="rail"]) > .rail-edge::after');
+  it('is only beside the list, open or folded, and not in the Messages theme', () => {
+    expect(row.match(/^.*\[data-list.*\{/gm)!.every((x) => x.startsWith(CARD))).toBe(true);
+    expect(read('Sidebar.tsx').match(/data-list="(open|folded)"/g)).toEqual(['data-list="folded"', 'data-list="open"']);
     expect(read('MainLayout.tsx')).toContain("data-lead={isRailPage(mainPage) ? 'rail'");
   });
 
-  it('has the list\'s column as far from it as from the line at the list\'s end', () => {
+  it('has the list\'s column as far from the card\'s edge as from the line at the list\'s end', () => {
     expect(read('rail.css')).toContain('html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }');
     const sidebar = read('Sidebar.tsx');
     expect(sidebar.match(/rail-beside/g)).toHaveLength(1);

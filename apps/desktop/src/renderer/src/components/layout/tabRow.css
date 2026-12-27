@@ -43,7 +43,6 @@ html[dir='rtl'] .open-tab { direction: rtl; }
    colour, and the line where the chat starts parts the two. The rail's account button keeps level with what stands at the list's
    foot. The Messages theme keeps its list on the lit ground. */
 html:not([data-theme='messages']) .app-tabbed .rail-edge { padding-bottom: 16px; }
-html:not([data-theme='messages']) .app-tabbed .rail-edge::after { display: none; }
 html:not([data-theme='messages']) .app-tabbed [data-list] { isolation: isolate; z-index: 1; height: calc(100% - 8px); --ab-coat-solid: var(--ab-content); }
 html:not([data-theme='messages']) .app-tabbed [data-list]::before {
   content: ''; position: absolute; inset-block: 0; inset-inline: 0; z-index: -1; pointer-events: none; background: var(--ab-content);

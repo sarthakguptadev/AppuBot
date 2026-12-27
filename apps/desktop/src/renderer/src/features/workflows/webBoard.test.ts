@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Workflows on the web, where no bar stands over the board and no workflow is a tab: the workflow's name stands beside
- * All workflows and renames it, the list switches between workflows and says which one is running, and a new workflow
+ * Workflows on the web, where no bar of its own stands over the board (the window's row of tabs holds the workflow on
+ * screen, openTabs.test.ts): the workflow's name stands beside All workflows and renames it, the list switches between workflows and says which one is running, and a new workflow
  * left as it was made leaves nothing behind.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 const call = vi.hoisted(() => vi.fn(async (_method: string, _p: Record<string, unknown>): Promise<unknown> => undefined));
 vi.mock('../../lib/platform', async (real) => ({ ...(await real<object>()), IS_WEB: true }));
+vi.mock('../../lib/tabRow', () => ({ TAB_ROW: true }));
 vi.mock('../../lib/gateway', async (real) => ({ ...(await real<object>()), activeComputer: () => 'cloud', connectionRole: () => 'owner', rpc: vi.fn(async () => undefined) }));
 vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call, confirm: vi.fn(), openThread: vi.fn(), loadConversation: vi.fn() }));
 
@@ -28,7 +29,7 @@ const name = () => document.querySelector<HTMLButtonElement>('.wf-corner-name')!
 let root: Root;
 let host: HTMLDivElement;
 const mount = async (workflows: unknown[]) => {
-  setState({ toasts: [], remembered: { [WORKFLOWS_KEY]: { at: 1, value: workflows } } } as never);
+  setState({ toasts: [], workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: workflows } } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
