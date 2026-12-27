@@ -2,7 +2,7 @@
    the page's canvas that stays at the top while the rows scroll cleanly under it, and the items as plain rows, two
    across. What the rows hold lines up with the tabs' icons and the search field's end. */
 .mk-root { --mk-pad: max(24px, calc((100% - 1120px) / 2)); --mk-in: 10px; }
-.mk-root .page-bare-row { padding: 12px var(--mk-pad) 8px; }
+.mk-root .page-bare-row { padding-inline: var(--mk-pad); }
 .mk-root .page-bare-tabs { margin-inline-start: -12px; }
 .mk-kinds { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .mk-kinds > :focus-visible { background: var(--page-hover); }
