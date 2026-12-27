@@ -5,9 +5,10 @@
 // tiles and the files' menus reach all this through FoldersContext.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LIBRARY_MOVE_MAX, changeFolders, newId, type LibraryFolderChange, type LibraryFolders, type LibraryItem, type MethodResult } from '@appubot/protocol';
-import { errorMessage, rpc } from '../../lib/gateway';
+import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { onLibraryFolders } from '../../lib/events';
-import { pushToast, useStore } from '../../lib/store';
+import { remember } from '../../lib/remembered';
+import { getState, pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { t, tn } from '../../lib/i18n';
 import { batches, childrenOf, freeName, subtreeOf, type FolderInfo } from './folders';
@@ -51,6 +52,7 @@ function sayMoved(title: string, undo: () => void): void {
 
 type Snapshot = LibraryFolders;
 const EMPTY: Snapshot = { rev: 0, folders: [], stats: {} };
+const FOLDERS_KEY = 'library:folders';
 
 export function useFolders(o: {
   connected: boolean;
@@ -61,7 +63,9 @@ export function useFolders(o: {
   /** the places' counts are read again */
   onChanged: () => void;
 }): FolderOps {
-  const [shown, setShownState] = useState<Snapshot | null>(null);
+  // as last read from this computer, until it answers
+  const [kept] = useState(() => { const v = getState().remembered[FOLDERS_KEY]?.value as Partial<Snapshot> | undefined; return v && Array.isArray(v.folders) && v.stats ? v as Snapshot : null; });
+  const [shown, setShownState] = useState<Snapshot | null>(kept);
   const [naming, setNaming] = useState<Naming | null>(null);
   const live = useRef(o);
   live.current = o;
@@ -69,7 +73,7 @@ export function useFolders(o: {
   const botIds = useRef(new Set<string>());
   botIds.current = new Set(bots.map((b) => b.id));
   /** what the computer last said, the changes on the way, which run they belong to, the queue */
-  const q = useRef({ host: null as Snapshot | null, shown: null as Snapshot | null, pending: 0, run: 0, chain: Promise.resolve() as Promise<void>, reading: false });
+  const q = useRef({ host: kept, shown: kept, pending: 0, run: 0, chain: Promise.resolve() as Promise<void>, reading: false });
   const show = (s: Snapshot | null) => { q.current.shown = s; setShownState(s); };
   /** files a new folder was made for: its toast waits for the name */
   const made = useRef(new Map<string, { files: LibraryItem[]; from: Map<string, string | null> }>());
@@ -86,10 +90,12 @@ export function useFolders(o: {
     const run = q.current.run;
     enqueue(async () => {
       q.current.reading = false;
+      const from = activeComputer();
       try {
         const r = await rpc('files.folders', {});
         if (run !== q.current.run) return;
         q.current.host = r;
+        if (from !== 'local') remember(FOLDERS_KEY, r, from);
         if (q.current.pending === 0) show(r);
       } catch {
         if (run === q.current.run && !q.current.shown) show(EMPTY);

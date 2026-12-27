@@ -50,6 +50,7 @@ import { followCredits } from '../brain/credits';
 import { followWorkDevices } from '../devices/deviceStore';
 import { loadWebBrainStatus } from '../brain/webBrainStatus';
 import { cloudWords, setCloudItself } from './cloudWords';
+import { closeBrainEarly, setCloudWindow, takeBrainEarly, type EarlyBrain } from './brainEarly';
 
 export { IDLE_CLOSE_MS };
 
@@ -307,7 +308,10 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
  */
 function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | WireInfo): GatewayLike {
   dropClient(true);
-  const client = 'brain' in info ? new BrainGateway() : 'wire' in info ? wireClient(team) : factory ? factory(info) : makeClient(info);
+  if (team || !('wire' in info)) closeBrainEarly();
+  const ready = takeBrainEarly();
+  untold = ready;
+  const client = ready ? ready.client : 'brain' in info ? new BrainGateway() : 'wire' in info ? wireClient(team) : factory ? factory(info) : makeClient(info);
   if (!('brain' in info) && !('wire' in info)) infos.set(client, info);
   const key = placeKey('cloud', team);
   let askedWhy = false;
@@ -356,13 +360,19 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       if (webBrain && state === 'reconnecting' && document.visibilityState === 'hidden') queueMicrotask(() => { if (made?.client === client && document.visibilityState === 'hidden') closeCloud(); });
     }),
   ];
+  // from here what it hears goes to the window; a hello still to come tells it all by itself
+  ready?.off();
+  if (client.state !== 'connected') untold = null;
   made = { info, client, offs, fetch: fetches.get(client) ?? null };
   setCloudGateway(client);
   return client;
 }
 
+/** what the window's client heard before it was on screen (it connected early): told to the window once it is */
+let untold: EarlyBrain | null = null;
+
 /** The brain's client, with its files as blobs the way a cloud computer's are (through its own fetch, never a URL with a session on it). */
-function wireClient(team?: string): GatewayLike {
+function wireClient(team?: string) {
   const transport = brainTransport(team);
   // the bot browser on the account's computer on demand goes to that computer's own live socket (brain/sandboxLive.ts): a bot's is on its first
   const client = withSandboxLive(brainWireClient(transport), {
@@ -379,6 +389,8 @@ function wireClient(team?: string): GatewayLike {
     },
   });
 }
+
+setCloudWindow({ client: () => wireClient(), open: () => !!made, forget: () => forgetCloud() });
 
 /* ---------- presence: the person's phones stay quiet while they're at this Mac ---------- */
 
@@ -538,6 +550,8 @@ let firstPending = 0;
 /** written this long after the last change, or at most this long after the first while changes keep coming */
 const SAVE_QUIET_MS = 2000;
 const SAVE_MAX_WAIT_MS = 10_000;
+/** the first copy of a computer, which has none to open from yet: soon, since what a page writes as it closes can be lost (Safari) */
+const SAVE_FIRST_WAIT_MS = 1000;
 
 /** Write the on-screen cloud computer's copy now (a switch away, the window hiding), if it holds a good one. */
 function saveCopyNow(): void {
@@ -565,7 +579,9 @@ function saveSoon(): void {
   const now = Date.now();
   if (!firstPending) firstPending = now;
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveCopyNow, Math.max(0, Math.min(SAVE_QUIET_MS, firstPending + SAVE_MAX_WAIT_MS - now)));
+  const key = screenKey();
+  const most = !key || copies.has(key) || useCloudLink.getState().cached ? SAVE_MAX_WAIT_MS : SAVE_FIRST_WAIT_MS;
+  saveTimer = setTimeout(saveCopyNow, Math.max(0, Math.min(SAVE_QUIET_MS, firstPending + most - now)));
 }
 
 /** Forget the copies of computers that aren't the person's any more (memory; the core drops the files itself). */
@@ -618,7 +634,7 @@ export function loadRosters(computers: readonly { key: string; kind: 'local' | '
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
 export function watchCloudCopies(): () => void {
-  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
+  const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.remembered, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
   let prev = watched(getState());
   const offStore = useStore.subscribe((st) => {
     const next = watched(st);
@@ -630,6 +646,8 @@ export function watchCloudCopies(): () => void {
   const offView = useCloud.subscribe((st, before) => {
     if (st.view === before.view) return;
     pruneCopies(st.view, before.view);
+    // the web app opened on the account as it was the last time: their own cloud is reached another way since
+    if (IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && st.view?.readAt && !st.view.error && ('wire' in made.info) !== brainWireOn()) { forgetCloud(); void openLaunchComputer(); }
     // paid while the web app had only the notice to show (CloudPane `usePausedCloud`): their cloud opens now
     if (IS_WEB && reopened && ownCloudPaused(before.view) && !ownCloudPaused(st.view)) void openLaunchComputer();
   });
@@ -809,7 +827,11 @@ async function switchToBrainWire(fromKey: string, from: ComputerId, team?: strin
   const live = sendsFor(cloudCacheKey(team));
   restoreSends([...(copy?.outbox ?? []).filter((q) => !live.some((l) => l.localId === q.localId)), ...live]);
   lookedNow();
-  if (client.state === 'connected' && copy) {
+  const heard = untold;
+  untold = null;
+  if (heard && heard.client === client) {
+    heard.client.retell(heard.heard);
+  } else if (client.state === 'connected' && copy) {
     selfClosed = true;
     client.close();
     client.connect();

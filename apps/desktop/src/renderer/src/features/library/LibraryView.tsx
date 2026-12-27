@@ -11,11 +11,11 @@ import { Button, Dialog, EmptyState, FilterChip, Icon, Menu, Spinner, Tooltip, c
 import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
-import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
-import { pushToast, useStore } from '../../lib/store';
+import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gateway';
+import { getState, pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { useNow } from '../../lib/hooks';
-import { useRemembered } from '../../lib/remembered';
+import { remember, useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { IS_WEB } from '../../lib/platform';
@@ -74,6 +74,12 @@ const VIEWS: readonly { view: View; icon: typeof LayoutGrid }[] = [
 
 type Counts = Partial<Record<LibraryType, number>>;
 
+/** the newest files with no filter on, as last read, kept per cloud computer (this Mac's own answers at once): the page opens on them and reads them again behind */
+const FIRST_KEY = 'library:first';
+interface First { items: LibraryItem[]; counts: Counts | null; cursor?: string }
+const isPlain = (f: Filters): boolean => f.place.kind === 'all' && !f.query.trim() && f.from === 'all' && f.when === 'all' && f.type === 'all';
+const firstKept = (f: Filters): First | null => { const v = isPlain(f) ? getState().remembered[FIRST_KEY]?.value as Partial<First> | undefined : undefined; return v && Array.isArray(v.items) ? { items: v.items, counts: v.counts ?? null, cursor: v.cursor } : null; };
+
 function paramsOf(f: Filters): MethodParams<'files.library'> {
   const since = Math.max(sinceOf(f.when) ?? 0, f.place.kind === 'recent' ? sinceOf('week') ?? 0 : 0) || undefined;
   const query = f.query.trim();
@@ -113,11 +119,12 @@ export function LibraryView() {
   const names = useBotNames();
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
-  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [first] = useState(() => firstKept(f));
+  const [items, setItems] = useState<LibraryItem[] | null>(first?.items ?? null);
   /** each type's count for the other filters (a computer from before them sends none: no chips) */
-  const [counts, setCounts] = useState<Counts | null>(null);
+  const [counts, setCounts] = useState<Counts | null>(first?.counts ?? null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<string | undefined>();
+  const [cursor, setCursor] = useState<string | undefined>(first?.cursor);
   const [more, setMore] = useState(false);
   /** a press on Try again asks once more */
   const [attempt, setAttempt] = useState(0);
@@ -174,8 +181,9 @@ export function LibraryView() {
   const reading = items === null || (failed === null && folders.list === null);
   useStartRead('library', !reading);
 
-  const ask = (g: number, filters: Filters, after?: string) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
+  const ask = (g: number, filters: Filters, after?: string, from = activeComputer()) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {
+      if (!after && isPlain(filters) && from !== 'local') remember(FIRST_KEY, { items: r.items, counts: r.counts ?? null, cursor: r.cursor } satisfies First, from);
       if (g !== gen.current) return;
       setItems((prev) => (after ? [...(prev ?? []), ...r.items] : r.items));
       if (!after) { setCounts(r.counts ?? null); setFailed(null); }
@@ -241,6 +249,8 @@ export function LibraryView() {
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
     const gone = (items ?? []).filter((i) => keys.has(i.key));
+    const first = firstKept(NONE);
+    if (first) remember(FIRST_KEY, { ...first, items: first.items.filter((i) => !keys.has(i.key)) });
     setItems((prev) => prev?.filter((i) => !keys.has(i.key)) ?? prev);
     setCounts((c) => {
       if (!c) return c;

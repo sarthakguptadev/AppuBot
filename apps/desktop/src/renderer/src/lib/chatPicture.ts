@@ -5,11 +5,14 @@
 import { useSyncExternalStore } from 'react';
 import { native } from './native';
 import { appearance, appearanceNow } from './appearance';
+import { SHUT_EVENT } from './shutEvent';
 
 export interface ChatPicture { bitmap: ImageBitmap; url: string }
 
 let picture: ChatPicture | null = null;
 let loaded = false;
+/** its person signed out: none is shown here again */
+let gone = false;
 const listeners = new Set<() => void>();
 
 function set(next: ChatPicture | null): void {
@@ -17,6 +20,8 @@ function set(next: ChatPicture | null): void {
   picture = next;
   listeners.forEach((l) => l());
 }
+
+if (typeof window !== 'undefined') window.addEventListener?.(SHUT_EVENT, () => { gone = true; set(null); });
 
 async function fromBytes(bytes: Uint8Array, type?: string): Promise<ChatPicture> {
   const blob = new Blob([bytes as BlobPart], type ? { type } : {});
@@ -64,7 +69,9 @@ function load(): void {
   const api = native().chatPicture;
   if (!api) return;
   void api({ op: 'load' }).then(async (bytes) => {
-    if (bytes instanceof Uint8Array && !picture) set(await fromBytes(bytes, 'image/webp'));
+    if (!(bytes instanceof Uint8Array) || picture) return;
+    const kept = await fromBytes(bytes, 'image/webp');
+    if (!gone) set(kept);
   }).catch(() => {
     // unreadable: as if there were none
     if (appearanceNow().chatBackground === 'custom') appearance.setChatBackground('none');
