@@ -39,6 +39,19 @@ export type Picture = { part: ImagePart } | { file: FileAttachment; sending?: st
 
 export const isPictureFile = (f: FileAttachment): boolean => f.mimeType.startsWith('image/');
 
+/** a picture not here after this long says so */
+const LATE_MS = 10_000;
+function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!waiting) return;
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return waiting && late;
+}
+
 /** the largest one picture shows, px */
 const MAX_W = 360;
 const MAX_H = 400;
@@ -85,7 +98,9 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
   const [w, h] = shape ?? [4, 3];
   // a picture that won't load (deleted, moved, gone from the computer): a quiet tile that says so, nothing to open
   const [broken, setBroken] = useState<string | null>(null);
-  const gone = !!src && broken === src;
+  // or one that still hasn't come (no connection, a sleeping computer, an error): the same tile until it does
+  const late = useLate(!src && sending === undefined);
+  const gone = (!!src && broken === src) || (late && !busy);
   const box = single
     ? { style: { aspectRatio: `${w} / ${h}`, width: Math.round(Math.min(MAX_W, (MAX_H * w) / h)), maxWidth: '100%' }, className: 'rounded-[16px] squircle' }
     : { style: undefined, className: wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square' };

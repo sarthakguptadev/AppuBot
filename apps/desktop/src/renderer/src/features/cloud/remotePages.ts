@@ -20,6 +20,8 @@ import { cloudGateway, localGateway } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { cloudFileBlob } from './cloudClient';
 import { cloudWords } from './cloudWords';
+import { computerKey } from './remoteFileCore';
+import { noteNoSuchFile } from '../../lib/deletedFiles';
 
 /** a kept page is fetched again (while connected, at most once a run) when its last check is older than this */
 export const RECHECK_MS = 30 * 60_000;
@@ -43,7 +45,7 @@ async function bringHtml(file: { id: string; name: string }): Promise<string> {
 }
 
 async function keep(team: string | undefined, file: { id: string; name: string }): Promise<PageCopy & { changed: boolean }> {
-  const html = await bringHtml(file);
+  const html = await bringHtml(file).catch((e: unknown) => { noteNoSuchFile(computerKey(team), file.id, e); throw e; });
   const r = await localGateway().call('cloudAccount.pageSet', { ...slotTarget(team), id: file.id, html }, { timeoutMs: 30_000 });
   return { path: r.path, id: file.id, changed: r.changed };
 }

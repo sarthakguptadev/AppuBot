@@ -121,6 +121,11 @@ export class RemoteFileLoader {
     return flight;
   }
 
+  /** Lets go of files' bytes, by `refKey` (they were deleted). */
+  forget(keys: ReadonlySet<string>): void {
+    for (const k of keys) this.memory.delete(k);
+  }
+
   /** A picture's or clip's bytes to show: main's copy, else fetched now if the computer is up (never woken for it). */
   async preview(ref: RemoteRef): Promise<Uint8Array | null> {
     const key = refKey(ref);

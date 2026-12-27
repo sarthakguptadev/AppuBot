@@ -16,7 +16,10 @@ import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '
 import { markOnce } from '../../lib/perfMarks';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
-import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
+import { useDeletedFiles } from '../../lib/deletedFiles';
+import { useChatBackgroundOn, useMessagesTheme, useWorkTrail } from '../../lib/appearance';
+import { useRemoteComputer } from '../cloud/remoteFiles';
+import { emptied } from './deletedParts';
 import { AgentTurn, ArrivingTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import type { BubbleSpot } from './Bubble';
@@ -253,10 +256,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     return sig;
   });
   const notRead = useMemo(() => new Set(unreadSig.split(' ').filter(Boolean)), [unreadSig]);
-  // the lines that don't show: a side thread's, from before they were removed
+  const marks = useDeletedFiles((s) => s.marks);
+  const computer = useRemoteComputer();
+  const trail = useWorkTrail();
+  // the lines that don't show: a side thread's, from before they were removed, and a message whose files were all it had and are deleted
   const hiddenSig = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
-    return byId ? ids.slice(start).filter((id) => byId[id]?.via === 'system' && isOldThreadLine(byId[id]!)).join(' ') : '';
+    return byId ? ids.slice(start).filter((id) => { const m = byId[id]; return !!m && ((m.via === 'system' && isOldThreadLine(m)) || emptied(m, marks, computer, trail)); }).join(' ') : '';
   });
   // a memory line an older computer still adds (memory works quietly now) never shows
   const visible = useMemo(() => {
