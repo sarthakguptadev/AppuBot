@@ -552,6 +552,7 @@ export const en = {
   'routines.dialog.thread': 'Just keep it in the chat',
   'routines.dialog.enabled': 'Enabled',
   'routines.dialog.enabledDesc': 'Off keeps the routine without running it.',
+  'routines.dialog.more': 'More options',
   // the side panel’s Routines
   'routines.error.run': 'Could not run routine',
   'routines.running': 'Running “{name}”',

@@ -328,7 +328,7 @@ export function WhatsNewDialog() {
       size="md"
       hideClose
       label={t('whatsNew.title')}
-      bodyClassName="flex flex-col overflow-hidden p-0"
+      bodyClassName="flex flex-col overflow-hidden p-0 [scrollbar-gutter:auto]"
       footer={
         <div className="flex w-full flex-col gap-2.5">
           <Button variant="primary" size="md" className="w-full" onClick={close}>{t('whatsNew.gotIt')}</Button>

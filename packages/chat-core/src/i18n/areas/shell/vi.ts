@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': 'Chỉ giữ trong cuộc trò chuyện',
   'routines.dialog.enabled': 'Đang bật',
   'routines.dialog.enabledDesc': 'Tắt sẽ giữ thói quen nhưng không chạy.',
+  'routines.dialog.more': 'Tùy chọn khác',
   'routines.error.run': 'Không chạy được thói quen',
   'routines.running': 'Đang chạy “{name}”',
   'routines.error.update': 'Không cập nhật được thói quen',

@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Dejarlo solo en el chat',
   'routines.dialog.enabled': 'Activada',
   'routines.dialog.enabledDesc': 'Desactivada, la rutina se conserva sin ejecutarse.',
+  'routines.dialog.more': 'Más opciones',
   'routines.error.run': 'No se pudo ejecutar la rutina',
   'routines.running': 'Ejecutando «{name}»',
   'routines.error.update': 'No se pudo actualizar la rutina',

@@ -535,6 +535,7 @@ export default {
   'routines.dialog.thread': 'Просто залишити в чаті',
   'routines.dialog.enabled': 'Увімкнено',
   'routines.dialog.enabledDesc': 'Вимкнена рутина зберігається, але не запускається.',
+  'routines.dialog.more': 'Інші параметри',
   'routines.error.run': 'Не вдалося запустити рутину',
   'routines.running': 'Запуск «{name}»',
   'routines.error.update': 'Не вдалося оновити рутину',

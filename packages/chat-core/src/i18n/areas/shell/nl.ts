@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Gewoon in de chat laten',
   'routines.dialog.enabled': 'Ingeschakeld',
   'routines.dialog.enabledDesc': 'Uit bewaart de routine zonder hem uit te voeren.',
+  'routines.dialog.more': 'Meer opties',
   'routines.error.run': 'Routine kon niet worden uitgevoerd',
   'routines.running': '„{name}” wordt uitgevoerd',
   'routines.error.update': 'Routine kon niet worden bijgewerkt',

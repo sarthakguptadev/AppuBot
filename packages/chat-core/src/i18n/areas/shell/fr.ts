@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Laisser simplement dans la discussion',
   'routines.dialog.enabled': 'Activée',
   'routines.dialog.enabledDesc': 'Désactivée, la routine est conservée sans s’exécuter.',
+  'routines.dialog.more': 'Plus d’options',
   'routines.error.run': 'Impossible d’exécuter la routine',
   'routines.running': 'Exécution de « {name} »',
   'routines.error.update': 'Impossible de mettre à jour la routine',

@@ -535,6 +535,7 @@ export default {
   'routines.dialog.thread': 'Po prostu zostaw w czacie',
   'routines.dialog.enabled': 'Włączona',
   'routines.dialog.enabledDesc': 'Wyłączona rutyna zostaje zapisana, ale się nie uruchamia.',
+  'routines.dialog.more': 'Więcej opcji',
   'routines.error.run': 'Nie udało się uruchomić rutyny',
   'routines.running': 'Uruchamianie „{name}”',
   'routines.error.update': 'Nie udało się zaktualizować rutyny',

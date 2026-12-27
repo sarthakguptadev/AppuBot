@@ -63,11 +63,12 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 /** How often and when, as one sentence; `onChange` gets the whole schedule. */
 /** the steps the sentence tightens through when it runs out of room */
 const FITS = ['roomy', 'snug', 'tight', 'minimal'] as const;
-/** whether the sentence fits its line: its last part inside the row, and no chip cutting its text short */
+/** whether the sentence fits its line: its last part inside the row, no chip over the next word, and none cutting its text short */
 function fits(row: HTMLElement): boolean {
   const chips = row.querySelector<HTMLElement>('.sched-chips');
   const last = chips?.lastElementChild;
   if (chips && last && last.getBoundingClientRect().right > chips.getBoundingClientRect().right + 0.5) return false;
+  if ([...row.querySelectorAll<HTMLElement>('.sched-phrase')].some((p) => p.scrollWidth > p.clientWidth + 0.5)) return false;
   return [...row.querySelectorAll<HTMLElement>('.sched-chip')].every((c) => {
     const text = c.querySelector<HTMLElement>('span') ?? c;
     return text.scrollWidth <= text.clientWidth + 0.5;

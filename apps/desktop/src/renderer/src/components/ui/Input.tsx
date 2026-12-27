@@ -25,7 +25,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   return <input ref={ref} data-slot="input" className={cn(FIELD_CLASS, beside ? FIELD_BESIDE[beside] : FIELD_SHAPE, className)} {...rest} />;
 });
 
-/** Autosizing textarea (CSS field-sizing, supported by Electron's Chromium). */
+/** A text field that grows with its text, from `minRows` to `maxHeight` (field-sizing alone ignores `rows`: an empty field was one or two lines high). */
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { minRows?: number; maxHeight?: number }>(
   function Textarea({ className, minRows = 3, maxHeight = 320, style, ...rest }, ref) {
     return (
@@ -34,7 +34,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
         data-slot="textarea"
         rows={minRows}
         className={cn(FIELD_CLASS, 'resize-none rounded-form px-pad py-2 [field-sizing:content]', className)}
-        style={{ maxHeight, ...style }}
+        style={{ minHeight: `calc(${minRows}lh + var(--spacing) * 4)`, maxHeight, ...style }}
         {...rest}
       />
     );
