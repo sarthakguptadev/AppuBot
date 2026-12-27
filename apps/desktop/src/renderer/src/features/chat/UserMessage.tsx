@@ -22,6 +22,7 @@ import { copyText } from './copyImage';
 import { MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
+import { useDeletedParts } from './deletedParts';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
@@ -151,9 +152,11 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   // @Name of one of the bots (a task handed to it: chat-core handoff.ts) as that bot's chip, as in a group room
   const bots = useStore((s) => s.bots);
   const body = useMemo(() => linkMentions(words, bots), [words, bots]);
-  const images = msg.parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
-  const files = msg.parts.filter((p): p is Extract<Part, { type: 'file' }> => p.type === 'file');
-  const voices = msg.parts.filter((p): p is VoicePart => p.type === 'voice');
+  const deleted = useDeletedParts(msg);
+  const parts = deleted.size ? msg.parts.filter((_, i) => !deleted.has(i)) : msg.parts;
+  const images = parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
+  const files = parts.filter((p): p is Extract<Part, { type: 'file' }> => p.type === 'file');
+  const voices = parts.filter((p): p is VoicePart => p.type === 'voice');
   const pending = useOutbox((s) => (isLocalId(msg.id) ? s.sends[msg.id] : undefined));
   const look = useSendLook(pending);
   const pictures: Picture[] = [

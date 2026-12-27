@@ -21,6 +21,7 @@ import { native } from '../../lib/native';
 import { IS_WEB } from '../../lib/platform';
 import { TAB_ROW } from '../../lib/tabRow';
 import { ComputerPicker } from '../cloud/ComputerPicker';
+import { filesDeleted } from '../../lib/deletedFiles';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
@@ -290,6 +291,7 @@ export function LibraryView() {
     for (const i of all) {
       try {
         const r = await rpc('files.delete', { ids: [i.file!.id] });
+        filesDeleted(r.deleted);
         if (r.deleted.length) gone.add(i.key);
       } catch { /* counted below */ }
       done++;
@@ -521,6 +523,7 @@ function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onC
     setError(null);
     try {
       const r = await rpc('files.delete', { ids: [item.file.id] });
+      filesDeleted(r.deleted);
       if (!r.deleted.length) throw new Error(t('library.deleteOne.failed'));
       onDeleted(item);
       onClose();

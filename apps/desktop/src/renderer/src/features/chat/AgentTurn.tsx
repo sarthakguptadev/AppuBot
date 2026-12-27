@@ -18,6 +18,7 @@ import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
+import { useDeletedParts } from './deletedParts';
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
@@ -331,7 +332,8 @@ export function useWorkingLeave(streaming: boolean): boolean {
 }
 
 function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx; ended: boolean; answers: boolean; trail: boolean }) {
-  const list = useMemo(() => chunkWork(answers ? voiceFirst(liveAnswerParts(msg.parts)) : msg.parts.map((part, index) => ({ part, index }))), [msg.parts, answers]);
+  const deleted = useDeletedParts(msg);
+  const list = useMemo(() => chunkWork((answers ? voiceFirst(liveAnswerParts(msg.parts)) : msg.parts.map((part, index) => ({ part, index }))).filter((x) => !deleted.has(x.index))), [msg.parts, answers, deleted]);
   // the Messages theme: the bubbles so far are one run, its newest carrying the tail
   const themed = useMessagesTheme();
   const run = useMemo(() => (themed && answers ? bubbleRun(list) : undefined), [themed, answers, list]);
@@ -404,7 +406,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const work = useMemo(() => chunkWork(L.work), [L.work]);
   // a failed turn's own error note isn't a red line in the reply: the failure card under it says it, with its fixes
   const failed = msg.status === 'error';
-  const answer = useMemo(() => chunkWork(voiceFirst((answers ? answerOnly(L) : [...L.pinned, ...L.answer]).filter((x) => !(failed && x.part.type === 'system' && x.part.level === 'error')))), [L, answers, failed]);
+  const deleted = useDeletedParts(msg);
+  const answer = useMemo(() => chunkWork(voiceFirst((answers ? answerOnly(L) : [...L.pinned, ...L.answer]).filter((x) => !deleted.has(x.index) && !(failed && x.part.type === 'system' && x.part.level === 'error')))), [L, answers, failed, deleted]);
   const changes = useMemo(() => turnFileChanges(msg.parts), [msg.parts]);
   const [open, setOpen] = useState(false);
   useT();
