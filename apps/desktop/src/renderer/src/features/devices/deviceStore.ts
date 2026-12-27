@@ -4,10 +4,11 @@
  * only of a cloud whose hello names them (`supported`, `WORK_DEVICES_FEATURE`), which a dropped connection doesn't change.
  */
 import { create } from 'zustand';
-import { WORK_DEVICES_FEATURE, type MethodParams, type SandboxStatus, type WorkDevice, type WorkDevices } from '@appubot/protocol';
+import { BOT_COMPUTER_FEATURE, WORK_DEVICES_FEATURE, type MethodParams, type SandboxStatus, type WorkDevice, type WorkDevices } from '@appubot/protocol';
 import { GatewayError, type GatewayLike } from '../../lib/gateway';
 
-export const useWorkDevices = create<{ list: WorkDevices | null; supported: boolean; failed: boolean }>()(() => ({ list: null, supported: false, failed: false }));
+/** `forBot`: it also keeps the computer each bot starts on (`BOT_COMPUTER_FEATURE`) */
+export const useWorkDevices = create<{ list: WorkDevices | null; supported: boolean; forBot: boolean; failed: boolean }>()(() => ({ list: null, supported: false, forBot: false, failed: false }));
 
 type Client = Pick<GatewayLike, 'call' | 'onAny' | 'onState' | 'state' | 'serverFeatures'>;
 let from: Client | null = null;
@@ -60,10 +61,11 @@ export function deviceStatus(id: string | undefined): SandboxStatus | undefined 
 export function followWorkDevices(c: Client): () => void {
   from = c;
   wanted = false;
-  useWorkDevices.setState({ list: null, supported: false, failed: false });
+  useWorkDevices.setState({ list: null, supported: false, forBot: false, failed: false });
   const hello = (): void => {
     const supported = !!c.serverFeatures?.includes(WORK_DEVICES_FEATURE);
-    useWorkDevices.setState(supported ? { supported } : { list: null, supported, failed: false });
+    const forBot = supported && !!c.serverFeatures?.includes(BOT_COMPUTER_FEATURE);
+    useWorkDevices.setState(supported ? { supported, forBot } : { list: null, supported, forBot, failed: false });
     if (wanted) void loadWorkDevices();
   };
   if (c.state === 'connected') hello();
@@ -76,6 +78,6 @@ export function followWorkDevices(c: Client): () => void {
     if (from !== c) return;
     from = null;
     wanted = false;
-    useWorkDevices.setState({ list: null, supported: false, failed: false });
+    useWorkDevices.setState({ list: null, supported: false, forBot: false, failed: false });
   };
 }

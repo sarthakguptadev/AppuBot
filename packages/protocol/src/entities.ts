@@ -325,6 +325,12 @@ export const BotSchema = z.object({
    */
   memberId: z.string().optional(),
   /**
+   * The computer that stays (`WorkDevice`, one of its person's) this bot starts on when nothing else says where the work
+   * is. Absent: a new computer when it needs one. The bot isn't tied to it, and it allows the bot nothing. `''` in
+   * `bots.update` takes it off. Only a cloud whose hello names `BOT_COMPUTER_FEATURE` has it.
+   */
+  computerId: z.string().max(128).optional(),
+  /**
    * A team's AppuBot Cloud computer: its owner (`memberId`, or with none the computer's own account) lets every member
    * of the team chat with it and read its chats (Shared). It still runs on its owner's logins, keys, Vault and apps;
    * changing it stays with its owner. Absent or false: Personal, only its owner reaches it (every new bot, unless made

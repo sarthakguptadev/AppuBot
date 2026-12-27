@@ -2,7 +2,7 @@
  * The devices a person's bots can work on (protocol `workDevices.ts`) in words, as Settings › Devices lists them: a size
  * and a state in one word; and what adding one that stays offers.
  */
-import { workDevicePrice, type CloudShape, type WorkDevice, type WorkDeviceOffer, type WorkDeviceRates } from '@appubot/protocol';
+import { workDevicePrice, type Bot, type CloudShape, type WorkDevice, type WorkDeviceOffer, type WorkDeviceRates } from '@appubot/protocol';
 import { shapeText, shortDate } from './cloud';
 import { intlLocale, t } from './i18n';
 
@@ -10,6 +10,13 @@ import { intlLocale, t } from './i18n';
 export function sortedDevices(devices: readonly WorkDevice[]): WorkDevice[] {
   return [...devices].sort((a, b) => Number(b.kind === 'stays') - Number(a.kind === 'stays') || a.createdAt - b.createdAt);
 }
+
+/** The computer a bot starts on (`Bot.computerId`), of its person's devices; undefined: a new one when it needs one, also while its own can't be used. */
+export function botComputer(bot: Pick<Bot, 'computerId'>, devices: readonly WorkDevice[]): WorkDevice | undefined {
+  return devices.find((d) => d.id === bot.computerId && canStartOn(d));
+}
+/** It keeps its disk and nothing holds it back: asleep is fine, it wakes by itself. */
+export const canStartOn = (d: WorkDevice): boolean => d.kind === 'stays' && !d.held && d.state !== 'failed';
 
 export const deviceSize = (s: CloudShape): string => shapeText(s);
 /** A size's cores alone, beside a choice that shows its memory (`shapeShort` says both); a unit, the same in every language. */

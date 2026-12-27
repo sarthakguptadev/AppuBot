@@ -1,4 +1,4 @@
-import { AlarmClock, Blocks, Brain, Folder, Globe, SlidersHorizontal, X, type IconComponent } from '../ui/icons';
+import { AlarmClock, Blocks, Brain, Computer, Folder, Globe, SlidersHorizontal, X, type IconComponent } from '../ui/icons';
 import './panelClose.css';
 import './panelBoxes.css';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { FilesPanel } from '../../features/files/FilesPanel';
 import { BrainFilesPanel } from '../../features/brain/BrainFiles';
 import { useBrainOnScreen } from '../../features/brain/BrainChatNotice';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
+import { BotComputerDialog, useBotComputerRow, useBotComputerValue } from '../../features/devices/BotComputer';
 import { BrowserPanel } from '../../features/browser/BrowserPanel';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { useNoSandbox, useServerLacks } from '../../features/cloud/useCloudLacks';
@@ -61,6 +62,21 @@ const PAGES: readonly { id: Exclude<RightTab, 'overview' | 'computer' | 'browser
   { id: 'files', icon: Folder, tone: '#fb8c3c', label: 'nav.panel.files' },
 ];
 
+/** The last row: where the bot's work starts (features/devices/BotComputer.tsx), a dialog and no page. */
+function ComputerRow({ bot }: { bot: Bot }) {
+  const t = useT();
+  const shown = useBotComputerRow(bot);
+  const value = useBotComputerValue(bot);
+  const [open, setOpen] = useState(false);
+  if (!shown) return null;
+  return (
+    <>
+      <PanelRow id="computer" icon={Computer} tone="#4f8cff" label={t('nav.panel.computer')} value={value} onClick={() => setOpen(true)} />
+      {open ? <BotComputerDialog bot={bot} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
 function PageBody({ id }: { id: RightTab }) {
   switch (id) {
     case 'bot': return <BotPanel />;
@@ -100,6 +116,7 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
             ) : null}
             <PanelRows>
               {PAGES.map((p) => <PanelRow key={p.id} id={p.id} icon={p.icon} tone={p.tone} label={t(p.label)} onClick={() => ui.openRight(p.id)} />)}
+              <ComputerRow key={bot.id} bot={bot} />
             </PanelRows>
           </div>
         </div>
@@ -118,8 +135,8 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
  * corner, and the one place a bot is set up (there is no editor dialog). No bar: the bot's avatar, name and job, each
  * changed where it stands (features/bots/BotHero.tsx), then its rows (PanelRows.tsx): the computer's screen (one made
  * on demand only while the bot is at work on it), its browser while it browses, then Configuration (everything it runs
- * on and its instructions), Skills, Memory, Routines and Files, each a page over the panel (PanelPage.tsx). A group's
- * room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
+ * on and its instructions), Skills, Memory, Routines and Files, each a page over the panel (PanelPage.tsx), and on the
+ * web the computer it starts on. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
  */
 export function RightPanel() {
   const t = useT();
