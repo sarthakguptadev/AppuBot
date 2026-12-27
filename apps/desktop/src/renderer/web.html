@@ -138,7 +138,7 @@
       html[data-start-page="dashboard"] #start .sk-dashboard, .sk-dashboard.sk-on { display: grid; }
       html[data-start-page="library"] #start .sk-library, html[data-start-page="planning"] #start .sk-planning, html[data-start-page="workflows"] #start .sk-workflows, html[data-start-page="marketplace"] #start .sk-marketplace { display: block; }
       /* a page with nothing on it yet: the drawing's three cards, a title, a line and a button */
-      .sk-empty, html[data-start-empty] #start :is(.sk-chat, .sk-head, .sk-dashboard, .sk-planning, .sk-library p + p i:not(:last-child)) { display: none; }
+      .sk-empty, html[data-start-empty] #start :is(.sk-chat, .sk-head, .sk-dashboard, .sk-planning, .sk-library p + p i:not(:last-child), .sk-library p + p + p) { display: none; }
       html[data-start-empty] #start .sk-empty { display: block; }
       .sk-empty i:nth-child(-n+3) { border-radius: 20px; transform: rotate(-6deg); }
       .sk-empty i:nth-child(2) { transform: rotate(6deg); }
