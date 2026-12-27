@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': 'ดูโปรไฟล์และเซิร์ฟเวอร์ของคุณ',
   'marketplace.does.supabase': 'สืบค้นตารางและจัดการโปรเจกต์',
   'marketplace.does.perplexityai': 'หาคำตอบบนเว็บพร้อมแหล่งที่มา',
-  'marketplace.does.twitter': 'ค้นหา เผยแพร่ และถูกใจโพสต์',
   'marketplace.does.googledocs': 'เขียน แก้ไข และค้นหาเอกสาร',
   'marketplace.does.airtable': 'อ่าน เพิ่ม และอัปเดตระเบียน',
   'marketplace.does.serpapi': 'ค้นหาใน Google ข่าว แผนที่ และร้านค้า',

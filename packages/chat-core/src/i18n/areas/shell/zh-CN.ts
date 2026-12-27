@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': '查看你的个人资料和服务器',
   'marketplace.does.supabase': '查询数据表并管理项目',
   'marketplace.does.perplexityai': '在网上查找带来源的答案',
-  'marketplace.does.twitter': '搜索、发布和点赞帖子',
   'marketplace.does.googledocs': '撰写、编辑和搜索文档',
   'marketplace.does.airtable': '读取、添加和更新记录',
   'marketplace.does.serpapi': '搜索 Google、新闻、地图和购物',

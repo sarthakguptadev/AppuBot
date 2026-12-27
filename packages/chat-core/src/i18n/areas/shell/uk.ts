@@ -258,7 +258,6 @@ export default {
   'marketplace.does.discord': 'Бачити ваш профіль і сервери',
   'marketplace.does.supabase': 'Запити до таблиць, проєкти',
   'marketplace.does.perplexityai': 'Шукати відповіді з джерелами',
-  'marketplace.does.twitter': 'Шукати й публікувати дописи',
   'marketplace.does.googledocs': 'Писати й редагувати документи',
   'marketplace.does.airtable': 'Читати й оновлювати записи',
   'marketplace.does.serpapi': 'Шукати в Google і новинах',

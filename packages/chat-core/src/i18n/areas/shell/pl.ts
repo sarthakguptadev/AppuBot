@@ -258,7 +258,6 @@ export default {
   'marketplace.does.discord': 'Zobacz swój profil i serwery',
   'marketplace.does.supabase': 'Przeszukuj tabele i projekty',
   'marketplace.does.perplexityai': 'Znajduj odpowiedzi ze źródłami',
-  'marketplace.does.twitter': 'Szukaj, publikuj i lajkuj posty',
   'marketplace.does.googledocs': 'Pisz, edytuj i wyszukuj dokumenty',
   'marketplace.does.airtable': 'Czytaj, dodawaj i aktualizuj rekordy',
   'marketplace.does.serpapi': 'Szukaj w Google i newsach',

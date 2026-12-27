@@ -254,7 +254,6 @@ export default {
   'marketplace.does.discord': 'আপনার প্রোফাইল ও সার্ভার দেখা',
   'marketplace.does.supabase': 'টেবিলে কোয়েরি ও প্রজেক্ট সামলানো',
   'marketplace.does.perplexityai': 'ওয়েবে উৎসসহ উত্তর খোঁজা',
-  'marketplace.does.twitter': 'পোস্ট খোঁজা, প্রকাশ ও লাইক করা',
   'marketplace.does.googledocs': 'ডকুমেন্ট লেখা, সম্পাদনা ও খোঁজা',
   'marketplace.does.airtable': 'রেকর্ড পড়া, যোগ ও আপডেট করা',
   'marketplace.does.serpapi': 'Google, খবর, ম্যাপ ও কেনাকাটায় খোঁজা',

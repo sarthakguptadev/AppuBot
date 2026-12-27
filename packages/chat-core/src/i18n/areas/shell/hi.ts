@@ -254,7 +254,6 @@ export default {
   'marketplace.does.discord': 'आपकी प्रोफ़ाइल और सर्वर देखना',
   'marketplace.does.supabase': 'टेबल से डेटा लेना और प्रोजेक्ट सँभालना',
   'marketplace.does.perplexityai': 'वेब पर स्रोत सहित जवाब ढूँढना',
-  'marketplace.does.twitter': 'पोस्ट खोजना, प्रकाशित और लाइक करना',
   'marketplace.does.googledocs': 'दस्तावेज़ लिखना, बदलना और खोजना',
   'marketplace.does.airtable': 'रिकॉर्ड पढ़ना, जोड़ना और अपडेट करना',
   'marketplace.does.serpapi': 'Google, समाचार, मैप और शॉपिंग में खोजना',

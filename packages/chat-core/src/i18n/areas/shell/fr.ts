@@ -254,7 +254,6 @@ export default {
   'marketplace.does.discord': 'Voir votre profil et vos serveurs',
   'marketplace.does.supabase': 'Interroger des tables, gérer des projets',
   'marketplace.does.perplexityai': 'Trouver des réponses avec sources',
-  'marketplace.does.twitter': 'Chercher, publier et aimer des posts',
   'marketplace.does.googledocs': 'Écrire, modifier, chercher des textes',
   'marketplace.does.airtable': 'Lire, ajouter et modifier des données',
   'marketplace.does.serpapi': 'Chercher sur Google, actus et cartes',

@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': 'Xem hồ sơ và máy chủ của bạn',
   'marketplace.does.supabase': 'Truy vấn bảng và quản lý dự án',
   'marketplace.does.perplexityai': 'Tìm câu trả lời trên web kèm nguồn',
-  'marketplace.does.twitter': 'Tìm, đăng và thích bài viết',
   'marketplace.does.googledocs': 'Viết, sửa và tìm tài liệu',
   'marketplace.does.airtable': 'Đọc, thêm và cập nhật bản ghi',
   'marketplace.does.serpapi': 'Tìm trên Google, tin tức và bản đồ',

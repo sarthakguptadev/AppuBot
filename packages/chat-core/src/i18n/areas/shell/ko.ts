@@ -252,7 +252,6 @@ export default {
   'marketplace.does.discord': '내 프로필과 서버 보기',
   'marketplace.does.supabase': '테이블 조회와 프로젝트 관리',
   'marketplace.does.perplexityai': '웹에서 출처 있는 답 찾기',
-  'marketplace.does.twitter': '게시물 검색, 올리기, 좋아요',
   'marketplace.does.googledocs': '문서 작성, 편집, 검색',
   'marketplace.does.airtable': '레코드 읽기, 추가, 업데이트',
   'marketplace.does.serpapi': 'Google, 뉴스, 지도, 쇼핑 검색',
