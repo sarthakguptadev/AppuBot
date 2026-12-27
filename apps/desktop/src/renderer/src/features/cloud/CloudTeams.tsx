@@ -37,13 +37,13 @@ const isBusy = (k: string, team?: string) => (s: { busy: Partial<Record<string, 
 /**
  * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) when
  * there is one and it loads, else the face made from their email, whose ground is drawn alone until the faces are
- * loaded. `dashed` is someone invited who hasn't joined.
+ * loaded. `dashed` is someone invited who hasn't joined, `own` the account's own picture.
  */
-export function PersonAvatar({ email, size = 32, dashed, photoUrl }: { email: string; size?: number; dashed?: boolean; photoUrl?: string }) {
+export function PersonAvatar({ email, size = 32, dashed, own, photoUrl }: { email: string; size?: number; dashed?: boolean; own?: boolean; photoUrl?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
   const photo = dashed ? null : profilePhoto(photoUrl, size * 2);
   const src = photo === broken ? null : photo;
-  const face = usePersonFace(src ? null : email);
+  const face = usePersonFace(src ? null : email, own);
   if (src) {
     return (
       <CachedImg
