@@ -18,6 +18,7 @@ html.dark .app-panel > .page-panel { background: var(--panel-ground); }
 .panel-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lead); line-height: var(--text-lead--line-height); color: var(--ab-fg); }
 .panel-row-value { flex-shrink: 0; font-size: var(--text-copy); line-height: var(--text-copy--line-height); color: var(--ab-muted); }
 .panel-row-value[data-failed] { color: var(--ab-danger); }
+.panel-row-value { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-row-mark { display: grid; flex-shrink: 0; place-items: center; color: var(--ab-muted); }
 /* a row's own colour (--row-tone) shows only in its tile: a wash of it, the picture tinted with it */
 .panel-tile { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, color-mix(in srgb, var(--row-tone) 42%, var(--panel-tile)), color-mix(in srgb, var(--row-tone) 12%, var(--panel-tile))); color: color-mix(in srgb, var(--row-tone) 80%, black); }

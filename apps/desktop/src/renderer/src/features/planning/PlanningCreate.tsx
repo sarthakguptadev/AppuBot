@@ -259,7 +259,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxLength={80}
             placeholder={t('routines.dialog.namePlaceholder')}
             aria-invalid={tried && noName}
-            className={cn(FIELD_CLASS, 'h-9 rounded-[8px] px-3')}
+            className={cn(FIELD_CLASS, 'h-control-lg rounded-[var(--page-r-row)] px-3')}
           />
           {caption(tried && noName, t('planning.create.needName'))}
         </label>
@@ -277,7 +277,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxHeight={180}
             placeholder={t('routines.dialog.promptPlaceholder')}
             aria-invalid={tried && noPrompt}
-            className="rounded-[8px]"
+            className="rounded-[var(--page-r-row)]"
           />
           {caption(tried && noPrompt, t('planning.create.needPrompt'))}
         </label>

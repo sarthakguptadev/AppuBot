@@ -1,42 +1,39 @@
-// The Marketplace's shared pieces: the category chips (as many as fit, the rest under More), an item's row (its picture,
-// name and one line, then its action), a bot's and a skill's row, and the grey rows shown while a list is on its way.
-import { useMemo, useState, type ReactNode } from 'react';
+// The Marketplace's shared pieces: the category chips (as many as fit, the rest under More), a section's title, an item's
+// row (its picture, name and one line, then its button), a bot's and a skill's row, and the grey rows shown while a list
+// is on its way.
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Bot, DirectoryBot, MarketSkill } from '@appubot/protocol';
-import { Check, ChevronDown, Plus } from '../../components/ui/icons';
-import { Button, Icon, Menu, Tooltip, cn } from '../../components/ui';
-import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { ChevronDown } from '../../components/ui/icons';
+import { FilterChip, Icon, Menu, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { useChipFit } from '../apps/chips';
-import { ADDED_PILL } from '../apps/AppRow';
+import { ROW_ADDED, ROW_BUTTON } from '../apps/AppRow';
 import { BotTile, SkillTile } from './CardArt';
 import { botsFromMarket, botsWithSkill, openMarketSheet, setMarketCategory } from './marketplaceStore';
 
-const CHIP_GAP = 4;
+const CHIP_GAP = 8;
 /** the More chip and the gap before it */
-const MORE_ROOM = 84;
+const MORE_ROOM = 100;
 
-/** a category: the Library's type chip, filled while picked */
-export function Chip({ on, label, count, onPick, hidden }: { on: boolean; label: string; count?: number; onPick: () => void; hidden?: boolean }) {
+interface Category { id: string; name: string }
+
+/** A kind's categories, after the kinds' own chips: all of them on a phone, where the row scrolls sideways */
+export function CategoryChips({ categories, value }: { categories: readonly Category[]; value: string }) {
+  const t = useT();
+  const narrow = useStore((s) => s.narrow);
+  if (!categories.length) return null;
+  if (!narrow) return <FittingChips categories={categories} value={value} />;
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      aria-hidden={hidden || undefined}
-      tabIndex={hidden ? -1 : undefined}
-      onClick={onPick}
-      className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}
-    >
-      {on ? <SegmentChip raised={false} /> : null}
-      <span className="relative">{label}</span>
-      {count === undefined ? null : <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{count}</span>}
-    </button>
+    <div role="group" aria-label={t('marketplace.categories')} className="mk-group">
+      <i aria-hidden className="mk-rule" />
+      {categories.map((c) => <FilterChip key={c.id} on={value === c.id} aria-pressed={value === c.id} label={c.name} onClick={() => setMarketCategory(value === c.id ? '' : c.id)} />)}
+    </div>
   );
 }
 
-/** "All" and a tab's categories, as many as fit on the line, the rest under More (a pick from it moves to the front) */
-export function CategoryChips({ categories, total, value }: { categories: readonly { id: string; name: string; count?: number }[]; total?: number; value: string }) {
+/** as many as fit on the line, the rest under More (a pick from it moves to the front); the chosen one pressed again goes back to every one */
+function FittingChips({ categories, value }: { categories: readonly Category[]; value: string }) {
   const t = useT();
   const [front, setFront] = useState<string | null>(null);
   const ordered = useMemo(() => {
@@ -44,37 +41,71 @@ export function CategoryChips({ categories, total, value }: { categories: readon
     return first ? [first, ...categories.filter((c) => c !== first)] : categories;
   }, [categories, front]);
   const [ref, fit] = useChipFit(ordered, CHIP_GAP, MORE_ROOM);
+  // the line before them is the row's first piece, which always has its place
   const shown = Math.max(0, fit.count - 1);
   const pick = (id: string) => {
-    if (id && ordered.findIndex((c) => c.id === id) >= shown) setFront(id);
-    setMarketCategory(id);
+    if (ordered.findIndex((c) => c.id === id) >= shown) setFront(id);
+    setMarketCategory(value === id ? '' : id);
   };
   const more = ordered.slice(shown);
   return (
-    <div ref={ref} className="flex min-h-6 items-start gap-1">
-      <div role="tablist" aria-label={t('marketplace.categories')} style={{ maxWidth: fit.width }} className="flex h-6 min-w-0 flex-wrap gap-1 overflow-hidden">
-        <Chip on={!value} label={t('marketplace.all')} count={total} onPick={() => pick('')} />
-        {ordered.map((c, i) => <Chip key={c.id} on={value === c.id} label={c.name} count={c.count} onPick={() => pick(c.id)} hidden={i >= shown} />)}
+    <div ref={ref} role="group" aria-label={t('marketplace.categories')} className="mk-fit">
+      <div style={{ maxWidth: fit.width }} className="mk-fit-line">
+        <i aria-hidden className="mk-rule" />
+        {ordered.map((c, i) => <FilterChip key={c.id} on={value === c.id} aria-pressed={value === c.id} label={c.name} onClick={() => pick(c.id)} {...(i >= shown ? { 'aria-hidden': true, tabIndex: -1 } : {})} />)}
       </div>
       {more.length ? (
         <Menu
           scrollAfter={9}
           items={more.map((c) => ({ label: c.name, current: c.id === value, onSelect: () => pick(c.id) }))}
-          trigger={(p) => (
-            <button {...p} type="button" className={cn(SEGMENT, 'h-6 shrink-0 gap-1 px-2.5 text-copy text-muted hover:bg-[var(--page-hover)] hover:text-fg aria-expanded:bg-[var(--page-pressed)]')}>
-              {t('apps.view.moreChip')}<Icon icon={ChevronDown} size={13} />
-            </button>
-          )}
+          trigger={(p) => <FilterChip {...p} on={more.some((c) => c.id === value)} label={t('apps.view.moreChip')} end={<Icon icon={ChevronDown} size={13} />} />}
         />
       ) : null}
     </div>
   );
 }
 
-/**
- * an item: its picture, name and one line, cut with a fade; the row opens its sheet. Its action at the end is Add by
- * default, which shows under the pointer, on keyboard focus and always on touch (`.mk-add`).
- */
+/** a section: its title, and View all at the end where there is more */
+export function Section({ title, onAll, children }: { title: string; onAll?: () => void; children: ReactNode }) {
+  const t = useT();
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="mk-section">
+      <div className="mk-head">
+        <h2 id={id} className="mk-heading">{title}</h2>
+        {onAll ? <button type="button" onClick={onAll} aria-label={`${t('marketplace.seeAll')}: ${title}`} className="mk-all ab-pill squircle">{t('marketplace.seeAll')}</button> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The width of every row's button: the longest word one can hold in the app's language, from `ActionSizer` */
+export function useActionWidth(): [RefObject<HTMLDivElement | null>, number | undefined] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => { if (el.offsetWidth) setWidth(el.offsetWidth); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+export function ActionSizer({ of }: { of: RefObject<HTMLDivElement | null> }) {
+  const t = useT();
+  return (
+    <div ref={of} aria-hidden className="mk-sizer">
+      {(['apps.row.connect', 'apps.row.reconnect', 'prefs.common.add'] as const).map((k) => <span key={k} className={ROW_BUTTON}>{t(k)}</span>)}
+      <span className={ROW_BUTTON}>{t('apps.row.added')}<Icon icon={ChevronDown} size={12} /></span>
+    </div>
+  );
+}
+
+/** an item: its picture, name and one line; the row opens its sheet. The button at its end is always there: Add by default. */
 export function ItemRow({ name, line, tile, onOpen, action }: { name: string; line: string; tile: ReactNode; onOpen: () => void; action?: ReactNode }) {
   const t = useT();
   return (
@@ -87,7 +118,7 @@ export function ItemRow({ name, line, tile, onOpen, action }: { name: string; li
         </span>
       </button>
       <div className="mk-act">
-        {action ?? <Button size="xs" variant="secondary" icon={Plus} className="mk-add" onClick={onOpen} aria-label={`${t('prefs.common.add')} ${name}`}>{t('prefs.common.add')}</Button>}
+        {action ?? <button type="button" className={ROW_BUTTON} onClick={onOpen} aria-label={`${t('prefs.common.add')} ${name}`}>{t('prefs.common.add')}</button>}
       </div>
     </article>
   );
@@ -117,7 +148,7 @@ function Added({ bots, onOpen }: { bots: Bot[]; onOpen: () => void }) {
   const label = t('marketplace.added', { name: bots.map((b) => b.name).join(', ') });
   return (
     <Tooltip label={label}>
-      <button type="button" onClick={onOpen} aria-label={label} className={ADDED_PILL}><Icon icon={Check} size={13} />{t('apps.row.added')}</button>
+      <button type="button" onClick={onOpen} aria-label={label} className={ROW_ADDED}>{t('apps.row.added')}</button>
     </Tooltip>
   );
 }
@@ -128,7 +159,7 @@ export function Loading({ rows = 12 }: { rows?: number }) {
   return (
     <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="mk-grid ab-skeleton">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="mk-ghost"><span className="mk-tile" /><span className="mk-text"><i /><i /></span></div>
+        <div key={i} className="mk-ghost"><span className="mk-tile" /><span className="mk-text"><i /><i /></span><span className="mk-act"><b /></span></div>
       ))}
     </div>
   );
