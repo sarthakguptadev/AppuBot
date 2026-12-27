@@ -86,10 +86,24 @@ html[data-platform='web'] .chat-identity { --orb-size: 52px; --orb-tuck: 4px; pa
 html[data-platform='web'] .chat-identity .chat-identity-orb { width: auto; min-width: var(--orb-size); place-items: end center; background: none; border: 0; border-radius: 0; }
 html[data-platform='web'] .chat-identity .chat-identity-orb > span { align-items: flex-end; }
 html[data-platform='web'] .chat-identity .chat-identity-orb .ab-bot { margin-bottom: calc(-1 * var(--ab-under, 0px)); }
-/* its name, a bot's and a group's: the chat's own colour with a thin line round it */
-html[data-platform='web'] .chat-identity-name { background: var(--ab-content); border-color: color-mix(in srgb, var(--ab-fg) 14%, var(--ab-content)); }
-@media (hover: hover) {
-  html[data-platform='web'] .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-content)); }
+/* its name, a bot's and a group's, lifted off the chat rather than outlined on it: a soft see-through edge, lit from
+   above, over a small shadow. It is solid, so nothing going under it shows through. */
+html[data-platform='web'] .chat-identity-name {
+  --name-fill: var(--ab-content);
+  padding: 5px 9px 5px 13px; border: 0; background: var(--name-fill);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent),
+    0 1px 2px rgba(0, 0, 0, calc(var(--raised-shade, .12) * .7)), 0 5px 12px -3px rgba(0, 0, 0, calc(var(--raised-shade, .12) * 1.4));
+  transition: background-color 150ms ease;
 }
-html[data-platform='web'] .chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--ab-content)); }
+html[data-platform='web'] .chat-identity-chev { color: var(--ab-muted); opacity: 1; }
+@media (hover: hover) {
+  html[data-platform='web'] .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--name-fill)); }
+}
+html[data-platform='web'] .chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--name-fill)); }
+html[data-platform='web'] .chat-identity-btn:focus-visible .chat-identity-name { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform='web'] .chat-identity-btn { transition: scale 150ms var(--ease-out-quint); }
+  html[data-platform='web'] .chat-identity-btn:active { scale: .97; }
+}
 html[data-platform='web'] .chat-identity .chat-identity-dot { inset: auto; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }
