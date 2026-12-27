@@ -80,6 +80,9 @@ function askBot(card: DashboardCard, text: string): void {
   draftTo(card.botId!, text);
 }
 
+/** how long ⌘Z brings a removed card back: a little less than the 60 seconds the computer keeps it */
+const RESTORE_MS = 55_000;
+
 export function DashboardView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
@@ -216,7 +219,7 @@ function Board({ cards }: { cards: DashboardCard[] }) {
       if (!ok) return;
       const toast = `dashboard-removed-${card.id}`;
       const undo = () => void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle));
-      pushDone({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }] }, undo);
+      pushDone({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }] }, undo, RESTORE_MS);
     });
   };
 

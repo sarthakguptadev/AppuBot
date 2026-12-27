@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const build = vi.hoisted(() => ({ web: true }));
 vi.mock('./platform', async (orig) => {
@@ -16,6 +16,8 @@ beforeEach(() => {
   setState({ toasts: [], mainPage: 'dashboard', selectedBotId: 'b1', selectedGroupId: null, settingsSection: null });
   while (canUndoHere()) undoHere();
 });
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe('saying the person’s own action worked', () => {
   it('shows nothing on the web, and the notice on the desktop', () => {
@@ -47,5 +49,21 @@ describe('saying the person’s own action worked', () => {
     expect(canUndoHere()).toBe(false);
     undoHere();
     expect(undone).not.toHaveBeenCalled();
+  });
+
+  it('does nothing once the time an undo has is over, and goes on to the one before it', () => {
+    vi.useFakeTimers();
+    const undone: string[] = [];
+    pushDone({ title: 'Folder deleted', level: 'info' }, () => undone.push('folder'));
+    pushDone({ title: 'Card removed', level: 'info' }, () => undone.push('card'), 55_000);
+    vi.advanceTimersByTime(54_999);
+    expect(canUndoHere()).toBe(true);
+    vi.advanceTimersByTime(1);
+    undoHere();
+    expect(undone).toEqual(['folder']);
+    expect(canUndoHere()).toBe(false);
+    pushDone({ title: 'Card removed', level: 'info' }, () => undone.push('card'), 55_000);
+    undoHere();
+    expect(undone).toEqual(['folder', 'card']);
   });
 });
