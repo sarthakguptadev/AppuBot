@@ -8,12 +8,25 @@ import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
-import { COMPUTER_USE } from './platform';
+import { COMPUTER_USE, IS_WEB } from './platform';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
+export const SIDEBAR_MIN = 240;
+export const SIDEBAR_MAX = 380;
+/** the web app keeps it on this device (web/scheme-v4.js reads it before the app loads); the desktop app starts at its own each time */
+const LIST_WIDTH_KEY = 'appubot:listWidth';
+function loadListWidth(): number {
+  let kept = 0;
+  try { kept = IS_WEB ? Number(localStorage.getItem(LIST_WIDTH_KEY)) : 0; } catch { /* storage off */ }
+  return kept ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, kept)) : SIDEBAR_WIDTH;
+}
+export function setListWidth(sidebarWidth: number): void {
+  setState({ sidebarWidth });
+  if (IS_WEB) try { localStorage.setItem(LIST_WIDTH_KEY, String(sidebarWidth)); } catch { /* storage off: it just isn't kept */ }
+}
 /** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 36px buttons. */
 export const RAIL_WIDTH = 52;
 /** Settings' pages, in the order of its nav: one row each */
@@ -463,7 +476,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, workflowId: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   narrow: false, chatOpen: false,
-  rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
+  rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: loadListWidth(),
   settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };

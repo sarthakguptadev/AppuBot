@@ -18,6 +18,7 @@ import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
 import { useAskNudge } from '../../features/bots/askNudge';
 import { ReconnectBanner } from './Connection';
+import { StartDone } from './StartScreen';
 import { preloadDialogs } from './ModalHost';
 import { RightPanel } from './RightPanel';
 import { Rail } from './Rail';
@@ -275,7 +276,7 @@ export function MainLayout() {
           <ReconnectBanner />
           <CloudSyncStrip />
           <TeachBanner />
-          {cloudWaiting ? <CloudPane /> : null}
+          {cloudWaiting ? <CloudPane /> : <StartDone page={mainPage} />}
           {pages.map((page) => (
             <Activity key={page} mode={shown(mainPage === page)}>
               <div className="flex min-h-0 flex-1">

@@ -10,6 +10,7 @@ import { unreadMark, type Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, isMemoryNotice, isOldThreadLine, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
 import { Button, Icon, Spinner, StatusOrb, cn } from '../../components/ui';
+import { StartShape } from '../../components/layout/StartScreen';
 import { rpc } from '../../lib/gateway';
 import { connectionDropped, loadConversation } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
@@ -767,7 +768,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         {/* the list rising under a new message stays inside this, so its offset never adds to what the chat can scroll */}
         <div className="[overflow-y:clip]">
           <div ref={content} className="chat-column chat-transcript flex flex-col pt-4">
-            {loading ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
+            {loading ? <StartShape of="chat" fallback={<div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div>} /> : null}
             {failed ? (
               <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
                 <span className="text-ui text-muted">{t('app.error.loadThread')}</span>

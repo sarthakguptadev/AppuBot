@@ -4,7 +4,7 @@ import { native } from './native';
 import { macSettingsOf, setState, useStore } from './store';
 import { updateMacSettings } from './thisMac';
 
-/** what the web app's page started in (web/scheme-v1.js), which holds until the settings are known */
+/** what the web app's page started in (web/scheme-v4.js), which holds until the settings are known */
 const STARTED = typeof document === 'undefined' ? undefined : document.documentElement.dataset.scheme as 'light' | 'dark' | undefined;
 
 /** The colour scheme is this app's own: this Mac's setting, also with an AppuBot computer on screen (lib/thisMac.ts). */
