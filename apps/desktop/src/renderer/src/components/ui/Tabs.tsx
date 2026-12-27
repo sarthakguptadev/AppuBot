@@ -19,11 +19,11 @@ export const SEGMENT_SIZE = { sm: 'h-6 px-2.5 text-note', md: 'h-7 px-3 text-ui'
  * The chosen segment's chip, in place: picking another moves it there at once (nothing slides).
  * `raised`: a lifted chip on a track; else a flat fill, for a row with no track. `rect`: on `SEGMENT_TRACK_RECT`.
  */
-export function SegmentChip({ raised = true, rect = false }: { raised?: boolean; rect?: boolean }) {
+export function SegmentChip({ raised = true, rect = false, className }: { raised?: boolean; rect?: boolean; className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn('squircle absolute inset-0', rect ? 'rounded-[7px]' : 'ab-pill rounded-control-sm', raised ? 'bg-surface shadow-lift dark:bg-[rgba(255,255,255,.12)]' : 'bg-surface-2')}
+      className={cn('squircle absolute inset-0', rect ? 'rounded-[7px]' : 'ab-pill rounded-control-sm', raised ? 'bg-surface shadow-lift dark:bg-[rgba(255,255,255,.12)]' : 'bg-surface-2', className)}
     />
   );
 }

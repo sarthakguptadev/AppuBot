@@ -37,6 +37,9 @@
    row of a card is the same height whatever its control; a label in the text colour, a description under it in
    grey. A row drawn as a block centres what it holds; a table's rows (dense) keep their own height. */
 .settings-sheet .settings-row { padding: var(--st-row-pad) var(--st-inset); min-height: var(--st-row); }
+/* a switch stays at the end of its row in a window as narrow as a phone's, where wider controls go under the title */
+.settings-sheet .settings-row > div:has(> div > [data-slot="switch"]:only-child) { flex-direction: row; align-items: center; justify-content: space-between; }
+.settings-sheet .settings-row > div > div:has(> [data-slot="switch"]:only-child) { width: auto; }
 .settings-sheet .settings-row.settings-row-dense { min-height: 0; }
 .settings-sheet .settings-row:not(.flex, .grid) { display: flex; flex-direction: column; justify-content: center; }
 .settings-sheet .settings-row-title { font-size: var(--st-text); line-height: var(--st-line); font-weight: 400; letter-spacing: normal; }

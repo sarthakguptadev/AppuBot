@@ -75,7 +75,7 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <div className="relative ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
         <Icon icon={PLATFORM_ICON[d.platform] ?? MonitorSmartphone} size={18} />
-        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--ab-bg)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
+        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--st-card)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
       </div>
       {/* where the name and the buttons don't fit side by side, the buttons go under it */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
@@ -239,7 +239,12 @@ export function DevicesSection() {
         action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
-        {!others.length && forBots ? <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>{t('devices.signedIn.none')}</div> : null}
+        {!others.length && forBots ? (
+          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted')}>
+            <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2"><Icon icon={Smartphone} size={18} /></span>
+            <span className="min-w-0 flex-1 text-balance">{t('devices.signedIn.none')}</span>
+          </div>
+        ) : null}
         {!others.length && !forBots ? (
           <EmptyState
             icon={Smartphone}

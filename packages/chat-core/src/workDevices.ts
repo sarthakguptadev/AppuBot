@@ -12,6 +12,8 @@ export function sortedDevices(devices: readonly WorkDevice[]): WorkDevice[] {
 }
 
 export const deviceSize = (s: CloudShape): string => shapeText(s);
+/** A size's cores under its memory, where the two are told apart (`shapeShort` says them in one line); a unit, the same in every language. */
+export const sizeCores = (o: Pick<CloudShape, 'cpu'>): string => `${o.cpu} vCPU`;
 export const deviceState = (state: WorkDevice['state']): string => t(`devices.state.${state}`);
 
 /** What a person must know of one and its state doesn't say: why it didn't start, when what is on it is deleted. */

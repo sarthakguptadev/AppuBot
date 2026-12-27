@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { parseConnectorImport, type Connector, type ConnectorSave, type ConnectorTransport } from '@appubot/protocol';
-import { ChevronLeft, ChevronRight, ClipboardPaste, Globe, LogIn, LogOut, Pencil, Plus, RefreshCw, Terminal, Trash2, X, type IconComponent } from '../../components/ui/icons';
+import { ChevronRight, ClipboardPaste, Globe, LogIn, LogOut, Pencil, Plus, RefreshCw, Terminal, Trash2, X, type IconComponent } from '../../components/ui/icons';
 import {
   BotAvatar, Button, CardSection, Dialog, FIELD_HINT, FIELD_LABEL, Field, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION,
   SETTINGS_ROW_TITLE, SettingsSegmented, Spinner, StatusDot, Switch, Textarea, cn,
@@ -173,7 +173,7 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
           </Field>
           <div className="flex flex-col gap-1.5">
             <span className={FIELD_LABEL}>{tr('apps.cd.connection')}</span>
-            <SettingsSegmented label={tr('apps.cd.connection')} value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
+            <SettingsSegmented fill label={tr('apps.cd.connection')} value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
             <span className={FIELD_HINT}>{tr('apps.cd.connection.hint')}</span>
           </div>
           <Pairs
@@ -374,12 +374,8 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
       open
       onClose={onClose}
       size={step.kind === 'view' ? 'lg' : 'md'}
-      title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : back ? (
-        <span className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={tr('common.back')} onClick={() => setStep(back)} className="-ms-2" />
-          {text.title}
-        </span>
-      ) : text.title}
+      title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : text.title}
+      onBack={back ? () => setStep(back) : undefined}
       description={text.description}
       footer={step.kind === 'form' || step.kind === 'paste' ? <div ref={setFooter} className="contents" /> : undefined}
     >

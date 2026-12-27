@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { createPortal } from 'react-dom';
 import { CUSTOM_PRESET_ID, presetApis, presetBaseUrl, type PresetNote, type ProviderPreset } from '@appubot/connections';
 import { ENDPOINT_PRESETS, USAGE_COMMAND_MAX, type EndpointApi, type EndpointKind, type ModelEndpoint, type PlanId } from '@appubot/protocol';
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus, Search } from '../../components/ui/icons';
+import { Check, ChevronRight, ExternalLink, Plus, Search } from '../../components/ui/icons';
 import { Badge, Button, Dialog, FIELD_LABEL, Field, Icon, Input, SETTINGS_CARD, SETTINGS_ROW_DESCRIPTION, SettingsSegmented, Switch, Textarea, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
@@ -270,7 +270,7 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
         </Field>
       ) : null}
       {own ? (
-        <SettingsSegmented label={tr('agents.add.api')} value={api} onChange={(v) => { setApi(v); setFound(edit ? found : null); }} options={apis.map((a) => ({ value: a, label: API_LABEL[a] }))} />
+        <SettingsSegmented fill label={tr('agents.add.api')} value={api} onChange={(v) => { setApi(v); setFound(edit ? found : null); }} options={apis.map((a) => ({ value: a, label: API_LABEL[a] }))} />
       ) : null}
       {preset ? (preset.fields ?? []).map((f) => (
         <Field key={f.id} label={FIELD_KEY[f.id] ? tr(FIELD_KEY[f.id]!) : f.label}>
@@ -443,7 +443,7 @@ function ItemPane({ item, registry, onDone, actions, way: first = 0 }: { item: A
   return (
     <div className="flex flex-col gap-4">
       {item.ways.length > 1 ? (
-        <SettingsSegmented label={itemName(item)} value={String(at)} onChange={(v) => setAt(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
+        <SettingsSegmented fill label={itemName(item)} value={String(at)} onChange={(v) => setAt(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
       ) : null}
       <WayPane key={at} way={way} registry={registry} onDone={onDone} actions={actions} />
     </div>
@@ -497,12 +497,12 @@ export function AddDialog({ registry, edit, plan, onClose }: { registry: Registr
       title={
         back ? (
           <span className="flex items-center gap-2">
-            <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={tr('common.back')} onClick={() => setStep({ kind: 'list' })} className="-ms-2" />
             <AddMark mark={step.item.mark} name={title} size={24} />
             {title}
           </span>
         ) : title
       }
+      onBack={back ? () => setStep({ kind: 'list' }) : undefined}
       footer={step.kind === 'list' ? undefined : <div ref={setFooter} className="contents" />}
     >
       {step.kind === 'list' ? <List items={items} onOpen={(item) => setStep({ kind: 'item', item })} />

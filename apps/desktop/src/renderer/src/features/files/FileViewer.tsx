@@ -187,7 +187,7 @@ export function FileViewer() {
       onClose={closeFileViewer}
       size="xl"
       title={file ? fileTitle(file) : ''}
-      headerAction={kind ? <div className="-mt-1 flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-8 place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
+      headerAction={kind ? <div className="flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-8 place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
       bodyClassName="p-0!"
       footer={file ? (
         <>

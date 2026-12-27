@@ -23,6 +23,8 @@ html:not([data-narrow]) .settings-size .menu-row { height: 36px; }
 /* the dialogs Settings opens read as its pages do: small grey labels, names in the plain weight */
 .settings-size .card-section-title { font-size: var(--text-ui); font-weight: 400; color: var(--ab-muted); }
 .settings-size .settings-row-title { font-weight: 400; }
+/* and their cards have the page's hairline for an edge, no shadow of their own */
+.settings-size:not(.settings-sheet) .settings-card { border: var(--ab-hair) solid var(--ab-hairline); box-shadow: none; }
 /* line icons carry their size as an attribute: each a step up, beside the larger text */
 :where(html:not([data-narrow]) .settings-size) svg:is([width="11"], [width="12"]) { width: 13px; height: 13px; }
 :where(html:not([data-narrow]) .settings-size) svg:is([width="13"], [width="14"]) { width: 16px; height: 16px; }

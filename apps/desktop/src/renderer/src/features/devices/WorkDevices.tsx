@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { deleteNote, deviceNote, deviceSize, deviceState, sortedDevices } from '@appubot/chat-core';
 import type { WorkDevice, WorkDeviceAsks } from '@appubot/protocol';
 import { ChevronLeft, ChevronRight, Laptop, Monitor, Plus } from '../../components/ui/icons';
-import { Button, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Switch, cn } from '../../components/ui';
+import { Button, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, StatusDot, Switch, cn } from '../../components/ui';
 import { confirm, toastCallError } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -27,10 +27,14 @@ export function useLoadDevices(open: boolean): void {
   useEffect(() => { if (open && page) { void loadWorkDevices(); void loadThisLaptop(); } }, [open, page, team]);
 }
 
-export function DeviceTile({ kind }: { kind: string }) {
+const DOT = { starting: 'warn', on: 'online', asleep: 'idle', offline: 'idle', failed: 'error' } as const;
+
+/** Its kind on a disc; `state`: a dot of its colour too, as the places signed in have. */
+export function DeviceTile({ kind, state }: { kind: string; state?: WorkDevice['state'] }) {
   return (
-    <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
+    <span className="ab-pill squircle relative flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
       <Icon icon={kind === 'laptop' ? Laptop : Monitor} size={18} />
+      {state ? <StatusDot tone={DOT[state]} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--st-card)]" /> : null}
     </span>
   );
 }
@@ -49,7 +53,7 @@ export function WorkDevicesGroup({ onOpen }: { onOpen: (id: string) => void }) {
       action={list ? <Button size="xs" variant="outline" icon={Plus} onClick={() => setAdding(true)}>{t('devices.add')}</Button> : undefined}
     >
       {devices.length ? devices.map((d) => <DeviceRow key={d.id} device={d} now={now} onOpen={() => onOpen(d.id)} />)
-        : list ? <SettingsEmptyState>{t('devices.none')}</SettingsEmptyState>
+        : list ? <SettingsEmptyState><DeviceTile kind="stays" /><span className="min-w-0 flex-1 text-balance">{t('devices.none')}</span></SettingsEmptyState>
         : failed ? <SettingsError onRetry={() => void loadWorkDevices()}>{t('devices.readFailed')}</SettingsError>
         : <SectionLoading />}
       {adding ? <AddDeviceDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); onOpen(id); }} /> : null}
@@ -62,7 +66,7 @@ function DeviceRow({ device: d, now, onOpen }: { device: WorkDevice; now: number
   const size = d.shape ? deviceSize(d.shape) : '';
   return (
     <button type="button" onClick={onOpen} className={cn(SETTINGS_ROW, SETTINGS_ROW_BUTTON)}>
-      <DeviceTile kind={d.kind} />
+      <DeviceTile kind={d.kind} state={d.state} />
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate', SETTINGS_ROW_TITLE)}>{d.name}</span>
         {note || size ? <span className={cn('mt-0.5 block', SETTINGS_ROW_DESCRIPTION, !note && 'truncate')}>{note ? <span className="text-warning">{note}</span> : size}</span> : null}
@@ -110,12 +114,12 @@ export function DeviceDetail({ id, onBack }: { id: string; onBack: () => void })
     : null;
   return (
     <div>
-      <div className={cn('mb-3 flex items-center gap-1', !narrow && '-ms-2')}>
-        {/* (a narrow window's one Back is in the page's header) */}
-        {narrow ? null : <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('common.back')} onClick={onBack} />}
+      <div className="mb-3 flex items-center px-[var(--st-inset)]">
+        {/* the arrow drawn on the text's edge, as a dialog's is (a narrow window's one Back is in the page's header) */}
+        {narrow ? null : <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={onBack} className="-ms-3" />}
         <h2 className={cn('min-w-0 truncate', SETTINGS_ROW_TITLE)}>{d.name}</h2>
       </div>
-      <SettingsGroup>
+      <SettingsGroup className="mt-0!">
         <SettingRow title={t('bots.name')}><DeviceName key={d.name} name={d.name} onSave={rename} /></SettingRow>
         {d.shape ? <InfoRow label={t('devices.size')}>{deviceSize(d.shape)}</InfoRow> : null}
         <SettingRow title={t('devices.state')} description={note ? <span className="text-warning">{note}</span> : undefined}>
