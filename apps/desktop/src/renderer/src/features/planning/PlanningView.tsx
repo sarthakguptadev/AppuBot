@@ -10,7 +10,6 @@ import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
 import { leavePage } from '../../components/layout/chatNav';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
-import { useStartRead } from '../../components/layout/StartScreen';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
@@ -146,7 +145,6 @@ export function PlanningView() {
   }, [connected, tries]);
   useZoneMove(routines, answer === 'ok');
   const loading = !readBefore && answer !== 'ok' && answer !== 'failed';
-  useStartRead('planning', !loading);
   const failed = !readBefore && answer === 'failed';
   const empty = !loading && !failed && routines.length === 0;
   const clockDay = clockChangeIn(view === 'month' ? shown.filter((d) => new Date(d).getMonth() === month) : shown);

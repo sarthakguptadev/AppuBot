@@ -8,7 +8,7 @@ import { useCloudLink } from '../../features/cloud/cloudClient';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useT } from '../../lib/i18n';
 import { cloudWords } from '../../features/cloud/cloudWords';
-import { startShown } from '../../web/startScreen';
+import { startLogo, startShown } from '../../web/startScreen';
 import { StartSlow, StartWords } from './StartScreen';
 
 /**
@@ -67,19 +67,22 @@ export function ConnectionOverlay() {
 }
 
 /**
- * The loading screen. On the web the page's own grey blocks are up already (web.html, web/startScreen.ts), so it only adds
- * words over them when it takes long or fails; elsewhere one flat colour edge to edge, the chat's own, with the icon.
+ * The loading screen. On the web the page's own logo is up already (web.html, web/startScreen.ts), so it only adds words
+ * under it when it takes long or fails; elsewhere one flat colour edge to edge, the chat's own, with the icon.
  */
 export function Splash({ error }: { error?: string }) {
   const t = useT();
   if (startShown()) {
     return error ? (
       <StartWords>
-        <p role="alert" className="text-copy text-muted">{t('nav.conn.gatewayError', { error })}</p>
+        <p role="alert" data-start-failed className="text-copy text-muted">{t('nav.conn.gatewayError', { error })}</p>
         <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{t('nav.conn.relaunch')}</Button>
       </StartWords>
     ) : <div className="h-full"><StartSlow /></div>;
   }
+  // the web, once the app was in: the same logo again
+  const logo = error ? '' : startLogo();
+  if (logo) return <div role="status" aria-label={t('ui.loading')} className="relative h-full bg-content"><div aria-hidden className="appu" dangerouslySetInnerHTML={{ __html: logo }} /></div>;
   return (
     <div className="drag relative bg-content flex h-full items-center justify-center overflow-hidden">
       <div className="no-drag relative flex flex-col items-center gap-4 text-center">

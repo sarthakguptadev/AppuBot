@@ -17,7 +17,7 @@ export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | '
 export const SIDEBAR_WIDTH = 308;
 export const SIDEBAR_MIN = 240;
 export const SIDEBAR_MAX = 380;
-/** the web app keeps it on this device (web/scheme-v4.js reads it before the app loads); the desktop app starts at its own each time */
+/** the web app keeps it on this device; the desktop app starts at its own each time */
 const LIST_WIDTH_KEY = 'appubot:listWidth';
 function loadListWidth(): number {
   let kept = 0;

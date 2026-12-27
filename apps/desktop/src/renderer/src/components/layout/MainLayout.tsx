@@ -281,7 +281,7 @@ export function MainLayout() {
           <ReconnectBanner />
           <CloudSyncStrip />
           <TeachBanner />
-          {cloudWaiting ? <CloudPane /> : <StartDone page={mainPage} />}
+          {cloudWaiting ? <CloudPane /> : <StartDone />}
           {pages.map((page) => (
             <Activity key={page} mode={shown(mainPage === page)}>
               <div className="flex min-h-0 flex-1">
