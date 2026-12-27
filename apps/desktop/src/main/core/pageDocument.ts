@@ -12,9 +12,9 @@
 export type PageTheme = 'light' | 'dark';
 
 const THEMES: Record<PageTheme, string> = {
-  dark: '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:transparent;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#f58056;--thumb:rgba(255,255,255,.07);'
+  dark: '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:transparent;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#f58056;--control:#f58056;--thumb:rgba(255,255,255,.07);'
     + '--c1:#f58056;--c2:#4c9dff;--c3:#90c85b;--c4:#ffb94a;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;',
-  light: '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:transparent;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#ee7944;--thumb:rgba(0,0,0,.1);'
+  light: '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:transparent;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#ee7944;--control:#d95c24;--thumb:rgba(0,0,0,.1);'
     + '--c1:#ee7944;--c2:#2e8eff;--c3:#3f9f1f;--c4:#d99a1a;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;',
 };
 
@@ -52,11 +52,12 @@ const BASE = [
  * What a Dashboard card's own page starts from besides: its text keeps to the card's title, and the controls a page
  * uses plain (fields, menus, ticks, sliders, meters, buttons) are the app's. No rule is stronger than one for a bare tag, so
  * any rule of the page's own wins; and a field takes the text colour around it on a see-through fill, so it reads on a
- * page that paints its own background too.
+ * page that paints its own background too. `--control` is the accent, deeper in light: with a paler one a browser draws
+ * the empty part of a slider or a progress bar nearly black.
  */
 const CARD = [
   'html,body{font-size:13px;}body{padding:8px 12px 12px;}',
-  ':where(input,select,textarea,progress,meter){accent-color:var(--accent);outline:0;}',
+  ':where(input,select,textarea,progress,meter){accent-color:var(--control);outline:0;}',
   ':where(input:not([type=range],[type=checkbox],[type=radio],[type=color],[type=file],[type=button],[type=submit],[type=reset]),select,textarea){box-sizing:border-box;min-height:32px;padding:4px 12px;border:1px solid var(--border);border-radius:999px;background-color:var(--surface);}',
   ':where(textarea){min-height:64px;border-radius:var(--radius);padding:8px 12px;resize:vertical;}',
   'input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}:where(input[type=number]){-moz-appearance:textfield;}',
