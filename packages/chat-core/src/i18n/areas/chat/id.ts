@@ -181,7 +181,7 @@ export default {
   'chat.setup.computerAccess': 'Izinkan {name} memakai {machine} Anda',
   'chat.setup.notifications': 'Aktifkan notifikasi',
   'chat.firstBot.title': 'Buat bot pertama Anda',
-  'chat.firstBot.body': 'Bot adalah pembantu dengan tugas, ruang kerja, dan memorinya sendiri. Bot memakai {thisMachine} dan membalas Anda di ponsel dan di Telegram.',
+  'chat.firstBot.body': 'Beri nama dan tugas, lalu katakan di chat apa yang Anda perlukan.',
   'chat.firstBot.new': 'Bot baru',
   'chat.tool.noOutput': 'Tidak ada output',
   'chat.tool.newFile': 'file baru',

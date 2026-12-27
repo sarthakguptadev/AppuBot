@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { intlLocale } from '@appubot/chat-core';
-import { ArtCard, EmptyPage } from '../../components/layout/EmptyPage';
+import { ArtCard, ArtFace, EmptyPage } from '../../components/layout/EmptyPage';
 import { BotAvatar, Button, Menu, cn } from '../../components/ui';
 import { CHECK_PATH, Plus } from '../../components/ui/icons';
 import { ui } from '../../lib/store';
@@ -83,13 +83,7 @@ export function PlanStart({ bots }: { bots: Bot[] }) {
 
 const Check = () => <svg viewBox="0 0 24 24" className="plan-art-mark"><path pathLength={1} d={CHECK_PATH} className="plan-art-check" /></svg>;
 const Dot = ({ next }: { next?: boolean }) => <svg viewBox="0 0 24 24" className="plan-art-mark"><circle cx="12" cy="12" r="7" fill={next ? 'var(--empty-ink)' : 'color-mix(in srgb, var(--page-fg) 22%, transparent)'} /></svg>;
-/** a bot's face: round, two eyes */
-const Face = ({ quiet }: { quiet?: boolean }) => (
-  <svg viewBox="0 0 24 24" className="plan-art-face">
-    <circle cx="12" cy="12" r="12" fill={quiet ? 'color-mix(in srgb, var(--page-fg) 22%, transparent)' : 'var(--empty-ink)'} />
-    {[8.4, 15.6].map((x) => <ellipse key={x} cx={x} cy="11" rx="1.7" ry="2.5" fill="#fff" />)}
-  </svg>
-);
+const Face = ({ quiet }: { quiet?: boolean }) => <ArtFace ink={quiet ? 'color-mix(in srgb, var(--page-fg) 22%, transparent)' : undefined} className="plan-art-face" />;
 
 /** a clock, a day with a run done, the next one and one to come, and what a run brings back */
 function Drawing() {

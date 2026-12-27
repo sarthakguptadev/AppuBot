@@ -1,5 +1,6 @@
 // A page with nothing on it yet, in the middle of the page: a small drawing of what goes on it (three cards, shapes for
-// words), a title, a line and the button that starts it. The Dashboard and Planning start with it.
+// words), a title, a line and the button that starts it. The Dashboard, Planning, the
+// Library and the chat with no bots start with it.
 import type { ReactNode } from 'react';
 import './emptyPage.css';
 
@@ -13,6 +14,16 @@ export function EmptyPage({ art, title, line, children }: { art: ReactNode; titl
       </div>
       {children}
     </div>
+  );
+}
+
+/** a bot's face: round, two eyes */
+export function ArtFace({ ink = 'var(--empty-ink)', className }: { ink?: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className}>
+      <circle cx="12" cy="12" r="12" fill={ink} />
+      {[8.4, 15.6].map((x) => <ellipse key={x} cx={x} cy="11" rx="1.7" ry="2.5" fill="var(--empty-eye, #fff)" />)}
+    </svg>
   );
 }
 

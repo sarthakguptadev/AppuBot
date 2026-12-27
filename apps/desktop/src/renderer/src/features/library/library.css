@@ -25,3 +25,16 @@ html[data-platform='web']:not([data-narrow]) .lib-side-top { padding-top: var(--
 .lib-top { display: flex; flex: none; align-items: center; gap: 12px; height: var(--page-row); padding-inline: 16px; }
 .lib-top .page-bare-actions { flex: none; }
 .lib-top .lib-types { min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; padding: 0; overflow-x: auto; scrollbar-width: none; }
+
+/* No files yet (LibraryStart.tsx): a clip's play mark and a picture, drawn in the page's own pixels (--u, emptyPage.css).
+   The page's buttons stay over it. */
+.lib-files:has(> .empty-page) > .lib-top { position: relative; z-index: 1; }
+.lib-art-clip { width: calc(78 * var(--u)); height: calc(78 * var(--u)); overflow: visible; fill: none; stroke: var(--page-fg); stroke-width: 6; stroke-linejoin: round; }
+.lib-art-clip path { fill: var(--page-fg); }
+.lib-art-picture { flex: none; width: 100%; height: calc(128 * var(--u)); }
+.lib-art-sky { fill: color-mix(in srgb, var(--page-fg) 5%, transparent); }
+.lib-art-sun { fill: var(--empty-ink); animation: lib-sun 900ms cubic-bezier(0.33, 1, 0.68, 1) 200ms both; }
+.lib-art-hills { clip-path: inset(0 round 12px); }
+.lib-art-ridge { fill: none; stroke: var(--empty-ink); stroke-width: 3; stroke-linecap: round; }
+@keyframes lib-sun { from { opacity: 0; transform: translateY(24px); } }
+@media (prefers-reduced-motion: reduce) { .lib-art-sun { animation: none; } }

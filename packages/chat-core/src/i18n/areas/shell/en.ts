@@ -1283,7 +1283,9 @@ export const en = {
   // the Library: every file shared in the chats
   'library.title': 'Library',
   'library.search': 'Search files',
-  'library.empty': 'Nothing shared yet',
+  'library.start.title': 'Add your first file',
+  'library.start.line': 'Everything you and your bots share in chat is kept here.',
+  'library.start.share': 'Share a file',
   'library.none': 'Nothing found',
   'library.goToChat': 'Go to chat',
   'library.who.all': 'Everyone',

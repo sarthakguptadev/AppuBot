@@ -6,7 +6,7 @@
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
-import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
+import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
 import { Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { MotionConfig } from 'motion/react';
@@ -25,6 +25,7 @@ import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
 import { FoldersContext, useFolders, type FolderOps } from './useFolders';
 import { FolderTiles } from './FolderTiles';
+import { LibraryStart } from './LibraryStart';
 import { canNest, subtreeOf, tilesFor } from './folders';
 import { SelectionBar, type BarFace } from './SelectionBar';
 import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
@@ -355,6 +356,8 @@ export function LibraryView() {
   /** the page as a place to drop on, once a drag has opened it */
   const pageDrop = sprung && dragging ? (f.place.kind === 'folder' ? { kind: 'folder', folderId: f.place.folderId } : f.place.kind === 'bot' ? { kind: 'bot', botId: f.place.botId } : null) : null;
 
+  /** no files at all: the page's start instead of its list */
+  const start = !reading && failed === null && !items?.length && !tiles.length && !filtered && f.place.kind === 'all';
   let body: ReactNode;
   if (reading) body = <Loading view={view} />;
   else if (failed !== null) {
@@ -380,8 +383,7 @@ export function LibraryView() {
         className="py-28"
         action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
-    ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
-      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
+    ) : start ? null : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   // on the web the page has one row: the chips and the actions over the files, level with the search beside them
@@ -452,6 +454,7 @@ export function LibraryView() {
                 {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
               </div>
             </div>
+            {start ? <LibraryStart /> : null}
             {sel.keys.size || busy ? (
               <SelectionBar
                 count={busy ? picked.length : sel.keys.size}

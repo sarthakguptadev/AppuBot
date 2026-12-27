@@ -184,7 +184,7 @@ export default {
   'chat.setup.computerAccess': '{name} deinen {machine} nutzen lassen',
   'chat.setup.notifications': 'Mitteilungen einschalten',
   'chat.firstBot.title': 'Erstell deinen ersten Bot',
-  'chat.firstBot.body': 'Ein Bot ist ein Helfer mit eigener Aufgabe, eigenem Arbeitsbereich und eigenem Gedächtnis. Er nutzt {thisMachine} und antwortet dir auf deinem Handy und in Telegram.',
+  'chat.firstBot.body': 'Gib ihm einen Namen und eine Aufgabe und schreib ihm im Chat, was du brauchst.',
   'chat.firstBot.new': 'Neuer Bot',
   'chat.tool.noOutput': 'Keine Ausgabe',
   'chat.tool.newFile': 'neue Datei',

@@ -181,7 +181,7 @@ export default {
   'chat.setup.computerAccess': 'Cho {name} dùng {machine} của bạn',
   'chat.setup.notifications': 'Bật thông báo',
   'chat.firstBot.title': 'Tạo bot đầu tiên của bạn',
-  'chat.firstBot.body': 'Bot là một trợ thủ có công việc, không gian làm việc và bộ nhớ riêng. Nó dùng {thisMachine} và trả lời bạn trên điện thoại và trong Telegram.',
+  'chat.firstBot.body': 'Đặt tên và giao việc cho bot, rồi nhắn trong trò chuyện điều bạn cần.',
   'chat.firstBot.new': 'Bot mới',
   'chat.tool.noOutput': 'Không có đầu ra',
   'chat.tool.newFile': 'tệp mới',

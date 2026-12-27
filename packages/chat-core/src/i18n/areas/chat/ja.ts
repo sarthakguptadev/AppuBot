@@ -181,7 +181,7 @@ export default {
   'chat.setup.computerAccess': '{name} に{machine}の使用を許可',
   'chat.setup.notifications': '通知をオンにする',
   'chat.firstBot.title': '最初のボットを作成',
-  'chat.firstBot.body': 'ボットは、自分の仕事、ワークスペース、メモリを持つアシスタントです。{thisMachine}を使い、スマートフォンや Telegram であなたに返信します。',
+  'chat.firstBot.body': '名前と仕事を決めたら、必要なことをチャットで伝えましょう。',
   'chat.firstBot.new': '新しいボット',
   'chat.tool.noOutput': '出力なし',
   'chat.tool.newFile': '新しいファイル',

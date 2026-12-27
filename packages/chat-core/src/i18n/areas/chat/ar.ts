@@ -196,7 +196,7 @@ export default {
   'chat.setup.computerAccess': 'اسمح لـ{name} باستخدام {machine}',
   'chat.setup.notifications': 'شغّل الإشعارات',
   'chat.firstBot.title': 'أنشئ روبوتك الأول',
-  'chat.firstBot.body': 'الروبوت مساعد له مهمته ومساحة عمله وذاكرته الخاصة. يعمل على {thisMachine} ويرد عليك على هاتفك وفي Telegram.',
+  'chat.firstBot.body': 'امنحه اسمًا ومهمة، ثم أخبره في المحادثة بما تحتاجه.',
   'chat.firstBot.new': 'روبوت جديد',
   'chat.tool.noOutput': 'لا مخرجات',
   'chat.tool.newFile': 'ملف جديد',

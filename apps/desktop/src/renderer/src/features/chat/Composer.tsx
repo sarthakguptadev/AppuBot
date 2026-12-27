@@ -22,7 +22,7 @@ import { getState, pushToast, ui, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
-import { drafts, withFileLines, type PendingImage } from './attachments';
+import { drafts, pickBrowserFiles, withFileLines, type PendingImage } from './attachments';
 import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
@@ -44,7 +44,7 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
-import { DROP_EVENT, type DropRequest } from './DropZone';
+import { DROP_EVENT, takeFiles, type DropRequest } from './DropZone';
 import { pasteAsFile } from './pasteFile';
 import { glideHeight } from './heightGlide';
 import { Popover } from '../../components/ui';
@@ -208,15 +208,6 @@ export const SEND = cn(
   'focus-visible:outline-none disabled:opacity-20',
 );
 
-/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
-function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.onchange = () => { const files = Array.from(input.files ?? []); if (files.length) onFiles(files); };
-  input.click();
-}
-
 const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none aria-expanded:bg-surface-3 aria-expanded:text-fg';
 
 /**
@@ -318,7 +309,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     window.addEventListener(QUOTE_EVENT, onQuote);
     return () => window.removeEventListener(QUOTE_EVENT, onQuote);
   }, [thread?.id]);
-  // files dropped on the chat around it (DropZone)
+  // files dropped on the chat around it, or left for it by another page (DropZone)
   const addDropped = useRef<(files: globalThis.File[]) => void>(() => undefined);
   useEffect(() => {
     const onDrop = (e: Event) => {
@@ -326,6 +317,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (d.draftKey === draftKey) { addDropped.current(d.files); ta.current?.focus(); }
     };
     window.addEventListener(DROP_EVENT, onDrop);
+    const files = takeFiles(draftKey);
+    if (files.length) addDropped.current(files);
     return () => window.removeEventListener(DROP_EVENT, onDrop);
   }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);

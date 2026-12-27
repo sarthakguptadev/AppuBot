@@ -20,4 +20,13 @@ export function withFileLines(text: string, paths: string[]): string {
   return `${text.trim()}\n\n${paths.map((p) => `Files: ${p}`).join('\n')}`.trim();
 }
 
+/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. Nothing happens when it's cancelled. */
+export function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.onchange = () => { const files = Array.from(input.files ?? []); if (files.length) onFiles(files); };
+  input.click();
+}
+
 export { drafts } from './drafts';

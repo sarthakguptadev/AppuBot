@@ -1,0 +1,13 @@
+/* The chat page with no bots yet (FirstBot.tsx), drawn in the page's own pixels (--u, emptyPage.css) */
+.empty-card:has(> .first-art-row) { justify-content: space-between; }
+.first-art-bot { --empty-eye: var(--page-card); width: calc(78 * var(--u)); height: calc(78 * var(--u)); }
+.first-art-row { display: flex; align-items: flex-end; gap: calc(8 * var(--u)); width: 100%; }
+.first-art-row[data-mine] { justify-content: flex-end; }
+.first-art-face { flex: none; width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.first-art-said { display: flex; flex-direction: column; gap: calc(8 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(16 * var(--u)); background: color-mix(in srgb, var(--page-fg) 6%, transparent); }
+.empty-card .first-art-said i { width: calc(124 * var(--u)); }
+.empty-card .first-art-said i + i { width: calc(84 * var(--u)); }
+.first-art-row[data-mine] .first-art-said { background: var(--empty-ink); }
+.empty-card .first-art-row[data-mine] i { width: calc(96 * var(--u)); background: rgba(255, 255, 255, 0.75); }
+.first-art-said:has(b) { flex-direction: row; gap: calc(5 * var(--u)); }
+.first-art-said b { width: calc(7 * var(--u)); height: calc(7 * var(--u)); border-radius: 99px; background: color-mix(in srgb, var(--page-fg) 30%, transparent); }
