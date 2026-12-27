@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': '채팅에만 남기기',
   'routines.dialog.enabled': '사용',
   'routines.dialog.enabledDesc': '끄면 루틴은 남지만 실행되지 않습니다.',
+  'routines.dialog.more': '옵션 더 보기',
   'routines.error.run': '루틴을 실행할 수 없습니다',
   'routines.running': '“{name}” 실행 중',
   'routines.error.update': '루틴을 업데이트할 수 없습니다',

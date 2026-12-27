@@ -9,6 +9,9 @@ import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { useT } from '../../lib/i18n';
+import { useBrainComputer } from '../brain/brainSandbox';
+import { useCloudLink } from '../cloud/cloudClient';
+import { IS_WEB } from '../../lib/platform';
 import { SchedulePicker } from '../routines/SchedulePicker';
 import { DEFAULT_SENTENCE, dateValue, scheduleFields, type Sentence } from '../routines/scheduleSentence';
 import { droppedSettings, localZone, startTime } from './plan';
@@ -129,6 +132,9 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [missed, setMissed] = useState<'skip' | 'once' | null>(null);
   const onMissed = missed ?? (sched.kind === 'once' ? 'once' : 'skip');
   const [newThread, setNewThread] = useState(false);
+  // a bot in the cloud runs whether the app is open or not
+  const team = useCloudLink((s) => s.team);
+  const inCloud = useBrainComputer(team) && IS_WEB;
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -262,7 +268,6 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxHeight={180}
             placeholder={t('routines.dialog.promptPlaceholder')}
             aria-invalid={tried && noPrompt}
-            className="min-h-[calc(3lh+16px)]"
           />
           {caption(tried && noPrompt, t('planning.create.needPrompt'))}
         </label>
@@ -272,10 +277,12 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             { value: 'skip', label: t('planning.create.onLimit.skip') },
           ]} />
         )}
-        <Choice label={t('planning.create.onMissed')} value={onMissed} onChange={setMissed} options={[
-          { value: 'skip', label: t('planning.create.onMissed.skip') },
-          { value: 'once', label: t('planning.create.onMissed.once') },
-        ]} />
+        {inCloud ? null : (
+          <Choice label={t('planning.create.onMissed')} value={onMissed} onChange={setMissed} options={[
+            { value: 'skip', label: t('planning.create.onMissed.skip') },
+            { value: 'once', label: t('planning.create.onMissed.once') },
+          ]} />
+        )}
         <div className="flex items-center justify-between gap-3">
           <span className={label}>{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />

@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': 'Simpan di obrolan saja',
   'routines.dialog.enabled': 'Aktif',
   'routines.dialog.enabledDesc': 'Jika nonaktif, rutinitas tetap ada tanpa dijalankan.',
+  'routines.dialog.more': 'Opsi lainnya',
   'routines.error.run': 'Rutinitas tidak bisa dijalankan',
   'routines.running': 'Menjalankan “{name}”',
   'routines.error.update': 'Rutinitas tidak bisa diperbarui',

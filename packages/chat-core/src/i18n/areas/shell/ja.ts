@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': 'チャットに残すだけ',
   'routines.dialog.enabled': '有効',
   'routines.dialog.enabledDesc': 'オフにすると、ルーティンは実行されずに保存されます。',
+  'routines.dialog.more': 'その他のオプション',
   'routines.error.run': 'ルーティンを実行できませんでした',
   'routines.running': '「{name}」を実行中',
   'routines.error.update': 'ルーティンを更新できませんでした',

@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'শুধু চ্যাটেই রাখুন',
   'routines.dialog.enabled': 'চালু',
   'routines.dialog.enabledDesc': 'বন্ধ থাকলে রুটিন থাকে, কিন্তু চলে না।',
+  'routines.dialog.more': 'আরও বিকল্প',
   'routines.error.run': 'রুটিন চালানো যায়নি',
   'routines.running': '“{name}” চলছে',
   'routines.error.update': 'রুটিন আপডেট করা যায়নি',
