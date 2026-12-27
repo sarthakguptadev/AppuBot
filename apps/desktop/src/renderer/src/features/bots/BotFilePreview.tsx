@@ -71,7 +71,7 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
         </div>
       </div>
       {file.description || file.about ? (
-        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy leading-normal">
+        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy">
           {file.description ? <p className="text-fg">{file.description}</p> : null}
           {file.about ? <p className="whitespace-pre-line text-muted">{file.about}</p> : null}
         </div>
@@ -114,7 +114,7 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
 
       {file.routines.length ? (
         <section className="flex flex-col gap-2">
-          <h3 className="px-0.5 text-ui font-semibold tracking-ui text-fg">{t('cloud.welcome.part.routines')}</h3>
+          <h3 className="px-0.5 text-ui font-medium tracking-ui text-fg">{t('cloud.welcome.part.routines')}</h3>
           <SettingsCard className="shrink-0">
             {file.routines.map((r, i) => (
               <Row key={i} label={r.name}>
@@ -128,7 +128,7 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
 
       {file.skills.length ? (
         <section className="flex flex-col gap-2">
-          <h3 className="px-0.5 text-ui font-semibold tracking-ui text-fg">{t('cloud.welcome.part.skills')}</h3>
+          <h3 className="px-0.5 text-ui font-medium tracking-ui text-fg">{t('cloud.welcome.part.skills')}</h3>
           <SettingsCard className="shrink-0">
             {file.skills.map((s, i) => (
               <Row key={i} label={s.name}>

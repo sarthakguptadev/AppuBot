@@ -49,10 +49,10 @@ export function ConnectionOverlay() {
     <div className="drag fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-[var(--ab-coat)] backdrop-blur-2xl">
       <div className="no-drag relative flex max-w-[400px] flex-col items-center text-center">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={WifiOff} size={22} /></div>
-        <h1 className="font-display text-[24px] font-medium tracking-display text-fg">
+        <h1 className="font-display text-heading font-medium tracking-display text-fg">
           {conn === 'unauthorized' ? t('nav.conn.signInFailed') : t('nav.conn.disconnected')}
         </h1>
-        <p className="mt-2 text-copy leading-relaxed text-muted">
+        <p className="mt-2 text-copy text-muted">
           {conn === 'unauthorized'
             ? t('nav.conn.signInFailed.body')
             : t('nav.conn.disconnected.body')}

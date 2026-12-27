@@ -109,8 +109,8 @@ function FileFace({ name }: { name: string }) {
   return (
     <span className="flex size-full flex-col items-center justify-center gap-0.5 px-1 text-center">
       <Icon icon={File} size={18} className="text-muted" />
-      {ext ? <span className="text-[9.5px] font-semibold tracking-wide text-fg-2">{ext}</span> : null}
-      <span className="line-clamp-1 max-w-full text-[10px] leading-tight break-all text-muted">{name}</span>
+      {ext ? <span className="text-tiny font-medium tracking-wide text-fg-2">{ext}</span> : null}
+      <span className="line-clamp-1 max-w-full text-tiny break-all text-muted">{name}</span>
     </span>
   );
 }
@@ -122,7 +122,7 @@ function Preview({ src, name, video }: { src: string; name: string; video?: bool
       {video
         ? <video src={src} muted playsInline preload="metadata" className="size-full object-cover" />
         : <img src={src} alt="" className="size-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
+      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-tiny leading-none text-white">{name}</span>
     </>
   );
 }
@@ -174,7 +174,7 @@ function TextPreview({ file }: { file: globalThis.File }) {
         <FileFace name={file.name} />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" label={file.name} className="w-[420px] max-w-[calc(100vw-32px)] rounded-card">
-        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
+        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
       </Popover>
     </>
   );
@@ -604,7 +604,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
                   <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
+                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui text-muted">{q}</p>
                     <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none">
                       <Icon icon={X} size={11} />
                     </button>
@@ -643,7 +643,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               rows={1}
               aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
               placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
-              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
+              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">

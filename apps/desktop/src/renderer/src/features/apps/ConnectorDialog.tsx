@@ -198,7 +198,7 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
           />
         </>
       )}
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={edit ? undefined : Plus} loading={busy}>{edit ? tr('routines.dialog.save') : tr('apps.cd.add')}</Button>
       </FooterActions>
@@ -249,7 +249,7 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
           ))}
         </CardSection>
       ) : null}
-      {found?.problems.length ? <ul className="selectable space-y-1 text-ui leading-snug text-danger">{found.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+      {found?.problems.length ? <ul className="selectable space-y-1 text-ui text-danger">{found.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy} disabled={!found?.connectors.length}>
           {found?.connectors.length === 1 ? tr('apps.cd.add') : found?.connectors.length ? tn('apps.cd.addN', found.connectors.length) : tr('apps.cd.addSome')}

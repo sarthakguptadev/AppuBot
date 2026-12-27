@@ -94,7 +94,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       title={
         isNew ? t('skills.new') : (
           <span className="flex items-center gap-2">
-            <span className="font-mono text-[18px]">{name}</span>
+            <span className="font-mono text-title">{name}</span>
             {skill?.source === 'taught' ? <Badge tone="accent">{t('skills.source.taught')}</Badge> : skill?.source === 'bundled' ? <Badge>{t('skills.source.bundled')}</Badge> : skill?.marketplace ? <Badge tone="success">{t('marketplace.title')}</Badge> : null}
           </span>
         )

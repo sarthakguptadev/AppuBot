@@ -155,7 +155,7 @@ export function ViewerBody({ f, kind, v, box }: { f: FileAttachment; kind: Viewe
   useEffect(() => { setText(words ? text : null); }, [text, words, setText]);
   const broken = missing || failed || pdf === 'failed';
   useEffect(() => { if (broken) onFailed(); }, [broken, onFailed]);
-  const plain = (s: string) => <pre className={cn('selectable overflow-auto px-5 py-4 font-mono text-[12.5px] leading-[1.55] text-fg', v.wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre', box)}>{s}</pre>;
+  const plain = (s: string) => <pre className={cn('selectable overflow-auto px-5 py-4 font-mono text-ui text-fg', v.wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre', box)}>{s}</pre>;
   if (kind === 'page' && !v.raw) return <PageViewerBody file={f} title={fileTitle(f)} />;
   // the toast says so, with Try again
   if (broken) return <div className={cn('flex-1', box)} />;
@@ -187,7 +187,7 @@ export function FileViewer() {
       onClose={closeFileViewer}
       size="xl"
       title={file ? fileTitle(file) : ''}
-      headerAction={kind ? <div className="flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-8 place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
+      headerAction={kind ? <div className="flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-control place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
       bodyClassName="p-0!"
       footer={file ? (
         <>

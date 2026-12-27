@@ -32,8 +32,8 @@ const REVEAL: Transition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] };
 const BLINK: Transition = { duration: 1.1, times: [0, 0.5, 0.5, 1], repeat: Infinity, ease: 'linear' };
 
 const SIZES = {
-  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-base', pad: 'ps-4', left: 'start-4', toggle: 'me-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
-  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-[13px]', pad: 'ps-3', left: 'start-3', toggle: 'me-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
+  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-touch', pad: 'ps-4', left: 'start-4', toggle: 'me-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
+  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-ui', pad: 'ps-3', left: 'start-3', toggle: 'me-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
 } as const;
 
 export function passwordStrength(value: string) {
@@ -163,7 +163,7 @@ export function PasswordInput({
           </span>
         ))}
       </div>
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-note">
         <span className="text-black/40 dark:text-white/40">{t('ui.password.strength')}</span>
         <span aria-live="polite" className="relative flex h-4 justify-end overflow-hidden font-medium text-black/70 dark:text-white/70">
           <AnimatePresence initial={false} mode="popLayout">

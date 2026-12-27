@@ -171,7 +171,7 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
   html { background: transparent; }
   body {
     background: var(--ab-coat); color: var(--ab-fg); font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased; overflow: hidden; font-size: 14px; line-height: 1.45;
+    -webkit-font-smoothing: antialiased; overflow: hidden; font-size: var(--text-copy); line-height: 1.45;
     user-select: none; cursor: default; letter-spacing: normal;
   }
   input, textarea, [contenteditable], .selectable, .chat-markdown, .md { user-select: text; cursor: auto; }
@@ -316,11 +316,11 @@ html[data-glass="on"] .chat-float .chat-composer-surface {
    no longer joined to a panel under it) */
 html[data-glass="on"] .chat-float > .page-top > .page-top-actions { align-self: center; margin-top: 0; }
 html[data-glass="on"] .chat-float > .page-top :is(.page-tab-row, .chat-tabs, .chat-tabs-list) { align-self: center; align-items: center; height: auto; }
-html[data-glass="on"] .chat-float > .page-top .page-tab { height: 30px; margin-bottom: 0; border-radius: 9999px; }
+html[data-glass="on"] .chat-float > .page-top .page-tab { height: var(--spacing-control-sm); margin-bottom: 0; border-radius: 9999px; }
 html[data-glass="on"] .chat-float > .page-top .page-tab[aria-selected='true'] { background: var(--page-pressed); }
 html[data-glass="on"] .chat-float > .page-top .page-tab-shape { display: none; }
-html[data-glass="on"] .chat-float > .page-top :is(.page-top-icon, .page-top-btn) { height: 30px; border-radius: 9999px; }
-html[data-glass="on"] .chat-float > .page-top .page-top-icon { width: 30px; }
+html[data-glass="on"] .chat-float > .page-top :is(.page-top-icon, .page-top-btn) { height: var(--spacing-control-sm); border-radius: 9999px; }
+html[data-glass="on"] .chat-float > .page-top .page-top-icon { width: var(--spacing-control-sm); }
 /* the messages run from under the bar to under the composer (--chat-dock-h, features/chat/dockHeight.ts), resting clear of both */
 html[data-glass="on"] .chat-float .chat-dock { position: absolute; inset-inline: 0; bottom: 0; z-index: 30; }
 html[data-glass="on"] .chat-float .chat-transcript { padding-top: calc(var(--chat-top-room) + 16px); }
@@ -410,7 +410,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 /* ---------- markdown ---------- */
 /* Chat markdown. Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md). Owned by the chat feature (features/chat/Markdown.tsx). */
 /* the transcript's type: 14px at 1.6 (Rare UI's answer text, 15/28, at desktop density), medium-weight bold without synthesis */
-.chat-markdown { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-size: 14px; line-height: 1.6; letter-spacing: -0.005em; color: var(--ab-fg); }
+.chat-markdown { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-size: var(--text-copy); line-height: 1.6; letter-spacing: -0.005em; color: var(--ab-fg); }
 .chat-markdown strong, .chat-markdown b { font-weight: 500; font-synthesis: none; }
 .chat-markdown > :first-child { margin-top: 0; }
 .chat-markdown > :last-child { margin-bottom: 0; }
@@ -459,7 +459,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 /* opens the message's image gallery (imageGallery.ts); one inside a link opens the link */
 .chat-markdown img[data-gallery-src]:not(a img) { cursor: zoom-in; }
 .chat-markdown pre { max-width: 100%; overflow-x: auto; border-radius: 1rem; background: var(--ab-code-bg); padding: .5rem .6rem; font-family: var(--font-mono); }
-.chat-markdown pre code { border: none; background: transparent; padding: 0; font-family: inherit; font-size: 12.5px; line-height: 1.55; letter-spacing: 0; }
+.chat-markdown pre code { border: none; background: transparent; padding: 0; font-family: inherit; font-size: var(--text-ui); line-height: 1.55; letter-spacing: 0; }
 /* fenced code: Rare UI's frame (components/rare/CodeBlock.tsx, codeBlock.css); here only its place in the text */
 .chat-markdown .chat-markdown-codeblock { margin: .65rem 0; }
 /* a reply's code: 19px lines, and a long block stops at 420px and scrolls inside its frame */
@@ -468,7 +468,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 /* ```mermaid drawn (MermaidDiagram.tsx): at its own size, centred, a wide one scrolls sideways inside the block */
 .chat-markdown .chat-markdown-mermaid { overflow-x: auto; padding: .35rem .6rem .7rem; text-align: center; }
 .chat-markdown .chat-markdown-mermaid svg { display: inline-block; max-width: none; height: auto; vertical-align: top; }
-.chat-markdown .chat-markdown-codeblock__note { margin: 0; padding: 0 .6rem .45rem; font-size: 12px; line-height: 1.4; color: var(--ab-muted); }
+.chat-markdown .chat-markdown-codeblock__note { margin: 0; padding: 0 .6rem .45rem; font-size: var(--text-note); line-height: 1.4; color: var(--ab-muted); }
 /* a table: a 12px-round frame with a hairline edge, its header a step raised in muted medium type, its body a step
    below the bubble, cells split by hairlines; every column at least 112px, so a wide table scrolls sideways in the
    frame rather than squeezing its words. Under it, the copy buttons at its end. */
@@ -476,7 +476,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 .chat-markdown table {
   --table-line: color-mix(in srgb, var(--ab-fg) 10%, transparent);
   width: 100%; min-width: calc(var(--table-cols, 1) * 112px); border-collapse: separate; border-spacing: 0;
-  border-radius: 12px; overflow: hidden; font-size: 14px; line-height: 20px;
+  border-radius: 12px; overflow: hidden; font-size: var(--text-copy); line-height: var(--text-copy--line-height);
   border: 1px solid color-mix(in srgb, var(--ab-fg) 11%, transparent);
   background: color-mix(in srgb, var(--ab-fg) 2.5%, transparent);
 }
@@ -491,7 +491,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 .chat-markdown :is(th, td)[align="right"] { text-align: right; }
 .chat-markdown .chat-markdown-table__actions { display: flex; justify-content: flex-end; gap: 2px; margin-top: 4px; }
 /* sent messages: tighter blocks, code steps off the bubble tint */
-.chat-markdown--user { font-size: 14px; line-height: 1.6; }
+.chat-markdown--user { font-size: var(--text-copy); line-height: 1.6; }
 .chat-markdown--user :is(p, ul, ol, blockquote, pre, .chat-markdown-table) { margin: .45rem 0; }
 /* the rule above ties the base first/last-child reset on specificity and comes later, so restate it: the bubble's
    own padding is the only space around its text */
@@ -502,7 +502,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 .chat-markdown--user blockquote:not([data-github-alert]) { border-inline-start: 0; border-radius: var(--radius-control-lg); padding: .35rem .7rem; background: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
 /* A text message's type, in either bubble: 15px, a reply's prose on a 22px line and your own words on 20, a touch of
    tracking (Geist sits tight at this size), blocks 10px apart; code keeps its own size and spacing. */
-:is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown { font-size: 15px; line-height: 22px; letter-spacing: .01em; }
+:is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown { font-size: var(--text-lead); line-height: var(--text-lead--line-height); letter-spacing: .01em; }
 /* a reply holding a table or a code block may run wider than a bubble of words (58% of the column, AgentTurn.tsx) */
 .chat-bubble-reply:has(.chat-markdown-table, .chat-markdown-codeblock) { max-width: 88%; }
 .chat-bubble-sent .chat-markdown { line-height: 20px; }
@@ -510,7 +510,7 @@ html[data-glass="on"] .chat-float .chat-rail { top: var(--chat-top-room); bottom
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown > :first-child { margin-top: 0; }
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown > :last-child { margin-bottom: 0; }
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown li + li { margin-top: 2px; }
-:is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 0; font-size: 15px; line-height: 22px; }
+:is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 0; font-size: var(--text-lead); line-height: var(--text-lead--line-height); }
 /* The hairline: a filled control (the raised buttons, the chat's name chip, secondary buttons, the composer's +)
    carries a 1px edge a step lighter than its fill in the dark, a step darker in the light (in the dark,
    fill #242424 edged #303030), drawn inside the box so nothing moves. Chat bubbles, the bot's and yours, have
@@ -585,7 +585,7 @@ button.gen-q-row:enabled:active, label.gen-q-row:active { background: color-mix(
 .gen-q [data-unavailable] .gen-q-row { opacity: .55; }
 .gen-q-key {
   display: inline-grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 6px;
-  font-size: 12px; line-height: 1; font-weight: 600; color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
+  font-size: var(--text-note); line-height: 1; font-weight: 500; color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
 }
 .dark .gen-q-key { background: #414141; color: #fff; }
 /* with a picture behind the chat (Settings › Appearance › Chat background: ThreadView and GroupView add

@@ -19,11 +19,11 @@
 .mk-section + .mk-section { padding-top: 36px; }
 .mk-bar ~ .mk-section:first-of-type { padding-top: 14px; }
 .mk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mk-heading { display: flex; min-width: 0; min-height: 28px; align-items: center; gap: 10px; margin: 0; font-size: var(--page-text-lg); font-weight: 500; letter-spacing: var(--page-tight); color: var(--page-fg); }
-.mk-all { display: inline-flex; height: 28px; flex: none; align-items: center; gap: 6px; margin-inline-end: -10px; padding-inline: 10px; border-radius: 9px; font-size: var(--page-text-md); color: var(--ab-muted); outline: none; }
+.mk-heading { display: flex; min-width: 0; min-height: 28px; align-items: center; gap: 10px; margin: 0; font-size: var(--text-lead); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
+.mk-all { display: inline-flex; height: var(--spacing-control-sm); flex: none; align-items: center; gap: 6px; margin-inline-end: -10px; padding-inline: 10px; border-radius: 9px; font-size: var(--text-copy); color: var(--ab-muted); outline: none; }
 .mk-all:is(:hover, :focus-visible) { background: var(--page-hover); color: var(--page-fg); }
 .mk-all:active { background: var(--page-pressed); }
-.mk-failed { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: var(--page-text-md); color: var(--ab-muted); }
+.mk-failed { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: var(--text-copy); color: var(--ab-muted); }
 
 .mk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; margin: 0 calc(-1 * var(--mk-in)); padding-top: 8px; }
 @container (max-width: 639px) { .mk-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -38,7 +38,7 @@
 .mk-face { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10.5px; background: color-mix(in srgb, var(--face) 24%, var(--page-canvas)); }
 .mk-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
 /* cut with a fade: the text runs on into the room kept at its end, which fades out, so one that fits never fades */
-.mk-name, .mk-line { overflow: hidden; padding-inline-end: 28px; font-size: var(--page-text-md); line-height: 20px; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.mk-name, .mk-line { overflow: hidden; padding-inline-end: 28px; font-size: var(--text-copy); line-height: var(--text-copy--line-height); white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 :is(.mk-name, .mk-line):dir(rtl) { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 /* text that reads the other way than the page stands at the page's start, with dots at its end */
 html:not([dir='rtl']) :is(.mk-name, .mk-line):dir(rtl), html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { padding: 0; mask-image: none; text-align: left; text-overflow: ellipsis; }
@@ -56,8 +56,8 @@ html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { text-align: right; }
 .mk-ghost i { width: 96px; height: 11px; border-radius: 9999px; }
 .mk-ghost i + i { width: min(220px, 80%); }
 
-.mk-search { display: flex; align-items: center; gap: 6px; width: 240px; height: 32px; padding: 0 12px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
-.mk-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: 13px; color: var(--ab-fg); outline: none; }
+.mk-search { display: flex; align-items: center; gap: 6px; width: 240px; height: var(--spacing-control); padding: 0 12px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
+.mk-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: var(--text-ui); color: var(--ab-fg); outline: none; }
 .mk-search input::placeholder { color: var(--ab-muted, currentColor); }
 .mk-search input::-webkit-search-cancel-button { display: none; }
 

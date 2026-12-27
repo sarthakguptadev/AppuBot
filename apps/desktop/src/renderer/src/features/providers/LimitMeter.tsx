@@ -6,5 +6,5 @@ export const TONE_TEXT: Record<LimitTone, string> = { ok: 'text-muted', low: 'te
 
 /** "Back in 1h 20m", or "Extra usage" for one that carries on billed. */
 export function ModelLimitBadge({ limits, now }: { limits: ModelLimits; now: number }) {
-  return <span className={cn('shrink-0 text-[11px] whitespace-nowrap', TONE_TEXT[limits.tone])}>{modelLimitText(limits, now)}</span>;
+  return <span className={cn('shrink-0 text-tiny whitespace-nowrap', TONE_TEXT[limits.tone])}>{modelLimitText(limits, now)}</span>;
 }

@@ -189,7 +189,7 @@ function Chip({ ref, dragged, hint, start }: { ref: Ref<HTMLDivElement>; dragged
       aria-hidden
       style={{ transform: `translate(${start.x + 12}px, ${start.y + 14}px)` }}
       className={cn(
-        'pointer-events-none fixed start-0 top-0 z-[1000] flex max-w-[280px] flex-col gap-0.5 rounded-[8px] bg-[var(--ab-popover)] px-2.5 py-1.5 text-[13px] text-fg backdrop-blur',
+        'pointer-events-none fixed start-0 top-0 z-[1000] flex max-w-[280px] flex-col gap-0.5 rounded-[8px] bg-[var(--ab-popover)] px-2.5 py-1.5 text-ui text-fg backdrop-blur',
         hint && !hint.ok ? 'shadow-[inset_0_0_0_1px_var(--ab-danger),0_6px_20px_rgba(0,0,0,0.16)]' : 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_16%,transparent),0_6px_20px_rgba(0,0,0,0.16)]',
       )}
     >

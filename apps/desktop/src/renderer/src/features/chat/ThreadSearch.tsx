@@ -155,7 +155,7 @@ export function FindBar({ scope, root: rootOf, hasMore, onOpen, onJump, loadOlde
   const step = (d: number) => { if (count) { jump.current = true; setAt((a) => (a + d + count) % count); } };
   const older = !!q && !count && hasMore && !looking && budget <= 0;
   return (
-    <div role="search" className="glass-popover ab-pill squircle absolute top-2 end-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pe-1 ps-3">
+    <div role="search" className="glass-popover ab-pill squircle absolute top-2 end-5 z-20 flex h-control-lg items-center gap-1 rounded-control-lg pe-1 ps-3">
       <Icon icon={Search} size={14} className="shrink-0 text-muted" />
       <input
         ref={input}

@@ -184,7 +184,7 @@ function SkillPage({ bot, skill: k }: { bot: Bot; skill: Skill }) {
         <Badge tone={source.tone}>{t(source.label)}</Badge>
         <Badge>{t('skills.updated', { time: ago(k.updatedAt, now) })}</Badge>
       </div>
-      {k.description ? <p dir="auto" className="px-1 text-copy leading-relaxed text-fg-2 select-text">{k.description}</p> : null}
+      {k.description ? <p dir="auto" className="px-1 text-copy text-fg-2 select-text">{k.description}</p> : null}
       {body === undefined
         ? failed ? <Button size="sm" variant="secondary" className="self-start" onClick={() => setAttempt((n) => n + 1)}>{t('chat.failure.retry')}</Button> : <Skeleton rows={[64, 82, 48, 70]} icon={false} />
         : body.trim() ? <ChatMarkdown text={body} className="panel-doc px-1" /> : <p className="px-1 text-ui text-muted">{t('skills.noContent')}</p>}

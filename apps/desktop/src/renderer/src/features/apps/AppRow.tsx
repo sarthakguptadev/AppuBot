@@ -40,12 +40,12 @@ export function AppLogoStack({ toolkits, ring, max = 4 }: { toolkits: Pick<AppTo
 }
 
 const PILL =
-  'ab-press ab-pill squircle no-drag inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-semibold tracking-ui text-fg ' +
+  'ab-press ab-pill squircle no-drag inline-flex h-control shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-medium tracking-ui text-fg ' +
   'hover:bg-surface-3 focus-visible:outline-none';
 
 /** Added at the end of a Marketplace row */
 export const ADDED_PILL =
-  'ab-press ab-pill squircle no-drag inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[var(--page-hover)] px-2.5 text-ui text-muted ' +
+  'ab-press ab-pill squircle no-drag inline-flex h-control-sm shrink-0 items-center gap-1 rounded-control-sm bg-[var(--page-hover)] px-2.5 text-ui text-muted ' +
   'hover:bg-[var(--page-pressed)] hover:text-fg aria-expanded:bg-[var(--page-pressed)] focus-visible:bg-[var(--page-pressed)] focus-visible:outline-none';
 
 /**
@@ -85,7 +85,7 @@ export function AppAction({ toolkit: t, conns, listed = false, pill = false }: {
             {...p}
             type="button"
             className={pill ? ADDED_PILL : cn(
-              'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
+              'ab-pill squircle no-drag group/added inline-flex h-control shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
               // the word ends at the row's edge, like the pills above and below it
               listed ? '-me-2 font-medium text-success' : 'text-muted hover:text-fg',
             )}
@@ -117,8 +117,8 @@ export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppC
     <div className="flex min-w-0 items-center gap-3 py-2">
       <AppLogo toolkit={t} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
-        <div className="truncate text-copy leading-[18px] text-muted" title={t.description}>{t.description || t.slug}</div>
+        <div className="truncate text-copy font-medium text-fg">{t.name}</div>
+        <div className="truncate text-copy text-muted" title={t.description}>{t.description || t.slug}</div>
       </div>
       <AppAction toolkit={t} conns={conns} />
     </div>

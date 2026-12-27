@@ -75,7 +75,7 @@ export function ModelGlyph({ agent, model, size = 15, className }: { agent: Agen
 export function AgentGlyph({ agent, size = 15, className }: { agent: Agent; size?: number; className?: string }) {
   if (providerMark(agent.id)) return <ProviderLogo id={agent.id} size={size} className={cn('text-fg', className)} />;
   if (agent.iconSvg) return <RegistryIcon svg={agent.iconSvg} size={size} className={cn('text-fg', className)} />;
-  return <span className={cn('inline-flex shrink-0 items-center justify-center text-[9px] font-semibold text-fg-2', className)} style={{ width: size, height: size }}>{providerInitials(agent.name)}</span>;
+  return <span className={cn('inline-flex shrink-0 items-center justify-center text-tiny font-medium text-fg-2', className)} style={{ width: size, height: size }}>{providerInitials(agent.name)}</span>;
 }
 
 /** Whether an agent shows a profile name: it is a profile, or a built-in that has some. */
@@ -122,7 +122,7 @@ function AgentMark({ agent, all, size = 15, inRow, className }: { agent: Agent; 
     <span className={cn('relative inline-flex shrink-0', inRow && prof && 'me-1.5', className)}>
       <AgentGlyph agent={agent} size={size} />
       {prof ? (
-        <span aria-hidden className="absolute -end-1.5 -bottom-1 flex h-3 min-w-3 items-center justify-center rounded-[4px] bg-[var(--ab-popover)] px-[2px] text-[8px] leading-none font-semibold text-fg-2 shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_12%,transparent)]">
+        <span aria-hidden className="absolute -end-1.5 -bottom-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-[4px] bg-[var(--ab-popover)] px-[2px] text-tiny leading-none font-medium text-fg-2 shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_12%,transparent)]">
           {[...prof][0]?.toUpperCase()}
         </span>
       ) : null}
@@ -170,7 +170,7 @@ function useFavorites(): string[] {
 /* ---------- the options column ---------- */
 
 const COLUMN_ROW = cn(
-  'squircle flex h-[34px] w-full shrink-0 cursor-default items-center gap-2 rounded-menu-row px-2.5 text-start text-copy text-fg outline-none',
+  'squircle flex h-control w-full shrink-0 cursor-default items-center gap-2 rounded-menu-row px-2.5 text-start text-copy text-fg outline-none',
   'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
   ROW_PRESS, 'disabled:pointer-events-none disabled:opacity-50',
 );
@@ -579,7 +579,7 @@ function RailTip({ label, el }: { label: string; el: HTMLElement }) {
     <div
       role="tooltip"
       style={{ top: r.top + r.height / 2, ...(left ? { left: panel.left - 8, transform: 'translate(-100%, -50%)' } : { left: panel.right + 8, transform: 'translateY(-50%)' }) }}
-      className="glass-popover ab-tip pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note leading-snug font-medium break-words text-fg"
+      className="glass-popover ab-tip pointer-events-none fixed z-[80] max-w-[260px] rounded-control-sm px-2.5 py-1.5 text-note font-medium break-words text-fg"
     >
       {label}
     </div>,
@@ -759,14 +759,14 @@ const NOTE_BUTTON = 'ab-pill rounded-md px-2 py-0.5 text-note text-accent outlin
 
 /** The chrome trigger (the composer's footer, beside send): 28px with 12px labels that brighten on hover. */
 export const CHROME_TRIGGER = cn(
-  'ab-pill squircle inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-control-sm px-2.5 text-note whitespace-nowrap text-muted',
+  'ab-pill squircle inline-flex h-control-sm max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-control-sm px-2.5 text-note whitespace-nowrap text-muted',
   'hover:bg-surface-2 hover:text-fg focus-visible:bg-surface-2 focus-visible:outline-none aria-expanded:bg-surface-2 aria-expanded:text-fg',
 );
 /**
  * The field trigger (bot editor, Settings): the app's input as a pill, its choice from the left, the chevron at the
  * end. It fills its wrapper; a wrapper of auto width (Settings' rows) makes it hug what it says.
  */
-export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-start whitespace-nowrap');
+export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-control-lg w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-start whitespace-nowrap');
 
 export function ModelPicker({
   context, providerId, modelId, effort, onChange, models: ownModels, efforts: ownEfforts, fast, fastAvailable = false, modelOptions, contextSize,
@@ -1377,7 +1377,7 @@ export function ModelPicker({
                     aria-busy={refreshing || undefined}
                     // never disabled: a disabled button would drop the keyboard's focus out of the panel
                     onClick={() => { if (!refreshing) refreshModels(tab); }}
-                    className="ab-pill squircle -me-1 flex size-6 shrink-0 items-center justify-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:text-fg"
+                    className="ab-pill squircle -me-1 flex size-control-xs shrink-0 items-center justify-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:text-fg"
                   >
                     {refreshing ? <Spinner size={12} /> : <Icon icon={RefreshCw} size={13} />}
                   </button>
@@ -1401,7 +1401,7 @@ export function ModelPicker({
                     if (r.kind === 'legacy' || r.kind === 'subProvider') { hoveredRow.current = -1; dropHighlight(); }
                   },
                 } as const;
-                const rowClass = cn('group/row squircle flex h-[34px] shrink-0 cursor-default items-center gap-2 rounded-menu-row pe-1 ps-2.5 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
+                const rowClass = cn('group/row squircle flex h-control shrink-0 cursor-default items-center gap-2 rounded-menu-row pe-1 ps-2.5 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
                 // a fold: an agent's older models ("Show more"), or one of its backends
                 if (r.kind === 'legacy' || r.kind === 'subProvider') {
                   const name = r.kind === 'legacy' ? (r.isExpanded ? tr('chat.turn.showLess') : tr('apps.view.more')) : r.name;
@@ -1444,10 +1444,10 @@ export function ModelPicker({
                     {model ? (
                       <span className="flex min-w-0 flex-1 items-center gap-2">
                         {model.subProvider ? <span className="min-w-0 shrink truncate text-note text-muted">{model.subProvider}</span> : null}
-                        {r.kind === 'model' && r.showNewBadge ? <span className="shrink-0 rounded-[4px] bg-[color-mix(in_srgb,var(--ab-accent)_16%,transparent)] px-1 text-[10px] leading-[14px] font-semibold tracking-wide text-accent uppercase">{tr('chat.transcript.new')}</span> : null}
-                        {r.kind === 'model' && r.unavailable ? <span className="shrink-0 rounded-[4px] px-1 text-[10px] leading-[14px] text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('prefs.computer.unavailable')}</span> : null}
-                        {r.kind === 'model' && !r.disabledReason && rowNote?.(r.model.instanceId, r.model.slug)?.tag ? <span className="shrink-0 rounded-[4px] px-1 text-[10px] leading-[14px] text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{rowNote(r.model.instanceId, r.model.slug)!.tag}</span> : null}
-                        {r.kind === 'model' && r.signedOut && !locked ? <span className="shrink-0 rounded-[4px] px-1 text-[10px] leading-[14px] text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('agents.model.signedOut')}</span> : null}
+                        {r.kind === 'model' && r.showNewBadge ? <span className="shrink-0 rounded-[4px] bg-[color-mix(in_srgb,var(--ab-accent)_16%,transparent)] px-1 text-tiny font-medium tracking-wide text-accent uppercase">{tr('chat.transcript.new')}</span> : null}
+                        {r.kind === 'model' && r.unavailable ? <span className="shrink-0 rounded-[4px] px-1 text-tiny text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('prefs.computer.unavailable')}</span> : null}
+                        {r.kind === 'model' && !r.disabledReason && rowNote?.(r.model.instanceId, r.model.slug)?.tag ? <span className="shrink-0 rounded-[4px] px-1 text-tiny text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{rowNote(r.model.instanceId, r.model.slug)!.tag}</span> : null}
+                        {r.kind === 'model' && r.signedOut && !locked ? <span className="shrink-0 rounded-[4px] px-1 text-tiny text-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_14%,transparent)]">{tr('agents.model.signedOut')}</span> : null}
                       </span>
                     ) : null}
                     {cur ? <Icon icon={Check} size={14} className="shrink-0 text-accent" /> : null}
@@ -1460,7 +1460,7 @@ export function ModelPicker({
                         aria-pressed={fav}
                         onClick={(e) => { e.stopPropagation(); toggleFavorite(r.model.instanceId, r.model.slug); }}
                         className={cn(
-                          'ab-pill flex size-6 shrink-0 items-center justify-center rounded-md outline-none hover:text-fg',
+                          'ab-pill flex size-control-xs shrink-0 items-center justify-center rounded-md outline-none hover:text-fg',
                           // a favourite's star stays (filled), others show on the row's hover or under the keyboard's focus; in Favourites every star is hover-only
                           fav ? 'text-attention' : 'text-muted',
                           (!fav || r.favoriteStarOnHover) && (i === activeRow ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100'),
@@ -1470,7 +1470,7 @@ export function ModelPicker({
                       </button>
                     ) : null}
                     {/* the name needs the room beside when it is back */}
-                    {r.kind === 'model' && r.jumpIndex !== null && !usedUp ? <kbd className="shrink-0 pointer-coarse:hidden rounded-[5px] bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-1 font-sans text-[11px] leading-[16px] text-muted">{shortcut(String(r.jumpIndex + 1))}</kbd> : null}
+                    {r.kind === 'model' && r.jumpIndex !== null && !usedUp ? <kbd className="shrink-0 pointer-coarse:hidden rounded-[5px] bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-1 font-sans text-tiny text-muted">{shortcut(String(r.jumpIndex + 1))}</kbd> : null}
                   </div>
                 );
               })}

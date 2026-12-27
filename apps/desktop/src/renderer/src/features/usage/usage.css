@@ -5,8 +5,8 @@
   color: var(--ab-fg);
 }
 .usage-report:not(:first-child) { margin-top: var(--st-gap); }
-.usage-muted { font-size: var(--st-text-2); line-height: var(--st-line-2); color: var(--ab-muted); }
-.usage-top-btn { display: inline-flex; min-width: 0; align-items: center; height: var(--st-control); padding: 0 var(--st-control-pad); border-radius: 9999px; color: var(--ab-fg); white-space: nowrap; outline: none; }
+.usage-muted { font-size: var(--text-ui); line-height: var(--text-ui--line-height); color: var(--ab-muted); }
+.usage-top-btn { display: inline-flex; min-width: 0; align-items: center; height: var(--spacing-control-sm); padding: 0 var(--spacing-pad); border-radius: 9999px; color: var(--ab-fg); white-space: nowrap; outline: none; }
 .usage-top-btn:is(:hover, [aria-expanded='true']) { background: var(--st-hover); }
 
 /* a limit: its words, and at the other side a short bar of what is used with the percent (under them on a narrow page) */
@@ -15,7 +15,7 @@
 .usage-line { font-variant-numeric: tabular-nums; text-wrap: pretty; white-space: pre-line; overflow-wrap: anywhere; }
 .usage-limit-used { display: flex; flex: 0 1 230px; align-items: center; gap: 12px; }
 .usage-bar { flex: 1; height: 8px; overflow: hidden; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 12%, transparent); }
-.usage-pct { min-width: 2.75em; text-align: end; font-size: var(--st-text); font-variant-numeric: tabular-nums; }
+.usage-pct { min-width: 2.75em; text-align: end; font-size: var(--text-copy); font-variant-numeric: tabular-nums; }
 
 /* The series' colours: one per agent (Codex, Claude, Grok, then the others in order), in both themes. */
 .usage-page {

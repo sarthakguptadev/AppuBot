@@ -277,7 +277,7 @@ export function AppearanceSection() {
           <SettingsCard className="mt-3">
             <SettingRow title={t('appearance.chatBackground.dim')}>
               <Slider label={t('appearance.chatBackground.dim')} min={DIM_MIN} max={DIM_MAX} value={prefs.chatBackgroundDim} onChange={(v) => appearance.setChatBackgroundDim(v)} />
-              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{prefs.chatBackgroundDim}%</span>
+              <span className="w-9 text-end text-copy tabular-nums text-muted">{prefs.chatBackgroundDim}%</span>
             </SettingRow>
             {prefs.chatBackground === 'custom' ? (
               <SettingRow title={t('appearance.chatBackground.dither')}>
@@ -304,14 +304,14 @@ export function AppearanceSection() {
                 label={t('appearance.translucency')} min={GLASS_MIN} max={GLASS_MAX} value={glass} disabled={!prefs.translucentSidebar || systemSolid}
                 onChange={(v) => appearance.setOpacity(v)}
               />
-              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{glass}%</span>
+              <span className="w-9 text-end text-copy tabular-nums text-muted">{glass}%</span>
             </SettingRow>
           </>
         ) : null}
         <SettingRow title={glassOpacityTitle()} description={t('appearance.glassOpacity.desc')}>
           {prefs.solid !== null ? <Button size="xs" variant="ghost" className="text-muted" onClick={() => appearance.resetSolid()}>{t('common.reset')}</Button> : null}
           <Slider label={glassOpacityTitle()} min={0} max={100} value={solid} onChange={(v) => appearance.setSolid(v)} />
-          <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{solid}%</span>
+          <span className="w-9 text-end text-copy tabular-nums text-muted">{solid}%</span>
         </SettingRow>
         <SettingRow title={shapeTitle()}>
           <SettingsSegmented

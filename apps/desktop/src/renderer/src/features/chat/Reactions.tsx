@@ -86,7 +86,7 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
           aria-label={t('chat.react.label')}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none"
+          className="ab-pill inline-flex size-control-xs items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none"
         >
           <Icon icon={Smile} size={14} />
         </button>
@@ -111,7 +111,7 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
                     <button
                       key={e} type="button" aria-label={t('chat.react.with', { emoji: e })}
                       onClick={(ev) => pick(e, ev.currentTarget.getBoundingClientRect())}
-                      className={cn('flex size-8 items-center justify-center rounded-full text-[18px] leading-none transition-transform duration-100 hover:scale-[1.2] hover:bg-black/5 dark:hover:bg-white/10', e === mine && 'bg-black/10 dark:bg-white/15')}
+                      className={cn('flex size-control items-center justify-center rounded-full text-title leading-none transition-transform duration-100 hover:scale-[1.2] hover:bg-black/5 dark:hover:bg-white/10', e === mine && 'bg-black/10 dark:bg-white/15')}
                     >
                       {e}
                     </button>
@@ -150,7 +150,7 @@ export function ReactionChip({ msg, by, botName }: { msg: Message; by: 'user' | 
   if (!emoji) return null;
   const label = by === 'user' ? t('chat.react.yours', { emoji }) : botName ? t('chat.react.bots', { name: botName, emoji }) : t('chat.react.theBots', { emoji });
   // `chat-reaction`: the Messages theme redraws it as a chip on the bubble's edge (themes/messages.css)
-  const CHIP = 'chat-reaction ab-pill squircle inline-flex h-6 items-center rounded-control-sm border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))] px-2 text-copy leading-none shadow-[0_1px_2px_rgba(0,0,0,.08)]';
+  const CHIP = 'chat-reaction ab-pill squircle inline-flex h-control-xs items-center rounded-control-sm border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))] px-2 text-copy leading-none shadow-[0_1px_2px_rgba(0,0,0,.08)]';
   return by === 'user' ? (
     <button type="button" title={label} aria-label={label} onClick={() => void reactTo(msg, null)} className={cn(CHIP, 'hover:bg-surface-2')}>{emoji}</button>
   ) : (

@@ -46,8 +46,8 @@ export function MarkBar({ mark: m, at, below, onPatch, onDuplicate, onLock, onDe
   );
   const colors = (label: string, value: WorkflowInk, list: readonly WorkflowInk[], paint: (k: WorkflowInk) => string, key: string) =>
     choice(label, list.map((k) => ({ label: t(`workflows.tone.${k}`), leading: <Swatch color={paint(k)} size={14} />, checked: value === k, radio: true, onSelect: () => set({ [key]: k }) })), <Swatch color={paint(value)} />);
-  const font = (value: 'sans' | 'mono') => choice(t('workflows.text.font'), (['sans', 'mono'] as const).map((f) => ({ label: t(`workflows.text.${f}`), leading: <span className={f === 'mono' ? 'font-mono text-[13px] font-semibold' : 'text-[14px] font-semibold'}>Aa</span>, checked: value === f, radio: true, onSelect: () => set({ font: f }) })),
-    <span className={value === 'mono' ? 'font-mono text-[13px] font-semibold' : 'text-[14px] font-semibold'}>Aa</span>);
+  const font = (value: 'sans' | 'mono') => choice(t('workflows.text.font'), (['sans', 'mono'] as const).map((f) => ({ label: t(`workflows.text.${f}`), leading: <span className={f === 'mono' ? 'font-mono text-ui font-medium' : 'text-copy font-medium'}>Aa</span>, checked: value === f, radio: true, onSelect: () => set({ font: f }) })),
+    <span className={value === 'mono' ? 'font-mono text-ui font-medium' : 'text-copy font-medium'}>Aa</span>);
   const align = (value: (typeof ALIGNS)[number]) => choice(t('workflows.text.align'), ALIGNS.map((a) => ({ label: t(`workflows.text.${a}`), icon: ALIGN[a], checked: value === a, radio: true, onSelect: () => set({ align: a }) })), <Icon icon={ALIGN[value]} size={15} />);
   const bold = (on: boolean) => btn(t('workflows.text.bold'), Bold, () => set({ bold: !on }), { on, keys: [MOD, 'B'] });
   const px = (n: number) => `${n}px`;

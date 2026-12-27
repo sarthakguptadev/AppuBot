@@ -53,7 +53,7 @@ export function useDropZone(draftKey: string): { onDragEnter: (e: DragEvent) => 
         'bg-[color-mix(in_srgb,var(--ab-bg)_62%,transparent)] backdrop-blur-[2px] motion-safe:animate-[ab-fade-in_120ms_ease-out]',
       )}
     >
-      <span className="pointer-events-none text-[15px] leading-5 font-semibold text-fg">{t('chat.drop.label')}</span>
+      <span className="pointer-events-none text-lead font-semibold text-fg">{t('chat.drop.label')}</span>
     </div>
   ) : null;
   return { onDragEnter, panel };

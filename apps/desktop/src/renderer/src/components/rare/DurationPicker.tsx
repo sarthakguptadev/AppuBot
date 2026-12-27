@@ -29,8 +29,8 @@ const SWAY_SPRING = { stiffness: 200, damping: 24 };
 const ERROR_SPRING = { stiffness: 700, damping: 9 };
 
 const SIZES = {
-  md: { gap: 8, radius: 12, pill: 24, box: 'h-12', toggle: 'size-12', text: 'text-base', icon: 18, field: 44 },
-  sm: { gap: 6, radius: 10, pill: 18, box: 'h-9', toggle: 'size-9', text: 'text-[13.5px]', icon: 15, field: 34 },
+  md: { gap: 8, radius: 12, pill: 24, box: 'h-12', toggle: 'size-12', text: 'text-touch', icon: 18, field: 44 },
+  sm: { gap: 6, radius: 10, pill: 18, box: 'h-9', toggle: 'size-9', text: 'text-copy', icon: 15, field: 34 },
 } as const;
 export type PickerSize = keyof typeof SIZES;
 

@@ -3,12 +3,12 @@ import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { radioTarget } from './menuKeys';
-import { SEGMENT, SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK, SEGMENT_TRACK_RECT, SegmentChip } from './Tabs';
+import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
 
 /*
  * The Settings window's building blocks, in AppuBot colours, shared
  * by every dialog so a bot's editor, a routine or Add custom read like a Settings page: titled cards of rows with
- * hairlines between them, a 14px row title over a 12px description, the control at the right. The `settings-*` class
+ * hairlines between them, a row title over its quieter description, the control at the right. The `settings-*` class
  * names mark the parts for Settings' own look (features/settings/settings.css); elsewhere they do nothing.
  */
 
@@ -24,11 +24,11 @@ export const SETTINGS_CARD = 'settings-card squircle overflow-hidden rounded-car
  */
 export const ROW_DIVIDERS = 'divide-y divide-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] *:border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]';
 /** Row padding inside a settings card. */
-export const SETTINGS_ROW = 'settings-row px-4 py-3.5';
-export const SETTINGS_ROW_TITLE = 'settings-row-title text-copy font-semibold tracking-ui text-fg';
-export const SETTINGS_ROW_DESCRIPTION = 'settings-row-desc max-w-2xl text-ui leading-[18px] text-muted';
-/** A section's title above its card: a 16px semibold heading. */
-export const SETTINGS_SECTION_TITLE = 'settings-section-title flex min-h-7 items-center gap-2 text-title font-semibold tracking-ui text-fg';
+export const SETTINGS_ROW = 'settings-row px-pad py-3';
+export const SETTINGS_ROW_TITLE = 'settings-row-title text-copy text-fg';
+export const SETTINGS_ROW_DESCRIPTION = 'settings-row-desc max-w-2xl text-ui text-muted';
+/** A section's title above its card: a semibold heading. */
+export const SETTINGS_SECTION_TITLE = 'settings-section-title flex min-h-7 items-center gap-2 text-lead font-semibold tracking-ui text-fg';
 /** A row that is a button (a menu of choices drawn as a card): Settings' nav hover, a quiet fill. */
 export const SETTINGS_ROW_BUTTON =
   'flex w-full items-center gap-3 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] ' +
@@ -68,7 +68,7 @@ export function CardSection({ title, action, children, className, bare }: {
     <section className={cn('flex flex-col gap-2', className)}>
       {title || action ? (
         <div className="flex min-h-6 items-center justify-between gap-3">
-          {title ? <h3 className="card-section-title text-ui font-semibold tracking-ui text-fg">{title}</h3> : <span />}
+          {title ? <h3 className="card-section-title text-ui font-medium tracking-ui text-fg">{title}</h3> : <span />}
           {action ? <div className="flex items-center gap-1">{action}</div> : null}
         </div>
       ) : null}
@@ -79,14 +79,15 @@ export function CardSection({ title, action, children, className, bare }: {
 
 /**
  * A handful of choices in place of a select: segments on a track, the chosen one a raised chip.
- * `fill`: a form's, across its whole width in equal parts. `detail`: a second, quieter line under each (with `fill`); the
- * track is a rounded rectangle then, 14px, its chips 11px inside its 3px. `name`: how a screen reader says the two lines.
+ * `fill`: a form's, across its whole width in equal parts, with a field's height, corner and text. `name`: what a screen
+ * reader says for a choice that shows less.
  */
 export function SettingsSegmented<T extends string>({ value, onChange, options, label, fill }: {
-  value: T; onChange: (v: T) => void; options: { value: T; label: string; detail?: string; name?: string }[]; label: string; fill?: boolean;
+  value: T; onChange: (v: T) => void; options: { value: T; label: string; name?: string }[]; label: string; fill?: boolean;
 }) {
-  const tall = options.some((o) => o.detail);
   const groupRef = useRef<HTMLDivElement>(null);
+  /** on a phone, a field's larger text (narrow.css) where every choice has the room for it */
+  const large = fill && options.length * Math.max(...options.map((o) => o.label.length)) <= 30;
   const onSegmentKey = (e: ReactKeyboardEvent) => {
     const at = options.findIndex((o) => o.value === value);
     const next = radioTarget(e.key, at, options.length);
@@ -102,7 +103,8 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
-      className={cn(tall ? cn(SEGMENT_TRACK_RECT, 'rounded-[14px]') : SEGMENT_TRACK, 'flex w-full', !fill && 'sm:inline-flex sm:w-auto')}
+      data-large={large || undefined}
+      className={cn(SEGMENT_TRACK, 'flex w-full', !fill && 'sm:inline-flex sm:w-auto')}
       onKeyDown={onSegmentKey}
     >
       {options.map((o) => {
@@ -116,16 +118,13 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
             aria-label={o.name}
             tabIndex={active ? 0 : -1}
             className={cn(
-              tall ? cn(SEGMENT_RECT, 'h-auto rounded-[11px] px-1 py-2 text-copy') : cn(SEGMENT, SEGMENT_SIZE.md),
+              SEGMENT, fill ? SEGMENT_SIZE.form : SEGMENT_SIZE.md,
               fill ? 'group/seg ab-press min-w-0 flex-1' : 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg',
             )}
             onClick={() => onChange(o.value)}
           >
-            {active ? <SegmentChip rect={tall} className={cn(tall && 'rounded-[11px]', fill && 'group-focus-visible/seg:outline-2 group-focus-visible/seg:-outline-offset-2 group-focus-visible/seg:outline-[color-mix(in_srgb,var(--ab-fg)_40%,transparent)]')} /> : null}
-            <span dir="auto" className="relative tabular-nums">
-              {o.label}
-              {o.detail ? <span className="mt-0.5 block text-note font-normal text-muted">{o.detail}</span> : null}
-            </span>
+            {active ? <SegmentChip className={cn(fill && 'group-focus-visible/seg:outline-2 group-focus-visible/seg:-outline-offset-2 group-focus-visible/seg:outline-[color-mix(in_srgb,var(--ab-fg)_40%,transparent)]')} /> : null}
+            <span dir="auto" className="relative tabular-nums">{o.label}</span>
           </button>
         );
       })}

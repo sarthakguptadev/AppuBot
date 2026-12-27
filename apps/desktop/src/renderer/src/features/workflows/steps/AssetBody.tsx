@@ -70,17 +70,17 @@ function Library({ onPick, onUpload, busy, error }: { onPick: (f: FileAttachment
   }, [tab, q]);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex h-8 items-center gap-2 rounded-control bg-surface-2 px-2.5">
+      <div className="flex h-control items-center gap-2 rounded-control bg-surface-2 px-2.5">
         <Icon icon={Search} size={14} className="shrink-0 text-muted" />
-        <input autoFocus aria-label={t('workflows.asset.search')} placeholder={t('workflows.asset.search')} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-muted" />
+        <input autoFocus aria-label={t('workflows.asset.search')} placeholder={t('workflows.asset.search')} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-ui text-fg outline-none placeholder:text-muted" />
       </div>
       <SettingsSegmented value={tab} onChange={setTab} label={t('workflows.asset.library')} options={[{ value: 'recent', label: t('workflows.asset.recent') }, { value: 'image', label: t('workflows.asset.pictures') }, { value: 'clip', label: t('workflows.asset.clips') }]} />
       <div className="flex max-h-[240px] min-h-[96px] flex-col overflow-y-auto">
         {items === null ? <div className="grid flex-1 place-items-center"><Spinner size={16} /></div>
           : items.length ? items.map((i) => <Row key={i.key} item={i} onPick={() => onPick(i.file)} />)
-          : <p className="px-2 py-6 text-center text-[13px] text-muted">{q.trim() ? t('workflows.asset.noMatch', { q: q.trim() }) : t('workflows.asset.none')}</p>}
+          : <p className="px-2 py-6 text-center text-ui text-muted">{q.trim() ? t('workflows.asset.noMatch', { q: q.trim() }) : t('workflows.asset.none')}</p>}
       </div>
-      {error ? <p className="px-1 text-[12px] text-danger">{error}</p> : null}
+      {error ? <p className="px-1 text-note text-danger">{error}</p> : null}
       <button type="button" className={cn('wf-lib-row justify-center font-medium text-fg', ROW_HOVER, ROW_PRESS)} disabled={busy} onClick={onUpload}>
         {busy ? <Spinner size={14} /> : <Icon icon={Upload} size={15} />}{t('workflows.asset.upload')}
       </button>
@@ -116,7 +116,7 @@ export function AssetBody({ node: n, locked, onChange }: { node: Asset; locked: 
       </button>
       {n.file ? (
         <div className="flex h-10 items-center gap-1 px-2">
-          <span className="min-w-0 flex-1 truncate px-1 text-[13px] text-[var(--wf-muted)]">{n.file.name}</span>
+          <span className="min-w-0 flex-1 truncate px-1 text-ui text-[var(--wf-muted)]">{n.file.name}</span>
           {!locked ? <Tooltip label={choose}><button type="button" aria-label={choose} className="wf-icon-btn" onClick={() => setOpen(true)}><Icon icon={RotateCcw} size={15} /></button></Tooltip> : null}
           {viewerKind(n.file) ? <Tooltip label={t('workflows.asset.view')}><button type="button" aria-label={t('workflows.asset.view')} className="wf-icon-btn" onClick={(e) => full(n.file!, e.currentTarget)}><Icon icon={Maximize2} size={15} /></button></Tooltip> : null}
           {src ? <Tooltip label={t('workflows.asset.download')}><a href={src} download={n.file.name} aria-label={t('workflows.asset.download')} className="wf-icon-btn"><Icon icon={Download} size={15} /></a></Tooltip> : null}

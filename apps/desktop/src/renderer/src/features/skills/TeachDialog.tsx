@@ -131,11 +131,11 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
                 <span className={cn('flex size-6 items-center justify-center rounded-full', i === 2 ? 'bg-accent-soft text-accent-strong' : 'bg-surface-2 text-fg-2')}>
                   <Icon icon={s.icon} size={14} />
                 </span>
-                <span className="text-[11px] font-medium text-muted">{tr('skills.teach.stepN', { n: i + 1 })}</span>
+                <span className="text-tiny font-medium text-muted">{tr('skills.teach.stepN', { n: i + 1 })}</span>
               </div>
               <div>
-                <div className="text-copy font-medium leading-tight text-fg">{s.title}</div>
-                <div className="mt-0.5 text-note leading-snug text-muted">{s.body}</div>
+                <div className="text-copy font-medium text-fg">{s.title}</div>
+                <div className="mt-0.5 text-note text-muted">{s.body}</div>
               </div>
             </li>
           ))}
@@ -144,7 +144,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
         {missingPerms ? (
           <div className="flex items-center gap-3 rounded-card bg-warning-soft py-2 pe-2 ps-3.5 text-warning">
             <Icon icon={AlertTriangle} size={16} className="shrink-0" />
-            <div className="min-w-0 flex-1 text-note leading-snug">
+            <div className="min-w-0 flex-1 text-note">
               {tr('skills.teach.needsAccess', { name: Who })}
             </div>
             <Button size="sm" variant="secondary" onClick={openPermissions}>{tr('general.lid.setup')}</Button>
@@ -154,7 +154,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
         {manual ? (
           <div className="flex items-start gap-3 rounded-card bg-warning-soft py-2 pe-3 ps-3.5 text-warning">
             <Icon icon={AlertTriangle} size={16} className="mt-px shrink-0" />
-            <div className="min-w-0 flex-1 text-note leading-snug">
+            <div className="min-w-0 flex-1 text-note">
               {noRecording} {tr('skills.teach.manualNote', { name: who })}
             </div>
           </div>

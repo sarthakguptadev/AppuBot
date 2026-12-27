@@ -82,7 +82,7 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
         <div className="min-w-0 flex-[1_1_200px]">
           {editing ? (
             <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-8 max-w-64 text-copy" aria-label={t('prefs.devices.name')} />
+              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} beside="sm" className="max-w-64" aria-label={t('prefs.devices.name')} />
               <Button type="submit" size="icon-sm" variant="ghost" icon={Check} aria-label={t('prefs.devices.saveName')} />
               <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('common.cancel')} onClick={() => { setEditing(false); setName(d.name); }} />
             </form>
@@ -240,7 +240,7 @@ export function DevicesSection() {
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
         {!others.length && forBots ? (
-          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted')}>
+          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy text-muted')}>
             <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2"><Icon icon={Smartphone} size={18} /></span>
             <span className="min-w-0 flex-1 text-balance">{t('devices.signedIn.none')}</span>
           </div>

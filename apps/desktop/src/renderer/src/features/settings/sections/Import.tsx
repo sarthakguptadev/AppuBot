@@ -46,7 +46,7 @@ function SourceChip({ id, name, on, onPick }: { id: string; name: string; on: bo
       )}
     >
       <ImportLogo id={id} name={name} />
-      <span className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg">{name}</span>
+      <span className="min-w-0 truncate text-ui font-medium tracking-ui text-fg">{name}</span>
     </button>
   );
 }
@@ -219,7 +219,7 @@ export function ImportSection() {
             })}
           </SettingsCard>
           {file.notes.length ? (
-            <ul className="space-y-1 px-1 text-note leading-normal text-muted">
+            <ul className="space-y-1 px-1 text-note text-muted">
               {file.notes.map((n, i) => <li key={i} className="flex items-start gap-1.5"><Icon icon={AlertTriangle} size={12} className="mt-[3px] shrink-0 text-warning" />{n}</li>)}
             </ul>
           ) : null}

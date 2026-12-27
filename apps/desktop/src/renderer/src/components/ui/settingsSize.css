@@ -1,28 +1,27 @@
 /*
  * Settings' sizes, all in one place: a step up from the app's own. `settings-size` marks its window, and each dialog, menu
- * and popover it opens (settingsSize.ts); inside, the app's type and spacing scale is a step larger, so the rows and
+ * and popover it opens (settingsSize.ts); inside, the app's text scale and controls (tokens.css) are a step larger, so the rows and
  * buttons Settings shares with the rest of the app grow there and nowhere else. The `--st-*` ones are settings.css's.
  * A window as narrow as a phone's keeps the first set (and narrow.css's list).
  */
 .settings-sheet {
-  --st-nav: 197px; --st-nav-row: 32px; --st-inset: 13px; --st-row: 52px; --st-row-pad: 12px;
-  --st-control: 28px; --st-segment: 22px; --st-control-pad: 12px; --st-text: 14px; --st-text-2: 13px; --st-line: 20px; --st-line-2: 18px;
-  --st-page-title: 24px; --st-page-line: 32px; --st-gap: 26px; --st-gap-title: 7px;
-  --st-switch-w: 32px; --st-switch-h: 20px; --st-knob: 16px; --st-key-size: 22px; --st-key-text: 12px;
+  --st-nav: 197px; --st-inset: 13px; --st-row: 52px; --st-row-pad: 12px; --st-gap: 26px; --st-gap-title: 7px;
+  --st-switch-w: 32px; --st-switch-h: 20px; --st-knob: 16px; --st-key-size: 22px;
 }
 html:not([data-narrow]) .settings-size {
-  --spacing: 4.5px;
-  --text-note: 13px; --text-ui: 14px; --text-copy: 15px; --text-lead: 16px; --text-title: 17px; --text-heading: 24px;
-  --st-grow: 1.1;
-  --st-nav: clamp(200px, 22vw, 232px); --st-nav-row: 36px; --st-inset: 15px; --st-row: 58px; --st-row-pad: 13px;
-  --st-control: 32px; --st-segment: 26px; --st-control-pad: 14px; --st-text: 15px; --st-text-2: 14px; --st-line: 22px; --st-line-2: 20px;
-  --st-page-title: 27px; --st-page-line: 36px; --st-gap: 30px; --st-gap-title: 8px;
-  --st-switch-w: 40px; --st-switch-h: 24px; --st-knob: 20px; --st-key-size: 25px; --st-key-text: 13px;
+  --spacing: 4.5px; --st-grow: 1.1;
+  /* the text scale and the controls of tokens.css, one step up */
+  --text-tiny: 12px; --text-note: 13px; --text-ui: 14px; --text-copy: 15px; --text-lead: 16px; --text-title: 20px; --text-heading: 27px; --text-display: 35px;
+  --text-note--line-height: 18px; --text-ui--line-height: 20px; --text-copy--line-height: 22px; --text-lead--line-height: 24px;
+  --text-title--line-height: 26px; --text-heading--line-height: 36px; --text-display--line-height: 42px;
+  --spacing-control-xs: 26px; --spacing-control-sm: 32px; --spacing-control: 36px; --spacing-control-lg: 40px;
+  --spacing-pad-sm: 12px; --spacing-pad: 14px; --spacing-beside: 7px; --radius-form: 20px;
+  --st-nav: clamp(200px, 22vw, 232px); --st-inset: 15px; --st-row: 58px; --st-row-pad: 13px; --st-gap: 30px; --st-gap-title: 8px;
+  --st-switch-w: 40px; --st-switch-h: 24px; --st-knob: 20px; --st-key-size: 25px;
 }
-html:not([data-narrow]) .settings-size .menu-row { height: 36px; }
-/* the dialogs Settings opens read as its pages do: small grey labels, names in the plain weight */
-.settings-size .card-section-title { font-size: var(--text-ui); font-weight: 400; color: var(--ab-muted); }
-.settings-size .settings-row-title { font-weight: 400; }
+html[data-shape="squircle"]:not([data-narrow]) .settings-size { --radius-form: 14px; }
+/* the dialogs Settings opens read as its pages do: small grey labels */
+.settings-size .card-section-title { color: var(--ab-muted); }
 /* and their cards have the page's hairline for an edge, no shadow of their own */
 .settings-size:not(.settings-sheet) .settings-card { border: var(--ab-hair) solid var(--ab-hairline); box-shadow: none; }
 /* line icons carry their size as an attribute: each a step up, beside the larger text */

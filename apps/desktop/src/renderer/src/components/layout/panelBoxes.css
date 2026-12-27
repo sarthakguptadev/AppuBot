@@ -15,15 +15,15 @@ html.dark .app-panel > .page-panel { background: var(--panel-ground); }
 .panel-row:active { background: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
 .panel-row-line { display: flex; flex: 1; min-width: 0; align-self: stretch; align-items: center; gap: 8px; padding-inline-end: 14px; }
 .panel-row + .panel-row .panel-row-line { box-shadow: inset 0 1px 0 var(--panel-edge); }
-.panel-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 20px; color: var(--ab-fg); }
-.panel-row-value { flex-shrink: 0; font-size: 14px; line-height: 20px; color: var(--ab-muted); }
+.panel-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lead); line-height: var(--text-lead--line-height); color: var(--ab-fg); }
+.panel-row-value { flex-shrink: 0; font-size: var(--text-copy); line-height: var(--text-copy--line-height); color: var(--ab-muted); }
 .panel-row-value[data-failed] { color: var(--ab-danger); }
 .panel-row-mark { display: grid; flex-shrink: 0; place-items: center; color: var(--ab-muted); }
 /* a row's own colour (--row-tone) shows only in its tile: a wash of it, the picture tinted with it */
 .panel-tile { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, color-mix(in srgb, var(--row-tone) 42%, var(--panel-tile)), color-mix(in srgb, var(--row-tone) 12%, var(--panel-tile))); color: color-mix(in srgb, var(--row-tone) 80%, black); }
 html.dark .panel-tile { color: color-mix(in srgb, var(--row-tone) 60%, var(--ab-fg)); box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .1); }
 html[data-narrow] .panel-row { min-height: 54px; }
-html[data-narrow] .panel-row-name { font-size: 16px; }
+html[data-narrow] .panel-row-name { font-size: var(--text-touch); }
 
 /* Its scrollbar: thin, over the panel's own colour, shown only while the pointer is on the panel. */
 .panel-boxes { scrollbar-gutter: auto; }
@@ -54,11 +54,11 @@ html[data-narrow] .panel-row-name { font-size: 16px; }
 }
 /* a page's top: its way back and its name, clear of the panel's close button */
 .panel-page-top { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 10px; padding-block: var(--panel-top) 8px; padding-inline: 10px calc(18px + var(--panel-round)); }
-.panel-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 22px; font-weight: 500; color: var(--ab-fg); }
+.panel-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lead); line-height: var(--text-lead--line-height); font-weight: 500; color: var(--ab-fg); }
 .panel-page-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .panel-page-body > * { flex: 1; min-height: 0; }
 html[data-narrow] .panel-page-top { gap: 6px; }
-html[data-narrow] .panel-page-title { font-size: 18px; line-height: 24px; }
+html[data-narrow] .panel-page-title { font-size: var(--text-title); line-height: var(--text-title--line-height); }
 html[data-narrow] .panel-page-body { padding-bottom: env(safe-area-inset-bottom, 0px); }
 /* What a page holds: quiet cards, and the rows in them with a highlight that follows the card's corners. */
 .panel-scroll { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: 4px 16px 24px; }
@@ -67,22 +67,22 @@ html[data-narrow] .panel-page-body { padding-bottom: env(safe-area-inset-bottom,
 .panel-card-list { padding: 4px; }
 .panel-item { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 52px; padding: 8px 10px; border-radius: 12px; text-align: start; outline: none; transition: background-color .12s ease-out; }
 .panel-item:is(:hover, :focus-visible), .panel-item:has(> button:focus-visible:first-child) { background: color-mix(in srgb, var(--ab-fg) 4.5%, transparent); }
-.panel-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; line-height: 20px; color: var(--ab-fg); }
-.panel-item-sub { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--ab-muted); }
+.panel-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lead); line-height: var(--text-lead--line-height); color: var(--ab-fg); }
+.panel-item-sub { overflow: hidden; font-size: var(--text-ui); line-height: var(--text-ui--line-height); color: var(--ab-muted); }
 /* its text pages (Instructions, Memory): the words alone in the card, no file's header over them */
 .panel-text { border-radius: 16px !important; border-color: color-mix(in srgb, var(--ab-fg) 7%, transparent) !important; background: color-mix(in srgb, var(--ab-fg) 3.5%, transparent) !important; }
 .panel-text > [data-slot='code-block-header'] { display: none; }
 .panel-text > [data-slot='code-block-viewport'] { padding-block: 12px; }
 /* plain words (Instructions) in the interface's own type; the field and the lines under it change together */
-.rare-code[data-edit].panel-words .md-edit :is(pre, textarea) { font-family: var(--font-sans) !important; font-size: 14.5px; }
-html[data-narrow] .rare-code[data-edit].panel-words .md-edit :is(pre, textarea) { font-size: 16px; }
-html[data-narrow] .rare-code[data-edit].panel-text:not(.panel-words) .md-edit :is(pre, textarea) { font-size: 16px; }
+.rare-code[data-edit].panel-words .md-edit :is(pre, textarea) { font-family: var(--font-sans) !important; font-size: var(--text-copy); }
+html[data-narrow] .rare-code[data-edit].panel-words .md-edit :is(pre, textarea) { font-size: var(--text-touch); }
+html[data-narrow] .rare-code[data-edit].panel-text:not(.panel-words) .md-edit :is(pre, textarea) { font-size: var(--text-touch); }
 /* a skill's steps: its headings in the page's scale */
 .chat-markdown.panel-doc { font-family: var(--font-sans); letter-spacing: 0; }
-.chat-markdown.panel-doc :is(h1, h2, h3, h4) { font-size: 15.5px; line-height: 22px; letter-spacing: -0.01em; }
-html[data-narrow] .chat-markdown.panel-doc { font-size: 15px; }
-html[data-narrow] .chat-markdown.panel-doc :is(h1, h2, h3, h4) { font-size: 17px; line-height: 23px; }
+.chat-markdown.panel-doc :is(h1, h2, h3, h4) { font-size: var(--text-lead); line-height: var(--text-lead--line-height); letter-spacing: -0.01em; }
+html[data-narrow] .chat-markdown.panel-doc { font-size: var(--text-lead); }
+html[data-narrow] .chat-markdown.panel-doc :is(h1, h2, h3, h4) { font-size: var(--text-lead); line-height: var(--text-lead--line-height); }
 .panel-text:focus-within { border-color: color-mix(in srgb, var(--ab-fg) 16%, transparent) !important; }
-html[data-narrow] .panel-item-title { font-size: 16px; line-height: 21px; }
+html[data-narrow] .panel-item-title { font-size: var(--text-touch); line-height: var(--text-touch--line-height); }
 /* the close button stays clear of what scrolls under it: the panel's top fades out beneath it */
 .panel-base::after { content: ''; position: absolute; inset-inline: 0; top: 0; height: 44px; pointer-events: none; background: linear-gradient(to bottom, var(--panel-ground) 50%, transparent); }

@@ -34,7 +34,7 @@ export function PlanPane({ plan, actions }: { plan: PlanId; actions: Actions }) 
 
   if (!loaded) {
     return loadError
-      ? <><p className="selectable text-ui leading-snug text-danger">{loadError}</p><Footer actions={actions}><Button variant="outline" onClick={() => void loadPlans()}>{tr('cloud.tryAgain')}</Button></Footer></>
+      ? <><p className="selectable text-ui text-danger">{loadError}</p><Footer actions={actions}><Button variant="outline" onClick={() => void loadPlans()}>{tr('cloud.tryAgain')}</Button></Footer></>
       : <><div className="flex justify-center py-6"><Spinner size={18} /></div><Footer actions={actions} /></>;
   }
   if (!option || (!option.available && !option.connection)) {
@@ -48,9 +48,9 @@ export function PlanPane({ plan, actions }: { plan: PlanId; actions: Actions }) 
   if (c) return <Connected option={option} actions={actions} busy={busy} onReconnect={() => void signInPlan(plan)} />;
   return (
     <div className="flex flex-col gap-3">
-      {ended ? <p className="selectable text-ui leading-snug text-danger">{signIn?.message ?? (signIn?.state === 'expired' ? tr('brain.plan.expired') : tr('brain.plan.failed'))}</p> : null}
-      {failed ? <p className="selectable text-ui leading-snug text-danger">{failed}</p> : null}
-      {!ended && !failed ? <p className="text-ui leading-snug text-muted">{tr('brain.plan.kept', { name: PLAN_NAMES[plan] })}</p> : null}
+      {ended ? <p className="selectable text-ui text-danger">{signIn?.message ?? (signIn?.state === 'expired' ? tr('brain.plan.expired') : tr('brain.plan.failed'))}</p> : null}
+      {failed ? <p className="selectable text-ui text-danger">{failed}</p> : null}
+      {!ended && !failed ? <p className="text-ui text-muted">{tr('brain.plan.kept', { name: PLAN_NAMES[plan] })}</p> : null}
       <Footer actions={actions}>
         <Button variant="primary" loading={busy} disabled={!option.available} onClick={() => void signInPlan(plan)}>{ended || failed ? tr('cloud.tryAgain') : tr('brain.plan.signIn')}</Button>
       </Footer>
@@ -88,7 +88,7 @@ function SignIn({ signIn, actions, busy, failed }: { signIn: PlanSignIn; actions
   const refused = failed ?? signIn.message;
   return (
     <div className="flex flex-col items-center gap-3 py-1">
-      {code ? <div className="selectable ab-pill rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-[24px] tracking-[0.12em] text-fg">{code}</div> : url ? null : <Spinner size={18} />}
+      {code ? <div className="selectable ab-pill rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-heading tracking-[0.12em] text-fg">{code}</div> : url ? null : <Spinner size={18} />}
       {url ? (
         <>
           <div className="flex items-center gap-2">
@@ -108,7 +108,7 @@ function SignIn({ signIn, actions, busy, failed }: { signIn: PlanSignIn; actions
       ) : (
         <p className="flex items-center gap-2 text-note text-muted"><Spinner size={12} /> {code || !url || signIn.plan !== 'claude' ? tr('cloud.agents.waitingApprove') : null}</p>
       )}
-      {refused ? <p className="selectable text-center text-ui leading-snug text-danger">{refused}</p> : null}
+      {refused ? <p className="selectable text-center text-ui text-danger">{refused}</p> : null}
       <Footer actions={{ ...actions, onCancel: () => { void cancelPlanSignIn(); actions.onCancel(); } }} />
     </div>
   );

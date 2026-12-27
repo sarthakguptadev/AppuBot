@@ -125,7 +125,7 @@ function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: ()
   };
   return (
     <Input
-      value={name} autoFocus maxLength={40} aria-label={t('prefs.providers.profileName')} className="h-7 w-48 text-copy"
+      value={name} autoFocus maxLength={40} aria-label={t('prefs.providers.profileName')} beside="xs" className="w-48"
       onChange={(e) => setName(e.target.value)}
       onBlur={() => void save()}
       onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') onDone(); }}
@@ -189,14 +189,14 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           <p className="selectable ab-pill squircle mt-1.5 truncate rounded-control-sm bg-surface-2 px-2.5 py-1.5 font-mono text-note text-fg-2" title={p.installHint}>{p.installHint}</p>
         ) : null}
         {missing && p.installNeeds === 'node' ? (
-          <p className="mt-1.5 text-ui leading-snug text-warning">
+          <p className="mt-1.5 text-ui text-warning">
             {t('prefs.providers.needsNode', machineParams())}{' '}
             <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>{t('prefs.providers.getNode')}</button>
           </p>
         ) : null}
         {newer ? <UpdateLine provider={p} newer={newer} /> : null}
-        {p.lastError ? <p className="selectable mt-1.5 line-clamp-2 text-ui leading-snug text-danger">{p.lastError}</p> : null}
-        {p.update?.error ? <p className="selectable mt-1.5 line-clamp-2 text-ui leading-snug text-warning" title={p.update.error}>{p.update.error}</p> : null}
+        {p.lastError ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-danger">{p.lastError}</p> : null}
+        {p.update?.error ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-warning" title={p.update.error}>{p.update.error}</p> : null}
       </div>
       <div className="ms-auto flex shrink-0 items-center gap-2 pt-1">
         {canUpdate ? (

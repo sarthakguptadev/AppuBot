@@ -127,7 +127,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
             <div className="text-ui font-medium text-fg">{tr('vault.import.where')}</div>
             <ul className="flex flex-col gap-1.5">
               {passwordExportSteps().map((s) => (
-                <li key={s.app} className="text-ui leading-snug text-muted"><span className="text-fg">{s.app}:</span> {s.steps}</li>
+                <li key={s.app} className="text-ui text-muted"><span className="text-fg">{s.app}:</span> {s.steps}</li>
               ))}
             </ul>
           </div>
@@ -139,7 +139,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
               <div className="truncate text-copy font-medium text-fg">{fileName}</div>
               <div className="text-ui text-muted">{passwordFileSummary(file, plan)}</div>
             </div>
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.search')} className="h-8 w-44 shrink-0 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.search')} beside="sm" className="w-44 shrink-0" spellCheck={false} />
           </div>
           {there ? (
             <label className="ab-pill flex cursor-pointer items-center justify-between gap-3 rounded-control-lg border border-[var(--ab-hairline)] px-3.5 py-2.5">
@@ -176,7 +176,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
           </div>
         </div>
       )}
-      {error ? <p className="selectable mt-3 flex gap-2 text-ui leading-snug text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{error}</span></p> : null}
+      {error ? <p className="selectable mt-3 flex gap-2 text-ui text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{error}</span></p> : null}
     </Dialog>
   );
 }

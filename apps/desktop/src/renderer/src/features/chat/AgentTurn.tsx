@@ -258,7 +258,7 @@ function WorkingHeader({ since }: { since: number }) {
   useT();
   return (
     <div className="mb-2">
-      <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+      <div className="-ms-0.5 pb-2 text-copy text-muted">
         <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />
       </div>
       <div aria-hidden className="h-px w-full bg-border" />
@@ -353,7 +353,7 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
 function StoppedLine() {
   useT();
   return (
-    <div className="flex h-6 items-center gap-1 ps-0.5 text-[11px] text-muted">
+    <div className="flex h-6 items-center gap-1 ps-0.5 text-tiny text-muted">
       <span aria-hidden className="block size-2 rounded-[2px] bg-current opacity-70" />{t('chat.turn.stopped')}
     </div>
   );
@@ -390,7 +390,7 @@ function QuietNotice({ msg }: { msg: Message }) {
   const quiet = quietFor(msg.parts, since, Math.max(now, since), waitingOnYou);
   if (quiet === null) return null;
   return (
-    <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
+    <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-tiny text-muted">
       <span>{t('chat.turn.quiet', { time: formatDuration(Math.floor(quiet / 60_000) * 60_000) })}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: t('composer.stopFailed') })}>{t('composer.stop')}</button>
     </div>
@@ -425,7 +425,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       ) : null}
       {L.hasWork && !answers ? (
         <div className="mb-3">
-          <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+          <div className="-ms-0.5 pb-2 text-copy text-muted">
             <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-start hover:text-fg">
               <span className="inline-flex min-w-0 items-center gap-1">
                 <span>{label}</span>
@@ -473,7 +473,7 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
     <div className="flex items-start gap-2">
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className="mb-1 max-w-full truncate ps-1 text-note font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}
       </div>
     </div>

@@ -320,8 +320,8 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           </div>
           {found.length > 8 ? (
             <div className="relative">
-              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-muted" />
-              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="h-8 ps-8 text-copy" />
+              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-muted" />
+              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="ps-9" />
             </div>
           ) : null}
           {found.length ? (
@@ -342,15 +342,15 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           <div className="flex gap-2">
             <Input
               value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={tr('agents.custom.addByName')} spellCheck={false}
-              className="h-8 flex-1 font-mono text-ui"
+              className="flex-1 font-mono"
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}
             />
-            <Button size="sm" variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
+            <Button variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
           </div>
         </div>
       ) : null}
 
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         {found && !noList ? <Button variant="ghost" className="order-first me-auto" loading={probing} onClick={() => void probe()}>{tr('agents.custom.findAgain')}</Button> : null}
         {noList && !checked && !edit
@@ -428,7 +428,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
       <Field label={tr('agents.custom.usageCommand')} hint={tr('agents.custom.usageCommandHint')}>
         <Input value={usage} onChange={(e) => setUsage(e.target.value)} placeholder="/usage" maxLength={USAGE_COMMAND_MAX} spellCheck={false} className="font-mono text-copy" />
       </Field>
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy}>{tr('agents.custom.addAgent')}</Button>
       </FooterActions>

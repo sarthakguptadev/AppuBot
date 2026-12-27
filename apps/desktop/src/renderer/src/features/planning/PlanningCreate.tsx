@@ -259,7 +259,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxLength={80}
             placeholder={t('routines.dialog.namePlaceholder')}
             aria-invalid={tried && noName}
-            className={cn(FIELD_CLASS, 'h-9 rounded-[8px] px-3')}
+            className={cn(FIELD_CLASS, 'h-control-lg rounded-[var(--page-r-row)] px-3')}
           />
           {caption(tried && noName, t('planning.create.needName'))}
         </label>
@@ -277,7 +277,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxHeight={180}
             placeholder={t('routines.dialog.promptPlaceholder')}
             aria-invalid={tried && noPrompt}
-            className="rounded-[8px]"
+            className="rounded-[var(--page-r-row)]"
           />
           {caption(tried && noPrompt, t('planning.create.needPrompt'))}
         </label>
@@ -292,7 +292,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           { value: 'once', label: t('planning.create.onMissed.once') },
         ]} />
         <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-[length:var(--page-text-md)] font-medium">{t('planning.create.newThread')}</span>
+          <span className="text-copy font-medium">{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
         {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
@@ -300,7 +300,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           <button type="button" onClick={() => { ended.current = 'cancelled'; close.current(); }} className="page-top-btn">
             {t('common.cancel')}
           </button>
-          <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--page-text-md)]">
+          <button type="submit" aria-busy={saving} className="plan-cta h-control px-3 text-copy">
             {saving ? <Spinner size={13} /> : null}
             {t('routines.dialog.create')}
           </button>

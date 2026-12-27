@@ -7,10 +7,10 @@
    own controls, with a ring for the keyboard) */
 .planning-page :is(.page-top-btn, .page-top-icon) { outline: none; }
 .plan-top-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--page-line); }
-.plan-zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-sm); color: var(--page-muted); }
+.plan-zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-ui); color: var(--page-muted); }
 .plan-tabs { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; gap: 4px; flex: none; }
-.plan-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 34px; padding: 0 14px; border-radius: 10px 10px 0 0; font-size: var(--page-text-md); color: var(--page-muted); white-space: nowrap; cursor: default; outline: none; }
-.plan-tab:not([aria-selected='true']) { height: var(--page-h-sm); margin-bottom: 4px; border-radius: 8px; }
+.plan-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 34px; padding: 0 14px; border-radius: 10px 10px 0 0; font-size: var(--text-copy); color: var(--page-muted); white-space: nowrap; cursor: default; outline: none; }
+.plan-tab:not([aria-selected='true']) { height: var(--spacing-control-sm); margin-bottom: 4px; border-radius: 8px; }
 .plan-tab:not([aria-selected='true']):hover { background: var(--page-hover); color: var(--page-fg); }
 .plan-tab:not([aria-selected='true']):active { background: var(--page-pressed); }
 .plan-tab[aria-selected='true'] { color: var(--page-fg); }
@@ -30,12 +30,12 @@ html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-b
 
 /* the page: the range over the calendar, day cards on the page's colour, the next runs in a card beside them */
 .plan-body { background: var(--page-canvas); color: var(--page-fg); }
-.plan-range { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-3xl); font-weight: 600; line-height: 32px; letter-spacing: var(--page-tight); color: var(--page-fg); font-variant-numeric: tabular-nums; }
+.plan-range { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-heading); font-weight: 600; line-height: var(--text-heading--line-height); letter-spacing: var(--page-tight); color: var(--page-fg); font-variant-numeric: tabular-nums; }
 .plan-muted { color: var(--page-muted); }
 .plan-success { color: var(--page-success); }
 .plan-danger { color: var(--page-danger); }
 .plan-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--plan-accent); }
-.plan-weekday { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 10px; font-size: var(--page-text-sm); color: var(--page-muted); }
+.plan-weekday { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 10px; font-size: var(--text-ui); color: var(--page-muted); }
 .plan-row { outline: none; }
 .plan-row:hover, .plan-row:focus-visible { background: var(--page-hover); }
 .plan-row:active { background: var(--page-pressed); }
@@ -44,8 +44,8 @@ html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-b
 .plan-card, .plan-day, .plan-ghost { --plan-edge: var(--ab-hairline); padding: calc(var(--page-s-4) - var(--ab-hair)); border: var(--ab-hair) solid var(--plan-edge); border-radius: var(--page-r-card); }
 html[data-glass="on"]:not([data-platform="web"]) :is(.plan-card, .plan-day, .plan-ghost) { --plan-edge: var(--page-line); }
 .plan-card { background: var(--page-card) padding-box; }
-.plan-card-label { display: flex; align-items: center; height: var(--page-h-sm); padding: 0 8px; font-size: var(--page-text-sm); font-weight: 500; color: var(--page-label); }
-.plan-empty { padding: 6px 8px; font-size: var(--page-text-sm); color: var(--page-muted); }
+.plan-card-label { display: flex; align-items: center; height: var(--spacing-control-sm); padding: 0 8px; font-size: var(--text-ui); font-weight: 500; color: var(--page-label); }
+.plan-empty { padding: 6px 8px; font-size: var(--text-ui); color: var(--page-muted); }
 .plan-day { background: var(--page-card) padding-box; transition: border-color var(--page-fast) var(--page-ease); }
 .plan-day:is([data-past], [data-outside]) { background: transparent; }
 .plan-day[data-outside] { border-color: color-mix(in srgb, var(--plan-edge) 55%, transparent); }
@@ -54,18 +54,18 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 .plan-day[data-today] { border-color: color-mix(in srgb, var(--plan-accent) 60%, transparent); }
 .plan-day.plan-day-open:hover { border-color: color-mix(in srgb, var(--page-fg) 18%, transparent); }
 .plan-day[data-creating] { border-color: color-mix(in srgb, var(--page-fg) 40%, transparent); }
-.plan-day-head { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--page-h-sm); flex-shrink: 0; padding: 0 6px; border-radius: 8px; text-align: start; font-size: var(--page-text-md); }
+.plan-day-head { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--spacing-control-sm); flex-shrink: 0; padding: 0 6px; border-radius: 8px; text-align: start; font-size: var(--text-copy); }
 .plan-day-number { font-weight: 600; color: var(--page-fg); font-variant-numeric: tabular-nums; }
 .plan-day[data-today] .plan-day-number { color: var(--plan-accent); }
 .plan-day[data-outside] .plan-day-number { font-weight: 400; color: var(--page-muted); }
-.plan-day-add { position: absolute; top: var(--page-s-4); inset-inline-end: var(--page-s-4); display: grid; place-items: center; width: 28px; height: var(--page-h-sm); border-radius: 9999px; color: var(--page-muted); opacity: 0; outline: none; transition: opacity var(--page-fast) var(--page-ease); }
+.plan-day-add { position: absolute; top: var(--page-s-4); inset-inline-end: var(--page-s-4); display: grid; place-items: center; width: 28px; height: var(--spacing-control-sm); border-radius: 9999px; color: var(--page-muted); opacity: 0; outline: none; transition: opacity var(--page-fast) var(--page-ease); }
 .plan-day-add:hover { background: var(--page-hover); color: var(--page-fg); }
 .plan-day-add:active { background: var(--page-pressed); }
 .plan-day-add:focus-visible { opacity: 1; }
-.plan-more { display: flex; align-items: center; height: var(--page-h-xs); flex-shrink: 0; padding: 0 8px; border-radius: 8px; text-align: start; font-size: var(--page-text-sm); font-weight: 500; color: var(--page-muted); font-variant-numeric: tabular-nums; }
+.plan-more { display: flex; align-items: center; height: var(--spacing-control-xs); flex-shrink: 0; padding: 0 8px; border-radius: 8px; text-align: start; font-size: var(--text-ui); font-weight: 500; color: var(--page-muted); font-variant-numeric: tabular-nums; }
 
 /* a run in a day: a chip on the card, its name under its state, time and bot (one line in a month) */
-.plan-run { display: flex; width: 100%; min-width: 0; min-height: var(--page-h-sm); flex-shrink: 0; padding: 5px 6px; border-radius: 8px; background: var(--page-panel); text-align: start; font-size: var(--page-text-sm); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }
+.plan-run { display: flex; width: 100%; min-width: 0; min-height: var(--spacing-control-sm); flex-shrink: 0; padding: 5px 6px; border-radius: 8px; background: var(--page-panel); text-align: start; font-size: var(--text-ui); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }
 .plan-run:hover { background: color-mix(in srgb, var(--page-fg) 6%, var(--page-panel)); }
 .plan-run:active { background: color-mix(in srgb, var(--page-fg) 10%, var(--page-panel)); }
 .plan-run[data-status='completed'] .plan-run-name { color: var(--page-muted); }
@@ -78,30 +78,30 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 /* a day by the hour, and a run as a row (in a day and in the next runs) */
 .plan-hour { padding: 4px 0; }
 .plan-hour + .plan-hour { box-shadow: inset 0 1px 0 var(--page-ring); }
-.plan-hour-label { padding: 10px 0 0 8px; font-size: var(--page-text-sm); font-weight: 500; color: var(--page-muted); font-variant-numeric: tabular-nums; }
+.plan-hour-label { padding: 10px 0 0 8px; font-size: var(--text-ui); font-weight: 500; color: var(--page-muted); font-variant-numeric: tabular-nums; }
 .plan-entry { display: flex; min-width: 0; flex: 1; align-items: flex-start; gap: 8px; padding: 7px 8px; border-radius: var(--page-r-row); text-align: start; }
-.plan-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-md); color: var(--page-fg); }
-.plan-entry-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-xs); color: var(--page-muted); }
+.plan-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-copy); color: var(--page-fg); }
+.plan-entry-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-note); color: var(--page-muted); }
 .plan-entry-meta.plan-danger { color: var(--page-danger); }
-.plan-bot { display: grid; place-items: center; width: var(--page-h-md); height: var(--page-h-md); flex-shrink: 0; border-radius: 9999px; outline: none; }
+.plan-bot { display: grid; place-items: center; width: var(--spacing-control); height: var(--spacing-control); flex-shrink: 0; border-radius: 9999px; outline: none; }
 .plan-bot:hover { background: var(--page-hover); }
 .plan-bot:active { background: var(--page-pressed); }
-.plan-add { display: inline-flex; align-items: center; gap: 6px; width: fit-content; height: var(--page-h-md); margin: 4px 0 0; padding: 0 10px; border-radius: 8px; font-size: var(--page-text-md); font-weight: 500; color: var(--page-fg-2); outline: none; }
+.plan-add { display: inline-flex; align-items: center; gap: 6px; width: fit-content; height: var(--spacing-control); margin: 4px 0 0; padding: 0 10px; border-radius: 8px; font-size: var(--text-copy); font-weight: 500; color: var(--page-fg-2); outline: none; }
 .plan-add:hover { background: var(--page-hover); color: var(--page-fg); }
 .plan-add:active { background: var(--page-pressed); }
 
 /* the band when the clocks change, the line when the routines can't be read, and the grey cards while they're read */
-.plan-band { padding: 8px 12px; border-radius: var(--page-r-row); background: var(--page-orange-bg); font-size: var(--page-text-sm); color: var(--page-orange); }
-.plan-bad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--page-r-row); background: color-mix(in srgb, var(--page-danger) 12%, var(--page-card)); font-size: var(--page-text-sm); color: var(--page-danger); }
-.plan-bad .page-top-btn { height: var(--page-h-sm); font-size: var(--page-text-sm); font-weight: 500; }
+.plan-band { padding: 8px 12px; border-radius: var(--page-r-row); background: var(--page-orange-bg); font-size: var(--text-ui); color: var(--page-orange); }
+.plan-bad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--page-r-row); background: color-mix(in srgb, var(--page-danger) 12%, var(--page-card)); font-size: var(--text-ui); color: var(--page-danger); }
+.plan-bad .page-top-btn { height: var(--spacing-control-sm); font-size: var(--text-ui); font-weight: 500; }
 .plan-bar { border-radius: 8px; background: var(--page-panel); }
 
 /* the card for a new routine: frosted over the page, its pickers on the inset fill */
 .plan-pop { padding: 12px; border-radius: var(--page-r-card); background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 var(--ab-hair) var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); color: var(--page-fg); }
-.plan-pop-title { padding: 0 4px; font-size: var(--page-text-lg); font-weight: 600; color: var(--page-fg); }
-.plan-field-label { padding: 0 4px; font-size: var(--page-text-xs); font-weight: 500; color: var(--page-muted); }
-.plan-field-error { padding: 0 4px; font-size: var(--page-text-xs); color: var(--page-danger); }
-.plan-field { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--page-h-lg); padding: 0 10px; border-radius: var(--page-r-row); background: var(--page-panel); text-align: start; font-size: var(--page-text-md); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }
+.plan-pop-title { padding: 0 4px; font-size: var(--text-lead); font-weight: 600; color: var(--page-fg); }
+.plan-field-label { padding: 0 4px; font-size: var(--text-note); font-weight: 500; color: var(--page-muted); }
+.plan-field-error { padding: 0 4px; font-size: var(--text-note); color: var(--page-danger); }
+.plan-field { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--spacing-control-lg); padding: 0 10px; border-radius: var(--page-r-row); background: var(--page-panel); text-align: start; font-size: var(--text-copy); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }
 .plan-field:hover { background: color-mix(in srgb, var(--page-fg) 6%, var(--page-panel)); }
 .plan-field[aria-expanded='true'], .plan-field:active { background: color-mix(in srgb, var(--page-fg) 10%, var(--page-panel)); }
 
@@ -110,7 +110,7 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 .plan-cta:hover { background: var(--page-cta-hover); }
 .plan-cta:active { background: color-mix(in srgb, var(--page-cta) 88%, var(--page-canvas)); }
 .plan-cta:disabled { opacity: 0.4; pointer-events: none; }
-.plan-set .page-top-btn { height: var(--page-h-md); padding: 0 12px; }
+.plan-set .page-top-btn { height: var(--spacing-control); padding: 0 12px; }
 
 /* no routines yet (PlanStart): a clock, a day with its runs (each a mark, a line and the bot's face) and a report,
    drawn in the page's own pixels (--u, emptyPage.css) */

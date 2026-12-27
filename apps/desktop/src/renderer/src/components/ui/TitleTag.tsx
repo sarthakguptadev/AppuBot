@@ -9,7 +9,7 @@ import { cn } from './cn';
 export function TitleTag({ title, className }: { title: string | undefined; className?: string }) {
   if (!title) return null;
   return (
-    <Badge className={cn('h-[18px] min-w-0 max-w-[8rem] shrink-0 px-1.5 text-[11px] font-medium', className)}>
+    <Badge className={cn('h-[18px] min-w-0 max-w-[8rem] shrink-0 px-1.5 text-tiny font-medium', className)}>
       <span dir="auto" className="min-w-0 truncate">{title}</span>
     </Badge>
   );

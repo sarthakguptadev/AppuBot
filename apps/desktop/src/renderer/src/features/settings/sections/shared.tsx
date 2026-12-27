@@ -120,7 +120,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
   return (
     <div className={cn(SETTINGS_ROW, 'flex min-h-[45px] items-center justify-between gap-4')}>
       <div className={cn(SETTINGS_ROW_TITLE, 'shrink-0')}>{label}</div>
-      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
+      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy break-words text-muted', mono && 'font-mono text-note')}>
         {children}
       </div>
     </div>
@@ -131,7 +131,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
 export function SettingsEmptyState({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn(SETTINGS_CARD, 'settings-empty')}>
-      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted', className)}>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy text-muted', className)}>
         {children}
       </div>
     </div>
@@ -144,7 +144,7 @@ export function SettingsError({ children, onRetry }: { children: ReactNode; onRe
     <div role="alert" className={cn(SETTINGS_CARD, 'settings-error')}>
       <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
         <Icon icon={AlertCircle} size={16} className="shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 text-copy leading-5 text-fg-2">{children}</span>
+        <span className="min-w-0 flex-1 text-copy text-fg-2">{children}</span>
         {onRetry ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
       </div>
     </div>

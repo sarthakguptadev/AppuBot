@@ -104,7 +104,7 @@ function ClaudeTokenDialog({ provider: p, onClose }: { provider: Provider; onClo
             value={token} onChange={(e) => setToken(e.target.value)}
           />
         </Field>
-        {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+        {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
         <button type="submit" hidden />
       </form>
     </Dialog>
@@ -241,7 +241,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
         <p className="flex items-center gap-2 text-copy text-success"><Check size={16} /> {here ? t('cloud.agents.doneHere', { name: p.name }) : cloudWords('cloud.agents.doneCloud', { name: p.name })}</p>
       ) : failed ? (
         <div className="flex flex-col gap-3">
-          <p className="selectable text-copy leading-snug text-danger">{error ?? login?.message ?? t('cloud.agents.didntStart', { name: p.name })}</p>
+          <p className="selectable text-copy text-danger">{error ?? login?.message ?? t('cloud.agents.didntStart', { name: p.name })}</p>
           <Button size="sm" variant="outline" className="self-start" onClick={() => { setError(undefined); setLogin(null); setRelay(null); setManual(false); relayed.current = null; started.current = false; setRetry((n) => n + 1); }}>{t('cloud.tryAgain')}</Button>
         </div>
       ) : browser ? (
@@ -251,12 +251,12 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
             <Button size="sm" variant="outline" icon={ExternalLink} onClick={() => void native().openExternal(way.url)}>{t('cloud.agents.openAgain')}</Button>
             <Button size="sm" variant="ghost" onClick={() => { if (relayed.current !== null) void native().authRelayCancel?.(relayed.current).catch(() => undefined); setManual(true); }}>{login?.prompt ? t('cloud.agents.useCode') : t('cloud.agents.pasteAddress')}</Button>
           </div>
-          {error ? <p className="selectable text-center text-ui leading-snug text-danger">{error}</p> : null}
+          {error ? <p className="selectable text-center text-ui text-danger">{error}</p> : null}
         </div>
       ) : login?.url || way ? (
         <div className="flex flex-col items-center gap-3 py-1">
-          {relay?.state === 'failed' && relay.message ? <p className="selectable text-center text-ui leading-snug text-muted">{relay.message}</p> : null}
-          {login?.code ? <div className="selectable ab-pill rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-[24px] tracking-[0.12em] text-fg">{login.code}</div> : null}
+          {relay?.state === 'failed' && relay.message ? <p className="selectable text-center text-ui text-muted">{relay.message}</p> : null}
+          {login?.code ? <div className="selectable ab-pill rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-heading tracking-[0.12em] text-fg">{login.code}</div> : null}
           <div className="flex items-center gap-2">
             {login?.code ? <Button size="sm" variant="outline" icon={copied ? Check : Copy} onClick={() => { void navigator.clipboard.writeText(login.code!); setCopied(true); }}>{copied ? t('cloud.agents.copied') : t('cloud.agents.copyCode')}</Button> : null}
             <Button size="sm" variant="primary" icon={ExternalLink} onClick={() => void native().openExternal((pasteWhat === 'code' ? login?.url : undefined) ?? way?.url ?? login!.url!)}>{t('cloud.agents.openLink')}</Button>
@@ -272,11 +272,11 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
           ) : (
             <p className="flex items-center gap-2 text-note text-muted"><Spinner size={12} /> {t('cloud.agents.waitingApprove')}</p>
           )}
-          {error ? <p className="selectable text-center text-ui leading-snug text-danger">{error}</p> : null}
+          {error ? <p className="selectable text-center text-ui text-danger">{error}</p> : null}
         </div>
       ) : silent ? (
         <div className="flex flex-col gap-3">
-          <p className="text-copy leading-snug text-muted">{here ? t('cloud.agents.silentHere', { name: p.name, terminal: terminal() }) : t('cloud.agents.silentCloud', { name: p.name })}</p>
+          <p className="text-copy text-muted">{here ? t('cloud.agents.silentHere', { name: p.name, terminal: terminal() }) : t('cloud.agents.silentCloud', { name: p.name })}</p>
           <div className="flex items-center gap-2">
             {here
               ? <Button size="sm" variant="outline" icon={Terminal} onClick={() => { close(); void signInInTerminal(p, method); }}>{t('cloud.agents.useTerminal', { terminal: terminal() })}</Button>

@@ -44,15 +44,15 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
         className="flex w-full items-center gap-2 rounded-[inherit] px-3 py-2 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]"
       >
         <PlanDonut done={done} total={total} />
-        <span className="min-w-0 flex-1 truncate text-copy leading-5 font-medium text-fg">{t('chat.plan.title')}</span>
-        <span className="text-copy leading-5 text-muted tabular-nums">{done}/{total}</span>
+        <span className="min-w-0 flex-1 truncate text-copy font-medium text-fg">{t('chat.plan.title')}</span>
+        <span className="text-copy text-muted tabular-nums">{done}/{total}</span>
         <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted transition-transform duration-200 motion-reduce:transition-none', !open && '-rotate-90 rtl:rotate-90')} />
       </button>
       <div className={cn('grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div className="min-h-0 overflow-hidden" inert={!open}>
           <div className="flex flex-col gap-0.5 px-3 pt-0.5 pb-2.5">
             {part.entries.map((e, i) => (
-              <div key={i} className={cn('flex items-start gap-2.5 py-0.5 text-copy leading-5', reopened && open && 'chat-plan-row')} style={reopened && open ? ({ '--i': i } as CSSProperties) : undefined}>
+              <div key={i} className={cn('flex items-start gap-2.5 py-0.5 text-copy', reopened && open && 'chat-plan-row')} style={reopened && open ? ({ '--i': i } as CSSProperties) : undefined}>
                 {/* Rare UI's task row: the ring fills and draws its tick, then the words strike through; the step in hand turns its ring */}
                 <span className="flex size-5 shrink-0 items-center justify-center">
                   <TaskCheck checked={e.status === 'completed'} size={16} accent="var(--ab-success)" dashed busy={e.status === 'in_progress' && live} className={e.status === 'in_progress' ? 'text-fg-2' : undefined} />
@@ -87,7 +87,7 @@ function PlainNotice({ part }: { part: P<'system'> }) {
   if (agent && part.level === 'info') {
     const why = part.model && part.model.reason !== 'back' ? t(WHY_KEY[part.model.reason]) : undefined;
     return (
-      <p className="flex items-start gap-2 text-ui leading-5 text-muted" title={why}>
+      <p className="flex items-start gap-2 text-ui text-muted" title={why}>
         <span className="mt-[3px] inline-flex shrink-0 opacity-70"><AgentGlyph agent={agent} size={14} /></span>
         <span className="selectable min-w-0 break-words">{part.text}</span>
       </p>
@@ -95,7 +95,7 @@ function PlainNotice({ part }: { part: P<'system'> }) {
   }
   const tone = { info: { icon: Info, cls: 'text-muted' }, warning: { icon: AlertTriangle, cls: 'text-warning' }, error: { icon: AlertCircle, cls: 'text-danger' } }[part.level];
   return (
-    <p className="flex items-start gap-2 text-ui leading-5 text-muted">
+    <p className="flex items-start gap-2 text-ui text-muted">
       <Icon icon={tone.icon} size={14} className={cn('mt-[3px]', tone.cls)} />
       <span className="selectable min-w-0 break-words">{part.text}</span>
     </p>

@@ -62,7 +62,7 @@ export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () =>
         {groups.map((g) => (
           <section key={g.kind} className="flex flex-col gap-2.5">
             <div>
-              <h3 className="text-copy font-semibold tracking-ui text-fg">{g.title}</h3>
+              <h3 className="text-copy font-medium tracking-ui text-fg">{g.title}</h3>
               <p className="mt-0.5 text-ui text-muted">{g.line}</p>
             </div>
             <SettingsCard>

@@ -70,7 +70,7 @@ export function KeysDialog({ provider: p, method, onClose }: { provider: Provide
             />
           </Field>
         ))}
-        {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+        {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
         {/* Enter submits */}
         <button type="submit" hidden />
       </form>

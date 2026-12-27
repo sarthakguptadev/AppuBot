@@ -73,7 +73,7 @@ function Overview({ data, metric, costs, agents, colors, pickers }: { data: Usag
   return (
     <SettingsGroup title={USAGE_TITLE} action={pickers}>
       <div id={settingAnchorId(USAGE_BY_AGENT_TITLE)} className={cn(SETTINGS_ROW, 'scroll-mt-24')}>
-        <div className="text-[32px] leading-[1.15] font-semibold tracking-[-0.5px] tabular-nums text-[var(--page-fg)]">
+        <div className="text-display font-semibold tracking-[-0.5px] tabular-nums text-[var(--page-fg)]">
           {metric === 'cost' ? (nothingPriced(data) ? t('prefs.usage.noPrice') : formatCost(total, locale)) : <Amount shown={compact(total, locale)} full={whole(total, locale)} />}
         </div>
         <div className={cn(MUTED, 'mt-1 flex flex-col gap-1')}>
@@ -184,7 +184,7 @@ function Totals({ data }: { data: UsageSummary }) {
         {cells.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className={MUTED}>{label}</dt>
-            <dd className="mt-1 truncate text-[24px] leading-[1.2] font-medium tracking-[-0.1px] tabular-nums text-[var(--page-fg)]">{value}</dd>
+            <dd className="mt-1 truncate text-heading font-medium tracking-[-0.1px] tabular-nums text-[var(--page-fg)]">{value}</dd>
           </div>
         ))}
       </dl>

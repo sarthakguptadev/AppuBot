@@ -34,7 +34,7 @@ export function StepShell({ hero, title, body, children, onBack, primary, second
         <div className={cn('m-auto flex w-full flex-col items-center py-4', WIDTHS[width])}>
           {hero ? <motion.div {...rise(0, 12)} className="mb-7 flex justify-center [@media(max-height:760px)]:mb-4">{hero}</motion.div> : null}
           <motion.div {...rise(0.05, 8)} className="flex flex-col items-center gap-3">
-            <Headline className="[@media(max-height:760px)]:text-[32px]">{title}</Headline>
+            <Headline>{title}</Headline>
             {body ? <Lead>{body}</Lead> : null}
           </motion.div>
           {children ? <motion.div {...rise(0.12, 8)} className={cn('w-full', tight ? 'mt-6 [@media(max-height:760px)]:mt-4' : 'mt-9 [@media(max-height:760px)]:mt-5')}>{children}</motion.div> : null}

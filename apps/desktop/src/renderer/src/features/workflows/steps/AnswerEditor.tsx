@@ -12,7 +12,7 @@ import './steps.css';
 import { useT } from '../../../lib/i18n';
 import { rowsOf, textOf, type AnswerRow } from './answerRows';
 
-const POP_ICON = cn('grid size-6 place-items-center rounded-full text-muted hover:text-fg', ROW_HOVER, ROW_PRESS);
+const POP_ICON = cn('grid size-control-xs place-items-center rounded-full text-muted hover:text-fg', ROW_HOVER, ROW_PRESS);
 
 export const FIELD_TYPES: { type: WorkflowFieldType; icon: IconComponent }[] = [
   { type: 'text', icon: TextType }, { type: 'number', icon: Decimal }, { type: 'integer', icon: Hash },
@@ -37,7 +37,7 @@ export function AnswerButton({ check, value, locked, names, onChange }: { check?
       </Tooltip>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} align="start" label={title} className="squircle w-[340px] rounded-menu p-2">
         <div className="flex h-7 items-center gap-1 ps-1.5">
-          <span className="flex-1 text-[13px] font-medium text-fg">{title}</span>
+          <span className="flex-1 text-ui font-medium text-fg">{title}</span>
           {!check && !locked && (rowsOf(value) !== null || asText) ? (
             <Tooltip label={asText ? t('workflows.answer.rows') : t('workflows.answer.text')}>
               <button type="button" aria-label={asText ? t('workflows.answer.rows') : t('workflows.answer.text')} className={cn(POP_ICON)} onClick={() => setAsText((v) => !v)}>
@@ -56,10 +56,10 @@ export function AnswerButton({ check, value, locked, names, onChange }: { check?
             value={value}
             placeholder={check ? t('workflows.check.ph') : t('workflows.answer.ph')}
             onChange={(e) => onChange(e.target.value)}
-            className={cn(FIELD_CLASS, 'mt-1 block resize-none rounded-[10px] px-2.5 py-2 font-mono text-[13px] leading-relaxed')}
+            className={cn(FIELD_CLASS, 'mt-1 block resize-none rounded-[10px] px-2.5 py-2 font-mono text-ui')}
           />
         )}
-        {check && names?.length ? <p className="px-1.5 pt-1.5 text-[12px] text-muted">{t('workflows.check.fields', { names: names.join(', ') })}</p> : null}
+        {check && names?.length ? <p className="px-1.5 pt-1.5 text-note text-muted">{t('workflows.check.fields', { names: names.join(', ') })}</p> : null}
       </Popover>
     </span>
   );
@@ -101,7 +101,7 @@ function Rows({ initial, locked, onChange }: { initial: AnswerRow[]; locked: boo
           />
           <input
             aria-label={t('workflows.answer.name')}
-            className={cn(FIELD_CLASS, 'h-7 rounded-[8px] px-2 text-[13px]')}
+            className={cn(FIELD_CLASS, 'h-7 rounded-[8px] px-2 text-ui')}
             spellCheck={false}
             autoComplete="off"
             readOnly={locked}
@@ -111,8 +111,8 @@ function Rows({ initial, locked, onChange }: { initial: AnswerRow[]; locked: boo
             onChange={(e) => set(r.key, { name: e.target.value })}
           />
           {r.type === 'choice' ? (
-            <input aria-label={t('workflows.answer.labels')} className={cn(FIELD_CLASS, 'h-7 rounded-[8px] px-2 text-[13px]')} spellCheck={false} autoComplete="off" readOnly={locked} placeholder={t('workflows.answer.ph.labels')} value={r.labels} onChange={(e) => set(r.key, { labels: e.target.value })} />
-          ) : <span className="truncate px-1 text-[13px] text-muted">{t(`workflows.ftype.${r.type}`)}</span>}
+            <input aria-label={t('workflows.answer.labels')} className={cn(FIELD_CLASS, 'h-7 rounded-[8px] px-2 text-ui')} spellCheck={false} autoComplete="off" readOnly={locked} placeholder={t('workflows.answer.ph.labels')} value={r.labels} onChange={(e) => set(r.key, { labels: e.target.value })} />
+          ) : <span className="truncate px-1 text-ui text-muted">{t(`workflows.ftype.${r.type}`)}</span>}
           {!locked ? (
             <Tooltip label={t('workflows.answer.remove')}>
               <button type="button" data-remove aria-label={t('workflows.answer.remove')} className={cn(POP_ICON)} onClick={() => remove(r.key)}><Icon icon={X} size={13} /></button>
@@ -121,7 +121,7 @@ function Rows({ initial, locked, onChange }: { initial: AnswerRow[]; locked: boo
         </div>
       ))}
       {!locked && rows.length < WORKFLOW_FIELDS_MAX ? (
-        <button type="button" data-add className={cn('flex h-7 w-fit items-center gap-1.5 rounded-[8px] px-2 text-[13px] text-muted hover:text-fg', ROW_HOVER, ROW_PRESS)} onClick={add}><Icon icon={Plus} size={14} />{t('workflows.answer.add')}</button>
+        <button type="button" data-add className={cn('flex h-7 w-fit items-center gap-1.5 rounded-[8px] px-2 text-ui text-muted hover:text-fg', ROW_HOVER, ROW_PRESS)} onClick={add}><Icon icon={Plus} size={14} />{t('workflows.answer.add')}</button>
       ) : null}
     </div>
   );

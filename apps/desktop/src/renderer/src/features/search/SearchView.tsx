@@ -125,7 +125,7 @@ function ChatResults({ title, hits, botName, now }: { title: string; hits: Messa
         {shown.map((h) => (
           <li key={h.messageId}>
             <button type="button" onClick={() => void openMessage(h.threadId, h.messageId)} className={cn(PAGE_ROW, 'py-1.5')}>
-              <span dir="auto" className="min-w-0 flex-1 truncate text-ui leading-[17px] text-muted">
+              <span dir="auto" className="min-w-0 flex-1 truncate text-ui text-muted">
                 <span className="text-fg-2">{h.role === 'user' ? t('nav.palette.you') : botName}:</span>{' '}
                 <Marked text={h.snippet} ranges={h.ranges} />
               </span>
