@@ -20,7 +20,7 @@ import { IS_WEB } from '../../lib/platform';
 import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
-import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
+import { ClockBand, PlanError, PlanSkeleton, PlanStart, clockChangeIn } from './PlanningStates';
 import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from './plan';
 
 type View = 'day' | 'week' | 'month';
@@ -241,8 +241,8 @@ export function PlanningView() {
         </>
       )}
     >
+      {empty ? <PlanStart bots={bots} /> : (
       <div className="plan-body @container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
-        {empty ? <PlanHero bots={bots} now={now} /> : (
         <div className={cn('flex flex-col gap-4 px-6 pb-6', row ? 'pt-2' : 'pt-5')}>
           {row ? null : heading}
           {clockDay !== undefined && !failed ? <ClockBand day={clockDay} /> : null}
@@ -285,8 +285,8 @@ export function PlanningView() {
           </div>
           )}
         </div>
-        )}
       </div>
+      )}
       {creating ? <CreateCard key={`${creating.day}:${creating.hour}:${creating.x}:${creating.y}`} at={creating} bots={bots} now={now} onClose={() => setCreating(null)} /> : null}
     </PageFrame>
   );

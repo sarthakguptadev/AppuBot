@@ -102,39 +102,27 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 .plan-field:hover { background: color-mix(in srgb, var(--page-fg) 6%, var(--page-panel)); }
 .plan-field[aria-expanded='true'], .plan-field:active { background: color-mix(in srgb, var(--page-fg) 10%, var(--page-panel)); }
 
-/* the first-run screen: its title, its board's cells and the button that makes the first routine */
-.plan-hero-title { font-size: var(--page-text-display); font-weight: 500; line-height: 1.2; letter-spacing: var(--page-tight); color: var(--page-fg); text-wrap: balance; }
-.plan-board-cell { box-shadow: inset 1px 1px 0 var(--page-ring); }
+/* the new routine card's button */
 .plan-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--page-cta); color: var(--page-cta-fg); font-weight: 500; white-space: nowrap; outline: none; transition: background-color var(--page-fast) var(--page-ease); }
 .plan-cta:hover { background: var(--page-cta-hover); }
 .plan-cta:active { background: color-mix(in srgb, var(--page-cta) 88%, var(--page-canvas)); }
 .plan-cta:disabled { opacity: 0.4; pointer-events: none; }
 .plan-set .page-top-btn { height: var(--page-h-md); padding: 0 12px; }
 
-/* the first-run board fades out behind the pitch and towards its edges */
-.plan-board {
-  mask-image: radial-gradient(ellipse 40% 36% at 50% 50%, transparent 0%, #000 100%), radial-gradient(ellipse 70% 70% at 50% 50%, #000 35%, transparent 100%);
-  mask-composite: intersect;
-}
-
-/* a sample run on the board, for its 6.6s: in (fade, blur, rise), held from 8% to 88%, then out */
-.plan-board .plan-sample { animation: plan-sample 6.6s cubic-bezier(0.23, 1, 0.32, 1) both; }
-@keyframes plan-sample {
-  0% { opacity: 0; filter: blur(4px); transform: translateY(10px) scale(.96); }
-  8%, 88% { opacity: 1; filter: blur(0); transform: none; }
-  100% { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
-}
-
-/* handwriting: the notes under the samples and the headline's word */
-.plan-hand { font-family: 'Caveat Variable', 'Bradley Hand', 'Segoe Print', cursive; }
-.plan-letter { animation: plan-letter 1ms linear both; }
-@keyframes plan-letter { from { opacity: 0; } to { opacity: 1; } }
-.plan-underline { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1 2; animation: plan-draw 520ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.plan-check { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: plan-draw 420ms cubic-bezier(0.23, 1, 0.32, 1) 380ms both; }
+/* no routines yet (PlanStart): a clock, a day with its runs (each a mark, a line and the bot's face) and a report,
+   drawn in the page's own pixels (--u, emptyPage.css) */
+.plan-art-clock { width: calc(78 * var(--u)); height: calc(78 * var(--u)); overflow: visible; fill: none; stroke: var(--page-fg); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.plan-art-hand { transform-origin: 39px 39px; animation: plan-hand 900ms cubic-bezier(0.33, 1, 0.68, 1) 200ms both; }
+.plan-art-runs { display: flex; flex: 1; flex-direction: column; gap: calc(8 * var(--u)); width: 100%; min-height: 0; }
+.plan-art-run { display: flex; flex: 1; align-items: center; gap: calc(10 * var(--u)); padding: 0 calc(10 * var(--u)); border-radius: calc(12 * var(--u)); background: color-mix(in srgb, var(--page-fg) 5%, transparent); }
+.empty-card .plan-art-run i { flex: 1; width: auto; margin-inline-end: var(--short); }
+.plan-art-run[data-next] { background: color-mix(in srgb, var(--empty-ink) 16%, transparent); }
+.empty-card .plan-art-run[data-next] i { background: color-mix(in srgb, var(--empty-ink) 55%, transparent); }
+.plan-art-mark { flex: none; width: calc(14 * var(--u)); height: calc(14 * var(--u)); overflow: visible; }
+.plan-art-check { fill: none; stroke: var(--page-success); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: plan-draw 420ms cubic-bezier(0.23, 1, 0.32, 1) 600ms both; }
+.plan-art-face { flex: none; width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
 @keyframes plan-draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
-.plan-word { animation: plan-write 520ms linear 500ms both; }
-@keyframes plan-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -4% -20% 0); } }
-.plan-still, .plan-still * { animation: none !important; }
+@keyframes plan-hand { from { transform: rotate(-120deg); } }
 
 /* a skeleton bar's pulse */
 .plan-pulse { animation: plan-pulse 1.2s ease-in-out infinite; }
@@ -142,7 +130,7 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 
 @media (prefers-reduced-motion: reduce) {
   .plan-pulse { animation: none; }
-  .plan-board .plan-sample, .plan-letter, .plan-underline, .plan-check, .plan-word { animation: none; }
+  .plan-art-check, .plan-art-hand { animation: none; }
   .plan-tab-shape, .plan-day, .plan-day-add, .plan-run { transition: none; }
   .plan-set, .plan-set * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 0ms !important; transition-delay: 0ms !important; }
 }
