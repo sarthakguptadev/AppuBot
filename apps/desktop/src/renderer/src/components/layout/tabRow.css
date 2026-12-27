@@ -17,10 +17,15 @@
 .tab-row-list[data-more-after] { mask-image: linear-gradient(to left, transparent, #000 28px); }
 .tab-row-list[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
-.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: 34px; padding-inline: 12px 7px; border-radius: 9999px; color: var(--page-muted); font-size: 14px; line-height: 20px; cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
-.open-tab:hover { background: var(--page-hover); color: var(--page-fg); }
-.open-tab[data-menu-open] { background: var(--page-pressed); color: var(--page-fg); }
-.open-tab[aria-selected='true'] { background: var(--page-pressed); color: var(--page-fg); font-weight: 500; }
+/* a tab's fills: at rest, under the pointer, the current one. Solid, so a dragged tab covers the names it passes over */
+.tab-row-list {
+  --open-tab-rest: color-mix(in srgb, var(--page-fg) 6%, var(--ab-coat-solid));
+  --open-tab-hover: color-mix(in srgb, var(--page-fg) 10%, var(--ab-coat-solid));
+  --open-tab-on: color-mix(in srgb, var(--page-fg) 16%, var(--ab-coat-solid));
+}
+.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: 34px; padding-inline: 12px 7px; border-radius: 9999px; background: var(--open-tab-rest); color: var(--page-muted); font-size: 14px; line-height: 20px; cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
+.open-tab:is(:hover, [data-menu-open]) { background: var(--open-tab-hover); color: var(--page-fg); }
+.open-tab[aria-selected='true'] { background: var(--open-tab-on); color: var(--page-fg); font-weight: 500; }
 .open-tab:focus-visible { box-shadow: 0 0 0 2px var(--page-ring-strong); }
 .open-tab-face { display: grid; flex: none; place-items: center; min-width: 20px; }
 .open-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
