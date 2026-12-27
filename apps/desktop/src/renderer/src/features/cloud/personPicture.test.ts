@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadFaces, personFace, personGround } from './personPicture';
 
 const mark = (email: string) => createHash('sha256').update(decodeURIComponent(personFace(email)!)).digest('hex').slice(0, 16);
@@ -11,7 +11,7 @@ describe('personPicture', () => {
   });
 
   describe('with the faces loaded', () => {
-    beforeAll(loadFaces);
+    beforeAll(() => loadFaces());
 
     it('is an SVG held in the address itself', () => {
       expect(personFace('ada@example.com')).toMatch(/^data:image\/svg\+xml/);
@@ -27,5 +27,21 @@ describe('personPicture', () => {
       expect(mark('ada@example.com')).toBe('bf17be2a975b3cb4');
       expect(['ada', 'ben', 'chloe', 'elena', 'farid', 'ines'].map((n) => personGround(`${n}@example.com`))).toEqual(['#ffcfb3', '#fbdf9d', '#fbdf9d', '#bcdcf6', '#bfe6cd', '#f8c6d6']);
     });
+  });
+
+  it('asks again for the faces when their file does not come', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    try {
+      const fresh = await import('./personPicture');
+      const load = vi.fn().mockRejectedValueOnce(new Error('404')).mockRejectedValueOnce(new Error('404')).mockResolvedValue({ drawFace: (seed: string) => `face of ${seed}` });
+      const done = fresh.loadFaces(load);
+      await vi.advanceTimersByTimeAsync(4000);
+      await done;
+      expect(load).toHaveBeenCalledTimes(3);
+      expect(fresh.personFace('Ada@example.com')).toBe('face of ada@example.com');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

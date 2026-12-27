@@ -229,7 +229,7 @@ function AccountButton() {
         <RailButton {...p} round label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>
           {email
             // signed in, the picture fills the button: the same circle as its hover fill (owner, 18 Dec)
-            ? <PersonAvatar email={email} size={RAIL_AVATAR} photoUrl={view?.account?.photoUrl} />
+            ? <PersonAvatar own email={email} size={RAIL_AVATAR} photoUrl={view?.account?.photoUrl} />
             : <Icon icon={User} {...RAIL_ICON} />}
           {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
         </RailButton>
