@@ -206,7 +206,7 @@ export class VaultService {
         : t('main.vault.allowType', { bot: bot.name, item: item.name, field, where });
       await this.allowOnce(a, item, question);
     }
-    const r = await computer.typeSecret({ type: 'type', text: got.value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId);
+    const r = await computer.typeSecret({ type: 'type', text: got.value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId, p.field);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
     return { ok: true, text: `Typed the ${what} of “${item.name}”${got.secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
   }
@@ -235,7 +235,7 @@ export class VaultService {
     let value: string | undefined;
     try { value = await managers.agentField(scope, bot, p.id, p.field); } catch (e) { throw new RpcError('unavailable', `Couldn't read “${login.name}”: ${errMsg(e)}`); }
     if (!value) throw new RpcError('not_found', `“${login.name}” has no ${what} saved.`);
-    const r = await computer.typeSecret({ type: 'type', text: value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId);
+    const r = await computer.typeSecret({ type: 'type', text: value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId, p.field);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
     return { ok: true, text: `Typed the ${what} of “${login.name}”${secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
   }

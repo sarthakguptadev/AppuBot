@@ -118,7 +118,8 @@ jobs:
             pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/fixture.e2e.test.ts
 
   # Hey Appu's helper on a real X11 desktop: Xvfb, a window manager and the accessibility bus, a GTK window with a
-  # password field (apps/desktop/src/main/core/services/heyAppu/desktop/linux.e2e.test.ts)
+  # password field (apps/desktop/src/main/core/services/heyAppu/desktop/linux.e2e.test.ts), and a saved item typed
+  # into real pages (secretField.e2e.test.ts)
   x11:
     name: Hey Appu on Linux (Xvfb)
     runs-on: ubuntu-latest
@@ -144,7 +145,8 @@ jobs:
             openbox &
             sleep 1
             export GTK_MODULES=gail:atk-bridge HEYAPPU_LINUX_E2E=1
-            pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/desktop/linux.e2e.test.ts'
+            SECRET_FIELD_E2E="$(command -v google-chrome || command -v chromium)" \
+            pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/desktop/linux.e2e.test.ts src/main/core/services/secretField.e2e.test.ts --no-file-parallelism'
 
   # the same on every OS, so once: types, the app's build and its start
   build:

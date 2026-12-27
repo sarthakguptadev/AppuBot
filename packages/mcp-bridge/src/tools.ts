@@ -315,7 +315,7 @@ export const vaultTools = {
     input: z.object({ kind: z.enum(['login', 'card', 'contact', 'apiKey']).optional().describe('Only this kind') }),
   },
   vault_fill: {
-    description: 'Type a field of a Vault item into an app window, as computer_type would, without you seeing it: a login\'s password or username, a card\'s number, security code (cvc), expiry or cardholder, a contact field, or a password manager login\'s current one-time code (otp, for a two-step sign-in). Aim at the field by label or element (else the window\'s focused field). The first time an item\'s secret is used in a chat, the user is asked to allow it. Nothing of the window comes back: look at it afterwards if you need to.',
+    description: 'Type a field of a Vault item into an app window, as computer_type would, without you seeing it: a login\'s password or username, a card\'s number, security code (cvc), expiry or cardholder, a contact field, or a password manager login\'s current one-time code (otp, for a two-step sign-in). Name the field by label or element. A password goes only into a password field, by itself when the window shows just one; a card number, security code or one-time code always needs the field named. When it says nothing was typed, look at the window again and do what it says. The first time an item\'s secret is used in a chat, the user is asked to allow it. Nothing of the window comes back: look at it afterwards if you need to.',
     input: z.object({
       id: z.string().describe('Item id from vault_list'),
       field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country', 'otp']),

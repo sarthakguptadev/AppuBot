@@ -31,7 +31,7 @@ const win = (pid: number, window_id: number, z: number) => ({ pid, window_id, z_
 /** the user's window over the bot's */
 const COVERED = { list_windows: () => ok({ windows: [win(9, 1, 90), win(42, 7, 50)] }) };
 
-async function windows(elements: unknown[], on: Record<string, (args: Record<string, unknown>) => Res> = {}, app = 'bench.exe') {
+async function windows(elements: unknown[], on: Record<string, (args: Record<string, unknown>) => Res> = {}, app = 'bench.exe', passwordRects?: (pid: number) => Promise<{ x: number; y: number; width: number; height: number }[]>) {
   const calls: Call[] = [];
   const driver = {
     callTool: async (name: string, json: string) => {
@@ -47,7 +47,7 @@ async function windows(elements: unknown[], on: Record<string, (args: Record<str
     },
     shutdown: async () => undefined,
   };
-  const backend = new CuaBackend({ log: silentLogger, defaultDim: () => 2048, os: 'win32', load: async () => ({ CuaDriver: { create: () => driver } }) });
+  const backend = new CuaBackend({ log: silentLogger, defaultDim: () => 2048, os: 'win32', load: async () => ({ CuaDriver: { create: () => driver } }), ...(passwordRects ? { passwordRects } : {}) });
   await backend.init();
   const look = async () => { await backend.windowSnapshot({ ...AT, maxElements: 300, maxWidth: 2048 }); calls.length = 0; };
   await look();
@@ -567,5 +567,43 @@ describe('putting the user back (Windows)', () => {
     await place.restore();
     expect(sent('list_windows')).toHaveLength(2);
     expect(sent('bring_to_front')).toEqual([]);
+  });
+});
+
+describe('a saved item, for one field (Windows)', () => {
+  const FIELD = { x: 84, y: 199, width: 300, height: 20 };
+  const fill: ComputerAction = { type: 'type', ...AT, element: 's1:3', text: 'made-up' };
+  const pt = { x: 234, y: 209 };
+
+  it('writes into the element itself behind other windows, and gives it the keyboard in front where the app refuses that', async () => {
+    const w = await windows(NATIVE, COVERED, 'bench.exe', async () => [FIELD]);
+    const { borrow, log } = borrowing(w.calls);
+    expect(await w.backend.act(fill, { desktop: false, borrow, pt, into: 'password' })).toEqual({ text: 'Typed.' });
+    expect(w.sent('type_text').map((c) => c.args)).toEqual([{ text: 'made-up', pid: 42, window_id: 7, element_token: 's1:3', delivery_mode: 'background' }]);
+    expect(log).toEqual([]);
+    const r = await windows(NATIVE, { ...COVERED, type_text: (a) => (a.delivery_mode === 'background' ? refusal('background_unavailable') : ok()) }, 'bench.exe', async () => [FIELD]);
+    const b = borrowing(r.calls);
+    expect(await r.backend.act(fill, { desktop: false, borrow: b.borrow, pt, into: 'password' })).toEqual({ text: 'Typed.' });
+    expect(r.sent('type_text', 'set_value', 'click').map((c) => [c.name, c.args.delivery_mode, c.args.element_token])).toEqual([['type_text', 'background', 's1:3'], ['type_text', 'foreground', 's1:3']]);
+  });
+
+  it('types nothing when the element is not a password field by then, or that can not be read', async () => {
+    const read = [async () => [], async () => [{ ...FIELD, y: 400 }], async () => { throw new Error('timeout'); }, undefined];
+    for (const passwordRects of read) {
+      const w = await windows(NATIVE, {}, 'bench.exe', passwordRects);
+      await expect(w.backend.act(fill, { desktop: false, front: true, pt, into: 'password' })).rejects.toThrow('nothing was typed');
+      expect(w.sent('type_text', 'set_value', 'click')).toEqual([]);
+    }
+    // checked again in front, after the wait for the user to pause
+    let shows = true;
+    const w = await windows(NATIVE, COVERED, 'bench.exe', async () => (shows ? [FIELD] : []));
+    const borrow: Borrow = async (send) => { shows = false; return send(); };
+    await expect(w.backend.act({ ...fill, front: true }, { desktop: false, borrow, pt, into: 'password' })).rejects.toThrow('nothing was typed');
+    expect(w.sent('type_text')).toEqual([]);
+  });
+
+  it('says which fields are password fields by where the app shows them', async () => {
+    const w = await windows(NATIVE, {}, 'bench.exe', async () => [FIELD]);
+    expect([...(await w.backend.passwordFields!(42, 7, [{ token: 's1:0', pt: { x: 144, y: 174 } }, { token: 's1:3', pt }]))]).toEqual(['s1:3']);
   });
 });
