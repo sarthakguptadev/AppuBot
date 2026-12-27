@@ -3,7 +3,7 @@
  * while the computer was down is caught up on start, and while the computer is paused runs are skipped and listed once
  * it is back.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,12 +19,17 @@ let root: string;
 let bot: Bot;
 const notified: { title: string; body: string }[] = [];
 
+/** The day's clock, held: a schedule's minute passes only when a test moves the clock on over it. Timers stay real. */
+const clock = (hour: number, minute: number) => vi.setSystemTime(new Date(2026, 10, 3, hour, minute, 0));
+
 const until = async (test: () => boolean, ms = 15_000) => {
-  const end = Date.now() + ms;
-  while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
+  const end = performance.now() + ms;
+  while (!test()) { if (performance.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };
 
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  clock(10, 32);
   root = mkdtempSync(join(tmpdir(), 'appubot-routines-cloud-'));
   core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
@@ -40,6 +45,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.useRealTimers();
   await core.stop();
   rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
@@ -75,10 +81,10 @@ describe('routines on the cloud', () => {
   it('catches up a run missed within the last ten minutes on start, once', async () => {
     const r = core.services.routines.create({ botId: bot.id, name: 'Missed', prompt: 'Catch me up', schedule: '*/5 * * * *', enabled: true, deliverTo: 'thread' });
     const before = runtime.prompts.length;
-    // started again (a wake): the last */5 minute passed within CATCH_UP_MS and the routine never ran since
+    // started again (a wake) at 10:32: the run of 10:30 passed within CATCH_UP_MS and the routine never ran since
     core.services.routines.stop();
-    const prev = previousRunOf(r.schedule)!.getTime();
-    core.services.routines.start({ catchUp: true, now: Math.min(Date.now(), prev + CATCH_UP_MS - 1) });
+    expect(Date.now() - previousRunOf(r.schedule)!.getTime()).toBeLessThan(CATCH_UP_MS);
+    core.services.routines.start({ catchUp: true });
     await until(() => runtime.prompts.length > before);
     expect(runtime.prompts.at(-1)!.blocks.some((b) => b.type === 'text' && b.text.includes('Catch me up'))).toBe(true);
     await until(() => (core.services.routines.list().find((x) => x.id === r.id)?.lastRunAt ?? 0) > 0);
@@ -88,16 +94,22 @@ describe('routines on the cloud', () => {
     core.services.routines.start({ catchUp: true });
     await new Promise((res) => setTimeout(res, 50));
     expect(runtime.prompts.length).toBe(after);
-    // a Mac never catches up
-    core.services.routines.update(r.id, { enabled: true });
+    // a Mac never catches up the run of 10:35, which a cloud computer does
     core.services.routines.stop();
-    core.services.routines.start({ catchUp: false, now: prev + 1000 });
+    clock(10, 36);
+    core.services.routines.start({ catchUp: false });
     await new Promise((res) => setTimeout(res, 50));
     expect(runtime.prompts.length).toBe(after);
+    core.services.routines.stop();
+    core.services.routines.start({ catchUp: true });
+    await until(() => runtime.prompts.length > after);
+    expect(runtime.prompts.length).toBe(after + 1);
+    await until(() => core.services.routines.runs(0, Infinity).every((x) => x.status !== 'running'));
     core.services.routines.delete(r.id);
   });
 
   it('skips runs while the computer is paused and lists them once it is back', async () => {
+    clock(10, 37);
     const a = core.services.routines.create({ botId: bot.id, name: 'Morning brief', prompt: 'brief', schedule: '0 9 * * *', enabled: true, deliverTo: 'thread' });
     const b = core.services.routines.create({ botId: bot.id, name: 'Inbox sweep', prompt: 'sweep', schedule: '0 18 * * *', enabled: true, deliverTo: 'thread' });
     core.services.system.setCloudState({ state: 'on-hold', resetsAt: Date.now() + 86_400_000 });
