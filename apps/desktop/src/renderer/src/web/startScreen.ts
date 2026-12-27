@@ -1,115 +1,153 @@
-// The web app's page before the app is in (web.html's `#start`, its own shape in grey blocks): it stays over the window,
-// the same picture, until what opens is there, then fades off it: the frame and the bots first, the page once it has been
-// read. Nothing waits for it. What it needs to know the next time, before the app has loaded, is kept on this device as
-// places and sizes, never a name (web/scheme-v4.js reads it, with the list's width and fold, the tabs and the theme, which
-// are kept where they belong).
+// The web app's page before the app is in (web.html's `#start`): AppuBot's logo alive in the middle of one flat colour.
+// The app loads and draws behind it at full speed. Once what opens is there with its messages, and the logo has played one
+// whole beat, the colour fades off the app and the logo glides to its place over the rail (TabRow.tsx); where the window has
+// no such place (a phone's), it goes where it stands. A key or a click sends it off at once, and what was typed goes to the
+// chat. A tab nobody sees, and whoever asked for less motion, get the app as soon as it's there.
 import { IS_WEB } from '../lib/platform';
 
-const KEY = 'appubot:start';
-/** the page's own blocks never stay longer than this once the app is in */
-const REST_MS = 10_000;
-/** what opens may still turn from a chat to the page of the tab on screen last */
-const TURN_MS = 120;
-let turning: ReturnType<typeof setTimeout> | undefined;
+/** the beat: it arrives, blinks, looks to a side and back (web.html's moves up to here), from its own first paint */
+export const BEAT_MS = 1500;
+/** one round of its moves, and where in it all of them are at rest */
+export const ROUND_MS = 20_000;
+export const RESTS = [[1500, 2100], [4050, 4300], [5650, 6400], [7600, 8000], [9350, 9900], [11_050, 11_400], [16_500, 17_200], [18_450, 20_000]] as const;
+/** a rest this near is waited for */
+const NEAR_MS = 300;
+/** with the app there, its messages or its page's content are waited for this long */
+const CONTENT_MS = 2500;
+/** the way to its place, then a blink as it lands */
+const TRAVEL_MS = 580;
+const LAND_MS = 240;
+const LEAVE_MS = 260;
+const TRAVEL = 'cubic-bezier(0.45, 0.1, 0.25, 1)';
+const SETTLE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
 const start = (): HTMLElement | null => (IS_WEB && typeof document !== 'undefined' ? document.getElementById('start') : null);
 
-/** the blocks are over the whole window (always false off the web) */
-export const startShown = (): boolean => { const el = start(); return !!el && !el.hidden && !el.hasAttribute('data-in') && !el.hasAttribute('data-rest'); };
+/** the logo has the whole window (always false off the web) */
+export const startShown = (): boolean => { const el = start(); return !!el && !el.hidden && !el.hasAttribute('data-in'); };
 
-/** where the first blocks' slow fade is, so blocks drawn later in the app fade with them */
-let beat = 0;
-export const startBeat = (): number => beat;
+/** the logo as the page has it, for a load after the app was in ('' off the web) */
+export const startLogo = (): string => start()?.querySelector('.appu')?.innerHTML ?? '';
 
-/** the page whose blocks are still up while it is read, and the ones read already */
-let resting: string | null = null;
-const read = new Set<string>();
-
-function leave(el: HTMLElement): void {
-  if (el.hidden || el.hasAttribute('data-in')) return;
-  resting = null;
-  el.setAttribute('data-in', '');
-  setTimeout(() => { el.hidden = true; }, 220);
+/** From where it is now, through `steps`, to its plain shape. */
+function settle(el: Element | null | undefined, ms: number, ...steps: Keyframe[]): Animation | undefined {
+  if (!el) return undefined;
+  const { transform, opacity } = getComputedStyle(el);
+  return el.animate([{ transform, opacity }, ...steps, { transform: 'none', opacity: 1 }], { duration: ms, easing: steps.length ? 'linear' : SETTLE, fill: 'forwards' });
 }
 
-/** What opens is there, on `page` (none: a chat): the blocks fade off it, a page's own once it has been read. */
-export function endStart(page?: string | null): void {
+/** Off to `home`, the logo in the app: the eyes look there first, the body leans after them, both are plain as it lands. */
+function travel(logo: HTMLElement, home: DOMRect): Promise<unknown> {
+  const from = logo.getBoundingClientRect();
+  const x = home.left + home.width / 2 - from.left - from.width / 2;
+  const y = home.top + home.height / 2 - from.top - from.height / 2;
+  const all = TRAVEL_MS + LAND_MS;
+  const at = (ms: number) => ms / all;
+  logo.animate([{ transform: 'translate(0px, 0px) scale(1)' }, { transform: `translate(${x}px, ${y}px) scale(${home.width / from.width})` }], { duration: TRAVEL_MS, easing: TRAVEL, fill: 'forwards' });
+  settle(logo.querySelector('.appu-in'), LEAVE_MS);
+  settle(logo.querySelector('.appu-breath'), LEAVE_MS);
+  settle(logo.querySelector('.appu-look'), all, { transform: 'translate(-10%, -8%)', offset: at(120) }, { transform: 'translate(-9%, -7%)', offset: at(260), easing: SETTLE }, { transform: 'none', offset: at(TRAVEL_MS) });
+  settle(logo.querySelector('.appu-body'), all,
+    { transform: 'rotate(-9deg) scale(1.02, 0.98)', offset: at(220), easing: SETTLE }, { transform: 'none', offset: at(TRAVEL_MS - 40) },
+    { transform: 'scale(1.06, 0.93)', offset: at(TRAVEL_MS + 50), easing: SETTLE });
+  const lids = [...logo.querySelectorAll('.appu-eye')].map((eye) => settle(eye, all,
+    { transform: 'none', offset: at(110) }, { transform: 'none', offset: at(TRAVEL_MS) }, { transform: 'scaleY(0.14)', offset: at(TRAVEL_MS + 70) }, { transform: 'none', offset: at(TRAVEL_MS + 190) }));
+  return Promise.all(lids.map((a) => a?.finished));
+}
+
+const still = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function leave(el: HTMLElement): void {
+  if (!startShown()) return;
+  clearTimeout(due);
+  const logo = el.querySelector<HTMLElement>('.appu');
+  const home = document.hidden || still() || !logo?.animate ? undefined : document.querySelector('.tab-row-logo > *')?.getBoundingClientRect();
+  const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+  const gone = () => { el.hidden = true; };
+  el.toggleAttribute('data-home', !!home?.width);
+  el.setAttribute('data-in', '');
+  if (typed) put(PUT_TRIES);
+  if (document.hidden) gone();
+  else if (logo && home?.width) void Promise.race([travel(logo, home), wait(3000)]).then(gone, gone);
+  else void wait(LEAVE_MS).then(gone);
+}
+
+/** How long until the logo may go: its beat is whole, then at rest if a rest is near. */
+export function untilRest(played: number): number {
+  if (played < BEAT_MS) return BEAT_MS - played;
+  const at = played % ROUND_MS;
+  if (RESTS.some(([from, to]) => at >= from && at <= to)) return 0;
+  const next = RESTS.find(([from]) => from > at);
+  return next && next[0] - at <= NEAR_MS ? next[0] - at : 0;
+}
+
+/** the pages that say when they have what they show first (`startPageRead`) */
+const PAGES = new Set(['dashboard', 'library', 'planning', 'workflows', 'marketplace']);
+const read = new Set<string>();
+let open: { page?: string | null; chat: boolean; since: number } | null = null;
+let hurried = false;
+let due: ReturnType<typeof setTimeout> | undefined;
+
+function look(): void {
   const el = start();
-  if (!el) return;
-  if (!startShown()) { if (resting && resting !== page) leave(el); return; }
-  const t = el.querySelector('.sk-on')?.getAnimations?.()[0]?.startTime;
-  if (typeof t === 'number') beat = t;
-  keepShape();
-  clearTimeout(turning);
-  const last = document.documentElement.dataset.startPage;
-  // its tab on screen last comes a moment after the bots do (chatTabState.ts), over the chat it opened on
-  if (!page && last) { turning = setTimeout(() => leave(el), TURN_MS); return; }
-  if (!page || read.has(page) || last !== page || !el.querySelector(`.sk-${page}`)?.checkVisibility?.()) { leave(el); return; }
-  resting = page;
-  el.setAttribute('data-rest', '');
-  setTimeout(() => { if (resting === page) leave(el); }, REST_MS);
+  if (!el || !open || !startShown()) return;
+  clearTimeout(due);
+  const content = open.page ? !PAGES.has(open.page) || read.has(open.page) : open.chat;
+  const over = CONTENT_MS - (Date.now() - open.since);
+  if (hurried || document.hidden || still()) { leave(el); return; }
+  if (!content && over > 0) { due = setTimeout(look, over); return; }
+  // the moves' own clock, which starts as they are first painted
+  const played = el.querySelector('.appu-body')?.getAnimations?.()[0]?.currentTime;
+  const ms = untilRest(typeof played === 'number' ? played : 0);
+  if (ms > 0) due = setTimeout(() => leave(el), ms); else leave(el);
+}
+
+/** What opens is drawn, on `page` (none: a chat, whose messages are in with `chat`): the logo leaves it when both are done. */
+export function endStart(page?: string | null, chat = true): void {
+  const el = start();
+  if (!el || !startShown()) return;
+  // it says nothing more: the app speaks for itself
+  el.removeAttribute('role');
+  el.removeAttribute('aria-label');
+  open = { page, chat, since: open?.since ?? Date.now() };
+  look();
 }
 
 /** A page has what it shows first. */
 export function startPageRead(page: string): void {
   read.add(page);
-  const el = start();
-  if (el && resting === page) leave(el);
+  look();
 }
 
-/** a shape of web.html's, for the same blocks in the app */
-export const startShape = (name: string): string => start()?.querySelector(`.sk-${name}`)?.innerHTML ?? '';
+/** words typed before there was a chat to type them in */
+let typed = '';
+const PUT_TRIES = 40;
+const composer = (): HTMLTextAreaElement | undefined => [...document.querySelectorAll<HTMLTextAreaElement>('textarea[data-composer]')].filter((t) => !t.disabled && t.offsetParent !== null).at(-1);
+/** the words go into the chat once it can take them (it sets its own draft first) */
+function put(tries: number): void {
+  setTimeout(() => {
+    const box = composer();
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); document.execCommand('insertText', false, typed); }
+    if (box || !tries) { typed = ''; window.removeEventListener('keydown', onKey, true); } else put(tries - 1);
+  }, 50);
+}
 
-type Box = [x: number, y: number, w: number, h: number, round: number];
-/** a page's cards, tiles, days or steps */
-const THINGS = '.dash-card, [data-image-gallery] .group\\/tile > button, .plan-day, .wf-node[data-node]';
-/** laid over an empty board, whose own step is behind them */
-const STARTS = '.wf-start-card';
-
-/** What stands on the page on screen, from its corner; of one with nothing on it yet (EmptyPage.tsx), its drawing's three cards, its two lines and its button. */
-function ownBoxes(): { page: string; w: number; h: number; empty: boolean; boxes: Box[] } | null {
-  const card = document.querySelector<HTMLElement>('.content-card');
-  const panel = [...(card?.querySelectorAll('.page-panel') ?? [])].find((x) => x.checkVisibility?.());
-  if (!card || !panel) return null;
-  const at = panel.getBoundingClientRect();
-  const from = (r: { left: number; top: number; width: number; height: number }, round: number): Box => [r.left - at.left, r.top - at.top, r.width, r.height, round].map(Math.round) as Box;
-  const round = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-  const drawn = panel.querySelector('.empty-page');
-  const art = drawn?.querySelector('.empty-art')?.getBoundingClientRect();
-  let boxes: Box[];
-  if (drawn && art) {
-    const none = { left: at.left, top: at.top, width: 0, height: 0 };
-    const inked = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
-    boxes = ['left', 'right', 'middle'].map((side) => drawn.querySelector<HTMLElement>(`.empty-card[data-at="${side}"]`)).map((c) => (c ? from({ left: art.left + c.offsetLeft, top: art.top + c.offsetTop, width: c.offsetWidth, height: c.offsetHeight }, round(c)) : from(none, 0)));
-    boxes.push(...['.empty-title', '.empty-line', 'button'].map((s) => drawn.querySelector(s)).map((el) => (el ? from(el.tagName === 'BUTTON' ? el.getBoundingClientRect() : inked(el), 99) : from(none, 0))));
-  } else {
-    const things = [...panel.querySelectorAll(panel.querySelector(STARTS) ? STARTS : THINGS)].filter((x) => x.checkVisibility?.());
-    // scrolled down, the page's top isn't what is on screen: what was kept last holds
-    for (let up = things[0]?.parentElement; up && up !== panel; up = up.parentElement) if (up.scrollTop > 0) return null;
-    boxes = things.map((x) => ({ r: x.getBoundingClientRect(), x })).filter(({ r }) => r.bottom > at.top && r.top < at.bottom && r.right > at.left && r.left < at.right).slice(0, 42).map(({ r, x }) => from(r, round(x)));
+function onKey(e: KeyboardEvent): void {
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+  const free = !document.activeElement || document.activeElement === document.body;
+  if ((typed || (startShown() && free)) && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const box = typed ? undefined : composer();
+    if (box) box.focus(); else { typed += e.key; e.preventDefault(); e.stopPropagation(); }
   }
-  return { page: card.dataset.page ?? '', w: Math.round(at.width), h: Math.round(at.height), empty: !!(drawn && art), boxes };
+  if (startShown()) hurry(); else if (!typed) window.removeEventListener('keydown', onKey, true);
 }
+function hurry(): void { hurried = true; look(); }
 
-let keeping = false;
-/** Keeps, as the window is left, where the bots stand in the list and what stands on the page. */
-function keepShape(): void {
-  if (keeping) return;
-  keeping = true;
-  const keep = () => {
-    const shape: Record<string, unknown> = {};
-    const nav = document.querySelector<HTMLElement>('[data-list="open"] nav');
-    if (nav?.offsetWidth) {
-      const box = nav.getBoundingClientRect();
-      const top = box.top - nav.scrollTop;
-      const at = [...nav.querySelectorAll('[data-chat-row]')].map((el) => ({ box: el.getBoundingClientRect(), face: el.querySelector('.ab-bot')?.getBoundingClientRect() }));
-      shape.rows = at.filter((x) => x.box.height < 80).slice(0, 12).map((x) => Math.round(x.box.top - top - 8));
-      shape.pins = at.filter((x) => x.box.height >= 80 && x.face).slice(0, 6).map(({ face }) => [Math.round(face!.left + face!.width / 2 - 28 - box.left - 8), Math.round(face!.top + face!.height / 2 - 28 - top)]);
-      shape.tools = document.querySelectorAll('.sidebar-top button').length;
-    }
-    const own = document.documentElement.hasAttribute('data-narrow') ? null : ownBoxes();
-    if (own) shape.own = own.boxes.length ? own : undefined;
-    try { localStorage.setItem(KEY, JSON.stringify({ ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as object), ...shape })); } catch { /* storage off or spoilt: the plain shape */ }
-  };
-  window.addEventListener('pagehide', keep);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+const first = start();
+if (first && !first.hidden) {
+  window.addEventListener('keydown', onKey, true);
+  // the click itself: the press before it must not land on what the logo uncovers, nor take the keys from the chat
+  first.addEventListener('mousedown', (e) => e.preventDefault());
+  first.addEventListener('click', hurry);
+  document.addEventListener('visibilitychange', look);
 }

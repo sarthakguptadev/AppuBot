@@ -46,7 +46,7 @@ export function CloudPane() {
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
   const paused = usePausedCloud();
   if (paused) return <div className="flex h-full min-w-0 flex-1 flex-col"><div className="drag h-16 shrink-0" /><PausedCloud /><StartDone /></div>;
-  // the app opening on it: the page's grey blocks stand over the window until the bots come, or until there is this to say
+  // the app opening on it: the logo has the window until the bots come, or until there is this to say
   if (startShown() && !failed) return <StartSlow />;
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">

@@ -1,51 +1,44 @@
-// The web app's loading blocks as React sees them (web.html's `#start`, web/startScreen.ts): when they leave, what is
-// said over them, and the same blocks where a part of the app is still being read.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// The web app's loading screen as React sees it (web.html's `#start`, web/startScreen.ts): when the logo leaves, and what
+// is said under it.
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/i18n';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { endStart, startBeat, startPageRead, startShape, startShown } from '../../web/startScreen';
+import { currentGroupChat } from '@appubot/protocol';
+import { listInFront, useStore, type AppState } from '../../lib/store';
+import { endStart, startPageRead, startShown } from '../../web/startScreen';
 
-/** loading for this long says so over the blocks */
+/** loading for this long says so under the logo */
 const SLOW_MS = 8000;
 
-/** What opens is drawn (`page`: a page in the chat's place): put beside it, the blocks fade off it (off the web, nothing). */
+/** the chat on screen has its messages, or can't have them, or there is none */
+function chatIsRead(s: AppState): boolean {
+  if (listInFront(s)) return true;
+  if (s.selectedGroupId) { const group = s.groups.find((g) => g.id === s.selectedGroupId); return !group || !!s.groupLoaded[currentGroupChat(group).id]; }
+  const convo = s.selectedThreadId ? s.convo[s.selectedThreadId] : undefined;
+  return !s.selectedThreadId || !!convo?.loaded || !!convo?.ids.length || !!convo?.failed;
+}
+
+/** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it (off the web, nothing). */
 export function StartDone({ page }: { page?: string | null }): null {
-  useLayoutEffect(() => endStart(page), [page]);
+  const chat = useStore(chatIsRead);
+  useLayoutEffect(() => endStart(page, chat), [page, chat]);
   return null;
 }
 
-/** A page's first read is `done`: its blocks, still up when it is what the app opened on, fade off it. */
+/** A page's first read is `done`: the logo waits for it when the app opens on it. */
 export function useStartRead(page: 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace', done: boolean): void {
   useLayoutEffect(() => { if (done) startPageRead(page); }, [page, done]);
 }
 
-/** A card with words over the blocks. */
+/** Words under the logo. */
 export function StartWords({ children }: { children: ReactNode }) {
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[91] flex items-center justify-center p-6">
-      <div className="ab-pop pointer-events-auto flex max-w-[420px] flex-col items-center gap-4 rounded-[20px] border border-[var(--ab-hairline)] bg-content px-8 py-6 text-center">{children}</div>
-    </div>
-  );
+  return <div className="ab-pop pointer-events-none fixed inset-x-0 top-[calc(50%+63px)] z-[91] flex flex-col items-center gap-4 px-6 text-center *:pointer-events-auto *:max-w-[420px]">{children}</div>;
 }
 
-/** Words for a load that takes long, while the blocks are up. */
+/** Words for a load that takes long, while the logo is up. */
 export function StartSlow() {
   const t = useT();
   const [left] = useState(() => Math.max(0, SLOW_MS - performance.now()));
   const slow = useHeldFor(true, left);
   return slow && startShown() ? <StartWords><p role="status" className="text-copy text-muted">{t('cloud.pane.moment')}</p></StartWords> : null;
-}
-
-/** The loading blocks of one part of the app, in step with the page's first ones; `fallback` where there are none (off the web). */
-export function StartShape({ of, fallback }: { of: 'chat' | 'dashboard'; fallback: ReactNode }) {
-  const t = useT();
-  const ref = useRef<HTMLDivElement>(null);
-  const blocks = startShape(of);
-  useLayoutEffect(() => { for (const a of ref.current?.getAnimations?.() ?? []) a.startTime = startBeat(); }, []);
-  if (!blocks) return <>{fallback}</>;
-  return (
-    <div role="status" aria-label={t('ui.loading')} className="pointer-events-none absolute inset-0">
-      <div ref={ref} aria-hidden className={`sk sk-on sk-${of}`} dangerouslySetInnerHTML={{ __html: blocks }} />
-    </div>
-  );
 }

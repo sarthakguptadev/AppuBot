@@ -8,195 +8,62 @@
     <link rel="icon" type="image/svg+xml" href="/app/favicon.svg" />
     <link rel="apple-touch-icon" href="./src/assets/touch-icon.png" />
     <title>AppuBot</title>
-    <!-- The page before the app: its own shape in grey blocks (#start), from the first paint until the app stands in its
-         place (web/startScreen.ts). The colours are the app's (tokens.css, themes/messages.css), the places are rail.css's,
-         tabRow.css's, Sidebar.tsx's, narrow.css's and the chat's. web/scheme-v4.js says, before anything is painted, which
-         theme, how wide the list is or that it's folded, and how many tabs and rows; without it, the system's and the plain ones. -->
+    <!-- The page before the app: one flat colour, the chat's own (tokens.css, themes/messages.css; web/scheme-v1.js says
+         which theme before anything is painted), and AppuBot's logo alive in its middle (#start), until the app is in.
+         Then the logo goes to its place over the rail and the colour fades off the app (web/startScreen.ts). -->
     <style>
       html { --start: #fdfdfd; }
       html.dark { --start: #121212; color-scheme: dark; }
       html[data-theme="messages"] { --start: #f7f5f0; }
       html[data-theme="messages"].dark { --start: #121110; }
-      html { --sk-side: #efeff0; --sk-ink: #1c1c1c; --sk-line: 12%; --sk-hair: 1px; --sk-w: 308px; }
-      html.dark { --sk-side: #0e0e0e; --sk-ink: #fcfcfc; --sk-line: 9%; }
-      html[data-theme="messages"] { --sk-side: #efece6; --sk-ink: #1b1a17; }
-      html[data-theme="messages"].dark { --sk-side: #131211; --sk-ink: #f3eee7; --sk-line: 10%; }
-      @media (prefers-color-scheme: dark) { html:not([data-scheme]) { --start: #121212; --sk-side: #0e0e0e; --sk-ink: #fcfcfc; --sk-line: 9%; color-scheme: dark; } }
-      @media (min-resolution: 1.5dppx) { html { --sk-hair: .5px; } }
-      html[data-start-folded] { --sk-w: 64px; }
-      html:has(#start:not([hidden])), html:has(#start:not([hidden])) body { background: var(--ab-tone-side, var(--sk-side)); }
-      #start, .sk { --sk-page: var(--ab-content, var(--ab-tone-page, var(--start))); --sk-tone: color-mix(in srgb, var(--ab-fg, var(--sk-ink)) 7%, transparent); --sk-edge: var(--sk-hair) solid var(--ab-hairline, color-mix(in srgb, var(--sk-ink) var(--sk-line), transparent)); }
-      #start { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: var(--ab-tone-side, var(--sk-side)); cursor: default; transition: opacity 180ms ease-out; }
+      @media (prefers-color-scheme: dark) { html:not([data-scheme]) { --start: #121212; color-scheme: dark; } }
+      #start { --start-page: var(--ab-content, var(--ab-tone-page, var(--start))); position: fixed; inset: 0; z-index: 90; overflow: hidden; cursor: default; }
+      html:has(#start:not([data-in])), html:has(#start:not([data-in])) body { background: var(--ab-content, var(--ab-tone-page, var(--start))); }
+      #start::before { content: ''; position: absolute; inset: 0; background: var(--start-page); transition: opacity 320ms ease-out; }
       #start[hidden] { display: none; }
-      #start[data-in] { opacity: 0; pointer-events: none; }
-      #start :is(svg, b, .sk-top, .sk-rail, .sk-list, .sk-foot), .sk, .sk i { position: absolute; box-sizing: border-box; }
-      .sk-on i { display: block; flex: none; border-radius: 99px; background: var(--sk-tone); }
-      #start svg { top: 11px; left: 13px; }
-      .sk-on { animation: sk 2.4s ease-in-out infinite; }
-      @keyframes sk { 50% { opacity: .5; } }
-      #start b { inset: 48px 8px 8px 52px; border: var(--sk-edge); border-radius: 14px; background: var(--sk-page); }
-      #start b + b { width: 0; right: auto; left: calc(52px + var(--sk-w)); border-width: 0 0 0 var(--sk-hair); border-radius: 0; }
-      html[data-theme="messages"] #start b { left: calc(52px + var(--sk-w)); }
-      html[data-theme="messages"] #start b + b { display: none; }
-      .sk-top { inset: 0 8px auto 0; display: flex; align-items: center; gap: 8px; height: 48px; padding-left: calc(52px + var(--sk-w)); }
-      html[data-start-folded] .sk-top { padding-left: 160px; }
-      .sk-top i { flex: 0 1 268px; min-width: 120px; height: 32px; }
-      .sk-top i:nth-child(n+2) { display: none; }
-      .sk-top i:last-child, .sk-top i:nth-last-child(-n+4) { position: absolute; display: block; min-width: 0; width: 18px; height: 18px; border-radius: 6px; }
-      .sk-top i:last-child { position: static; flex: none; margin-left: 7px; }
-      .sk-top i:nth-last-child(2) { left: calc(var(--sk-w) + 19px); }
-      .sk-top i:nth-last-child(3) { left: calc(var(--sk-w) - 15px); }
-      .sk-top i:nth-last-child(4) { left: calc(var(--sk-w) - 49px); }
-      html[data-start-folded] .sk-top i:nth-last-child(2) { left: 127px; }
-      html[data-start-folded] .sk-top i:nth-last-child(3) { left: 93px; }
-      html[data-start-folded] .sk-top i:nth-last-child(4) { left: 59px; }
-      .sk-rail { inset: 48px auto 0 0; width: 52px; }
-      .sk-rail i { width: 20px; height: 20px; margin: 16px 16px 22px; border-radius: 6px; }
-      .sk-rail i:last-child { position: absolute; bottom: 16px; left: 8px; width: 36px; height: 36px; margin: 0; border-radius: 99px; }
-      html[data-theme="messages"] .sk-rail i:last-child { bottom: 8px; }
-      .sk-list { inset: 100px auto 58px calc(60px + var(--sk-hair)); width: calc(var(--sk-w) - 16px); overflow: hidden; }
-      .sk-r { position: relative; height: 59px; margin: 0; }
-      .sk-r i { position: absolute; top: 14px; left: 54px; width: 32%; height: 11px; }
-      .sk-r i:first-child { top: 11px; left: 8px; width: 36px; height: 36px; }
-      .sk-r i:last-child { top: 34px; width: calc(100% - 70px); height: 9px; }
-      .sk-r:nth-child(3n) i:nth-child(2) { width: 24%; }
-      .sk-r:nth-child(3n+1) i:last-child { width: calc(100% - 110px); }
-      .sk-pins + .sk-r { margin-top: 8px; }
-      .sk-r:nth-child(n+9) { display: none; }
-      .sk-pins { position: absolute; inset: 0; margin: 0; }
-      .sk-pins i { display: none; width: 56px; height: 56px; }
-      .sk-foot i { position: fixed; top: 56px; left: calc(var(--sk-w) + 8px); width: 36px; height: 36px; }
-      .sk-foot i + i { left: calc(var(--sk-w) - 36px); }
-      .sk-foot i + i + i { display: none; left: calc(var(--sk-w) - 80px); }
-      .sk-foot i:last-child { display: block; top: auto; bottom: 16px; left: 60px; width: calc(var(--sk-w) - 16px); }
-      html[data-start-folded] .sk-foot { display: none; }
-      html[data-start-folded] .sk-list { inset: 52px auto 8px 52px; width: 64px; }
-      html[data-start-folded] .sk-r { height: 48px; margin: 0; }
-      html[data-start-folded] .sk-r i:first-child { top: 4px; left: 14px; }
-      html[data-start-folded] :is(.sk-pins, .sk-r i + i) { display: none; }
-      @media (min-width: 721px) {
-        html[data-theme="messages"]:not([data-start-folded]) .sk-list { left: 52px; width: calc(var(--sk-w) - 8px); }
-        html[data-theme="messages"] .sk-foot i:last-child { bottom: 8px; left: 52px; width: calc(var(--sk-w) - 8px); }
+      #start[data-in] { pointer-events: none; }
+      #start[data-in]::before { opacity: 0; }
+      /* The logo (chat-core APP_MARK), a transform to each element so every move runs off the page's busy thread: the way to
+         its place, the arrival, the breath, the body, the eyes' look, the lids. The body, the look and the lids share one
+         20 s round (5% is a second): the eyes go first, the body follows. The first 1.5 s are one whole beat, which always
+         plays: it arrives, blinks, looks to a side and back. Then on: a hop and a wink at 4.5 s, a look at the words
+         under it at 8 s, a doze from 11.5 s and its start at 14.5 s. */
+      .appu, .appu i { position: absolute; display: block; }
+      .appu { inset: 0; width: 78px; height: 78px; margin: auto; transition: opacity 240ms ease-out, transform 240ms cubic-bezier(.23, 1, .32, 1); }
+      .appu i { inset: 0; }
+      .appu .appu-in { animation: appu-in 560ms cubic-bezier(.37, 0, .63, 1) both; }
+      .appu .appu-breath { transform-origin: 50% 100%; animation: appu-breath 1.7s 560ms cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+      .appu .appu-body { border-radius: 23%; background: #F28327; transform-origin: 50% 100%; animation: appu-body 20s cubic-bezier(.34, 1.25, .5, 1) infinite; }
+      .appu .appu-look { animation: appu-look 20s cubic-bezier(.23, 1, .32, 1) infinite; }
+      .appu .appu-eye { inset: 37.012% auto auto 33.203%; width: 10.547%; height: 24.219%; border-radius: 99px; background: #fff; animation: appu-lids 20s ease-in-out infinite; }
+      .appu .appu-eye + .appu-eye { left: 56.25%; animation-name: appu-wink; }
+      @keyframes appu-in { 0% { opacity: 0; transform: scale(.9, .9); animation-timing-function: cubic-bezier(.23, 1, .32, 1); } 18% { opacity: 1; } 42% { transform: scale(1.03, 1.06); } 68% { transform: scale(1.012, .985); } 100% { opacity: 1; transform: scale(1, 1); } }
+      @keyframes appu-breath { from { transform: scale(1, 1); } to { transform: scale(1.012, 1.028); } }
+      @keyframes appu-look { 0%, 2.9%, 6.9%, 10.5%, 13.9%, 14.5%, 19.25%, 22%, 27.25%, 32%, 36.75%, 40%, 45.75%, 49.5%, 54.25%, 57%, 81.25%, 86%, 91.25%, 100% { transform: translate(0%, 0%); } 3.7%, 6.1% { transform: translate(10%, -1%); } 11.3%, 13.1% { transform: translate(-8%, 1%); } 15.25%, 18.5% { transform: translate(3%, -7%); } 23%, 26.5% { transform: translate(4%, 0%); } 32.75%, 36% { transform: translate(-8%, 2%); } 40.75%, 45% { transform: translate(0%, 8%); } 50.25%, 53.5% { transform: translate(7%, -3%); } 67%, 72.5% { transform: translate(0%, 5%); } 73%, 74.75% { transform: translate(0%, -4%); } 75.5%, 77.5% { transform: translate(-9%, -2%); } 78.25%, 80.5% { transform: translate(9%, -2%); } 86.75%, 90.5% { transform: translate(-5%, -6%); } }
+      @keyframes appu-body { 0%, 3.2%, 7.5%, 10.9%, 14.8%, 15%, 20.25%, 21.5%, 28.25%, 32.25%, 38%, 40.25%, 46.75%, 49.75%, 55.25%, 57%, 75%, 76%, 82.5%, 86.25%, 92.25%, 100% { transform: translate(0%, 0%) rotate(0deg) scale(1, 1); } 4.6%, 6.2% { transform: translate(4%, 0%) rotate(6deg) scale(1, 1); } 12.3%, 13.4%, 33.75%, 36.25% { transform: translate(-3%, 0%) rotate(-4deg) scale(1, 1); } 16.25%, 18.75% { transform: translate(0%, -2%) rotate(-2deg) scale(0.985, 1.03); } 22.2% { transform: translate(0%, 2%) rotate(0deg) scale(1.05, 0.93); } 23% { transform: translate(2%, -13%) rotate(6deg) scale(0.97, 1.04); } 23.8% { transform: translate(3%, 0%) rotate(9deg) scale(1.04, 0.95); } 24.75%, 26.75% { transform: translate(3%, 0%) rotate(9deg) scale(1, 1); } 41.75%, 45.25% { transform: translate(0%, 2%) rotate(0deg) scale(1.02, 0.97); } 51.25%, 53.75% { transform: translate(2.5%, 0%) rotate(3.5deg) scale(1, 1); } 62% { transform: translate(-1%, 2%) rotate(-3deg) scale(1.01, 0.98); } 63% { transform: translate(-1%, 1%) rotate(-2deg) scale(1, 1); } 70%, 72.5% { transform: translate(-2%, 4%) rotate(-8deg) scale(1.03, 0.94); } 73.2% { transform: translate(0%, -18%) rotate(0deg) scale(0.96, 1.06); } 74.1% { transform: translate(0%, 2%) rotate(0deg) scale(1.07, 0.91); } 77%, 77.75% { transform: translate(-1.5%, 0%) rotate(-2deg) scale(1, 1); } 79%, 80.75% { transform: translate(1.5%, 0%) rotate(2deg) scale(1, 1); } 87.75%, 90.75% { transform: translate(-2%, -1%) rotate(-3deg) scale(1, 1); } }
+      @keyframes appu-lids { 0%, 2.1%, 3.1%, 10.2%, 11.2%, 17.7%, 18.7%, 19%, 20%, 32.1%, 33.1%, 44.6%, 45.6%, 45.9%, 46.9%, 53.6%, 54.6%, 57%, 77.5%, 78.5%, 86%, 87%, 90.6%, 91.6%, 91.9%, 92.9%, 97%, 100% { transform: scaleY(1); } 2.5%, 10.6%, 18.1%, 19.4%, 32.5%, 45%, 46.3%, 54%, 70%, 72.5%, 77.9%, 86.4%, 91%, 92.3% { transform: scaleY(0.14); } 61.5% { transform: scaleY(0.45); } 62.5% { transform: scaleY(0.8); } 66.5% { transform: scaleY(0.3); } 67.5% { transform: scaleY(0.5); } 73%, 75% { transform: scaleY(1.14); } }
+      @keyframes appu-wink { 0%, 2.1%, 3.1%, 10.2%, 11.2%, 17.7%, 18.7%, 19%, 20%, 23.4%, 26.3%, 32.1%, 33.1%, 44.6%, 45.6%, 45.9%, 46.9%, 53.6%, 54.6%, 57%, 77.5%, 78.5%, 86%, 87%, 90.6%, 91.6%, 91.9%, 92.9%, 97%, 100% { transform: scaleY(1); } 2.5%, 10.6%, 18.1%, 19.4%, 23.9%, 25.6%, 32.5%, 45%, 46.3%, 54%, 70%, 72.5%, 77.9%, 86.4%, 91%, 92.3% { transform: scaleY(0.14); } 61.5% { transform: scaleY(0.45); } 62.5% { transform: scaleY(0.8); } 66.5% { transform: scaleY(0.3); } 67.5% { transform: scaleY(0.5); } 73%, 75% { transform: scaleY(1.14); } }
+      /* no place for it in the window (a phone's): it goes where it stands */
+      #start[data-in]:not([data-home]) .appu { opacity: 0; transform: scale(.88); }
+      html:has(#start[data-home]:not([hidden])) .tab-row-logo > * { visibility: hidden; }
+      /* something went wrong: it stands still beside the words; so it does for whoever asked for less motion, but for a slow blink */
+      body:has(#recover, [data-start-failed]) .appu i { animation: none; }
+      @media (prefers-reduced-motion: reduce) {
+        .appu.appu i { animation: none; }
+        .appu.appu .appu-eye { animation: appu-blink 5s ease-in-out infinite !important; }
+        #start::before, #start .appu { transition: opacity 180ms ease-out !important; }
+        #start[data-in]:not([data-home]) .appu { transform: none; }
       }
-      .sk { inset: 0; overflow: hidden; }
-      #start .sk { inset: 48px 8px 8px calc(52px + var(--sk-w)); }
-      .sk-chat { --c: min(100% - 50px, 960px, max(46rem, 100% - 210px)); }
-      .sk-chat i { left: calc((100% - 10px - var(--c)) / 2); bottom: var(--b); width: calc(var(--c) * var(--p)); height: var(--h); border-radius: 20px; }
-      .sk-chat i:nth-child(even) { left: auto; right: calc((100% + 10px - var(--c)) / 2); }
-      .sk-chat i:nth-child(1) { --b: 78px; --p: .72; --h: 58px; }
-      .sk-chat i:nth-child(2) { --b: 150px; --p: .56; --h: 54px; }
-      .sk-chat i:nth-child(3) { --b: 218px; --p: .64; --h: 80px; }
-      .sk-chat i:nth-child(4) { --b: 312px; --p: .34; --h: 34px; }
-      .sk-chat i:nth-child(5) { --b: 360px; --p: .46; --h: 104px; }
-      .sk-chat i:nth-child(6) { --b: 478px; --p: .48; --h: 54px; }
-      .sk-head i { inset: 14px 0 auto; width: 44px; height: 44px; margin-inline: auto; }
-      .sk-head i + i { top: 54px; width: 92px; height: 30px; }
-      .sk-head i:nth-child(2), html[data-start-own="empty"] .sk-own i:nth-child(3) { background: linear-gradient(var(--sk-tone), var(--sk-tone)), var(--sk-page); box-shadow: 0 0 0 4px var(--sk-page); }
-      .sk-head i:last-child { inset: auto 0 16px; width: min(100% - 40px, 960px, max(46rem, 100% - 200px)); height: 43px; }
-      /* the pages, each in its own plain shape */
-      .sk:is(.sk-dashboard, .sk-library, .sk-planning, .sk-workflows, .sk-marketplace), html[data-start-page] #start :is(.sk-chat, .sk-head) { display: none; }
-      .sk p { position: absolute; display: flex; margin: 0; }
-      .sk p i { position: static; }
-      .sk-dashboard { grid: auto-flow dense 136px / repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 18px 8px 8px; }
-      .sk-dashboard i { position: static; border-radius: 6px; }
-      .sk-dashboard i:nth-child(n+5) { grid-area: span 2 / span 2; }
-      .sk-dashboard i:nth-child(n+7) { grid-area: span 2 / span 1; }
-      .sk-library::before { content: ''; position: absolute; inset: 0 auto 0 280px; border-left: var(--sk-edge); }
-      .sk-library p { inset: 10px auto auto 11px; flex-direction: column; gap: 20px; width: 257px; }
-      .sk-library p i { width: 45%; height: 12px; }
-      .sk-library p i:nth-child(3n) { width: 60%; }
-      .sk-library p i:first-child { width: auto; height: 32px; border-radius: 8px; }
-      .sk-library p + p { inset: 12px 26px auto 296px; flex-direction: row; gap: 10px; width: auto; }
-      .sk-library p:nth-child(2) i:nth-child(n) { width: 72px; height: 28px; border-radius: 99px; }
-      .sk-library p:nth-child(2) i:last-child:nth-child(n) { width: 140px; margin-left: auto; }
-      .sk-library p:nth-child(3) { top: 56px; display: grid; grid: 164px / repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 190px; gap: 16px 12px; }
-      .sk-library p:nth-child(3) i:nth-child(n) { width: auto; height: auto; margin: 0; border-radius: 16px; }
-      .sk-planning > i { top: 15px; left: 24px; width: 183px; height: 22px; }
-      .sk-planning > i + i { top: 12px; left: auto; right: 34px; width: 165px; height: 28px; }
-      .sk-planning > i + i + i { right: 211px; width: 114px; }
-      .sk-planning p { inset: 85px 34px 0 24px; display: grid; grid: auto-flow 112px / repeat(7, minmax(0, 1fr)); gap: 6px; }
-      .sk-planning p i { border-radius: 16px; }
-      .sk-workflows i { border-radius: 12px; }
-      .sk-workflows i:nth-child(1) { top: 10px; left: 8px; width: 172px; height: 32px; }
-      .sk-workflows i:nth-child(2) { top: 10px; right: 12px; width: 202px; height: 32px; }
-      .sk-workflows i:nth-child(3) { bottom: 10px; left: 8px; width: 249px; height: 42px; }
-      .sk-workflows i:nth-child(4) { bottom: 10px; left: calc(50% - 236px); width: 472px; height: 42px; }
-      .sk-workflows i:nth-child(5) { bottom: 10px; right: 10px; width: 219px; height: 48px; }
-      .sk-workflows i:nth-child(n+6) { top: calc(50% - 60px); left: calc(50% - 320px); width: 124px; height: 112px; border-radius: 16px; }
-      .sk-workflows i:nth-child(7) { left: calc(50% - 152px); }
-      .sk-workflows i:nth-child(8) { left: calc(50% + 16px); }
-      .sk-workflows i:nth-child(9) { left: calc(50% + 184px); }
-      .sk-marketplace { --p: max(24px, (100% - 1280px) / 2); container-type: inline-size; }
-      .sk-marketplace > i { inset: 8px var(--p) auto; height: 36px; }
-      .sk-marketplace p { top: 56px; left: var(--p); gap: 8px; }
-      .sk-marketplace p i { width: 52px; height: 28px; }
-      .sk-marketplace p i:first-child { width: 36px; }
-      .sk-marketplace i + p { inset: 88px var(--p) auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-      .sk-marketplace i + p > i:nth-child(n) { grid-column: 1 / -1; width: 96px; height: 12px; margin: 24px 0 26px; }
-      @container (max-width: 903px) { .sk-marketplace i + p { grid-template-columns: minmax(0, 1fr); } }
-      .sk-marketplace s { position: relative; height: 66px; }
-      .sk-marketplace s i { position: absolute; top: 5px; left: 52px; width: min(26%, 110px); height: 11px; }
-      .sk-marketplace s i:first-child { top: 0; left: 0; width: 40px; height: 40px; border-radius: 10px; }
-      .sk-marketplace s i:last-child { top: 26px; width: min(52%, 220px); height: 9px; }
-      .sk-marketplace s::after { content: ''; position: absolute; top: 6px; right: 0; width: 84px; height: 28px; border-radius: 99px; background: var(--sk-tone); }
-      html[data-start-page="dashboard"] #start .sk-dashboard, .sk-dashboard.sk-on { display: grid; }
-      html[data-start-page="library"] #start .sk-library, html[data-start-page="planning"] #start .sk-planning, html[data-start-page="workflows"] #start .sk-workflows, html[data-start-page="marketplace"] #start .sk-marketplace { display: block; }
-      /* what stood on the page the last time, where it stood; of one with nothing on it yet, its drawing's three cards, two lines and a button */
-      .sk-own, html[data-start-own] #start :is(.sk-dashboard i, .sk-planning p, .sk-library p:nth-child(3), .sk-workflows i:nth-child(n+6)), html[data-start-own="empty"] #start :is(.sk-chat, .sk-head, .sk-planning i, .sk-library p:nth-child(2) i:not(:last-child)) { display: none; }
-      html[data-start-own] #start .sk-own { display: block; background: none; }
-      html[data-start-own="empty"] .sk-own i:first-child { transform: rotate(-6deg); }
-      html[data-start-own="empty"] .sk-own i:nth-child(2) { transform: rotate(6deg); }
-      /* the app is in and its page is still being read: only the page's blocks stay */
-      #start[data-rest] { z-index: 40; background: none; pointer-events: none; }
-      #start[data-rest] > div > :not(:last-child) { opacity: 0; animation: none; transition: opacity 180ms ease-out; }
-      #start[data-rest] .sk { inset: calc(48px + var(--sk-hair)) calc(8px + var(--sk-hair)) calc(8px + var(--sk-hair)) calc(52px + var(--sk-hair) + var(--sk-w)); margin: calc(-1 * var(--sk-hair)); border: var(--sk-hair) solid transparent; border-radius: 0 14px 14px 0; background: var(--sk-page) padding-box; }
-      @media (max-width: 720px) {
-        #start b, #start svg, .sk-top, html #start .sk.sk { display: none; }
-        .sk-rail { inset: auto 0 0; display: flex; align-items: center; justify-content: space-around; width: auto; height: calc(56px + env(safe-area-inset-bottom, 0px)); padding: 0 8px env(safe-area-inset-bottom, 0px); border-top: var(--sk-edge); }
-        .sk-rail i { margin: 0 12px; }
-        .sk-rail i:nth-child(n+6):not(:nth-last-child(-n+2)) { display: none; }
-        .sk-rail i:last-child { position: static; margin: 0 4px; }
-        html .sk-list, html[data-start-folded] .sk-list { inset: calc(60px + env(safe-area-inset-top, 0px)) 8px calc(106px + env(safe-area-inset-bottom, 0px)); width: auto; }
-        html[data-start-folded] .sk-r { height: 59px; }
-        html[data-start-folded] .sk-pins + .sk-r { margin-top: 8px; }
-        html[data-start-folded] .sk-r i:first-child { top: 11px; left: 8px; }
-        html[data-start-folded] :is(.sk-foot, .sk-r i + i) { display: block; }
-        html .sk-foot i { top: calc(8px + env(safe-area-inset-top, 0px)); left: auto; right: 8px; width: 44px; height: 44px; }
-        .sk-foot i + i { right: 60px; }
-        .sk-foot i + i + i { right: 112px; }
-        html .sk-foot i:last-child { inset: auto 8px calc(64px + env(safe-area-inset-bottom, 0px)); width: auto; height: 36px; }
-        .sk-chat { --c: calc(100% - 50px); }
-        .sk-chat i { margin-bottom: 4px; }
-      }
-      @media (prefers-reduced-motion: reduce) { .sk-on { animation: none; } #start { transition: none; } }
-      /* web/recover-v2.js's words when the page's files don't come: over the blocks, which already say it's loading */
+      @keyframes appu-blink { 0%, 44%, 56%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.14); } }
+      /* web/recover-v2.js's words when the page's files don't come: under the logo, which already says it's loading */
       #recovering { display: none; }
-      #recover { z-index: 91; background: color-mix(in srgb, var(--ab-content, var(--start)) 90%, transparent) !important; }
+      #recover { z-index: 91; padding-top: 220px !important; background: none !important; }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <div id="start" role="status" aria-label="Loading">
-      <div aria-hidden="true">
-        <b></b><b></b>
-        <svg width="26" height="26" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="236" fill="#F28327" /><path d="M394 433v140M630 433v140" stroke="#fff" stroke-width="108" stroke-linecap="round" /></svg>
-        <div class="sk-on">
-          <div class="sk-top"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk-rail"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk-list"><p class="sk-pins"><i></i><i></i><i></i><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p><p class="sk-r"><i></i><i></i><i></i></p></div>
-          <div class="sk-foot"><i></i><i></i><i></i><i></i></div>
-        </div>
-        <div class="sk-on">
-          <div class="sk sk-head"><i></i><i></i><i></i></div>
-          <div class="sk sk-chat"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk sk-dashboard"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk sk-library"><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i></p><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
-          <div class="sk sk-planning"><i></i><i></i><i></i><p><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
-          <div class="sk sk-workflows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="sk sk-marketplace"><p><i></i><i></i><i></i><i></i></p><i></i><p><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><i></i><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s><s><i></i><i></i><i></i></s></p></div>
-          <div class="sk sk-own"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
+      <div class="appu" aria-hidden="true"><i class="appu-in"><i class="appu-breath"><i class="appu-body"><i class="appu-look"><i class="appu-eye"></i><i class="appu-eye"></i></i></i></i></i></div>
     </div>
     <script type="module" src="/src/web/entry.ts"></script>
   </body>

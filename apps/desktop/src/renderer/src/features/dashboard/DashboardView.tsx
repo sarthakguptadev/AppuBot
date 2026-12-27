@@ -10,7 +10,7 @@ import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type G
 import { AlertTriangle, AppWindow, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { StartShape, useStartRead } from '../../components/layout/StartScreen';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
@@ -92,10 +92,10 @@ export function DashboardView() {
   useEscapeClosesPage(!isSideView());
   return (
     <PageFrame bare titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()} actions={<WindowButton />}>
-      <div className="dash-box relative flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
+      <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
-            : !data ? <StartShape of="dashboard" fallback={<div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div>} /> : null}
+            : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
         {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
