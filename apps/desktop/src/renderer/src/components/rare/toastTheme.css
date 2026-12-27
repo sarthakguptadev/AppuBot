@@ -1,6 +1,6 @@
-/* Toasts in the side panel's look (panelBoxes.css): a solid raised card with a one-pixel edge and soft depth, and the
+/* Toasts in the side panel's look (panelBoxes.css): a solid raised card with a hairline edge and soft depth, and the
    icon in a rounded tile washed with its kind's colour (info blue, done green, warning amber, error red). */
-[data-slot='toast'] { --toast-tone: #4f8cff; background: #ffffff; border: 1px solid rgba(0, 0, 0, .08); border-radius: 14px; box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .28), 0 2px 6px -2px rgba(0, 0, 0, .08); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-slot='toast'] { --toast-tone: #4f8cff; background: #ffffff; border: var(--ab-hair) solid rgba(0, 0, 0, .08); border-radius: 14px; box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .28), 0 2px 6px -2px rgba(0, 0, 0, .08); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.dark [data-slot='toast'] { background: #1d1d1d; border-color: #2a2a2a; box-shadow: 0 16px 38px -14px rgba(0, 0, 0, .75), 0 2px 6px -2px rgba(0, 0, 0, .4); }
 [data-slot='toast'][data-type='success'] { --toast-tone: #22c55e; }
 [data-slot='toast'][data-type='warning'] { --toast-tone: #f5a524; }

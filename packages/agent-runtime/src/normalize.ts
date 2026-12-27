@@ -40,6 +40,7 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   show_dashboard: 'Show you a dashboard',
   dashboard_list_cards: 'Look at your Dashboard',
   dashboard_set_card: 'Update your Dashboard',
+  dashboard_set_board: 'Set up your Dashboard',
   dashboard_remove_card: 'Remove a Dashboard card',
   notify_user: 'Notify you',
   set_theme: 'Change the theme',

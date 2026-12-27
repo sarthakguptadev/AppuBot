@@ -39,17 +39,21 @@ html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-b
 .plan-row { outline: none; }
 .plan-row:hover, .plan-row:focus-visible { background: var(--page-hover); }
 .plan-row:active { background: var(--page-pressed); }
-.plan-card { padding: var(--page-s-4); border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); }
+/* the cards' edges are the page card's own hairline, inside their padding; on the Mac's glass, where a day without a
+   fill shows the desktop, they keep the page's solid line */
+.plan-card, .plan-day, .plan-ghost { --plan-edge: var(--ab-hairline); padding: calc(var(--page-s-4) - var(--ab-hair)); border: var(--ab-hair) solid var(--plan-edge); border-radius: var(--page-r-card); }
+html[data-glass="on"]:not([data-platform="web"]) :is(.plan-card, .plan-day, .plan-ghost) { --plan-edge: var(--page-line); }
+.plan-card { background: var(--page-card) padding-box; }
 .plan-card-label { display: flex; align-items: center; height: var(--page-h-sm); padding: 0 8px; font-size: var(--page-text-sm); font-weight: 500; color: var(--page-label); }
 .plan-empty { padding: 6px 8px; font-size: var(--page-text-sm); color: var(--page-muted); }
-.plan-day { padding: var(--page-s-4); border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); transition: box-shadow var(--page-fast) var(--page-ease); }
-.plan-day:is([data-past], [data-outside]) { background: transparent; box-shadow: 0 0 0 1px var(--page-line); }
-.plan-day[data-outside] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-line) 55%, transparent); }
+.plan-day { background: var(--page-card) padding-box; transition: border-color var(--page-fast) var(--page-ease); }
+.plan-day:is([data-past], [data-outside]) { background: transparent; }
+.plan-day[data-outside] { border-color: color-mix(in srgb, var(--plan-edge) 55%, transparent); }
 /* in light a white day barely stands off the page, so a past one is tinted; the Mac's glass and the Messages theme part them already */
-html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="web"])) .plan-day[data-past] { background: color-mix(in srgb, var(--page-fg) 4%, transparent); }
-.plan-day[data-today] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--plan-accent) 60%, transparent); }
-.plan-day.plan-day-open:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 18%, transparent); }
-.plan-day[data-creating] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 40%, transparent); }
+html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="web"])) .plan-day[data-past] { background: color-mix(in srgb, var(--page-fg) 4%, transparent) padding-box; }
+.plan-day[data-today] { border-color: color-mix(in srgb, var(--plan-accent) 60%, transparent); }
+.plan-day.plan-day-open:hover { border-color: color-mix(in srgb, var(--page-fg) 18%, transparent); }
+.plan-day[data-creating] { border-color: color-mix(in srgb, var(--page-fg) 40%, transparent); }
 .plan-day-head { display: flex; align-items: center; gap: 6px; width: 100%; height: var(--page-h-sm); flex-shrink: 0; padding: 0 6px; border-radius: 8px; text-align: start; font-size: var(--page-text-md); }
 .plan-day-number { font-weight: 600; color: var(--page-fg); font-variant-numeric: tabular-nums; }
 .plan-day[data-today] .plan-day-number { color: var(--plan-accent); }
@@ -90,11 +94,10 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 .plan-band { padding: 8px 12px; border-radius: var(--page-r-row); background: var(--page-orange-bg); font-size: var(--page-text-sm); color: var(--page-orange); }
 .plan-bad { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 12px; border-radius: var(--page-r-row); background: color-mix(in srgb, var(--page-danger) 12%, var(--page-card)); font-size: var(--page-text-sm); color: var(--page-danger); }
 .plan-bad .page-top-btn { height: var(--page-h-sm); font-size: var(--page-text-sm); font-weight: 500; }
-.plan-ghost { padding: var(--page-s-4); border-radius: var(--page-r-card); box-shadow: 0 0 0 1px var(--page-line); }
 .plan-bar { border-radius: 8px; background: var(--page-panel); }
 
 /* the card for a new routine: frosted over the page, its pickers on the inset fill */
-.plan-pop { padding: 12px; border-radius: var(--page-r-card); background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); color: var(--page-fg); }
+.plan-pop { padding: 12px; border-radius: var(--page-r-card); background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 var(--ab-hair) var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); color: var(--page-fg); }
 .plan-pop-title { padding: 0 4px; font-size: var(--page-text-lg); font-weight: 600; color: var(--page-fg); }
 .plan-field-label { padding: 0 4px; font-size: var(--page-text-xs); font-weight: 500; color: var(--page-muted); }
 .plan-field-error { padding: 0 4px; font-size: var(--page-text-xs); color: var(--page-danger); }

@@ -23,7 +23,8 @@ import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
 import { t as tr, useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
-import { DashboardStart, draftTo } from './DashboardStart';
+import { DashboardStart, askFor, draftTo, useBoardBot } from './DashboardStart';
+import { TemplateMenu } from './TemplatePicks';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -33,8 +34,8 @@ const KEY = 'dashboard';
 /** the slide of the cards a person's change moves, and the settle of a resized card into its slot */
 const SLIDE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
 const SETTLE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
-/** kinds whose body may draw past the card (a chart's tooltip, a number's line) */
-const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis']);
+/** kinds whose body may draw past the card (a chart's tooltip, a number's line) or run to its edges (.dash-bleed) */
+const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis', 'code', 'mermaid', 'app']);
 
 /** an Allow's answer: the board as the computer has it now */
 const keep = (p: Promise<Dashboard>): void => { void p.then((d) => remember(KEY, d), (e: unknown) => toastCallError(e)); };
@@ -87,6 +88,7 @@ export function DashboardView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
+  const bot = useBoardBot();
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
@@ -95,7 +97,7 @@ export function DashboardView() {
         {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
             : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
-        {cards.length ? <Board cards={cards} /> : null}
+        {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
   );

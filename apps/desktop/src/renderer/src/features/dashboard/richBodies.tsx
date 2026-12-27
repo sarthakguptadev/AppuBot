@@ -21,7 +21,7 @@ const QUIET = 'color-mix(in srgb, var(--ab-fg) 22%, transparent)';
 export function CodeBody({ data }: { data: Data<'code'> }) {
   return (
     <div className="dash-bleed">
-      <CodeView code={data.code} fence={data.language} label={data.filename} wrapped={data.wrap} className="h-full rounded-none rounded-b-[20px] border-x-0 border-b-0" />
+      <CodeView code={data.code} fence={data.language} label={data.filename} wrapped={data.wrap} className="h-full rounded-none rounded-b-[var(--dash-r-foot)] border-x-0 border-b-0" />
     </div>
   );
 }
@@ -32,7 +32,7 @@ export function MermaidBody({ data }: { data: Data<'mermaid'> }) {
   if (drawn && !drawn.ok) {
     return (
       <div className="dash-bleed">
-        <CodeView code={data.source} fence="mermaid" className="h-full rounded-none rounded-b-[20px] border-x-0 border-b-0" />
+        <CodeView code={data.source} fence="mermaid" className="h-full rounded-none rounded-b-[var(--dash-r-foot)] border-x-0 border-b-0" />
       </div>
     );
   }
@@ -269,7 +269,7 @@ export function KanbanBody({ data }: { data: Data<'kanban'> }) {
 export function MediaBody({ data }: { data: Data<'media'> }) {
   const src = fileUrl(data.url);
   if (data.type === 'video') {
-    return <video src={src} controls playsInline preload="metadata" aria-label={data.name} className="squircle h-full w-full rounded-[12px] bg-black object-contain" />;
+    return <video src={src} controls playsInline preload="metadata" aria-label={data.name} className="squircle h-full w-full rounded-[var(--dash-r-in)] bg-black object-contain" />;
   }
   return (
     <div className="flex h-full min-h-0 flex-col justify-center gap-2">

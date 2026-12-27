@@ -10,6 +10,13 @@
 export type IconNode = readonly (readonly [tag: string, attrs: Readonly<Record<string, string | number | undefined>>])[];
 export interface MergedPart { d: string; fill?: string }
 
+/**
+ * A small circle is a dot (a drag handle's six, the three of a menu): Lucide's own 2-unit line fills it. Our line is
+ * thinner on larger icons and leaves its middle open, so a point drawn at its centre closes it.
+ */
+const DOT_R = 1;
+const middle = (x: number, y: number): string => `M${x} ${y}h.01`;
+
 /** One shape as path data. */
 function shapeD(tag: string, a: Readonly<Record<string, string | number | undefined>>): string {
   const n = (k: string) => Number(a[k] ?? 0);
@@ -22,7 +29,8 @@ function shapeD(tag: string, a: Readonly<Record<string, string | number | undefi
     case 'circle':
     case 'ellipse': {
       const rx = tag === 'circle' ? n('r') : n('rx'), ry = tag === 'circle' ? n('r') : n('ry');
-      return `M${n('cx') - rx} ${n('cy')}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+      const round = `M${n('cx') - rx} ${n('cy')}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+      return Math.max(rx, ry) <= DOT_R ? `${round} ${middle(n('cx'), n('cy'))}` : round;
     }
     case 'line': return `M${n('x1')} ${n('y1')}L${n('x2')} ${n('y2')}`;
     case 'polyline': return `M${String(a.points)}`;

@@ -27,6 +27,8 @@ export * from './heyAppuModels';
 export * from './backup';
 export * from './dashboard';
 export * from './dashboardChartText';
+export * from './dashboardTemplates';
+export * from './dashboardBoard';
 export * from './library';
 export * from './libraryFolders';
 export * from './workflows';
