@@ -9,7 +9,7 @@ import type { Bot } from '@appubot/protocol';
 import { BotAvatar } from '../../components/ui';
 
 /** The empty chat's chip (the system's asks sit in a centred row of them): Suggestions.tsx `SetupPill chip` wears it. */
-export const LANDING_CHIP = 'ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none';
+export const LANDING_CHIP = 'ab-press ab-pill squircle inline-flex h-control-lg items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none';
 
 export function EmptyThread({ bot, setup, problem }: {
   bot: Bot | undefined;

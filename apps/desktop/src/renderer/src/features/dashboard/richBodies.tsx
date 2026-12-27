@@ -49,7 +49,7 @@ export function KpisBody({ data }: { data: Data<'kpis'> }) {
           <div key={i} className="flex min-w-0 flex-col gap-0.5">
             <span dir="auto" className="truncate text-note text-muted">{it.label}</span>
             <div className="flex min-w-0 items-baseline gap-1">
-              <span dir="auto" className="truncate font-display text-[22px] leading-[1.1] font-semibold tracking-[-0.03em] tabular-nums text-fg">{value}</span>
+              <span dir="auto" className="truncate font-display text-heading font-semibold tracking-[-0.03em] tabular-nums text-fg">{value}</span>
               {it.unit ? <span dir="auto" className="shrink-0 text-note text-muted">{it.unit}</span> : null}
             </div>
             {it.change ? (
@@ -111,13 +111,13 @@ export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: s
                 onPointerMove={(e) => { const b = e.currentTarget.ownerSVGElement!.getBoundingClientRect(); setHot({ part: done ? 'done' : 'left', x: e.clientX - b.left, y: e.clientY - b.top }); }} />
             );
           })}
-          <text x={lx} y={ly} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] tabular-nums">{fmt(min, true)}</text>
-          <text x={rx} y={ry} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] tabular-nums">{fmt(max, true)}</text>
+          <text x={lx} y={ly} textAnchor="middle" className="fill-[var(--ab-muted)] text-note tabular-nums">{fmt(min, true)}</text>
+          <text x={rx} y={ry} textAnchor="middle" className="fill-[var(--ab-muted)] text-note tabular-nums">{fmt(max, true)}</text>
         </svg>
       ) : null}
       <div className="pointer-events-none absolute inset-x-0 flex flex-col items-center" style={{ top: cy, transform: 'translateY(-50%)' }}>
         <span className="max-w-[70%] truncate leading-tight font-semibold tabular-nums text-fg" style={{ fontSize: Math.max(14, Math.min(28, r * 0.24)) }}>{centre.value}</span>
-        {centre.name ? <span dir="auto" className="max-w-[60%] truncate text-[12px] text-muted">{centre.name}</span> : null}
+        {centre.name ? <span dir="auto" className="max-w-[60%] truncate text-note text-muted">{centre.name}</span> : null}
       </div>
       <HeldTip tip={hot ? (
         <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.label ?? title}
@@ -196,14 +196,14 @@ export function HeatmapBody({ data, title = '' }: { data: Data<'heatmap'>; title
       {height > 0 && weeks ? (
         <div className="relative" style={{ width: gridW, minHeight: gridH + foot }}>
           <svg width={gridW} height={gridH} className="block" aria-hidden>
-            {months.map((c) => <text key={c.date} x={at(c.week)} y={12} className="fill-[var(--ab-muted)] text-[12px]">{monthName.format(new Date(`${c.date}T00:00:00Z`))}</text>)}
-            {days.map((d, i) => (cell >= 14 || i % 2 === 0 ? <text key={i} x={0} y={head + i * (cell + gap) + cell / 2} dy="0.32em" className="fill-[var(--ab-muted)] text-[12px]">{d}</text> : null))}
+            {months.map((c) => <text key={c.date} x={at(c.week)} y={12} className="fill-[var(--ab-muted)] text-note">{monthName.format(new Date(`${c.date}T00:00:00Z`))}</text>)}
+            {days.map((d, i) => (cell >= 14 || i % 2 === 0 ? <text key={i} x={0} y={head + i * (cell + gap) + cell / 2} dy="0.32em" className="fill-[var(--ab-muted)] text-note">{d}</text> : null))}
             {cells.map((c, i) => (
               <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]} className="dash-fade" style={{ animationDelay: `${c.weekday * 70}ms` }}
                 onPointerMove={(e) => { const b = ref.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + ref.current!.scrollLeft, y: e.clientY - b.top + ref.current!.scrollTop }); }} />
             ))}
           </svg>
-          <div className="mt-2 flex items-center justify-end gap-1.5 text-[12px] text-muted">
+          <div className="mt-2 flex items-center justify-end gap-1.5 text-note text-muted">
             <span>{t('dashboard.chart.less')}</span>
             {LEVEL.map((c, i) => <span key={i} aria-hidden className="size-2.5 rounded-[2px]" style={{ background: c }} />)}
             <span>{t('dashboard.chart.more')}</span>
@@ -253,7 +253,7 @@ export function KanbanBody({ data }: { data: Data<'kanban'> }) {
               <li key={j} className="dash-lane-card squircle flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
                 <div className="flex min-w-0 items-start gap-1.5">
                   {c.tone ? <span aria-hidden className="mt-[6px] size-1.5 shrink-0 rounded-full" style={{ background: TONE[c.tone] }} /> : null}
-                  <span dir="auto" className="min-w-0 flex-1 text-ui leading-snug text-fg-2">{c.text}</span>
+                  <span dir="auto" className="min-w-0 flex-1 text-ui text-fg-2">{c.text}</span>
                 </div>
                 {c.meta ? <span dir="auto" className="text-note tabular-nums text-muted">{c.meta}</span> : null}
               </li>

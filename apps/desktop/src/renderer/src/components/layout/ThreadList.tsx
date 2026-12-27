@@ -24,7 +24,7 @@ const STILL: Transition = { duration: 0 };
  * the 10px gap) so the titles line up with it. Rows hover quieter than the bot row's own fill; the open one has the
  * darker fill.
  */
-const ROW = 'no-drag flex h-[30px] w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui leading-normal outline-none';
+const ROW = 'no-drag flex h-control w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui outline-none';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
@@ -151,7 +151,7 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed, awayKey, archivabl
 
   if (renaming) {
     return (
-      <div className="flex h-[30px] w-full items-center ps-1">
+      <div className="flex h-control w-full items-center ps-1">
         <input
           ref={input}
           value={draft}
@@ -164,7 +164,7 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed, awayKey, archivabl
             if (e.key === 'Enter') { e.preventDefault(); save(); }
             else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
           }}
-          className="ab-pill squircle no-drag h-6 w-full rounded-md bg-surface-2 px-2 text-ui text-fg outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_22%,transparent)]"
+          className="ab-pill squircle no-drag h-control-xs w-full rounded-md bg-surface-2 px-2 text-ui text-fg outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_22%,transparent)]"
         />
       </div>
     );
@@ -231,7 +231,7 @@ export function heldLine(held: ThreadHold, now = Date.now()): string {
 export function LimitChip({ held }: { held: ThreadHold }) {
   const now = useNow();
   return (
-    <span title={heldLine(held, now)} className="ab-pill inline-flex h-4 shrink-0 items-center gap-[3px] rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] ps-1 pe-1.5 text-[10.5px] leading-none font-medium tabular-nums text-muted">
+    <span title={heldLine(held, now)} className="ab-pill inline-flex h-4 shrink-0 items-center gap-[3px] rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] ps-1 pe-1.5 text-tiny leading-none font-medium tabular-nums text-muted">
       <Icon icon={Clock} size={10} className="shrink-0" />
       {heldTime(held, now) ?? tr('sidebar.hold.limit')}
     </span>

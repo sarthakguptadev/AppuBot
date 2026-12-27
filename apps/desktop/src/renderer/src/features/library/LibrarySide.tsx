@@ -37,7 +37,7 @@ export function useSideState(): [SideState, (p: Partial<SideState>) => void] {
 }
 
 /** a row: 30px, 8px corners, the light fill under the pointer, the current one filled */
-const ROW = 'squircle flex h-[30px] w-full min-w-0 items-center gap-2 rounded-[8px] ps-2 pe-2.5 text-start text-copy outline-none';
+const ROW = 'squircle flex h-control w-full min-w-0 items-center gap-2 rounded-[8px] ps-2 pe-2.5 text-start text-copy outline-none';
 const ROW_IDLE = 'text-fg-2 hover:bg-[var(--page-hover)] hover:text-fg';
 const ROW_ON = 'bg-[var(--page-tool-on)] font-medium text-fg';
 /** the side's search: a 30px rounded rectangle on a light wash, its edge darker while typing */
@@ -47,7 +47,7 @@ const DROP_ROW = 'data-[drop-on=into]:bg-accent-soft data-[drop-on=into]:shadow-
 const INDENT = 18;
 /** a row's small round button (star, plus, ⋯) */
 const ROW_BUTTON = 'grid size-6 place-items-center rounded-[6px] outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
-const SEARCH = 'squircle no-drag flex h-[var(--page-h-md)] items-center gap-2 rounded-[8px] bg-[var(--page-card)] px-2.5 text-muted shadow-[0_0_0_var(--ab-hair)_var(--page-bar-ring)]';
+const SEARCH = 'squircle no-drag flex h-control items-center gap-2 rounded-[8px] bg-[var(--page-card)] px-2.5 text-muted shadow-[0_0_0_var(--ab-hair)_var(--page-bar-ring)]';
 
 export function LibrarySide({ place, slim, here, onPlace, places, query, onQuery, searchLabel }: {
   place: Place;
@@ -476,7 +476,7 @@ function NameField({ folder, depth = 0, icon }: { folder: FolderInfo; depth?: nu
   const t = useT();
   const field = useNameField(folder.id);
   return (
-    <div className="flex h-[30px] items-center">
+    <div className="flex h-control items-center">
       <label style={depth ? { paddingInlineStart: 8 + depth * INDENT } : undefined} className="flex h-7 w-full items-center gap-2 rounded-[8px] ps-2 pe-1.5 text-copy text-fg bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_20%,transparent)]">
         <span className="grid size-5 shrink-0 place-items-center text-muted"><Icon icon={icon} size={16} /></span>
         <input {...field} defaultValue={folder.name} aria-label={t('library.folder.name')} className="h-full min-w-0 flex-1 bg-transparent outline-none" />

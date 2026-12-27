@@ -46,7 +46,7 @@ export function AppSheet({ slug, onClose }: { slug: string | null; onClose: () =
             {connected ? <BotAccess toolkit={app} /> : cats ? <div dir="auto" className="truncate text-ui text-muted">{cats}</div> : null}
           </div>
         </div>
-        {app.description ? <p dir="auto" className="selectable px-0.5 text-copy leading-normal text-muted">{app.description}</p> : null}
+        {app.description ? <p dir="auto" className="selectable px-0.5 text-copy text-muted">{app.description}</p> : null}
         {cats && connected ? (
           <SettingsCard className="@container shrink-0">
             <Row label={t('marketplace.category')}><span className="min-w-0 truncate text-ui text-muted">{cats}</span></Row>

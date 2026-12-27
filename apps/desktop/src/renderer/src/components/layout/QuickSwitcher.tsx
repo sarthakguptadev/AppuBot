@@ -500,7 +500,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     >
       <div className="palette-head hairline-b flex shrink-0 items-center gap-2.5 px-4">
         {page ? (
-          <button type="button" aria-label={tr('common.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
+          <button type="button" aria-label={tr('common.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-control-xs items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
             <Icon icon={ArrowLeft} size={17} />
           </button>
         ) : (

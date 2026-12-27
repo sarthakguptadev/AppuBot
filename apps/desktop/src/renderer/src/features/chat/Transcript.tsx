@@ -56,7 +56,7 @@ const isLocalSend = (m: Message | undefined) => m?.role === 'user' && m.via === 
 export function Separator({ label }: { label: string }) {
   return (
     <div role="separator" aria-label={label} className="chat-separator mt-4 mb-3 flex items-center justify-center px-1 first:mt-0">
-      <span className="shrink-0 text-[13px] leading-4 text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
+      <span className="shrink-0 text-ui text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
     </div>
   );
 }
@@ -80,7 +80,7 @@ export function NewDivider() {
   return (
     <div role="separator" aria-label={t('chat.transcript.new')} className="chat-new mt-3 mb-3 flex items-center justify-center gap-2.5 px-1">
       <Squiggle />
-      <span className="chat-new-word shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
+      <span className="chat-new-word shrink-0 text-tiny font-medium tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
       <Squiggle />
     </div>
   );
@@ -825,7 +825,7 @@ export function JumpButton({ show, fresh, onJump }: { show: boolean; fresh: numb
           'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
           // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
           fresh
-            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-ui font-medium text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
             // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
             : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
           show ? 'pointer-events-auto' : 'pointer-events-none',
@@ -868,14 +868,14 @@ function UnreadPill({ count, onShow, onRead }: { count: number; onShow: () => vo
       <div
         ref={pill}
         style={drop ? { transform: `translateY(${drop}px)` } : undefined}
-        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-ui text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
       >
-        <button type="button" onClick={onShow} className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+        <button type="button" onClick={onShow} className="ab-pill squircle flex h-control-sm min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
           <Icon icon={ArrowUp} size={14} className="size-3.5 shrink-0" />
           <span className="truncate tabular-nums">{tn('chat.transcript.newReplies', count)}</span>
         </button>
         <span aria-hidden className="h-4 w-px shrink-0 bg-current opacity-30" />
-        <button type="button" onClick={onRead} className="ab-pill squircle flex h-7 shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+        <button type="button" onClick={onRead} className="ab-pill squircle flex h-control-sm shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
           {t('ctx.markRead')}
         </button>
       </div>

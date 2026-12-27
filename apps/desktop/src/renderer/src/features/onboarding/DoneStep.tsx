@@ -77,7 +77,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0, 
               {sending === x.prompt ? <Spinner size={14} className="text-muted" /> : <Icon icon={ArrowRight} size={15} className="text-muted opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" />}
             </span>
             <span className="mt-3 text-copy font-medium text-fg">{x.title}</span>
-            <span className="mt-1 line-clamp-2 text-note leading-snug text-muted">{t('onboarding.quoted', { text: x.prompt })}</span>
+            <span className="mt-1 line-clamp-2 text-note text-muted">{t('onboarding.quoted', { text: x.prompt })}</span>
           </motion.button>
         ))}
       </div>

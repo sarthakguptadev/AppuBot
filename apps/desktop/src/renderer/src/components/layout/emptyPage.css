@@ -28,9 +28,9 @@
 .empty-card i:nth-child(3) { width: 88%; }
 .empty-card i:nth-child(4) { width: 64%; }
 .empty-text { display: grid; gap: 8px; max-width: 100%; }
-.empty-title { margin: 0; font-size: var(--page-text-display); font-weight: 500; line-height: 1.2; letter-spacing: var(--page-tight); text-wrap: balance; color: var(--page-fg); }
-.empty-line { margin: 0; font-size: var(--page-text-lg); line-height: 22px; text-wrap: balance; color: var(--page-muted); }
-@container (max-width: 480px) { .empty-title { font-size: var(--page-text-3xl); } }
+.empty-title { margin: 0; font-size: var(--text-display); font-weight: 500; line-height: 1.2; letter-spacing: var(--page-tight); text-wrap: balance; color: var(--page-fg); }
+.empty-line { margin: 0; font-size: var(--text-lead); line-height: var(--text-lead--line-height); text-wrap: balance; color: var(--page-muted); }
+@container (max-width: 480px) { .empty-title { font-size: var(--text-heading); } }
 @container (max-height: 290px) { .empty-art { display: none; } }
 /* the two behind come out from under the middle one */
 @keyframes empty-card-in { from { opacity: 0; transform: translate(var(--from, 0), 12px); } }

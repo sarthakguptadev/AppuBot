@@ -6,7 +6,7 @@ import {
 } from '@appubot/chat-core';
 import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
 import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
-import { Badge, Button, CachedImg, Dialog, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
+import { Badge, Button, CachedImg, Dialog, FIELD_LABEL, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { t, tn, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
@@ -364,7 +364,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
           <span className="flex-1" />
           <label className="relative w-56 max-w-[45%]">
             <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('cloud.teams.search')} aria-label={t('cloud.teams.search')} className="h-7 w-full ps-8 text-ui" spellCheck={false} />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('cloud.teams.search')} aria-label={t('cloud.teams.search')} beside="xs" className="ps-8" spellCheck={false} />
           </label>
         </div>
         {shown.map((r) => {
@@ -572,7 +572,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
     >
       <div className="flex flex-col gap-4">
         <div
-          className="flex min-h-16 cursor-text flex-wrap content-start items-center gap-1.5 squircle rounded-control-lg bg-surface-2 p-2 transition-shadow"
+          className="flex min-h-16 cursor-text flex-wrap content-start items-center gap-1.5 squircle rounded-form bg-surface-2 p-2 transition-shadow"
           onClick={() => input.current?.focus()}
         >
           {emails.map((e) => <Chip key={e} label={e} onRemove={() => setEmails((m) => m.filter((x) => x !== e))} />)}
@@ -593,7 +593,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
         </div>
         {bad.length ? <p className="-mt-2 text-note text-warning">{t(bad.some((b) => onTeam.has(b)) ? (bad.some((b) => !onTeam.has(b)) ? 'cloud.teams.bad.both' : 'cloud.teams.bad.onTeam') : 'cloud.teams.bad.notEmail')}</p> : null}
         {ws ? null : <div className="flex flex-wrap items-center gap-3">
-          <span className="text-copy font-medium text-fg">{t('cloud.teams.role')}</span>
+          <span className={FIELD_LABEL}>{t('cloud.teams.role')}</span>
           <SettingsSegmented label={t('cloud.teams.role')} value={role} onChange={setRole} options={[{ value: 'member', label: t('cloud.teams.member') }, { value: 'admin', label: t('cloud.teams.admin') }]} />
           <span className="text-note text-muted">{teamRoleNote(role)}</span>
         </div>}

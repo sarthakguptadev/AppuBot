@@ -26,7 +26,7 @@ html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important
 [data-lib-slim] .lib-side[data-open] { flex: 1 1 auto; min-height: 0; }
 [data-lib-slim] .page-frame:has(.lib-side[data-open]) .lib-files { display: none; }
 [data-lib-slim] .lib-body { flex-direction: column; }
-.lib-side-here { display: flex; width: 100%; height: 36px; align-items: center; gap: 10px; padding-inline: 10px; border-radius: 10px; font-size: 14px; font-weight: 500; }
+.lib-side-here { display: flex; width: 100%; height: var(--spacing-control); align-items: center; gap: 10px; padding-inline: 10px; border-radius: 10px; font-size: var(--text-copy); font-weight: 500; }
 @media (hover: hover) { .lib-side-here:hover { background: var(--page-hover); } }
 .lib-side-here:active { background: var(--page-pressed); }
 html:not([data-narrow]) [data-lib-slim] .lib-side-top { display: flex; align-items: center; gap: 8px; padding-inline: 16px; }

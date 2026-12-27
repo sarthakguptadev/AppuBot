@@ -101,7 +101,7 @@ function Ask({ title, what, note, command, className, onAllow, onDeny }: {
   const icon = <Icon icon={command ? Terminal : Globe} size={14} className="mt-[2px] shrink-0 text-muted" />;
   const request = (
     <>
-      <code dir="ltr" className="block font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{what}</code>
+      <code dir="ltr" className="block font-mono text-note leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{what}</code>
       {note ? <span className="text-note tabular-nums text-muted">{note}</span> : null}
     </>
   );

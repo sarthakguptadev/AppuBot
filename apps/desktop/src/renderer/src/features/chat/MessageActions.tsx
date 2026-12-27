@@ -27,7 +27,7 @@ export function hoverTime(at: number, now = Date.now()): string {
   return d.toLocaleString(intlLocale(), { ...(today ? {} : { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
-const ACTION_BUTTON = 'ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none';
+const ACTION_BUTTON = 'ab-pill inline-flex size-control-xs items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none';
 
 const SOURCE_ICONS: Record<InfoSource, IconComponent> = { computer: Laptop, phone: Smartphone, telegram: Telegram, routine: Repeat, appubot: Bot, bot: Bot };
 const ROW_ICONS: Record<string, IconComponent> = { Sent: Clock, Spoken: Mic, Attached: Paperclip };
@@ -89,7 +89,7 @@ export function MessageActions({ text, msg, sent, at, side, replied, onDelete, c
   const copy = text?.trim() ? <CopyButton text={msg ? stripMarkdown(text) : text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   // when it was sent, at the row's far end: after a reply's buttons, before your message's
-  const time = <time dateTime={new Date(at).toISOString()} className={cn('px-1 text-[13px] leading-4 text-muted tabular-nums', side === 'right' ? 'ms-0.5' : 'me-0.5')}>{hoverTime(at)}</time>;
+  const time = <time dateTime={new Date(at).toISOString()} className={cn('px-1 text-ui text-muted tabular-nums', side === 'right' ? 'ms-0.5' : 'me-0.5')}>{hoverTime(at)}</time>;
   return (
     <div className={cn('msg-actions chat-hover-actions flex shrink-0 items-center gap-0.5', side === 'left' && 'justify-end', HOVER_ACTIONS, className)}>
       {side === 'right' ? <>{react}{copy}{more}{time}</> : <>{time}{more}{copy}{react}</>}

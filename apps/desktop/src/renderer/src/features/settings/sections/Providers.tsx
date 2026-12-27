@@ -125,7 +125,7 @@ function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: ()
   };
   return (
     <Input
-      value={name} autoFocus maxLength={40} aria-label={t('prefs.providers.profileName')} className="h-7 w-48 text-copy"
+      value={name} autoFocus maxLength={40} aria-label={t('prefs.providers.profileName')} beside="xs" className="w-48"
       onChange={(e) => setName(e.target.value)}
       onBlur={() => void save()}
       onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') onDone(); }}
