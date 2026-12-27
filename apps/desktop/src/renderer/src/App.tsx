@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { MotionConfig } from 'motion/react';
 import { ConnectionOverlay, Splash } from './components/layout/Connection';
+import { StartDone } from './components/layout/StartScreen';
 import { UpdateRequired } from './components/layout/UpdateRequired';
 import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
@@ -110,8 +111,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {!hydrated || placing || gate === 'wait' ? <Splash error={error} />
-        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /></Suspense>
-          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
+        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone /></Suspense>
+          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone /></Suspense>}
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}

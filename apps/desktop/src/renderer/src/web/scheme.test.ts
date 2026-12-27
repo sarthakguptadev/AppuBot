@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-/** The web app's page before the app: the colour it starts in (scheme-v1.js, and the style in web.html). */
+/** The web app's page before the app: the colour it starts in (scheme-v2.js, and the style in web.html). */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PALETTES } from '@appubot/theme';
 
 const read = (f: string) => readFileSync(join(import.meta.dirname, f), 'utf8');
-const SCRIPT = read('scheme-v1.js');
+const SCRIPT = read('scheme-v2.js');
 const html = document.documentElement;
 
 function start(kept: Record<string, string>, systemDark: boolean): void {

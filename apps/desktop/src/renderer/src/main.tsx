@@ -12,6 +12,7 @@ import { applyLanguage, i18nReady } from './lib/i18n';
 import { IS_WEB } from './lib/platform';
 import { watchWithin } from './lib/withinMarks';
 import { watchMissingParts } from './web/missingPart';
+import { endStart } from './web/startScreen';
 
 markOnce('appubot:bundle-evaluated');
 // rows and bars that show while a menu inside is open or a control inside has keyboard focus (lib/withinMarks.ts)
@@ -56,6 +57,6 @@ const render = () => createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 );
 // a language other than English: its strings (a chunk of their own) first, so the window never starts in English
-const start = () => { applyLanguage(); if (IS_WEB) watchMissingParts(); render(); };
+const start = () => { applyLanguage(); if (IS_WEB) watchMissingParts(); if (view.has('view')) endStart(); render(); };
 const ready = i18nReady();
 if (ready) void ready.then(start); else start();
