@@ -17,7 +17,7 @@ import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
-import { IS_WEB } from '../../lib/platform';
+import { IS_WEB, TAB_ROW } from '../../lib/platform';
 import { ComputerPicker } from '../cloud/ComputerPicker';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
@@ -100,7 +100,8 @@ export function LibraryView() {
   const [view, setViewState] = useState<View>(keptView);
   const setView = (v: View) => { keptView = v; setViewState(v); };
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
-  useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
+  // leaving the page closes the file, unless a tab keeps it (chatTabState.ts)
+  useEffect(() => () => { if (!TAB_ROW && useFileViewer.getState().page) closeFileViewer(); }, []);
   /** where the files were scrolled to, for coming back from a file */
   const top = useRef(0);
   const bots = useStore((s) => s.bots);

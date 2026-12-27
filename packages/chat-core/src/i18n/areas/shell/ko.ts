@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': '다른 탭 닫기',
   'workflows.tabs.closeRight': '오른쪽 탭 닫기',
   'workflows.tabs.running': '실행 중',
+  'tabs.open': '열린 탭',
+  'tabs.new': '새 탭',
   'workflows.folders.new': '새 폴더',
   'workflows.folders.name': '폴더 이름',
   'workflows.folders.move': '폴더로 이동',

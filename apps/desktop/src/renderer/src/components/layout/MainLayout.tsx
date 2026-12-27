@@ -20,11 +20,13 @@ import { preloadDialogs } from './ModalHost';
 import { RightPanel } from './RightPanel';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
+import { TabRow } from './TabRow';
+import { StartPage } from './StartPage';
 import { isRailPage, type RailPage } from './railPages';
 import { toggleSidebar, useSidebarFold } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
-import { IS_MAC } from '../../lib/platform';
+import { IS_MAC, TAB_ROW } from '../../lib/platform';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
@@ -67,10 +69,10 @@ function useShortcuts(): void {
   // the chats open as tabs (chatTabState.ts): ⌥⌘B opens or closes the bot's side panel; ⌘W (Ctrl+F4 off a Mac) closes the
   // tab on screen; Control+Tab and Control+Shift+Tab step through them. Only while a chat is on screen and nothing
   // else holds the keys
-  useEffect(watchChatTabs, []);
+  useLayoutEffect(watchChatTabs, []);
   useHotkey((e) => is(e, 'panel') && free() && chatOnScreen() && !getState().selectedGroupId && !!getState().selectedBotId, () => toggleBotPanel());
-  useHotkey((e) => closeTabKey(e) && free() && chatOnScreen(), () => { const on = tabsNow().on; if (on) closeChatTab(on); });
-  useHotkey((e) => !!tabStepKey(e) && free() && chatOnScreen(), (e) => cycleChatTab(tabStepKey(e)!));
+  useHotkey((e) => closeTabKey(e) && free() && tabOnScreen(), () => { const on = tabsNow().on; if (on) closeChatTab(on); });
+  useHotkey((e) => !!tabStepKey(e) && free() && tabOnScreen(), (e) => cycleChatTab(tabStepKey(e)!));
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];
@@ -99,6 +101,9 @@ function useShortcuts(): void {
 const free = (): boolean => !isDialogOpen() && !document.querySelector('[role=menu]');
 /** a bot's chat or a room is on screen: no page in its place, Settings shut */
 const chatOnScreen = (): boolean => { const s = getState(); return !s.mainPage && s.settingsSection === null; };
+
+/** what is on screen has a tab: a chat, or in the row any page */
+const tabOnScreen = (): boolean => (TAB_ROW ? getState().settingsSection === null : chatOnScreen());
 
 /** a text field or editor that has something typed in it */
 function typedIn(target: EventTarget | null): boolean {
@@ -238,6 +243,9 @@ export function MainLayout() {
   const pages = kept.screen === screen ? kept.pages : kept.pages.filter((p) => p === mainPage);
   if (kept.screen !== screen || (isRailPage(mainPage) && !pages.includes(mainPage))) setKept({ screen, pages: isRailPage(mainPage) && !pages.includes(mainPage) ? [...pages, mainPage] : pages });
   const shown = (on: boolean) => (on && !cloudWaiting ? 'visible' : 'hidden');
+  // Search the same where a tab keeps it: what was typed, what it found and where it was scrolled to
+  const [searched, setSearched] = useState(false);
+  if (mainPage === 'search' && !searched) setSearched(true);
 
   // a narrow window has room for one of them: the list, the chat picked, or a page. With no bot anywhere the chat's place
   // shows, which says why (none made yet, the plan on hold)
@@ -247,8 +255,8 @@ export function MainLayout() {
   const anyAway = useRosters((s) => Object.values(s.lists).some((l) => l.bots.length > 0));
   const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
 
-  return (
-    <div className={cn('app-shell flex h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={isRailPage(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
+  const shell = (
+    <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={isRailPage(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
       {view === 'chat' ? null : <Rail />}
       {/* a rail page fills the window from the rail to its edge: the chat list steps aside */}
       <Activity mode={(narrow ? view !== 'list' : isRailPage(mainPage)) ? 'hidden' : 'visible'}>
@@ -268,11 +276,14 @@ export function MainLayout() {
               </div>
             </Activity>
           ))}
-          {mainPage === 'search' && !cloudWaiting ? (
-            <div className="flex min-h-0 flex-1">
-              <SearchView />
-            </div>
+          {(TAB_ROW ? searched : mainPage === 'search' && !cloudWaiting) ? (
+            <Activity mode={shown(mainPage === 'search')}>
+              <div className="flex min-h-0 flex-1">
+                <SearchView key={screen} />
+              </div>
+            </Activity>
           ) : null}
+          {mainPage === 'start' && !cloudWaiting ? <StartPage /> : null}
           <Activity mode={shown(!mainPage && view !== 'list')}>
             <div className="flex min-h-0 flex-1">
               {groupOpen ? <GroupView /> : <ThreadView />}
@@ -288,4 +299,6 @@ export function MainLayout() {
       <SupportWidget />
     </div>
   );
+  // the open tabs over all of it (never in a narrow window, which has one thing on screen at a time)
+  return TAB_ROW ? <div className={cn('flex h-full flex-col', !narrow && 'app-tabbed')}>{narrow ? null : <TabRow />}{shell}</div> : shell;
 }

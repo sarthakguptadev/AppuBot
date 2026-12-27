@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Andere Tabs schließen',
   'workflows.tabs.closeRight': 'Tabs rechts schließen',
   'workflows.tabs.running': 'Läuft',
+  'tabs.open': 'Offene Tabs',
+  'tabs.new': 'Neuer Tab',
   'workflows.folders.new': 'Neuer Ordner',
   'workflows.folders.name': 'Ordnername',
   'workflows.folders.move': 'In Ordner verschieben',

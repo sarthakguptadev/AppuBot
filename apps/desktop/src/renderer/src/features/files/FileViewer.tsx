@@ -7,7 +7,6 @@
 // Markdown and a visual can show the source, text can wrap its lines, and words can be copied.
 import { useCallback, useEffect, useState } from 'react';
 export { viewerKind, type ViewerKind } from './viewerKind';
-import { create } from 'zustand';
 import type { FileAttachment } from '@appubot/protocol';
 import { parseCsv, fileTitle } from '@appubot/chat-core';
 import { viewerKind, type ViewerKind } from './viewerKind';
@@ -22,20 +21,11 @@ import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { PageViewerBody } from '../chat/PagePart';
 import { goToChat, type ChatRef } from '../library/library';
+import { closeFileViewer, useFileViewer } from './openedFile';
+export { closeFileViewer, useFileViewer };
 import { ClipPlayer } from './ClipPlayer';
 import { downloadRemoteFile, useOpenedFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { t as tr, useT } from '../../lib/i18n';
-
-/**
- * `chat`: the message it was shared in, opened from a page of many chats' files (the Library): Go to chat. `page`: shown
- * in the Library's place rather than as a dialog; `from`: what opened it, focused again on close.
- */
-export const useFileViewer = create<{ file: FileAttachment | null; chat?: ChatRef; page?: boolean; from?: HTMLElement | null }>(() => ({ file: null }));
-export const closeFileViewer = (): void => {
-  const from = useFileViewer.getState().from;
-  useFileViewer.setState({ file: null, chat: undefined, page: undefined, from: undefined });
-  if (from) requestAnimationFrame(() => { if (from.isConnected) from.focus(); });
-};
 
 /** Open a file: in the app where the app can show it, else in its own app. */
 export function openInApp(f: FileAttachment, chat?: ChatRef, o?: { page?: boolean; from?: HTMLElement | null }): void {

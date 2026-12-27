@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': '他のタブを閉じる',
   'workflows.tabs.closeRight': '右側のタブを閉じる',
   'workflows.tabs.running': '実行中',
+  'tabs.open': '開いているタブ',
+  'tabs.new': '新しいタブ',
   'workflows.folders.new': '新しいフォルダ',
   'workflows.folders.name': 'フォルダ名',
   'workflows.folders.move': 'フォルダへ移動',

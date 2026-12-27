@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Chiudi le altre schede',
   'workflows.tabs.closeRight': 'Chiudi le schede a destra',
   'workflows.tabs.running': 'In corso',
+  'tabs.open': 'Schede aperte',
+  'tabs.new': 'Nuova scheda',
   'workflows.folders.new': 'Nuova cartella',
   'workflows.folders.name': 'Nome cartella',
   'workflows.folders.move': 'Sposta in cartella',

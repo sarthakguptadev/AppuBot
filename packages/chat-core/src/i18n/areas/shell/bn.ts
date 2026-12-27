@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'অন্য ট্যাবগুলো বন্ধ করুন',
   'workflows.tabs.closeRight': 'ডানের ট্যাবগুলো বন্ধ করুন',
   'workflows.tabs.running': 'চলছে',
+  'tabs.open': 'খোলা ট্যাব',
+  'tabs.new': 'নতুন ট্যাব',
   'workflows.folders.new': 'নতুন ফোল্ডার',
   'workflows.folders.name': 'ফোল্ডারের নাম',
   'workflows.folders.move': 'ফোল্ডারে সরান',

@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': '关闭其他标签页',
   'workflows.tabs.closeRight': '关闭右侧标签页',
   'workflows.tabs.running': '运行中',
+  'tabs.open': '已打开的标签页',
+  'tabs.new': '新标签页',
   'workflows.folders.new': '新建文件夹',
   'workflows.folders.name': '文件夹名称',
   'workflows.folders.move': '移到文件夹',

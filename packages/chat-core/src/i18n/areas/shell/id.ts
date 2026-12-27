@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': 'Tutup tab lain',
   'workflows.tabs.closeRight': 'Tutup tab di kanan',
   'workflows.tabs.running': 'Berjalan',
+  'tabs.open': 'Tab terbuka',
+  'tabs.new': 'Tab baru',
   'workflows.folders.new': 'Folder baru',
   'workflows.folders.name': 'Nama folder',
   'workflows.folders.move': 'Pindahkan ke folder',

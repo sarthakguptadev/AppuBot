@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Andere tabbladen sluiten',
   'workflows.tabs.closeRight': 'Tabbladen rechts sluiten',
   'workflows.tabs.running': 'Bezig',
+  'tabs.open': 'Geopende tabbladen',
+  'tabs.new': 'Nieuw tabblad',
   'workflows.folders.new': 'Nieuwe map',
   'workflows.folders.name': 'Mapnaam',
   'workflows.folders.move': 'Naar map verplaatsen',

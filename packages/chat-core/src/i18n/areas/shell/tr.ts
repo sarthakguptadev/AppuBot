@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Diğer sekmeleri kapat',
   'workflows.tabs.closeRight': 'Sağdaki sekmeleri kapat',
   'workflows.tabs.running': 'Çalışıyor',
+  'tabs.open': 'Açık sekmeler',
+  'tabs.new': 'Yeni sekme',
   'workflows.folders.new': 'Yeni klasör',
   'workflows.folders.name': 'Klasör adı',
   'workflows.folders.move': 'Klasöre taşı',

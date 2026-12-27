@@ -170,6 +170,8 @@ export const RAIL_GLIDE_MS = 320;
 const stopFrame = (frame: { current: number | null }) => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } };
 const distanceFromEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
+/** where each chat was being read when it left the screen, away from its end: the first row showing, how far down the view it stood, and how many rows were drawn */
+const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
 export function Transcript({ threadId, botName, cwd, footer }: {
@@ -188,7 +190,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   // the newest page couldn't be had and nothing is kept to show: say so, with Try again
   const failed = useStore((s) => !!s.convo[threadId]?.failed) && !waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
-  const [limit, setLimit] = useState(WINDOW);
+  const [limit, setLimit] = useState(() => leftAt.get(threadId)?.limit ?? WINDOW);
   const [paging, setPaging] = useState(false);
   const [showJump, setShowJump] = useState(false);
   /** the replies already finished when the reader left the end: any that finish after are new to them, and the arrow counts them */
@@ -438,6 +440,27 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       window.removeEventListener('blur', onKeyUp);
     };
   }, [detach, onScrollGesture, release, resume, showJumpSoon]);
+
+  // back on a chat that was scrolled up: the same row stands where it stood
+  const drawnLimit = useRef(limit);
+  drawnLimit.current = limit;
+  useLayoutEffect(() => {
+    const at = leftAt.get(threadId);
+    const el = scroller.current;
+    const row = at && el?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(at.id)}"]`);
+    if (at && el && row) {
+      follow.current = false;
+      setShowJump(true);
+      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - at.top;
+    }
+    return () => {
+      leftAt.delete(threadId);
+      if (!el || follow.current || nearEnd(el)) return;
+      const view = el.getBoundingClientRect().top;
+      const first = [...el.querySelectorAll<HTMLElement>('[data-message-id]')].find((r) => r.getBoundingClientRect().bottom > view);
+      if (first) leftAt.set(threadId, { id: first.dataset.messageId!, top: first.getBoundingClientRect().top - view, limit: drawnLimit.current });
+    };
+  }, [threadId]);
 
   // a saved copy on screen first: its fresh page landing keeps a reader who scrolled up where they are
   useLayoutEffect(() => { if (follow.current) toBottom(); if (loaded) markOnce('appubot:transcript-painted', true); }, [loaded, toBottom]);

@@ -13,10 +13,11 @@ import { nodeSize, templateBoard, templateStartsItself, templateTitle, templates
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
-import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
-import { IS_WEB } from '../../lib/platform';
+import { goHistory, useHistoryCan, workflowBehind } from '../../components/layout/chatNav';
+import { closeWorkflowTab, workflowSaved } from '../../components/layout/chatTabState';
+import { IS_WEB, TAB_ROW } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
-import { dismissToast, pushToast, useStore } from '../../lib/store';
+import { dismissToast, pushToast, setState, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer, connectionRole } from '../../lib/gateway';
 import { docOf, useBoard, type BoardDoc } from './useBoard';
@@ -33,6 +34,7 @@ import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
 import { setWorkflowOnScreen, takeStep, takeWanted, useWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { blankWorkflows as blanks } from './openWorkflows';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
@@ -57,8 +59,7 @@ export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(
 
 export { RUN_TONE } from './Switcher';
 
-/** blank workflows' ids: never kept as open tabs (a blank one isn't saved anywhere) */
-const blanks = new Set<string>();
+const NO_IDS: string[] = [];
 const NO_VERSIONS: WorkflowVersionInfo[] = [];
 /** a version on screen is never saved */
 const keepNothing = (): void => {};
@@ -103,7 +104,9 @@ export function WorkflowsView() {
   const connected = useStore((s) => s.conn === 'connected');
   const role = useMemo(() => connectionRole(), [connected]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tabState, setTabState] = useState(() => opened(computer));
-  const tabsNow = tabState.computer === computer ? tabState : opened(computer);
+  // where the open tabs are a row over the page, they hold the workflow on screen and this page keeps none of its own
+  const onTab = useStore((s) => s.workflowId);
+  const tabsNow = TAB_ROW ? { computer, ids: NO_IDS, picked: onTab ?? readLast(store(), computer) ?? null } : tabState.computer === computer ? tabState : opened(computer);
   const [, bump] = useState(0);
   const trail = trails.get(computer) ?? NO_TRAIL;
   const setTrail = (next: Trail) => { trails.set(computer, next); };
@@ -129,6 +132,7 @@ export function WorkflowsView() {
   const drawn = shown ? shownTabs(openTab(tabsNow.ids, shownId), openIds, shownId) : [];
 
   const setTabs = (ids: string[], picked = tabsNow.picked) => {
+    if (TAB_ROW) { if (picked !== onTab) setState({ workflowId: picked }); return; }
     writeTabs(store(), computer, ids.filter((id) => !blanks.has(id)));
     setTabState({ computer, ids, picked });
   };
@@ -138,14 +142,12 @@ export function WorkflowsView() {
     if (!loaded || !shown) return;
     if (blanks.has(shown.id) && !blankOf(shown.id)) setBlanks([...blanksHere, shown]);
     const ids = shownTabs(openTab(tabsNow.ids, shownId), openIds, shownId);
-    if (ids.join('\n') !== tabsNow.ids.join('\n') || tabsNow.picked !== shownId) setTabs(ids, shownId);
+    if (TAB_ROW ? onTab !== shownId : ids.join('\n') !== tabsNow.ids.join('\n') || tabsNow.picked !== shownId) setTabs(ids, shownId);
     if (current) writeLast(store(), computer, current.id);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (id: string) => {
     if (id === shownId) return;
-    // with no tab to come back by (the web), a blank workflow left as it was made is gone
-    if (IS_WEB && blanksHere.length) setBlanks(blanksHere.filter((b) => b.id === id));
     setTrail(visit(trail, id, shownId || undefined));
     setTabs(openTab(drawn, id), id);
   };
@@ -158,6 +160,7 @@ export function WorkflowsView() {
   // the arrows step through the workflows opened here first, then on to the window's own places (the page before)
   const app = useHistoryCan();
   const go = (by: -1 | 1) => {
+    if (TAB_ROW) { goHistory(by < 0 ? 'back' : 'forward'); return; }
     const next = step(trail, by, openIds);
     const id = next?.ids[next.at];
     if (!next || !id) { goHistory(by < 0 ? 'back' : 'forward'); return; }
@@ -170,7 +173,7 @@ export function WorkflowsView() {
   // + opens a new blank workflow in a new tab at the end of the row; nothing is saved yet
   const newTab = () => {
     const b = blankWorkflow(t('workflows.new'));
-    setBlanks(IS_WEB ? [b] : [...blanksHere, b]);
+    setBlanks([...blanksHere, b]);
     setTrail(visit(trail, b.id, shownId || undefined));
     setTabs(openTab(drawn, b.id), b.id);
   };
@@ -182,7 +185,8 @@ export function WorkflowsView() {
     if (from === spare.id) setSpare(blankWorkflow(t('workflows.new')));
     const now = trails.get(computer) ?? NO_TRAIL;
     setTrail({ ...now, ids: now.ids.map((x) => (x === from ? id : x)) });
-    setTabState((st) => {
+    workflowSaved(from, id);
+    if (!TAB_ROW) setTabState((st) => {
       const ids = replaceTab(st.computer === computer ? st.ids : drawn, from, id);
       writeTabs(store(), computer, ids.filter((x) => !blanks.has(x)));
       return { computer, ids, picked: st.picked === from ? id : st.picked };
@@ -198,6 +202,7 @@ export function WorkflowsView() {
   };
   // the workflow on screen was deleted: the nearest open tab takes over, else the next in the list, else a blank one
   const deleted = (id: string) => {
+    if (TAB_ROW && closeWorkflowTab(id)) return;
     if (id !== shownId) { setTabs(drawn.filter((x) => x !== id)); return; }
     const ids = drawn.filter((x) => x !== id);
     const next = afterDelete(drawn.filter((x) => !blanks.has(x)), id, list.map((w) => w.id)) ?? ids.find((x) => blanks.has(x));
@@ -241,8 +246,9 @@ export function WorkflowsView() {
   };
 
   // a new workflow's start offers the one before it, a step back
-  const before = !current && own.back ? step(trail, -1, openIds) : null;
-  const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
+  const before = !current && !TAB_ROW && own.back ? step(trail, -1, openIds) : null;
+  const beforeId = TAB_ROW ? (!current && app.back ? workflowBehind() : undefined) : before?.ids[before.at];
+  const backTo = beforeId ? list.find((w) => w.id === beforeId) : undefined;
 
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
   if (failed && !data && !old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;

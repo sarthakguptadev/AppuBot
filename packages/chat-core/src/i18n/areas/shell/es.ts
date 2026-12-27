@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Cerrar las demás pestañas',
   'workflows.tabs.closeRight': 'Cerrar pestañas a la derecha',
   'workflows.tabs.running': 'En curso',
+  'tabs.open': 'Pestañas abiertas',
+  'tabs.new': 'Nueva pestaña',
   'workflows.folders.new': 'Carpeta nueva',
   'workflows.folders.name': 'Nombre de la carpeta',
   'workflows.folders.move': 'Mover a carpeta',

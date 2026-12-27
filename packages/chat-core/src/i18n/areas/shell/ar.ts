@@ -1890,6 +1890,8 @@ export default {
   'workflows.tabs.closeOthers': 'إغلاق علامات التبويب الأخرى',
   'workflows.tabs.closeRight': 'إغلاق علامات التبويب على اليمين',
   'workflows.tabs.running': 'قيد التشغيل',
+  'tabs.open': 'علامات التبويب المفتوحة',
+  'tabs.new': 'علامة تبويب جديدة',
   'workflows.folders.new': 'مجلد جديد',
   'workflows.folders.name': 'اسم المجلد',
   'workflows.folders.move': 'نقل إلى مجلد',

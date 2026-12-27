@@ -1795,6 +1795,8 @@ export const en = {
   'workflows.tabs.closeOthers': 'Close other tabs',
   'workflows.tabs.closeRight': 'Close tabs to the right',
   'workflows.tabs.running': 'Running',
+  'tabs.open': 'Open tabs',
+  'tabs.new': 'New tab',
   'workflows.folders.new': 'New folder',
   'workflows.folders.name': 'Folder name',
   'workflows.folders.move': 'Move to folder',

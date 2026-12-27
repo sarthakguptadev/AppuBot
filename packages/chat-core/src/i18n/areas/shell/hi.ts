@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'दूसरे टैब बंद करें',
   'workflows.tabs.closeRight': 'दाईं ओर के टैब बंद करें',
   'workflows.tabs.running': 'चल रहा है',
+  'tabs.open': 'खुले टैब',
+  'tabs.new': 'नया टैब',
   'workflows.folders.new': 'नया फ़ोल्डर',
   'workflows.folders.name': 'फ़ोल्डर का नाम',
   'workflows.folders.move': 'फ़ोल्डर में ले जाएँ',

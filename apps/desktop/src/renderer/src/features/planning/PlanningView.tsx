@@ -8,6 +8,7 @@ import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
+import { leavePage } from '../../components/layout/chatNav';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
@@ -151,7 +152,7 @@ export function PlanningView() {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     focusTitle();
-    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
+    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); leavePage(); } };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);

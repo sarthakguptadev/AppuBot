@@ -1816,6 +1816,8 @@ export default {
   'workflows.tabs.closeOthers': 'Закрыть другие вкладки',
   'workflows.tabs.closeRight': 'Закрыть вкладки справа',
   'workflows.tabs.running': 'Выполняется',
+  'tabs.open': 'Открытые вкладки',
+  'tabs.new': 'Новая вкладка',
   'workflows.folders.new': 'Новая папка',
   'workflows.folders.name': 'Название папки',
   'workflows.folders.move': 'Переместить в папку',

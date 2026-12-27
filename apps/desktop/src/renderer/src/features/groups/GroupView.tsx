@@ -378,6 +378,9 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
   );
 }
 
+/** where each room was being read when it was left away from its end */
+const readingAt = new Map<string, number>();
+
 export function GroupView() {
   const tr = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === s.selectedGroupId));
@@ -418,7 +421,14 @@ export function GroupView() {
   const [leftAt, setLeftAt] = useState<number | null>(null);
   /** our own glide to the end: its scroll events aren't the reader leaving it */
   const gliding = useRef(0);
-  useEffect(() => { setStuck(true); setLeftAt(null); }, [chatId]);
+  // each room opens at its end, or where it was being read when it was left
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const at = chatId ? readingAt.get(chatId) : undefined;
+    setStuck(at === undefined);
+    setLeftAt(null);
+    if (el && at !== undefined) el.scrollTop = at;
+  }, [chatId]);
   const latest = rows[rows.length - 1]?.m.createdAt ?? 0;
   const fresh = leftAt === null ? 0 : rows.reduce((n, r) => n + (r.m.from.kind === 'bot' && r.m.createdAt > leftAt ? 1 : 0), 0);
   // older messages, a page at a time, as the reader nears the top; where they were reading stays put
@@ -451,6 +461,7 @@ export function GroupView() {
     if (atEnd) gliding.current = 0;
     if (!atEnd && Date.now() < gliding.current) return;
     setStuck(atEnd);
+    if (chatId && atEnd) readingAt.delete(chatId); else if (chatId) readingAt.set(chatId, el.scrollTop);
     setLeftAt((l) => (atEnd ? null : l ?? latest));
     pageOlder(el);
   };

@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Fermer les autres onglets',
   'workflows.tabs.closeRight': 'Fermer les onglets à droite',
   'workflows.tabs.running': 'En cours',
+  'tabs.open': 'Onglets ouverts',
+  'tabs.new': 'Nouvel onglet',
   'workflows.folders.new': 'Nouveau dossier',
   'workflows.folders.name': 'Nom du dossier',
   'workflows.folders.move': 'Déplacer vers un dossier',

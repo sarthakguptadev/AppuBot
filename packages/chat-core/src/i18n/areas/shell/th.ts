@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': 'ปิดแท็บอื่น',
   'workflows.tabs.closeRight': 'ปิดแท็บทางขวา',
   'workflows.tabs.running': 'กำลังทำงาน',
+  'tabs.open': 'แท็บที่เปิดอยู่',
+  'tabs.new': 'แท็บใหม่',
   'workflows.folders.new': 'โฟลเดอร์ใหม่',
   'workflows.folders.name': 'ชื่อโฟลเดอร์',
   'workflows.folders.move': 'ย้ายไปยังโฟลเดอร์',

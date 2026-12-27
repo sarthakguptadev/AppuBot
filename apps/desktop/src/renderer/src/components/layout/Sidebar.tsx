@@ -10,7 +10,7 @@ import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './r
 import { exportBot } from '../../features/bots/botFileActions';
 import { call, deleteBot, duplicateBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway, serverHas } from '../../lib/gateway';
-import { IS_WEB, shortcut } from '../../lib/platform';
+import { IS_WEB, TAB_ROW, shortcut } from '../../lib/platform';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
 import { SIDEBAR_WIDTH, getState, pushToast, setState, threadFor, ui, useStore } from '../../lib/store';
@@ -706,7 +706,7 @@ function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean
 /**
  * The sidebar folded: a strip of the bots' avatars beside the rail, the pinned ones first, then every other bot, then
  * the groups, each with its presence and unread dot; the one on screen sits on the rail's darker square. The button
- * at its foot (or ⌘B) opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons (a browser tab has neither).
+ * at its foot (in the row of tabs where there is one, TabRow.tsx) or ⌘B opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons (a browser tab has neither).
  */
 function FoldedStrip({ rows, groups, selected, wheres }: {
   rows: { pinned: BotListing[]; listed: BotListing[] };
@@ -729,7 +729,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
           {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><StripGroup g={g} selected={g.here && g.group.id === selected.groupId} where={wheres[g.key]} /></li>)}
         </ul>
       </nav>
-      <div className="flex shrink-0 justify-center pt-1.5 pb-2"><UnfoldButton /></div>
+      {TAB_ROW ? null : <div className="flex shrink-0 justify-center pt-1.5 pb-2"><UnfoldButton /></div>}
     </aside>
   );
 }

@@ -4,7 +4,9 @@
 import { create } from 'zustand';
 import { WORKFLOW_CHAT_RUN, type Thread, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { getState, pushToast, dismissToast, ui, type AppState } from '../../lib/store';
+import { TAB_ROW } from '../../lib/platform';
 import { t } from '../../lib/i18n';
+import { workflowNamed } from './openWorkflows';
 
 /** a workflow counts as just made this long after it was */
 export const MADE_FRESH_MS = 2 * 60_000;
@@ -69,7 +71,8 @@ export function boardSpotOf(threadId: string, threads: readonly Pick<Thread, 'id
 /** Workflows, on `id` (at `step` when given) */
 export function openWorkflow(id: string, step?: string): void {
   useWanted.setState({ id, step: step ? { workflowId: id, id: step } : null });
-  ui.openPage('workflows');
+  // (one the list doesn't have yet opens once it does)
+  ui.openPage('workflows', undefined, TAB_ROW && workflowNamed(getState(), id) !== undefined ? id : undefined);
 }
 
 export function tellMade(w: Workflow): void {

@@ -1816,6 +1816,8 @@ export default {
   'workflows.tabs.closeOthers': 'Zamknij inne karty',
   'workflows.tabs.closeRight': 'Zamknij karty po prawej',
   'workflows.tabs.running': 'Działa',
+  'tabs.open': 'Otwarte karty',
+  'tabs.new': 'Nowa karta',
   'workflows.folders.new': 'Nowy folder',
   'workflows.folders.name': 'Nazwa folderu',
   'workflows.folders.move': 'Przenieś do folderu',

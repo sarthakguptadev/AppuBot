@@ -263,6 +263,8 @@ export interface AppState {
   selectedGroupId: string | null;
   /** a page in place of the chat (Today, Search); null: the chat or room selected */
   mainPage: MainPage | null;
+  /** the workflow the Workflows page shows (or showed last) where the open tabs hold it (components/layout/chatTabState.ts); null: its own pick */
+  workflowId: string | null;
   /** what Search asks for when it opens (the palette's All results) */
   searchQuery: string;
   /** the thread on screen: the bot's pick (`threadPick`), else its current thread; null before its first message */
@@ -313,7 +315,8 @@ export interface AppState {
 }
 
 /** The pages that take the chat's place: every chat searched, and the Dashboard. */
-export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace';
+/** (`start`: a new tab with nothing opened in it yet) */
+export type MainPage = 'start' | 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -458,7 +461,7 @@ const initial: AppState = {
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], filesBot: null, apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, person: null, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
+  selectedBotId: null, selectedGroupId: null, mainPage: null, workflowId: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   narrow: false, chatOpen: false,
   rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
   settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
@@ -501,7 +504,7 @@ export function upsertThread(t: Thread): void {
 }
 
 /* ---------- hydrate from hello snapshot ---------- */
-type OpeningPick = (lists: { bots: readonly Bot[]; groups: readonly Group[] }) => { botId: string | null; groupId: string | null } | undefined;
+type OpeningPick = (lists: { bots: readonly Bot[]; groups: readonly Group[] }) => { botId: string | null; groupId: string | null; threadId?: string | null; page?: MainPage; workflowId?: string | null } | undefined;
 let openingPick: OpeningPick | null = null;
 /** Who picks the chat a computer's hello opens on when none is on screen (the chat's tabs); unset, its first bot. */
 export function setOpeningPick(pick: OpeningPick | null): void { openingPick = pick; }
@@ -518,7 +521,8 @@ export function hydrate(snap: Snapshot): void {
     const pick = keptBot || keptGroup ? undefined : openingPick?.({ bots, groups: snap.groups ?? [] });
     const selectedBotId = keptBot ?? (pick ? pick.botId : (snap.bots[0]?.id ?? null));
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
+    const picked = pick?.threadId ? threads.find((t) => t.id === pick.threadId && t.botId === selectedBotId) : undefined;
+    const selectedThreadId = picked?.id ?? threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
     const selectedGroupId = keptGroup ?? pick?.groupId ?? null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
@@ -536,6 +540,8 @@ export function hydrate(snap: Snapshot): void {
       limits: snap.limits ?? [], limitsSupported: snap.limits !== undefined,
       person: snap.person ?? null,
       selectedBotId, selectedThreadId,
+      ...(picked ? { threadPick: { ...s.threadPick, [picked.botId]: picked.id } } : {}),
+      ...(pick?.page && !s.mainPage ? { mainPage: pick.page, workflowId: pick.workflowId ?? null } : {}),
     };
   });
 }
@@ -859,8 +865,8 @@ export const ui = {
     setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, chatOpen: true, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** Show Today or Search in place of the chat (Search asking for `query`). */
-  openPage(page: MainPage, query?: string): void {
-    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, plans: null }));
+  openPage(page: MainPage, query?: string, workflowId?: string | null): void {
+    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, ...(workflowId !== undefined ? { workflowId } : {}), rightOpen: false, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** In a narrow window: the list, in place of the chat or the page on screen. */
   showList(): void { setState({ chatOpen: false, mainPage: null, rightOpen: false }); },

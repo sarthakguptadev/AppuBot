@@ -1705,6 +1705,8 @@ export default {
   'workflows.tabs.closeOthers': 'Đóng các thẻ khác',
   'workflows.tabs.closeRight': 'Đóng các thẻ bên phải',
   'workflows.tabs.running': 'Đang chạy',
+  'tabs.open': 'Các thẻ đang mở',
+  'tabs.new': 'Thẻ mới',
   'workflows.folders.new': 'Thư mục mới',
   'workflows.folders.name': 'Tên thư mục',
   'workflows.folders.move': 'Chuyển vào thư mục',

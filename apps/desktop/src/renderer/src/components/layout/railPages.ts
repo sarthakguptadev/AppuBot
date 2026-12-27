@@ -9,7 +9,7 @@ import type { MessageKey } from '@appubot/chat-core';
 import { AlarmClock, LayoutDashboard, Library, Store, Waypoints, type LucideIcon } from '../ui/icons';
 import type { MainPage } from '../../lib/store';
 
-export type RailPage = Exclude<MainPage, 'search'>;
+export type RailPage = Exclude<MainPage, 'search' | 'start'>;
 
 export interface RailPageItem {
   page: RailPage;

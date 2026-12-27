@@ -1742,6 +1742,8 @@ export default {
   'workflows.tabs.closeOthers': 'Fechar outras abas',
   'workflows.tabs.closeRight': 'Fechar abas à direita',
   'workflows.tabs.running': 'Em execução',
+  'tabs.open': 'Abas abertas',
+  'tabs.new': 'Nova aba',
   'workflows.folders.new': 'Nova pasta',
   'workflows.folders.name': 'Nome da pasta',
   'workflows.folders.move': 'Mover para pasta',
