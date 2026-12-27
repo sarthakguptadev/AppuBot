@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': 'เก็บไว้ในแชทเท่านั้น',
   'routines.dialog.enabled': 'เปิดใช้',
   'routines.dialog.enabledDesc': 'ปิดไว้จะเก็บรูทีนไว้โดยไม่ทำงาน',
+  'routines.dialog.more': 'ตัวเลือกเพิ่มเติม',
   'routines.error.run': 'เรียกใช้รูทีนไม่ได้',
   'routines.running': 'กำลังเรียกใช้ “{name}”',
   'routines.error.update': 'อัปเดตรูทีนไม่ได้',

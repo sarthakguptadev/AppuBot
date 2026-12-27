@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'बस चैट में रहने दें',
   'routines.dialog.enabled': 'चालू',
   'routines.dialog.enabledDesc': 'बंद होने पर रूटीन बना रहता है, पर चलता नहीं।',
+  'routines.dialog.more': 'और विकल्प',
   'routines.error.run': 'रूटीन नहीं चल सका',
   'routines.running': '“{name}” चल रहा है',
   'routines.error.update': 'रूटीन अपडेट नहीं हो सका',

@@ -163,7 +163,7 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
     case 'date':
       return <DatePicker id={id} aria-label={field.label} aria-invalid={invalid || undefined} value={text} onChange={onChange} disabled={disabled} />;
     case 'longtext':
-      return <textarea {...common} rows={3} value={text} onChange={(e) => onChange(e.target.value)} className={cn(FIELD_CLASS, 'resize-none rounded-form px-pad py-2 [field-sizing:content] max-h-48')} />;
+      return <textarea {...common} rows={3} value={text} onChange={(e) => onChange(e.target.value)} className={cn(FIELD_CLASS, 'resize-none rounded-form px-pad py-2 [field-sizing:content] min-h-[calc(3lh+var(--spacing)*4)] max-h-48')} />;
     case 'toggle':
       return <Switch checked={value === true} onChange={onChange} disabled={disabled} label={field.label} />;
     case 'choice':

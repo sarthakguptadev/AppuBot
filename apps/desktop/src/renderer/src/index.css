@@ -185,6 +185,12 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 /* Scrollbars: a 10px track whose thumb floats 2px in from its edges. Stays outside @layer so it is not
    overridden, and nothing sets scrollbar-width/scrollbar-color, which would switch these rules off in Chromium. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
+/* a dialog's scroller keeps its scrollbar's room from the start (Dialog.tsx takes it out of the end padding), so nothing
+   in it moves as it comes to scroll; nothing is drawn until there is more to scroll to */
+@layer components {
+  .ab-dialog-body { overflow-y: auto; scrollbar-gutter: stable; }
+  @supports selector(::-webkit-scrollbar) { .ab-dialog-body { overflow-y: scroll; } }
+}
 ::-webkit-scrollbar-track { background: transparent; }
 /* short bars: the track keeps clear of each end, so the thumb runs a shorter way and stays small */
 ::-webkit-scrollbar-track:vertical { margin-block: 32px; }

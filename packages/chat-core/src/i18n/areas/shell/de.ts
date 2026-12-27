@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Einfach im Chat lassen',
   'routines.dialog.enabled': 'Aktiviert',
   'routines.dialog.enabledDesc': 'Aus behält die Routine, ohne sie auszuführen.',
+  'routines.dialog.more': 'Weitere Optionen',
   'routines.error.run': 'Routine konnte nicht ausgeführt werden',
   'routines.running': '„{name}“ wird ausgeführt',
   'routines.error.update': 'Routine konnte nicht aktualisiert werden',

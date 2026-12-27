@@ -551,6 +551,7 @@ export default {
   'routines.dialog.thread': 'تركها في المحادثة فقط',
   'routines.dialog.enabled': 'مفعّل',
   'routines.dialog.enabledDesc': 'عند الإيقاف يُحفظ الروتين دون تشغيله.',
+  'routines.dialog.more': 'خيارات أخرى',
   'routines.error.run': 'تعذّر تشغيل الروتين',
   'routines.running': 'جارٍ تشغيل «{name}»',
   'routines.error.update': 'تعذّر تحديث الروتين',

@@ -511,6 +511,7 @@ export default {
   'routines.dialog.thread': '只留在聊天中',
   'routines.dialog.enabled': '已启用',
   'routines.dialog.enabledDesc': '关闭后会保留例行任务但不运行。',
+  'routines.dialog.more': '更多选项',
   'routines.error.run': '无法运行例行任务',
   'routines.running': '正在运行“{name}”',
   'routines.error.update': '无法更新例行任务',

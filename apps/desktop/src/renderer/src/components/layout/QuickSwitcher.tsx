@@ -496,7 +496,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       instant
       label={tr('nav.palette.label')}
       className="palette mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(640px,calc(100vw-48px))] self-start"
-      bodyClassName="flex flex-col overflow-hidden p-0!"
+      bodyClassName="flex flex-col overflow-hidden p-0! [scrollbar-gutter:auto]"
     >
       <div className="palette-head hairline-b flex shrink-0 items-center gap-2.5 px-4">
         {page ? (

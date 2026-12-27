@@ -535,6 +535,7 @@ export default {
   'routines.dialog.thread': 'Просто оставить в чате',
   'routines.dialog.enabled': 'Включена',
   'routines.dialog.enabledDesc': 'Выключенная рутина сохраняется, но не запускается.',
+  'routines.dialog.more': 'Другие параметры',
   'routines.error.run': 'Не удалось запустить рутину',
   'routines.running': 'Запуск «{name}»',
   'routines.error.update': 'Не удалось обновить рутину',

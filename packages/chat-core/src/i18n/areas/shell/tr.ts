@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Sadece sohbette bırak',
   'routines.dialog.enabled': 'Etkin',
   'routines.dialog.enabledDesc': 'Kapalıyken rutin saklanır ama çalışmaz.',
+  'routines.dialog.more': 'Diğer seçenekler',
   'routines.error.run': 'Rutin çalıştırılamadı',
   'routines.running': '“{name}” çalıştırılıyor',
   'routines.error.update': 'Rutin güncellenemedi',

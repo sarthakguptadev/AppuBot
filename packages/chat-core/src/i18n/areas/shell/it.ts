@@ -519,6 +519,7 @@ export default {
   'routines.dialog.thread': 'Lascia tutto nella chat',
   'routines.dialog.enabled': 'Attiva',
   'routines.dialog.enabledDesc': 'Se è disattivata, la routine resta salvata ma non viene eseguita.',
+  'routines.dialog.more': 'Altre opzioni',
   'routines.error.run': 'Impossibile eseguire la routine',
   'routines.running': 'Esecuzione di «{name}»',
   'routines.error.update': 'Impossibile aggiornare la routine',
