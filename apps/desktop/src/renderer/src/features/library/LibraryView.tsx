@@ -11,6 +11,7 @@ import { Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogO
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -172,6 +173,7 @@ export function LibraryView() {
   const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
   /** the files wait for the folders too, so the folder tiles and the type chips never land above them and push them down */
   const reading = items === null || (failed === null && folders.list === null);
+  useStartRead('library', !reading);
 
   const ask = (g: number, filters: Filters, after?: string) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {

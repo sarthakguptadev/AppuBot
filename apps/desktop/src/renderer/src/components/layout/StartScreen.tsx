@@ -3,15 +3,20 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/i18n';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { endStart, startBeat, startShape, startShown } from '../../web/startScreen';
+import { endStart, startBeat, startPageRead, startShape, startShown } from '../../web/startScreen';
 
 /** loading for this long says so over the blocks */
 const SLOW_MS = 8000;
 
-/** What opens is drawn: put beside it, the blocks fade off it (off the web, nothing). */
-export function StartDone(): null {
-  useLayoutEffect(endStart, []);
+/** What opens is drawn (`page`: a page in the chat's place): put beside it, the blocks fade off it (off the web, nothing). */
+export function StartDone({ page }: { page?: string | null }): null {
+  useLayoutEffect(() => endStart(page), [page]);
   return null;
+}
+
+/** A page's first read is `done`: its blocks, still up when it is what the app opened on, fade off it. */
+export function useStartRead(page: 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace', done: boolean): void {
+  useLayoutEffect(() => { if (done) startPageRead(page); }, [page, done]);
 }
 
 /** A card with words over the blocks. */
@@ -32,7 +37,7 @@ export function StartSlow() {
 }
 
 /** The loading blocks of one part of the app, in step with the page's first ones; `fallback` where there are none (off the web). */
-export function StartShape({ of, fallback }: { of: 'chat'; fallback: ReactNode }) {
+export function StartShape({ of, fallback }: { of: 'chat' | 'dashboard'; fallback: ReactNode }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const blocks = startShape(of);

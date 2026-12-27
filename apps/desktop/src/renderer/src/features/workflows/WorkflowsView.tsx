@@ -13,6 +13,7 @@ import { nodeSize, templateBoard, templateStartsItself, templateTitle, templates
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { goHistory, useHistoryCan, workflowBehind } from '../../components/layout/chatNav';
 import { closeWorkflowTab, workflowSaved } from '../../components/layout/chatTabState';
 import { IS_WEB } from '../../lib/platform';
@@ -251,6 +252,7 @@ export function WorkflowsView() {
   const beforeId = TAB_ROW ? (!current && app.back ? workflowBehind() : undefined) : before?.ids[before.at];
   const backTo = beforeId ? list.find((w) => w.id === beforeId) : undefined;
 
+  useStartRead('workflows', !!shown || old || failed);
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
   if (failed && !data && !old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
   if (old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
