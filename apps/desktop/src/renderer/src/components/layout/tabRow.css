@@ -35,7 +35,7 @@ html[dir='rtl'] .tab-row { direction: ltr; }
 html[dir='rtl'] .open-tab { direction: rtl; }
 
 /* the page's card, 8px off the window's right and foot */
-.app-tabbed > .app-shell > .app-main { position: relative; margin: 0 8px 8px 0; border-radius: 14px; overflow: hidden; }
+.app-tabbed > .app-shell > .app-main { position: relative; margin: 0 8px 8px 0; border-radius: var(--ab-page-r, 14px); overflow: hidden; }
 .app-tabbed > .app-shell > .app-main::after { content: ''; position: absolute; inset: 0; z-index: 45; border: var(--ab-hair) solid var(--ab-hairline); border-radius: inherit; pointer-events: none; }
 .app-tabbed > .app-shell .content-card::before { display: none !important; }
 .app-tabbed .page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
@@ -46,7 +46,7 @@ html:not([data-theme='messages']) .app-tabbed .rail-edge { padding-bottom: 16px;
 html:not([data-theme='messages']) .app-tabbed [data-list] { isolation: isolate; z-index: 1; height: calc(100% - 8px); --ab-coat-solid: var(--ab-content); }
 html:not([data-theme='messages']) .app-tabbed [data-list]::before {
   content: ''; position: absolute; inset-block: 0; inset-inline: 0; z-index: -1; pointer-events: none; background: var(--ab-content);
-  border: var(--ab-hair) solid var(--ab-hairline); border-right: 0; border-radius: 14px 0 0 14px;
+  border: var(--ab-hair) solid var(--ab-hairline); border-right: 0; border-radius: var(--ab-page-r, 14px) 0 0 var(--ab-page-r, 14px);
 }
 html:not([data-theme='messages']) .app-tabbed [data-list='open']::before { inset-inline-start: 8px; }
 html:not([data-theme='messages']) .app-tabbed > .app-shell:not([data-lead='rail']) > .app-main { border-top-left-radius: 0; border-bottom-left-radius: 0; }

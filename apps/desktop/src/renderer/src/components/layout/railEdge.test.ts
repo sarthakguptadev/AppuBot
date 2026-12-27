@@ -15,9 +15,9 @@ describe('the list in the page\'s card', () => {
     const page = block('.app-tabbed > .app-shell > .app-main');
     const edge = /border: [^;]+;/.exec(block('.app-tabbed > .app-shell > .app-main::after'))![0];
     const list = block(`${CARD} [data-list]::before`);
-    expect(page).toContain('margin: 0 8px 8px 0; border-radius: 14px;');
+    expect(page).toContain('margin: 0 8px 8px 0; border-radius: var(--ab-page-r, 14px);');
     expect(list).toContain(edge);
-    expect(list).toContain('border-radius: 14px 0 0 14px;');
+    expect(list).toContain('border-radius: var(--ab-page-r, 14px) 0 0 var(--ab-page-r, 14px);');
     expect(list).toContain('background: var(--ab-content);');
     expect(block(`${CARD} [data-list]`)).toContain('height: calc(100% - 8px);');
     expect(block(`${CARD} > .app-shell:not([data-lead='rail']) > .app-main`)).toContain('border-top-left-radius: 0; border-bottom-left-radius: 0;');
