@@ -144,11 +144,20 @@ export function Recommended({ onAll }: { onAll?: () => void }) {
   );
 }
 
+/** what a bot can do in the app, for those with a line of our own (`marketplace.does.*`); the rest show their description, as every app's sheet does */
+function useAppLine(a: AppToolkit): string {
+  const t = useT();
+  const key = `marketplace.does.${a.slug}`;
+  const own = t(key);
+  return own === key ? a.description || a.slug : own;
+}
+
 export function AppItem({ toolkit: a }: { toolkit: AppToolkit }) {
+  const line = useAppLine(a);
   return (
     <ItemRow
       name={a.name}
-      line={a.description || a.slug}
+      line={line}
       tile={<AppLogo toolkit={a} size={40} square />}
       onOpen={() => openMarketSheet({ kind: 'app', slug: a.slug })}
       action={<AppCardAction toolkit={a} />}
