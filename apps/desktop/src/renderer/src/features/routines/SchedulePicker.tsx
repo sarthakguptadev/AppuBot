@@ -170,7 +170,7 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
           )}
         </span>
       </div>
-      {line.text ? <span className={cn(FIELD_HINT, 'ps-2', line.bad && 'text-danger')}>{line.text}</span> : null}
+      {line.text ? <span className={cn(FIELD_HINT, line.bad && 'text-danger')}>{line.text}</span> : null}
     </>
   );
 }

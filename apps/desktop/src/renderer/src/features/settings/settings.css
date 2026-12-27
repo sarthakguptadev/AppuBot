@@ -84,7 +84,7 @@
 .settings-sheet select[data-slot="select"] + svg { inset-inline-end: 10px; width: calc(var(--text-copy) - 2px); height: calc(var(--text-copy) - 2px); color: var(--ab-fg); }
 
 /* a field in a row is as high as the buttons and pickers beside it (on a phone it is as high as in a form) */
-html:not([data-narrow]) .settings-sheet .settings-page input[data-slot="input"] { height: var(--spacing-control-sm); }
+html:not([data-narrow]) .settings-sheet .settings-page input[data-slot="input"] { height: var(--spacing-control-sm); font-size: var(--text-copy); }
 /* segmented controls on a page: a control's height, its segments inside the track's 3px */
 .settings-sheet .settings-page [role="radiogroup"][class*="p-[3px]"], .settings-sheet .settings-page [role="tablist"][class*="p-[3px]"] { min-height: var(--spacing-control-sm); }
 .settings-sheet .settings-page :is([role="radiogroup"], [role="tablist"])[class*="p-[3px]"] > button { height: var(--spacing-control-xs); font-size: var(--text-ui); }

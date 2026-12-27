@@ -96,22 +96,6 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 .plan-bad .page-top-btn { height: var(--spacing-control-sm); font-size: var(--text-ui); font-weight: 500; }
 .plan-bar { border-radius: 8px; background: var(--page-panel); }
 
-/* the card for a new routine: frosted over the page, its pickers on the inset fill */
-.plan-pop { padding: 12px; border-radius: var(--page-r-card); background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 var(--ab-hair) var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); color: var(--page-fg); }
-.plan-pop-title { padding: 0 4px; font-size: var(--text-lead); font-weight: 600; color: var(--page-fg); }
-.plan-field-label { padding: 0 4px; font-size: var(--text-note); font-weight: 500; color: var(--page-muted); }
-.plan-field-error { padding: 0 4px; font-size: var(--text-note); color: var(--page-danger); }
-.plan-field { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--spacing-control-lg); padding: 0 10px; border-radius: var(--page-r-row); background: var(--page-panel); text-align: start; font-size: var(--text-copy); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }
-.plan-field:hover { background: color-mix(in srgb, var(--page-fg) 6%, var(--page-panel)); }
-.plan-field[aria-expanded='true'], .plan-field:active { background: color-mix(in srgb, var(--page-fg) 10%, var(--page-panel)); }
-
-/* the new routine card's button */
-.plan-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--page-cta); color: var(--page-cta-fg); font-weight: 500; white-space: nowrap; outline: none; transition: background-color var(--page-fast) var(--page-ease); }
-.plan-cta:hover { background: var(--page-cta-hover); }
-.plan-cta:active { background: color-mix(in srgb, var(--page-cta) 88%, var(--page-canvas)); }
-.plan-cta:disabled { opacity: 0.4; pointer-events: none; }
-.plan-set .page-top-btn { height: var(--spacing-control); padding: 0 12px; }
-
 /* no routines yet (PlanStart): a clock, a day with its runs (each a mark, a line and the bot's face) and a report,
    drawn in the page's own pixels (--u, emptyPage.css) */
 .plan-art-clock { width: calc(78 * var(--u)); height: calc(78 * var(--u)); overflow: visible; fill: none; stroke: var(--page-fg); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
