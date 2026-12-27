@@ -3,8 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
-import { Check, ChevronDown, ChevronsUpDown, X } from '../../components/ui/icons';
-import { BotAvatar, Button, FIELD_CLASS, Icon, MENU_ITEM, MENU_ITEM_IDLE, Menu, Popover, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
+import { Check, ChevronDown, X } from '../../components/ui/icons';
+import { BotAvatar, Button, FIELD_CLASS, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, MODAL_SURFACE, Popover, Select, Switch, Textarea, Tooltip, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -17,7 +17,7 @@ import { featureUsed } from '../../lib/analytics';
 /** where the card opens: the point (window coordinates) and the day, with the hour when one was picked */
 export interface CreateAt { x: number; y: number; day: number; hour?: number }
 
-const WIDTH = 360;
+const WIDTH = 'min(400px, calc(100vw - 32px))';
 const GAP = 8;
 const EDGE = 16;
 /** the bot last picked, kept while the app runs */
@@ -32,9 +32,6 @@ export function draftAfter(how: 'saved' | 'cancelled' | 'dismissed', name: strin
   if (how !== 'dismissed' || (!name.trim() && !prompt.trim())) return null;
   return { name, prompt };
 }
-
-const TRIGGER = 'plan-field';
-const LABEL = 'plan-field-label';
 
 /** which bot runs it: a list with a search field over it */
 function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: string) => void }) {
@@ -65,7 +62,7 @@ function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: 
         aria-expanded={open}
         aria-label={`${t('prefs.usage.col.bot')}: ${bot.name}`}
         onClick={() => { setQ(''); setOpen((o) => !o); }}
-        className={TRIGGER}
+        className={cn(FIELD_CLASS, FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start')}
       >
         <BotAvatar bot={bot} size={18} still />
         <span className="min-w-0 flex-1 truncate">{bot.name}</span>
@@ -100,23 +97,12 @@ function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: 
 
 /** a labelled pick of one of a few answers */
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  const text = options.find((o) => o.value === value)?.label ?? '';
   return (
     <div className="flex flex-col gap-1.5">
-      <span className={LABEL}>{label}</span>
-      <Menu
-        align="start"
-        matchWidth
-        anchorClassName="flex w-full"
-        label={label}
-        items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onChange(o.value) }))}
-        trigger={(p) => (
-          <button {...p} type="button" aria-label={`${label}: ${text}`} className={TRIGGER}>
-            <span className="min-w-0 flex-1 truncate">{text}</span>
-            <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
-          </button>
-        )}
-      />
+      <span className={FIELD_LABEL}>{label}</span>
+      <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </Select>
     </div>
   );
 }
@@ -154,10 +140,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     const el = panel.current;
     if (!el) return;
     const place = () => {
-      const h = el.offsetHeight;
+      const h = el.offsetHeight, w = el.offsetWidth;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const left = at.x + GAP + WIDTH <= vw - EDGE ? at.x + GAP : at.x - GAP - WIDTH;
-      setPos({ left: Math.min(Math.max(left, EDGE), vw - EDGE - WIDTH), top: Math.min(Math.max(at.y, EDGE), Math.max(EDGE, vh - EDGE - h)) });
+      const left = at.x + GAP + w <= vw - EDGE ? at.x + GAP : at.x - GAP - w;
+      setPos({ left: Math.min(Math.max(left, EDGE), vw - EDGE - w), top: Math.min(Math.max(at.y, EDGE), Math.max(EDGE, vh - EDGE - h)) });
     };
     place();
     const ro = new ResizeObserver(place);
@@ -225,8 +211,8 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     under?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
 
-  const caption = (on: boolean, text: string) => (on ? <span className="plan-field-error">{text}</span> : null);
-  const label = LABEL;
+  const caption = (on: boolean, text: string) => (on ? <span className="text-note text-danger">{text}</span> : null);
+  const label = FIELD_LABEL;
 
   return createPortal(
     <>
@@ -238,10 +224,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
         style={pos ? { top: pos.top, left: pos.left, width: WIDTH } : { top: -9999, left: -9999, width: WIDTH }}
-        className="plan-set plan-pop ab-pop no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto"
+        className={cn(MODAL_SURFACE, 'plan-set ab-pop no-drag fixed z-[59] flex max-h-[min(720px,calc(100vh-32px))] flex-col gap-4 overflow-y-auto p-5')}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="plan-pop-title">{t('routines.new')}</h2>
+          <h2 className="text-title font-semibold tracking-ui text-fg">{t('routines.new')}</h2>
           <Tooltip label={t('common.cancel')}>
             <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => { ended.current = 'cancelled'; close.current(); }} />
           </Tooltip>
@@ -252,14 +238,13 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         </div>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t('routines.dialog.name')}</span>
-          <input
+          <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
             placeholder={t('routines.dialog.namePlaceholder')}
             aria-invalid={tried && noName}
-            className={cn(FIELD_CLASS, 'h-control-lg rounded-[var(--page-r-row)] px-3')}
           />
           {caption(tried && noName, t('planning.create.needName'))}
         </label>
@@ -277,7 +262,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             maxHeight={180}
             placeholder={t('routines.dialog.promptPlaceholder')}
             aria-invalid={tried && noPrompt}
-            className="rounded-[var(--page-r-row)]"
+            className="min-h-[calc(3lh+16px)]"
           />
           {caption(tried && noPrompt, t('planning.create.needPrompt'))}
         </label>
@@ -291,19 +276,14 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           { value: 'skip', label: t('planning.create.onMissed.skip') },
           { value: 'once', label: t('planning.create.onMissed.once') },
         ]} />
-        <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-copy font-medium">{t('planning.create.newThread')}</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className={label}>{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
-        {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
+        {failed ? <p role="alert" className="text-note text-danger">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => { ended.current = 'cancelled'; close.current(); }} className="page-top-btn">
-            {t('common.cancel')}
-          </button>
-          <button type="submit" aria-busy={saving} className="plan-cta h-control px-3 text-copy">
-            {saving ? <Spinner size={13} /> : null}
-            {t('routines.dialog.create')}
-          </button>
+          <Button variant="ghost" onClick={() => { ended.current = 'cancelled'; close.current(); }}>{t('common.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{t('routines.dialog.create')}</Button>
         </div>
       </form>
     </>,

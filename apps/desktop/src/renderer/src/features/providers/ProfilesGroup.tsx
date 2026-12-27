@@ -121,10 +121,10 @@ export function AddProfileRow({ base }: { base: Provider }) {
     );
   }
   return (
-    <form className={cn(PROFILE_ROW, 'flex items-center gap-2')} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form className={cn(PROFILE_ROW, 'flex flex-wrap items-center justify-end gap-2')} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <ProviderMark provider={base} size={28} />
       <Input
-        value={name} autoFocus maxLength={40} placeholder={tr('agents.profile.namePlaceholder')} aria-label={tr('agents.profile.name')} className="min-w-0 flex-1"
+        value={name} autoFocus maxLength={40} placeholder={tr('agents.profile.namePlaceholder')} aria-label={tr('agents.profile.name')} beside="xs" className="min-w-0 flex-1 basis-40"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setName(''); } }}
       />
