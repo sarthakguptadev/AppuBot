@@ -6,7 +6,7 @@
 // room's, leaves.
 import { create } from 'zustand';
 import { NARROW_PX } from '../../lib/narrow';
-import { TAB_ROW } from '../../lib/platform';
+import { TAB_ROW } from '../../lib/tabRow';
 import { computerOnScreen, getState, listInFront, setOpeningPick, setState, ui, useStore, type AppState } from '../../lib/store';
 import { useFileViewer } from '../../features/files/openedFile';
 import { blankWorkflows, workflowIsThere } from '../../features/workflows/openWorkflows';
@@ -101,7 +101,7 @@ function follow(s: AppState, prev: AppState | null, switched: boolean): void {
   const at = row.on ? row.tabs[row.on]?.at : undefined;
   // a computer comes on screen on its tab on screen last, whatever chat its lists opened on (a page asked for wins)
   const arrives = arrivedAt !== computerOnScreen();
-  arrivedAt = computerOnScreen();
+  if (s.bots.length || s.groups.length || s.mainPage) arrivedAt = computerOnScreen();
   if (arrives && at && (!s.mainPage || placeKey(at) === placeKey(to)) && !(s.narrow && at.page) && tabIsThere(s, at)) { show(row); return; }
   row = land(row, to, newName, settling);
   if (prev && !switched) {

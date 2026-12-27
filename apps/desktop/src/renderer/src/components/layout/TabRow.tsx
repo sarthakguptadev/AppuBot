@@ -1,4 +1,4 @@
-// The window's top row, over every page (TAB_ROW): at its start fold the list, back and forward; then what is open as
+// The window's top row, over every page (TAB_ROW): fold the list, back and forward beside the first tab; then what is open as
 // tabs (chatTabState.ts keeps them) and + for a new one. The tabs start where the page does beside the list, so they
 // stand in one place whatever page shows and move only with the list's fold. A click shows a tab; its ×, a middle click,
 // Delete or its menu closes it, except the last one, which stays; it's dragged along the row (or moved with ⌥⇧← →). The
@@ -45,7 +45,7 @@ function RowStart() {
   const can = useHistoryCan();
   const fold = t(folded ? 'sidebar.unfold' : 'prefs.keys.sidebar');
   return (
-    <div className="tab-row-start" style={{ width: RAIL_WIDTH + (folded ? FOLDED_WIDTH : list) }}>
+    <div className="tab-row-start" data-folded={folded ? '' : undefined} style={{ width: RAIL_WIDTH + (folded ? FOLDED_WIDTH : list) }}>
       <Tooltip label={fold} keys={commandLabel('sidebar')} side="bottom"><button type="button" aria-label={fold} aria-expanded={!folded} aria-keyshortcuts="Meta+B Control+B" disabled={noList} onClick={toggleSidebar} className="tab-row-btn"><Icon icon={SidebarLeft} size={17} /></button></Tooltip>
       <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!can.back} onClick={() => goHistory('back')} className="tab-row-btn"><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
       <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!can.forward} onClick={() => goHistory('forward')} className="tab-row-btn"><Icon icon={ArrowRight} size={17} /></button></Tooltip>

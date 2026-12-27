@@ -4,7 +4,7 @@
 import { create } from 'zustand';
 import { WORKFLOW_CHAT_RUN, type Thread, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { getState, pushToast, dismissToast, ui, type AppState } from '../../lib/store';
-import { TAB_ROW } from '../../lib/platform';
+import { TAB_ROW } from '../../lib/tabRow';
 import { t } from '../../lib/i18n';
 import { workflowNamed } from './openWorkflows';
 

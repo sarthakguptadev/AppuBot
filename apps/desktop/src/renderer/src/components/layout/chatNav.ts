@@ -1,7 +1,7 @@
 // Moving between chats and pages from the keyboard, the mouse and the top bar's arrows (MainLayout.tsx, PageHeader.tsx):
 // back and forward through the places opened (chatHistory.ts), and the previous or next chat in the sidebar's list.
 import { useSyncExternalStore } from 'react';
-import { TAB_ROW } from '../../lib/platform';
+import { TAB_ROW } from '../../lib/tabRow';
 import { getState, ui, useStore, type AppState } from '../../lib/store';
 import { EMPTY_HISTORY, samePlace, step, visit, type History } from './chatHistory';
 import { historyInFront, placeExists as exists, stepTab, useChatTabs } from './chatTabState';
