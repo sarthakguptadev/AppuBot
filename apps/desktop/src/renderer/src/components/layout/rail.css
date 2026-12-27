@@ -13,6 +13,11 @@
 .rail-solid { color: var(--ab-fg); opacity: 0; }
 [data-rail-on] .rail-solid { opacity: 1; }
 [data-rail-on] .rail-solid ~ svg { opacity: 0; }
+/* On the web a line parts the rail from the bots' list, the one a page has where it starts (.content-card::before,
+   index.css), in the same place and on the same colour. A page brings its own, so the rail draws it only beside the list. */
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .app-shell:not([data-lead="rail"]) > .app-rail::after {
+  content: ''; position: absolute; inset-block: 0; left: 100%; background: var(--ab-content); border-left: var(--ab-hair) solid var(--ab-hairline); pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .rail-square, .rail-icon > svg { transition: none; }
 }

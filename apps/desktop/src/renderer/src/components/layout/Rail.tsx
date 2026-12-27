@@ -280,7 +280,7 @@ export function Rail() {
     );
   }
   return (
-    <div key="rail" className={cn('drag relative isolate flex h-full shrink-0 flex-col items-center pb-2', IS_WEB ? 'pt-2' : 'pt-[72px]')} style={{ width: RAIL_WIDTH }}>
+    <div key="rail" className={cn('app-rail drag relative isolate flex h-full shrink-0 flex-col items-center pb-2', IS_WEB ? 'pt-2' : 'pt-[72px]')} style={{ width: RAIL_WIDTH }}>
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {tabs}
       </div>
