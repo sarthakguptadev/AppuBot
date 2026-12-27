@@ -315,7 +315,8 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           </>
         )}
         {failed ? <p role="alert" className="text-note text-danger">{failed}</p> : null}
-        <div className="flex items-center justify-end gap-2">
+        {/* on the web in sight whatever scrolls above it, as a dialog's */}
+        <div className={cn('flex items-center justify-end gap-2', IS_WEB && 'sticky -bottom-5 z-[1] -mb-5 bg-[var(--ab-content)] pb-5')}>
           <Button variant="ghost" onClick={() => { ended.current = 'cancelled'; close.current(); }}>{t('common.cancel')}</Button>
           <Button type="submit" variant="primary" loading={saving}>{t('routines.dialog.create')}</Button>
         </div>
