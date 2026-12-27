@@ -78,7 +78,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
             {skill.author.name ? <div dir="auto" className="truncate text-ui text-muted">{t('bots.preview.by', { name: skill.author.name })}</div> : null}
           </div>
         </div>
-        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy leading-normal">
+        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy">
           {skill.line ? <p className="text-fg">{skill.line}</p> : null}
           {skill.about.filter((p) => p !== skill.line).map((p, i) => <p key={i} className="text-muted">{p}</p>)}
         </div>
@@ -96,7 +96,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
                     ...(b.id === botId ? { checked: true } : {}),
                   }))}
                   trigger={(p) => (
-                    <button {...p} type="button" className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2 text-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]">
+                    <button {...p} type="button" className="ab-pill squircle flex h-control-sm min-w-0 items-center gap-1.5 rounded-full px-2 text-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]">
                       {bot ? <BotAvatar bot={bot} size={18} still /> : null}
                       <span className="truncate">{bot?.name ?? ''}</span>
                       <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />

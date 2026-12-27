@@ -37,7 +37,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 
 /* the ready boards to start from (TemplatePicks.tsx): small drawings of them in a row under the button */
 .dash-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; margin: 8px 0 0; padding: 0; list-style: none; }
-.dash-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 92px; padding: 10px 6px 8px; border-radius: 12px; font-size: var(--page-text-xs); line-height: 16px; color: var(--page-muted); outline: none; }
+.dash-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 92px; padding: 10px 6px 8px; border-radius: 12px; font-size: var(--text-note); line-height: var(--text-note--line-height); color: var(--page-muted); outline: none; }
 .dash-pick span { max-width: 100%; text-wrap: balance; }
 .dash-pick:hover, .dash-pick:focus-visible { background: var(--page-hover); color: var(--page-fg); }
 .dash-pick:active { background: var(--page-pressed); }
@@ -48,13 +48,13 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-pick-line { fill: none; stroke: var(--ab-accent); stroke-width: 1.6; stroke-linecap: round; }
 /* the same choices under a board that has cards */
 .dash-more { display: flex; justify-content: center; padding: 4px 0 8px; }
-.dash-more-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 99px; font-size: var(--page-text-sm); color: var(--page-muted); outline: none; }
+.dash-more-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 99px; font-size: var(--text-ui); color: var(--page-muted); outline: none; }
 .dash-more-btn:hover, .dash-more-btn:focus-visible { background: var(--page-hover); color: var(--page-fg); }
 .dash-more-btn:active, .dash-more-btn[aria-expanded="true"] { background: var(--page-pressed); color: var(--page-fg); }
 
 /* a card with no data yet (blankBody.tsx): what it will be, faint, over the line that says what it waits for */
 .dash-blank { --blank: color-mix(in srgb, var(--ab-fg) 7%, transparent); display: flex; flex-direction: column; gap: 8px; height: 100%; padding-bottom: 4px; }
-.dash-blank p { flex: none; margin: 0; font-size: var(--page-text-sm); line-height: 18px; color: var(--page-muted); text-wrap: balance; }
+.dash-blank p { flex: none; margin: 0; font-size: var(--text-ui); line-height: var(--text-ui--line-height); color: var(--page-muted); text-wrap: balance; }
 .dash-blank-art { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; overflow: hidden; }
 .dash-blank-art:is([data-kind='list'], [data-kind='timeline'], [data-kind='table'], [data-kind='note'], [data-kind='progress']) { justify-content: flex-start; gap: 18px; padding-top: 10px; }
 .dash-blank-art i { display: block; flex: none; height: 8px; border-radius: 99px; background: var(--blank); }
@@ -162,7 +162,7 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-card .chat-markdown .chat-markdown-mermaid svg { max-width: 100%; }
 
 /* a note: 13px text, lines 1.45 apart, a long word broken anywhere */
-.dash-note .chat-markdown { font-size: 13px; line-height: 1.45; color: var(--ab-fg); overflow-wrap: anywhere; }
+.dash-note .chat-markdown { font-size: var(--text-ui); line-height: 1.45; color: var(--ab-fg); overflow-wrap: anywhere; }
 /* its lines and spaces kept as the bot wrote them, bold as bold, links in the text's colour, underlined */
 .dash-note .chat-markdown p { white-space: pre-wrap; }
 .dash-note .chat-markdown strong, .dash-note .chat-markdown b { font-weight: 600; }

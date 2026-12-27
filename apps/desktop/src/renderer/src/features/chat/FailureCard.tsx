@@ -83,8 +83,8 @@ export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
             <Icon icon={AlertTriangle} size={13} />
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-copy leading-snug font-semibold text-fg">{f.title}</span>
-            {f.body ? <span className="text-ui leading-snug text-muted">{f.body}</span> : null}
+            <span className="text-copy font-medium text-fg">{f.title}</span>
+            {f.body ? <span className="text-ui text-muted">{f.body}</span> : null}
           </div>
         </div>
         {picks && thread ? (
@@ -106,7 +106,7 @@ export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
             })}
           </div>
         ) : null}
-        {f.detail ? <p className="selectable line-clamp-3 text-note leading-snug break-words text-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]" title={f.detail}>{f.detail}</p> : null}
+        {f.detail ? <p className="selectable line-clamp-3 text-note break-words text-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]" title={f.detail}>{f.detail}</p> : null}
       </div>
     </section>
   );

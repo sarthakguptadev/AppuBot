@@ -34,7 +34,7 @@ export function SelectionBar({ count, face, canDownload, canDelete, move, onDown
         transition={{ duration: 0.18, ease: EASE_OUT, layout: { duration: 0.2, ease: EASE_OUT } }}
         style={{ borderRadius: 999 }}
         className={cn(
-          'pointer-events-auto relative flex h-[42px] items-center gap-1 overflow-hidden border bg-[var(--page-glass)] ps-4 pe-1 text-fg shadow-[0_8px_24px_rgba(0,0,0,0.08)] [-webkit-backdrop-filter:var(--page-blur-clear)] [backdrop-filter:var(--page-blur-clear)] transition-[border-color] duration-[var(--page-normal)] ease-[var(--page-ease)]',
+          'pointer-events-auto relative flex h-[40px] items-center gap-1 overflow-hidden border bg-[var(--page-glass)] ps-4 pe-1 text-fg shadow-[0_8px_24px_rgba(0,0,0,0.08)] [-webkit-backdrop-filter:var(--page-blur-clear)] [backdrop-filter:var(--page-blur-clear)] transition-[border-color] duration-[var(--page-normal)] ease-[var(--page-ease)]',
           danger ? 'border-danger' : 'border-[var(--page-bar-ring)]',
         )}
       >

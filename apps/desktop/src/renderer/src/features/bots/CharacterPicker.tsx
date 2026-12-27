@@ -203,7 +203,7 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
               if (e.key === 'Enter') { e.preventDefault(); void rename(); }
               if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
             }}
-            className="h-7 flex-1"
+            beside="xs" className="flex-1"
           />
           <Button size="xs" variant="secondary" loading={busy} onClick={() => void rename()}>{t('common.rename')}</Button>
           <Button size="xs" variant="ghost" className="text-muted hover:text-danger" disabled={busy} onClick={() => setAsking(true)}>{t('common.delete')}</Button>

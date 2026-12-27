@@ -82,7 +82,7 @@
   color: var(--ab-bg);
   font: inherit;
   font-size: var(--text-note);
-  line-height: 16px;
+  line-height: var(--text-note--line-height);
   text-overflow: ellipsis;
   white-space: nowrap;
   box-shadow: var(--ab-shadow-pop);

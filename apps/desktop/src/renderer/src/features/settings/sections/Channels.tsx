@@ -31,7 +31,7 @@ const KINDS: Kind[] = ['telegram', 'slack', 'discord', 'whatsapp', 'imessage'];
 const SAVED = '••••••••••••';
 /** a channel's unfolded part starts under its title: the row's 13px, the 36px tile and the 12px gap */
 const BODY = 'flex flex-col gap-4 ps-[calc(var(--st-inset)+var(--spacing)*12)] pe-[var(--st-inset)] pt-1 pb-3';
-const FIELD = 'h-8 font-mono text-copy';
+const FIELD = 'font-mono';
 
 function Mark({ kind, size = 36, bare }: { kind: Kind; size?: number; bare?: boolean }) {
   if (kind === 'slack') return <SlackMark size={size} bare={bare} />;
@@ -139,7 +139,7 @@ function Allowed({ people, placeholder, anchor, onChange, toId = (s) => s.trim()
         </div>
       ) : null}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-8 max-w-64 text-copy" spellCheck={false} />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} beside="sm" className="max-w-64" spellCheck={false} />
         <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>{t('prefs.common.add')}</Button>
       </form>
     </section>
@@ -198,7 +198,7 @@ function TokenField({ id, label, value, onChange, placeholder, saved }: { id: st
   return (
     <label htmlFor={id} className="flex flex-col gap-1">
       <span className="text-note text-muted">{label}</span>
-      <Input id={id} type="password" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} placeholder={saved ? SAVED : placeholder} className={FIELD} />
+      <Input id={id} type="password" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} placeholder={saved ? SAVED : placeholder} beside="sm" className={FIELD} />
     </label>
   );
 }
@@ -244,7 +244,7 @@ function TelegramChannel({ bot, channel, first, open, onToggle }: { bot: Bot; ch
       <Input
         type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false}
         aria-label={t('prefs.channels.botToken')} placeholder={signedIn ? SAVED : '123456789:AA…'}
-        className={FIELD} autoFocus={!signedIn}
+        beside="sm" className={FIELD} autoFocus={!signedIn}
       />
       <Button type="submit" size="sm" variant="secondary" loading={saving} disabled={!token.trim()}>{t('prefs.common.save')}</Button>
     </form>
@@ -479,7 +479,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
         </span>
       ) : (
         <form className="flex w-full items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (whatsappId(phone).length >= 7) void signIn({ phone: whatsappId(phone) }); }}>
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" aria-label={t('prefs.channels.whatsapp.phone')} className="h-8 max-w-60 font-mono text-copy" autoFocus />
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" aria-label={t('prefs.channels.whatsapp.phone')} beside="sm" className="max-w-60 font-mono" autoFocus />
           <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={whatsappId(phone).length < 7}>{t('prefs.channels.whatsapp.getCode')}</Button>
         </form>
       )}
@@ -581,7 +581,7 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       <div className="flex items-center gap-2">
         <Input
           value={handle} onChange={(e) => setHandle(e.target.value)} autoComplete="tel" spellCheck={false} autoFocus
-          placeholder="+1 415 555 0123" aria-label={t('prefs.channels.imessage.handle')} className="h-8 max-w-64 text-copy"
+          placeholder="+1 415 555 0123" aria-label={t('prefs.channels.imessage.handle')} beside="sm" className="max-w-64"
         />
         <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!handle.trim()}>{t('prefs.common.add')}</Button>
       </div>

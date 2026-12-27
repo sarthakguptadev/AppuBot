@@ -22,7 +22,7 @@ type DictationState = 'idle' | 'opening' | 'recording' | 'transcribing';
 
 /** A quiet round control in the composer: a faint fill and hairline, the glyph a step back from the text (+, the mic, ✕). */
 export const QUIET_ROUND =
-  'chat-quiet ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg/[.06] text-fg/60 shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--ab-fg)_9%,transparent)] hover:bg-fg/10 hover:text-fg focus-visible:outline-none disabled:opacity-50';
+  'chat-quiet ab-press ab-pill squircle flex size-control-sm shrink-0 items-center justify-center rounded-control bg-fg/[.06] text-fg/60 shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--ab-fg)_9%,transparent)] hover:bg-fg/10 hover:text-fg focus-visible:outline-none disabled:opacity-50';
 
 /** how many bars the listening strip draws: the newest on the right */
 const BARS = 18;
@@ -207,7 +207,7 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
             aria-label={round ? t('composer.send') : t('composer.dictateStop')}
             onClick={() => void finish()}
             style={round ? style : undefined}
-            className={round ? cn(className, 'size-7') : 'ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)] transition-[filter] duration-100 hover:brightness-90 focus-visible:outline-none'}
+            className={round ? cn(className, 'size-7') : 'ab-press ab-pill squircle flex size-control-sm shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)] transition-[filter] duration-100 hover:brightness-90 focus-visible:outline-none'}
           >
             <Icon icon={round ? ArrowUp : Check} size={round ? 15 : 14} strokeWidth={2.4} />
           </button>

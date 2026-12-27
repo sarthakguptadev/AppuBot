@@ -52,7 +52,7 @@ function TileActions({ f }: { f: FileAttachment }) {
           aria-label={t('files.actionOn', { action: label, name: fileTitle(f) })}
           onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (remote) void downloadRemoteFile(f); else if (f.path) void native().showInFolder(f.path); }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); if (remote) void downloadRemoteFile(f); else if (f.path) void native().showInFolder(f.path); } }}
-          className="ab-pill grid size-7 place-items-center rounded-control bg-[color-mix(in_srgb,var(--ab-content)_78%,transparent)] text-fg-2 backdrop-blur-sm outline-none hover:text-fg"
+          className="ab-pill grid size-control-sm place-items-center rounded-control bg-[color-mix(in_srgb,var(--ab-content)_78%,transparent)] text-fg-2 backdrop-blur-sm outline-none hover:text-fg"
         >
           <Icon icon={remote ? Download : FolderSearch} size={14} />
         </span>

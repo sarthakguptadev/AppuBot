@@ -126,7 +126,7 @@ export function ScrollRail({ threadId, scroller, onGo }: { threadId: string; scr
               />
               {i === hovered && card ? (
                 <span role="presentation" className="glass-popover ab-tip pointer-events-none absolute end-full top-1/2 me-3 flex w-max max-w-[300px] -translate-y-1/2 flex-col gap-0.5 rounded-[12px] p-3 text-start">
-                  <span className="truncate text-ui font-semibold text-fg">{card.question}</span>
+                  <span className="truncate text-ui font-medium text-fg">{card.question}</span>
                   {card.answer ? <span className="line-clamp-2 text-ui text-muted">{card.answer}</span> : null}
                 </span>
               ) : null}

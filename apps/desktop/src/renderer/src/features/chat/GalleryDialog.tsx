@@ -28,7 +28,7 @@ const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.is
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** a 36px circle on the viewer's wash: its controls */
-const ROUND = 'no-drag grid size-9 shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+const ROUND = 'no-drag grid size-control-lg shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const SIDE = 'no-drag absolute top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-content)_80%,transparent)] text-fg shadow-[0_0_0_1px_var(--ab-hairline)] outline-none hover:bg-[var(--ab-content)]';
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/heic': 'heic' };

@@ -72,7 +72,7 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
           />
         </span>
       </div>
-      <p dir="auto" className={cn('pointer-events-none line-clamp-2 text-ui leading-snug text-fg-2', !r.enabled && 'opacity-60')}>{r.prompt}</p>
+      <p dir="auto" className={cn('pointer-events-none line-clamp-2 text-ui text-fg-2', !r.enabled && 'opacity-60')}>{r.prompt}</p>
       <div className="pointer-events-none flex flex-wrap items-center gap-1.5 *:pointer-events-auto">
         {r.enabled
           ? r.nextRunAt ? <Badge><Icon icon={Clock} size={12} />{t('routines.row.next', { time: timeUntil(r.nextRunAt, now) })}</Badge> : null

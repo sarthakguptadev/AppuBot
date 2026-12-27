@@ -137,7 +137,7 @@ function Notice({ text, action }: { text: string; action?: ReactNode }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 flex-1 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
+      <p className="min-w-0 flex-1 text-copy text-[var(--page-muted)]">{text}</p>
       {action}
     </div>
   );
@@ -368,8 +368,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)]">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-copy font-medium tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-note text-[var(--page-muted)]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu
@@ -421,7 +421,7 @@ function NetworkAsk({ card }: { card: DashboardCard }) {
     <div className="dash-ask squircle absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-2 p-2.5">
       <div className="flex min-h-0 items-start gap-2">
         <Icon icon={Globe} size={14} className="mt-[2px] shrink-0 text-muted" />
-        <code dir="ltr" className="dash-scroll min-h-0 flex-1 overflow-y-auto font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')}</code>
+        <code dir="ltr" className="dash-scroll min-h-0 flex-1 overflow-y-auto font-mono text-note break-all whitespace-pre-wrap text-fg select-text">{origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')}</code>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-1.5">
         {canAllow ? null : <AllowThere />}
@@ -458,7 +458,7 @@ function SourceAsk({ card }: { card: DashboardCard }) {
       <div className="flex min-h-0 flex-1 items-start gap-2">
         <Icon icon={s.kind === 'url' ? Globe : Terminal} size={14} className="mt-[2px] shrink-0 text-muted" />
         <div className="dash-scroll flex min-h-0 flex-1 flex-col gap-1 self-stretch overflow-y-auto">
-          <code dir="ltr" className="font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{s.target}</code>
+          <code dir="ltr" className="font-mono text-note break-all whitespace-pre-wrap text-fg select-text">{s.target}</code>
           <span className="text-note tabular-nums text-muted">{t('dashboard.every', { time: every })}</span>
         </div>
       </div>

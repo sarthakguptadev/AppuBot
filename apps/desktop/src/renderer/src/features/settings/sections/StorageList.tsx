@@ -113,7 +113,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         {searchable ? (
           <div className="relative min-w-40 flex-1">
             <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="h-7 w-full ps-8 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="ps-9" spellCheck={false} />
           </div>
         ) : <span className="flex-1" />}
         {part === 'files' ? (

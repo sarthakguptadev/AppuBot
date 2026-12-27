@@ -27,7 +27,7 @@ function ServerHint({ c, state }: { c: ComputerEntry; state: string | null }) {
   if (!count && !c.signal && !word) return null;
   return (
     <span className="ms-3 flex shrink-0 items-center gap-2">
-      {count ? <span data-unread={c.unread} aria-label={`${count} ${t('sidebar.unread')}`} className="ab-pill grid h-4 min-w-4 place-items-center rounded-full bg-unread px-1 text-[10.5px] leading-none font-semibold text-white tabular-nums">{count}</span> : null}
+      {count ? <span data-unread={c.unread} aria-label={`${count} ${t('sidebar.unread')}`} className="ab-pill grid h-4 min-w-4 place-items-center rounded-full bg-unread px-1 text-tiny leading-none font-medium text-white tabular-nums">{count}</span> : null}
       {c.signal || word ? (
         <span className="flex items-center gap-1.5 text-note text-muted">
           {word}

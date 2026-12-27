@@ -44,7 +44,7 @@ export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel
         onClick={onAction}
         className={chip
           ? cn(LANDING_CHIP, 'max-w-full gap-2')
-          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3'}
+          : 'ab-pill ab-press squircle inline-flex h-control max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3'}
       >
         <Icon icon={icon} size={15} className="shrink-0 text-fg-2" />
         <span className="truncate">{label}</span>

@@ -4,7 +4,7 @@
    near them, and of Windows' and Linux's window buttons at the end. */
 .page-frame-bare > .page-panel { margin-top: 4px; }
 .page-bare-row { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-shrink: 0; padding: 4px 8px 0 12px; }
-.page-bare-title { display: flex; min-width: 0; align-items: center; margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
+.page-bare-title { display: flex; min-width: 0; align-items: center; margin: 0; font-size: var(--text-copy); font-weight: 500; line-height: var(--text-copy--line-height); }
 /* focused on opening so a screen reader starts there, it shows no ring */
 .page-bare-title:focus { outline: none; }
 .page-bare-tabs { min-width: 0; }
@@ -38,10 +38,10 @@ html[data-glass="on"] .content-card[data-page='planning'] .page-frame { backgrou
 html[data-glass="on"] .content-card[data-page='planning'] .page-frame > .page-panel { background: transparent; box-shadow: none; }
 /* with no panel under the bar to join, Planning's tabs are pills: the picked one filled, no joining outline */
 html[data-glass="on"] .content-card[data-page='planning'] .page-top :is(.page-tab-row, .page-tabs) { align-self: center; align-items: center; height: auto; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab { height: 30px; margin-bottom: 0; border-radius: 9999px; }
+html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab { height: var(--spacing-control-sm); margin-bottom: 0; border-radius: 9999px; }
 html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab[aria-selected='true'] { background: var(--page-pressed); }
 html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab-shape { display: none; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top :is(.page-top-icon, .page-top-btn) { height: 30px; border-radius: 9999px; }
+html[data-glass="on"] .content-card[data-page='planning'] .page-top :is(.page-top-icon, .page-top-btn) { height: var(--spacing-control-sm); border-radius: 9999px; }
 html[data-glass="on"] .content-card[data-page='planning'] .page-top > .page-top-actions { align-self: center; margin-top: 0; }
 /* Workflows: only its top bar (and the frame round its canvas) shows the glass; the canvas stays as it is. */
 html[data-glass="on"] .content-card[data-page='workflows'] { background: transparent; }

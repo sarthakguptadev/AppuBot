@@ -154,7 +154,7 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-copy font-medium text-fg">{p.name}</span>
-          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
+          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-tiny font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />

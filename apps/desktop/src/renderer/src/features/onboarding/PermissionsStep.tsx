@@ -154,7 +154,7 @@ function MacPermissions({ onNext, onSkip = onNext, onBack }: Nav) {
               </button>
             ))}
           </Card>
-          <p className="flex items-start gap-2 px-2 text-note leading-snug text-muted [@media(max-height:720px)]:hidden">
+          <p className="flex items-start gap-2 px-2 text-note text-muted [@media(max-height:720px)]:hidden">
             <Icon icon={ShieldCheck} size={15} className="mt-px shrink-0 text-success" />
             <span>{t('onboarding.perms.inCharge')}</span>
           </p>
@@ -176,7 +176,7 @@ function MacPermissions({ onNext, onSkip = onNext, onBack }: Nav) {
             </AnimatePresence>
           </div>
           <div className="flex min-h-[64px] items-center gap-3 px-3 pt-2 pb-1 [@media(max-height:720px)]:min-h-[52px] [@media(max-height:720px)]:pt-1.5">
-            <p className="min-w-0 flex-1 text-ui leading-snug text-fg-2">
+            <p className="min-w-0 flex-1 text-ui text-fg-2">
               {done ? <Granted>{allDone ? t('onboarding.perms.allDone') : t('onboarding.perms.isOn', { name: item.title })}</Granted> : HOW[current](mic)}
             </p>
             {!done ? (
@@ -240,7 +240,7 @@ function OtherPermissions({ onNext, onBack }: Nav) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-copy font-medium text-fg">{t('onboarding.perms.notifications')}</span>
-            <span className="mt-0.5 block text-note leading-snug text-muted">{t('onboarding.perms.notificationsLine')}</span>
+            <span className="mt-0.5 block text-note text-muted">{t('onboarding.perms.notificationsLine')}</span>
           </span>
           {notify === 'on' ? <Badge tone="success">{t('onboarding.perms.allowed')}</Badge>
             : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">{t('onboarding.perms.cantTell')}</Badge>

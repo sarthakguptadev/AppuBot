@@ -108,7 +108,7 @@ export function LaunchGiftDialog() {
           <Button variant="primary" data-autofocus onClick={done}>{launchGift().over.close}</Button>
         </>}
       >
-        <p className="text-copy leading-relaxed text-fg-2">{launchGift().over.body}</p>
+        <p className="text-copy text-fg-2">{launchGift().over.body}</p>
       </Dialog>
     </>
   );
@@ -193,11 +193,11 @@ function Page({ hero, tracker, title, body, children, actions, note }: { hero?: 
       <div className="no-drag m-auto flex w-full max-w-[640px] flex-col items-center pt-2 pb-10 text-center [@media(max-height:760px)]:pb-5">
         {hero}
         {tracker ? <div className={cn(hero ? 'mt-8 [@media(max-height:760px)]:mt-5' : '')}>{tracker}</div> : null}
-        <h1 className="mt-7 font-display text-[42px] leading-[1.06] font-medium tracking-display text-balance text-fg [@media(max-height:760px)]:mt-5 [@media(max-height:760px)]:text-[32px]">{title}</h1>
-        <p className="mt-3.5 max-w-[540px] text-[15.5px] leading-relaxed text-balance text-fg-2 [@media(max-height:760px)]:mt-2.5 [@media(max-height:760px)]:text-copy">{body}</p>
+        <h1 className="mt-7 font-display text-display font-medium tracking-display text-balance text-fg [@media(max-height:760px)]:mt-5">{title}</h1>
+        <p className="mt-3.5 max-w-[540px] text-lead text-balance text-fg-2 [@media(max-height:760px)]:mt-2.5 [@media(max-height:760px)]:text-copy">{body}</p>
         {children ? <div className="mt-8 flex w-full flex-col items-center [@media(max-height:760px)]:mt-5">{children}</div> : null}
         <div className="mt-9 flex flex-col items-center gap-3 [@media(max-height:760px)]:mt-6">{actions}</div>
-        {note ? <div className="mt-4 max-w-[480px] text-ui leading-normal text-muted">{note}</div> : null}
+        {note ? <div className="mt-4 max-w-[480px] text-ui text-muted">{note}</div> : null}
       </div>
     </div>
   );
@@ -218,12 +218,12 @@ function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftSte
             <button
               type="button" disabled={!doneStep || locked} onClick={() => onPick(s)} aria-current={current ? 'step' : undefined}
               className={cn(
-                'ab-pill squircle flex h-7 items-center gap-1.5 rounded-control-sm border pe-3 ps-1.5 text-ui font-medium transition-colors',
+                'ab-pill squircle flex h-control-sm items-center gap-1.5 rounded-control-sm border pe-3 ps-1.5 text-ui font-medium transition-colors',
                 current ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg'
                   : doneStep ? 'border-[var(--ab-hairline)] text-fg-2 hover:text-fg' : 'border-transparent text-muted',
               )}
             >
-              <span className={cn('flex size-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums', current ? 'bg-accent text-white' : doneStep ? 'bg-accent-soft text-accent' : 'bg-surface-3 text-muted')}>
+              <span className={cn('flex size-4 items-center justify-center rounded-full text-tiny font-medium tabular-nums', current ? 'bg-accent text-white' : doneStep ? 'bg-accent-soft text-accent' : 'bg-surface-3 text-muted')}>
                 {doneStep ? <Check size={10} /> : i + 1}
               </span>
               {launchGift().steps[s]}
@@ -289,7 +289,7 @@ function GiftTicket({ promo }: { promo: PromoStatus }) {
       <div className="flex items-center gap-3.5 px-4 py-4">
         <span className="ab-pill flex size-12 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft"><ProviderLogo id="claude-code" size={26} /></span>
         <div className="min-w-0 flex-1">
-          <div className="text-[17px] leading-tight font-semibold text-fg">Claude</div>
+          <div className="text-lead font-semibold text-fg">Claude</div>
           <div className="mt-0.5 truncate text-ui text-muted">{launchGift().eyebrow}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -347,13 +347,13 @@ function PostPreview({ promo, text }: { promo: PromoStatus; text: string }) {
   return (
     <div className="w-full max-w-[480px] rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] px-4 py-3.5 text-start shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-semibold text-fg-2">{t('promo.you')}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-medium text-fg-2">{t('promo.you')}</span>
         <div className="min-w-0 leading-tight">
-          <div className="text-copy font-semibold text-fg">{t('promo.yourPost')}</div>
+          <div className="text-copy font-medium text-fg">{t('promo.yourPost')}</div>
           <div className="text-note text-muted">{t('promo.onX')}</div>
         </div>
       </div>
-      <p className="selectable mt-3 text-copy leading-relaxed whitespace-pre-line text-fg">{text}</p>
+      <p className="selectable mt-3 text-copy whitespace-pre-line text-fg">{text}</p>
       <div className="mt-3 flex items-center gap-2.5 rounded-card border border-[var(--ab-hairline)] px-3 py-2.5">
         <Logo size={30} className="rounded-[8px]" />
         <div className="min-w-0 leading-tight">

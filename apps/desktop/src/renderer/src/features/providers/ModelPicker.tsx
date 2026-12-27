@@ -170,7 +170,7 @@ function useFavorites(): string[] {
 /* ---------- the options column ---------- */
 
 const COLUMN_ROW = cn(
-  'squircle flex h-[34px] w-full shrink-0 cursor-default items-center gap-2 rounded-menu-row px-2.5 text-start text-copy text-fg outline-none',
+  'squircle flex h-control w-full shrink-0 cursor-default items-center gap-2 rounded-menu-row px-2.5 text-start text-copy text-fg outline-none',
   'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
   ROW_PRESS, 'disabled:pointer-events-none disabled:opacity-50',
 );
@@ -1401,7 +1401,7 @@ export function ModelPicker({
                     if (r.kind === 'legacy' || r.kind === 'subProvider') { hoveredRow.current = -1; dropHighlight(); }
                   },
                 } as const;
-                const rowClass = cn('group/row squircle flex h-[34px] shrink-0 cursor-default items-center gap-2 rounded-menu-row pe-1 ps-2.5 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
+                const rowClass = cn('group/row squircle flex h-control shrink-0 cursor-default items-center gap-2 rounded-menu-row pe-1 ps-2.5 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
                 // a fold: an agent's older models ("Show more"), or one of its backends
                 if (r.kind === 'legacy' || r.kind === 'subProvider') {
                   const name = r.kind === 'legacy' ? (r.isExpanded ? tr('chat.turn.showLess') : tr('apps.view.more')) : r.name;
