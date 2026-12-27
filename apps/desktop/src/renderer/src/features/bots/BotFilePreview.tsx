@@ -4,16 +4,17 @@
  * where they have it), Ask for permissions whatever the file says, computer use, the apps it works with, and its
  * routines (paused until turned on) and skills.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { offersFastMode, type AppToolkit } from '@appubot/protocol';
 import { cronToHuman, type BotFileAgent } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, SettingsCard, StatusOrb, Switch } from '../../components/ui';
+import { Button, EmptyState, SettingsCard, StatusOrb, Switch } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { COMPUTER_USE } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { AppLogoStack } from '../apps/AppRow';
+import { BotTile } from '../marketplace/CardArt';
 import { ModelPicker } from '../providers/ModelPicker';
 import { ROW_PICKER, Row } from './BotPanel';
 import type { BotFilePreviewState } from './botFileActions';
@@ -31,7 +32,7 @@ function useToolkits(slugs: readonly string[]): Pick<AppToolkit, 'slug' | 'name'
   return slugs.map((s) => found.find((t) => t.slug === s) ?? { slug: s, name: s.charAt(0).toUpperCase() + s.slice(1) });
 }
 
-export function BotFilePreview({ preview, agent, onAgent, computerUse, onComputerUse, onRetry, face }: {
+export function BotFilePreview({ preview, agent, onAgent, computerUse, onComputerUse, onRetry }: {
   preview: BotFilePreviewState;
   /** fetch a directory bot that couldn't be fetched again */
   onRetry?: () => void;
@@ -39,8 +40,6 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
   onAgent: (a: BotFileAgent) => void;
   computerUse: boolean;
   onComputerUse: (on: boolean) => void;
-  /** sets the bot's face (drawn smaller then) on a picture of its own (the Marketplace's gradient) */
-  face?: (face: ReactNode) => ReactNode;
 }) {
   const t = useT();
   const defaultProviderId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
@@ -58,13 +57,10 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
   }
   if (!file) return <div className="flex h-full items-center justify-center"><StatusOrb loading state="working" size={28} /></div>;
 
-  const look = file.look;
-  const size = face ? 36 : 56;
-  const avatar = look.character ? <BotAvatar figure={look.character} color={look.color} accessory={look.accessory ?? null} size={size} /> : <BotAvatar shape={look.shape} color={look.color} accessory={look.accessory ?? null} size={size} />;
   return (
     <div className="flex flex-col gap-3 pb-1">
       <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-        {face ? face(avatar) : avatar}
+        <BotTile look={file.look} size={56} />
         <div className="min-w-0 flex-1">
           <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{file.name}</div>
           {file.author ? <div dir="auto" className="truncate text-ui text-muted">{t('bots.preview.by', { name: file.author.name })}</div> : null}
