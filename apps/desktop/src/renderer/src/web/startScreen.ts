@@ -1,7 +1,7 @@
 // The web app's page before the app is in (web.html's `#start`, its own shape in grey blocks): it stays over the window,
 // the same picture, until what opens is there, then fades off it: the frame and the bots first, the page once it has been
 // read. Nothing waits for it. What it needs to know the next time, before the app has loaded, is kept on this device as
-// places and sizes, never a name (web/scheme-v3.js reads it, with the list's width and fold, the tabs and the theme, which
+// places and sizes, never a name (web/scheme-v4.js reads it, with the list's width and fold, the tabs and the theme, which
 // are kept where they belong).
 import { IS_WEB } from '../lib/platform';
 
@@ -43,7 +43,7 @@ export function endStart(page?: string | null): void {
   const last = document.documentElement.dataset.startPage;
   // its tab on screen last comes a moment after the bots do (chatTabState.ts), over the chat it opened on
   if (!page && last) { turning = setTimeout(() => leave(el), TURN_MS); return; }
-  if (!page || read.has(page) || last !== page || ![...el.querySelectorAll(`.sk-${page}, .sk-empty`)].some((s) => s.checkVisibility?.())) { leave(el); return; }
+  if (!page || read.has(page) || last !== page || !el.querySelector(`.sk-${page}`)?.checkVisibility?.()) { leave(el); return; }
   resting = page;
   el.setAttribute('data-rest', '');
   setTimeout(() => { if (resting === page) leave(el); }, REST_MS);
@@ -59,20 +59,39 @@ export function startPageRead(page: string): void {
 /** a shape of web.html's, for the same blocks in the app */
 export const startShape = (name: string): string => start()?.querySelector(`.sk-${name}`)?.innerHTML ?? '';
 
-/** the drawing's three cards, the two lines and the button of a page with nothing on it yet (EmptyPage.tsx), from the page's middle */
-function emptyBoxes(): number[][] | null {
-  const page = [...document.querySelectorAll<HTMLElement>('.empty-page')].find((x) => x.checkVisibility?.());
-  const panel = page?.closest('.page-panel')?.getBoundingClientRect();
-  const art = page?.querySelector('.empty-art')?.getBoundingClientRect();
-  if (!page || !panel || !art) return null;
-  const cards = ['left', 'right', 'middle'].map((at) => page.querySelector<HTMLElement>(`.empty-card[data-at="${at}"]`)).map((c) => (c ? [art.left + c.offsetLeft, art.top + c.offsetTop, c.offsetWidth, c.offsetHeight] : [0, 0, 0, 0]));
-  const inked = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
-  const words = ['.empty-title', '.empty-line', 'button'].map((s) => page.querySelector(s)).map((el) => (el?.tagName === 'BUTTON' ? el.getBoundingClientRect() : el && inked(el))).map((r) => (r ? [r.left, r.top, r.width, r.height] : [0, 0, 0, 0]));
-  return [...cards, ...words].map(([x, y, w, h]) => [x! - panel.left - panel.width / 2, y! - panel.top - panel.height / 2, w!, h!].map(Math.round));
+type Box = [x: number, y: number, w: number, h: number, round: number];
+/** a page's cards, tiles, days or steps */
+const THINGS = '.dash-card, [data-image-gallery] .group\\/tile > button, .plan-day, .wf-node[data-node]';
+/** laid over an empty board, whose own step is behind them */
+const STARTS = '.wf-start-card';
+
+/** What stands on the page on screen, from its corner; of one with nothing on it yet (EmptyPage.tsx), its drawing's three cards, its two lines and its button. */
+function ownBoxes(): { page: string; w: number; h: number; empty: boolean; boxes: Box[] } | null {
+  const card = document.querySelector<HTMLElement>('.content-card');
+  const panel = [...(card?.querySelectorAll('.page-panel') ?? [])].find((x) => x.checkVisibility?.());
+  if (!card || !panel) return null;
+  const at = panel.getBoundingClientRect();
+  const from = (r: { left: number; top: number; width: number; height: number }, round: number): Box => [r.left - at.left, r.top - at.top, r.width, r.height, round].map(Math.round) as Box;
+  const round = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+  const drawn = panel.querySelector('.empty-page');
+  const art = drawn?.querySelector('.empty-art')?.getBoundingClientRect();
+  let boxes: Box[];
+  if (drawn && art) {
+    const none = { left: at.left, top: at.top, width: 0, height: 0 };
+    const inked = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
+    boxes = ['left', 'right', 'middle'].map((side) => drawn.querySelector<HTMLElement>(`.empty-card[data-at="${side}"]`)).map((c) => (c ? from({ left: art.left + c.offsetLeft, top: art.top + c.offsetTop, width: c.offsetWidth, height: c.offsetHeight }, round(c)) : from(none, 0)));
+    boxes.push(...['.empty-title', '.empty-line', 'button'].map((s) => drawn.querySelector(s)).map((el) => (el ? from(el.tagName === 'BUTTON' ? el.getBoundingClientRect() : inked(el), 99) : from(none, 0))));
+  } else {
+    const things = [...panel.querySelectorAll(panel.querySelector(STARTS) ? STARTS : THINGS)].filter((x) => x.checkVisibility?.());
+    // scrolled down, the page's top isn't what is on screen: what was kept last holds
+    for (let up = things[0]?.parentElement; up && up !== panel; up = up.parentElement) if (up.scrollTop > 0) return null;
+    boxes = things.map((x) => ({ r: x.getBoundingClientRect(), x })).filter(({ r }) => r.bottom > at.top && r.top < at.bottom && r.right > at.left && r.left < at.right).slice(0, 42).map(({ r, x }) => from(r, round(x)));
+  }
+  return { page: card.dataset.page ?? '', w: Math.round(at.width), h: Math.round(at.height), empty: !!(drawn && art), boxes };
 }
 
 let keeping = false;
-/** Keeps, as the window is left, where the bots stand in the list, the Dashboard's cards' sizes and what a page with nothing on it yet has in its middle. */
+/** Keeps, as the window is left, where the bots stand in the list and what stands on the page. */
 function keepShape(): void {
   if (keeping) return;
   keeping = true;
@@ -87,15 +106,8 @@ function keepShape(): void {
       shape.pins = at.filter((x) => x.box.height >= 80 && x.face).slice(0, 6).map(({ face }) => [Math.round(face!.left + face!.width / 2 - 28 - box.left - 8), Math.round(face!.top + face!.height / 2 - 28 - top)]);
       shape.tools = document.querySelectorAll('.sidebar-top button').length;
     }
-    const board = document.querySelector<HTMLElement>('.dash-box');
-    if (board?.offsetWidth && !document.documentElement.hasAttribute('data-narrow')) {
-      const cards = [...board.querySelectorAll<HTMLElement>('[data-slot]')].filter((c) => c.querySelector('.dash-card'));
-      const grid = cards[0]?.parentElement?.getBoundingClientRect();
-      const cell = grid ? (grid.width + 8) / 4 : 1;
-      shape.cards = cards.slice(0, 12).map((c) => { const r = c.getBoundingClientRect(); return [Math.round((r.width + 8) / cell), Math.round((r.height + 8) / 144)]; });
-      if (grid) shape.bar = Math.round(board.getBoundingClientRect().right - grid.right);
-    }
-    shape.empty = emptyBoxes();
+    const own = document.documentElement.hasAttribute('data-narrow') ? null : ownBoxes();
+    if (own) shape.own = own.boxes.length ? own : undefined;
     try { localStorage.setItem(KEY, JSON.stringify({ ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as object), ...shape })); } catch { /* storage off or spoilt: the plain shape */ }
   };
   window.addEventListener('pagehide', keep);
