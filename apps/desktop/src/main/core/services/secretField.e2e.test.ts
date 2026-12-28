@@ -33,6 +33,15 @@ box.pack_start(Gtk.Label(label='User name and Password'), False, False, 0)
 w.add(box); w.show_all(); Gtk.main()
 `;
 
+/** a dock along the top of the screen, over the upper edge of the browser's window */
+const DOCK = `
+import gi
+gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0')
+from gi.repository import Gtk, Gdk
+w = Gtk.Window(title='Test dock'); w.set_type_hint(Gdk.WindowTypeHint.DOCK); w.set_keep_above(True)
+w.set_default_size(Gdk.Screen.get_default().get_width(), 28); w.move(0, 0); w.show_all(); Gtk.main()
+`;
+
 const PAGES: Record<string, string> = {
   login: `<h2>Login Page: Username and Password</h2><p>Enter your Username and Password below.</p>
     <label>Username <input id=u></label><p><label>Password <input id=p type=password></label><p><button>Login</button>`,
@@ -151,6 +160,26 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
       expect(await held()).toEqual({ u: SECRET, p: SECRET });
     }
   }, 90_000);
+
+  it('types into a window with a dock over its edge, still only into the right field', async () => {
+    const dock = spawn('python3', ['-c', DOCK], { stdio: 'ignore' });
+    try {
+      const cua = (await core.services.computer.cuaCall())!;
+      const windows = async () => ((await cua('list_windows', { on_screen_only: true })).structured?.windows ?? []) as { title?: string; window_id?: number; z_index?: number; bounds?: { y: number } }[];
+      for (let i = 0; i < 50 && !(await windows()).some((w) => w.title === 'Test dock'); i++) await sleep(100);
+      const all = await windows();
+      const [bar, page] = [all.find((w) => w.title === 'Test dock')!, all.find((w) => w.window_id === at.windowId)!];
+      expect(bar.z_index!).toBeGreaterThan(page.z_index!);
+      expect(page.bounds!.y).toBeLessThan(28);
+      await open('login');
+      expect(await fill('password', { label: 'Username' })).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
+      expect(await fill('username', { label: 'Username' })).toMatchObject({ ok: true });
+      expect(await fill('password')).toMatchObject({ ok: true });
+      expect(await held()).toEqual({ u: SECRET, p: SECRET });
+    } finally {
+      dock.kill();
+    }
+  }, 60_000);
 
   it('goes by the number the bot read, and refuses the number of another field', async () => {
     await open('login');
