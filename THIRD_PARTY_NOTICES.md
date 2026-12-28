@@ -345,6 +345,12 @@ SOFTWARE.
 - `app-store.svg`: Apple's "Download on the App Store" badge (black, US-UK), from https://developer.apple.com/app-store/marketing/guidelines/. App Store and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries.
 - `google-play.png`: Google's "Get it on Google Play" badge, from https://play.google.com/intl/en_us/badges/. Google Play and the Google Play logo are trademarks of Google LLC.
 
+## The browsers' logos
+
+`apps/desktop/src/renderer/src/assets/browser-logos`, shown in Settings, Devices beside each browser a person is signed in with.
+
+- `arc.svg`, `brave.svg`, `chrome.svg`, `edge.svg`, `firefox.svg`, `opera.svg`, `safari.svg`: from SVG Logos (https://github.com/gilbarbara/logos, CC0 1.0). Each is a trademark of its owner (The Browser Company, Brave Software, Google LLC, Microsoft Corporation, the Mozilla Foundation, Opera Norway AS and Apple Inc.), used only to say which browser it is.
+
 ## The README's logos
 
 `assets/readme/logos`, used in the README only (the download buttons and the Telegram question); nothing in the app uses them.

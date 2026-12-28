@@ -353,6 +353,8 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       if (state === 'connected') startPresence(client); else stopPresence();
       // a shared plan's or team's cloud refused: the account says whether the person is still on it (asked once for each drop)
       if (state === 'unauthorized' && team && 'wire' in info && !askedWhy) { askedWhy = true; void loadCloud(true); }
+      // signed out from another device: this browser signs out too, and forgets what it kept
+      if (state === 'unauthorized' && webBrain && !team && 'refusal' in client && client.refusal === 'revoked') void cloudCall('cloudAccount.signOut', {}).catch(() => undefined);
       if (state === 'connected') askedWhy = false;
       if (state === 'connected' && was !== 'connected') void loadCloud(!webBrain);
       else if (state === 'closed' && was === 'connected' && !selfClosed && !webBrain) void loadCloud();

@@ -17,7 +17,8 @@ import {
 } from '@appubot/protocol';
 import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, serverOfSlot, teamOfSlot } from '@appubot/chat-core';
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
-import { browserName, browserOs, kvGet, kvSet } from './webNative';
+import { browserTitle, readBrowser } from './browserInfo';
+import { kvGet, kvSet } from './webNative';
 import { copyKey, forgetKept, hidePage, keepStart, lastSlot, readAhead, readKeptCopy } from './kept';
 import { PERSON_KEY, clearStorage, pagePerson, storageIsMine } from './ownStorage';
 import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
@@ -79,7 +80,6 @@ export function signInUrl(): string {
   return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent(next)}`;
 }
 
-const OS_LABEL = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' } as const;
 
 let leaving = false;
 /** Signed in as somebody else by now (in another tab): this page is the last person's, so it goes and theirs comes. */
@@ -165,7 +165,7 @@ export class WebCore implements GatewayLike {
     this.settings = this.loadSettings();
     this.api = new CloudApi({ baseUrl: `${origin}${WEB_BASE}`, token: null, fetch: webFetch(), onUnauthorized: () => this.toSignIn() });
     // the brain's gateway on this origin: its ticket and files with the page's own cookie (features/brain/brainWire.ts)
-    setWebBrainTransport((account) => webTransport({ origin, base: WEB_BASE, header: WEB_HEADER, fetch: webFetch(), person: pagePerson(), deviceId: () => this.pairId(), deviceName: this.device().name, ...(account ? { account } : {}) }));
+    setWebBrainTransport((account) => webTransport({ origin, base: WEB_BASE, header: WEB_HEADER, fetch: webFetch(), person: pagePerson(), deviceId: () => this.pairId(), describe: () => ({ name: this.device().name, browser: readBrowser() }), ...(account ? { account } : {}) }));
     // the brain's plan and usage for Settings › Usage, with the page's own session (no Mac follows the brain here)
     // (the cookie is the session: webFetch drops the bearer this placeholder makes)
     const brain = new BrainClient({ baseUrl: `${origin}${WEB_BASE}`, token: () => 'cookie', fetch: webFetch() });
@@ -253,20 +253,18 @@ export class WebCore implements GatewayLike {
   }
 
   private makeSnapshot(): Snapshot {
-    const os = browserOs();
     return {
       bots: [], threads: [], providers: [], pendingPermissions: [], devices: [], routines: [], channels: [], skills: [], groups: [], characters: [],
       computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } } as unknown as Snapshot['computer'],
       settings: this.settings,
-      system: { ...emptySystem(), hostName: `${browserName()} on ${OS_LABEL[os]}` },
+      system: { ...emptySystem(), hostName: browserTitle(readBrowser()) },
     };
   }
 
   /* ---------- the account ---------- */
 
   private device(): CloudDevice {
-    const os = browserOs();
-    return { name: `${browserName()} on ${OS_LABEL[os]}`.slice(0, 80), platform: 'web' };
+    return { name: browserTitle(readBrowser()).slice(0, 80), platform: 'web' };
   }
 
   private pairId(): string {
@@ -360,7 +358,12 @@ export class WebCore implements GatewayLike {
         if (this.paying && this.paying.was !== boughtOf(view)) this.stopPaying();
         return view;
       } catch (e) {
-        if (e instanceof CloudApiError && e.status === 401) { this.toSignIn(); return this.view; }
+        if (e instanceof CloudApiError && e.status === 401) {
+          // signed out from another device, or its time is up: nothing of theirs stays, unless this browser is somebody else's by now
+          if (storageIsMine()) { clearStorage(); void kvSet('chatPicture', undefined).catch(() => undefined); }
+          this.toSignIn();
+          return this.view;
+        }
         return this.publish({ error: e instanceof Error ? e.message : String(e) });
       }
     })().finally(() => { this.reading = null; });

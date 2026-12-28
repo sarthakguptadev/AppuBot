@@ -5,6 +5,7 @@
  * no-op, and the pages that offer it say so (`IS_WEB` in lib/platform.ts).
  */
 import type { AppuBotDesktopApi } from '../../../preload/api';
+import { browserTitle, readBrowser } from './browserInfo';
 import { storageIsMine } from './ownStorage';
 import { webAnalytics } from './webAnalytics';
 
@@ -18,18 +19,6 @@ export function browserOs(): Os {
   if (p.includes('win')) return 'win32';
   return 'linux';
 }
-
-/** "Chrome", "Safari", "Firefox", "Edge": how this browser shows in a computer's device list */
-export function browserName(): string {
-  const ua = navigator.userAgent;
-  if (/Edg\//.test(ua)) return 'Edge';
-  if (/Firefox\//.test(ua)) return 'Firefox';
-  if (/Chrome\//.test(ua)) return 'Chrome';
-  if (/Safari\//.test(ua)) return 'Safari';
-  return 'Browser';
-}
-
-const OS_NAME: Record<Os, string> = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' };
 
 /** Files picked with the browser's own dialog (`accept` from the filters), or none when it is closed. */
 export function pickWithBrowser(opts: { multiple?: boolean; accept?: string } = {}): Promise<File[]> {
@@ -231,7 +220,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
         return p.state === 'granted' ? 'granted' : p.state === 'denied' ? 'denied' : 'not-asked';
       } catch { return mic; }
     },
-    computerName: async () => `${browserName()} on ${OS_NAME[os]}`,
+    computerName: async () => browserTitle(readBrowser()),
     atComputer: async () => document.visibilityState === 'visible' && document.hasFocus(),
     relaunch: () => window.location.reload(),
     onQuitRequest: off,

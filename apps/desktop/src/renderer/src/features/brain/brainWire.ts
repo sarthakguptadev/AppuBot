@@ -14,7 +14,7 @@
  * chats as before.
  */
 import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
-import type { FileAttachment } from '@appubot/protocol';
+import type { DeviceBrowser, DeviceIdentity, FileAttachment } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
 import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -39,8 +39,8 @@ export interface BrainWireTransport {
   open?: (url: string) => WebSocketLike;
   /** the id this window goes by there, once known */
   deviceId(): string;
-  /** what this window is called there (the desktop's: this computer's name) */
-  deviceName?: string;
+  /** what this window is called there, and the browser it is in (the desktop's: this computer's name) */
+  describe?(): { name: string; browser?: DeviceBrowser };
   /** one of the gateway's own paths (`/files/<id>`, `/pages/<id>`, `/api/files`) with the session */
   fetch: typeof fetch;
 }
@@ -92,7 +92,7 @@ export function desktopTransport(account?: string): BrainWireTransport {
  * says whose it is (`person`) opens the socket with that cookie, no ticket first; a socket refused that way goes on
  * with a ticket, whose answer says why.
  */
-export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; deviceName?: string; account?: string; person?: string | null; fetch?: typeof fetch }): BrainWireTransport {
+export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; describe?: BrainWireTransport['describe']; account?: string; person?: string | null; fetch?: typeof fetch }): BrainWireTransport {
   const backend = `${o.origin}${o.base}`;
   let own = !!o.person;
   const send = (url: string, init?: RequestInit): Promise<Response> => {
@@ -113,7 +113,7 @@ export function webTransport(o: { origin: string; base: string; header: string; 
       return ws as unknown as WebSocketLike;
     },
     deviceId: o.deviceId,
-    ...(o.deviceName ? { deviceName: o.deviceName } : {}),
+    ...(o.describe ? { describe: o.describe } : {}),
     socketUrl: async () => {
       if (own) return `${brainGatewayBase(backend).replace(/^http/, 'ws')}${brainPathFor(`/ws?person=${encodeURIComponent(o.person!)}`, o.account)}`;
       const r = await send(`${backend}/v1/brain/ticket`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o.account ? { account: o.account } : {}) });
@@ -165,9 +165,10 @@ const CONNECT_TIMEOUT_MS = 20_000;
  * window's blobs, cloudClient.ts) and `upload` through `/api/files` as a computer takes one.
  */
 export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[] } = {}): GatewayLike & { wireFetch: typeof fetch } & Pick<GatewayClient, 'retell'> {
-  const device = {
+  const device: DeviceIdentity = {
     id: IS_WEB ? t.deviceId() : 'pending',
-    name: t.deviceName ?? (IS_WEB ? 'AppuBot on the web' : macName()),
+    name: IS_WEB ? 'AppuBot on the web' : macName(),
+    ...t.describe?.(),
     platform: IS_WEB ? 'web' as const : 'desktop' as const,
     ...(o.appVersion ?? native().version ? { appVersion: o.appVersion ?? native().version } : {}),
   };
@@ -184,6 +185,8 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
         // the id the core pairs this install as (known with its first ticket)
         const id = t.deviceId();
         if (id) device.id = id;
+        // what tells some browsers apart is there only once the page has been open a moment
+        Object.assign(device, t.describe?.());
         return url;
       },
       ...(t.open ? { open: t.open } : {}),
