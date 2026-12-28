@@ -36,12 +36,6 @@ export function SignedInGroup({ selfId, now }: { selfId: string | null; now: num
         action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
       >
         {devices.map((d) => <Row key={d.id} device={d} self={d.id === selfId} now={now} onSignOut={() => ask(t('devices.signOut.title', { name: d.name }), [d])} />)}
-        {!others.length ? (
-          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy text-muted')}>
-            <Tile><Icon icon={Smartphone} size={18} /></Tile>
-            <span className="min-w-0 flex-1 text-balance">{t('devices.signedIn.none')}</span>
-          </div>
-        ) : null}
       </SettingsGroup>
       {others.length > 1 ? (
         <div className="flex justify-end">
