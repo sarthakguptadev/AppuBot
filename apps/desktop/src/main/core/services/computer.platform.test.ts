@@ -516,6 +516,8 @@ describe('a saved item, for one field', () => {
   /** a password field on an X11 desktop, typed into in parts: `parts` is how much of each send arrives */
   const linux = async (parts: number[], focused: (asked: number) => FocusedElement | 'covered' | undefined) => {
     let asked = 0;
+    let arrived = 0;
+    const heard: string[] = [];
     const { backend, calls } = fakeCua('linux', {
       list_windows: () => ok({ windows: [win(42, 7, 50)] }),
       get_window_state: () => ({
@@ -525,33 +527,36 @@ describe('a saved item, for one field', () => {
         }),
         images: [{ mimeType: 'image/png', dataBase64: PNG }],
       }),
-      type_text: (a) => { const n = parts.shift(); return n === undefined ? ok({}, 'typed') : incomplete(n, a.text); },
-    }, { linuxFocus: { at: async () => focused(asked++) } });
+      type_text: (a) => { const n = parts.shift(); arrived += n ?? String(a.text).length; return n === undefined ? ok({}, 'typed') : incomplete(n, a.text); },
+    }, { linuxFocus: { at: async () => focused(asked++), still: async () => password, holds: async () => arrived, room: async () => ({ selected: 0 }) }, onCall: (name) => heard.push(name) });
     await backend.init();
     await backend.windowSnapshot({ pid: 42, windowId: 7, maxElements: 300, maxWidth: 2048 });
     const done = backend.act({ type: 'type', pid: 42, windowId: 7, element: 's1:0', text: MADE_UP }, { desktop: false, front: true, pt: { x: 200, y: 100 }, into: 'password' });
-    return { done, sent: () => calls.filter((c) => c.name === 'type_text').map((c) => c.args.text) };
+    return { done, heard, sent: () => calls.filter((c) => c.name === 'type_text').map((c) => c.args.text) };
   };
   const password: FocusedElement = { role: 'password text', name: 'Password', editable: true };
 
   it('sends the rest of a text that arrived in part only while the same field has the keyboard', async () => {
-    const same = await linux([4, 3], () => password);
+    const same = await linux([2, 1], () => password);
     await expect(same.done).resolves.toEqual({ text: 'Typed.' });
-    expect(same.sent()).toEqual([MADE_UP, '-up-1234', '-1234']);
+    expect(same.sent()).toEqual(['made', 'de', 'e', '-up-', '1234']);
+    // how many pieces there were stays out of the timing and the log
+    expect(same.heard).toContain('get_window_state');
+    expect(same.heard).not.toContain('type_text');
     const other: (FocusedElement | 'covered' | undefined)[] = [{ role: 'entry', name: 'Username', editable: true }, { ...password, name: 'Repeat it' }, { ...password, role: 'entry' }, { ...password, editable: false }, 'covered', undefined];
     for (const then of other) {
-      const moved = await linux([4], (n) => (n ? then : password));
+      const moved = await linux([2], (n) => (n ? then : password));
       const why = await moved.done.then(() => '', (e: Error) => e.message);
       expect(why).toMatch(/part of it may have been typed.*clear the field/i);
       expect(why).not.toContain(MADE_UP);
-      expect(moved.sent()).toEqual([MADE_UP]);
+      expect(moved.sent()).toEqual(['made']);
     }
   });
 
   it('says so when the rest never arrives', async () => {
-    const never = await linux([1, 1, 1, 1, 1, 1], () => password);
+    const never = await linux([1, 1, 0], () => password);
     await expect(never.done).rejects.toThrow('part of it may have been typed');
-    expect(never.sent()).toHaveLength(6);
+    expect(never.sent()).toEqual(['made', 'ade', 'de']);
   });
 
   it('checks no field on Wayland, where Cua’s own ladder types', () => {

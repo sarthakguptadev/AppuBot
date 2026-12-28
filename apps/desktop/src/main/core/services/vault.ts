@@ -208,7 +208,7 @@ export class VaultService {
     }
     const r = await computer.typeSecret({ type: 'type', text: got.value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId, p.field);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
-    return { ok: true, text: `Typed the ${what} of “${item.name}”${got.secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
+    return { ok: true, text: `Typed the ${what} of “${item.name}”${got.secret ? ' (hidden from you)' : ''}. ${r.text ?? 'Look at the window if you need to check where it went.'}` };
   }
 
   /**
@@ -237,7 +237,7 @@ export class VaultService {
     if (!value) throw new RpcError('not_found', `“${login.name}” has no ${what} saved.`);
     const r = await computer.typeSecret({ type: 'type', text: value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId, p.field);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
-    return { ok: true, text: `Typed the ${what} of “${login.name}”${secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
+    return { ok: true, text: `Typed the ${what} of “${login.name}”${secret ? ' (hidden from you)' : ''}. ${r.text ?? 'Look at the window if you need to check where it went.'}` };
   }
 
   /** Put an API key in this bot's keys file, after the user's "Allow" (once per chat), and say where it is. */

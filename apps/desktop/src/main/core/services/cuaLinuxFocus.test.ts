@@ -9,7 +9,7 @@ const root = '/org/a11y/atspi/accessible/';
 const states = (low: number): string => `   array [\n      uint32 ${low}\n      uint32 64\n   ]\n`;
 const at = (path: string): string => `   struct {\n      :1.7      ${root}${path}   }\n`;
 
-function bus(o: { list?: boolean; active?: boolean; focused?: boolean | 'given'; role?: string; name?: string } = {}) {
+function bus(o: { list?: boolean; active?: boolean; focused?: boolean | 'given'; role?: string; name?: string; selection?: number[]; attributes?: string; chars?: string; gone?: boolean } = {}) {
   const calls: string[] = [];
   let given = false;
   const run = async (args: string[]): Promise<string> => {
@@ -23,9 +23,13 @@ function bus(o: { list?: boolean; active?: boolean; focused?: boolean | 'given';
     if (method === `${A}Accessible.GetChildren`) return `   array [\n      struct {\n         :1.7         ${root}1      }\n${o.list ? `      struct {\n         :1.7         ${root}2      }\n` : ''}   ]\n`;
     if (method === `${A}Component.GetAccessibleAtPoint`) return path.endsWith('/2') ? at('22') : path.endsWith('/1') && !o.list ? at('11') : at('null');
     if (method === `${A}Component.GrabFocus`) { given = true; return '   boolean true\n'; }
+    if (method === `${A}Accessible.GetState` && o.gone) return states(0x40);
     if (method === `${A}Accessible.GetState`) return states(path.endsWith('/1') ? (o.active === false ? 0 : 2) : 0x980 | (o.focused === true || (o.focused === 'given' && given) ? 0x1000 : 0));
     if (method === `${A}Accessible.GetRoleName`) return `   ${o.role ?? 'password text'}\n`;
     if (rest[1] === 'string:Name') return `   variant       ${o.name ?? 'Password'}\n`;
+    if (rest[1] === 'string:CharacterCount') { if (!o.chars) throw new Error('no text here'); return `   variant       int32 ${o.chars}\n`; }
+    if (method === `${A}Text.GetSelection`) return `   int32 ${o.selection?.[0]}\n   int32 ${o.selection?.[1]}\n`;
+    if (method === `${A}Accessible.GetAttributes`) return `   array [\n      dict entry(\n         ${o.attributes}      )\n   ]\n`;
     if (rest[1] === 'string:Parent') return `   variant ${at('1')}`;
     throw new Error(`not asked in this test: ${method}`);
   };
@@ -43,6 +47,26 @@ describe('the field with the keyboard (Linux)', () => {
   it('gives it the keyboard first when asked', async () => {
     expect(await bus({ focused: 'given' }).focus.at(42, { x: 1, y: 1 })).toBeUndefined();
     expect(await bus({ focused: 'given', role: 'entry', name: '' }).focus.at(42, { x: 1, y: 1 }, true)).toEqual({ role: 'entry', name: '', editable: true });
+  });
+
+  it('says of the element it named, without looking for it again, whether it still has the keyboard, what it holds and what more it takes', async () => {
+    const o = { focused: true, active: true, selection: [2, 5], attributes: 'maxlength        8', chars: '12', gone: false };
+    const b = bus(o);
+    expect([await b.focus.still(), await b.focus.holds(), await b.focus.room()]).toEqual([undefined, undefined, { selected: 0 }]);
+    await b.focus.at(42, { x: 1, y: 1 });
+    const looked = b.calls.length;
+    expect(await b.focus.still()).toEqual({ role: 'password text', name: 'Password', editable: true });
+    expect(await b.focus.holds()).toBe(12);
+    expect(await b.focus.room()).toEqual({ selected: 3, most: 8 });
+    expect(b.calls.slice(looked).filter((c) => /GetChildren|GetAccessibleAtPoint|GrabFocus/.test(c))).toEqual([]);
+    Object.assign(o, { selection: [0, 0], attributes: 'id        p', chars: undefined });
+    expect([await b.focus.holds(), await b.focus.room()]).toEqual([undefined, { selected: 0 }]);
+    o.active = false;
+    expect(await b.focus.still()).toBeUndefined();
+    Object.assign(o, { active: true, focused: false });
+    expect(await b.focus.still()).toBeUndefined();
+    o.gone = true;
+    expect(await b.focus.holds()).toBe('gone');
   });
 
   it('says when a list of the app’s own is over it', async () => {
