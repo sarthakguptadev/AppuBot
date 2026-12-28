@@ -6,6 +6,7 @@ import { Check, ChevronRight, ExternalLink, Plus, Search } from '../../component
 import { Badge, Button, Dialog, FIELD_LABEL, Field, Icon, Input, SETTINGS_CARD, SETTINGS_ROW_DESCRIPTION, SettingsSegmented, Switch, Textarea, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
+import { useBrainCloud } from '../brain/BrainChatNotice';
 import { useThisComputer } from '../cloud/thisComputer';
 import { byId, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -178,6 +179,8 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
   const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
   const computer = useThisComputer();
+  // where a server is an agent of its own, OpenCode isn't used for it
+  const cloud = useBrainCloud();
   const noList = preset?.models === 'none';
 
   const address = (): string => {
@@ -244,12 +247,12 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
       ...(preset ? { preset: preset.id, api, fields } : own ? { api } : {}),
     }, { errorTitle: tr('agents.custom.saveFailed', { name: name.trim() }) });
     if (!res) return setSaving(false);
-    const hint = await makeOpenCodeReady();
+    const hint = cloud ? undefined : await makeOpenCodeReady();
     await Promise.all([reloadEndpoints(), refreshProviders()]);
     setSaving(false);
     (hint ? pushToast : pushDone)({
       title: edit ? tr('agents.custom.saved', { name: res.name }) : tr('agents.custom.added', { name: res.name }),
-      body: hint ?? tn('agents.custom.inList', res.models.length),
+      ...(cloud ? {} : { body: hint ?? tn('agents.custom.inList', res.models.length) }),
       level: hint ? 'warning' : 'success',
     });
     onDone();
