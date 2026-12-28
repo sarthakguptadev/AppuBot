@@ -956,7 +956,7 @@ export const en = {
   'shared.plan.seatsUpTo': 'Up to {count} users',
   // a plan card where bots work in the cloud; the first is the small line under a number ("500" "Usage Credits a month")
   'shared.plan.creditsMonth': 'Usage Credits a month',
-  'shared.plan.creditsFor': 'Credits pay for cloud computers and Claude',
+  'shared.plan.creditsFor': 'Credits pay for cloud computers and AI',
   'shared.plan.computersAtOnce_one': '{count} cloud computer at once',
   'shared.plan.computersAtOnce_other': '{count} cloud computers at once',
   'shared.plan.noMessageLimits': 'No message limits',
@@ -964,6 +964,8 @@ export const en = {
   'shared.plan.free.cloudDays_other': '{count} days in the cloud',
   'shared.plan.free.credits_one': '{count} Usage Credit for a cloud computer',
   'shared.plan.free.credits_other': '{count} Usage Credits for a cloud computer',
+  'shared.plan.free.aiCredits_one': '{count} Usage Credit for AI (DeepSeek)',
+  'shared.plan.free.aiCredits_other': '{count} Usage Credits for AI (DeepSeek)',
   'shared.paywall.contact': 'Need more than {count} people, or want to self-host?',
   'shared.paywall.contactUs': 'Contact us',
   'shared.workspace.full': 'Your {plan} plan takes up to {count} people.',
