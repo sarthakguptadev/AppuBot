@@ -52,9 +52,9 @@ export function failureKind(error: string | undefined): FailureKind {
  * The failure as the card says it. `agentName`: what runs the bot ("Claude Code", "OpenCode"), named where it is the
  * thing to fix; `asked`: the turn answered a message of the user's, so it can be sent again.
  */
-/** `stopReason`: the message's own; `PLAN_REQUIRED` is a turn the account's plan has no AI for, whatever its words. `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
+/** `stopReason`: the message's own; `PLAN_REQUIRED` is a turn the account's plan has no AI for, whatever its words, which are said where they tell that something is used up. `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
 export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean; fresh?: boolean; stopReason?: string }): TurnFailure {
-  if (who.stopReason === PLAN_REQUIRED) return { kind: 'plan', title: t('shared.turn.plan.title', { bot: who.botName }), body: '', fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  if (who.stopReason === PLAN_REQUIRED) return { kind: 'plan', title: t('shared.turn.plan.title', { bot: who.botName }), body: /\bused up\b/i.test(error ?? '') ? clip(error!.trim(), 400) : '', fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   const kind = failureKind(error);
   const agent = who.agentName?.trim() || t('shared.turn.itsAi');
   const bot = who.botName;
