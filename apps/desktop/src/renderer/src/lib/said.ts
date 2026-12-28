@@ -78,7 +78,8 @@ export function spotShown(id: string, kind: SpotKind): () => void {
       if (spots.has(id)) return;
       const now = Date.now();
       if (!useSaid.getState().list.some((x) => x.at === id)) return;
-      const moves = (x: Said) => now - x.ts < JUST_SAID_MS && x.from.ids.length > 0;
+      // closed by the person since: they have read it
+      const moves = (x: Said) => now - x.ts < JUST_SAID_MS && touched <= x.ts && x.from.ids.length > 0;
       const stays = (x: Said) => id.startsWith('chat:') && !x.life;
       useSaid.setState((s) => ({ list: s.list.filter((x) => x.at !== id || moves(x) || stays(x)).map((x) => (x.at === id && moves(x) ? { ...x, at: spotFor(x.from) } : x)) }));
     });
@@ -89,6 +90,8 @@ export function spotShown(id: string, kind: SpotKind): () => void {
 /** a call started this long after a press has nothing to do with it (a list that reads itself again) */
 const PRESS_MS = 10_000;
 let presses: Place[] = [];
+/** the last key or press, whatever it was for */
+let touched = 0;
 
 function around(target: EventTarget | null): string[] {
   const ids: string[] = [];
@@ -104,7 +107,9 @@ export function pressed(target: EventTarget | null): void {
     if (last) presses = [...presses.slice(0, -1), { ...last, ts: Date.now() }];
     return;
   }
-  presses = [...presses.slice(-3), { ids, ts: Date.now() }];
+  // typing in a dialog is one press, so what opened it isn't forgotten
+  const same = !!ids[0] && presses.at(-1)?.ids[0] === ids[0];
+  presses = [...(same ? presses.slice(0, -1) : presses.slice(-3)), { ids, ts: Date.now() }];
 }
 
 /** Where the person just pressed, to keep for a call that may fail later. */
@@ -132,6 +137,7 @@ export function watchPresses(): void {
   if (watching) return;
   watching = true;
   const on = (e: Event): void => {
+    touched = Date.now();
     if (e instanceof KeyboardEvent && !(e.key === 'Enter' || e.key === ' ' || e.key === 'Delete' || e.key === 'Backspace' || e.metaKey || e.ctrlKey)) return;
     if (e.target instanceof Element && e.target.closest('[data-said-note]')) return;
     pressed(e.target);
@@ -187,4 +193,4 @@ export async function failuresOf(work: () => void | Promise<void>): Promise<Said
 }
 
 /** For tests. */
-export function resetSaid(): void { useSaid.setState({ list: [] }); spots.clear(); presses = []; }
+export function resetSaid(): void { useSaid.setState({ list: [] }); spots.clear(); presses = []; touched = 0; }

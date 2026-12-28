@@ -120,7 +120,7 @@ export default function App() {
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
-      {IS_WEB ? null : <Toaster />}
+      <Toaster />
       <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>

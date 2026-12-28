@@ -109,6 +109,9 @@ function readTeach(): void {
 /** The bot whose chat a thread is. */
 const botOfThread = (threadId: string): string | undefined => getState().threads.find((t) => t.id === threadId)?.botId;
 
+/** the last warning said over the page on the web */
+let warned: { id: string; ts: number } | null = null;
+
 function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
   switch (event) {
     case 'hello':
@@ -495,7 +498,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // on the web its chat, its room or its workflow has it, with the marks on their rows and tabs; a warning that belongs
       // to none of them is the strip over the page
       if (IS_WEB) {
-        if (!wf && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT });
+        if (!wf && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) { pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT }); warned = { id: n.id, ts: n.ts }; }
         return;
       }
       const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, ...(wf ? { workflowId: wf, ...(n.workflowStep ? { workflowStep: n.workflowStep } : {}) } : { threadId: n.threadId }), ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
@@ -509,9 +512,15 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'brain.updated':
     case 'brain.entry':
     case 'brain.live':
-    case 'brain.notice':
     case 'brain.resync':
       return;
+    case 'brain.notice': {
+      // a limit, storage or the free week also comes as the plain notice just before it: on the web the chat's own notice
+      // and Usage say those
+      const n = payload as P<'brain.notice'>;
+      if (IS_WEB && warned?.ts === n.at && n.code !== 'plan_reconnect') dismissToast(warned.id);
+      return;
+    }
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;

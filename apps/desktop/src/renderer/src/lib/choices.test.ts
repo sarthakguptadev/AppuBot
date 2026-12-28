@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '@appubot/protocol';
 
 vi.mock('./native', () => ({ native: () => ({ version: '1' }) }));
-vi.mock('./platform', () => ({ MACHINE: 'Mac' }));
+vi.mock('./platform', () => ({ MACHINE: 'Mac', IS_WEB: false }));
 
 /** Requests the test answers by hand, in its own time. */
 const sent: { method: string; params: Record<string, unknown>; resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];

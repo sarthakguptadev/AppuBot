@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Info, XCircle } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
+import { IS_WEB } from '../../lib/platform';
 import { TOAST_DESCRIPTION, TOAST_PADDING, TOAST_TILE, TOAST_TITLE, ToastClose, ToastIcon, ToastSurface } from '../../components/rare/Toast';
 import { ProviderMark } from '../providers/providerLogos';
 import { dismissToast, pushToast, useStore, type Toast } from '../../lib/store';
@@ -179,8 +180,12 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
 // in the dev app and in a mock build (bench/shots.mjs shoots it)
 const PREVIEW = (import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof location !== 'undefined' && new URLSearchParams(location.search).get('toasts') === '1';
 
-/** The in-app notices (notification events, errors, confirmations), top right under the header. */
+/** The desktop app's notices (notification events, errors, confirmations). The web app has none: lib/said.ts. */
 export function Toaster() {
+  return IS_WEB ? null : <Stack />;
+}
+
+function Stack() {
   const toasts = useStore((s) => s.toasts);
   const [hover, setHover] = useState(false);
   const [heights, setHeights] = useState<Record<string, number>>({});
