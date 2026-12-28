@@ -85,8 +85,8 @@ function Row({ device: d, self, now, onSignOut }: { device: Device; self: boolea
             </div>
             <div className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>
               <div className="hidden wrap-anywhere @min-[420px]:block">{line(browser, place, seen)}</div>
-              {/* a phone's width: the place on a line of its own, and which one this is in the time's place */}
-              <div className="truncate @min-[420px]:hidden">{line(browser, self ? t('devices.this') : seen)}</div>
+              {/* a phone's width: the place on a line of its own, and which one this is in the time's place, first so it is never what is cut off */}
+              <div className="truncate @min-[420px]:hidden">{line(self ? t('devices.this') : seen, browser)}</div>
               {place ? <div className="truncate @min-[420px]:hidden">{place}</div> : null}
             </div>
           </>
