@@ -58,11 +58,18 @@ const FIELD_KEY: Record<string, Parameters<typeof t>[0]> = {
   region: 'agents.add.field.region', account: 'agents.add.field.account', gateway: 'agents.add.field.gateway', host: 'agents.add.field.host',
 };
 
+/** What a row of the new cloud needs ("Plan · API key"): an agent built in there runs on either, so it isn't one of them unless it is the only way. */
+function cloudNeeds(i: AddItem): string[] {
+  const ways = i.ways.filter((w) => !(w.kind === 'agent' && w.provider?.builtin));
+  const plan = ways.some((w) => w.kind === 'plan') ? [t('agents.add.plan')] : [];
+  return ways.length ? [...plan, ...ways.filter((w) => w.kind !== 'plan').map(wayLabel)] : i.ways.map(wayLabel);
+}
+
 /** One line per row: its mark, its name, and what it is (Agent · Key) or that it's here already. */
-function ListRow({ item, added, locked, onOpen }: { item: AddItem; added: boolean; locked: boolean; onOpen: () => void }) {
+function ListRow({ item, added, locked, cloud, onOpen }: { item: AddItem; added: boolean; locked: boolean; cloud: boolean; onOpen: () => void }) {
   const tr = useT();
   const off = isUnavailable(item);
-  const kinds = [...new Set(item.ways.map(wayLabel).filter(Boolean))].join(' · ');
+  const kinds = [...new Set((cloud ? cloudNeeds(item) : item.ways.map(wayLabel)).filter(Boolean))].join(' · ');
   return (
     <button
       type="button" onClick={onOpen} aria-disabled={locked || undefined}
@@ -81,6 +88,7 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
   const tr = useT();
   const [query, setQuery] = useState('');
   const plans = usePlans((s) => s.view?.plans);
+  const cloud = useBrainCloud();
   const endpoints = useEndpoints();
   const here = useMemo(() => new Set(endpoints.map((e) => e.preset ?? (e.kind === 'openai' ? CUSTOM_PRESET_ID : e.kind))), [endpoints]);
   const shown = searchAdd(items, query, itemName);
@@ -92,7 +100,7 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
       </div>
       {shown.length ? (
         <div className={cn(SETTINGS_CARD, 'min-h-0 overflow-y-auto py-1')}>
-          {shown.map((i) => { const locked = isLocked(i, plans); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here)} locked={locked} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
+          {shown.map((i) => { const locked = isLocked(i, plans); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here, cloud)} locked={locked} cloud={cloud} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
         </div>
       ) : <p className="px-1 py-6 text-center text-ui text-muted">{tr('agents.add.noMatch', { query: query.trim() })}</p>}
     </div>
@@ -466,11 +474,12 @@ function WayPane({ way, registry, onDone, actions }: { way: Way; registry: Regis
 export function AddDialog({ registry, edit, plan, onClose }: { registry: Registry; edit?: ModelEndpoint; plan?: PlanId; onClose: () => void }) {
   const tr = useT();
   const providers = useStore((s) => s.providers);
+  const cloud = useBrainCloud();
   const plansHere = usePlansHere();
   const offered = usePlans((s) => s.view?.plans);
   const plans = useMemo(() => (plansHere && offered ? offered.map((p) => p.plan) : undefined), [plansHere, offered]);
   useEffect(() => { if (plansHere) void loadPlans(); }, [plansHere]);
-  const items = useMemo(() => buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans }), [providers, registry.agents, registry.unavailable, plans]);
+  const items = useMemo(() => buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans, cloud }), [providers, registry.agents, registry.unavailable, plans, cloud]);
   const [step, setStep] = useState<Step>(() => {
     if (edit) return { kind: 'edit', endpoint: edit };
     const at = plan ? planItem(items, plan) : null;

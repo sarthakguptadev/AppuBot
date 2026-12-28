@@ -1,4 +1,4 @@
-/* A bot's side panel (RightPanel.tsx): the bot, then its rows in cards (PanelRows.tsx), and the pages they open over it
+/* A bot's side panel (RightPanel.tsx): the bot, and under it its rows in cards (PanelRows.tsx) or the page one of them opened
    (PanelPage.tsx). The colours: the panel the chat's own, a card a step up with a one-pixel edge. */
 .app-panel { --panel-ground: var(--page-canvas); --panel-card: color-mix(in srgb, var(--ab-fg) 4%, var(--page-canvas, transparent)); --panel-edge: color-mix(in srgb, var(--ab-fg) 9%, transparent); --panel-tile: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
 html.dark .app-panel { --panel-card: var(--ab-tone-raised); --panel-edge: #2a2a2a; --panel-tile: #262626; }
@@ -29,12 +29,28 @@ html[data-narrow] .panel-row-name { font-size: var(--text-touch); }
 /* Its scrollbar: thin, over the panel's own colour, shown only while the pointer is on the panel. */
 .panel-boxes { scrollbar-gutter: auto; }
 .panel-boxes::-webkit-scrollbar { width: 8px; }
-.panel-boxes::-webkit-scrollbar-track:vertical { margin-block: 64px; }
+.panel-boxes::-webkit-scrollbar-track:vertical { margin-block: 4px 16px; }
 .app-panel .panel-boxes::-webkit-scrollbar-thumb { background-color: transparent; border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
 .app-panel:hover .panel-boxes::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--ab-fg) 14%, transparent); }
 .app-panel:hover .panel-boxes::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ab-fg) 24%, transparent); }
 
-/* The panel and the pages over it. A page slides in from the end as what it covers gives way a little, and goes back the
+/* The bot at the top never moves: only what is under it changes, and scrolls by itself. The bot's size follows the
+   panel's height alone, so opening a page never changes it: a low panel has a smaller one, higher up, and one with
+   next to no room (a phone's keyboard up) only its face and name. */
+.panel-side { container: panel-side / size; display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.panel-hero { display: flex; flex-shrink: 0; flex-direction: column; align-items: center; padding: 44px 20px 16px; }
+.panel-home { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 14px; overflow-y: auto; padding: 4px 16px 16px; }
+@container panel-side (max-height: 720px) {
+  .panel-hero { padding-block: 20px 8px; }
+  .panel-hero .bot-hero-orb { zoom: .72; }
+}
+@container panel-side (max-height: 420px) {
+  .panel-hero { padding-block: 8px 0; }
+  .panel-hero .bot-hero-orb { zoom: .5; }
+  .panel-hero :is(.bot-hero-title, .bot-hero-job) { display: none; }
+}
+
+/* The rows and the pages over them. A page slides in from the end as what it covers gives way a little, and goes back the
    same way from wherever it is (PanelPage.tsx SLIDE_MS). */
 .panel-stack { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
 .panel-base { display: flex; flex: 1; min-height: 0; flex-direction: column; }
@@ -48,13 +64,12 @@ html[data-narrow] .panel-row-name { font-size: var(--text-touch); }
 @starting-style { [dir='rtl'] .panel-page[data-open]:not([data-still]) { translate: -100% 0; } }
 .panel-stack:has(> .panel-page[data-still]) > .panel-base { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .panel-base, .panel-page { transition: opacity 120ms ease-out; }
+  .panel-base, .panel-page { transition: none; }
   .panel-base[data-covered], .panel-page[data-open][data-covered], .panel-page, [dir='rtl'] :is(.panel-base[data-covered], .panel-page, .panel-page[data-open][data-covered]) { translate: 0 0; opacity: 1; }
   .panel-page:not([data-open]) { opacity: 0; }
-  @starting-style { .panel-page[data-open]:not([data-still]), [dir='rtl'] .panel-page[data-open]:not([data-still]) { translate: 0 0; opacity: 0; } }
 }
-/* a page's top: its way back and its name, clear of the panel's close button */
-.panel-page-top { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 10px; padding-block: var(--panel-top) 8px; padding-inline: 10px calc(18px + var(--panel-round)); }
+/* a page's top: its way back and its name, on a row of their own under the bot */
+.panel-page-top { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 10px; padding: 0 18px 8px 10px; }
 .panel-page-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-lead); line-height: var(--text-lead--line-height); font-weight: 500; color: var(--ab-fg); }
 .panel-page-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .panel-page-body > * { flex: 1; min-height: 0; }
@@ -85,5 +100,3 @@ html[data-narrow] .chat-markdown.panel-doc { font-size: var(--text-lead); }
 html[data-narrow] .chat-markdown.panel-doc :is(h1, h2, h3, h4) { font-size: var(--text-lead); line-height: var(--text-lead--line-height); }
 .panel-text:focus-within { border-color: color-mix(in srgb, var(--ab-fg) 16%, transparent) !important; }
 html[data-narrow] .panel-item-title { font-size: var(--text-touch); line-height: var(--text-touch--line-height); }
-/* the close button stays clear of what scrolls under it: the panel's top fades out beneath it */
-.panel-base::after { content: ''; position: absolute; inset-inline: 0; top: 0; height: 44px; pointer-events: none; background: linear-gradient(to bottom, var(--panel-ground) 50%, transparent); }

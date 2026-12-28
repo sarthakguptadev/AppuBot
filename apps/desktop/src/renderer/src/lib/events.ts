@@ -1,5 +1,5 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot, type TeachSession } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, chatInFront, dropMessage, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread, type Toast } from './store';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropMessage, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, updateToast, upsertBy, upsertThread, type Toast } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { forgetBot } from './botRemoval';
 import { layOverStore, noteServerEvent } from './optimistic';
@@ -223,7 +223,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (botId && d.status === 'error') playBotAct(botId, 'sad');
       else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
-        pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
+        // the computer's own notice of it, right after, takes this one's place (below)
+        pushToast({ id: `failed:${d.threadId}`, title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
       }
       return;
     }
@@ -481,6 +482,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const s = getState();
       if (n.threadId && seenOnScreen(s, n.threadId) && document.hasFocus()) return;
       if (n.kind && toastHere(s)) return;
+      // a failed reply already has a toast (above): it becomes this notice, which names the bot
+      if (n.level === 'error' && n.threadId && updateToast(`failed:${n.threadId}`, { title: n.title, body: n.body })) return;
       // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
       if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
       // a workflow's (an approval waiting, a run that failed, one of its threads asking): it opens the workflow, at the
