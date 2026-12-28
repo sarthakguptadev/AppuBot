@@ -151,9 +151,9 @@ export function brainTransport(account?: string): BrainWireTransport {
   return t;
 }
 
-/** a card's page as the backend names it: `/dashboard-pages/<id>?v=<its own viewing key>…`, and nothing else */
-const CARD_PAGE = /^\/dashboard-pages\/[\w-]+\?[\w.=&%-]+$/;
-/** A card's page at the gateway under `base`, for a sandboxed frame: its viewing key is its own, no session is needed. */
+/** a card's page, or a page a bot shows, as the backend names it: `/dashboard-pages/<id>?v=<its own viewing key>…`, `/pages/…`, and nothing else */
+const CARD_PAGE = /^\/(?:dashboard-)?pages\/[\w-]+\?[\w.=&%-]+$/;
+/** Such a page at the gateway under `base`, for a sandboxed frame: its viewing key is its own, no session is needed. */
 export const cardPageUrl = (base: string, path: string, dark: boolean): string | null =>
   (CARD_PAGE.test(path) ? `${brainGatewayBase(base)}${path}&theme=${dark ? 'dark' : 'light'}` : null);
 

@@ -93,6 +93,9 @@ describe('documents', () => {
     const listed = core.services.files.list({ threadId: thread.id });
     expect(listed.map((f) => f.id)).toContain(r.file.id);
     expect(listed.map((f) => f.id)).not.toContain(r.file.preview);
+    // a line height with no rule of its own cuts a picture to one line in LibreOffice
+    const heights = unzip(r.path)['word/styles.xml']!.match(/<w:spacing [^>]*w:line=[^>]*>/g)!;
+    expect(heights.filter((x) => !x.includes('w:lineRule="auto"'))).toEqual([]);
     // the preview is a page the chat can frame: paper the page's frame keeps as it is
     const preview = readFileSync(core.services.files.record(r.file.preview!)!.storedPath, 'utf8');
     expect(preview).toContain('data-appubot-keep');
