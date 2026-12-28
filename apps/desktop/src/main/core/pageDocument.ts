@@ -189,8 +189,16 @@ function bootstrap(id: string, theme: PageTheme, still: boolean, beat: boolean):
       }
     } catch (e) { laid = true; }
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lay); else lay();
-  addEventListener('load', () => { lay(); size(); fit(); setTimeout(() => { lay(); fit(); }, 250); setTimeout(fit, 900); });
+  // a bar written down from its base has a height below zero, which no browser draws: it goes up from there
+  const bars = () => {
+    for (const r of document.querySelectorAll('rect[height^="-"]')) {
+      const h = Number(r.getAttribute('height')), y = Number(r.getAttribute('y') || 0);
+      if (h < 0 && Number.isFinite(y)) { r.setAttribute('y', String(y + h)); r.setAttribute('height', String(-h)); }
+    }
+  };
+  const tidy = () => { bars(); lay(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tidy); else tidy();
+  addEventListener('load', () => { tidy(); size(); fit(); setTimeout(() => { tidy(); fit(); }, 250); setTimeout(fit, 900); });
   new ResizeObserver(size).observe(document.documentElement);
   document.addEventListener('click', (e) => {
     const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
