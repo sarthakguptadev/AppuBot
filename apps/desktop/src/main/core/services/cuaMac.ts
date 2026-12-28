@@ -24,8 +24,8 @@
  */
 import type { ComputerAction } from '@appubot/protocol';
 import { errMsg, sleep, type Logger } from '../util';
-import type { ActOptions } from './computerBackend';
-import { parseDetail } from './computerHelpers';
+import type { ActOptions, SecretInto } from './computerBackend';
+import { SECRET_REFUSED, parseDetail } from './computerHelpers';
 
 type Reply = Record<string, unknown>;
 type Win = { pid: number; windowId: number; key: string };
@@ -166,6 +166,35 @@ export class MacRoutes {
     }
     await this.send(win, 'window_type', { ...at, text, route: 'keys', delay_ms: KEY_GAP_MS }, patience);
     return TYPED;
+  }
+
+  /**
+   * A saved item's text into the field the step names: the helper checks the element at that place and writes into that
+   * same element, or, where a page takes no such write, sends keystrokes once it has the keyboard. Never sent another way.
+   */
+  async typeSecret(a: ComputerAction, o: ActOptions, into: SecretInto): Promise<{ text: string }> {
+    const win: Win = { pid: a.pid!, windowId: a.windowId!, key: `${a.pid}:${a.windowId}` };
+    const text = a.text ?? '';
+    if (!o.pt) throw new Error(SECRET_REFUSED[into]);
+    try {
+      return this.written(await this.send(win, 'window_type', { pid: win.pid, window_id: win.windowId, x: o.pt.x, y: o.pt.y, text, only: into, delay_ms: KEY_GAP_MS }, 5000 + 30 * text.length));
+    } catch (e) {
+      const c = code(e);
+      if (c === 'wrong_field') throw new Error(SECRET_REFUSED[into]);
+      if (c && NOTHING_SENT.has(c)) throw new Error(SECRET_REFUSED.unread);
+      if (c === 'timeout') await this.release();
+      throw e;
+    }
+  }
+
+  /** Is there a password field at a screen point of a window? Rejects when the helper can't tell. */
+  async passwordAt(pid: number, windowId: number, pt: { x: number; y: number }): Promise<boolean> {
+    try {
+      return (await this.host.helper('window_field', { pid, window_id: windowId, x: pt.x, y: pt.y }, 2000)).secure === true;
+    } catch (e) {
+      if (code(e) === 'not_found') return false;
+      throw e;
+    }
   }
 
   /** What to say after a write into a field: plainly when it read back, else that the picture has to show it. */

@@ -1,7 +1,7 @@
 /**
  * Hey Appu's helper on a real Windows desktop (CI's Windows runners; skipped elsewhere): a small window with a name
  * field, a password field and a button, read through the UI Automation reader and Cua's driver, acted on through the
- * helper, and the global hook seeing Esc twice.
+ * helper, a saved item typed into the field of its kind only, and the global hook seeing Esc twice.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { silentLogger } from '../../../util';
+import { CuaBackend } from '../../cuaBackend';
 import type { HelperEvent } from '../contracts';
 import { DesktopHeyAppuHelper } from './helper';
 import { CuaCallError, type CuaCall, type DesktopHost } from './ports';
@@ -28,6 +30,7 @@ $pw = New-Object System.Windows.Forms.TextBox; $pw.UseSystemPasswordChar = $true
 $b = New-Object System.Windows.Forms.Button; $b.Text = 'Sign in'; $b.Left = 20; $b.Top = 110; $b.Width = 120; $b.Height = 36
 $b.Add_Click({ [Console]::Out.WriteLine('clicked'); [Console]::Out.Flush() })
 $name.Add_TextChanged({ [Console]::Out.WriteLine('name:' + $name.Text); [Console]::Out.Flush() })
+$pw.Add_TextChanged({ [Console]::Out.WriteLine('password:' + $pw.Text.Length); [Console]::Out.Flush() })
 $f.Controls.AddRange(@($name, $pw, $b))
 $f.Add_Shown({
   $f.Activate(); $f.ActiveControl = $pw
@@ -47,6 +50,7 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
   const lines: string[] = [];
   let reader: UiaReader;
   let cua: CuaCall;
+  let driver: { callTool(n: string, a: string): Promise<{ text: string; isError: boolean; structuredJson?: string; errorCode?: string }> };
   const refusals: string[] = [];
 
   const said = async (want: string, ms = 15_000): Promise<void> => {
@@ -69,7 +73,7 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
     });
     reader = new UiaReader((exe, args) => spawn(exe, args, { stdio: ['pipe', 'pipe', 'inherit'] }), { exe: POWERSHELL, scriptPath: join(dir, 'reader.ps1'), startMs: 60_000 });
     const mod = (await import('@trycua/cua-driver')) as unknown as { CuaDriver: { create(o: { embedded: boolean }): { callTool(n: string, a: string): Promise<{ text: string; isError: boolean; structuredJson?: string; errorCode?: string }> } } };
-    const driver = mod.CuaDriver.create({ embedded: true });
+    driver = mod.CuaDriver.create({ embedded: true });
     cua = async (name, args) => {
       const r = await driver.callTool(name, JSON.stringify(args));
       if (r.isError) { refusals.push(`${name} ${JSON.stringify(args)}: ${r.errorCode ?? ''} ${r.text}`); throw new CuaCallError(r.text, r.errorCode); }
@@ -169,6 +173,35 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
       helper.close();
     }
   }, 180_000);
+
+  it('types a saved item into the field of its kind only', async () => {
+    const backend = new CuaBackend({ log: silentLogger, defaultDim: () => 2048, load: async () => ({ CuaDriver: { create: () => driver } }) as never, passwordRects: (pid) => reader.scan(pid, 15_000) });
+    await backend.init();
+    const at = { pid: shown.pid, windowId: shown.hwnd };
+    const { geometry } = await backend.windowSnapshot({ ...at, maxElements: 300, maxWidth: 2048 });
+    const all = [...geometry.elements].map(([token, e]) => ({ token, ...e }));
+    const found = JSON.stringify(all.map((e) => [e.token, e.role, e.label, e.pt]));
+    const name = all.find((e) => e.label === 'User name' && e.role === 'Edit')!;
+    const password = all.find((e) => e.role === 'Edit' && e.token !== name?.token)!;
+    expect(name, found).toBeDefined();
+    expect(password, found).toBeDefined();
+    expect([...await backend.passwordFields!(at.pid, at.windowId, [name, password])], found).toEqual([password.token]);
+    const type = (e: typeof name, into: 'password' | 'field') => backend.act({ type: 'type', ...at, element: e.token, text: 'made-up-1234' }, { desktop: false, front: true, pt: e.pt, into });
+    lines.length = 0;
+    await expect(type(name, 'password')).rejects.toThrow('nothing was typed');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(lines).toEqual([]);
+    await type(password, 'password');
+    // after what it held, or over it
+    for (let i = 0; i < 100 && !/^password:(12|19)$/.test(lines.at(-1) ?? ''); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(lines.at(-1)).toMatch(/^password:(12|19)$/);
+    expect(lines.filter((l) => l.startsWith('name:'))).toEqual([]);
+    const was = lines.length;
+    await type(name, 'field');
+    for (let i = 0; i < 100 && !lines.at(-1)?.includes('made-up-1234'); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(lines.at(-1)).toMatch(/^name:.*made-up-1234/);
+    expect(lines.slice(was).filter((l) => l.startsWith('password:'))).toEqual([]);
+  }, 120_000);
 
   it('sees Esc pressed twice through the global hook', async () => {
     const mod = (await import('uiohook-napi')) as unknown as { uIOhook?: { on(e: string, f: (x: { keycode: number }) => void): void; start(): void; stop(): void }; default?: { uIOhook: { on(e: string, f: (x: { keycode: number }) => void): void; start(): void; stop(): void } } };

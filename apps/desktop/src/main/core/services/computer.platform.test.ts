@@ -3,6 +3,8 @@ import type { ComputerAction } from '@appubot/protocol';
 import { silentLogger } from '../util';
 import { agentCursorSupport, AGENT_CURSOR_TITLE } from './agentCursor';
 import { CuaBackend, cuaModifier, findLabel, findRunningApp, isBrowserApp, isPressable, isWeb, isWebArea, launchArgs, shownText, type Borrow, type WindowGeometry } from './computer';
+import { findField } from './cuaBackend';
+import type { FocusedElement } from './cuaLinuxFocus';
 
 /* Computer use on Windows and Linux: what differs from macOS, each test naming the OS it plays. */
 
@@ -486,5 +488,74 @@ describe("Cua's own cursor overlay", () => {
     const { backend, calls } = fakeCua('linux', { set_agent_cursor_enabled: () => ({ text: 'unsupported', images: [], isError: true }) });
     await backend.init();
     expect(calls.map((c) => c.name)).toContain('health_report');
+  });
+});
+
+describe('a saved item, for one field', () => {
+  const field = (role: string, label: string, y = 100, web = true) => ({ role, label, px: { x: 200, y }, pt: { x: 200, y }, ...(web ? { web } : {}) });
+  const page = (...all: ReturnType<typeof field>[]): WindowGeometry => ({
+    target: { pid: 42, windowId: 7, bounds: { x: 0, y: 0, width: 1000, height: 800 } }, shotWidth: 1000, shotHeight: 800, snapshotId: 's1', web: [], browser: true,
+    elements: new Map(all.map((e, i) => [`s1:${i}`, e])),
+  });
+
+  it('goes by a password field’s whole label first, and by a part of it only when that is one field’s', () => {
+    const all = new Set(['s1:0', 's1:1']);
+    const change = page(field('password text', 'Current password'), field('password text', 'New password', 200));
+    expect(findField(change, all, 'New password', true)).toEqual({ token: 's1:1' });
+    expect(findField(change, all, 'current', true)).toEqual({ token: 's1:0' });
+    expect(findField(change, all, 'Password', true)).toEqual({ which: ['Current password', 'New password'] });
+    // one that is further down the page counts too
+    expect(findField(page(field('password text', 'Current password'), field('password text', 'New password', 900)), all, 'password', true)).toEqual({ which: ['Current password', 'New password'] });
+    expect(findField(page(field('password text', 'Password'), field('password text', 'Repeat password', 200)), all, 'password', true)).toEqual({ token: 's1:0' });
+    // the browser's own field is none of the page's
+    expect(findField(page(field('password text', 'Your password'), field('password text', 'Password to save', 200, false)), all, 'password', true)).toEqual({ token: 's1:0' });
+  });
+
+  const MADE_UP = 'made-up-1234';
+  const incomplete = (n: number, of: unknown): Res => ({ text: `type_text incomplete: delivered ${n} of ${String(of).length} character(s) via XTEST`, images: [], isError: true });
+  /** a password field on an X11 desktop, typed into in parts: `parts` is how much of each send arrives */
+  const linux = async (parts: number[], focused: (asked: number) => FocusedElement | 'covered' | undefined) => {
+    let asked = 0;
+    const { backend, calls } = fakeCua('linux', {
+      list_windows: () => ok({ windows: [win(42, 7, 50)] }),
+      get_window_state: () => ({
+        ...ok({
+          snapshot_id: 's1', window_bounds: { x: 0, y: 0, width: 1000, height: 800 }, screenshot_width: 1000, screenshot_height: 800,
+          elements: [{ element_index: 0, element_token: 's1:0', role: 'password text', label: 'Password', in_web_content: true, frame: { x: 100, y: 90, w: 200, h: 20 }, screenshot_frame: { x: 100, y: 90, w: 200, h: 20 } }],
+        }),
+        images: [{ mimeType: 'image/png', dataBase64: PNG }],
+      }),
+      type_text: (a) => { const n = parts.shift(); return n === undefined ? ok({}, 'typed') : incomplete(n, a.text); },
+    }, { linuxFocus: { at: async () => focused(asked++) } });
+    await backend.init();
+    await backend.windowSnapshot({ pid: 42, windowId: 7, maxElements: 300, maxWidth: 2048 });
+    const done = backend.act({ type: 'type', pid: 42, windowId: 7, element: 's1:0', text: MADE_UP }, { desktop: false, front: true, pt: { x: 200, y: 100 }, into: 'password' });
+    return { done, sent: () => calls.filter((c) => c.name === 'type_text').map((c) => c.args.text) };
+  };
+  const password: FocusedElement = { role: 'password text', name: 'Password', editable: true };
+
+  it('sends the rest of a text that arrived in part only while the same field has the keyboard', async () => {
+    const same = await linux([4, 3], () => password);
+    await expect(same.done).resolves.toEqual({ text: 'Typed.' });
+    expect(same.sent()).toEqual([MADE_UP, '-up-1234', '-1234']);
+    const other: (FocusedElement | 'covered' | undefined)[] = [{ role: 'entry', name: 'Username', editable: true }, { ...password, name: 'Repeat it' }, { ...password, role: 'entry' }, { ...password, editable: false }, 'covered', undefined];
+    for (const then of other) {
+      const moved = await linux([4], (n) => (n ? then : password));
+      const why = await moved.done.then(() => '', (e: Error) => e.message);
+      expect(why).toMatch(/part of it may have been typed.*clear the field/i);
+      expect(why).not.toContain(MADE_UP);
+      expect(moved.sent()).toEqual([MADE_UP]);
+    }
+  });
+
+  it('says so when the rest never arrives', async () => {
+    const never = await linux([1, 1, 1, 1, 1, 1], () => password);
+    await expect(never.done).rejects.toThrow('part of it may have been typed');
+    expect(never.sent()).toHaveLength(6);
+  });
+
+  it('checks no field on Wayland, where Cua’s own ladder types', () => {
+    expect(fakeCua('linux', {}, { restorePointer: false }).backend.passwordFields).toBeUndefined();
+    for (const os of ['linux', 'win32', 'darwin']) expect(fakeCua(os).backend.passwordFields).toBeDefined();
   });
 });

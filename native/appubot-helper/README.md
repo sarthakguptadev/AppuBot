@@ -298,9 +298,10 @@ time: the input may or may not have landed, so look before sending it again.
 window_front {"pid","window_id"} → {"front":true}
 window_click {"pid","window_id","x","y","button"?:"left","count"?:1,"modifiers"?:[],"hover"?:false}
   → {"x","y","route":"process_events","transport":"window_server"|"public","focus"?:"accessibility"}
-window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","delay_ms"?:2}
+window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","only"?:"password"|"field","delay_ms"?:2}
   → {"route":"selected_text"|"value","verified":true,"role":"AXTextField"}
   → {"route":"process_events","transport":..,"typed_chars":12}                     // route "keys"
+window_field {"pid","window_id","x","y"} → {"role":"AXTextField","secure":false}
 window_key {"pid","window_id","key":"enter"|"cmd+a","modifiers"?:[],"confirm"?:false}
   → {"route":"confirm"|"process_events","key":"enter"}
 window_scroll {"pid","window_id","x","y","dy"?:5,"dx"?:0,"route"?:"auto"|"scroll_bar"|"wheel"}
@@ -329,6 +330,12 @@ release_input {} → {"released":1}
   place. The value is read back: `verified` is false when it did not show the text yet (web content
   answers late). Return and Tab are keys, not text, outside a text area. `"route":"keys"` sends
   keystrokes to the process, one character each, for content that takes no such write.
+  `only` (with `x`,`y`) is for text that may go into one field of one kind: a password field, or any
+  text field. The element in that place is checked, given the focus, checked again and written into;
+  where it takes no such write, keystrokes go out once it has the focus. It fails with `wrong_field`,
+  nothing typed, when the element is not such a field or is not where the caller saw it (its middle
+  within 4 points).
+* `window_field`: the role of the element at a point of a window, and whether it is a password field.
 * `window_key`: key events posted to the process. An app only takes those in a window it believes
   is its key window, so a window that is not in front is first told it is; the window server's
   keyboard focus does not move. With `confirm`, Return in a field that offers to confirm is that

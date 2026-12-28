@@ -43,6 +43,7 @@ let commandTable: [String: CommandHandler] = [
     "window_front": cmdWindowFront,
     "window_click": cmdWindowClick,
     "window_type": cmdWindowType,
+    "window_field": cmdWindowField,
     "window_key": cmdWindowKey,
     "window_scroll": cmdWindowScroll,
     "window_settle": cmdWindowSettle,

@@ -16,6 +16,10 @@ const raised: string[] = [];
 let front = false;
 /** what the backend says it can't do, while set */
 let refused = '';
+/** the backend can't say which fields are password fields, while set */
+let unread = false;
+/** what this system calls a password field and a text field in a window's list */
+const [PASSWORD, PLAIN] = process.platform === 'darwin' ? ['AXTextField', 'AXTextField'] : process.platform === 'win32' ? ['Edit', 'Edit'] : ['password text', 'entry'];
 /** background mode: what a borrowed step did (noted where the user is, sent, put them back), and where the cursor was asked to show */
 const borrowed: string[] = [];
 const seen: ({ x: number; y: number } | undefined)[] = [];
@@ -47,12 +51,16 @@ const backend: ComputerBackend = {
         ['s1:2', { px: { x: -5, y: -5 }, pt: { x: 0, y: 0 }, role: 'AXMenuItem', label: 'Save' }],
         ['s1:3', { px: { x: 300, y: 200 }, pt: { x: 250, y: 150 }, role: 'AXButton', label: 'Save' }],
         ['s1:5', { px: { x: 600, y: 400 }, pt: { x: 400, y: 250 }, role: 'AXButton', label: '7' }],
+        ['s1:4', { px: { x: 300, y: 300 }, pt: { x: 250, y: 200 }, role: PASSWORD, label: 'Password' }],
+        ['s1:8', { px: { x: 300, y: 340 }, pt: { x: 250, y: 220 }, role: PLAIN, label: 'Card number' }],
+        ['s1:9', { px: { x: 300, y: 100 }, pt: { x: 250, y: 100 }, role: 'AXStaticText', label: 'Password and code' }],
         ['s1:6', { px: { x: 800, y: 700 }, pt: { x: 500, y: 400 }, role: 'AXButton', label: 'Place your order' }],
       ]),
       web: pid === 42 ? [{ x: 0, y: 100, w: 1000, h: 700 }] : [], browser: pid === 42,
     },
     text: 'snapshot',
   }),
+  passwordFields: async (_pid, _windowId, fields) => { if (unread) throw new Error('no answer'); return new Set(fields.filter((f) => f.token === 's1:4').map((f) => f.token)); },
   windowShot: async ({ pid, windowId }) => ({ shot: { data: '', mimeType: 'image/png', width: 1000, height: 800 }, target: { pid, windowId, bounds: { x: 100, y: 50, width: 500, height: 400 } } }),
   raise: async (pid, windowId) => { raised.push(`${pid}:${windowId}`); },
   isFront: async () => front,
@@ -191,13 +199,55 @@ describe('computer use', () => {
     const off = core.ctx.bus.on((e) => { if (e.event === 'computer.action') heard.push(e.payload); });
     try {
       await core.services.computer.act({ type: 'window', pid: 43, windowId: 8 }, 'thr_bot');
-      expect(await core.services.computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, label: 'Save' }, 'thr_bot')).toEqual({ ok: true, text: undefined });
+      expect(await core.services.computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, label: 'Password' }, 'thr_bot')).toEqual({ ok: true, text: undefined });
       refused = 'could not type SUPERSECRET';
-      expect(await core.services.computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, label: 'Save' }, 'thr_bot')).toEqual({ ok: false, text: 'could not type ••••••' });
+      expect(await core.services.computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, label: 'Password' }, 'thr_bot')).toEqual({ ok: false, text: 'could not type ••••••' });
     } finally { refused = ''; off(); }
     expect(heard).toHaveLength(3);
     expect(JSON.stringify(heard)).not.toContain('SUPERSECRET');
     acted.length = 0;
+  });
+
+  it('types a saved item into a field of its kind only, named or the only one, and says what to do when there is none', async () => {
+    const { computer } = core.services;
+    const fill = (field: 'password' | 'number' | 'cvc' | 'otp' | 'username', aim: { label?: string; element?: string } = {}) => computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, ...aim }, 'thr_bot', field);
+    computer.labelWaitMs = 0;
+    try {
+      acted.length = 0;
+      opts.length = 0;
+      for (const aim of [{}, { label: 'password' }, { element: '4' }]) expect(await fill('password', aim)).toEqual({ ok: true, text: undefined });
+      expect(await fill('number', { label: 'Card number' })).toEqual({ ok: true, text: undefined });
+      expect(await fill('username', { label: 'card' })).toEqual({ ok: true, text: undefined });
+      expect(acted.map((a) => a.element)).toEqual(['s1:4', 's1:4', 's1:4', 's1:8', 's1:8']);
+      expect(opts.map((o) => o?.into)).toEqual(['password', 'password', 'password', 'field', 'field']);
+      acted.length = 0;
+      const refused = [
+        await fill('password', { element: '8' }), await fill('password', { label: 'Card number' }), await fill('password', { element: '9' }), await fill('number'), await fill('cvc'), await fill('otp'),
+        await fill('otp', { label: 'Password and code' }), await fill('number', { label: 'Save' }), await fill('number', { element: '3' }),
+      ];
+      unread = true;
+      refused.push(await fill('password', { label: 'Password' }));
+      for (const r of refused) { expect(r).toMatchObject({ ok: false, text: expect.stringMatching(/nothing was typed/) }); expect(r.text).not.toContain('SUPERSECRET'); }
+      expect(refused[6]!.text).toContain('only other things with those words');
+      expect(acted).toEqual([]);
+    } finally { unread = false; computer.labelWaitMs = null; acted.length = 0; }
+  });
+
+  it('where no field can be checked, types what is no secret as any text, and no password, card number or code', async () => {
+    const { computer } = core.services;
+    const fill = (field: 'password' | 'number' | 'cvc' | 'otp' | 'username' | 'expiry') => computer.typeSecret({ type: 'type', text: 'SUPERSECRET', pid: 43, windowId: 8, label: 'Card number' }, 'thr_bot', field);
+    const { passwordFields } = backend;
+    backend.passwordFields = undefined;
+    try {
+      acted.length = 0;
+      opts.length = 0;
+      for (const field of ['username', 'expiry'] as const) expect(await fill(field)).toEqual({ ok: true, text: undefined });
+      expect(acted.map((a) => a.element)).toEqual(['s1:8', 's1:8']);
+      expect(opts.map((o) => o?.into)).toEqual([undefined, undefined]);
+      acted.length = 0;
+      for (const field of ['password', 'number', 'cvc', 'otp'] as const) expect(await fill(field)).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
+      expect(acted).toEqual([]);
+    } finally { backend.passwordFields = passwordFields; acted.length = 0; }
   });
 
   it('works in the window an open_app step opened', async () => {
