@@ -22,8 +22,8 @@
 import type { ComputerAction } from '@appubot/protocol';
 import { errMsg, sleep, type Logger } from '../util';
 import type { ActOptions, SecretInto } from './computerBackend';
-import { LINUX_PASSWORD, SECRET_REFUSED, cuaModifier, isField, isTextField, parseDetail } from './computerHelpers';
-import type { FocusedElement } from './cuaLinuxFocus';
+import { LINUX_PASSWORD, SECRET_NOTE, SECRET_REFUSED, cuaModifier, isField, isTextField, parseDetail } from './computerHelpers';
+import type { FocusedElement, LinuxFocus } from './cuaLinuxFocus';
 
 /** An element of a window's latest snapshot, as the routes use it (`box` in pixels of the window's picture). */
 export interface SeenElement { token: string; role?: string; label?: string; value?: string; actions?: string[]; box?: { x: number; y: number; w: number; h: number }; web?: boolean }
@@ -68,6 +68,8 @@ export interface RouteHost {
   typeAll(text: string, at: Record<string, unknown>, again?: () => Promise<void>): Promise<Said>;
   /** the element of an app that has the keyboard, when it is the one at this desktop point (see LinuxFocus) */
   focusedAt?(pid: number, at: Px, give?: boolean): Promise<FocusedElement | 'covered' | undefined>;
+  /** the element `focusedAt` last named */
+  field: Pick<LinuxFocus, 'still' | 'holds' | 'room'>;
   /**
    * Before a real wheel turn on a window: the window's picture as it is, and a watch to start once the turn is sent,
    * which ends when the window has taken the turn in (its picture changed and then stayed the same), at the latest
@@ -114,6 +116,10 @@ const CLICKED = { text: 'Clicked.' };
 const FOCUS_MS = 800;
 const FOCUS_ASK_MS = 30;
 const GIVEN_MS = 250;
+/** a password goes out this many characters at a time; how long its field gets to take them in, and how often that is asked (ms) */
+const PIECE = 4;
+const HOLDS_MS = 2000;
+const HOLDS_ASK_MS = 10;
 const said = (s: string | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 /** how long the window manager gets to bring a window forward, and to hand it the keyboard once it is there (ms) */
 const RAISE_MS = 250;
@@ -398,7 +404,8 @@ export class LinuxRoutes {
   /**
    * A saved item's text into the field the step names. The field is given the keyboard, by a real click where the app
    * doesn't do it, and the app says which field has it then: only when that is this one, and of the kind asked for, do
-   * keystrokes go out. The rest of a text that arrived in part goes out only after the same check.
+   * keystrokes go out. The rest of a text that arrived in part goes out only after the same check. A password
+   * goes out in pieces (see typePassword).
    */
   async typeSecret(a: ComputerAction, o: ActOptions, into: SecretInto): Promise<{ text: string }> {
     const win = { pid: a.pid!, windowId: a.windowId!, key: `${a.pid}:${a.windowId}` };
@@ -408,12 +415,20 @@ export class LinuxRoutes {
     if (!el || !pt || !at) throw new Error(SECRET_REFUSED[into]);
     if (!this.host.focusedAt) throw new Error(SECRET_REFUSED.unread);
     let sent = false;
+    let note: string | undefined;
     const send = async (): Promise<void> => {
       if (!(await this.host.visibleAt(win.pid, win.windowId, pt).catch(() => false))) return;
+      const right = (f: FocusedElement): boolean => {
+        const kind = into === 'password' ? f.role === LINUX_PASSWORD : isField('linux', f.role);
+        const other = !!said(f.name) && !!said(el.label) && said(f.name) !== said(el.label);
+        return kind && f.editable && !other;
+      };
+      // an app hands the keyboard over a moment after it was asked to: until then what had it before (a browser's
+      // page) still says it has it, so only the right field ends the wait early
       const asked = async (ms: number, give: boolean): Promise<FocusedElement | 'covered' | undefined> => {
         for (const end = Date.now() + ms; ;) {
           const on = await this.host.focusedAt!(win.pid, at, give).catch((e) => { this.host.log.debug('the field with the keyboard could not be read', errMsg(e)); return undefined; });
-          if (on || Date.now() >= end) return on;
+          if (on === 'covered' || (on && right(on)) || Date.now() >= end) return on;
           await sleep(FOCUS_ASK_MS);
           give = false;
         }
@@ -426,24 +441,18 @@ export class LinuxRoutes {
         on = await asked(GIVEN_MS, true);
       }
       if (on === 'covered') throw new Error(SECRET_REFUSED.reach);
-      if (!on) {
-        await this.pointer(o, () => this.host.call('click', { ...at, button: 'left', count: 1, scope: 'desktop' }));
-        on = await asked(FOCUS_MS, false);
-      }
+      if (!on) await this.pointer(o, () => this.host.call('click', { ...at, button: 'left', count: 1, scope: 'desktop' }));
+      if (!on || !right(on)) on = await asked(FOCUS_MS, false);
       this.fields.set(win.key, { ...el, focused: true });
       if (!on || on === 'covered') throw new Error(SECRET_REFUSED.unread);
-      const right = (f: FocusedElement): boolean => {
-        const kind = into === 'password' ? f.role === LINUX_PASSWORD : isField('linux', f.role);
-        const other = !!said(f.name) && !!said(el.label) && said(f.name) !== said(el.label);
-        return kind && f.editable && !other;
-      };
       if (!right(on)) throw new Error(SECRET_REFUSED[into]);
       const still = async (): Promise<void> => {
         const now = await asked(0, false);
         if (!now || now === 'covered' || !right(now)) throw new Error(SECRET_REFUSED.part);
       };
       // from here on some of it may be in the field, whatever goes wrong
-      await this.host.typeAll(a.text ?? '', { scope: 'desktop' }, still).catch(() => { throw new Error(SECRET_REFUSED.part); });
+      const type = (text: string): Promise<unknown> => this.host.typeAll(text, { scope: 'desktop' }, still);
+      await (into === 'password' ? this.typePassword(a.text ?? '', type, right).then((n) => { note = n; }) : type(a.text ?? '')).catch(() => { throw new Error(SECRET_REFUSED.part); });
       sent = true;
     };
     try {
@@ -454,7 +463,44 @@ export class LinuxRoutes {
       this.host.restacked();
     }
     if (!sent) throw new Error(SECRET_REFUSED.reach);
-    return { text: 'Typed.' };
+    return { text: note ?? 'Typed.' };
+  }
+
+  /**
+   * A password into the field that has the keyboard, a few characters at a time. Keystrokes go to whatever has the
+   * keyboard, and nobody says where they went: so the next ones go out only once the field holds those before and
+   * still is the right one with the keyboard, and a page that moves the keyboard on gets one piece elsewhere at most.
+   * Rejects when part of it is missing. Gives what to say besides when that can't be told, or the field is full.
+   */
+  private async typePassword(text: string, type: (piece: string) => Promise<unknown>, right: (f: FocusedElement) => boolean): Promise<string | undefined> {
+    const { field } = this.host;
+    const all = Array.from(text);
+    // (apps count a character outside the basic plane as one or as two)
+    const had = /[\ud800-\udfff]/.test(text) ? undefined : await field.holds().catch(() => undefined);
+    const told = typeof had === 'number';
+    const { selected, most = Infinity } = told ? await field.room() : { selected: 0 };
+    const before = told ? had - selected : 0;
+    for (let n = 0; n < all.length;) {
+      const piece = all.slice(n, n + PIECE);
+      await type(piece.join(''));
+      n += piece.length;
+      if (told) {
+        const want = Math.min(before + n, most);
+        let now = await field.holds().catch(() => undefined);
+        for (const end = Date.now() + HOLDS_MS; now !== want && now !== 'gone' && Date.now() < end;) {
+          await sleep(HOLDS_ASK_MS);
+          now = await field.holds().catch(() => undefined);
+        }
+        // a page may go on by itself once it has all of it
+        if (now === 'gone' && n === all.length) return SECRET_NOTE.unchecked;
+        if (now !== want) throw new Error('not all of the text arrived');
+        if (want === most && before + all.length > most) return SECRET_NOTE.short;
+      } else if (n < all.length) await sleep(FOCUS_ASK_MS);
+      if (n === all.length) break;
+      const now = await field.still().catch(() => undefined);
+      if (!now || !right(now)) throw new Error('the field no longer has the keyboard');
+    }
+    return told ? undefined : SECRET_NOTE.unchecked;
   }
 
   private async key(a: ComputerAction, o: ActOptions, win: { pid: number; windowId: number; key: string }): Promise<{ text: string } | undefined> {

@@ -157,6 +157,9 @@ export function pageFrameUrl(path: string, dark: boolean): string | null {
   return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
 }
 
+/** Whether the computer on screen has an address of its own a frame can load its bots' pages from. */
+export const cloudFramesPages = (): boolean => active === 'cloud' && !!cloud?.pageUrl;
+
 /** Where a Dashboard card's page loads from: the computer on screen's own address for it when it has one, else as `pageFrameUrl`. */
 export function cardFrameUrl(path: string, dark: boolean): string | null {
   const g = active === 'cloud' && cloud ? cloud : client;
