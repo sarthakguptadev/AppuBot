@@ -1,8 +1,8 @@
 /**
- * A page over the side panel (RightPanel.tsx), as a phone's settings open: it slides in from the end over what it was
- * opened from, with a round back button and its title on top, and goes the same way. A page can open another over
+ * A page of the side panel (RightPanel.tsx), under the bot, which stays where it is: it slides in from the end over what
+ * it was opened from, with a round back button and its title on top, and goes the same way. A page can open another over
  * itself (Configuration › Instructions). What it covers can't be reached until it goes; Escape goes back one page, and
- * focus goes back to what opened it. With Reduce Motion it fades instead.
+ * focus goes back to what opened it. With Reduce Motion it is there at once.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,7 +14,7 @@ import { useT } from '../../lib/i18n';
 /** how long a page takes to go (panelBoxes.css .panel-page) */
 const SLIDE_MS = 300;
 
-/** Where pages are drawn (the panel), and the layer one is opened from, told while it is covered. */
+/** Where pages are drawn (the panel's part under the bot), and the layer one is opened from, told while it is covered. */
 interface Layer { host: HTMLElement | null; cover: (on: boolean) => void }
 const LayerContext = createContext<Layer | null>(null);
 

@@ -156,7 +156,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           label={t('bots.job')}
           max={JOB_MAX}
           onSave={(job) => void updateBot(bot, { job }, { errorTitle: t('bots.job.saveFailed') })}
-          className="text-ui text-muted"
+          className="bot-hero-job text-ui text-muted"
         />
       </div>
     </div>

@@ -89,7 +89,7 @@ function PageBody({ id }: { id: RightTab }) {
   }
 }
 
-/** A bot's panel: the bot itself, then its rows; a row opens its page over them (`page`). */
+/** A bot's panel: the bot itself, always in sight, and under it its rows; a row opens its page over the rows (`page`). */
 function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | null; screen: boolean; browsing: boolean }) {
   const t = useT();
   const working = useStore((s) => { const th = selectSelectedThread(s); return !!th && th.botId === bot.id && th.status === 'running'; });
@@ -103,11 +103,11 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
   const shown = last.current;
   const title = shown === 'browser' ? 'nav.panel.browser' : PAGES.find((p) => p.id === shown)?.label;
   return (
-    <div ref={setHost} className="panel-stack">
-      <div className="panel-base" data-covered={covered || undefined} inert={covered || undefined}>
-        <div className="panel-boxes min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          <div className="flex flex-col items-center px-1 pt-11 pb-5"><BotHero bot={bot} working={working} /></div>
-          <div className="flex flex-col gap-3.5">
+    <div className="panel-side">
+      <div className="panel-hero"><BotHero bot={bot} working={working} /></div>
+      <div ref={setHost} className="panel-stack">
+        <div className="panel-base" data-covered={covered || undefined} inert={covered || undefined}>
+          <div className="panel-boxes panel-home">
             {computers.length || browsing ? (
               <PanelRows>
                 {computers.map((c) => <BotComputerRow key={c.key} computer={c} />)}
@@ -120,12 +120,12 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
             </PanelRows>
           </div>
         </div>
+        <PanelLayer value={layer}>
+          <PanelPage open={!!page} title={title ? t(title) : ''} onBack={() => ui.openRight('overview')} returnTo={`[data-panel-row="${shown}"]`}>
+            {shown ? <PageBody id={shown} /> : null}
+          </PanelPage>
+        </PanelLayer>
       </div>
-      <PanelLayer value={layer}>
-        <PanelPage open={!!page} title={title ? t(title) : ''} onBack={() => ui.openRight('overview')} returnTo={`[data-panel-row="${shown}"]`}>
-          {shown ? <PageBody id={shown} /> : null}
-        </PanelPage>
-      </PanelLayer>
     </div>
   );
 }
@@ -135,8 +135,8 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
  * corner, and the one place a bot is set up (there is no editor dialog). No bar: the bot's avatar, name and job, each
  * changed where it stands (features/bots/BotHero.tsx), then its rows (PanelRows.tsx): the computer's screen (one made
  * on demand only while the bot is at work on it), its browser while it browses, then Configuration (everything it runs
- * on and its instructions), Skills, Memory, Routines and Files, each a page over the panel (PanelPage.tsx), and on the
- * web the computer it starts on. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
+ * on and its instructions), Skills, Memory, Routines and Files, each a page over the rows (PanelPage.tsx) with the bot
+ * still in its place above, and on the web the computer it starts on. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
  */
 export function RightPanel() {
   const t = useT();
