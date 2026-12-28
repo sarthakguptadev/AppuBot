@@ -37,6 +37,12 @@ describe('the balance', () => {
     expect(creditMeters(pro({ restricted: [{ left: 0.97, total: 1, kinds }] })).map((m) => m.id)).toEqual(['month']);
     expect(creditMeters(pro({ restricted: [{ left: 0.97, total: 1, kinds }, { left: 5, total: 5, kinds, endsAt: ENDS }] })).map((m) => [m.id, m.total])).toEqual([['month', 500], ['computer', 5]]);
   });
+  it('credits good for AppuBot AI only have their own meter, and none beside a month', () => {
+    const ai = { left: 8.2, total: 13, kinds: ['deepseek'], endsAt: ENDS };
+    const week = free(1);
+    expect(creditMeters({ ...week, left: 9.2, restricted: [ai, ...week.restricted] }).map((m) => [m.id, creditsLeftOf(m)])).toEqual([['ai', '8.2 of 13 left'], ['computer', '1 of 1 left']]);
+    expect(creditMeters(pro({ restricted: [ai] })).map((m) => m.id)).toEqual(['month']);
+  });
   it('low and empty colour the meter; bought credits keep an empty month from reading as out', () => {
     expect(creditMeters(pro({ level: 'low' }))[0]!.tone).toBe('low');
     expect(creditMeters(free(0))[0]).toMatchObject({ tone: 'out', percent: 0 });

@@ -13,7 +13,7 @@ import { toastCallError } from '../../lib/actions';
 import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { stopSandbox, useBrainComputer, useSandbox } from '../brain/brainSandbox';
-import { useBrain, useBrainOn } from '../brain/brainStore';
+import { loadBrain, useBrain, useBrainOn } from '../brain/brainStore';
 import { loadCredits, openCredits, useCredits } from '../brain/credits';
 import { loadWebBrainStatus, useWebBrainShown, useWebBrainStatus } from '../brain/webBrainStatus';
 import { loadCloud, useCloud } from '../cloud/cloudAccount';
@@ -29,6 +29,8 @@ const withWindows = (limits: readonly ProviderLimits[]): ProviderLimits[] =>
   limits.filter((l) => l.windows.length > 0 && l.status !== 'unavailable' && l.status !== 'signed_out').sort((a, b) => b.windows.length - a.windows.length);
 
 const STATUS_EVERY_MS = 300_000;
+/** when a free plan with no end date yet is read again after the page opens: its week may have started since the last read */
+const WEEK_READS_MS = [1_000, 5_000, 30_000];
 
 /** `shared`: a shared plan's or team's cloud on screen, whose credits show, and not the person's own cloud */
 export function useUsageCards(shared: string | undefined): { cards: UsageCard[]; asked: boolean; reload: () => Promise<void>; openPlans: () => void } {
@@ -56,6 +58,12 @@ export function useUsageCards(shared: string | undefined): { cards: UsageCard[];
     const timer = setInterval(() => { if (!document.hidden) void loadWebBrainStatus(); }, STATUS_EVERY_MS);
     return () => clearInterval(timer);
   }, [web]);
+  const weekAhead = status?.plan === 'free' && status.caps?.cloudEndsAt === null;
+  useEffect(() => {
+    if (!weekAhead) return;
+    const timers = WEEK_READS_MS.map((ms) => setTimeout(() => void (web ? loadWebBrainStatus() : loadBrain(true)), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [weekAhead, web]);
 
   const team = shared ? view?.teams?.find((x) => x.team.id === shared)?.team : undefined;
   const upgrade = shared ? (team?.canManage && team.plan !== TOP_WORK ? 'work' : null) : accountPlan(view).upgrade;

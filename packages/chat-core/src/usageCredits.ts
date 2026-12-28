@@ -22,8 +22,8 @@ export function creditsChange(n: number, locale = intlLocale()): string {
 }
 
 export interface CreditMeter {
-  /** `month`: the plan's; `computer`: good for cloud computers only (Free's, or added by support); `other`: good for something newer */
-  id: 'month' | 'computer' | 'other';
+  /** `month`: the plan's; `computer`: good for cloud computers only (Free's, or added by support); `ai`: good for AppuBot AI only; `other`: good for something newer */
+  id: 'month' | 'computer' | 'ai' | 'other';
   left: number;
   total: number;
   /** what's left, 0..100 */
@@ -35,11 +35,12 @@ export interface CreditMeter {
 
 /** the free plan's credit (the backend's `plans.free.usageCredits`): for computers, with no end. Ones support adds for computers have another size or an end */
 const FREE_CREDITS = 1;
-const isFree = (r: Credits['restricted'][number]): boolean => r.total === FREE_CREDITS && r.endsAt === undefined && r.kinds.length === 1 && r.kinds[0] === 'computer';
+const onlyFor = (r: Credits['restricted'][number], kind: string): boolean => r.kinds.length === 1 && r.kinds[0] === kind;
+const isFree = (r: Credits['restricted'][number]): boolean => r.total === FREE_CREDITS && r.endsAt === undefined && onlyFor(r, 'computer');
 
 /**
  * The buckets that have a size, as meters: the month's, then the restricted ones. What a paid account has left of its
- * free week's credit still pays for a computer, but isn't shown beside the month's. The balance's own `level` colours
+ * free week's credits is still spent, but isn't shown beside the month's. The balance's own `level` colours
  * them while they are the ones running out (a bought balance keeps an empty month from reading as out).
  */
 export function creditMeters(c: Credits): CreditMeter[] {
@@ -49,7 +50,7 @@ export function creditMeters(c: Credits): CreditMeter[] {
   };
   return [
     ...(c.month ? [meter('month', c.month.left, c.month.total)] : []),
-    ...c.restricted.filter((r) => !c.month || !isFree(r)).map((r) => ({ ...meter(r.kinds.length === 1 && r.kinds[0] === 'computer' ? 'computer' : 'other', r.left, r.total), ...(isFree(r) ? { free: true as const } : {}) })),
+    ...c.restricted.filter((r) => !c.month || !(isFree(r) || onlyFor(r, 'deepseek'))).map((r) => ({ ...meter(onlyFor(r, 'computer') ? 'computer' : onlyFor(r, 'deepseek') ? 'ai' : 'other', r.left, r.total), ...(isFree(r) ? { free: true as const } : {}) })),
   ];
 }
 

@@ -2,7 +2,7 @@
  * The Usage page as cards: a limit's name, what is left of it and when it starts over, how much is used, and, once it
  * runs low or out, a sentence on what to do. Words and numbers only: each app draws them.
  */
-import type { BrainStatus, Credits, LimitWindow, ProviderLimits } from '@appubot/protocol';
+import { APPUBOT_AI_NAME, type BrainStatus, type Credits, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
 import { brainMeters, type BrainMeter } from './brainUsage';
 import { bytes } from './format';
 import { t, tn } from './i18n';
@@ -45,7 +45,7 @@ function creditNote(m: CreditMeter, c: Credits, reach: PlanReach, now: number): 
   return { note: t(m.tone === 'out' ? 'usage.card.creditsOut' : 'usage.card.creditsLow'), plans: true };
 }
 
-const creditTitle = (m: CreditMeter): string => t(m.free ? 'credits.entry.free' : m.id === 'computer' ? 'credits.entry.added' : 'credits.title');
+const creditTitle = (m: CreditMeter): string => m.id === 'ai' ? APPUBOT_AI_NAME : t(m.free ? 'credits.entry.free' : m.id === 'computer' ? 'credits.entry.added' : 'credits.title');
 
 /** The month's credits, Free's one, and the ones bought. */
 export function creditCards(c: Credits, reach: PlanReach, now = Date.now()): UsageCard[] {
