@@ -88,6 +88,13 @@ describe('replies on a followed list', () => {
     expect(getState().unread.t1).toBe('m1');
   });
 
+  it('a failed reply is said once: its toast becomes the computer’s own notice of it', () => {
+    followRoster(K, 'hello', hello([thread('t1')]));
+    followRoster(K, 'message.completed', { threadId: 't1', messageId: 'm1', status: 'error', error: 'It stopped' });
+    followRoster(K, 'notification', { id: 'n1', title: 'Ada', body: 'It stopped', threadId: 't1', level: 'error', ts: 1 });
+    expect(getState().toasts.map((x) => [x.title, x.threadId, x.computer])).toEqual([['Ada', 't1', K]]);
+  });
+
   it('keeps the approvals the store held as its computer leaves the screen', () => {
     keepRoster(K, { bots: [bot('ada')], threads: [thread('t1')], pendingPermissions: [{ id: 'p1', threadId: 't1' }] });
     expect(useRosters.getState().lists[K]!.asks).toEqual([{ id: 'p1', threadId: 't1' }]);
