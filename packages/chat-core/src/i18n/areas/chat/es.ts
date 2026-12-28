@@ -183,6 +183,7 @@ export default {
   'chat.elsewhere.others_other': '{count} hilos más',
   'chat.setup.computerAccess': 'Deja que {name} use tu {machine}',
   'chat.setup.notifications': 'Activar notificaciones',
+  'chat.sponsored': 'Patrocinado',
   'chat.firstBot.title': 'Crea tu primer bot',
   'chat.firstBot.body': 'Dale un nombre y un trabajo, y dile en el chat qué necesitas.',
   'chat.firstBot.new': 'Nuevo bot',

@@ -183,6 +183,7 @@ export default {
   'chat.elsewhere.others_other': '{count} autres fils',
   'chat.setup.computerAccess': 'Laisser {name} utiliser votre {machine}',
   'chat.setup.notifications': 'Activer les notifications',
+  'chat.sponsored': 'Sponsorisé',
   'chat.firstBot.title': 'Créez votre premier bot',
   'chat.firstBot.body': 'Donnez-lui un nom et un travail, puis dites-lui dans le chat ce qu’il vous faut.',
   'chat.firstBot.new': 'Nouveau bot',

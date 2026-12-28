@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': 'ほか {count} 件のスレッド',
   'chat.setup.computerAccess': '{name} に{machine}の使用を許可',
   'chat.setup.notifications': '通知をオンにする',
+  'chat.sponsored': 'スポンサー',
   'chat.firstBot.title': '最初のボットを作成',
   'chat.firstBot.body': '名前と仕事を決めたら、必要なことをチャットで伝えましょう。',
   'chat.firstBot.new': '新しいボット',

@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': 'บทสนทนาอื่นอีก {count} รายการ',
   'chat.setup.computerAccess': 'ให้ {name} ใช้{machine}ของคุณ',
   'chat.setup.notifications': 'เปิดการแจ้งเตือน',
+  'chat.sponsored': 'ได้รับการสนับสนุน',
   'chat.firstBot.title': 'สร้างบอทตัวแรกของคุณ',
   'chat.firstBot.body': 'ตั้งชื่อและมอบงานให้บอท แล้วบอกในแชทว่าคุณต้องการอะไร',
   'chat.firstBot.new': 'บอทใหม่',

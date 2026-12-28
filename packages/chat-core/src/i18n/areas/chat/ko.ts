@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': '스레드 {count}개',
   'chat.setup.computerAccess': '{name}이(가) {machine}를 사용하도록 허용',
   'chat.setup.notifications': '알림 켜기',
+  'chat.sponsored': '스폰서',
   'chat.firstBot.title': '첫 봇 만들기',
   'chat.firstBot.body': '이름과 할 일을 정한 다음, 필요한 것을 채팅으로 말해 주세요.',
   'chat.firstBot.new': '새 봇',

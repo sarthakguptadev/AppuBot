@@ -189,6 +189,7 @@ export default {
   'chat.elsewhere.others_other': '{count} розмовах',
   'chat.setup.computerAccess': 'Дозвольте {name} користуватися вашим комп’ютером ({machine})',
   'chat.setup.notifications': 'Увімкніть сповіщення',
+  'chat.sponsored': 'Спонсоровано',
   'chat.firstBot.title': 'Створіть першого бота',
   'chat.firstBot.body': 'Дайте йому ім’я та завдання, а потім напишіть у чаті, що вам потрібно.',
   'chat.firstBot.new': 'Новий бот',

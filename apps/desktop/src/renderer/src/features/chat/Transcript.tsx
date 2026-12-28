@@ -25,6 +25,7 @@ import { UserMessage } from './UserMessage';
 import type { BubbleSpot } from './Bubble';
 import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
+import { SponsoredCard } from './SponsoredCard';
 import { clearOfToasts, repliesFrom, unreadPlace } from './unreadAbove';
 import { t, tn, useT } from '../../lib/i18n';
 
@@ -179,10 +180,12 @@ const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export function Transcript({ threadId, botName, cwd, footer }: {
+export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
   threadId: string; botName: string; cwd?: string;
   /** a row of pills under the latest message (what the system still has to allow: ThreadView's `SetupPill`) */
   footer?: ReactNode;
+  /** the newest reply gets a sponsored card under it (SponsoredCard.tsx) */
+  sponsored?: { id: string; question: string } | null;
 }) {
   useT();
   const ids = useStore((s) => s.convo[threadId]?.ids ?? EMPTY);
@@ -503,12 +506,19 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     }
   });
 
+  /** a sponsored card is taking its room: what is being read stays where it is, the card comes in under it */
+  const cardComing = useRef(false);
+  const onCardRoom = useCallback(() => { cardComing.current = true; }, []);
   // growth (deltas, new rows, images) keeps the end in view while following
   useEffect(() => {
     const el = content.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
+      const card = cardComing.current;
+      cardComing.current = false;
       if (!follow.current) return;
+      const at = scroller.current;
+      if (card && at && !nearEnd(at)) { follow.current = false; setEdges((e) => ({ ...e, bottom: true })); return; }
       const smooth = riseNext.current;
       riseNext.current = false;
       toBottom(smooth);
@@ -795,6 +805,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
             )))}
             {/* 8px under the last bubble: a turn leaves 14px under itself (`pb-3.5`), so the row is pulled up into it */}
             {footer ? <div className="-mt-1.5 px-1">{footer}</div> : null}
+            {/* last, so nothing already on screen moves when it comes */}
+            {sponsored ? <SponsoredCard key={sponsored.id} id={sponsored.id} question={sponsored.question} threadId={threadId} gap={footer ? 12 : 0} onRoom={onCardRoom} /> : null}
             {/* room under the last turn: the resting gap (the list's bottom inset less the 20px the transcript
                 tucks under the floating composer) */}
             <div aria-hidden className="chat-end-room h-11 shrink-0" />

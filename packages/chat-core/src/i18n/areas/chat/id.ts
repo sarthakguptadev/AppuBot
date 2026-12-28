@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': '{count} percakapan lain',
   'chat.setup.computerAccess': 'Izinkan {name} memakai {machine} Anda',
   'chat.setup.notifications': 'Aktifkan notifikasi',
+  'chat.sponsored': 'Bersponsor',
   'chat.firstBot.title': 'Buat bot pertama Anda',
   'chat.firstBot.body': 'Beri nama dan tugas, lalu katakan di chat apa yang Anda perlukan.',
   'chat.firstBot.new': 'Bot baru',

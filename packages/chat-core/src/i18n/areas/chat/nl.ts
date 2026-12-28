@@ -183,6 +183,7 @@ export default {
   'chat.elsewhere.others_other': '{count} andere gesprekken',
   'chat.setup.computerAccess': 'Laat {name} je {machine} gebruiken',
   'chat.setup.notifications': 'Meldingen aanzetten',
+  'chat.sponsored': 'Gesponsord',
   'chat.firstBot.title': 'Maak je eerste bot',
   'chat.firstBot.body': 'Geef hem een naam en een taak en vertel in de chat wat je nodig hebt.',
   'chat.firstBot.new': 'Nieuwe bot',

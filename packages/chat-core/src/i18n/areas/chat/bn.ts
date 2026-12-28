@@ -183,6 +183,7 @@ export default {
   'chat.elsewhere.others_other': 'আরও {count}টি থ্রেড',
   'chat.setup.computerAccess': '{name}-কে আপনার {machine} ব্যবহার করতে দিন',
   'chat.setup.notifications': 'নোটিফিকেশন চালু করুন',
+  'chat.sponsored': 'স্পনসর করা',
   'chat.firstBot.title': 'আপনার প্রথম বট তৈরি করুন',
   'chat.firstBot.body': 'একে একটি নাম ও একটি কাজ দিন, তারপর চ্যাটে বলুন আপনার কী দরকার।',
   'chat.firstBot.new': 'নতুন বট',

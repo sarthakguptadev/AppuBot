@@ -27,6 +27,7 @@ import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
 import { VoiceDownloadNotice, useVoiceDownload } from '../voice/DownloadNotice';
 import { Transcript } from './Transcript';
+import { useSponsored } from './SponsoredCard';
 import { useDockHeight } from './dockHeight';
 import { SetupPill, SuggestionPills } from './Suggestions';
 import { ThreadSearch } from './ThreadSearch';
@@ -237,6 +238,7 @@ export function ThreadView() {
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
   const dock = useDockHeight();
+  const sponsored = useSponsored(thread, bot);
 
   // no chat open on a cloud its plan has paused: that, not an empty page or a first bot to make
   if (!bot && cloudPaused) {
@@ -331,7 +333,7 @@ export function ThreadView() {
               <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : openProblem} />
             ) : (
               <>
-                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
+                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} sponsored={quiet ? sponsored : null} />
                 <ThreadSearch threadId={thread.id} />
                 <QuoteSelection threadId={thread.id} onAsk={ask} />
               </>

@@ -183,6 +183,7 @@ export default {
   'chat.elsewhere.others_other': '{count} konuşma daha',
   'chat.setup.computerAccess': '{name} adlı botun {machine} kullanmasına izin verin',
   'chat.setup.notifications': 'Bildirimleri açın',
+  'chat.sponsored': 'Sponsorlu',
   'chat.firstBot.title': 'İlk botunuzu oluşturun',
   'chat.firstBot.body': 'Ona bir ad ve bir iş verin, sonra sohbette ne istediğinizi söyleyin.',
   'chat.firstBot.new': 'Yeni bot',

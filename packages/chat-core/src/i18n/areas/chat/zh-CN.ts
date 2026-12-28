@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': '另外 {count} 个对话',
   'chat.setup.computerAccess': '让 {name} 使用你的{machine}',
   'chat.setup.notifications': '打开通知',
+  'chat.sponsored': '赞助内容',
   'chat.firstBot.title': '创建你的第一个机器人',
   'chat.firstBot.body': '给它一个名字和一项任务，然后在聊天中告诉它你需要什么。',
   'chat.firstBot.new': '新建机器人',

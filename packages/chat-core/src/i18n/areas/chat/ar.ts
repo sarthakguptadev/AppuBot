@@ -195,6 +195,7 @@ export default {
   'chat.elsewhere.others_other': '{count} محادثة أخرى',
   'chat.setup.computerAccess': 'اسمح لـ{name} باستخدام {machine}',
   'chat.setup.notifications': 'شغّل الإشعارات',
+  'chat.sponsored': 'مُموَّل',
   'chat.firstBot.title': 'أنشئ روبوتك الأول',
   'chat.firstBot.body': 'امنحه اسمًا ومهمة، ثم أخبره في المحادثة بما تحتاجه.',
   'chat.firstBot.new': 'روبوت جديد',

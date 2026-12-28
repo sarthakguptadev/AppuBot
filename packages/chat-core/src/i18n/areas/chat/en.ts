@@ -184,6 +184,7 @@ export const en = {
   'chat.elsewhere.others_other': '{count} other threads',
   'chat.setup.computerAccess': 'Let {name} use your {machine}',
   'chat.setup.notifications': 'Turn on notifications',
+  'chat.sponsored': 'Sponsored',
   'chat.firstBot.title': 'Make your first bot',
   'chat.firstBot.body': 'Give it a name and a job, then tell it what you need in chat.',
   'chat.firstBot.new': 'New bot',

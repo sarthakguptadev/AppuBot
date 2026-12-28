@@ -180,6 +180,7 @@ export default {
   'chat.elsewhere.others_other': '{count} cuộc trò chuyện khác',
   'chat.setup.computerAccess': 'Cho {name} dùng {machine} của bạn',
   'chat.setup.notifications': 'Bật thông báo',
+  'chat.sponsored': 'Được tài trợ',
   'chat.firstBot.title': 'Tạo bot đầu tiên của bạn',
   'chat.firstBot.body': 'Đặt tên và giao việc cho bot, rồi nhắn trong trò chuyện điều bạn cần.',
   'chat.firstBot.new': 'Bot mới',
