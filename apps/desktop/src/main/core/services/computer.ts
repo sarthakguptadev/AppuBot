@@ -12,7 +12,7 @@ import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, SecretInto, Shot, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { CuaBackend, NOTHING_LISTED, findField, findLabel, isWeb, labelBeyond, listsNothing, numbered, numberedLike, someLabels } from './cuaBackend';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SECRET_REFUSED, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, isField, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SECRET_NOTE, SECRET_REFUSED, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, isField, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { asRead, follow, newView, readChanges, readWhole, listShows, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 import { CallTimer, timingLine, type CallTiming, type Hop } from './computerTiming';
@@ -952,7 +952,7 @@ export class ComputerService {
 
   /**
    * Types a Vault item into a window for a bot (`agent.vault.fill`): a typing step with no look afterwards, its text
-   * masked wherever the step is reported, and a failure's message kept free of it. `field`: which field of the item it
+   * masked wherever the step is reported, and a failure's message kept free of it (`text` of one that worked: see SECRET_NOTE). `field`: which field of the item it
    * is. A password goes into a password field only, a card's number or a code into a text field the bot named, and any
    * other field into a text field when the bot named one (see secretField); else the step fails and says what to do.
    * Where a field can't be checked, the first two are not typed, and the rest go in as any text does.
@@ -970,7 +970,7 @@ export class ComputerService {
       this.setBusy(true, threadId);
       try {
         const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0 }, into ? { into } : {});
-        return { ok: r.ok, text: r.ok ? undefined : r.text };
+        return { ok: r.ok, text: r.ok && !Object.values<string | undefined>(SECRET_NOTE).includes(r.text) ? undefined : r.text };
       } finally {
         this.usedScreen(threadId);
         this.setBusy(false);

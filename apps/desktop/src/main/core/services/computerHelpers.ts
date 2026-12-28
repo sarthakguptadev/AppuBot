@@ -218,6 +218,12 @@ export const SECRET_REFUSED = {
   reach: 'The field could not be reached (something covers it), so nothing was typed. Look at the window again.',
 } as const;
 
+/** What a bot is told besides when a password was typed, but not plainly all of it. */
+export const SECRET_NOTE = {
+  unchecked: 'Whether all of it went in could not be checked: look at the window before you go on.',
+  short: 'The field takes fewer characters than it has, so only the beginning went in: tell the user if the sign-in fails.',
+} as const;
+
 /** The menu bar's role (its menus, hundreds of items in some apps, crowd the element list). */
 export const menuBarRole = (os: string): string => (os === 'darwin' ? 'AXMenuBar' : os === 'win32' ? 'MenuBar' : 'menu bar');
 

@@ -123,6 +123,11 @@ describe('vault', () => {
     expect(typed.at(-1)!.action.text).toBe('me@example.com');
     expect(typed.at(-1)!.field).toBe('username');
     await expect(v.fill(ctx(), { id: login.id, field: 'cvc', pid: 1, windowId: 2 })).rejects.toThrow(/no security code/);
+    // what the computer says besides goes on to the bot
+    const computer = core.services.computer as unknown as { typeSecret: () => Promise<{ ok: boolean; text?: string }> };
+    const plain = computer.typeSecret;
+    computer.typeSecret = async () => ({ ok: true, text: 'Only the beginning went in.' });
+    try { expect(await v.fill(ctx(), { id: login.id, field: 'password', pid: 1, windowId: 2 })).toEqual({ ok: true, text: 'Typed the password of “GitHub” (hidden from you). Only the beginning went in.' }); } finally { computer.typeSecret = plain; }
   });
 
   it('puts an API key in the bot\'s private keys file after the Allow, and takes it out again', async () => {

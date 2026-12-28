@@ -324,7 +324,7 @@ export class CuaBackend implements ComputerBackend {
     /** Windows: where a process shows password fields now, in screen pixels (Cua lists them as any other field) */
     passwordRects?: (pid: number) => Promise<{ x: number; y: number; width: number; height: number }[]>;
     /** Linux: which element has the keyboard at a point (default: asked over the accessibility bus) */
-    linuxFocus?: Pick<LinuxFocus, 'at'>;
+    linuxFocus?: Pick<LinuxFocus, 'at' | 'still' | 'holds' | 'room'>;
     /** each driver call as it ends: its name and how long it took (ms) */
     onCall?: (name: string, ms: number) => void;
   }) {
@@ -346,6 +346,7 @@ export class CuaBackend implements ComputerBackend {
       },
       typeAll: (text, at, again) => this.typeAll(text, at, undefined, again),
       focusedAt: (pid, at, give) => focus.at(pid, at, give),
+      field: focus,
       turnWatch: (pid, windowId) => this.turnWatch(pid, windowId),
       log: opts.log,
     }) : null;
@@ -390,6 +391,9 @@ export class CuaBackend implements ComputerBackend {
     if (r.isError) this.opts.log.debug('Cua cursor overlay stays on', r.text);
   }
 
+  /** a password goes out in pieces: how many, and how long they took, would tell its length to a log */
+  private hush = false;
+
   private async call(name: string, args: Record<string, unknown> = {}): Promise<CuaToolResult> {
     if (!this.driver) throw new Error('Cua driver not initialised');
     if (this.os !== 'darwin' && Date.now() - this.lastCall > 60_000) await this.hideCuaCursor();
@@ -397,6 +401,7 @@ export class CuaBackend implements ComputerBackend {
     const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
     const t = performance.now();
     const r = await this.driver.callTool(name, JSON.stringify(clean)).finally(() => {
+      if (this.hush && name === 'type_text') return;
       const ms = performance.now() - t;
       this.opts.onCall?.(name, ms);
       this.opts.log.debug(`cua ${name}${clean.include_accessibility_tree === false ? ' (picture only)' : ''} ${Math.round(ms)} ms`);
@@ -1099,7 +1104,8 @@ export class CuaBackend implements ComputerBackend {
     if (!a.element || a.pid === undefined || a.windowId === undefined) throw new Error(SECRET_REFUSED[into]);
     if (this.linux) {
       this.turning.delete(`${a.pid}:${a.windowId}`);
-      return { ...done, ...(await this.linux.typeSecret(a, o, into)) };
+      this.hush = true;
+      try { return { ...done, ...(await this.linux.typeSecret(a, o, into)) }; } finally { this.hush = false; }
     }
     if (this.mac) return { ...done, ...(await this.mac.typeSecret(a, o, into)) };
     if (this.os !== 'win32') throw new Error(SECRET_REFUSED.unread);

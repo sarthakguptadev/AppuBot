@@ -60,6 +60,12 @@ const PAGES: Record<string, string> = {
   // the field changes as it gets the keyboard: another one has it, or the password shows, by the time text would come
   jumps: `<label>Username <input id=u></label><p><label>Password <input id=p type=password onfocus="u.focus()"></label>`,
   shows: `<label>Username <input id=u></label><p><label>Password <input id=p type=password onfocus="this.type='text'"></label>`,
+  // a page that takes the keyboard away in the middle of the password, and one that is busy for a moment then
+  takes: `<label>Username <input id=u></label><p><label>Password <input id=p type=password oninput="if(this.value.length===3)u.focus()"></label>`,
+  busy: `<label>Username <input id=u></label><p><label>Password <input id=p type=password oninput="if(this.value.length===3)for(const e=Date.now()+900;Date.now()<e;);"></label>`,
+  short: `<label>Password <input id=p type=password maxlength=6></label>`,
+  had: `<label>Password <input id=p type=password value=old></label>`,
+  goes: `<div id=d><label>Password <input id=p type=password oninput="if(this.value.length===12)d.innerHTML='Welcome'"></label></div>`,
   moves: `<label id=first>Username <input id=u></label><p><label>Password <input id=p type=password></label>`,
 };
 
@@ -92,6 +98,8 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
       const url = new URL(q.url!, 'http://x');
       if (url.pathname === '/values') {
         if (url.searchParams.get('page') === 'framed') { framed = Object.fromEntries(url.searchParams); r.end(''); return; }
+        // (a report of the page before may still come in once this one is reached)
+        if (go && values.page === go && url.searchParams.get('page') !== go) { r.end(''); return; }
         values = Object.fromEntries(url.searchParams);
         r.end(move ? 'move' : go && go !== values.page ? go : '');
         move = false;
@@ -136,27 +144,27 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
 
   it('types a username and a password into their own fields, past a heading with both words', async () => {
     await open('login');
-    expect(await fill('username', { label: 'Username' })).toMatchObject({ ok: true });
-    expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+    expect(await fill('username', { label: 'Username' })).toEqual({ ok: true });
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
     expect(await held()).toEqual({ u: SECRET, p: SECRET });
   }, 60_000);
 
   it('finds the password field by itself when no field is named, wherever the keyboard was', async () => {
     await open('login');
-    expect(await fill('username', { label: 'Username' })).toMatchObject({ ok: true });
-    expect(await fill('password')).toMatchObject({ ok: true });
+    expect(await fill('username', { label: 'Username' })).toEqual({ ok: true });
+    expect(await fill('password')).toEqual({ ok: true });
     expect(await held()).toEqual({ u: SECRET, p: SECRET });
     await open('bare');
-    expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
     expect(await held()).toEqual({ p: SECRET });
   }, 60_000);
 
   it('types past the list of suggestions the browser shows over the next field', async () => {
     for (let i = 0; i < 4; i++) {
       await open('login');
-      expect(await fill('username', { label: 'Username' })).toMatchObject({ ok: true });
+      expect(await fill('username', { label: 'Username' })).toEqual({ ok: true });
       await sleep(i * 250);
-      expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+      expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
       expect(await held()).toEqual({ u: SECRET, p: SECRET });
     }
   }, 90_000);
@@ -173,8 +181,8 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
       expect(page.bounds!.y).toBeLessThan(28);
       await open('login');
       expect(await fill('password', { label: 'Username' })).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
-      expect(await fill('username', { label: 'Username' })).toMatchObject({ ok: true });
-      expect(await fill('password')).toMatchObject({ ok: true });
+      expect(await fill('username', { label: 'Username' })).toEqual({ ok: true });
+      expect(await fill('password')).toEqual({ ok: true });
       expect(await held()).toEqual({ u: SECRET, p: SECRET });
     } finally {
       dock.kill();
@@ -190,14 +198,14 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
     }
     const number = (row: RegExp): string => row.exec(text)![1]!;
     expect(await fill('password', { element: number(/\[(\d+)\] entry "Username"/) })).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
-    expect(await fill('username', { element: number(/\[(\d+)\] entry "Username"/) })).toMatchObject({ ok: true });
-    expect(await fill('password', { element: number(/\[(\d+)\] password text "Password"/) })).toMatchObject({ ok: true });
+    expect(await fill('username', { element: number(/\[(\d+)\] entry "Username"/) })).toEqual({ ok: true });
+    expect(await fill('password', { element: number(/\[(\d+)\] password text "Password"/) })).toEqual({ ok: true });
     expect(await held()).toEqual({ u: SECRET, p: SECRET });
   }, 60_000);
 
   it('waits for fields a page is still bringing up', async () => {
     await open('late');
-    expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
     expect(await held()).toEqual({ p: SECRET });
   }, 60_000);
 
@@ -207,7 +215,7 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
     expect(await held()).toEqual({});
     expect(await core.services.computer.act({ type: 'window', ...at }, 'thr_bot')).toMatchObject({ ok: true });
     expect(await core.services.computer.act({ type: 'click', ...at, label: 'Next' }, 'thr_bot')).toMatchObject({ ok: true });
-    expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
     expect(await held()).toEqual({ p: SECRET });
   }, 90_000);
 
@@ -215,23 +223,23 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
     await open('card');
     expect(await fill('number')).toMatchObject({ ok: false, text: expect.stringContaining('Name the field') });
     expect(await held()).toEqual({});
-    expect(await fill('number', { label: 'Card number' })).toMatchObject({ ok: true });
-    expect(await fill('cvc', { label: 'Security code' })).toMatchObject({ ok: true });
+    expect(await fill('number', { label: 'Card number' })).toEqual({ ok: true });
+    expect(await fill('cvc', { label: 'Security code' })).toEqual({ ok: true });
     expect(await held()).toEqual({ n: SECRET, c: SECRET });
   }, 60_000);
 
   it('types into the fields of a frame from another site', async () => {
     await open('frame');
-    expect(await fill('number', { label: 'Card number' })).toMatchObject({ ok: true });
-    expect(await fill('cvc', { label: 'Security code' })).toMatchObject({ ok: true });
+    expect(await fill('number', { label: 'Card number' })).toEqual({ ok: true });
+    expect(await fill('cvc', { label: 'Security code' })).toEqual({ ok: true });
     expect(await fill('password', { label: 'Card number' })).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
-    expect(await fill('password')).toMatchObject({ ok: true });
+    expect(await fill('password')).toEqual({ ok: true });
     expect(await held()).toEqual({ n: SECRET, c: SECRET, p: SECRET });
   }, 60_000);
 
   it('types a code across boxes that hand the keyboard on', async () => {
     await open('boxes');
-    expect(await fill('otp', { label: 'Digit 1' })).toMatchObject({ ok: true });
+    expect(await fill('otp', { label: 'Digit 1' })).toEqual({ ok: true });
     expect(await held()).toEqual(Object.fromEntries([...SECRET.slice(0, 6)].map((c, i) => [`b${i + 1}`, c])));
   }, 60_000);
 
@@ -239,14 +247,14 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
     await open('change');
     expect(await fill('password')).toMatchObject({ ok: false, text: expect.stringContaining('name the password field') });
     expect(await held()).toEqual({});
-    expect(await fill('password', { label: 'Repeat it' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'Repeat it' })).toEqual({ ok: true });
     expect(await held()).toEqual({ q: SECRET });
     await open('renew');
     const which = await fill('password', { label: 'Password' });
     expect(which).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
     expect(which.text).toContain('"Current password", "New password"');
     expect(await held()).toEqual({});
-    expect(await fill('password', { label: 'New password' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'New password' })).toEqual({ ok: true });
     expect(await held()).toEqual({ q: SECRET });
   }, 60_000);
 
@@ -256,6 +264,29 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
     expect(r).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
     expect(r.text).not.toContain(SECRET);
     expect(await held()).toEqual({});
+  }, 60_000);
+
+  it('says a password was typed only when all of it is in the field, however long the page takes', async () => {
+    await open('busy');
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
+    expect(await held()).toEqual({ p: SECRET });
+    await open('takes');
+    const r = await fill('password', { label: 'Password' });
+    expect(r).toMatchObject({ ok: false, text: expect.stringContaining('part of it may have been typed') });
+    expect(r.text).not.toContain(SECRET);
+    // of a few characters at a time, what is left of the first ones is all that another field got
+    expect(await held()).toEqual({ p: SECRET.slice(0, 3), u: SECRET.slice(3, 4) });
+  }, 60_000);
+
+  it('types past what a field already holds, and says so when a field is too short or its page has gone on', async () => {
+    await open('had');
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
+    expect((await held()).p).toHaveLength(SECRET.length + 3);
+    await open('short');
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true, text: expect.stringContaining('only the beginning') });
+    expect(await held()).toEqual({ p: SECRET.slice(0, 6) });
+    await open('goes');
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true, text: expect.stringContaining('could not be checked') });
   }, 60_000);
 
   it('types nothing when the page has moved since it was looked at, and another field is there now', async () => {
@@ -272,7 +303,7 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
 
   it("types into the browser's own sign-in prompt, where there is no page yet", async () => {
     await open('asks');
-    expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+    expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
   }, 60_000);
 
   it("types into an app's own password field, and into no other", async () => {
@@ -290,7 +321,7 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
       }
       expect(at).not.toBe(page);
       expect(await fill('password', { label: 'User name' })).toMatchObject({ ok: false, text: expect.stringContaining('nothing was typed') });
-      expect(await fill('password', { label: 'Password' })).toMatchObject({ ok: true });
+      expect(await fill('password', { label: 'Password' })).toEqual({ ok: true });
       await sleep(300);
       expect(shown).toEqual({ name: '', pw: SECRET });
     } finally { at = page; app.kill(); }

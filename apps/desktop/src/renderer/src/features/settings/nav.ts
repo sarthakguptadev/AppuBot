@@ -7,6 +7,7 @@ import { heyAppuAvailable } from '@appubot/protocol';
 import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
+import { aboutYouHere } from './aboutYouHere';
 
 /*
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search.
@@ -361,7 +362,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   // Permissions is the Permissions page's title: Global's row is found by its card, by the same words
   entry('global', key('global.bots'), 'prefs.kw.newBotPermissions'),
   entry('global', key('general.language'), 'prefs.kw.replyLanguage'),
-  entry('instructions', key('settings.page.about-you'), 'prefs.kw.aboutYou'),
+  Object.assign(entry('instructions', key('settings.page.about-you'), 'prefs.kw.aboutYou'), { here: aboutYouHere }),
   entry('instructions', key('settings.page.instructions'), 'prefs.kw.instructions'),
   entry('providers', () => MORE_AGENTS_TITLE, 'prefs.kw.moreAgents'),
   entry('providers', () => 'Tailscale', 'prefs.kw.tailscale'),
