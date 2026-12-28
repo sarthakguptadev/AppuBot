@@ -214,15 +214,16 @@ export class LinuxRoutes {
   /**
    * Bring the window forward and run `send` once the window list shows it on top; false (nothing sent) when that
    * can't be shown. `keyboard`: the input is keystrokes, which follow the keyboard focus a moment after the restack.
+   * `shows`: what will do too once the window was brought forward, for input that asks the app itself where it goes.
    */
-  private async inFront(win: { pid: number; windowId: number }, keyboard: boolean, send: () => Promise<unknown>): Promise<boolean> {
+  private async inFront(win: { pid: number; windowId: number }, keyboard: boolean, send: () => Promise<unknown>, shows?: () => Promise<boolean>): Promise<boolean> {
     let front = await this.host.isFront(win.pid, win.windowId).catch(() => false);
     if (!front) {
       await this.host.call('bring_to_front', { pid: win.pid, window_id: win.windowId });
       for (const end = Date.now() + RAISE_MS; !front && Date.now() < end;) {
         await sleep(8);
         this.host.restacked();
-        front = await this.host.isFront(win.pid, win.windowId).catch(() => false);
+        front = await this.host.isFront(win.pid, win.windowId).catch(() => false) || !!(await shows?.().catch(() => false));
       }
       if (!front) {
         this.host.log.debug('the window never showed on top: leaving foreground input to Cua');
@@ -235,11 +236,11 @@ export class LinuxRoutes {
   }
 
   /** A step that needs the front: in background mode inside the caller's borrow, which puts the user back after it. */
-  private async fronted(o: ActOptions, win: { pid: number; windowId: number }, keyboard: boolean, send: () => Promise<unknown>): Promise<boolean> {
+  private async fronted(o: ActOptions, win: { pid: number; windowId: number }, keyboard: boolean, send: () => Promise<unknown>, shows?: () => Promise<boolean>): Promise<boolean> {
     // a borrow notes where the pointer is: the user's place, once a wheel turn has let go of it
     await this.held?.gone;
     if (!(await this.host.ordered().catch(() => false))) return false;
-    const go = (): Promise<boolean> => this.inFront(win, keyboard, send);
+    const go = (): Promise<boolean> => this.inFront(win, keyboard, send, shows);
     return o.borrow ? o.borrow(go) : go();
   }
 
@@ -446,8 +447,9 @@ export class LinuxRoutes {
       sent = true;
     };
     try {
+      // a dock may lie over the window's edge: the field itself has to show, and the app says who has the keyboard
       if (await this.onTop(o, win)) await send();
-      else await this.fronted(o, win, true, send);
+      else await this.fronted(o, win, true, send, () => this.host.visibleAt(win.pid, win.windowId, pt));
     } finally {
       this.host.restacked();
     }

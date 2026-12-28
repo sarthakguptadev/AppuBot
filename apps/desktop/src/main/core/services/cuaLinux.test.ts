@@ -17,7 +17,7 @@ const FIELD: SeenElement = { token: 's1:2', role: 'text', label: 'Name', actions
 const BAR: SeenElement = { token: 's1:9', role: 'scroll bar', value: '0.0', box: { x: 300, y: 100, w: 6, h: 300 } };
 
 /** The routes over a pretend desktop: `front` is whether the bot's window is on top (bring_to_front puts it there). */
-function desk(o: { focused?: (give: boolean) => FocusedElement | 'covered' | undefined; front?: boolean; ordered?: boolean; on?: Record<string, (args: Record<string, unknown>) => Said> } = {}) {
+function desk(o: { focused?: (give: boolean) => FocusedElement | 'covered' | undefined; front?: boolean; /** a dock lies over the window's edge, so it never counts as in front: which points of it show */ docked?: (pt: { x: number; y: number }) => boolean; ordered?: boolean; on?: Record<string, (args: Record<string, unknown>) => Said> } = {}) {
   const calls: Call[] = [];
   const order: string[] = [];
   let front = !!o.front;
@@ -30,8 +30,8 @@ function desk(o: { focused?: (give: boolean) => FocusedElement | 'covered' | und
     },
     refused: (r) => /refused/.test(r instanceof Error ? r.message : (r as Said | undefined)?.text ?? ''),
     ordered: async () => o.ordered !== false,
-    isFront: async () => front,
-    visibleAt: async () => front,
+    isFront: async () => front && !o.docked,
+    visibleAt: async (_pid, _windowId, pt) => front && (!o.docked || o.docked(pt)),
     restacked: () => undefined,
     desktopPx: (pt) => pt,
     screenPoint: (_key, px) => ({ x: px.x + 100, y: px.y + 50 }),
@@ -442,6 +442,20 @@ describe('a saved item, for one field', () => {
     stays.routes.looked(KEY, [FIELD, SECRET]);
     await expect(stays.routes.typeSecret(fill, stays.onScreen, 'password')).rejects.toThrow('nothing was typed');
     expect(stays.names()).toEqual(['press_key desktop']);
+  });
+
+  it('types into a field that shows in a window with a dock over its edge, and nothing under the dock', async () => {
+    const d = desk({ docked: (p) => p.y < 200, focused: () => on() });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['bring_to_front', 'type_text desktop']);
+    const under = desk({ docked: (p) => p.y < 100, focused: () => on() });
+    under.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(under.routes.typeSecret(fill, under.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    const other = desk({ docked: () => true, focused: () => on({ role: 'entry', name: 'Username' }) });
+    other.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(other.routes.typeSecret(fill, other.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect([...typed(under), ...typed(other)]).toEqual([]);
   });
 
   it.each([
