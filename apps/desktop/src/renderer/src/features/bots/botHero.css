@@ -2,17 +2,23 @@
    (editing it): it opens into its row under the name. */
 .bot-hero-title { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s cubic-bezier(.2, .8, .2, 1), opacity .16s ease; }
 .bot-hero:is(:hover, :focus-within) .bot-hero-title { grid-template-rows: 1fr; opacity: 1; }
+/* With a page open under the bot it stays shut unless it is the one being edited, so the pointer passing over the bot
+   doesn't push the page down. With no pointer to bring it out (a phone) it always shows. */
+@media (hover: hover) {
+  .panel-side:has(.panel-base[data-covered]) .bot-hero .bot-hero-title:not(:focus-within) { grid-template-rows: 0fr; opacity: 0; }
+}
+@media (hover: none) { .bot-hero .bot-hero-title { grid-template-rows: 1fr; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bot-hero-title { transition: opacity .12s linear; } }
 /* The avatar sits in the chat header's round disc, bigger: a spring lift under the pointer, pressed while the look picker
    is open, a faint neutral outline for the keyboard. */
 .bot-hero-orb { width: 84px; height: 84px; transition: scale .28s cubic-bezier(.2, .9, .3, 1.25); }
-.bot-hero-btn:hover .bot-hero-orb { scale: 1.05; }
+@media (hover: hover) { .bot-hero-btn:hover .bot-hero-orb { scale: 1.05; } }
 .bot-hero-btn:active .bot-hero-orb, .bot-hero-btn[data-open] .bot-hero-orb { scale: .97; }
 @media (prefers-reduced-motion: reduce) { .bot-hero-orb { transition: none; } }
 /* On the web there is no disc: the bot's body is about as large as the disc was, in the same place. The bot itself grows
    under the pointer and shrinks when pressed or while its picker is open; the keyboard's focus is a faint outline. */
 html[data-platform='web'] .bot-hero-orb { width: 92px; height: 92px; margin: -4px; background: none; border: 0; box-shadow: none; }
-html[data-platform='web'] .bot-hero-btn:hover .bot-hero-orb { scale: 1.07; }
+@media (hover: hover) { html[data-platform='web'] .bot-hero-btn:hover .bot-hero-orb { scale: 1.07; } }
 html[data-platform='web'] .bot-hero-btn:active .bot-hero-orb, html[data-platform='web'] .bot-hero-btn[data-open] .bot-hero-orb { scale: .94; }
 html[data-platform='web'] .bot-hero-btn:focus-visible { border-radius: 26px; outline: 1.5px solid color-mix(in srgb, var(--ab-fg) 32%, transparent); outline-offset: 5px; }
 /* The hero's lines that turn into fields (name, title, job): at rest plain text with a faint fill under the pointer, kept
