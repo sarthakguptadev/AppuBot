@@ -2,9 +2,22 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AgentCatalog } from '@appubot/protocol';
 
 vi.mock('../brain/BrainChatNotice', () => ({ useBrainCloud: () => true }));
-const { withKnownModels } = await import('./pickerAgents');
+const { modelWithNoPick, withKnownModels } = await import('./pickerAgents');
 
 const catalog = (providerId: string, more: Partial<AgentCatalog> = {}): AgentCatalog => ({ providerId, models: [], modes: [], checkedAt: 1, refreshing: false, ...more });
+
+describe('modelWithNoPick', () => {
+  const models = [{ id: 'own', name: 'The first', isDefault: true }, { id: 'other', name: 'The other' }];
+
+  it('is the default of AppuBot AI\'s list, once that is read', () => {
+    expect(modelWithNoPick('appubot-ai', catalog('appubot-ai', { models, defaultModelId: 'own' }))?.name).toBe('The first');
+    expect(modelWithNoPick('appubot-ai', undefined)).toBeUndefined();
+  });
+
+  it('is not said of another agent, which picks its own', () => {
+    expect(modelWithNoPick('codex', catalog('codex', { models, defaultModelId: 'own' }))).toBeUndefined();
+  });
+});
 
 describe('withKnownModels', () => {
   const agents = ['appubot-ai', 'claude-code', 'grok', 'copilot'].map((id) => ({ id }));

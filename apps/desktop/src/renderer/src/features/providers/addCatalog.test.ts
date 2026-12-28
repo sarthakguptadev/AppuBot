@@ -103,6 +103,13 @@ describe('where the bots run in the cloud itself', () => {
     expect([found(true), found(false)]).toEqual([0, 1]);
   });
 
+  it('has a plan\'s row only while its agent runs there', () => {
+    const keys = (providers: Provider[], cloud: boolean) => buildAddCatalog({ providers, agents: [], unavailable: [], plans: ['copilot', 'cursor'], cloud }).map((i) => i.key).filter((k) => k === 'copilot' || k === 'cursor');
+    expect(keys([agent('copilot', 'GitHub Copilot')], true)).toEqual(['copilot']);
+    expect(keys([agent('copilot', 'GitHub Copilot'), agent('cursor', 'Cursor')], true)).toEqual(['copilot', 'cursor']);
+    expect(keys([], false)).toEqual(['copilot', 'cursor']);
+  });
+
   it('reads as added only for an agent signed in or with a key saved', () => {
     expect(isAdded(at(agent('codex', 'Codex'), 'openai'), none, true)).toBe(false);
     expect(isAdded(at(agent('codex', 'Codex', { auth: { state: 'logged_in', checkedAt: 1 } }), 'openai'), none, true)).toBe(true);
