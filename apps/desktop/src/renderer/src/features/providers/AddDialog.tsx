@@ -13,8 +13,8 @@ import { pushDone } from '../../lib/done';
 import { ProviderActions, ProviderStatusBadge, refreshProviders } from './ProviderRow';
 import { reloadEndpoints, useEndpoints } from './endpoints';
 import { AddMark } from './providerLogos';
-import { buildAddCatalog, isAdded, isLocked, isUnavailable, planItem, searchAdd, type AddItem, type AgentWay, type Way } from './addCatalog';
-import { LockedMark } from '../billing/Locked';
+import { buildAddCatalog, isAdded, isLocked, isUnavailable, isWayLocked, planItem, searchAdd, type AddItem, type AgentWay, type Way } from './addCatalog';
+import { LockedMark, useOwnAiLocked } from '../billing/Locked';
 import { PlanPane } from '../brain/PlanPane';
 import { loadPlans, usePlans, usePlansHere } from '../brain/planStore';
 import type { Registry } from './RegistryCatalog';
@@ -88,6 +88,7 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
   const tr = useT();
   const [query, setQuery] = useState('');
   const plans = usePlans((s) => s.view?.plans);
+  const own = useOwnAiLocked();
   const cloud = useBrainCloud();
   const endpoints = useEndpoints();
   const here = useMemo(() => new Set(endpoints.map((e) => e.preset ?? (e.kind === 'openai' ? CUSTOM_PRESET_ID : e.kind))), [endpoints]);
@@ -100,7 +101,7 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
       </div>
       {shown.length ? (
         <div className={cn(SETTINGS_CARD, 'min-h-0 overflow-y-auto py-1')}>
-          {shown.map((i) => { const locked = isLocked(i, plans); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here, cloud)} locked={locked} cloud={cloud} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
+          {shown.map((i) => { const locked = isLocked(i, plans, own); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here, cloud)} locked={locked} cloud={cloud} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
         </div>
       ) : <p className="px-1 py-6 text-center text-ui text-muted">{tr('agents.add.noMatch', { query: query.trim() })}</p>}
     </div>
@@ -449,12 +450,15 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
 
 /** The way picker for a brand with several (Agent · Key), then that way's pane. */
 function ItemPane({ item, registry, onDone, actions, way: first = 0 }: { item: AddItem; registry: Registry; onDone: () => void; actions: Actions; way?: number }) {
-  const [at, setAt] = useState(first);
+  const plans = usePlans((s) => s.view?.plans);
+  const own = useOwnAiLocked();
+  const [at, setAt] = useState(() => (isWayLocked(item.ways[first] ?? item.ways[0]!, plans, own) ? Math.max(0, item.ways.findIndex((w) => !isWayLocked(w, plans, own))) : first));
   const way = item.ways[at] ?? item.ways[0]!;
+  const pick = (i: number) => (isWayLocked(item.ways[i]!, plans, own) ? ui.openPlans() : setAt(i));
   return (
     <div className="flex flex-col gap-4">
       {item.ways.length > 1 ? (
-        <SettingsSegmented fill label={itemName(item)} value={String(at)} onChange={(v) => setAt(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
+        <SettingsSegmented fill label={itemName(item)} value={String(at)} onChange={(v) => pick(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
       ) : null}
       <WayPane key={at} way={way} registry={registry} onDone={onDone} actions={actions} />
     </div>

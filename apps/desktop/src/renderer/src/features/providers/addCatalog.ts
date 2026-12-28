@@ -160,15 +160,15 @@ export function isUnavailable(i: AddItem): boolean {
   return i.ways.length === 1 && i.ways[0]!.kind === 'agent' && !!i.ways[0]!.unavailable;
 }
 
-/** Whether every way in is one the account's plan doesn't have: the row opens the plans. One in use still opens, to disconnect it. */
-export function isLocked(i: AddItem, plans: readonly PlanOption[] = []): boolean {
-  return i.ways.every((w) => {
-    if (w.kind === 'agent') return !!w.provider?.locked && w.provider.auth?.state !== 'logged_in';
-    if (w.kind !== 'plan') return false;
-    const o = plans.find((p) => p.plan === w.plan);
-    return !!o?.locked && !o.connection;
-  });
+/** Whether a way in is one the account's plan doesn't have (`own`: it has no AI of the person's own). One in use still opens, to disconnect it. */
+export function isWayLocked(w: Way, plans: readonly PlanOption[] = [], own = false): boolean {
+  if (w.kind === 'agent') return !w.unavailable && (own || !!w.provider?.locked) && w.provider?.auth?.state !== 'logged_in';
+  if (w.kind !== 'plan') return own;
+  const o = plans.find((p) => p.plan === w.plan);
+  return !!o?.locked && !o.connection;
 }
+/** Whether every way in is locked: the row opens the plans. */
+export const isLocked = (i: AddItem, plans: readonly PlanOption[] = [], own = false): boolean => i.ways.every((w) => isWayLocked(w, plans, own));
 
 /** Whether an agent is already here: one that's on; on the new cloud, which lists every agent it can run, one signed in or with a key saved. Never one the plan doesn't have. */
 function agentHere(p: Provider, cloud: boolean): boolean {

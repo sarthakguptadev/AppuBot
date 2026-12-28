@@ -16,6 +16,7 @@ import { AddMark } from '../../providers/providerLogos';
 import { AddDialog } from '../../providers/AddDialog';
 import { useBrainCloud } from '../../brain/BrainChatNotice';
 import { usePlans } from '../../brain/planStore';
+import { LockedMark, useOwnAiLocked } from '../../billing/Locked';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
 import { reloadEndpoints, useEndpoints } from '../../providers/endpoints';
 import { useRegistry, type Registry } from '../../providers/RegistryCatalog';
@@ -228,14 +229,15 @@ async function removeEndpoint(e: ModelEndpoint): Promise<void> {
   if (res) await Promise.all([reloadEndpoints(), refreshProviders()]);
 }
 
-/** A custom model server: name, address and models, with Edit and Remove. */
+/** A custom model server: name, address and models, with Edit and Remove. One the plan doesn't have can still be removed. */
 function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit: () => void }) {
   const t = useT();
+  const locked = useOwnAiLocked();
   const models = e.models.length === 1 ? e.models[0]! : tn('prefs.providers.models', e.models.length);
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
-      <AddMark mark={e.preset || e.kind !== 'openai' ? { connection: e.preset ?? e.kind } : { icon: 'server' }} name={e.name} size={34} />
-      <div className="min-w-0 flex-1">
+      <span className={cn('flex shrink-0', locked && 'opacity-55')}><AddMark mark={e.preset || e.kind !== 'openai' ? { connection: e.preset ?? e.kind } : { icon: 'server' }} name={e.name} size={34} /></span>
+      <div className={cn('min-w-0 flex-1', locked && 'opacity-55')}>
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate', SETTINGS_ROW_TITLE)}>{e.name}</span>
           <Badge tone="neutral" className="shrink-0">OpenCode</Badge>
@@ -244,7 +246,8 @@ function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit
           <span className="font-mono text-note">{e.baseUrl}</span> · {models}
         </p>
       </div>
-      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={t('prefs.providers.editNamed', { name: e.name })} title={t('prefs.providers.edit')} onClick={onEdit} />
+      {locked ? <LockedMark size={14} /> : null}
+      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-disabled={locked || undefined} className={locked ? 'opacity-40' : undefined} aria-label={t('prefs.providers.editNamed', { name: e.name })} title={t('prefs.providers.edit')} onClick={locked ? () => ui.openPlans() : onEdit} />
       <DeleteButton label={t('prefs.providers.removeNamed', { name: e.name })} onConfirm={() => void removeEndpoint(e)} />
     </div>
   );

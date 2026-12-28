@@ -65,7 +65,7 @@ export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
   f: TurnFailure; fixes: readonly FailureFix[]; thread: Thread | undefined; provider: Provider | undefined; busy: boolean; onRetry: () => void;
 }) {
   const t = useT();
-  const picks = useStore((s) => !!thread && fixes.includes('model') && (f.kind !== 'plan' || s.providers.some((p) => p.id.startsWith(OWN_MODEL))));
+  const picks = useStore((s) => !!thread && fixes.includes('model') && (f.kind !== 'plan' || s.providers.some((p) => p.id.startsWith(OWN_MODEL) && !p.locked)));
   const buttons = fixes.filter((x) => x !== 'model');
   const retry = onRetry;
   return (
