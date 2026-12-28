@@ -91,3 +91,25 @@ describe('what the account’s plan doesn’t have', () => {
     expect(isAdded(at([{ ...claude, locked: true }], 'claude'), new Set(['anthropic']))).toBe(true);
   });
 });
+
+describe('where the bots run in the cloud itself', () => {
+  const agent = (id: string, name: string, more: Partial<Provider> = {}): Provider => ({ ...builtin(id, name), installed: true, enabled: true, authStatus: 'needs_auth', keysSaved: [], ...more });
+  const at = (p: Provider, key: string) => buildAddCatalog({ providers: [p], agents: [], unavailable: [], cloud: true }).find((i) => i.key === key)!;
+  const none = new Set<string>();
+
+  it('has no row for AppuBot AI, which a computer still lists', () => {
+    const own = agent('appubot-ai', 'AppuBot AI', { authStatus: 'authenticated' });
+    const found = (cloud: boolean) => searchAdd(buildAddCatalog({ providers: [own, ...PROVIDERS], agents: [], unavailable: [], cloud }), 'appubot').length;
+    expect([found(true), found(false)]).toEqual([0, 1]);
+  });
+
+  it('reads as added only for an agent signed in or with a key saved', () => {
+    expect(isAdded(at(agent('codex', 'Codex'), 'openai'), none, true)).toBe(false);
+    expect(isAdded(at(agent('codex', 'Codex', { auth: { state: 'logged_in', checkedAt: 1 } }), 'openai'), none, true)).toBe(true);
+    expect(isAdded(at(agent('codex', 'Codex', { keysSaved: ['OPENAI_API_KEY'] }), 'openai'), none, true)).toBe(true);
+    // the free agent answers with no sign-in, and is there only once it has a key
+    expect(isAdded(at(agent('opencode', 'OpenCode', { authStatus: 'authenticated' }), 'opencode'), none, true)).toBe(false);
+    // a computer's rule stays: an agent that is on
+    expect(isAdded(at(agent('codex', 'Codex'), 'openai'), none)).toBe(true);
+  });
+});
