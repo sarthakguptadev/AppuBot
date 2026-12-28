@@ -8,7 +8,7 @@
 // in the app's own face (`core/pageDocument.ts`, `&font=app`). Its title is the frame's label only.
 // A remote computer's page (your AppuBot computer, a team's) is framed from this Mac's copy of it
 // (features/cloud/remotePages.ts), brought through the computer's channel once it is connected and shown from then on
-// even while the computer sleeps.
+// even while the computer sleeps. The web app keeps no copies: there a page loads from the address it is served at.
 // Instant on the way back: where a page loads from is kept for the run (`usePageSrcs`), its height across launches
 // (`pageHeights`, so the card opens at its size), and a frame leaving the chat is parked warm (framePool.ts), so a
 // chat opened again shows its pages as they were, with no spinner, reload or jump.
@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { create } from 'zustand';
 import type { Part } from '@appubot/protocol';
 import { StatusOrb } from '../../components/ui';
-import { pageFrameUrl, rpc } from '../../lib/gateway';
+import { cardFrameUrl, cloudFramesPages, pageFrameUrl, rpc } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
@@ -55,6 +55,7 @@ export function usePageSrc(file: { id: string; name: string }, dark: boolean): {
   const team = useCloudLink((s) => s.team);
   // a remote page is fetched only while its computer is connected (never waking it); a copy already here shows at once
   const fetchable = useCloudLink((s) => s.conn === 'connected');
+  const direct = !!remote && cloudFramesPages();
   const key = `${remote ?? 'local'}:${file.id}`;
   const got = usePageSrcs((s) => s[key]);
   const [failed, setFailed] = useState<string | null>(null);
@@ -63,13 +64,13 @@ export function usePageSrc(file: { id: string; name: string }, dark: boolean): {
     const done = (r: PageCopy | null) => { if (r) usePageSrcs.setState({ [key]: { path: r.path, tag: r.id } }); };
     const fail = () => { if (alive && !usePageSrcs.getState()[key]) setFailed(key); };
     // a remote page is asked again each time (the core answers from disk; a background check may find a newer copy)
-    if (remote) remotePagePath(remote, team, file, { fetch: fetchable, onChanged: done }).then(done, fail);
-    else if (!usePageSrcs.getState()[key]) rpc('files.pageView', { id: file.id }).then((r) => done({ path: r.path, id: file.id }), fail);
+    if (remote && !direct) remotePagePath(remote, team, file, { fetch: fetchable, onChanged: done }).then(done, fail);
+    else if (!usePageSrcs.getState()[key] && (!direct || fetchable)) rpc('files.pageView', { id: file.id }).then((r) => done({ path: r.path, id: file.id }), fail);
     return () => { alive = false; };
-  }, [key, file.name, team, fetchable]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, file.name, team, fetchable, direct]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!got) return { src: failed === key ? 'error' : null, tag: file.id, key };
   // a remote computer's page loads from this Mac's own gateway (its copy), a local one from the computer on screen
-  return { src: pageFrameUrl(got.path, dark) ?? 'error', tag: got.tag, key };
+  return { src: (direct ? cardFrameUrl : pageFrameUrl)(got.path, dark) ?? 'error', tag: got.tag, key };
 }
 
 /* ---------- warm frames ---------- */
