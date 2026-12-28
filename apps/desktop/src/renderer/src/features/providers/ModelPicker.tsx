@@ -41,7 +41,7 @@ import { appearanceNow, useTooltips } from '../../lib/appearance';
 import { ui, useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
 import { refreshCatalog } from './useChoices';
-import { usePickerAgents, withKnownModels } from './pickerAgents';
+import { modelWithNoPick, usePickerAgents, withKnownModels } from './pickerAgents';
 import { t, useT } from '../../lib/i18n';
 import { LockedMark } from '../billing/Locked';
 import { useBrainCloud } from '../brain/BrainChatNotice';
@@ -830,7 +830,9 @@ export function ModelPicker({
   const providers = useMemo(() => (cloud ? every.filter(offeredInCloud) : every), [every, cloud]);
   const catalogs = useMemo(() => (cloud ? withKnownModels(read, agents) : read), [cloud, read, agents]);
   const agent = agents.find((a) => a.id === providerId) ?? { id: providerId, name: providerId };
-  const withDefault = context !== 'thread';
+  /** nothing picked is "Default": not on a chat, nor where the model that means is known */
+  const defaultOf = (id: string) => context !== 'thread' && !modelWithNoPick(id, catalogs[id]);
+  const withDefault = defaultOf(providerId);
   const active = ProviderInstanceId.make(providerId);
 
   /* the chosen model, as its agent's catalog has it */
@@ -873,6 +875,7 @@ export function ModelPicker({
   const listId = useId();
   const favorites = useFavorites();
   const tab = view.selectedInstanceId;
+  const tabDefault = defaultOf(tab);
 
   /* every agent with its models, and the rows the open tab or the search shows (chat-core `model/ModelPickerContent`) */
   const pickerInput = (): ModelPickerInput => {
@@ -917,10 +920,10 @@ export function ModelPicker({
     if (unset) own.push({ kind: 'unset', key: UNSET_KEY, name: unset.label });
     // the bot's own AI, disconnected: its sign-in stands where its models were
     if (disconnected) return own;
-    if (withDefault || unlisted) own.push({ kind: 'default', key: defaultRowKey(tab), providerId: tab, name: tr('agents.model.default') });
+    if (tabDefault || unlisted) own.push({ kind: 'default', key: defaultRowKey(tab), providerId: tab, name: tr('agents.model.default') });
     return [...own, ...list.rows];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, tab, withDefault, unset?.label, disconnected, unlisted]);
+  }, [list, tab, tabDefault, unset?.label, disconnected, unlisted]);
 
   const isCurrent = (r: Row) => (
     r.kind === 'unset' ? !!unset?.on
@@ -1088,7 +1091,7 @@ export function ModelPicker({
     const p = providers.find((x) => x.id === pid);
     const models = pid === providerId ? activeModels : agentServerModels(pid, catalogs[pid]);
     const driverOf = pid === providerId ? driver : a ? agentInstanceEntries([{ builtin: false, enabled: true, installed: true, authStatus: 'unknown' as const, ...a }], () => [])[0]?.driverKind : undefined;
-    return modelInWords(models, toDefault, driverOf, a ? agentName(a, providers) : p ? agentDisplayName(p, providers) : pid);
+    return modelInWords(models, { ...toDefault, modelId: toDefault.modelId || modelWithNoPick(pid, catalogs[pid])?.id || '' }, driverOf, a ? agentName(a, providers) : p ? agentDisplayName(p, providers) : pid);
   };
   /** A pick among the chosen model's options: its level, a row of its agent's session (a context window), else one of its other options. */
   const pickOption = (descriptor: SelectDescriptor, value: string) => {

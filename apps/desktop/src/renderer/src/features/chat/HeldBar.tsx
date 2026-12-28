@@ -3,7 +3,7 @@
 // or lets it wait for the reset; ticking the box lets the bot switch by itself from then on.
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import type { BackupModel, Bot, Thread, ThreadHold } from '@appubot/protocol';
+import { catalogModel, type BackupModel, type Bot, type Thread, type ThreadHold } from '@appubot/protocol';
 import { agentDisplayName, backupsOf, holdPick, holdTime } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
 import { Button, Checkbox, Icon, Spinner } from '../../components/ui';
@@ -12,14 +12,15 @@ import { useNow } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ModelPicker } from '../providers/ModelPicker';
-import { usePickerAgents } from '../providers/pickerAgents';
+import { modelWithNoPick, usePickerAgents } from '../providers/pickerAgents';
 
 /** a model's name from its agent's catalog, else the agent's (`Codex · Work`) */
 export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>) => string {
   const catalogs = useStore((s) => s.catalogs);
   const providers = useStore((s) => s.providers);
   return (m) => {
-    const named = m.modelId ? catalogs[m.providerId]?.models.find((x) => x.id === m.modelId)?.name : undefined;
+    const catalog = catalogs[m.providerId];
+    const named = (m.modelId ? catalogModel(catalog, m.modelId) : modelWithNoPick(m.providerId, catalog))?.name;
     if (named) return named;
     const p = providers.find((x) => x.id === m.providerId);
     return p ? agentDisplayName(p, providers) : m.providerId;

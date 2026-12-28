@@ -65,7 +65,7 @@ const PLAN_ROWS: readonly { plan: PlanId; key: string; name: string; agentId: st
 ];
 const PLAN_TERMS: Record<PlanId, string> = { chatgpt: 'chatgpt plus pro codex', claude: 'claude pro max', copilot: 'github copilot', grok: 'grok supergrok', cursor: 'cursor pro' };
 
-/** `plans`: the cloud plans the account's brain offers (`brain.plans`): each brand's row offers its plan for the cloud computers too. `cloud`: on the new cloud, where AppuBot AI is built in and nothing to add. */
+/** `plans`: the cloud plans the account's brain offers (`brain.plans`): each brand's row offers its plan for the cloud computers too. `cloud`: on the new cloud, where AppuBot AI is built in and nothing to add, and a plan has a row only while its agent runs there. */
 export function buildAddCatalog(input: { providers: readonly Provider[]; agents: readonly RegistryAgent[]; unavailable: readonly RegistryUnavailableAgent[]; plans?: readonly PlanId[]; cloud?: boolean }): AddItem[] {
   const items: AddItem[] = [];
   const builtins = new Map(input.providers.filter((p) => p.builtin && !p.profile && !(input.cloud && p.id === CLOUD_AI_ID)).map((p) => [p.id, p]));
@@ -121,7 +121,7 @@ export function buildAddCatalog(input: { providers: readonly Provider[]; agents:
 
   if (input.plans?.length) {
     for (const r of PLAN_ROWS) {
-      if (!input.plans.includes(r.plan)) continue;
+      if (!input.plans.includes(r.plan) || (input.cloud && !input.providers.some((p) => p.id === r.agentId))) continue;
       const way: Way = { kind: 'plan', plan: r.plan };
       const terms = `cloud plan ${PLAN_TERMS[r.plan]}`;
       const at = items.find((i) => i.key === r.key);
