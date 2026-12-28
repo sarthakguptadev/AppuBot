@@ -324,8 +324,8 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
     })] : []),
     // that cloud's computer on demand (the computer entry shows it) and its Usage Credits
     ...(isBrainWireClient(client) ? [followSandbox(client, team), followCredits(client, team), followWorkDevices(client)] : []),
-    // the person's own plan
-    ...(webBrain && !team ? [client.onState((s) => { if (s === 'connected') void loadWebBrainStatus({ opening: true }); })] : []),
+    // the person's own plan: a refusal may be the free week's end, which it says
+    ...(webBrain && !team ? [client.onState((s) => { if (s === 'connected' || s === 'unauthorized') void loadWebBrainStatus({ opening: true }); })] : []),
     client.onAny((event, payload) => {
       // off screen and still open (the hold's last minutes): its list in the sidebar follows it (rosters.ts)
       if (activeComputer() !== 'cloud') { followRoster(key, event, payload); return; }

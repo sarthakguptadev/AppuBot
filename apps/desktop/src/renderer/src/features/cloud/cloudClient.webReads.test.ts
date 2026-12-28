@@ -176,3 +176,21 @@ describe('the web app’s Usage Credits', () => {
     expect(reads()).toHaveLength(3);
   });
 });
+
+describe('the web app refused by the brain', () => {
+  it('reads the plan, which says whether the free week is over', async () => {
+    forgetCloud();
+    // past every read the tests before made on their own clocks
+    vi.setSystemTime(Date.now() + 24 * 60 * M);
+    status.mockClear();
+    const { TicketRefused } = await import('@appubot/client');
+    setWebBrainTransport(() => ({ base: 'https://web.test/app', deviceId: () => 'dev_web1', socketUrl: async () => { throw new TicketRefused('free_ended', 'Choose a plan.'); }, fetch: async () => new Response() }));
+    await switchComputer('cloud');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(useCloudLink.getState().conn).toBe('unauthorized');
+    expect(status).toHaveBeenCalledTimes(1);
+    // it waits for the account to change: no tries, and no reads with them
+    await vi.advanceTimersByTimeAsync(20 * M);
+    expect(status).toHaveBeenCalledTimes(1);
+  });
+});

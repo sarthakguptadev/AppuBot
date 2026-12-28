@@ -33,7 +33,7 @@ import { ThreadSearch } from './ThreadSearch';
 import { QuoteSelection } from './QuoteSelection';
 import { useDropZone } from './DropZone';
 import { CloudStateNotice, useCloudNoticeKind } from '../cloud/CloudStateNotice';
-import { PausedCloud, usePausedCloud } from '../cloud/CloudPane';
+import { PausedCloud, pausedTitle, usePausedCloud } from '../cloud/CloudPane';
 import { BrainChatNotice, BrainOfferNotice, CreditsOutNotice, useBrainOnScreen, useBrainWireOffer, useCreditsOut } from '../brain/BrainChatNotice';
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
@@ -242,7 +242,7 @@ export function ThreadView() {
   if (!bot && cloudPaused) {
     return (
       <div className={chatFrame(panelOpen)}>
-        <EmptyTop title={t('cloud.stateNotice.onHold')} />
+        <EmptyTop title={t(pausedTitle(cloudPaused))} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden"><PausedCloud /></div>
       </div>
     );

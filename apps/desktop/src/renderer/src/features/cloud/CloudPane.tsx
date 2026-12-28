@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { fixOffer, fixText, ownCloudPaused, onBrain, repairOptions, serverOfSlot, unreachableFixes } from '@appubot/chat-core';
+import { fixOffer, fixText, ownCloudPaused, onBrain, repairOptions, serverOfSlot, unreachableFixes, type MessageKey } from '@appubot/chat-core';
 import { Cloud, CreditCard, Laptop, RefreshCw, RotateCw, Server, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
@@ -13,6 +13,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { exportOnlyText, onHoldText } from './names';
 import { cloudWords } from './cloudWords';
+import { useBrainWireOffer } from '../brain/BrainChatNotice';
 import { startShown } from '../../web/startScreen';
 import { StartDone, StartSlow } from '../../components/layout/StartScreen';
 
@@ -89,12 +90,16 @@ export function CloudPane() {
 /**
  * The person's own cloud on screen while its plan has paused it: which way (null: it isn't). The web app with no cloud
  * open has no bots of its own to show, so there it is the person's own too (a browser that never opened their computer
- * can't reach it on hold).
+ * can't reach it on hold). `week-over`: their free week ended, and there is no plan yet.
  */
-export function usePausedCloud(): 'on-hold' | 'export-only' | null {
+export function usePausedCloud(): 'on-hold' | 'export-only' | 'week-over' | null {
   const own = useCloudLink((s) => (s.computer === 'cloud' ? !s.team : IS_WEB));
-  return useCloud((s) => (own ? ownCloudPaused(s.view) : null));
+  const weekOver = useBrainWireOffer()?.kind === 'ended';
+  return useCloud((s) => (own ? ownCloudPaused(s.view) : null)) ?? (weekOver ? 'week-over' : null);
 }
+
+/** what a paused cloud is called over its words */
+export const pausedTitle = (kind: NonNullable<ReturnType<typeof usePausedCloud>>): MessageKey => (kind === 'week-over' ? 'brain.offer.ended' : kind === 'on-hold' ? 'cloud.stateNotice.onHold' : 'cloud.stateNotice.ended');
 
 /** What a cloud paused by its plan says where nothing else is open: its bots and files are kept, until when, and the way back. */
 export function PausedCloud() {
@@ -105,18 +110,19 @@ export function PausedCloud() {
   const opening = useCloud((s) => !!s.busy.portal);
   if (!kind) return null;
   const hold = kind === 'on-hold';
+  const weekOver = kind === 'week-over';
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 pb-20 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={CreditCard} size={22} /></span>
       <div className="flex max-w-[420px] flex-col gap-1.5">
-        <h2 className="text-title font-semibold tracking-[-0.01em] text-fg">{t(hold ? 'cloud.stateNotice.onHold' : 'cloud.stateNotice.ended')}</h2>
-        <p className="text-copy text-muted">{hold ? onHoldText(until, undefined, itself) : exportOnlyText(undefined, until)}</p>
+        <h2 className="text-title font-semibold tracking-[-0.01em] text-fg">{t(pausedTitle(kind))}</h2>
+        <p className="text-copy text-muted">{weekOver ? t('brain.offer.endedWhy') : hold ? onHoldText(until, undefined, itself) : exportOnlyText(undefined, until)}</p>
       </div>
       <div className="flex items-center gap-2">
         {IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
         {hold
           ? <Button variant="primary" loading={opening} onClick={() => void openBilling()}>{t('billing.updateCard')}</Button>
-          : <Button variant="primary" onClick={() => ui.openPlans()}>{t('billing.seePlans')}</Button>}
+          : <Button variant="primary" onClick={() => ui.openPlans()}>{t(weekOver ? 'billing.choosePlan' : 'billing.seePlans')}</Button>}
       </div>
     </div>
   );
