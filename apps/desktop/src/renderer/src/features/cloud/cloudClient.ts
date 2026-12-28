@@ -302,6 +302,22 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
   return { ...info, ...(team ? { team } : {}) };
 }
 
+/** how long after a device was removed its sign-in may still be ending */
+const ENDING_MS = 2000;
+/**
+ * The cloud refused this window (asked once for each drop). On the web the sign-in may be over, ended from another
+ * device: this browser signs out then too, and forgets what it kept. Else, on a shared plan's or team's, the account
+ * says whether the person is still on it.
+ */
+async function whyRefused(client: GatewayLike, team?: string): Promise<void> {
+  if (IS_WEB && isBrainWireClient(client)) {
+    if (client.refusal === 'revoked') await new Promise((r) => setTimeout(r, ENDING_MS));
+    const over = await client.wireFetch('/api/health').then((r) => r.status === 401, () => false);
+    if (over) { await cloudCall('cloudAccount.signOut', {}).catch(() => undefined); return; }
+  }
+  if (team) void loadCloud(true);
+}
+
 /**
  * Makes `team`'s client the window's own (`made`, the one `gateway()` talks to while a cloud computer is on screen) in
  * place of the one before, all at once: the computer the store shows and the client the window talks to only change
@@ -351,10 +367,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       // doesn't read the backend on every try. The brain has no computer whose state changes with its connection, so the
       // web app, where each read is a request, takes the view it opened with, and asks nothing when it closes the socket
       if (state === 'connected') startPresence(client); else stopPresence();
-      // a shared plan's or team's cloud refused: the account says whether the person is still on it (asked once for each drop)
-      if (state === 'unauthorized' && team && 'wire' in info && !askedWhy) { askedWhy = true; void loadCloud(true); }
-      // signed out from another device: this browser signs out too, and forgets what it kept
-      if (state === 'unauthorized' && webBrain && !team && 'refusal' in client && client.refusal === 'revoked') void cloudCall('cloudAccount.signOut', {}).catch(() => undefined);
+      if (state === 'unauthorized' && 'wire' in info && (team || webBrain) && !askedWhy) { askedWhy = true; void whyRefused(client, team); }
       if (state === 'connected') askedWhy = false;
       if (state === 'connected' && was !== 'connected') void loadCloud(!webBrain);
       else if (state === 'closed' && was === 'connected' && !selfClosed && !webBrain) void loadCloud();

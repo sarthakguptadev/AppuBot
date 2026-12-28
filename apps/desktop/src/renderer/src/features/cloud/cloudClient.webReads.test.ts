@@ -66,6 +66,7 @@ const { useCloud } = await import('./cloudAccount');
 
 const M = 60_000;
 let tickets = 0;
+let health = 200;
 const status = vi.fn(async () => ({ enabled: true }) as never);
 setWebBrainStatusSource(status);
 let off = (): void => undefined;
@@ -73,9 +74,9 @@ let off = (): void => undefined;
 beforeEach(async () => {
   vi.useFakeTimers();
   seen.state = 'visible'; seen.focus = true;
-  tickets = 0; FakeSocket.all.length = 0; FakeSocket.dead = false; asked.length = 0; loads.length = 0; status.mockClear();
+  tickets = 0; health = 200; FakeSocket.all.length = 0; FakeSocket.dead = false; asked.length = 0; loads.length = 0; status.mockClear();
   useCreditsStore.setState({ account: null, credits: null });
-  setWebBrainTransport(() => ({ base: 'https://web.test/app', deviceId: () => 'dev_web1', socketUrl: async () => { tickets++; return 'wss://web.test/ws'; }, fetch: async () => new Response() }));
+  setWebBrainTransport(() => ({ base: 'https://web.test/app', deviceId: () => 'dev_web1', socketUrl: async () => { tickets++; return 'wss://web.test/ws'; }, fetch: async () => new Response(null, { status: health }) }));
   useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true, account: { id: 'a' } } as never, supported: true });
   off = watchCloudVisibility();
   await switchComputer('cloud');
@@ -92,6 +93,22 @@ describe('the web app’s connection to the brain', () => {
     expect(reads().sort()).toEqual(['cloudAccount.credits', 'cloudAccount.sandbox', 'cloudAccount.sandboxComputers']);
     expect(status).toHaveBeenCalledTimes(1);
     expect(loads).toEqual([false]);
+  });
+
+  it('signs out here once its sign-in was ended from another device, and stays when only the device was removed', async () => {
+    const removed = () => FakeSocket.all.at(-1)!.onmessage?.({ data: JSON.stringify({ type: 'hello', ok: false, code: 'revoked', error: 'This device was removed. Sign in again to use it.' }) });
+    removed();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useCloudLink.getState().conn).toBe('unauthorized');
+    expect(asked).not.toContain('cloudAccount.signOut');
+    forgetCloud();
+    await switchComputer('cloud');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(useCloudLink.getState().conn).toBe('connected');
+    health = 401;
+    removed();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(asked.filter((m) => m === 'cloudAccount.signOut')).toHaveLength(1);
   });
 
   it('a short time away keeps it: nothing asked again, and the brain told at once that the person left and came back', async () => {
