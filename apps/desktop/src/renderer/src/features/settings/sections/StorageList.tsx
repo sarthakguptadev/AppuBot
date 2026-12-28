@@ -16,6 +16,7 @@ import { listNames } from '../../transfer/transferPlan';
 import { PAGE, SEARCH_FROM, firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick, type StorageOrder } from '../storagePick';
 import { filesDeleted } from '../../../lib/deletedFiles';
 import { SETTINGS_ROW } from './shared';
+import { pressedHere } from '../../../lib/said';
 
 /** "3 files", "1 voice model", "2 agents", "5 logs" */
 export function entryCount(part: StoragePartId, n: number): string {
@@ -63,6 +64,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
     if (!entries || !sum?.count) return;
     const what = entryCount(part, sum.count);
     const ids = sum.entries.map((e) => e.id);
+    const from = pressedHere();
     confirm({
       title: t('prefs.storage.deleteTitle', { what, size: bytes(sum.bytes) || '0 B' }),
       body: deleteBody(part, sum),
@@ -72,9 +74,9 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         const r = await rpc('storage.remove', { part, ids }, { timeoutMs: 180_000 });
         if (part === 'files') filesDeleted(r.removed);
         remember('storage', r.summary);
-        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}) });
-        else pushDone({ level: 'success', title: t('prefs.storage.deleted', { what }) });
         await load();
+        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}), from });
+        else pushDone({ level: 'success', title: t('prefs.storage.deleted', { what }) });
       },
     });
   };

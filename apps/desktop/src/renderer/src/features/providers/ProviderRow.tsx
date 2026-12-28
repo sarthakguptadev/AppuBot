@@ -15,6 +15,7 @@ import { KeysDialog } from './KeysDialog';
 import { refreshCatalog } from './useChoices';
 import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
 import { useCloudLink } from '../cloud/cloudClient';
+import { pressedHere } from '../../lib/said';
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -65,12 +66,13 @@ export function ProviderActions({ provider: p, className, compact, more = [] }: 
 
   const install = async () => {
     setBusy('install');
+    const from = pressedHere();
     // on an AppuBot Cloud computer the install runs there and the call ends when it is done (a minute or two)
     const r = await call('providers.install', { id: p.id }, { errorTitle: tr('agents.install.failed', { name: p.name }), timeoutMs: 15 * 60_000 });
     if (r && onCloud && r.ok && deviceSignIn(p)) { await refreshProviders([p.id]); setSignIn(true); }
-    else if (r && r.terminal) pushToast({ title: tr('agents.install.title', { name: p.name }), body: r.output.slice(-240) || tr('agents.install.followSteps', { terminal: terminalLabel() }), level: 'info' });
+    else if (r && r.terminal) pushToast({ title: tr('agents.install.title', { name: p.name }), body: r.output.slice(-240) || tr('agents.install.followSteps', { terminal: terminalLabel() }), level: 'info', from });
     // installed by AppuBot itself (its own download or its maker's installer): the row reads "Not logged in" now
-    else if (r) (r.ok ? pushDone : pushToast)({ title: r.ok ? tr('agents.install.done', { name: p.name }) : tr('agents.install.notDone', { name: p.name }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
+    else if (r) (r.ok ? pushDone : pushToast)({ title: r.ok ? tr('agents.install.done', { name: p.name }) : tr('agents.install.notDone', { name: p.name }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning', from });
     setBusy(null);
   };
   const login = async (m: AuthMethod | undefined = methods[0]) => {
@@ -78,8 +80,9 @@ export function ProviderActions({ provider: p, className, compact, more = [] }: 
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
     setBusy('auth');
+    const from = pressedHere();
     const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: tr('agents.login.failed', { name: p.name }) });
-    if (r) pushToast({ title: r.ok ? tr('agents.login.title', { name: p.name }) : tr('agents.login.finish'), body: r.message ?? tr('agents.login.complete', { terminal: terminalLabel() }), level: 'info' });
+    if (r) pushToast({ title: r.ok ? tr('agents.login.title', { name: p.name }) : tr('agents.login.finish'), body: r.message ?? tr('agents.login.complete', { terminal: terminalLabel() }), level: 'info', from });
     setBusy(null);
   };
   // a failed turn's Sign in (`ui.signInToAgent`): the sign-in starts as this row shows (on the cloud computer the row

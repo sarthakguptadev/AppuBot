@@ -4,7 +4,7 @@ import { currentChat, ownThread, type PermissionRequest } from '@appubot/protoco
 import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, SaidHere, cn, useSpot } from '../../components/ui';
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
@@ -238,6 +238,7 @@ export function ThreadView() {
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
   const dock = useDockHeight();
+  const said = useSpot('chat', threadId ?? `bot:${botId ?? ''}`);
   const sponsored = useSponsored(thread, bot);
 
   // no chat open on a cloud its plan has paused: that, not an empty page or a first bot to make
@@ -302,7 +303,7 @@ export function ThreadView() {
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the bot's header
     // `chat-identity-frame`: no bar over the chat, only the bot floating at its top (ChatHeader, chatIdentity.css)
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    <div {...said.here} className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
     <ChatHeader bot={bot} thread={thread} />
     <div className={cn('page-panel chat-wallpaper relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
@@ -361,6 +362,7 @@ export function ThreadView() {
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} from={dockedFrom} keys={dockedFrom === undefined} /> : null}
                   {thread?.held && !docked.length ? <HeldBar key={`held-${thread.held.messageId}`} thread={thread} held={thread.held} bot={bot} /> : null}
                 </AnimatePresence>
+                <SaidHere spot={said} look="bar" />
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
               </div>
             </div>

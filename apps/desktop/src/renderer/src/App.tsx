@@ -19,6 +19,8 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
+import { IS_WEB } from './lib/platform';
+import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openSettingsHere } from './features/cloud/allComputers';
 import { openOnComputer } from './features/cloud/openOn';
@@ -36,6 +38,8 @@ import { signInGated, useSignInGate } from './features/cloud/signInFirst';
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));
+
+if (IS_WEB) watchPresses();
 
 export default function App() {
   const { error } = useGatewayBoot();
@@ -116,7 +120,7 @@ export default function App() {
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
-      <Toaster />
+      {IS_WEB ? null : <Toaster />}
       <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>

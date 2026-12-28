@@ -8,8 +8,10 @@ import { create } from 'zustand';
 import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerClaim, CloudServerClaimStatus, CloudServerConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, SandboxAccountMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, CloudWorkspace, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform';
 import { pushToast, ui } from '../../lib/store';
 import { pushDone } from '../../lib/done';
+import { APP_SPOT, pressedHere, tryingAgain } from '../../lib/said';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
@@ -24,6 +26,7 @@ export type CloudMethod = keyof typeof CloudGatewayMethods | keyof typeof Sandbo
 
 /** One of the Mac's `cloudAccount.*` calls: always this Mac's own gateway, whichever computer is on screen. */
 export function cloudCall<K extends CloudMethod>(method: K, params: MethodParams<K>, opts?: CallOptions): Promise<MethodResult<K>> {
+  tryingAgain();
   return localGateway().call(method, params, opts);
 }
 
@@ -100,13 +103,14 @@ export function watchCloud(): () => void {
   return () => { offEvents(); window.removeEventListener('focus', onFocus); };
 }
 
-/** Runs one action with its button spinning; errors become a toast. */
+/** Runs one action with its button spinning; an error is said (`pushToast`). */
 async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Promise<T | undefined> {
+  const from = pressedHere();
   setBusy(key, true);
   try {
     return await fn();
   } catch (e) {
-    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error' });
+    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error', from });
     return undefined;
   } finally {
     setBusy(key, false);
@@ -282,7 +286,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
     const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info' });
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info', ...(IS_WEB ? { at: APP_SPOT, sticky: true } : {}) });
   }
   await loadCloud();
   return true;

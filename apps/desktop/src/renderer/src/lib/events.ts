@@ -14,6 +14,9 @@ import { useRuns } from '../features/workflows/workflowsClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
+import { pushNews } from './done';
+import { IS_WEB } from './platform';
+import { APP_SPOT } from './said';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -224,7 +227,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         // the computer's own notice of it, right after, takes this one's place (below)
-        pushToast({ id: `failed:${d.threadId}`, title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
+        pushNews({ id: `failed:${d.threadId}`, title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
       }
       return;
     }
@@ -238,7 +241,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       }, stub(q.threadId, q.messageId));
       if (!seenOnScreen(getState(), q.threadId) && !onBoardNow(q.threadId) && toastHere(getState())) {
         // a member's question in a group opens the room, and a workflow's its board, never the hidden thread
-        pushToast({ title: tr('app.toast.question'), body: q.question, level: 'info', ...toastOpens(q.threadId) });
+        pushNews({ title: tr('app.toast.question'), body: q.question, level: 'info', ...toastOpens(q.threadId) });
       }
       return;
     }
@@ -248,7 +251,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const p = payload as P<'permission.requested'>;
       setState((s) => ({ pendingPermissions: upsertBy(s.pendingPermissions, p, byId) }));
       if (!seenOnScreen(getState(), p.threadId) && !onBoardNow(p.threadId) && toastHere(getState())) {
-        pushToast({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...toastOpens(p.threadId) });
+        pushNews({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...toastOpens(p.threadId) });
       }
       return;
     }
@@ -321,9 +324,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // the skill is saved: said, never navigated to (the person may be busy with another bot); the banner keeps its
       // Open chat until dismissed
       if (t.status === 'done' && prev?.status !== 'done') {
-        pushToast({ title: tr('app.toast.skillSaved'), body: t.skillName ? tr('app.toast.skillSaved.named', { name: t.skillName }) : tr('app.toast.skillSaved.body'), level: 'success', threadId: t.threadId });
+        pushNews({ title: tr('app.toast.skillSaved'), body: t.skillName ? tr('app.toast.skillSaved.named', { name: t.skillName }) : tr('app.toast.skillSaved.body'), level: 'success', threadId: t.threadId });
       } else if (t.status === 'error') {
-        pushToast({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
+        pushNews({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
       }
       return;
     }
@@ -489,6 +492,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // a workflow's (an approval waiting, a run that failed, one of its threads asking): it opens the workflow, at the
       // step when it names one, never the thread it may carry (that is for a phone)
       const wf = n.workflowId;
+      // on the web its chat, its room or its workflow has it, with the marks on their rows and tabs; a warning that belongs
+      // to none of them is the strip over the page
+      if (IS_WEB) {
+        if (!wf && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT });
+        return;
+      }
       const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, ...(wf ? { workflowId: wf, ...(n.workflowStep ? { workflowStep: n.workflowStep } : {}) } : { threadId: n.threadId }), ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
       return;
     }

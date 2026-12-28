@@ -2,14 +2,14 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowUp, ChevronRight, Download, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
 import type { ModelEndpoint, PlanId, Provider, RegistryAgent } from '@appubot/protocol';
 import { CLOUD_AI_ID, intlLocale, offeredInCloud, providerLogin } from '@appubot/chat-core';
-import { Badge, Button, Icon, Input, Menu, Switch, cn } from '../../../components/ui';
+import { Badge, Button, Icon, Input, Menu, SaidHere, Switch, cn, useSpot } from '../../../components/ui';
 import { call, confirm, toastCallError } from '../../../lib/actions';
 import { updateAgent, updateFailureText, type AgentUpdateResult } from '../../providers/agentUpdates';
 import { optimisticCall } from '../../../lib/optimistic';
 import { machineParams, t, tn, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { native } from '../../../lib/native';
-import { agentRowId, byId, pushToast, setState, ui, upsertBy, useStore } from '../../../lib/store';
+import { agentRowId, byId, pushToast, setState, toastIsUp, ui, upsertBy, useStore } from '../../../lib/store';
 import { pushDone } from '../../../lib/done';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
 import { AddMark } from '../../providers/providerLogos';
@@ -26,6 +26,7 @@ import { takesProfiles } from '../../providers/profiles';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { MORE_AGENTS_TITLE, settingAnchorId } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
+import { pressedHere } from '../../../lib/said';
 
 /** where an agent that only installs with npm sends someone without Node.js */
 const NODE_DOWNLOAD = 'https://nodejs.org/en/download';
@@ -62,27 +63,29 @@ function removeProvider(p: Provider, baseName?: string): void {
 
 /** Look for newer versions of every agent (npm, Homebrew, the ACP registry); says what it found. */
 async function checkUpdates(): Promise<void> {
+  const from = pressedHere();
   const list = await call('providers.checkUpdates', {}, { errorTitle: t('prefs.providers.checkFailed') });
   if (!list) return;
   setState({ providers: list });
   const out = list.filter((p) => p.updateAvailable);
   const failed = list.find((p) => p.update?.error);
-  pushToast(out.length
+  pushToast({ from, ...(out.length
     ? { title: out.length === 1 ? t('prefs.providers.updateOne', { name: out[0]!.name }) : tn('prefs.providers.updates', out.length), level: 'info' }
     : failed
       ? { title: t('prefs.providers.checkSome'), body: `${failed.name}: ${failed.update!.error}`, level: 'warning' }
-      : { title: t('prefs.providers.upToDate'), level: 'success' });
+      : { title: t('prefs.providers.upToDate'), level: 'success' }) });
 }
 
 /** Update an agent to its newest version (`providers.update` waits for the install, which can take minutes). */
 async function updateProvider(p: Provider): Promise<void> {
+  const from = pressedHere();
   let r: AgentUpdateResult;
-  try { r = await updateAgent(p); } catch (e) { toastCallError(e, t('prefs.providers.updateFailed', { name: p.name })); return; }
+  try { r = await updateAgent(p); } catch (e) { toastCallError(e, t('prefs.providers.updateFailed', { name: p.name }), undefined, from); return; }
   // the agent's own update notice, when it's up, already tells the outcome
-  if (useStore.getState().toasts.some((t) => t.id === `agent-update:${p.id}`)) return;
+  if (toastIsUp(`agent-update:${p.id}`)) return;
   (r.ok ? pushDone : pushToast)(r.ok
     ? { title: t('prefs.providers.updated', { name: p.name }), body: r.message, level: 'success' }
-    : { title: t('prefs.providers.updateFailed', { name: p.name }), body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
+    : { title: t('prefs.providers.updateFailed', { name: p.name }), body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error', from });
 }
 
 /**
@@ -151,8 +154,9 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
     ? t('prefs.providers.versionTitle', { name: p.name, version: p.update.current, adapter: p.version }) : shownVersion ? `v${shownVersion}` : undefined;
   const missing = providerLogin(p).kind === 'not_installed';
   const command = [p.command, ...p.args].join(' ');
+  const said = useSpot('row');
   return (
-    <div id={agentRowId(p.id)} className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'agent-row flex flex-wrap items-center gap-x-3')}>
+    <div id={agentRowId(p.id)} {...said.here} className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'agent-row flex flex-wrap items-center gap-x-3')}>
       <ProviderMark provider={p} size={34} />
       {/* the same places from the end in every row: the switch, the menu, then what it needs (on a phone under its name, narrow.css) */}
       <div className="min-w-0 flex-1">
@@ -198,6 +202,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         {newer ? <UpdateLine provider={p} newer={newer} /> : null}
         {p.lastError ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-danger">{p.lastError}</p> : null}
         {p.update?.error ? <p className="selectable mt-1.5 line-clamp-2 text-ui text-warning" title={p.update.error}>{p.update.error}</p> : null}
+        <SaidHere spot={said} className="mt-1.5" />
       </div>
       {canUpdate ? (
         <span className="agent-primary flex shrink-0">

@@ -17,6 +17,7 @@ import { brainCall, onBrainNotice, useBrain, useBrainOn } from './brainStore';
 import { useBrainWireOn } from './brainWire';
 import { useCredits } from './credits';
 import { useWebBrainStatus } from './webBrainStatus';
+import { pushNews } from '../../lib/done';
 
 /**
  * The account's cloud brain is the computer on screen through its own frames (`brainGateway.ts`). Over its gateway
@@ -162,7 +163,7 @@ export function watchBrainToasts(): () => void {
     const task = view?.tasks.find((k) => k.id === n.taskId);
     const kind = n.code === 'needs_you' ? 'needs-you' : task && (task.state === 'failed' || task.state === 'cancelled') ? 'failed' : 'done';
     const chatId = n.chatId;
-    pushToast({
+    pushNews({
       title: cloudNoticeTitle(kind, bot?.name ?? 'AppuBot'), ...(task ? { body: task.title } : {}),
       level: kind === 'failed' ? 'error' : kind === 'needs-you' ? 'warning' : 'success',
       actions: [{ label: t('brain.open'), primary: true, onClick: () => void (async () => { if (!onBrain) await switchComputer('cloud'); ui.openThread(chatId); })() }],

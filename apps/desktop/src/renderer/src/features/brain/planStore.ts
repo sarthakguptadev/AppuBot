@@ -8,7 +8,7 @@ import { create } from 'zustand';
 import { PLAN_SIGN_IN_ENDED, type PlanId, type PlanSignIn, type PlansView } from '@appubot/protocol';
 import { errorMessage } from '../../lib/gateway';
 import { pushToast, ui } from '../../lib/store';
-import { pushDone } from '../../lib/done';
+import { pushDone, pushNews } from '../../lib/done';
 import { t } from '../../lib/i18n';
 import { openedPlans } from '../billing/Locked';
 import { useCloud } from '../cloud/cloudAccount';
@@ -174,7 +174,7 @@ export function watchPlanNotices(): () => void {
     if (n.code !== 'plan_reconnect' || !n.plan) return;
     const plan = n.plan;
     void loadPlans();
-    pushToast({
+    pushNews({
       title: t('brain.plan.needsSignIn', { name: PLAN_NAMES[plan] }), level: 'warning',
       actions: [{ label: t('brain.plan.reconnect'), primary: true, onClick: () => openPlan(plan) }],
     });

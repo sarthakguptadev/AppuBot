@@ -4,6 +4,7 @@ import { AppWindow, MoreHorizontal, PinOff, Plus, Search, User, type LucideIcon 
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { IS_WEB } from '../../lib/platform';
 import { commandLabel } from '../../lib/keys';
+import { anyWorkflowWaits } from '../../features/workflows/openWorkflows';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { openPageHere, openSettingsHere } from '../../features/cloud/allComputers';
@@ -127,7 +128,8 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
 /** A page under the tabs (railPages.ts): a 36px rounded square, filled while the page is open; a right-click unpins it. */
 export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
   const t = useT();
-  const label = t(item.label);
+  const waits = useStore((s) => IS_WEB && item.page === 'workflows' && anyWorkflowWaits(s));
+  const label = waits ? `${t(item.label)} · ${t('sidebar.needsYou')}` : t(item.label);
   const openWindow = useWindowEntry();
   return (
     <RailButton
@@ -141,6 +143,7 @@ export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
       ])}
     >
       <RailIcon of={item.page} icon={item.icon} />
+      {waits ? <span aria-hidden data-dot="attention" className={cn(RAIL_DOT, 'bg-attention')} /> : null}
     </RailButton>
   );
 }

@@ -13,7 +13,7 @@ import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
-import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { byId, dismissToast, pushToast, setState, toastIsUp, ui, upsertBy, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
@@ -24,6 +24,7 @@ import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
 import { ClockBand, PlanError, PlanSkeleton, PlanStart, clockChangeIn } from './PlanningStates';
 import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from './plan';
+import { NOWHERE } from '../../lib/said';
 
 type View = 'day' | 'week' | 'month';
 /** runs a day shows before "+N more" */
@@ -89,9 +90,10 @@ function useZoneMove(routines: readonly Routine[], loaded: boolean): void {
           : { title: t('planning.tz.failed'), level: 'error' });
       }
     };
-    if (getState().toasts.some((x) => x.id === id)) return;
+    if (toastIsUp(id)) return;
     pushToast({
       id,
+      from: NOWHERE,
       title: t('planning.tz.title', { zone: name(zone) }),
       body: t('planning.tz.body', { from: name(stale[0]!.timeZone!) }),
       level: 'info',

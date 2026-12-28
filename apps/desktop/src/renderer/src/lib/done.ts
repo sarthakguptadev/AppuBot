@@ -1,5 +1,6 @@
-// What the person just did, and that it worked. The desktop app says so in a notice; in the web app the page itself
-// shows it, so nothing pops up there, and a notice's Undo is ⌘Z / Ctrl+Z instead (components/layout/MainLayout.tsx).
+// What the desktop app says in a notice and the web app doesn't. The person's own action that worked: the page itself
+// shows it, and a notice's Undo is ⌘Z / Ctrl+Z instead (components/layout/MainLayout.tsx). And what happened without
+// them: the chat it was in, the marks on its row and tab, or its own page has it.
 import { IS_WEB } from './platform';
 import { computerOnScreen, getState, pushToast } from './store';
 
@@ -20,6 +21,11 @@ const here = (): Offer[] => { const at = place(); return offers.filter((o) => o.
 export function pushDone(toast: Parameters<typeof pushToast>[0], undo?: () => void, forMs = Infinity): void {
   if (!IS_WEB) pushToast(toast);
   else if (undo) offers = [...here(), { place: place(), until: Date.now() + forMs, undo }];
+}
+
+/** Something happened that the person didn't press for: a notice on the desktop, nothing on the web. */
+export function pushNews(toast: Parameters<typeof pushToast>[0]): string {
+  return IS_WEB ? '' : pushToast(toast);
 }
 
 export const canUndoHere = (): boolean => here().length > 0;

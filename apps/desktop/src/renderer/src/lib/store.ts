@@ -10,6 +10,7 @@ import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 import { isNarrow } from './narrowWidth';
 import { COMPUTER_USE, IS_WEB } from './platform';
+import { changeSaid, say, unsay, useSaid, type Place } from './said';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
@@ -394,6 +395,15 @@ export function isGroupThread(s: Pick<AppState, 'threads'>, threadId: string): b
 export function groupThreadOf(s: Pick<AppState, 'threads'>, threadId: string): { groupId: string; chatId: string } | undefined {
   const t = s.threads.find((x) => x.id === threadId);
   return t?.source === 'group' && t.groupId ? { groupId: t.groupId, chatId: t.groupChatId ?? t.groupId } : undefined;
+}
+
+/** A thread waits on the person: a question in it, or a step it may not take yet. */
+export function threadWaits(s: Pick<AppState, 'pendingPermissions'>, t: Pick<Thread, 'id' | 'status'>): boolean {
+  return t.status === 'waiting' || s.pendingPermissions.some((p) => !p.resolvedAt && p.threadId === t.id);
+}
+/** A bot of the group waits on the person in its room. */
+export function groupWaits(s: Pick<AppState, 'threads' | 'pendingPermissions'>, groupId: string): boolean {
+  return s.threads.some((t) => t.source === 'group' && t.groupId === groupId && threadWaits(s, t));
 }
 
 /** Whether a group's room is on screen showing that thread. */
@@ -840,7 +850,13 @@ function upsertThreadsRaw(list: Thread[]): void {
 
 /* ---------- toasts ---------- */
 let toastSeq = 0;
-export function pushToast(t: Omit<Toast, 'id' | 'ts'> & { id?: string }): string {
+/**
+ * A notice in the desktop app's corner. The web app has none: there it is said where the press was (lib/said.ts; `from`
+ * is that place, for work that goes on a while, `at` one it always goes to). What the person only did is `pushDone`, and
+ * what happened without them `pushNews` (lib/done.ts).
+ */
+export function pushToast({ from, at, ...t }: Omit<Toast, 'id' | 'ts'> & { id?: string; from?: Place; at?: string }): string {
+  if (IS_WEB) return say({ id: t.id, title: t.title, body: t.body, level: t.level, busy: t.busy, actions: t.actions, life: t.life, sticky: t.sticky, onClose: t.onClose, from, at });
   const id = t.id ?? `t${Date.now().toString(36)}${(toastSeq++).toString(36)}`;
   // a notice about a chat keeps the computer it was raised for: the one on screen now, unless it says another
   const computer = t.computer ?? ((t.threadId || t.groupId) && toastComputer ? toastComputer() : undefined);
@@ -853,14 +869,20 @@ export function setToastComputer(fn: (() => string) | null): void { toastCompute
 /** The computer on screen's key (cloudClient's screenComputerKey, set with setToastComputer): this Mac's until it's set. */
 export const computerOnScreen = (): string => toastComputer?.() ?? 'local';
 export function dismissToast(id: string): void {
+  if (IS_WEB) { unsay(id); return; }
   setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 }
 /** Change a notice where it is (no new card, no reordering); false when it's gone. */
 export function updateToast(id: string, patch: Partial<Omit<Toast, 'id' | 'ts'>>): boolean {
+  if (IS_WEB) {
+    const { title, body, level, busy, actions, life, onClose } = patch;
+    return changeSaid(id, Object.fromEntries(Object.entries({ title, body, level, busy, actions, life, onClose }).filter(([k]) => k in patch)));
+  }
   let found = false;
   setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? ((found = true), { ...t, ...patch }) : t)) }));
   return found;
 }
+export const toastIsUp = (id: string): boolean => (IS_WEB ? useSaid.getState().list : getState().toasts).some((x) => x.id === id);
 
 /* ---------- ui actions ---------- */
 /**

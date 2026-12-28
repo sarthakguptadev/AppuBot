@@ -2,6 +2,7 @@ import { GatewayClient, GatewayError, uploadFile, type CallOptions, type Connect
 import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
+import { tryingAgain } from './said';
 import { intlLocale } from '@appubot/chat-core';
 import { t } from './i18n';
 
@@ -121,6 +122,7 @@ export function gateway(): GatewayLike {
 
 /** Typed RPC call. */
 export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>> {
+  tryingAgain();
   return gateway().call(method, params, opts);
 }
 

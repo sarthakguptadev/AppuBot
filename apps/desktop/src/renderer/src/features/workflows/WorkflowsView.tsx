@@ -45,6 +45,7 @@ import { moveKept } from './chatSession';
 import { forgetBoardSyncs } from './boardSync';
 import type { Placement } from './chatLayout';
 import './workflows.css';
+import { NOWHERE } from '../../lib/said';
 
 /** the HUD's choices, kept while the app runs */
 let kept = { minimap: false, hud: true };
@@ -321,7 +322,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const access = useMemo(() => ({ owner, readOnly }), [owner, readOnly]);
   // a workflow that can't be changed here says why, once each time it opens
   useEffect(() => {
-    if (lock) pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info' });
+    if (!lock) return undefined;
+    const id = pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info', from: NOWHERE, sticky: IS_WEB });
+    return IS_WEB ? () => dismissToast(id) : undefined;
   }, [w.id, lock]); // eslint-disable-line react-hooks/exhaustive-deps
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
@@ -478,8 +481,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
       // the workflow leaves its tab once the computer has deleted it; if it can't, it's back on the board
       void deleteWorkflow(id).then((ok) => { if (ok) onDeleted(id); else putBack(); });
     };
-    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
-    off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
+    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, from: NOWHERE, onClose: () => settle(false), actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
+    if (!IS_WEB) off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
     settleDelete.current = () => settle(false);
   };
   useEffect(() => () => settleDelete.current?.(), []);

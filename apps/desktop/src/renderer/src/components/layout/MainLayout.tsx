@@ -1,7 +1,7 @@
 import { Activity, useEffect, useLayoutEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
-import { cn, isDialogOpen } from '../ui';
+import { SaidHere, cn, isDialogOpen, useSpot } from '../ui';
 import { useChatIsIn } from '../../lib/chatIsIn';
 import { useHotkey } from '../../lib/hooks';
 import { canUndoHere, undoHere } from '../../lib/done';
@@ -30,7 +30,8 @@ import { isRailPage, takesList, type RailPage } from './railPages';
 import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
-import { IS_MAC } from '../../lib/platform';
+import { IS_MAC, IS_WEB } from '../../lib/platform';
+import { useRemembered } from '../../lib/remembered';
 import { TAB_ROW } from '../../lib/tabRow';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
@@ -46,6 +47,7 @@ import { useWindowGlass } from '../../lib/windowGlass';
 import { watchNarrow } from '../../lib/narrow';
 import { watchBackSwipe } from './backSwipe';
 import { useRosters } from '../../features/cloud/rosters';
+import { WORKFLOWS_KEY, loadWorkflows } from '../../features/workflows/workflowsClient';
 import './narrow.css';
 
 /** the composer of the chat on screen: the last one in the window that can take the keys */
@@ -197,6 +199,12 @@ function SettingsHost() {
   return wanted ? <SettingsModal /> : null;
 }
 
+/** The workflows, read once after launch: the mark on their button and tabs says one waits on you (features/workflows/openWorkflows.ts). */
+function WorkflowsKnown() {
+  useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  return null;
+}
+
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
@@ -268,6 +276,8 @@ export function MainLayout() {
   const anyAway = useRosters((s) => Object.values(s.lists).some((l) => l.bots.length > 0));
   const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
 
+  const said = useSpot('app', 'window');
+
   const shell = (
     <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={takesList(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
       {view === 'chat' ? null : <Rail />}
@@ -275,11 +285,12 @@ export function MainLayout() {
       <Activity mode={(narrow ? view !== 'list' : takesList(mainPage)) ? 'hidden' : 'visible'}>
         <Sidebar />
       </Activity>
-      {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /></div> : null}
+      {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /><SaidHere spot={said} look="strip" /></div> : null}
       <main className={cn('app-main flex min-w-0 flex-1 py-[3px] pr-[3px]', narrow && 'min-h-0', view === 'list' && 'hidden')}>
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden" data-page={mainPage && !cloudWaiting ? mainPage : undefined}>
           <ReconnectBanner />
           <CloudSyncStrip />
+          {view === 'list' ? null : <SaidHere spot={said} look="strip" />}
           <TeachBanner />
           {cloudWaiting ? <CloudPane /> : <StartDone page={mainPage} />}
           {pages.map((page) => (
@@ -310,6 +321,7 @@ export function MainLayout() {
       <BrowserViewer />
       <MoveBotDialog />
       <SupportWidget />
+      {IS_WEB && later ? <WorkflowsKnown key={screen} /> : null}
     </div>
   );
   // the open tabs over all of it (never in a narrow window, which has one thing on screen at a time)

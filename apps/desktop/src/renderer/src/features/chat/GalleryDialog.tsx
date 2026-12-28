@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download, MessageCircle, X } from '../../components/ui/icons';
-import { Icon, Tooltip, cn, useModalPresence } from '../../components/ui';
+import { Icon, SaidHere, Tooltip, cn, useModalPresence, useSpot } from '../../components/ui';
 import { closeGallery, goGallery, stepGallery, useGallery, type Gallery, type GalleryRect } from './imageGallery';
 import { FIT, PAN_STEP, ZOOM_TAP, clampView, swipeStep, wheelScale, zoomAt, type Point, type View } from './galleryZoom';
 import { readable } from '../../lib/blobUrl';
@@ -231,10 +231,11 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   };
 
   const name = item.title ?? t('chat.gallery.viewer');
+  const said = useSpot('layer');
   const chrome = { initial: { opacity: 0, scale: 0.96 }, animate: { opacity: 1, scale: 1 }, transition: { duration: 0.2, ease: EASE_OUT } } as const;
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col text-fg outline-none select-none">
+    <div ref={root} {...said.here} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col text-fg outline-none select-none">
       <div data-viewer-chrome className="ab-scrim absolute inset-0 bg-[color-mix(in_srgb,var(--ab-content)_97%,transparent)]" />
       <motion.div {...chrome} data-viewer-chrome className="relative grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-3">
         <span />
@@ -251,6 +252,7 @@ function Viewer({ gallery }: { gallery: Gallery }) {
           <Tooltip label={t('common.close')}><button type="button" aria-label={t('common.close')} onClick={close} className={ROUND}><Icon icon={X} size={18} /></button></Tooltip>
         </div>
       </motion.div>
+      <div className="relative shrink-0"><SaidHere spot={said} look="strip" /></div>
       <div
         ref={stage}
         onPointerDown={onPointerDown}

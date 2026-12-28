@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { CloudAccountView, CloudInterval } from '@appubot/protocol';
 import { computerDisplayName, computerSlot, peopleText } from '@appubot/chat-core';
 import { X } from '../../components/ui/icons';
-import { Button, Dialog, useModalPresence } from '../../components/ui';
+import { Button, Dialog, SaidHere, useModalPresence, useSpot } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
@@ -46,6 +46,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null; open: boolean; onClose: () => void }) {
   const t = useT();
   const isTop = useModalPresence(open, onClose);
+  const said = useSpot('layer');
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef({ isTop, onClose });
   keys.current = { isTop, onClose };
@@ -77,6 +78,7 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
         <motion.div
           key="plans"
           ref={root}
+          {...said.here}
           role="dialog"
           aria-modal="true"
           aria-labelledby="plans-title"
@@ -92,6 +94,7 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
               <Button variant="ghost" size="icon" icon={X} className="no-drag" aria-label={t('common.close')} onClick={onClose} />
             </div>
           </div>
+          <SaidHere spot={said} look="strip" />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 sm:px-10">
             <PlansBody shown={shown} onDone={onClose} />
           </div>

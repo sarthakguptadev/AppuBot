@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { ArrowUp, Check, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
-import { Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { Icon, Menu, SaidHere, Spinner, StatusOrb, Tooltip, cn, useSpot } from '../../components/ui';
 import { pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from '../chat/Markdown';
@@ -367,6 +367,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
   onPlace: (p: Placement) => void;
 }) {
   const t = useT();
+  const said = useSpot('row');
   const panel = useRef<HTMLElement>(null);
   const morph = useMemo(() => panelMorph(), []);
   const [lifted, setLifted] = useState(false);
@@ -420,6 +421,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
   return (
     <section
       ref={panel}
+      {...said.here}
       className="wf-chat"
       data-hud
       data-minimized={minimized ? '' : undefined}
@@ -467,6 +469,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
         </header>
         <Log s={s} />
         {s.asks.approvals.length && !minimized ? <div className="wf-chat-approval"><AskApprovals requests={s.asks.approvals} bot={s.bot} /></div> : null}
+        {minimized ? null : <SaidHere spot={said} className="px-3 pb-2" />}
         <Composer s={s} selected={selected} panel={panel} />
       </div>
       {dropping && !minimized ? <div className="wf-chat-drop">{t('workflows.chat.drop')}</div> : null}

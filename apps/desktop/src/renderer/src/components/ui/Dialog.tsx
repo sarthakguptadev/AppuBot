@@ -7,6 +7,7 @@ import { t } from '../../lib/i18n';
 import { fadeStyle, useScrollEdges } from './scrollEdges';
 import { leaveFrom } from './leave';
 import { useSettingsSize } from './settingsSize';
+import { SaidHere, useSpot } from './Said';
 
 const stack: { id: string; close?: () => void }[] = [];
 const drop = (id: string) => { const i = stack.findIndex((d) => d.id === id); if (i !== -1) stack.splice(i, 1); };
@@ -87,6 +88,7 @@ export interface DialogProps {
 
 function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant }: Omit<DialogProps, 'open'>) {
   const id = useId();
+  const said = useSpot('layer');
   const settingsSize = useSettingsSize();
   const ref = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -139,6 +141,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
       <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
       <div
         ref={ref}
+        {...said.here}
         role="dialog"
         aria-modal="true"
         data-leave="sheet"
@@ -163,6 +166,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
           </div>
         ) : null}
         <div ref={scroller} style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4', bodyClassName)}>{children}</div>
+        <SaidHere spot={said} className="shrink-0 px-6 pt-1 pb-4" />
         {footer ? <div className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
       </div>
     </div>

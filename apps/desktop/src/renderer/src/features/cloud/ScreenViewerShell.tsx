@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode,
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { ControlPill } from '@appubot/chat-core';
 import { Eye, Hand, X } from '../../components/ui/icons';
-import { Icon, Tooltip, useModalPresence } from '../../components/ui';
+import { Icon, SaidHere, Tooltip, useModalPresence, useSpot } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -20,6 +20,7 @@ import { VIEWER_FULL, VIEWER_HEADER_H, VIEWER_MARGIN, VIEWER_PILL_H, fitScreen, 
 /** The dialog over the whole window. `from`: the preview it grows out of (a clip, never a transform). */
 export function ScreenViewerShell({ open, onClose, from, label, children }: { open: boolean; onClose: () => void; from?: DOMRect; label: string; children: ReactNode }) {
   useModalPresence(open, onClose);
+  const said = useSpot('layer');
   const reduce = useReducedMotion();
   const reveal = !reduce && from
     ? `inset(${Math.max(0, from.top)}px ${Math.max(0, window.innerWidth - from.right)}px ${Math.max(0, window.innerHeight - from.bottom)}px ${Math.max(0, from.left)}px round 16px)`
@@ -29,6 +30,7 @@ export function ScreenViewerShell({ open, onClose, from, label, children }: { op
       {open ? (
         <motion.div
           key="desktop"
+          {...said.here}
           role="dialog"
           aria-modal="true"
           aria-label={label}
@@ -39,7 +41,7 @@ export function ScreenViewerShell({ open, onClose, from, label, children }: { op
           className="fixed inset-0 z-[70] flex items-center justify-center"
         >
           {/* the whole window: one dark surface edge to edge, no card around it */}
-          <div className="no-drag relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#161616] text-white">{children}</div>
+          <div className="no-drag relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#161616] text-white">{children}<div className="shrink-0 bg-content text-fg"><SaidHere spot={said} look="strip" /></div></div>
         </motion.div>
       ) : null}
     </AnimatePresence>

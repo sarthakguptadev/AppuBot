@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { bytes, computerDisplayName } from '@appubot/chat-core';
 import type { BotExportPart, ExportableBot } from '@appubot/protocol';
-import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
+import { BotAvatar, Button, Icon, Logo, SaidHere, Spinner, cn, useModalPresence, useSpot } from '../../components/ui';
 import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
 import { getLocale } from '@appubot/chat-core';
 import { machineParams, tn, useT } from '../../lib/i18n';
@@ -68,6 +68,7 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
   const t = useT();
   const open = !!modal;
   useModalPresence(open);
+  const said = useSpot('layer');
   // the team it was opened for stays while the screen fades out
   const [last, setLast] = useState(modal);
   useEffect(() => { if (modal) setLast(modal); }, [modal]);
@@ -76,10 +77,11 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
     <AnimatePresence>
       {open ? (
         <motion.div
-          key="cloud-welcome" role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
+          key="cloud-welcome" {...said.here} role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
+          <SaidHere spot={said} look="strip" />
           <Flow teamName={(modal ?? last)?.teamName} named={(modal ?? last)?.name} onClose={ui.closeModal} />
         </motion.div>
       ) : null}

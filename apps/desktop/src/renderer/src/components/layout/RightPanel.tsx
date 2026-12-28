@@ -4,7 +4,7 @@ import './panelBoxes.css';
 import { useEffect, useRef, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { botAccentVars } from '@appubot/theme';
-import { Icon, Tooltip, cn } from '../ui';
+import { Icon, SaidHere, Tooltip, cn, useSpot } from '../ui';
 import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotComputerRow, useBotComputers } from '../../features/bots/BotComputerRows';
 import { BotHero } from '../../features/bots/BotHero';
@@ -97,14 +97,16 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
   const computers = screen ? all : [];
   const [host, setHost] = useState<HTMLElement | null>(null);
   const { covered, layer } = usePanelLayer(host);
+  const said = useSpot('row');
   // the page last open, kept while it slides away
   const last = useRef(page);
   if (page) last.current = page;
   const shown = last.current;
   const title = shown === 'browser' ? 'nav.panel.browser' : PAGES.find((p) => p.id === shown)?.label;
   return (
-    <div className="panel-side">
+    <div {...said.here} className="panel-side">
       <div className="panel-hero"><BotHero bot={bot} working={working} /></div>
+      <SaidHere spot={said} className="shrink-0 px-4 pb-2" />
       <div ref={setHost} className="panel-stack">
         <div className="panel-base" data-covered={covered || undefined} inert={covered || undefined}>
           <div className="panel-boxes panel-home">

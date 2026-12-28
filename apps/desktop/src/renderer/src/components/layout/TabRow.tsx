@@ -15,11 +15,11 @@ import { RAIL_PAGES } from './railPages';
 import { FOLDED_WIDTH, toggleSidebar, useSidebarFold } from './sidebarFold';
 import type { Place } from './chatHistory';
 import { typeGlyph } from '../../features/library/glyph';
-import { workflowNamed, workflowRunStatus } from '../../features/workflows/openWorkflows';
+import { workflowNamed, workflowRunStatus, workflowWaits } from '../../features/workflows/openWorkflows';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { chordLabel, commandLabel } from '../../lib/keys';
-import { IS_MAC } from '../../lib/platform';
-import { RAIL_WIDTH, ui, useStore, type MainPage } from '../../lib/store';
+import { IS_MAC, IS_WEB } from '../../lib/platform';
+import { RAIL_WIDTH, groupWaits, ui, useStore, type MainPage } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import './tabRow.css';
 
@@ -314,12 +314,13 @@ function PageTab({ page, ...shell }: ShellProps & { page: MainPage }) {
   return <TabShell {...shell} face={<Icon icon={icon} size={16} />} title={name} />;
 }
 
-/** a workflow: its name (a blank one's until it is saved), and a dot while it runs */
+/** a workflow: its name (a blank one's until it is saved), and a dot while it runs, or waits on you */
 function WorkflowTab({ workflowId, ...shell }: ShellProps & { workflowId: string }) {
   const t = useT();
   const name = useStore((s) => workflowNamed(s, workflowId)) ?? t('workflows.new');
   const running = useStore((s) => workflowRunStatus(s, workflowId) === 'running');
-  return <TabShell {...shell} face={<Icon icon={Waypoints} size={16} />} title={name} after={running ? dot(t('workflows.tabs.running'), 'bg-[var(--page-success)]') : null} />;
+  const waits = useStore((s) => IS_WEB && workflowWaits(s, workflowId));
+  return <TabShell {...shell} face={<Icon icon={Waypoints} size={16} />} title={name} state={waits && t('shared.roster.needsYou')} after={waits ? dot(t('sidebar.needsYou'), 'bg-attention') : running ? dot(t('workflows.tabs.running'), 'bg-[var(--page-success)]') : null} />;
 }
 
 /** a bot's chat: its face (working while a chat of its runs), and a dot while it waits on you, or while a reply in any of its threads is unread */
@@ -349,13 +350,15 @@ function GroupTab({ groupId, ...shell }: ShellProps & { groupId: string }) {
   const t = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === groupId));
   const bots = useStore((s) => s.bots);
+  const needsYou = useStore((s) => IS_WEB && groupWaits(s, groupId));
   if (!group) return null;
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   return (
     <TabShell
       {...shell}
       title={group.name}
-      state={!!group.working.length && t('shared.roster.working')}
+      state={needsYou ? t('shared.roster.needsYou') : !!group.working.length && t('shared.roster.working')}
+      after={needsYou ? dot(t('sidebar.needsYou'), 'bg-attention') : null}
       face={<GroupTile members={members} working={group.working} size={20} bare />}
       own={() => [{ label: t('groups.view.settings'), icon: Settings, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) }]}
     />

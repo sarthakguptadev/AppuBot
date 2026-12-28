@@ -10,7 +10,7 @@ import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMent
 import { JumpButton, Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { ChevronRight, Code, Copy, Monitor, MoreHorizontal, Search, Settings, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, cn, contextMenu, useSpot, type MenuItem, type MenuItems, type Spot } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { ChatBack } from '../../components/layout/ChatBack';
 import { setState, ui, useStore } from '../../lib/store';
@@ -296,7 +296,7 @@ function GroupModelPicker({ group }: { group: Group }) {
   );
 }
 
-function RoomComposer({ group, chatId, working, members, onSend }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean> }) {
+function RoomComposer({ group, chatId, working, members, onSend, said }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean>; said: Spot }) {
   const tr = useT();
   const pending = useRoomApprovals(group, chatId);
   // the group's goal in this thread, if one is on or just ended
@@ -314,6 +314,7 @@ function RoomComposer({ group, chatId, working, members, onSend }: { group: Grou
     <div ref={dock} className="chat-dock relative shrink-0 px-5 pb-4">
       <div className="chat-column">
         {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? tr('groups.aBot')} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: tr('groups.goalFailed') })} /> : null}
+        <SaidHere spot={said} look="bar" />
         <Composer
           key={chatId}
           docked={pending.length > 0}
@@ -486,12 +487,13 @@ export function GroupView() {
   // your own messages in a room are a neutral grey a step lighter than the bots' bubbles, never a bot's colour: in a
   // room of several bots one bot's colour reads as that bot's (the owner's call, 2026-11-18)
   const mine = { fill: 'var(--ab-room-sent)', ink: 'var(--ab-room-sent-ink)' };
+  const said = useSpot('chat', `group:${chatId ?? ''}`);
   if (!group || !chat || !chatId) return null;
   const empty = !rows.length && !working.length;
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div {...said.here} className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
     <GroupHeader group={group} chat={chat} members={members} />
     <div className={cn('page-panel chat-wallpaper room-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
@@ -535,7 +537,7 @@ export function GroupView() {
           />
           </div>
         )}
-        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />
+        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} said={said} />
       </div>
     </div>
     </div>

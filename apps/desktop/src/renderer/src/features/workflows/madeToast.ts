@@ -3,10 +3,11 @@
 // lately, so a workflow seen for the first time later, or one made from another device, stays quiet.
 import { create } from 'zustand';
 import { WORKFLOW_CHAT_RUN, type Thread, type Workflow, type WorkflowRun } from '@appubot/protocol';
-import { getState, pushToast, dismissToast, ui, type AppState } from '../../lib/store';
+import { getState, dismissToast, ui, type AppState } from '../../lib/store';
 import { TAB_ROW } from '../../lib/tabRow';
 import { t } from '../../lib/i18n';
 import { workflowNamed } from './openWorkflows';
+import { pushNews } from '../../lib/done';
 
 /** a workflow counts as just made this long after it was */
 export const MADE_FRESH_MS = 2 * 60_000;
@@ -80,7 +81,7 @@ export function tellMade(w: Workflow): void {
   if (!madeToTell(w, s, Date.now())) return;
   const bot = s.bots.find((b) => b.id === w.madeBy)?.name;
   if (!bot) return;
-  const id = pushToast({
+  const id = pushNews({
     id: `workflow-made:${w.id}`, title: t('workflows.madeBy', { bot }), body: w.name, level: 'info',
     actions: [{ label: t('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(w.id); } }],
   });

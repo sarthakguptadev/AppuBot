@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { BrainEntry, BrainNotice, BrainView, MethodName, MethodParams, MethodResult } from '@appubot/protocol';
 import { localGateway } from '../../lib/gateway';
 import { IS_WEB } from '../../lib/platform';
+import { tryingAgain } from '../../lib/said';
 import { useCloud } from '../cloud/cloudAccount';
 
 export interface BrainLive { turnId: string; text?: string; reasoning?: string }
@@ -32,6 +33,7 @@ type BrainMethod = Extract<MethodName, `brain.${string}`>;
 
 /** One `brain.*` call to the Mac's core. */
 export function brainCall<M extends BrainMethod>(method: M, params: MethodParams<M>, timeoutMs = 30_000): Promise<MethodResult<M>> {
+  tryingAgain();
   return localGateway().call(method, params, { timeoutMs });
 }
 

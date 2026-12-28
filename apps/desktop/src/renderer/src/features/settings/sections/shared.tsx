@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
+import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SaidHere, SettingsCard, Skeleton, cn, useSpot } from '../../../components/ui';
 import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
@@ -28,8 +28,9 @@ export function SettingsGroup({ id, title, action, children, className, bare }: 
   /** render children without the card (they bring their own) */
   bare?: boolean;
 }) {
+  const said = useSpot('row');
   return (
-    <section id={id ?? (title ? settingAnchorId(title) : undefined)} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
+    <section id={id ?? (title ? settingAnchorId(title) : undefined)} {...said.here} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
         // its buttons end at the card's own edge, as the card's do
         <div className={cn('flex items-center justify-between gap-4 ps-[var(--st-inset)]', !action && 'pe-[var(--st-inset)]')}>
@@ -38,6 +39,7 @@ export function SettingsGroup({ id, title, action, children, className, bare }: 
         </div>
       ) : null}
       {bare ? children : <SettingsCard>{children}</SettingsCard>}
+      <SaidHere spot={said} className="mt-1 px-[var(--st-inset)]" />
     </section>
   );
 }
@@ -133,8 +135,9 @@ export function SettingRow({ title, description, children, className, controlCla
   /** the control's column: e.g. let a wide control shrink (its own labels truncating) rather than squeeze the title */
   controlClassName?: string;
 }) {
+  const said = useSpot('row');
   return (
-    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
+    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} {...said.here} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
       <div className="flex flex-col gap-3 @min-[400px]:flex-row @min-[400px]:items-center @min-[400px]:justify-between @min-[400px]:gap-8">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-center gap-1.5">
@@ -144,6 +147,7 @@ export function SettingRow({ title, description, children, className, controlCla
         </div>
         {children ? <div className={cn('flex w-full shrink-0 items-center gap-2 @min-[400px]:w-auto @min-[400px]:justify-end', controlClassName)}>{children}</div> : null}
       </div>
+      <SaidHere spot={said} className="mt-2" />
     </div>
   );
 }

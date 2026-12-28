@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
 import { Check, ChevronDown, X } from '../../components/ui/icons';
-import { BotAvatar, Button, FIELD_CLASS, FIELD_HINT, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, MODAL_SURFACE, Popover, Select, Switch, Textarea, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, FIELD_CLASS, FIELD_HINT, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, MODAL_SURFACE, Popover, SaidHere, Select, Switch, Textarea, Tooltip, cn, useSpot } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -138,6 +138,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [more, setMore] = useState(false);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  const said = useSpot('layer');
   const [failed, setFailed] = useState<string | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -249,6 +250,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
       <div aria-hidden className="fixed inset-0 z-[58]" onMouseDown={(e) => { if (e.button === 0) { e.preventDefault(); close.current(); } }} onContextMenu={(e) => { e.preventDefault(); moveTo(e.currentTarget, e.clientX, e.clientY); }} />
       <form
         ref={setPanel}
+        {...said.here}
         role="dialog"
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
@@ -314,6 +316,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
             </div>
           </>
         )}
+        <SaidHere spot={said} />
         {failed ? <p role="alert" className="text-note text-danger">{failed}</p> : null}
         {/* on the web in sight whatever scrolls above it, as a dialog's */}
         <div className={cn('flex items-center justify-end gap-2', IS_WEB && 'sticky -bottom-5 z-[1] -mt-3 -mb-5 bg-[var(--ab-content)] pt-3 pb-5')}>

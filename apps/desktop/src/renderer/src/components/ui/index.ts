@@ -6,6 +6,7 @@ export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Input, Textarea, Select, Field, FIELD_CLASS, FIELD_SHAPE, FIELD_LABEL, FIELD_HINT } from './Input';
 export { Switch } from './Switch';
 export { Card } from './Card';
+export { SaidHere, useSpot, type Spot } from './Said';
 export { Badge, StatusDot, type BadgeTone } from './Badge';
 export { TitleTag } from './TitleTag';
 export { Kbd } from './Kbd';

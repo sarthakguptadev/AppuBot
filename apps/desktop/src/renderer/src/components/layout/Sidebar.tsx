@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type M
 import { DUPLICATE_FEATURE, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
+import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, TitleTag, Tooltip, cn, contextMenu, useSpot, type BotPresence, type MenuItems } from '../ui';
 import { fadeStyle, useScrollEdges } from '../ui/scrollEdges';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
 import { exportBot } from '../../features/bots/botFileActions';
@@ -14,7 +14,7 @@ import { IS_WEB, shortcut } from '../../lib/platform';
 import { TAB_ROW } from '../../lib/tabRow';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
-import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
+import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, groupThreadOf, groupWaits, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -233,6 +233,9 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
   // another computer's group, followed or from its saved copy: who was working last, as its own view shows
   const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   const open = () => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id));
+  // a member waiting on you in the room: the chip a bot's own row has
+  const waits = useStore((s) => IS_WEB && !where?.away && groupWaits(s, group.id));
+  const asks = useStore((s) => waits && s.pendingPermissions.some((p) => !p.resolvedAt && groupThreadOf(s, p.threadId)?.groupId === group.id));
   const items = useGroupMenu(group, where);
   return (
     <div
@@ -249,6 +252,7 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{group.name}</span>
             <DeviceMark where={where} size={ROW_MARK} className="-ms-0.5" />
+            {waits ? <><span className="min-w-1 flex-1" /><NeedsYouChip kind={asks ? 'review' : 'answer'} /></> : null}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, PREVIEW_INK)}>
             {working.length ? t('nav.group.working', { names: working.join(', ') }) : group.lastMessagePreview || members.map((b) => b.name).join(', ') || t('sidebar.noBots')}
@@ -331,6 +335,12 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
       <RowMenuButton label={t('nav.group.actions', { name: group.name })} items={items} className="top-1.5 end-1.5" />
     </div>
   );
+}
+
+/** A row of the list, and under it what went wrong with something pressed on it (components/ui/Said.tsx). */
+function SaidRow({ of, children }: { of: string; children: ReactNode }) {
+  const said = useSpot('row', of);
+  return <div {...said.here}>{children}<SaidHere spot={said} className="ps-14 pe-2 pt-0.5 pb-1.5" /></div>;
 }
 
 /**
@@ -918,25 +928,26 @@ export function Sidebar() {
     const away: AwayThreads | undefined = awayList ? { key: r.key, threads: awayList.threads, ...(awayList.asks ? { asks: awayList.asks } : {}) } : undefined;
     return {
       row: (
-        <BotRow
+        <SaidRow of={`bot:${r.key}/${r.bot.id}`}><BotRow
           bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
           expanded={threadsHere ? expanded.has(openId) : undefined} onToggle={() => setOpen(openId, !expanded.has(openId))}
           onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
           where={wheres[r.key]}
           threadsOf={() => threadsOf(r.key, r.bot.id)}
-        />
+        /></SaidRow>
       ),
       after: <AnimatePresence initial={false}>{threadsHere && expanded.has(openId) ? <BotThreads key="threads" bot={r.bot} away={away} /> : null}</AnimatePresence>,
     };
   };
-  const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>;
+  const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><SaidRow of={`group:${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></SaidRow></li>;
 
+  const said = useSpot('row');
   if (sidebarFolded) {
     const filed = { bots: sections.folders.flatMap((f) => f.bots).concat(sections.bots), groups: sections.folders.flatMap((f) => f.groups).concat(sections.groups) };
     return <FoldedStrip rows={{ pinned, listed: filed.bots }} groups={[...pinnedGroups, ...filed.groups]} selected={{ botId: selectedBotId, groupId: selectedGroupId }} wheres={wheres} />;
   }
   return (
-    <aside data-list="open" className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
+    <aside {...said.here} data-list="open" className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
       <>
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 8px
             apart and off the edges: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
@@ -1001,6 +1012,7 @@ export function Sidebar() {
         </nav>
         ) : null}
 
+        <SaidHere spot={said} className="shrink-0 px-4 pt-2 pb-3" />
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
