@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * A bot's side panel: its rows, each a coloured tile, a name and a chevron and nothing else, and the page each opens
- * over it, with its title, a way back, Escape, and focus that goes in with it and comes back to the row.
+ * over them, with its title, a way back, Escape, and focus that goes in with it and comes back to the row, all under the
+ * bot, which stays where it is.
  */
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -9,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BotSchema, type SandboxComputer } from '@appubot/protocol';
 
 const { useState } = await import('react');
-vi.mock('../../features/bots/BotHero', () => ({ BotHero: () => null }));
+vi.mock('../../features/bots/BotHero', () => ({ BotHero: () => createElement('button', { id: 'hero' }, 'Ada') }));
 vi.mock('../../features/cloud/ComputerPanel', () => ({ ComputerPanel: () => null }));
 vi.mock('../../features/skills/SkillsPanel', () => ({ SkillsPanel: () => 'the skills' }));
 vi.mock('../../features/files/FilesPanel', () => ({ FilesPanel: () => 'the files' }));
@@ -79,6 +80,25 @@ describe('a bot’s side panel', () => {
     expect(titles()).toEqual([]);
     expect($('.panel-base')!.hasAttribute('inert')).toBe(false);
     expect((document.activeElement as HTMLElement).dataset.panelRow).toBe('skills');
+  });
+
+  it('keeps the bot itself on top, the same one and in reach, while pages open and close under it', async () => {
+    const hero = $('#hero')!;
+    const there = () => $('#hero') === hero && !hero.closest('[inert]') && !hero.closest('.panel-stack');
+    expect(there()).toBe(true);
+    await click($('[data-panel-row="bot"]'));
+    await click($('#instructions'));
+    expect(titles()).toEqual(['Configuration', 'Instructions']);
+    expect([...host.querySelectorAll('.panel-page')].every((x) => x.parentElement === $('.panel-stack'))).toBe(true);
+    expect(there()).toBe(true);
+    hero.focus();
+    await escape();
+    expect(titles()).toEqual(['Configuration', 'Instructions']);
+    await act(async () => setState({ rightTab: 'overview' }));
+    await settle();
+    expect(titles()).toEqual([]);
+    expect(document.activeElement).toBe(hero);
+    expect(there()).toBe(true);
   });
 
   it('Escape goes back one page at a time, and does nothing on the panel itself', async () => {
