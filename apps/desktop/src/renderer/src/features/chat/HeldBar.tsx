@@ -12,7 +12,7 @@ import { useNow } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ModelPicker } from '../providers/ModelPicker';
-import { modelWithNoPick, usePickerAgents } from '../providers/pickerAgents';
+import { modelWithNoPick, useNamedModel, usePickerAgents } from '../providers/pickerAgents';
 
 /** a model's name from its agent's catalog, else the agent's (`Codex · Work`) */
 export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>) => string {
@@ -30,6 +30,7 @@ export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>)
 export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHold; bot: Bot }) {
   const t = useT();
   const now = useNow();
+  useNamedModel(held.providerId);
   const name = useModelName();
   const offers = usePickerAgents();
   const limits = useStore((s) => s.limits);

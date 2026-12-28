@@ -58,11 +58,11 @@ const FIELD_KEY: Record<string, Parameters<typeof t>[0]> = {
   region: 'agents.add.field.region', account: 'agents.add.field.account', gateway: 'agents.add.field.gateway', host: 'agents.add.field.host',
 };
 
-/** What a row of the new cloud needs ("Plan · API key"): an agent built in there runs on either, so it isn't one of them unless it is the only way. */
+/** What a row of the new cloud needs ("Plan · API key"): an agent built in there runs on either, so it isn't one of them. */
 function cloudNeeds(i: AddItem): string[] {
   const ways = i.ways.filter((w) => !(w.kind === 'agent' && w.provider?.builtin));
   const plan = ways.some((w) => w.kind === 'plan') ? [t('agents.add.plan')] : [];
-  return ways.length ? [...plan, ...ways.filter((w) => w.kind !== 'plan').map(wayLabel)] : i.ways.map(wayLabel);
+  return [...plan, ...ways.filter((w) => w.kind !== 'plan').map(wayLabel)];
 }
 
 /** One line per row: its mark, its name, and what it is (Agent · Key) or that it's here already. */
