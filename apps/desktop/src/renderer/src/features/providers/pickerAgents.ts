@@ -3,8 +3,8 @@
  * person now, and with no list of its own yet, the models an agent is known to offer.
  */
 import { useMemo } from 'react';
-import { agentModels, knownModels, type AgentCatalog, type Provider } from '@appubot/protocol';
-import { pickerAgents } from '@appubot/chat-core';
+import { agentModels, catalogModel, knownModels, type AgentCatalog, type CatalogModel, type Provider } from '@appubot/protocol';
+import { CLOUD_AI_ID, pickerAgents } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useBrainCloud } from '../brain/BrainChatNotice';
 
@@ -14,6 +14,12 @@ export function usePickerAgents(current?: string): Provider[] {
   const cloud = useBrainCloud();
   return useMemo(() => pickerAgents(providers, { cloud, ...(current ? { current } : {}) }), [providers, cloud, current]);
 }
+
+/**
+ * The model an agent runs while none is picked, where its list says it for certain: AppuBot AI's. The pickers name it
+ * and check its row; any other agent's own pick is "Default".
+ */
+export const modelWithNoPick = (providerId: string, catalog: AgentCatalog | undefined): CatalogModel | undefined => (providerId === CLOUD_AI_ID ? catalogModel(catalog, '') : undefined);
 
 /**
  * The catalogs with a stand-in for each of these agents that has none: the new cloud reads an agent's models only once
