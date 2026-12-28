@@ -6,7 +6,7 @@ import edge from '../../assets/browser-logos/edge.svg';
 import firefox from '../../assets/browser-logos/firefox.svg';
 import opera from '../../assets/browser-logos/opera.svg';
 import safari from '../../assets/browser-logos/safari.svg';
-import type { BrowserLogoId } from './signedIn';
+import type { BrowserLogoId } from './signedInList';
 
 const LOGOS: Record<BrowserLogoId, string> = { arc, brave, chrome, edge, firefox, opera, safari };
 

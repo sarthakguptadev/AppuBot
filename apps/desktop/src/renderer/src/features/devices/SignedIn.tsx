@@ -16,7 +16,7 @@ import { forgetCloud } from '../cloud/cloudClient';
 import { SettingsGroup } from '../settings/sections/shared';
 import { BrowserLogo } from './browserLogos';
 import { DeviceNameForm, setDeviceNotifications } from './deviceRow';
-import { logoOf, longAgo, placeText, signedInHere } from './signedIn';
+import { logoOf, longAgo, placeText, signedInHere } from './signedInList';
 
 const ICON: Record<Device['platform'], LucideIcon> = { ios: Smartphone, android: Smartphone, desktop: Laptop, web: Globe, cli: Terminal, unknown: MonitorSmartphone };
 

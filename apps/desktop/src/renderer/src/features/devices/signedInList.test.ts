@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device } from '@appubot/protocol';
-import { logoOf, longAgo, placeText, signedInHere } from './signedIn';
+import { logoOf, longAgo, placeText, signedInHere } from './signedInList';
 
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 const MIN = 60_000;
