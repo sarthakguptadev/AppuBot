@@ -902,6 +902,12 @@ export type ConnectStatus = z.infer<typeof ConnectStatusSchema>;
 export type NetRoute = z.infer<typeof NetRoute>;
 
 export const DevicePlatform = z.enum(['ios', 'android', 'desktop', 'web', 'cli', 'unknown']);
+/** The browser a sign-in is in, as its page tells it: "Safari", 27.2, on an iPhone. */
+export const DeviceBrowserSchema = z.object({ name: z.string().max(40), version: z.string().max(20).optional(), os: z.string().max(20).optional() });
+export type DeviceBrowser = z.infer<typeof DeviceBrowserSchema>;
+/** Roughly where a device connected from: its city, and the country as its two letters. */
+export const DevicePlaceSchema = z.object({ city: z.string().max(80).optional(), country: z.string().max(2).optional() });
+export type DevicePlace = z.infer<typeof DevicePlaceSchema>;
 export const DeviceSchema = z.object({
   id: Id, name: z.string(), platform: DevicePlatform, role: z.enum(['owner', 'full', 'limited']).default('full'),
   pairedAt: Timestamp, lastSeenAt: Timestamp.optional(), lastIp: z.string().optional(), tailscaleUser: z.string().optional(), online: z.boolean().default(false),
@@ -913,6 +919,12 @@ export const DeviceSchema = z.object({
   pushOn: z.boolean().optional(),
   /** this computer's switch for its notifications is off (Settings › Devices) */
   pushOff: z.boolean().optional(),
+  /** in a browser: which one (absent from an app, and from a page that didn't say) */
+  browser: DeviceBrowserSchema.optional().catch(undefined),
+  /** where it last connected from; told only to the person whose device it is */
+  place: DevicePlaceSchema.optional().catch(undefined),
+  /** whether it is the asking person's own (absent from a computer, whose devices are all its owner's) */
+  mine: z.boolean().optional(),
 });
 export type Device = z.infer<typeof DeviceSchema>;
 

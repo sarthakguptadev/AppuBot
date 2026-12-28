@@ -26,6 +26,10 @@ export interface GatewayLike {
   serverFeatures?: readonly string[];
   /** what this connection may do on the computer (its hello's `role`; null before it) */
   role?: 'owner' | 'full' | 'limited' | null;
+  /** the id this window has in the computer's list of devices (null before its hello) */
+  deviceId?: string | null;
+  /** why it refused this window (`unauthorized`, `revoked`), until it connects again */
+  refusal?: string | null;
 }
 
 /** what this window reads beyond the protocol, named to every computer it connects to */

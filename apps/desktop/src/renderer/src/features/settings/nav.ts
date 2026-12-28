@@ -99,7 +99,7 @@ const OWN_LINE: Record<SettingsPageId, () => string> = {
   bots: () => describe('global'),
   computer: () => describe('computer'),
   voice: () => describe('voice'),
-  workDevices: () => [t('devices.forBots'), t('devices.signedIn'), t('prefs.pair.title')].join(', '),
+  workDevices: () => [t('devices.forBots'), t('devices.where'), t('prefs.pair.title')].join(', '),
   connections: () => '',
   data: () => '',
   about: () => describe('about'),

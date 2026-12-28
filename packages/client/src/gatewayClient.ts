@@ -50,6 +50,8 @@ export class GatewayClient {
   state: ConnectionState = 'idle';
   snapshot: Snapshot | null = null;
   deviceId: string | null = null;
+  /** the code of the hello that refused this client (`revoked`: removed from the list of devices), until one takes it */
+  refusal: string | null = null;
   role: 'owner' | 'full' | 'limited' | null = null;
   serverVersion = '';
   /** the protocol this connection speaks (the lower of the two sides'); 0 before the first hello */
@@ -356,6 +358,7 @@ export class GatewayClient {
           }
           this.protocolVersion = typeof f.agreedProtocolVersion === 'number' ? f.agreedProtocolVersion : match.version;
           this.updateNeeded = null;
+          this.refusal = null;
           this.attempt = 0;
           this.snapshot = f.snapshot as Snapshot;
           this.deviceId = f.deviceId as string;
@@ -371,6 +374,7 @@ export class GatewayClient {
           this.emit('hello', this.snapshot, this.lastSeq);
         } else {
           const code = f.code as string;
+          this.refusal = code;
           // another protocol: retrying can't help until one side is updated (`reconnectNow` tries again)
           if (code === 'protocol_mismatch') {
             this.updateNeeded = f.update === 'client' || f.update === 'server' ? f.update : null;
