@@ -21,7 +21,7 @@ const status = (storageMb: number, endsIn: number | null): BrainStatus => ({
 
 describe('the credits’ cards', () => {
   it('say what is left and when it renews, and fill with what is used', () => {
-    expect(creditCards(pro(312.48), 'own', NOW)).toEqual([{ id: 'credits:month:0', title: 'Usage Credits', line: `312 of 500 left · Renews ${renews}`, used: 38, tone: 'ok' }]);
+    expect(creditCards(pro(312.48), 'own', NOW)).toEqual([{ id: 'credits:month:0', title: 'Usage Credits', line: `312.48 of 500 left · Renews ${renews}`, used: 38, tone: 'ok' }]);
   });
 
   it('say what to do once low or used up, by who can do it', () => {

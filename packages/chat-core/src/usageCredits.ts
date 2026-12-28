@@ -8,12 +8,10 @@ import { formatClockDuration } from './format';
 import { intlLocale, t } from './i18n';
 import type { LimitTone } from './limits';
 
-/** An amount of credits: whole from 10 up, to two decimals under it, never rounded up ("312", "0.62"). */
+/** An amount of credits, to two decimals and never rounded up ("499.97", "0.62"): one short reply uses a few hundredths. */
 export function creditsNumber(n: number, locale = intlLocale()): string {
-  const digits = Math.abs(n) < 10 ? 2 : 0;
-  const f = 10 ** digits;
   // 1e-6: 0.29 * 100 is 28.999999999999996
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(Math.trunc(n * f + Math.sign(n) * 1e-6) / f || 0);
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.trunc(n * 100 + Math.sign(n) * 1e-6) / 100 || 0);
 }
 
 /** A line's amount with its sign: "−1.42", "+500", to two decimals. */
