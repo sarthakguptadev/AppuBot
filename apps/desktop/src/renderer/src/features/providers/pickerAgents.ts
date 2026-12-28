@@ -7,6 +7,7 @@ import { agentModels, catalogModel, knownModels, type AgentCatalog, type Catalog
 import { CLOUD_AI_ID, pickerAgents } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useBrainCloud } from '../brain/BrainChatNotice';
+import { useCatalog } from './useChoices';
 
 /** The agents to pick from, `current` always among them. */
 export function usePickerAgents(current?: string): Provider[] {
@@ -20,6 +21,11 @@ export function usePickerAgents(current?: string): Provider[] {
  * and check its row; any other agent's own pick is "Default".
  */
 export const modelWithNoPick = (providerId: string, catalog: AgentCatalog | undefined): CatalogModel | undefined => (providerId === CLOUD_AI_ID ? catalogModel(catalog, '') : undefined);
+
+/** Has the list `modelWithNoPick` reads asked for where a model is named before any picker was opened. */
+export function useNamedModel(providerId: string): void {
+  useCatalog(providerId === CLOUD_AI_ID ? providerId : '');
+}
 
 /**
  * The catalogs with a stand-in for each of these agents that has none: the new cloud reads an agent's models only once

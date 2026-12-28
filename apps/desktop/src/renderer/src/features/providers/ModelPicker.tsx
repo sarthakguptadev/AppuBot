@@ -41,7 +41,7 @@ import { appearanceNow, useTooltips } from '../../lib/appearance';
 import { ui, useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
 import { refreshCatalog } from './useChoices';
-import { modelWithNoPick, usePickerAgents, withKnownModels } from './pickerAgents';
+import { modelWithNoPick, useNamedModel, usePickerAgents, withKnownModels } from './pickerAgents';
 import { t, useT } from '../../lib/i18n';
 import { LockedMark } from '../billing/Locked';
 import { useBrainCloud } from '../brain/BrainChatNotice';
@@ -822,6 +822,7 @@ export function ModelPicker({
   const tr = useT();
   const resolve = useMessages();
   const every = useStore((s) => s.providers);
+  useNamedModel(providerId);
   const read = useStore((s) => s.catalogs);
   const allLimits = useStore((s) => s.limits);
   const agents = useAgents(providerId, allowAgentSwitch);
