@@ -771,8 +771,12 @@ export type CloudServerClaim = z.infer<typeof CloudServerClaimSchema>;
  */
 export const CloudServerClaimState = z.enum(['waiting', 'found', 'done', 'expired']);
 export type CloudServerClaimState = z.infer<typeof CloudServerClaimState>;
+/** a relay the account service names in place of AppuBot Connect's own */
+const RelayUrl = z.string().regex(/^wss?:\/\/[^\s/]+$/);
 export const CloudServerClaimStatusSchema = z.object({
   state: CloudServerClaimState,
+  /** while it waits: when the code runs out, once that is later than the claim said (the server is downloading) */
+  expiresAt: Ms.optional(),
   server: z.object({ id: z.string(), hostName: z.string(), specs: CloudServerSpecsSchema, check: z.string() }).optional(),
 });
 export type CloudServerClaimStatus = z.infer<typeof CloudServerClaimStatusSchema>;
@@ -802,6 +806,7 @@ export type CloudServerRedeemRequest = z.infer<typeof CloudServerRedeemRequestSc
 export const CloudServerRedeemResponseSchema = z.object({
   computerId: z.string(), ownerId: z.string(), backendToken: z.string(), backendUrl: z.string().url(),
   grantKeys: z.array(PublicKey).min(1).max(8), check: z.string(),
+  relay: RelayUrl.optional(),
 });
 export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponseSchema>;
 /**
@@ -812,6 +817,7 @@ export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponse
 export const CloudServerGrantSchema = z.object({
   grant: z.string().min(1).max(PAIR_GRANT_MAX), room: z.string().regex(ROOM_ID_RE), key: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), expiresAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerGrant = z.infer<typeof CloudServerGrantSchema>;
 
@@ -1194,6 +1200,7 @@ export const CloudServerConnectionSchema = z.object({
   computer: z.string(),
   room: z.string().regex(ROOM_ID_RE), key: z.string(), token: z.string(), deviceId: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), pairedAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerConnection = z.infer<typeof CloudServerConnectionSchema>;
 

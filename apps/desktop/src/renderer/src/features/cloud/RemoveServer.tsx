@@ -21,6 +21,7 @@ export function RemoveServerDialog({ server, onClose }: { server: { id: string; 
       onClose={onClose}
       size="md"
       title={t('shared.server.removeAsk', { name: server?.name ?? '' })}
+      description={t('shared.server.removeKeeps')}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>

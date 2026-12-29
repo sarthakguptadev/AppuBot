@@ -264,7 +264,7 @@ const ofDevices = (c: BrainFrame): boolean => !!c.method?.startsWith('workDevice
 function deviceCall(method: string, p: Record<string, unknown>): unknown {
   if (method === 'workDevices.list') {
     return {
-      devices, rates: { cpu, memoryGb, diskGb }, max: 5, ...(process.env.FAKE_DEVICES_PLAN === 'free' ? { refused: 'plan' } : {}),
+      devices, rates: { cpu, memoryGb, diskGb }, max: 5, ...(process.env.FAKE_DEVICES_PLAN === 'free' ? { refused: 'plan', laptops: 'plan' } : {}),
       offers: [[2, 4, 12], [4, 8, 20], [4, 16, 40], [4, 32, 80]].map(([c, m, max]) => ({ cpu: c!, memory: m!, disk: { min: 12, max: max! } })),
     } satisfies WorkDevices;
   }

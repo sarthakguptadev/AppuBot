@@ -106,6 +106,8 @@ describe('setting one up', async () => {
     expect(nextServerStep(claim, { state: 'found', server }, 5_000)).toEqual({ kind: 'found', claim, server });
     expect(nextServerStep(claim, { state: 'expired' }, 5_000)).toEqual({ kind: 'expired' });
     expect(nextServerStep(claim, { state: 'done', server }, 5_000)).toBe('done');
+    // the server is downloading: the code lasts longer, and the dialog with it
+    expect(nextServerStep(claim, { state: 'waiting', expiresAt: 60_000 }, 11_000)).toEqual({ kind: 'waiting', claim: { ...claim, expiresAt: 60_000 } });
     // past its time with no answer: expired here too
     expect(nextServerStep(claim, null, 10_001)).toEqual({ kind: 'expired' });
   });
@@ -118,7 +120,9 @@ describe('setting one up', async () => {
     expect(waiting).toContain('Copy');
     expect(waiting).toContain('Waiting for your server');
     const found = body({ kind: 'found', claim, server });
-    for (const w of ['hetzner-cx32', '4 vCPU · 8 GB · 80 GB', '4821', 'Name']) expect(found).toContain(w);
+    for (const w of ['hetzner-cx32', '8 GB RAM · 4 vCPU · 80 GB disk', '4821', 'Check that your server shows this number.', 'Name']) expect(found).toContain(w);
+    expect(waiting).toContain('The code works until');
+    expect(waiting).not.toContain('Nothing yet?');
   });
 });
 
@@ -155,7 +159,7 @@ describe('screens', async () => {
   it('Settings › Account lists each server with Online, Offline or Paused and its machine', async () => {
     const { AccountSection } = await import('../settings/sections/Account');
     const html = words(draw(await withServers('running', [{ name: 'Hetzner box' }, { name: 'Home server', state: 'paused' }, { name: 'Attic', state: 'offline' }]), AccountSection));
-    expect(html).toMatch(/Hetzner box Online 4 vCPU · 8 GB · 80 GB Manage/);
+    expect(html).toMatch(/Hetzner box Online 8 GB RAM · 4 vCPU · 80 GB disk Manage/);
     expect(html).toMatch(/Home server Paused/);
     expect(html).toMatch(/Attic Offline/);
   });

@@ -16,7 +16,7 @@ import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
-import { computerOfSlot, heldComputers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, heldComputers, ownServers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
 import { track } from '../../lib/analytics';
 import { SANDBOX_READY_WAIT_MS } from '@appubot/client';
 import { brainComputerView, loadSandbox, sandboxLink, sandboxStopped, startSandbox } from '../brain/brainSandbox';
@@ -277,7 +277,9 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
+    const server = serverOfSlot(team);
+    if (server) pushToast({ title: ownServers(useCloud.getState().view).find((c) => c.id === server)?.name ?? t('shared.server.own'), body: e instanceof GatewayError && e.code === 'pair_failed' ? errorMessage(e) : t('shared.server.noAnswer'), level: 'error' });
+    else pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);

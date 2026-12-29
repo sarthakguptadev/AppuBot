@@ -298,8 +298,8 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
 
 /** What the switcher's button says for the computer on screen. */
 export function targetName(v: CloudAccountView | null | undefined, team: string | undefined): string {
-  const extra = computerOfSlot(team);
-  if (extra) return extraComputers(v).find((c) => c.id === extra)?.name ?? ownComputerName(v);
+  const extra = computerOfSlot(team) ?? serverOfSlot(team);
+  if (extra) return v?.computers?.find((c) => c.id === extra)?.name ?? ownComputerName(v);
   if (team) {
     const t = v?.teams?.find((x) => x.team.id === team);
     return computerDisplayName({ team: t?.team.name });

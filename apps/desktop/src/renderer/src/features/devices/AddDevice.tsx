@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { deviceSize, devicePrice, diskChoices, newDeviceName, shapeShort, sizeCores } from '@appubot/chat-core';
+import { deviceSize, devicePrice, diskChoices, newDeviceName, serverPlaces, shapeShort, sizeCores } from '@appubot/chat-core';
 import { newId, siteUrl, type WorkDeviceOffer, type WorkDevices } from '@appubot/protocol';
 import { ChevronRight } from '../../components/ui/icons';
 import { Button, Dialog, FIELD_LABEL, Field, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsSegmented, cn } from '../../components/ui';
@@ -14,12 +14,18 @@ import { Trans } from '../../lib/Trans';
 import { useMacName } from '../../lib/macName';
 import { native } from '../../lib/native';
 import { ui } from '../../lib/store';
+import { ServerSetupDialog } from '../billing/AddComputer';
+import { LockedMark } from '../billing/Locked';
+import { useCloud } from '../cloud/cloudAccount';
 import { DeviceTile } from './WorkDevices';
 import { addThisLaptop, useThisLaptop } from './ThisLaptop';
 import { makeDevice, useWorkDevices } from './deviceStore';
 
 export function AddDeviceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
-  return <StaysDialog title={useT()('devices.add')} onClose={onClose} onAdded={onAdded} first={(p) => <Pick {...p} onClose={onClose} onAdded={onAdded} />} />;
+  const t = useT();
+  const [server, setServer] = useState(false);
+  if (server) return <ServerSetupDialog open onClose={onClose} />;
+  return <StaysDialog title={t('devices.add')} onClose={onClose} onAdded={onAdded} first={(p) => <Pick {...p} onClose={onClose} onAdded={onAdded} onServer={() => setServer(true)} />} />;
 }
 
 /** A first step of its own (`first`), and a computer that stays's form as the second. */
@@ -49,7 +55,7 @@ export function StaysDialog({ title, first, onClose, onAdded }: { title: string;
   );
 }
 
-function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; onClose: () => void; onStays: () => void; onAdded: (id: string) => void }) {
+function Pick({ list, onClose, onStays, onAdded, onServer }: { list: WorkDevices | null; onClose: () => void; onStays: () => void; onAdded: (id: string) => void; onServer: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -65,7 +71,7 @@ function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; o
     <>
       <SettingsCard>
         <StaysChoice title={t('devices.stays')} list={list} onClose={onClose} onStays={onStays} />
-        <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+        {list?.laptops === 'plan' ? <Choice kind="laptop" title={t('devices.laptop')} locked onClick={() => { onClose(); ui.openPlans(); }} /> : <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
           <DeviceTile kind="laptop" />
           <span className="min-w-0 flex-1">
             <span className={cn('block', SETTINGS_ROW_TITLE)}>{thisOne ? t('prefs.devices.thisMachine', machineParams()) : t('devices.laptop')}</span>
@@ -73,7 +79,8 @@ function Pick({ list, onClose, onStays, onAdded }: { list: WorkDevices | null; o
           </span>
           {thisOne ? <Button size="sm" variant="secondary" loading={busy} onClick={() => void lend()}>{t('devices.addIt')}</Button>
             : <Button size="sm" variant="secondary" onClick={() => void native().openExternal(siteUrl('/download'))}>{t('devices.laptop.get')}</Button>}
-        </div>
+        </div>}
+        <ServerChoice onClose={onClose} onServer={onServer} />
       </SettingsCard>
       {error ? <p role="alert" className="mt-3 text-ui text-danger">{error}</p> : null}
     </>
@@ -85,11 +92,23 @@ export function StaysChoice({ kind = 'stays', title, list, onClose, onStays }: {
   const t = useT();
   const locked = list?.refused === 'plan';
   const plans = (): void => { onClose(); ui.openPlans(); };
-  return <Choice kind={kind} title={title} desc={t('devices.stays.desc')} upgrade={locked} onClick={locked ? plans : onStays} disabled={!locked && !list?.offers.length} />;
+  return <Choice kind={kind} title={title} desc={t('devices.stays.desc')} locked={locked} onClick={locked ? plans : onStays} disabled={!locked && !list?.offers.length} />;
 }
 
-function Choice({ kind, title, desc, upgrade, disabled, onClick }: { kind: string; title: string; desc?: string; upgrade: boolean; disabled?: boolean; onClick: () => void }) {
+/** Your own server, where the account offers them: to its setup; with no place left, or on Free, to the plans. */
+function ServerChoice({ onClose, onServer }: { onClose: () => void; onServer: () => void }) {
   const t = useT();
+  const places = serverPlaces(useCloud((s) => s.view));
+  if (!places.show) return null;
+  const locked = !places.slots;
+  const plans = (): void => { onClose(); ui.openPlans(); };
+  return <Choice kind="server" title={t('shared.server.own')} locked={locked} upgrade={!locked && !places.free} onClick={places.free ? onServer : plans} />;
+}
+
+/** `locked`: what comes with a paid plan, without one. */
+function Choice({ kind, title, desc: about, upgrade, locked, disabled, onClick }: { kind: string; title: string; desc?: string; upgrade?: boolean; locked?: boolean; disabled?: boolean; onClick: () => void }) {
+  const t = useT();
+  const desc = locked ? t('shared.server.paidPlan') : about;
   return (
     <button type="button" disabled={disabled} onClick={onClick} className={cn(SETTINGS_ROW, SETTINGS_ROW_BUTTON, 'disabled:opacity-50')}>
       <DeviceTile kind={kind} />
@@ -98,7 +117,7 @@ function Choice({ kind, title, desc, upgrade, disabled, onClick }: { kind: strin
         {desc ? <span className={cn('mt-0.5 block', SETTINGS_ROW_DESCRIPTION)}>{desc}</span> : null}
       </span>
       {upgrade ? <span className="shrink-0 text-ui text-muted">{t('shared.server.upgrade')}</span> : null}
-      <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" />
+      {locked ? <LockedMark size={15} /> : <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" />}
     </button>
   );
 }

@@ -22,6 +22,7 @@ import { cloudLacks } from '../../features/cloud/cloudView';
 import { noSandbox } from '../../features/cloud/useCloudLacks';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
 import { useComputers } from '../../features/cloud/ComputerMenu';
+import { listedComputers } from '../../features/cloud/computers';
 import { useRosters } from '../../features/cloud/rosters';
 import { openOnComputer } from '../../features/cloud/openOn';
 import { openPageHere, openSettingsHere } from '../../features/cloud/allComputers';
@@ -239,7 +240,8 @@ function Palette({ onClose }: { onClose: () => void }) {
   const convo = useStore((s) => s.convo);
   const theme = useStore((s) => macSettingsOf(s)?.theme);
   // the other computers' bots, as the sidebar lists them (features/cloud/rosters.ts): found here too, opened on their computer
-  const { computers } = useComputers();
+  const { computers: all } = useComputers();
+  const computers = listedComputers(all);
   const rosters = useRosters((s) => s.lists);
   const away = computers.length > 1 ? computers.filter((c) => !c.current && rosters[c.key]).map((c) => ({ c, r: rosters[c.key]! })) : [];
   const awayKey = away.map(({ c }) => c.key).join(' ');

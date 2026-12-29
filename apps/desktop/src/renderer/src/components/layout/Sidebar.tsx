@@ -26,7 +26,7 @@ import githubLogo from '../../assets/app-logos/github.svg';
 import { ResizeHandle } from './ResizeHandle';
 import { ComputerFilter } from './ComputerFilter';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
-import { hidesComputers, type ComputerEntry } from '../../features/cloud/computers';
+import { hidesComputers, listedComputers, type ComputerEntry } from '../../features/cloud/computers';
 import { useAwayMood, useRosters } from '../../features/cloud/rosters';
 import { actOn, pinAway } from '../../features/cloud/awayActions';
 import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
@@ -640,7 +640,8 @@ export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] h
  */
 function NewMenu() {
   const t = useT();
-  const { computers } = useComputers();
+  const { computers: all } = useComputers();
+  const computers = listedComputers(all);
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
   const groupsHere = useStore((s) => s.groupsSupported && s.bots.length > 0);
   const foldersHere = useStore((s) => !!s.system?.rosterFolders);
@@ -843,15 +844,18 @@ export function Sidebar() {
   const groupsSupported = useStore((s) => s.groupsSupported);
   // (a page, or a narrow window's list, has no chat beside it to point at)
   const selectedGroupId = useStore((s) => (s.mainPage || s.narrow ? '' : s.selectedGroupId));
-  const { computers } = useComputers();
+  const { computers: all } = useComputers();
+  const computers = listedComputers(all);
   const view = useCloud((s) => s.view);
   const lists = useRosters((s) => s.lists);
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
   const many = computers.length > 1;
   const shape = computers.map((c) => `${c.key}${c.current ? '*' : ''}${c.pending ? '~' : ''}`).join(' ');
-  useEffect(() => { if (many) loadRosters(computers); }, [shape]);
+  // (in the web app the places not listed too: the computers button's menu counts what waits there)
+  const allShape = all.map((c) => `${c.key}${c.current ? '*' : ''}${c.pending ? '~' : ''}${c.server ?? ''}`).join(' ');
+  useEffect(() => { if (all.length > 1) loadRosters(all); }, [allShape]);
   // under All, the awake computers not on screen are followed live (features/cloud/watchList.ts)
-  useEffect(() => { watchAll(many && !filter ? computers : []); }, [shape, filter, computers.map((c) => c.server ?? '').join()]);
+  useEffect(() => { watchAll(all.length > 1 && !filter ? all : []); }, [allShape, filter]);
   useEffect(() => () => watchAll([]), []);
   const groupsHere = useMemo(() => (groupsSupported ? allGroups : []), [allGroups, groupsSupported]);
   // places dragged on a computer not on screen, waiting for it (features/cloud/botOrder.ts)

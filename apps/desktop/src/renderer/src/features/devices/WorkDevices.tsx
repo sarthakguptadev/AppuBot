@@ -6,19 +6,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteNote, deviceNote, devicePrice, deviceSize, deviceState, sortedDevices } from '@appubot/chat-core';
 import type { WorkDevice, WorkDeviceAsks } from '@appubot/protocol';
-import { ChevronRight, Laptop, Monitor, Moon, Pencil, Plus, RotateCw, Sun, Zap } from '../../components/ui/icons';
+import { ChevronRight, Laptop, Monitor, Moon, Pencil, Plus, RotateCw, Server, Sun, Zap } from '../../components/ui/icons';
 import { Button, Icon, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, StatusDot, Switch, cn } from '../../components/ui';
 import { confirm, toastCallError } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
-import { ui } from '../../lib/store';
+import { getState, setState, ui } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { openCloudDesktop } from '../cloud/DesktopView';
 import { InfoRow, InnerPage, SectionLoading, SettingRow, SettingsEmptyState, SettingsError, SettingsGroup } from '../settings/sections/shared';
 import { AddDeviceDialog } from './AddDevice';
 import { LaptopFolders, controlThisLaptop, loadThisLaptop, revokeThisLaptop, useThisLaptop } from './ThisLaptop';
 import { useDevicesPage } from './devicesPage';
-import { deleteDevice, loadWorkDevices, makeDevice, sleepDevice, updateDevice, useWorkDevices, wakeDevice } from './deviceStore';
+import { ADD_DEVICE, deleteDevice, loadWorkDevices, makeDevice, sleepDevice, updateDevice, useWorkDevices, wakeDevice } from './deviceStore';
 
 /** Reads the list as Settings opens, or once the cloud says it has devices. */
 export function useLoadDevices(open: boolean): void {
@@ -27,13 +27,13 @@ export function useLoadDevices(open: boolean): void {
   useEffect(() => { if (open && page) { void loadWorkDevices(); void loadThisLaptop(); } }, [open, page, team]);
 }
 
-const DOT = { starting: 'warn', on: 'online', asleep: 'idle', offline: 'idle', failed: 'error' } as const;
+const DOT = { starting: 'warn', on: 'online', asleep: 'idle', offline: 'idle', failed: 'error', paused: 'warn' } as const;
 
 /** `new`: one made when a bot needs it; `add`: one more. Anything else is a computer. */
-const KIND_ICON: Partial<Record<string, typeof Monitor>> = { laptop: Laptop, new: Zap, add: Plus };
+const KIND_ICON: Partial<Record<string, typeof Monitor>> = { laptop: Laptop, server: Server, new: Zap, add: Plus };
 
 /** Its kind on a disc; `state`: a dot of its colour too, as the places signed in have. */
-export function DeviceTile({ kind, state }: { kind: string; state?: WorkDevice['state'] }) {
+export function DeviceTile({ kind, state }: { kind: string; state?: keyof typeof DOT }) {
   return (
     <span className="ab-pill squircle relative flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
       <Icon icon={KIND_ICON[kind] ?? Monitor} size={18} />
@@ -48,7 +48,9 @@ export function WorkDevicesGroup({ onOpen }: { onOpen: (id: string) => void }) {
   const list = useWorkDevices((s) => s.list);
   const devices = sortedDevices(list?.devices ?? []);
   const failed = useWorkDevices((s) => s.failed);
-  const [adding, setAdding] = useState(false);
+  // opened from the bot list's menu, once
+  const [adding, setAdding] = useState(() => getState().settingsTarget === ADD_DEVICE);
+  useEffect(() => { if (getState().settingsTarget === ADD_DEVICE) setState({ settingsTarget: null }); }, []);
   return (
     <SettingsGroup
       title={t('devices.forBots')}
@@ -65,16 +67,19 @@ export function WorkDevicesGroup({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 function DeviceRow({ device: d, now, onOpen }: { device: WorkDevice; now: number; onOpen: () => void }) {
-  const note = deviceNote(d, now);
-  const size = d.shape ? deviceSize(d.shape) : '';
+  return <Row kind={d.kind} state={d.state} name={d.name} note={deviceNote(d, now)} size={d.shape ? deviceSize(d.shape) : ''} word={deviceState(d.state)} onOpen={onOpen} />;
+}
+
+/** One device: its kind and state's dot, its name over what needs saying (`note`) or its size, its state in a word; the whole row opens it. */
+export function Row({ kind, state, name, note, size, word, onOpen }: { kind: string; state: keyof typeof DOT; name: string; note?: string; size: string; word: string; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className={cn(SETTINGS_ROW, SETTINGS_ROW_BUTTON)}>
-      <DeviceTile kind={d.kind} state={d.state} />
+      <DeviceTile kind={kind} state={state} />
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate', SETTINGS_ROW_TITLE)}>{d.name}</span>
+        <span className={cn('block truncate', SETTINGS_ROW_TITLE)}>{name}</span>
         {note || size ? <span className={cn('mt-0.5 block', SETTINGS_ROW_DESCRIPTION, !note && 'truncate')}>{note ? <span className="text-warning">{note}</span> : size}</span> : null}
       </span>
-      <span className="shrink-0 text-ui text-muted">{deviceState(d.state)}</span>
+      <span className="shrink-0 text-ui text-muted">{word}</span>
       <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" />
     </button>
   );
@@ -155,7 +160,7 @@ export function DeviceDetail({ id, onBack, onOpen }: { id: string; onBack: () =>
 }
 
 /** The name as the page's title: pressed, it is a field in the same place, kept as the field is left. */
-function DeviceName({ name, onSave }: { name: string; onSave: (name: string) => Promise<void> }) {
+export function DeviceName({ name, onSave }: { name: string; onSave: (name: string) => Promise<void> }) {
   const t = useT();
   const [value, setValue] = useState<string | null>(null);
   // the new name shows until the answer is here
@@ -166,7 +171,7 @@ function DeviceName({ name, onSave }: { name: string; onSave: (name: string) => 
     const shown = saving ?? name;
     return (
       <button type="button" title={t('prefs.devices.rename', { name: shown })} onClick={() => setValue(shown)} className={cn(box, 'flex items-center gap-2.5 outline-none hover:bg-surface-2 focus-visible:bg-surface-2')}>
-        <span className="line-clamp-2 min-w-0 break-words">{shown}</span>
+        <span className="min-w-0 truncate">{shown}</span>
         <Icon icon={Pencil} size={14} className="shrink-0 text-muted" />
       </button>
     );

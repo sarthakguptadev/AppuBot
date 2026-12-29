@@ -9,13 +9,13 @@
  * Each browser pairs once with each cloud computer as a device of its own ("Chrome on Mac"); the device token and the
  * pinned key are kept in this origin's IndexedDB under the account, and forgotten at sign-out.
  */
-import { BrainClient, CloudApi, CloudApiError, PlansApiError, PlansClient, cloudDirectUrl, directSession, relayFetch, sandboxDesktopLink, type CloudScope } from '@appubot/client';
+import { BrainClient, CloudApi, CloudApiError, PlansApiError, PlansClient, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, type CloudScope } from '@appubot/client';
 import {
-  SettingsSchema, fromBase64Url, marketItemOf, newId, setChannelCipher, webCryptoChannelCipher,
-  type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
+  ROOM_ID_RE, SettingsSchema, fromBase64Url, marketItemOf, newId, setChannelCipher, webCryptoChannelCipher,
+  type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudServerConnection, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
-import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, serverOfSlot, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ownServers, serverOfSlot, serverSlot, teamOfSlot } from '@appubot/chat-core';
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
 import { browserTitle, readBrowser } from './browserInfo';
 import { kvGet, kvSet } from './webNative';
@@ -58,12 +58,17 @@ const SIGN_IN_AT_KEY = 'appubot:web:signInAt';
 /** written at a sign-out: this browser's other tabs hear it (`storage`) and check their session */
 const SIGNED_OUT_KEY = 'appubot:web:signedOutAt';
 const PAIR_TIMEOUT_MS = 240_000;
+/** a server never sleeps: it answers the pairing soon or not at all */
+const SERVER_PAIR_TIMEOUT_MS = 30_000;
+/** but one just confirmed hears so within a minute, and is tried again until then */
+const SERVER_CONFIRMED_MS = 75_000;
+const SERVER_AGAIN_MS = 2_000;
 /** how long the brain's gateway's answer (whether it is on for this account) holds */
 const WIRE_CHECK_MS = 10 * 60_000;
 /** and once it answered (its own switch is all that turns it off again) */
 const WIRE_ON_MS = 60 * 60_000;
 
-interface Pairing { publicUrl: string; key: string; token: string; deviceId: string; hostName: string; role: 'owner' | 'full'; pairedAt: number; team?: string; computer?: string }
+interface Pairing { publicUrl: string; key: string; token: string; deviceId: string; hostName: string; role: 'owner' | 'full'; pairedAt: number; team?: string; computer?: string; /** a server's room on AppuBot Connect (it has no address), and its relay where the account named one */ room?: string; relay?: string }
 
 /** what a payment changes: the person's plan, or the computers of their own beside it (one still being paid isn't theirs yet) */
 const boughtOf = ({ account: a, computers }: CloudAccountView): string => {
@@ -305,10 +310,23 @@ export class WebCore implements GatewayLike {
 
   private slotKey(team?: string): string { return team ?? ''; }
 
+  /** the slot a computer of the person's own is kept and reached under: a server's, or one more cloud computer's */
+  private slotOf(c: Pick<CloudWorkspace, 'id' | 'kind'>): string { return c.kind === 'server' ? serverSlot(c.id) : computerSlot(c.id); }
+  private slotOfId(id: string): string { return ownServers(this.view).some((c) => c.id === id) ? serverSlot(id) : computerSlot(id); }
+
+  /** The pairings with servers the account no longer lists go (one removed, here or on another device). */
+  private async dropGoneServers(): Promise<void> {
+    if (!this.view.servers || !this.view.computers) return;
+    const gone = Object.keys(this.pairings).filter((k) => { const id = serverOfSlot(k); return id && !ownServers(this.view).some((c) => c.id === id); });
+    if (!gone.length) return;
+    for (const k of gone) delete this.pairings[k];
+    await this.savePairings();
+  }
+
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
     const teams = merged.teams?.map((t) => ({ ...t, paired: !!this.pairings[t.team.id] }));
-    const computers = merged.computers?.map((c) => ({ ...c, paired: c.kind === 'server' ? false : !!this.pairings[computerSlot(c.id)] }));
+    const computers = merged.computers?.map((c) => ({ ...c, paired: !!this.pairings[this.slotOf(c)] }));
     this.view = { ...merged, ...(teams ? { teams } : {}), ...(computers ? { computers } : {}), signedIn: !!merged.account, paired: !!this.pairings[''] };
     this.deliver('cloudAccount.updated' as EventName, this.view);
     return this.view;
@@ -327,7 +345,7 @@ export class WebCore implements GatewayLike {
   private takeComputers(read: CloudWorkspace[] | undefined): CloudWorkspaceView[] | undefined {
     if (!read) return undefined;
     const before = new Map((this.view.computers ?? []).map((c) => [c.id, c]));
-    return read.map((c) => ({ ...(c.computer ? {} : before.get(c.id)), ...c, paired: !!this.pairings[computerSlot(c.id)] }));
+    return read.map((c) => ({ ...(c.computer ? {} : before.get(c.id)), ...c, paired: !!this.pairings[this.slotOf(c)] }));
   }
 
   refresh(): Promise<CloudAccountView> {
@@ -349,6 +367,7 @@ export class WebCore implements GatewayLike {
           account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers,
           brain: brain ? true : undefined, brainWire: wire === true ? true : undefined, error: undefined, readAt: Date.now(),
         });
+        void this.dropGoneServers();
         if (first) void forgetKept(o.account.id);
         void keepStart(o.account.id, view);
         void catalog.then((c) => { if (c && !this.signedOut) void keepStart(o.account.id, this.publish({ catalog: c })); });
@@ -392,7 +411,7 @@ export class WebCore implements GatewayLike {
 
   private on(team?: string): CloudScope | undefined {
     const server = serverOfSlot(team);
-    if (server) throw new GatewayError('unsupported', 'Open AppuBot on your computer to reach your servers for now.');
+    if (server) throw new GatewayError('unsupported', 'A server of your own has none of this here.');
     const computer = computerOfSlot(team);
     return computer ? { computer } : team;
   }
@@ -443,6 +462,8 @@ export class WebCore implements GatewayLike {
    */
   private async pair(team?: string): Promise<{ paired: true; deviceId: string; replaced?: NonNullable<MethodResult<'cloudAccount.pair'>['replaced']> }> {
     this.signedIn();
+    const server = serverOfSlot(team);
+    if (server) return this.pairServer(server);
     const deviceId = this.pairId();
     const extra = computerOfSlot(team);
     const ofTeam = teamOfSlot(team);
@@ -474,6 +495,51 @@ export class WebCore implements GatewayLike {
     await this.savePairings();
     this.publish({});
     return { paired: true, deviceId: res.deviceId, ...(p.replaced?.length ? { replaced: p.replaced } : {}) };
+  }
+
+  /**
+   * Pair this browser with one of the person's servers, as the Mac does: a grant from the backend for this browser's
+   * id, then `POST /api/pair` inside the end-to-end channel to the server's room on AppuBot Connect, its key pinned.
+   * The server checks the grant itself; the backend and the relay never see the device token it answers with.
+   */
+  private confirmed: { id: string; until: number } | null = null;
+  private async pairServer(id: string): Promise<{ paired: true; deviceId: string }> {
+    const identity = this.pairId();
+    const g = await this.act(() => this.api.serverGrant(id, this.device(), identity, 'owner'));
+    const macKey = fromBase64Url(g.key);
+    if (!macKey || macKey.length !== 32 || !ROOM_ID_RE.test(g.room)) throw new GatewayError('cloud_error', 'The server’s key didn’t come through. Try again.');
+    let res: { token?: string; deviceId?: string; hostName?: string; role?: string; error?: string };
+    for (;;) {
+      const session = relaySession({ connectId: g.room, macKey, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(g.relay ? { relayUrl: g.relay } : {}) });
+      try {
+        const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ grant: g.grant, device: { id: identity, name: this.device().name, platform: 'web', appVersion: import.meta.env.VITE_APPUBOT_VERSION ?? '' } }),
+        });
+        res = (await r.json().catch(() => ({}))) as typeof res;
+        if (!r.ok || !res.token || !res.deviceId) throw new GatewayError('pair_failed', res.error || `The server answered ${r.status}.`);
+        break;
+      } catch (e) {
+        if (e instanceof GatewayError && e.code === 'pair_failed') throw e;
+        // confirmed a moment ago: it gets onto the relay once it hears so
+        if (this.confirmed?.id !== id || Date.now() > this.confirmed.until) throw e instanceof GatewayError ? e : new GatewayError('cloud_unreachable', e instanceof Error ? e.message : String(e));
+      } finally {
+        session.close();
+      }
+      await new Promise((r) => setTimeout(r, SERVER_AGAIN_MS));
+      retryRelaySoon(g.room);
+    }
+    this.pairings[serverSlot(id)] = { publicUrl: '', room: g.room, ...(g.relay ? { relay: g.relay } : {}), key: g.key, token: res.token!, deviceId: res.deviceId!, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now(), computer: id };
+    await this.savePairings();
+    this.publish({});
+    return { paired: true, deviceId: res.deviceId! };
+  }
+
+  /** How the window reaches a server's channel (null until this browser is paired with it, and once it is off the account). */
+  private serverConnection(id: string): CloudServerConnection | null {
+    const c = ownServers(this.view).some((x) => x.id === id) ? this.pairings[serverSlot(id)] : undefined;
+    if (!c?.room) return null;
+    return { computer: id, room: c.room, ...(c.relay ? { relay: c.relay } : {}), key: c.key, token: c.token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
   }
 
   private connection(team?: string): CloudConnection | null {
@@ -523,7 +589,7 @@ export class WebCore implements GatewayLike {
     'cloudAccount.previewPlanChange': (p) => { const { team, computer, ...b } = p; return this.act(() => this.api.previewPlanChange(b, this.on(computer ? computerSlot(computer) : team))); },
     'cloudAccount.changePlan': (p) => { const { team, computer, ...b } = p; return this.act(() => this.api.changePlan(b, this.on(computer ? computerSlot(computer) : team)), true); },
     'cloudAccount.cancelPlanChange': (p) => this.act(() => this.api.cancelPlanChange(this.on(p.computer ? computerSlot(p.computer) : p.team)), true),
-    'cloudAccount.pair': (p) => this.pair(p.computer ? computerSlot(p.computer) : p.team),
+    'cloudAccount.pair': (p) => this.pair(p.computer ? this.slotOfId(p.computer) : p.team),
     'cloudAccount.devices': (p) => this.act(() => this.api.pairedDevices(this.on(p.computer ? computerSlot(p.computer) : p.team))),
     'cloudAccount.removeDevice': async (p) => {
       const slot = p.computer ? computerSlot(p.computer) : p.team;
@@ -532,8 +598,8 @@ export class WebCore implements GatewayLike {
       return r;
     },
     'cloudAccount.connection': (p) => this.connection(p.computer ? computerSlot(p.computer) : p.team),
-    'cloudAccount.cacheGet': (p) => readKeptCopy(this.cacheKey(p.computer ? computerSlot(p.computer) : p.team)),
-    'cloudAccount.cacheSet': async (p) => { if (this.signedOut || leaving) return { ok: true as const }; await kvSet(this.cacheKey(p.computer ? computerSlot(p.computer) : p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
+    'cloudAccount.cacheGet': (p) => readKeptCopy(this.cacheKey(p.computer ? this.slotOfId(p.computer) : p.team)),
+    'cloudAccount.cacheSet': async (p) => { if (this.signedOut || leaving) return { ok: true as const }; await kvSet(this.cacheKey(p.computer ? this.slotOfId(p.computer) : p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
     'cloudAccount.pageGet': async () => null,
     'cloudAccount.desktopLink': (p) => (!p.computer && this.onDemand(p.team)
       ? this.act(() => sandboxDesktopLink({
@@ -574,7 +640,13 @@ export class WebCore implements GatewayLike {
     'cloudAccount.leaveTeam': async (p) => { const r = await this.act(() => this.api.leaveTeam(p.team), true); await this.forgetPairing(p.team); return r; },
     'cloudAccount.acceptInvite': (p) => this.act(() => this.api.acceptInvite({ inviteId: p.inviteId }), true),
     'cloudAccount.declineInvite': (p) => this.act(() => this.api.declineInvite(p.inviteId), true),
-    'cloudAccount.serverConnection': () => null,
+    // the person's own servers: claimed and removed at the backend, reached through AppuBot Connect
+    'cloudAccount.serverClaim': () => this.act(() => this.api.serverClaim()),
+    'cloudAccount.serverClaimStatus': (p) => this.act(() => this.api.serverClaimStatus(p.id)),
+    'cloudAccount.serverClaimConfirm': async (p) => { const w = await this.act(() => this.api.serverClaimConfirm(p.id, p.name), true); this.confirmed = { id: w.id, until: Date.now() + SERVER_CONFIRMED_MS }; return w; },
+    'cloudAccount.serverClaimCancel': (p) => this.act(() => this.api.serverClaimCancel(p.id)),
+    'cloudAccount.serverRemove': async (p) => { const r = await this.act(() => this.api.serverRemove(p.computer), true); await this.forgetPairing(serverSlot(p.computer)); return r; },
+    'cloudAccount.serverConnection': (p) => this.serverConnection(p.computer),
   };
 
   /* ---------- keeping the view fresh, only while the tab is in use ---------- */

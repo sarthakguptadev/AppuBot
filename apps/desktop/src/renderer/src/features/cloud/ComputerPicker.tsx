@@ -27,7 +27,7 @@ export function ComputerPicker({ className, variant = 'field' }: { className?: s
   const on = computers.find((c) => c.current);
   const none = useCloud((s) => nothingToPick(s.view, computers));
   if (!all || !on || none) return null;
-  const label = t('cloud.menu.computer', { name: on.name });
+  const label = IS_WEB ? on.name : t('cloud.menu.computer', { name: on.name });
   return (
     <Menu
       align="end"

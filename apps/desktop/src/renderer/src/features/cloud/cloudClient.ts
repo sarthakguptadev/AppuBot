@@ -216,7 +216,8 @@ export function makeClient(info: ClientInfo, o: { watch?: boolean } = {}): Gatew
   const features = o.watch ? [...CLIENT_FEATURES, WATCH_FEATURE] : CLIENT_FEATURES;
   if ('room' in info) {
     const room = info.room;
-    session = () => relaySession({ connectId: room, macKey });
+    const relay = info.relay ? { relayUrl: info.relay } : {};
+    session = () => relaySession({ connectId: room, macKey, ...relay });
     client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
   } else {
     const url = cloudDirectUrl(info.publicUrl);
@@ -296,6 +297,8 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
   if (!info && !pairedWith(team)) {
     const paired = await pairCloud(team);
     if (paired === 'full') throw new SaidAlready(t(teamOfSlot(team) ? 'cloud.view.removeDeviceTeam' : 'cloud.view.removeDevice', machineParams()));
+    // (a server's failure was said under its own name)
+    if (!paired && serverOfSlot(team)) throw new SaidAlready();
     if (!paired) throw new Error(t(teamOfSlot(team) ? 'cloud.view.couldntConnectTeam' : 'cloud.view.couldntConnect', machineParams()));
     info = await cloudConnection(team).catch(() => null);
   }
