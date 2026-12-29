@@ -179,7 +179,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   const carried = (
     <>
       {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
-      {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
+      {pictures.length ? <div className={BESIDE ? 'mb-1 max-w-full' : 'mb-1'}><ImageBox pictures={pictures} /></div> : null}
       {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
       {/* a spoken message: its recording over the words that were heard */}
       {voices.map((v) => (

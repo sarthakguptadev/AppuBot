@@ -54,6 +54,10 @@
   :is(.chat-bubble-reply, .chat-bubble-sent, .chat-bubble, .chat-routine-pill) { flex-shrink: 0; }
   .chat-bubble-reply { max-width: 88%; }
   :is(.chat-hover-actions, .chat-routine-twin) { flex-shrink: 1; min-width: 0; }
+  /* on the web under a mouse its small icons stay in sight beside the widest bubble (MessageActions.tsx) */
+  @media (hover: hover) and (pointer: fine) {
+    html[data-platform='web'] .group\/msg > :is(.chat-bubble-reply, .chat-bubble--in) { max-width: min(88%, 100% - 56px); }
+  }
 }
 /* Chat text is set in the system's own face (SF Pro on a Mac) rather than the app's Geist, as messaging apps set it;
    code keeps its mono face */
