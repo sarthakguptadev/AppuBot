@@ -113,8 +113,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {!hydrated || placing || gate === 'wait' ? <Splash error={error} />
-        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone /></Suspense>
-          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone /></Suspense>}
+        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone alone /></Suspense>
+          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone alone /></Suspense>}
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}

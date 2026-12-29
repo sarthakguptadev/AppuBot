@@ -22,6 +22,8 @@
     document.head.appendChild(el);
   }
   style('', 'START_CSS');
+  // the window moves by its top, also where the logo stays with the words of a start that failed
+  style('', '#start:not([data-in])::after { content: ""; position: absolute; inset: 0 0 auto; height: 48px; -webkit-app-region: drag; }');
   if (css) style('ab-palette', css);
   document.body.insertAdjacentHTML('beforeend', 'START_MARK');
 })();

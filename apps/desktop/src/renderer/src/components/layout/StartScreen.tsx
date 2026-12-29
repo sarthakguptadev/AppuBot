@@ -21,9 +21,9 @@ export function chatIsRead(s: AppState): boolean {
   return !s.selectedThreadId || !!convo?.failed || ((!!convo?.loaded || !!convo?.ids.length) && !askComing(s));
 }
 
-/** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it. */
-export function StartDone({ page }: { page?: string | null }): null {
-  const chat = useStore(chatIsRead);
+/** What opens is drawn (`page`: a page in the chat's place; `alone`: a screen of its own, with no chat to wait for): put beside it, the logo leaves it. */
+export function StartDone({ page, alone = false }: { page?: string | null; alone?: boolean }): null {
+  const chat = useStore((s) => alone || chatIsRead(s));
   useLayoutEffect(() => endStart(page, chat), [page, chat]);
   return null;
 }

@@ -8,7 +8,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { useT } from '../../lib/i18n';
 import { cloudWords } from '../../features/cloud/cloudWords';
 import { startLogo, startShown } from '../../web/startScreen';
-import { StartSlow, StartWords } from './StartScreen';
+import { StartDone, StartSlow, StartWords } from './StartScreen';
 
 /**
  * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s (lib/connectionQuiet.ts): a
@@ -48,6 +48,8 @@ export function ConnectionOverlay() {
   if (onCloud || (conn !== 'unauthorized' && conn !== 'closed')) return null;
   return (
     <div className="drag fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-[var(--ab-coat)] backdrop-blur-2xl">
+      {/* refused as the app starts: the logo makes way for this */}
+      <StartDone alone />
       <div className="no-drag relative flex max-w-[400px] flex-col items-center text-center">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={WifiOff} size={22} /></div>
         <h1 className="font-display text-heading font-medium tracking-display text-fg">
