@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../lib/i18n';
 import { IS_WEB } from '../../lib/platform';
-import { cloudText, countBadge, type ServerSignal } from '@appubot/chat-core';
+import { cloudText, countBadge, onBrain, type ServerSignal } from '@appubot/chat-core';
 import { CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone, Sun } from '../ui/icons';
 import { Icon, Menu, Spinner, StatusDot, Tooltip, cn, type MenuItem } from '../ui';
 import { ui, useStore } from '../../lib/store';
@@ -12,7 +12,8 @@ import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTe
 import { addCloudComputer, addComputer, hidesComputers, pickComputer, places, type ComputerEntry } from '../../features/cloud/computers';
 import { asleepNow, filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { useServerChecks } from '../../features/cloud/serverCheck';
-import { ADD_DEVICE } from '../../features/devices/deviceStore';
+import { screenComputerKey } from '../../features/cloud/cloudClient';
+import { ADD_DEVICE, onceDevices } from '../../features/devices/deviceStore';
 import { computerMenuRows } from './computerMenu';
 import { RAISED, RAISED_ON, STRIP_BUTTON } from './Sidebar';
 
@@ -71,9 +72,11 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
 }): (MenuItem | 'separator')[] {
   const many = computers.length > 1;
   const pick = (c: ComputerEntry): void => { if (!onePlace) pickFilter(c); else if (!c.current) void pickComputer(c); };
+  // a page is another place's until the switch is over: opened before, it would be the old place's or close with it
+  const onceOn = (c: ComputerEntry, then: () => void): void => { if (c.current) then(); else void pickComputer(c).then(() => { if (screenComputerKey() === c.key) then(); }); };
   const row = (c: ComputerEntry): MenuItem => {
     const rows = computerMenuRows(c, view, addRefusedAt);
-    const screen = (then: () => void) => () => { if (!c.current) (onePlace ? pick : filterTo)(c); then(); };
+    const screen = (then: () => void) => () => { if (onePlace) { onceOn(c, then); return; } if (!c.current) filterTo(c); then(); };
     const state = outOfReach(c, view);
     const on = many ? (onePlace ? c.current : filter === c.key) : true;
     return {
@@ -90,14 +93,14 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
         ...(asleepNow(c, view) ? [{ label: t('cloud.panel.wake'), icon: Sun, onSelect: () => void startCloud(c.team) }] : []),
         ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => onRename(c) }] : []),
         ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
-        { label: t('settings.page.devices'), icon: Smartphone, onSelect: screen(() => ui.openSettings('devices')) },
+        { label: t('settings.page.devices'), icon: Smartphone, onSelect: screen(() => (onePlace && !c.server && onBrain(view, c.team) ? onceDevices : (then: () => void) => then())(() => ui.openSettings('devices'))) },
         { label: t('common.settings'), icon: Settings, onSelect: screen(() => ui.openSettings(rows.settings ?? 'general')) },
       ],
     };
   };
   // the web app's: Settings › Devices' own Add a device, which is our cloud's
   const cloud = onePlace && canAddMore ? computers.find((c) => !c.server) : undefined;
-  const addDevice = (): void => { if (cloud && !cloud.current) pick(cloud); ui.openSettings('devices', ADD_DEVICE); };
+  const addDevice = (): void => { if (cloud) onceOn(cloud, () => onceDevices(() => ui.openSettings('devices', ADD_DEVICE))); };
   const add: MenuItem[] = canAdd || canAddMore ? [{ label: cloud ? t('devices.add') : cloudText(canAddMore ? 'addAComputer' : 'addComputer'), leading: <AddComputerIcon />, onSelect: cloud ? addDevice : canAddMore ? addComputer : addCloudComputer }] : [];
   return [
     ...(many && !onePlace ? [{ label: t('sidebar.allComputers'), icon: MonitorSmartphone, checked: !filter, current: !filter, onSelect: () => pickFilter(null) }, 'separator' as const] : []),

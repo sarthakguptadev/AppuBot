@@ -14,6 +14,14 @@ type Client = Pick<GatewayLike, 'call' | 'onAny' | 'onState' | 'state' | 'server
 let from: Client | null = null;
 /** where Settings › Devices opens straight on Add a device (`ui.openSettings('devices', ADD_DEVICE)`) */
 export const ADD_DEVICE = 'add-device';
+/** how long the cloud has to say it keeps devices, after a switch to it */
+const DEVICES_WAIT_MS = 15_000;
+/** Runs `then` once the cloud on screen has its Devices page: at once, or when its hello says so (after a switch from a server); never where it doesn't. */
+export function onceDevices(then: () => void): void {
+  if (useWorkDevices.getState().supported) { then(); return; }
+  const timer = setTimeout(() => stop(), DEVICES_WAIT_MS);
+  const stop = useWorkDevices.subscribe((s) => { if (!s.supported) return; clearTimeout(timer); stop(); then(); });
+}
 /** Settings › Devices was opened on this connection: a reconnect reads the list again */
 let wanted = false;
 

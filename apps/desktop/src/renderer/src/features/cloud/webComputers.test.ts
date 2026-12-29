@@ -13,6 +13,9 @@ import { useComputers, type Computers } from './ComputerMenu';
 import { computerFilterItems } from '../../components/layout/ComputerFilter';
 import { hidesComputers, listedComputers, places } from './computers';
 import { t } from '../../lib/i18n';
+import { ui } from '../../lib/store';
+import * as client from './cloudClient';
+import { ADD_DEVICE, useWorkDevices } from '../devices/deviceStore';
 
 const account = { id: 'acc_1', email: 'a@b.co', createdAt: 0, signupsOpen: true, teams: [], invites: [] };
 const listed = (view: Partial<CloudAccountView>, computer: 'local' | 'cloud'): Computers => {
@@ -74,6 +77,28 @@ describe('the computers in the web app', () => {
     // a team's chat on screen is still the cloud
     link.team = 'team_1';
     expect(places(view, listed(withServer, 'cloud').computers).find((c) => c.key === 'cloud')?.current).toBe(true);
+    link.team = undefined;
+  });
+
+  it('open Add a device from a server only once the cloud is on screen and says it keeps devices', async () => {
+    link.team = 's:srv_1';
+    const { computers, ...rest } = listed(withServer, 'cloud');
+    const view = cloudState.view as CloudAccountView;
+    let arrived = (): void => {};
+    const pick = vi.spyOn(client, 'switchComputer').mockImplementation(() => new Promise<void>((r) => { arrived = () => { link.team = undefined; r(); }; }));
+    const key = vi.spyOn(client, 'screenComputerKey').mockImplementation(() => (link.team ? 'server:srv_1' : 'cloud'));
+    const open = vi.spyOn(ui, 'openSettings').mockImplementation(() => {});
+    const more = computerFilterItems({ ...rest, canAddMore: true, computers: places(view, computers), filter: null, view, onRename: () => {}, t: t as never, onePlace: true }).at(-1);
+    if (!more || more === 'separator') throw new Error('no row');
+    void more.onSelect?.();
+    expect(open).not.toHaveBeenCalled();
+    arrived();
+    await vi.waitFor(() => expect(key).toHaveBeenCalled());
+    expect(open).not.toHaveBeenCalled();
+    useWorkDevices.setState({ supported: true });
+    expect(open).toHaveBeenCalledWith('devices', ADD_DEVICE);
+    useWorkDevices.setState({ supported: false });
+    for (const s of [pick, key, open]) s.mockRestore();
     link.team = undefined;
   });
 
