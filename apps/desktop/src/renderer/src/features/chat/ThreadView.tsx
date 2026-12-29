@@ -8,13 +8,12 @@ import { Button, EmptyState, Icon, SaidHere, cn, useSpot } from '../../component
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 import { ApprovalBar } from './ApprovalBar';
 import { HeldBar } from './HeldBar';
 import { LimitNotice, useLimitNotice } from './LimitNotice';
 import { GoalBar } from './GoalBar';
 import { ChatHeader } from './ChatHeader';
-import { PageTop, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
+import { PageTop, PageHistoryNav, CHAT_FRAME } from '../../components/layout/PageHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
@@ -95,10 +94,10 @@ function NotificationsPill({ onDismiss, chip, index }: { onDismiss: () => void; 
   return <SetupPill chip={chip} index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
 }
 
-/** the top of the card with no chat in it: back and forward, unless the window's row of tabs has them (TabRow.tsx) */
+/** the top of the card with no chat in it: back and forward, in a narrow window; else the window's row of tabs has them (TabRow.tsx) */
 function EmptyTop({ title }: { title: string }) {
   const narrow = useStore((s) => s.narrow);
-  return TAB_ROW && !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} titleHidden lead={<PageHistoryNav />} />;
+  return !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} lead={<PageHistoryNav />} />;
 }
 
 /**
@@ -110,7 +109,6 @@ export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const overPicture = useChatBackgroundOn();
-  const panelOpen = useStore((s) => s.rightOpen);
   // every chat's tab closed while bots or rooms remain: none is open, rather than the first bot's welcome
   const anyChat = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
   const thread = useStore(selectSelectedThread);
@@ -244,7 +242,7 @@ export function ThreadView() {
   // no chat open on a cloud its plan has paused: that, not an empty page or a first bot to make
   if (!bot && cloudPaused) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t(pausedTitle(cloudPaused))} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden"><PausedCloud /></div>
       </div>
@@ -252,7 +250,7 @@ export function ThreadView() {
   }
   if (!bot && anyChat) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t('chat.tabs.none')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <EmptyState className="flex-1 pb-20" title={t('chat.tabs.none')} />
@@ -262,7 +260,7 @@ export function ThreadView() {
   }
   if (!bot) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t('chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <FirstBot />
@@ -303,7 +301,7 @@ export function ThreadView() {
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the bot's header
     // `chat-identity-frame`: no bar over the chat, only the bot floating at its top (ChatHeader, chatIdentity.css)
-    <div {...said.here} className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    <div {...said.here} className={cn(CHAT_FRAME, 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
     <ChatHeader bot={bot} thread={thread} />
     <div className={cn('page-panel chat-wallpaper relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />

@@ -44,7 +44,7 @@ describe('Workflows with none yet', () => {
     expect(document.body.textContent).not.toContain('No workflows yet');
     expect(document.querySelector('[aria-label="Workflow board"]')).toBeTruthy();
     expect(document.querySelector('[data-node]')).toBeTruthy();
-    expect(document.querySelector('.wf-tab')?.textContent).toBe('New workflow');
+    expect(document.querySelector('.wf-corner-name')?.textContent).toBe('New workflow');
     expect(document.querySelector('[aria-label="Switch workflow"]')).toBeTruthy();
     expect(document.querySelector('[aria-label="Zoom"]')).toBeTruthy();
     expect(created()).toHaveLength(0);

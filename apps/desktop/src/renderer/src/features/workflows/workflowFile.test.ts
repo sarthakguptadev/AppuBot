@@ -17,7 +17,7 @@ vi.mock('../cloud/remoteFiles', async (real) => ({ ...(await real<object>()), br
 const { setState, getState } = await import('../../lib/store');
 const { WORKFLOWS_KEY } = await import('./workflowsClient');
 const { WorkflowsView } = await import('./WorkflowsView');
-const { tabsKey, lastKey } = await import('./tabsModel');
+const { lastKey } = await import('./lastWorkflow');
 
 const agent = (task: string) => ({ id: 'a1', kind: 'agent', x: 400, y: 0, botId: 'bot_ada', task });
 const wf = (id: string, name: string, task: string) => ({ id, name, enabled: true, nodes: [{ id: 't1', kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } }, agent(task)], edges: [{ id: 'e1', from: 't1', to: 'a1' }], groups: [], createdAt: 1, updatedAt: 1 });
@@ -33,6 +33,14 @@ const toasts = () => (getState() as unknown as { toasts: { title: string }[] }).
 let picked: string | null = null;
 const realClick = HTMLInputElement.prototype.click;
 
+const onScreen = () => document.querySelector('.wf-corner-name')?.textContent;
+const pick = async (name: string) => {
+  await act(async () => { document.querySelector<HTMLElement>('[aria-label="Switch workflow"]')!.click(); });
+  await settle();
+  await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')].find((x) => x.textContent?.includes(name))!.click(); });
+  await settle(20);
+};
+
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(async () => {
@@ -47,9 +55,8 @@ beforeEach(async () => {
     this.onchange?.(new Event('change'));
   };
   localStorage.clear();
-  localStorage.setItem(tabsKey('mac'), 'wfl_a\nwfl_s');
   localStorage.setItem(lastKey('mac'), 'wfl_a');
-  setState({ toasts: [], bots: [{ id: 'bot_ada', name: 'Ada' }], remembered: {
+  setState({ toasts: [], workflowId: null, bots: [{ id: 'bot_ada', name: 'Ada' }], remembered: {
     [WORKFLOWS_KEY]: { at: 1, value: [wf('wfl_a', 'Morning', 'Sum up the news'), wf('wfl_s', 'Leaky', 'password: hunter22hunter')] },
   } } as never);
   host = document.createElement('div');
@@ -76,8 +83,7 @@ describe('Export', () => {
   });
 
   it('refuses a board with something that looks like a secret, naming the step and field', async () => {
-    await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((x) => x.textContent?.includes('Leaky'))!.click(); });
-    await settle(20);
+    await pick('Leaky');
     await choose('Export');
     expect(save).not.toHaveBeenCalled();
     expect(toasts().at(-1)).toBe('Remove what looks like a secret first: agent (task)');
@@ -100,7 +106,7 @@ describe('Import', () => {
     expect(made.enabled).toBe(false);
     expect(made.nodes[0]!.botId).toBe('bot_ada');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Brief');
+    expect(onScreen()).toContain('Brief');
   });
 
   it('says in one line when the file isn\'t a workflow', async () => {

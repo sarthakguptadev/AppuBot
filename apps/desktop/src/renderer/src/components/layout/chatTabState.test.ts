@@ -4,12 +4,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { computerOnScreen, getState, setState } from '../../lib/store';
+import { EMPTY_HISTORY } from './chatHistory';
 import { botTab, closeChatTab, closeOtherChatTabs, tabsNow, useChatTabs } from './chatTabState';
 
 const bot = (id: string) => ({ id, name: id, slug: id, pinned: false, createdAt: 0, updatedAt: 0 });
 const show = (ids: string[], on: string) => {
   setState({ bots: [bot('ada'), bot('ben')], groups: [], threads: [], selectedBotId: on, selectedGroupId: null, mainPage: null, settingsSection: null } as never);
-  useChatTabs.setState({ computer: computerOnScreen(), ids: ids.map(botTab), on: botTab(on) }, true);
+  useChatTabs.setState({ computer: computerOnScreen(), ids: ids.map(botTab), on: botTab(on), tabs: Object.fromEntries(ids.map((id) => [botTab(id), { at: { page: null, botId: id, groupId: null, threadId: null }, history: EMPTY_HISTORY }])) }, true);
 };
 
 describe('the last open chat tab', () => {

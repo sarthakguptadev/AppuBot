@@ -4,11 +4,10 @@
  * opened changes the tab on screen, or picks the tab it is open in; + makes one; closing goes to a neighbour, the last
  * stays; the tabs come back in their order after a reload.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-vi.mock('../../lib/tabRow', () => ({ TAB_ROW: true }));
 
 const { getState, setState, ui } = await import('../../lib/store');
 const { closeChatTab, openNewTab, stepTab, tabsNow, useChatTabs, watchChatTabs, workflowSaved } = await import('./chatTabState');

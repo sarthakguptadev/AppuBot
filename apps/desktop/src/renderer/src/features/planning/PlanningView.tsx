@@ -2,14 +2,14 @@
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
 // The app has a top bar for the steps and the views; the web has one row over the calendar for them and the range.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
 import { leavePage } from '../../components/layout/chatNav';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
@@ -18,7 +18,6 @@ import { pushDone } from '../../lib/done';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
-import { IS_WEB } from '../../lib/platform';
 import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
@@ -201,8 +200,8 @@ export function PlanningView() {
   const toToday = <button type="button" disabled={showsToday} onClick={goToday} className="page-top-btn">{t('planning.today')}</button>;
   const views: { value: View; label: string }[] = [{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }];
   const heading = <h2 className="plan-range" aria-live="polite">{range}</h2>;
-  // on the web one row over the calendar holds it all: the range, then the steps with Today between them, and the views
-  const row = !IS_WEB ? null : empty ? {} : {
+  // one row over the calendar holds it all: the range, then the steps with Today between them, and the views
+  const row = empty ? {} : {
     tabs: zone ? <Tooltip label={t('planning.timesIn', { zone })} side="bottom">{heading}</Tooltip> : heading,
     actions: (
       <>
@@ -216,42 +215,15 @@ export function PlanningView() {
     <PageFrame
       title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
-      titleHidden={IS_WEB}
-      bare={IS_WEB}
+      titleHidden
       className="planning-page"
       computer
-      lead={(
-        <>
-          <PageHistoryNav />
-          {empty ? null : (
-            <div className="page-top-nav no-drag">
-              {previous}
-              {following}
-            </div>
-          )}
-        </>
-      )}
-      tabs={row ? row.tabs : empty ? undefined : (
-        <ViewTabs
-          label={t('planning.title')}
-          value={view}
-          onChange={setView}
-          options={views}
-        />
-      )}
-      actions={row ? row.actions : (
-        <>
-          {narrow && host && !empty ? <p className="plan-zone">{host}</p> : null}
-          {zone ? <p className="plan-zone">{t('planning.timesIn', { zone })}</p> : null}
-          {zone && !empty ? <span className="plan-top-sep" /> : null}
-          {empty ? null : toToday}
-        </>
-      )}
+      tabs={row.tabs}
+      actions={row.actions}
     >
       {empty ? <PlanStart bots={bots} /> : (
       <div className="plan-body @container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
-        <div className={cn('flex flex-col gap-4 px-6 pb-6', row ? 'pt-2' : 'pt-5')}>
-          {row ? null : heading}
+        <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
           {clockDay !== undefined && !failed ? <ClockBand day={clockDay} /> : null}
           {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
           <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_288px]">
@@ -301,64 +273,6 @@ export function PlanningView() {
 
 /** a click that lands on the card itself, not on one of its buttons */
 const onEmpty = (e: { target: EventTarget }) => !(e.target as HTMLElement).closest('button');
-
-/**
- * Day, Week or Month: tabs in the header. The picked one has no fill of its own: the shape under it (the page's colour,
- * a hairline round its top and a curved foot each side) joins it to the page and slides to the tab picked, its trailing
- * edge a beat behind.
- */
-function ViewTabs({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
-  const row = useRef<HTMLDivElement>(null);
-  const shape = useRef<HTMLSpanElement>(null);
-  const last = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const box = row.current, el = shape.current;
-    if (!box || !el) return;
-    const place = (slide: boolean) => {
-      const tab = box.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (!tab) return;
-      const r = box.getBoundingClientRect(), b = tab.getBoundingClientRect();
-      const left = b.left - r.left;
-      const prev = last.current;
-      const moving = slide && prev !== null && prev !== left;
-      el.style.setProperty('--plan-shape-start-delay', moving && left > prev ? '70ms' : '0ms');
-      el.style.setProperty('--plan-shape-end-delay', moving && left < prev ? '70ms' : '0ms');
-      if (!moving) el.dataset.instant = '';
-      el.style.left = `${left}px`;
-      el.style.right = `${r.right - b.right}px`;
-      el.style.top = `${b.top - r.top}px`;
-      el.style.height = `${r.bottom - b.top}px`;
-      delete el.dataset.hidden;
-      if (!moving) { void el.offsetWidth; delete el.dataset.instant; }
-      last.current = left;
-    };
-    place(true);
-    let size = `${box.offsetWidth}x${box.offsetHeight}`;
-    const ro = new ResizeObserver(() => { const now = `${box.offsetWidth}x${box.offsetHeight}`; if (now !== size) { size = now; place(false); } });
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [value]);
-  const onKey = (e: ReactKeyboardEvent) => {
-    const next = radioTarget(e.key, options.findIndex((o) => o.value === value), options.length);
-    if (next === null) return;
-    e.preventDefault();
-    onChange(options[next]!.value);
-    row.current?.querySelectorAll('button')[next]?.focus();
-  };
-  return (
-    <div ref={row} role="tablist" aria-label={label} className="plan-tabs no-drag" onKeyDown={onKey}>
-      <span ref={shape} aria-hidden className="plan-tab-shape" data-hidden="" />
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button key={o.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className="plan-tab" onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Day, Week or Month as a pill of segments, for the page's own row (the web); arrows move between them */
 function ViewSegments({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {

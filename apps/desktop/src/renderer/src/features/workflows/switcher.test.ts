@@ -16,7 +16,7 @@ vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call,
 const { setState, getState, dismissToast } = await import('../../lib/store');
 const { WORKFLOWS_KEY, FOLDERS_KEY } = await import('./workflowsClient');
 const { WorkflowsView } = await import('./WorkflowsView');
-const { tabsKey, lastKey } = await import('./tabsModel');
+const { lastKey } = await import('./lastWorkflow');
 
 const trig = (id: string) => ({ id, kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } });
 const wf = (id: string, name: string, at: number, steps = 1) => ({ id, name, enabled: true, nodes: Array.from({ length: steps }, (_, i) => trig(`${id}_${i}`)), edges: [], createdAt: at, updatedAt: at });
@@ -24,7 +24,7 @@ const settle = async (ms = 0) => { await act(async () => { await new Promise((r)
 const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
 const rowNamed = (text: string) => rows().find((x) => x.textContent?.includes(text));
 const openSwitcher = async () => { await act(async () => { document.querySelector<HTMLElement>('[aria-label="Switch workflow"]')!.click(); }); await settle(); };
-const picked = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+const picked = () => document.querySelector('.wf-corner-name')?.textContent;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -33,9 +33,8 @@ beforeEach(async () => {
   call.mockClear();
   rpc.mockClear();
   localStorage.clear();
-  localStorage.setItem(tabsKey('mac'), 'wfl_a\nwfl_b\nwfl_c');
   localStorage.setItem(lastKey('mac'), 'wfl_b');
-  setState({ toasts: [], remembered: {
+  setState({ toasts: [], workflowId: null, remembered: {
     [WORKFLOWS_KEY]: { at: 1, value: [wf('wfl_a', 'Alpha', 1, 3), wf('wfl_b', 'Beta', 2), wf('wfl_c', 'Gamma', 3, 2)] },
     [FOLDERS_KEY]: { at: 1, value: { folders: [{ id: 'fld_a', name: 'Finance' }, { id: 'fld_e', name: 'Spare' }], placement: { wfl_a: 'fld_a' } } },
   } } as never);
@@ -83,7 +82,7 @@ describe('All workflows', () => {
     expect(call.mock.calls.some(([m]) => m === 'workflows.delete')).toBe(false);
   });
 
-  it('once the notice goes, deletes it and the next tab opens', async () => {
+  it('once the notice goes, deletes it and the next one in the list opens', async () => {
     await openSwitcher();
     await act(async () => { rowNamed('Delete workflow')!.click(); });
     await settle();

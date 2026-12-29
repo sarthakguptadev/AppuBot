@@ -12,7 +12,7 @@ import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay, windowButtonsAt } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
-import { dashboardWindow, registerDashboardWindowIpc, themeDashboardWindow, tintDashboardButtons } from './dashboardWindow';
+import { DASHBOARD_LIGHTS, dashboardWindow, registerDashboardWindowIpc, themeDashboardWindow, tintDashboardButtons } from './dashboardWindow';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerBrainWireIpc } from './brainWire';
@@ -235,7 +235,7 @@ export function registerIpc(core: Core): void {
   ipcMain.on('appubot:windowChrome', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (process.platform !== 'darwin' || !win || (win !== mainWindow() && win !== dashboardWindow())) return;
-    win.setWindowButtonPosition(windowButtonsAt(e.sender.getZoomFactor()));
+    win.setWindowButtonPosition(win === mainWindow() ? windowButtonsAt(e.sender.getZoomFactor()) : windowButtonsAt(e.sender.getZoomFactor(), DASHBOARD_LIGHTS));
     e.sender.send('appubot:fullScreen', win.isFullScreen());
   });
   // Windows and Linux: the window buttons on the colour of the strip under them, as the page reports it

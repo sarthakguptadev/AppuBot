@@ -21,7 +21,7 @@ vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call,
 const { setState, getState } = await import('../../lib/store');
 const { WORKFLOWS_KEY, FOLDERS_KEY } = await import('./workflowsClient');
 const { WorkflowsView, forgetWorkflowSession } = await import('./WorkflowsView');
-const { tabsKey, lastKey } = await import('./tabsModel');
+const { lastKey } = await import('./lastWorkflow');
 
 const step = (id: string, more: Record<string, unknown> = {}) => ({ id, kind: 'prompt', x: 0, y: 0, text: 'hi', ...more });
 const wf = (id: string, name: string, at: number, nodes: unknown[] = [step(`${id}_p`)]) => ({ id, name, enabled: true, nodes, edges: [], createdAt: at, updatedAt: at });
@@ -37,8 +37,8 @@ let root: Root;
 let host: HTMLDivElement;
 const mount = async (list: unknown[] | null, folders?: unknown, conn = 'idle') => {
   const ids = (list ?? []).map((x) => (x as { id: string }).id);
-  if (ids.length) { localStorage.setItem(tabsKey('mac'), ids.join('\n')); localStorage.setItem(lastKey('mac'), ids[0]!); }
-  setState({ toasts: [], conn, remembered: { ...(list ? { [WORKFLOWS_KEY]: { at: 1, value: list } } : {}), ...(folders ? { [FOLDERS_KEY]: { at: 1, value: folders } } : {}) } } as never);
+  if (ids.length) { localStorage.setItem(lastKey('mac'), ids[0]!); }
+  setState({ toasts: [], workflowId: null, conn, remembered: { ...(list ? { [WORKFLOWS_KEY]: { at: 1, value: list } } : {}), ...(folders ? { [FOLDERS_KEY]: { at: 1, value: folders } } : {}) } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -79,7 +79,7 @@ describe('Delete workflow', () => {
     await settle(20);
     expect(call).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_a' }, expect.anything());
     expect(document.querySelector('.wf-box')?.hasAttribute('data-deleted')).toBe(false);
-    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Alpha');
+    expect(document.querySelector('.wf-corner-name')?.textContent).toBe('Alpha');
   });
 });
 

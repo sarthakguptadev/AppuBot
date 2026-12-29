@@ -7,7 +7,6 @@ import { create } from 'zustand';
 import type { MessageKey } from '@appubot/chat-core';
 import { AlarmClock, LayoutDashboard, Library, Store, Waypoints, type LucideIcon } from '../ui/icons';
 import type { MainPage } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 
 export type RailPage = Exclude<MainPage, 'search' | 'start'>;
 
@@ -27,8 +26,6 @@ export const RAIL_PAGES: readonly RailPageItem[] = [
 ];
 
 export const isRailPage = (p: MainPage | null): p is RailPage => RAIL_PAGES.some((x) => x.page === p);
-/** the page takes the bots' list's place: a rail page fills the window from the rail to its edge, except under the row of tabs, where the list stays beside every page */
-export const takesList = (p: MainPage | null): boolean => !TAB_ROW && isRailPage(p);
 
 /** the person's own choice per page: pinned or not; a page with none is pinned */
 export type RailPins = Partial<Record<RailPage, boolean>>;

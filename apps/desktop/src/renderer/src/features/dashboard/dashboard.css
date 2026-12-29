@@ -174,13 +174,9 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
 
-/* the board's own window: no rail, so its header starts at the window's edge (after macOS's traffic lights, or before
-   the other systems' window buttons; on macOS its name's tab, curved foot and all, keeps 14px clear of the lights at
-   any zoom, page.css) and its panel keeps the same gap on both sides */
-.dash-window .page-frame > .app-header { padding-inline: 16px calc(var(--wco-right) + 12px); }
-html[data-platform="darwin"]:not([data-fullscreen]) .dash-window .page-frame > .app-header { padding-left: calc(var(--page-lights-end) + 16px); }
+/* the board's own window: no rail and no row of tabs, so a strip at its top is the window's drag area, with the window
+   buttons in it */
+:root .dash-window .page-frame .page-bare-row.drag { height: 38px; }
 .dash-window .page-frame > .page-panel { margin: 0 4px 4px; }
-/* with no back and forward before it, the board's name sits at the header's start */
-.dash-window .page-tab-row[data-alone] { margin-inline-start: 8px; }
 /* a ```chart block in a note: a chart 220px tall in the note's flow */
 .dash-note-chart { position: relative; display: flex; flex-direction: column; height: 220px; margin: 8px 0; }

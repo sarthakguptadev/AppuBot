@@ -23,15 +23,13 @@ export const isHeadless = (): boolean => !app.isPackaged && !!process.env.APPUBO
 export function mainWindow(): BrowserWindow | null { return win && !win.isDestroyed() ? win : null; }
 export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? dark.bg : light.bg);
 /**
- * The window's top strip (the sidebar's and the chat header's, px at 100%): Windows' and Linux's window buttons are
- * centred in it (macOS's traffic lights sit higher, in the corner). 64,
- * so the chat header's 40px capsule keeps 12px above it, as much as it keeps from the window's sides (at 56 it sat
- * 8px under the top edge). The renderer's strips are `h-16`: change them together.
+ * The window's top strip, its row of tabs (px at 100%): the window buttons are centred in it on every system. The
+ * renderer's row is as tall (`.tab-row`, tabRow.css): change them together.
  */
-const TOP_STRIP = 64;
+const TOP_STRIP = 48;
 /**
  * Windows and Linux: minimize / maximize / close drawn by the system over the page's top-right corner, as tall as the
- * chat header (the renderer keeps that corner clear: --wco-right in index.css), on the theme's page colour until the
+ * row of tabs (the renderer keeps that corner clear: --wco-right in index.css), on the theme's page colour until the
  * page reports the colour of the strip under them (renderer lib/windowChrome.ts).
  */
 export const titleBarOverlay = (): TitleBarOverlayOptions => {
@@ -59,13 +57,13 @@ export function onMainFullScreen(fn: (full: boolean) => void): () => void {
 }
 
 /**
- * macOS's traffic lights, 16pt in from the window's left edge, on the centre line of the pages' 38px top bar (its tabs'
- * words, 21px down). They are drawn in screen points and the page in its own zoomed pixels, so the page asks again
+ * macOS's traffic lights, 16pt in from the window's left edge, on the centre line of the row of tabs, or `centre` px
+ * down (the Dashboard window's 38px top bar has its words at 21). They are drawn in screen points and the page in its own zoomed pixels, so the page asks again
  * whenever its zoom changes (Settings › Appearance › Interface size, ⌘+ and ⌘−). Each light is 12pt round, its centre
  * 8pt below the position's y.
  */
-export function windowButtonsAt(zoom = 1): { x: number; y: number } {
-  return { x: 16, y: Math.round(21 * zoom - 8) };
+export function windowButtonsAt(zoom = 1, centre = TOP_STRIP / 2): { x: number; y: number } {
+  return { x: 16, y: Math.round(centre * zoom - 8) };
 }
 
 /** macOS: a window with traffic lights tells its page when it goes in or out of full screen, where they are hidden. */
@@ -137,7 +135,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     ...(process.platform === 'darwin'
       ? {
         titleBarStyle: 'hiddenInset' as const,
-        // on the top bar's centre line (windowButtonsAt), above the middle of the sidebar's search and + circles
+        // on the row of tabs' centre line (windowButtonsAt)
         trafficLightPosition: windowButtonsAt(),
         // macOS glass: the system's sidebar material behind the page, which shows it round its frame while its
         // translucent sidebar is on (index.css, tokens.css), with Liquid Glass over it on macOS 26 (windowGlass.ts)

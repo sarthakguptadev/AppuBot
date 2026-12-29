@@ -3,7 +3,7 @@ import { openFind } from '../../features/chat/ThreadSearch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { DUPLICATE_FEATURE, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
+import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, TitleTag, Tooltip, cn, contextMenu, useSpot, type BotPresence, type MenuItems } from '../ui';
 import { fadeStyle, useScrollEdges } from '../ui/scrollEdges';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
@@ -11,7 +11,6 @@ import { exportBot } from '../../features/bots/botFileActions';
 import { call, deleteBot, duplicateBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway, serverHas } from '../../lib/gateway';
 import { IS_WEB, shortcut } from '../../lib/platform';
-import { TAB_ROW } from '../../lib/tabRow';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, groupThreadOf, groupWaits, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
@@ -47,7 +46,7 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../features/cloud/botOrder';
 import { slideOf, useRowDrag } from './rowDrag';
 import { inFolder, loadFolded, moveToFolder, newFolder, orderFolders, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
-import { FOLDED_WIDTH, setSidebarFolded, useSidebarFold } from './sidebarFold';
+import { FOLDED_WIDTH, useSidebarFold } from './sidebarFold';
 import { openMarketApps } from '../../features/marketplace/marketplaceStore';
 
 /**
@@ -667,19 +666,6 @@ function NewMenu() {
   );
 }
 
-/** Opens the sidebar again from its folded strip (⌘B / Ctrl+B does too). */
-function UnfoldButton() {
-  const t = useT();
-  const label = t('sidebar.unfold');
-  return (
-    <Tooltip label={label} keys={commandLabel('sidebar')} side="right">
-      <button type="button" aria-label={label} aria-expanded={false} aria-keyshortcuts="Meta+B Control+B" onClick={() => setSidebarFolded(false)} className={cn(STRIP_BUTTON, RAISED)}>
-        <Icon icon={SidebarLeft} size={16} className="rtl:-scale-x-100" />
-      </button>
-    </Tooltip>
-  );
-}
-
 /**
  * The strip's buttons: an avatar on a rounded square like the rail's, quiet at rest, the light fill under the pointer,
  * the darker one while pressed and for the one on screen.
@@ -738,8 +724,8 @@ function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean
 
 /**
  * The sidebar folded: a strip of the bots' avatars beside the rail, the pinned ones first, then every other bot, then
- * the groups, each with its presence and unread dot; the one on screen sits on the rail's darker square. The button
- * at its foot (in the row of tabs where there is one, TabRow.tsx) or ⌘B opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons (a browser tab has neither).
+ * the groups, each with its presence and unread dot; the one on screen sits on the rail's darker square. The row
+ * of tabs' first button (TabRow.tsx) or ⌘B opens the sidebar again.
  */
 function FoldedStrip({ rows, groups, selected, wheres }: {
   rows: { pinned: BotListing[]; listed: BotListing[] };
@@ -752,8 +738,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
   return (
     <aside data-list="folded" className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
-      {IS_WEB ? null : <div className="drag h-16 shrink-0" />}
-      <nav ref={scroller} data-drag-scroll className={cn('min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none]', IS_WEB ? 'pt-1' : 'pt-2')} style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
+      <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-1 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
         <ul className="flex flex-col items-center gap-1">
           {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
           {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
@@ -762,7 +747,6 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
           {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><StripGroup g={g} selected={g.here && g.group.id === selected.groupId} where={wheres[g.key]} /></li>)}
         </ul>
       </nav>
-      {TAB_ROW ? null : <div className="flex shrink-0 justify-center pt-1.5 pb-2"><UnfoldButton /></div>}
     </aside>
   );
 }
@@ -841,8 +825,8 @@ export function Sidebar() {
   const hydrated = useStore((s) => s.hydrated);
   const onScreenThreadId = useStore((s) => (s.selectedGroupId === null ? s.selectedThreadId : null));
   const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
-  // (where tabs show chats, a bot's own chat is its row, as when the row is clicked: only another of its threads opens it)
-  const ownChat = useStore((s) => TAB_ROW && !!onScreenBotId && chatThreadFor(s, onScreenBotId) === onScreenThreadId);
+  // (a bot's own chat is its row, as when the row is clicked: only another of its threads opens it)
+  const ownChat = useStore((s) => !!onScreenBotId && chatThreadFor(s, onScreenBotId) === onScreenThreadId);
   useEffect(() => { if (hydrated) setOpenBots((s) => threadShown(s, onScreenThreadId, ownChat ? undefined : onScreenBotId)); }, [hydrated, onScreenThreadId, onScreenBotId, ownChat]);
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(bots.filter((b) => sidebarRows(threads, b).length).map((b) => b.id)), [threads, bots]);
@@ -949,12 +933,12 @@ export function Sidebar() {
   return (
     <aside {...said.here} data-list="open" className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 8px
+        {/* top strip: at its right three round buttons, 8px
             apart and off the edges: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
             computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
             has no field) and +, a menu that makes a bot or a group. ⌘B folds the sidebar to a strip of avatars.
             Connect apps is at the foot. The room between drags the window. */}
-        <div className={cn('sidebar-top drag flex shrink-0 items-center justify-end gap-2 pe-2 pl-6', IS_WEB ? 'py-2' : 'h-16')}>
+        <div className="sidebar-top drag flex shrink-0 items-center justify-end gap-2 py-2 pe-2 pl-6">
           <ComputerFilter />
           <Tooltip label={t('common.search')} keys={commandLabel('search')}>
             <button

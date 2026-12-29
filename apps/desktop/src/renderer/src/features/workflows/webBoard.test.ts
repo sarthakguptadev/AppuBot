@@ -10,7 +10,6 @@ import { createRoot, type Root } from 'react-dom/client';
 
 const call = vi.hoisted(() => vi.fn(async (_method: string, _p: Record<string, unknown>): Promise<unknown> => undefined));
 vi.mock('../../lib/platform', async (real) => ({ ...(await real<object>()), IS_WEB: true }));
-vi.mock('../../lib/tabRow', () => ({ TAB_ROW: true }));
 vi.mock('../../lib/gateway', async (real) => ({ ...(await real<object>()), activeComputer: () => 'cloud', connectionRole: () => 'owner', rpc: vi.fn(async () => undefined) }));
 vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call, confirm: vi.fn(), openThread: vi.fn(), loadConversation: vi.fn() }));
 
@@ -45,7 +44,7 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => { root.unmount(); }); host.remove(); });
 
-describe('Workflows on the web', () => {
+describe('The board', () => {
   it('has no bar, arrows or tabs, and keeps Run and the workflow\'s name on the board', async () => {
     await mount([wf('wfl_a', 'Alpha', 1), wf('wfl_b', 'Beta', 2)]);
     expect(document.querySelector('.page-top')).toBeNull();

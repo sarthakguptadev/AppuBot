@@ -20,9 +20,7 @@
   --identity-right: 12px;
 }
 /* the side buttons by the window's edges: the window's frame stays left to right in Arabic too, so they're placed by
-   left and right; on Windows and Linux the right one keeps clear of the window buttons while the chat meets the
-   window's right edge (the side panel shut, --wco-right in index.css) */
-html:is([data-platform='win32'], [data-platform='linux']) .chat-frame-edge > .chat-identity { --identity-right: calc(12px + var(--wco-right)); }
+   left and right */
 .chat-identity-side { position: absolute; top: 10px; left: 12px; display: flex; gap: 6px; align-items: center; }
 .chat-identity-side.end { left: auto; right: var(--identity-right); }
 [dir='rtl'] .chat-identity-side { left: auto; right: var(--identity-right); }
