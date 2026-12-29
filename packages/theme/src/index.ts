@@ -56,19 +56,19 @@ export const light: SemanticColors = {
 };
 
 /*
- * Dark is three flat tones, as tokens.css has them (the owner's call 2026-11-11): the page #171717, everything raised
+ * Dark is three flat tones, as tokens.css has them (the owner's call 2026-11-11): the page #121212, everything raised
  * on it (cards, buttons, the composer, menus) #1f1f1f, and #282828 for what sits on that; ink alphas for muted text,
  * borders and the bubble.
  */
 export const dark: SemanticColors = {
-  bg: '#171717', surface: '#1f1f1f', surface2: 'rgba(252,252,252,0.056)', surface3: 'rgba(252,252,252,0.1)',
+  bg: '#121212', surface: '#1f1f1f', surface2: 'rgba(252,252,252,0.056)', surface3: 'rgba(252,252,252,0.1)',
   fg: '#fcfcfc', fg2: 'rgba(252,252,252,0.78)', muted: 'rgba(252,252,252,0.58)', inverse: '#0d0d0d',
   border: 'rgba(252,252,252,0.072)', borderSubtle: 'rgba(252,252,252,0.046)', hairline: 'rgba(255,255,255,0.09)',
   primary: '#fcfcfc', primaryFg: '#0d0d0d',
   accent: '#f58056', accentStrong: '#f58056', accentSoft: 'rgba(245,128,86,0.16)',
   link: '#f58056', ring: 'rgba(245,128,86,0.65)',
   success: '#90c85b', successSoft: 'rgba(144,200,91,0.16)', warning: '#ffb94a', warningSoft: 'rgba(255,185,74,0.16)', danger: '#e02e2a', dangerSoft: 'rgba(224,46,42,0.16)',
-  userBubble: 'rgba(252,252,252,0.026)', agentBubble: 'rgba(252,252,252,0.055)', codeBg: 'rgba(252,252,252,0.026)',
+  userBubble: 'rgba(252,252,252,0.026)', agentBubble: 'rgba(252,252,252,0.0385)', codeBg: 'rgba(252,252,252,0.026)',
   popover: 'rgba(31,31,31,0.95)',
   // the composer is the raised tone, all but solid
   composer: '#1f1f1f', composerBorder: 'rgba(252,252,252,0.04)',
