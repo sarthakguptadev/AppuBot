@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': 'Kết nối gói AI',
   'agents.model.fast': 'Chế độ nhanh',
   'agents.model.effort': 'Mức độ',
+  'agents.model.effortNote': 'Mức cao hơn nghĩ lâu hơn và tốn nhiều tín dụng hơn',
   'agents.model.noLevels': 'Không có mức suy luận',
   'agents.model.reasoning': 'Suy luận',
   'agents.model.standard': 'Tiêu chuẩn',

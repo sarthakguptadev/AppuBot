@@ -963,6 +963,7 @@ export default {
   'agents.model.connectPlan': 'Підключити підписку на ШІ',
   'agents.model.fast': 'Швидкий режим',
   'agents.model.effort': 'Зусилля',
+  'agents.model.effortNote': 'Вищий рівень: довше думає, більше кредитів',
   'agents.model.noLevels': 'Немає рівнів зусилля',
   'agents.model.reasoning': 'Міркування',
   'agents.model.standard': 'Звичайний',

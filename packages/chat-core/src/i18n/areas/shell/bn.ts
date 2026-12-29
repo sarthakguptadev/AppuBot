@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'AI প্ল্যান সংযোগ করুন',
   'agents.model.fast': 'ফাস্ট মোড',
   'agents.model.effort': 'গভীরতা',
+  'agents.model.effortNote': 'গভীরতা বাড়লে বেশি ভাবে, বেশি ক্রেডিট লাগে',
   'agents.model.noLevels': 'গভীরতার কোনো স্তর নেই',
   'agents.model.reasoning': 'ভাবনা',
   'agents.model.standard': 'সাধারণ',

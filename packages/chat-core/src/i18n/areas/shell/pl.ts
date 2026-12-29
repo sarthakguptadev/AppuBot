@@ -963,6 +963,7 @@ export default {
   'agents.model.connectPlan': 'Połącz plan AI',
   'agents.model.fast': 'Tryb szybki',
   'agents.model.effort': 'Wysiłek',
+  'agents.model.effortNote': 'Większy wysiłek to dłuższe myślenie i więcej kredytów',
   'agents.model.noLevels': 'Brak poziomów wysiłku',
   'agents.model.reasoning': 'Rozumowanie',
   'agents.model.standard': 'Standardowy',

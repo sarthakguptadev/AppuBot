@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': 'AI 요금제 연결',
   'agents.model.fast': '빠른 모드',
   'agents.model.effort': '강도',
+  'agents.model.effortNote': '강도가 높을수록 더 오래 생각하고 크레딧을 더 써요',
   'agents.model.noLevels': '강도 단계 없음',
   'agents.model.reasoning': '추론',
   'agents.model.standard': '표준',

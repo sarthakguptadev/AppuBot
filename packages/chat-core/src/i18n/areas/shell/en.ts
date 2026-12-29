@@ -977,6 +977,7 @@ export const en = {
   'agents.model.connectPlan': 'Connect an AI plan',
   'agents.model.fast': 'Fast mode',
   'agents.model.effort': 'Effort',
+  'agents.model.effortNote': 'Higher effort thinks longer and uses more credits',
   'agents.model.noLevels': 'No effort levels',
   'agents.model.reasoning': 'Reasoning',
   'agents.model.standard': 'Standard',

@@ -963,6 +963,7 @@ export default {
   'agents.model.connectPlan': 'Подключить подписку на ИИ',
   'agents.model.fast': 'Быстрый режим',
   'agents.model.effort': 'Усилие',
+  'agents.model.effortNote': 'Выше уровень: дольше думает, больше кредитов',
   'agents.model.noLevels': 'Нет уровней усилия',
   'agents.model.reasoning': 'Рассуждение',
   'agents.model.standard': 'Обычный',

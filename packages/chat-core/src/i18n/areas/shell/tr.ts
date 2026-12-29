@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'Yapay zekâ planı bağla',
   'agents.model.fast': 'Hızlı mod',
   'agents.model.effort': 'Çaba',
+  'agents.model.effortNote': 'Yüksek seviye daha uzun düşünür, çok kredi harcar',
   'agents.model.noLevels': 'Çaba düzeyi yok',
   'agents.model.reasoning': 'Akıl yürütme',
   'agents.model.standard': 'Standart',

@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'Conectar um plano de IA',
   'agents.model.fast': 'Modo rápido',
   'agents.model.effort': 'Esforço',
+  'agents.model.effortNote': 'Mais esforço pensa por mais tempo e usa mais créditos',
   'agents.model.noLevels': 'Sem níveis de esforço',
   'agents.model.reasoning': 'Raciocínio',
   'agents.model.standard': 'Padrão',

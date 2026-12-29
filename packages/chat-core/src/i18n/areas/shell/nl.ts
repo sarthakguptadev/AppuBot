@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'AI-abonnement koppelen',
   'agents.model.fast': 'Snelle modus',
   'agents.model.effort': 'Inspanning',
+  'agents.model.effortNote': 'Meer inspanning denkt langer na en kost meer credits',
   'agents.model.noLevels': 'Geen inspanningsniveaus',
   'agents.model.reasoning': 'Redeneren',
   'agents.model.standard': 'Standaard',

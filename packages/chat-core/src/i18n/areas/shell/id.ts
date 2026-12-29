@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': 'Hubungkan paket AI',
   'agents.model.fast': 'Mode cepat',
   'agents.model.effort': 'Tingkat',
+  'agents.model.effortNote': 'Lebih tinggi: berpikir lebih lama, lebih banyak kredit',
   'agents.model.noLevels': 'Tidak ada tingkat penalaran',
   'agents.model.reasoning': 'Penalaran',
   'agents.model.standard': 'Standar',

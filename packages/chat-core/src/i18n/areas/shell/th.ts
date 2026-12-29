@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': 'เชื่อมต่อแพ็กเกจ AI',
   'agents.model.fast': 'โหมดเร็ว',
   'agents.model.effort': 'ระดับ',
+  'agents.model.effortNote': 'ระดับสูงขึ้นคิดนานขึ้นและใช้เครดิตมากขึ้น',
   'agents.model.noLevels': 'ไม่มีระดับการคิด',
   'agents.model.reasoning': 'การคิด',
   'agents.model.standard': 'มาตรฐาน',

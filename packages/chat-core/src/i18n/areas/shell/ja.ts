@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': 'AIプランを接続',
   'agents.model.fast': '高速モード',
   'agents.model.effort': '推論量',
+  'agents.model.effortNote': '推論量を上げると長く考え、クレジットも多く使います',
   'agents.model.noLevels': '推論量のレベルなし',
   'agents.model.reasoning': '推論',
   'agents.model.standard': '標準',

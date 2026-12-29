@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'Collega un piano IA',
   'agents.model.fast': 'Modalità veloce',
   'agents.model.effort': 'Impegno',
+  'agents.model.effortNote': 'Più impegno pensa più a lungo e usa più crediti',
   'agents.model.noLevels': 'Nessun livello di impegno',
   'agents.model.reasoning': 'Ragionamento',
   'agents.model.standard': 'Normale',

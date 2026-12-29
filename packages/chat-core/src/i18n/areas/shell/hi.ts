@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'AI प्लान कनेक्ट करें',
   'agents.model.fast': 'फ़ास्ट मोड',
   'agents.model.effort': 'गहराई',
+  'agents.model.effortNote': 'ज़्यादा गहराई में ज़्यादा सोच और ज़्यादा क्रेडिट लगते हैं',
   'agents.model.noLevels': 'गहराई के कोई स्तर नहीं',
   'agents.model.reasoning': 'सोच',
   'agents.model.standard': 'सामान्य',
