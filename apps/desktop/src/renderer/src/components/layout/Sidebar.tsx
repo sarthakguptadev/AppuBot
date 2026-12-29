@@ -10,7 +10,7 @@ import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './r
 import { exportBot } from '../../features/bots/botFileActions';
 import { call, deleteBot, duplicateBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway, serverHas } from '../../lib/gateway';
-import { IS_WEB, shortcut } from '../../lib/platform';
+import { shortcut } from '../../lib/platform';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, groupThreadOf, groupWaits, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
@@ -152,9 +152,8 @@ function openAway(where: Where, bot: Bot, main: Thread | undefined): void {
 /** how long a group's member stays live after its work, to ease back to rest */
 const FACE_REST_MS = 1200;
 
-/** A group's member: still, except while it works on the web. */
-function GroupFace({ bot, size, works }: { bot: Bot; size: number; works: boolean }) {
-  const on = IS_WEB && works;
+/** A group's member: still, except while it works. */
+function GroupFace({ bot, size, on }: { bot: Bot; size: number; on: boolean }) {
   const [live, setLive] = useState(on);
   useEffect(() => {
     if (on) { setLive(true); return; }
@@ -167,7 +166,7 @@ function GroupFace({ bot, size, works }: { bot: Bot; size: number; works: boolea
 /**
  * A group's picture. In the sidebar its members sit on the corners of a shape that slowly turns, each bot upright
  * (Reduce motion holds it still); an empty group shows the people icon. The room's header (`bare`, a breadcrumb's
- * size, too small for a shape) lays every member in a row, each next one over the one before. On the web a member that
+ * size, too small for a shape) lays every member in a row, each next one over the one before. A member that
  * is `working` (bot ids) moves as it does in its own row.
  */
 export function GroupTile({ members, working, size = AVATAR, bare = false }: { members: Bot[]; working?: readonly string[]; size?: number; bare?: boolean }) {
@@ -184,7 +183,7 @@ export function GroupTile({ members, working, size = AVATAR, bare = false }: { m
         {shown.map((b, k) => (
           <span key={b.id} className="absolute grid place-items-center" style={{ left: points[k]!.x - avatar / 2, top: points[k]!.y - avatar / 2, width: avatar, height: avatar }}>
             <span className={cn('grid place-items-center', spin && 'motion-reduce:!animate-none')} style={spin ? { animation: `ab-orbit-upright ${turn}` } : undefined}>
-              <GroupFace bot={b} size={avatar} works={!!working?.includes(b.id)} />
+              <GroupFace bot={b} size={avatar} on={!!working?.includes(b.id)} />
             </span>
           </span>
         ))}
@@ -197,7 +196,7 @@ export function GroupTile({ members, working, size = AVATAR, bare = false }: { m
     <span aria-hidden className="flex shrink-0 items-center">
       {shown.map((b, k) => (
         <span key={b.id} className="grid shrink-0 place-items-center" style={{ marginLeft: k ? -Math.round(size * 0.38) : 0, zIndex: k + 1 }}>
-          <GroupFace bot={b} size={size} works={!!working?.includes(b.id)} />
+          <GroupFace bot={b} size={size} on={!!working?.includes(b.id)} />
         </span>
       ))}
     </span>
@@ -233,7 +232,7 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
   const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   const open = () => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id));
   // a member waiting on you in the room: the chip a bot's own row has
-  const waits = useStore((s) => IS_WEB && !where?.away && groupWaits(s, group.id));
+  const waits = useStore((s) => !where?.away && groupWaits(s, group.id));
   const asks = useStore((s) => waits && s.pendingPermissions.some((p) => !p.resolvedAt && groupThreadOf(s, p.threadId)?.groupId === group.id));
   const items = useGroupMenu(group, where);
   return (
@@ -390,8 +389,8 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         }}
         className={cn(ROW_BUTTON, where?.out && OUT)}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={IS_WEB && need && !expanded ? null : presence} badge compact mood={presence === 'working' ? work ?? 'working' : presence ?? undefined} work={kind} />
-        {IS_WEB && presence === 'working' ? <span className="sr-only">{t('shared.roster.working')}</span> : null}
+        <BotAvatar bot={bot} size={AVATAR} presence={need && !expanded ? null : presence} badge compact mood={presence === 'working' ? work ?? 'working' : presence ?? undefined} work={kind} />
+        {presence === 'working' ? <span className="sr-only">{t('shared.roster.working')}</span> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
@@ -509,7 +508,7 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
       >
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
-          {IS_WEB && presence ? <span className="sr-only">{t(presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou')}</span> : null}
+          {presence ? <span className="sr-only">{t(presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou')}</span> : null}
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
@@ -681,7 +680,7 @@ const STRIP_RULE = 'my-1 h-px w-6 shrink-0 bg-[color-mix(in_srgb,var(--ab-fg)_10
 function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; where?: Where }) {
   const t = useT();
   const work = useRowMood(where, r.presence === 'working' ? r.bot.id : undefined);
-  const doing = IS_WEB && r.presence ? t(r.presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou') : null;
+  const doing = r.presence ? t(r.presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou') : null;
   return (
     <Tooltip label={where?.out ? `${r.bot.name} · ${where.out}` : r.bot.name} side="right">
       <button
@@ -710,7 +709,7 @@ function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean
     <Tooltip label={g.group.name} side="right">
       <button
         type="button"
-        aria-label={IS_WEB && g.group.working.length ? `${g.group.name}, ${t('shared.roster.working')}` : g.group.name}
+        aria-label={g.group.working.length ? `${g.group.name}, ${t('shared.roster.working')}` : g.group.name}
         aria-current={selected || undefined}
         data-chat-row
         onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: g.group.id }) : ui.selectGroup(g.group.id))}
@@ -738,7 +737,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
   return (
     <aside data-list="folded" className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
-      <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-1 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
+      <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-1 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady>
         <ul className="flex flex-col items-center gap-1">
           {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
           {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
@@ -957,7 +956,7 @@ export function Sidebar() {
 
         {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (
-        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
+        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (

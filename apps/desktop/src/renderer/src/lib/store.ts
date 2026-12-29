@@ -9,7 +9,7 @@ import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } fr
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 import { isNarrow } from './narrowWidth';
-import { COMPUTER_USE, IS_WEB } from './platform';
+import { COMPUTER_USE } from './platform';
 import { changeSaid, say, unsay, useSaid, type ToSay } from './said';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
@@ -18,16 +18,16 @@ export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | '
 export const SIDEBAR_WIDTH = 308;
 export const SIDEBAR_MIN = 240;
 export const SIDEBAR_MAX = 380;
-/** the web app keeps it on this device; the desktop app starts at its own each time */
+/** kept on this device */
 const LIST_WIDTH_KEY = 'appubot:listWidth';
 function loadListWidth(): number {
   let kept = 0;
-  try { kept = IS_WEB ? Number(localStorage.getItem(LIST_WIDTH_KEY)) : 0; } catch { /* storage off */ }
+  try { kept = Number(localStorage.getItem(LIST_WIDTH_KEY)); } catch { /* storage off */ }
   return kept ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, kept)) : SIDEBAR_WIDTH;
 }
 export function setListWidth(sidebarWidth: number): void {
   setState({ sidebarWidth });
-  if (IS_WEB) try { localStorage.setItem(LIST_WIDTH_KEY, String(sidebarWidth)); } catch { /* storage off: it just isn't kept */ }
+  try { localStorage.setItem(LIST_WIDTH_KEY, String(sidebarWidth)); } catch { /* storage off: it just isn't kept */ }
 }
 /** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 36px buttons. */
 export const RAIL_WIDTH = 52;

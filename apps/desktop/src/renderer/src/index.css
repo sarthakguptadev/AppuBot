@@ -53,9 +53,9 @@
   :is(.chat-bubble-reply, .chat-bubble-sent, .chat-bubble, .chat-routine-pill) { flex-shrink: 0; }
   .chat-bubble-reply { max-width: 88%; }
   :is(.chat-hover-actions, .chat-routine-twin) { flex-shrink: 1; min-width: 0; }
-  /* on the web under a mouse its small icons stay in sight beside the widest bubble (MessageActions.tsx) */
+  /* under a mouse its small icons stay in sight beside the widest bubble (MessageActions.tsx) */
   @media (hover: hover) and (pointer: fine) {
-    html[data-platform='web'] .group\/msg > :is(.chat-bubble-reply, .chat-bubble--in) { max-width: min(88%, 100% - 82px); }
+    .group\/msg > :is(.chat-bubble-reply, .chat-bubble--in) { max-width: min(88%, 100% - 82px); }
   }
 }
 /* Chat text is set in the system's own face (SF Pro on a Mac) rather than the app's Geist, as messaging apps set it;
@@ -216,7 +216,7 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 @media (prefers-reduced-motion: reduce) {
   .ab-press:active:not(:disabled):not([aria-haspopup]) { transform: none; }
 }
-/* the web's bot list (Sidebar.tsx, data-steady): nothing in it gets smaller or bigger. No dip under a press, a bot's body
+/* the bot list (Sidebar.tsx, data-steady): nothing in it gets smaller or bigger. No dip under a press, a bot's body
    hops, leans and sways without squashing or breathing (its layers' `scale`; working, botBusy.ts), a dot fades in and
    its halo is gone */
 [data-steady] .ab-press:active { transform: none !important; }

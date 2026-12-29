@@ -1,11 +1,11 @@
-/* The bot chat's header (ChatHeader): the bot's face in a round disc, its name in a pill under it, both solid and
-   raised over the top of the chat, so nothing scrolling under them shows through. The strip they sit in is the
-   window's drag area; only the disc and its pill take clicks. */
+/* The bot chat's header (ChatHeader): the bot itself standing on its name's pill, over the top of the chat. The pill is
+   solid, so nothing scrolling under it shows through. The strip they sit in is the window's drag area; only the bot and
+   its pill take clicks. */
 /* ThreadView's frame: with no bar above it the chat fills the frame up to the window's top, as on the glass frame, and
    what sits at the chat's top (the messages, an empty chat's landing, the new-messages pill, the scroll rail) keeps
    clear of the bot */
 .chat-identity-frame {
-  position: relative; --chat-top-room: var(--chat-identity-room, 88px);
+  position: relative; --chat-top-room: var(--chat-identity-room);
   /* where the messages have gone on their way up, just under the name, and where they start to: the first one's rest */
   --chat-fade-from: calc(var(--chat-top-room) - 8px); --chat-fade-to: calc(var(--chat-top-room) + 14px);
 }
@@ -26,31 +26,34 @@
 [dir='rtl'] .chat-identity-side { left: auto; right: var(--identity-right); }
 [dir='rtl'] .chat-identity-side.end { right: auto; left: 12px; }
 .chat-identity-btn { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
-.chat-identity-orb, .chat-identity-name, .chat-identity-mini {
-  background: var(--ab-surface);
-  border: 1px solid color-mix(in srgb, var(--ab-fg) 12%, var(--ab-surface));
-  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, var(--raised-shade, .12));
-}
 html.dark { --raised-shade: .4; }
-.chat-identity-orb { position: relative; z-index: 1; width: 54px; height: 54px; border-radius: 9999px; display: grid; place-items: center; }
-/* in the chat header: an avatar-sized circle over a name capsule, as a contact header */
-.chat-identity { --orb-size: 46px; --orb-tuck: 6px; }
-.chat-identity .chat-identity-orb { width: var(--orb-size); height: var(--orb-size); }
-/* a reply unread in another of its threads: a dot on the disc's edge, at its top end */
-.chat-identity-dot { position: absolute; top: 5px; inset-inline-end: 5px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px var(--ab-surface); }
-/* the name: a pill tucked behind the disc's lower edge */
+.chat-identity-orb { position: relative; z-index: 1; display: grid; place-items: center; }
+/* a reply unread in another of its threads: a dot at the bot's top end */
+.chat-identity-dot { position: absolute; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }
+/* the name, a bot's and a group's: a pill they stand on, lifted off the chat rather than outlined on it, a soft
+   see-through edge, lit from above, over a small shadow. It is solid, so nothing going under it shows through. */
 .chat-identity-name {
   position: relative; display: inline-flex; align-items: center; gap: 2px;
   max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  margin-top: calc(-1 * var(--orb-tuck, 6px)); padding: 4px 8px 4px 12px;
+  margin-top: calc(-1 * var(--orb-tuck)); padding: 5px 9px 5px 13px;
   border-radius: 9999px; font-size: var(--text-copy); line-height: var(--text-copy--line-height); font-weight: 500; letter-spacing: -.005em;
+  --name-fill: var(--ab-content); background: var(--name-fill);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent),
+    0 1px 2px rgba(0, 0, 0, calc(var(--raised-shade, .12) * .7)), 0 5px 12px -3px rgba(0, 0, 0, calc(var(--raised-shade, .12) * 1.4));
+  transition: background-color 150ms ease;
 }
 .chat-identity-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chat-identity-chev { flex: none; opacity: .5; }
-.chat-identity-mini { width: 30px; height: 30px; border-radius: 9999px; display: grid; place-items: center; cursor: pointer; transition: scale 150ms var(--ease-out-quint); }
+.chat-identity-chev { flex: none; color: var(--ab-muted); }
+.chat-identity-mini {
+  background: var(--ab-surface);
+  border: 1px solid color-mix(in srgb, var(--ab-fg) 12%, var(--ab-surface));
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, var(--raised-shade, .12));
+  width: 30px; height: 30px; border-radius: 9999px; display: grid; place-items: center; cursor: pointer; transition: scale 150ms var(--ease-out-quint);
+}
 .chat-identity-mini:active { scale: .94; }
 @media (prefers-reduced-motion: reduce) { .chat-identity-mini:active { scale: none; } }
-/* At rest the bot in its disc is never still: it floats and sways gently (its face still blinks and looks around).
+/* At rest the bot is never still: it floats and sways gently (its face still blinks and looks around).
    Paused while the window is away, off for reduced motion. */
 @keyframes chat-orb-idle {
   0%, 100% { transform: translateY(0) rotate(0deg); }
@@ -75,42 +78,28 @@ html.dark { --raised-shade: .4; }
   --top-mask: linear-gradient(to bottom, transparent var(--chat-fade-from), #000 var(--chat-fade-to));
   -webkit-mask-image: var(--top-mask); mask-image: var(--top-mask);
 }
-/* the header's disc casts no shadow on the name under it */
-.chat-identity .chat-identity-orb { box-shadow: none; }
-/* On the web there is no disc: the bot itself, larger, stands on its name. Whatever its shape and what it wears, its
-   lowest point (--ab-under, BotAvatar.tsx) is a little over the pill's top edge. A group's members stand on it side by side. */
-html[data-platform='web'] { --chat-identity-room: 92px; }
-html[data-platform='web'] .chat-identity { --orb-size: 52px; --orb-tuck: 4px; padding-top: 6px; }
-html[data-platform='web'] .chat-identity .chat-identity-orb { width: auto; min-width: var(--orb-size); place-items: end center; background: none; border: 0; border-radius: 0; }
-html[data-platform='web'] .chat-identity .chat-identity-orb > span { align-items: flex-end; }
-html[data-platform='web'] .chat-identity .chat-identity-orb .ab-bot { margin-bottom: calc(-1 * var(--ab-under, 0px)); }
-/* its name, a bot's and a group's, lifted off the chat rather than outlined on it: a soft see-through edge, lit from
-   above, over a small shadow. It is solid, so nothing going under it shows through. */
-html[data-platform='web'] .chat-identity-name {
-  --name-fill: var(--ab-content);
-  padding: 5px 9px 5px 13px; border: 0; background: var(--name-fill);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 7%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent),
-    0 1px 2px rgba(0, 0, 0, calc(var(--raised-shade, .12) * .7)), 0 5px 12px -3px rgba(0, 0, 0, calc(var(--raised-shade, .12) * 1.4));
-  transition: background-color 150ms ease;
-}
-html[data-platform='web'] .chat-identity-chev { color: var(--ab-muted); opacity: 1; }
+/* The bot stands on its name: whatever its shape and what it wears, its lowest point (--ab-under, BotAvatar.tsx) is a
+   little over the pill's top edge. A group's members stand on it side by side. */
+html { --chat-identity-room: 92px; }
+.chat-identity { --orb-size: 52px; --orb-tuck: 4px; padding-top: 6px; }
+.chat-identity .chat-identity-orb { min-width: var(--orb-size); height: var(--orb-size); place-items: end center; }
+.chat-identity .chat-identity-orb > span { align-items: flex-end; }
+.chat-identity .chat-identity-orb .ab-bot { margin-bottom: calc(-1 * var(--ab-under, 0px)); }
 /* a bot's pill is its name alone, centred: the arrow comes under a mouse or on keyboard focus, in room the pill always
    keeps at both ends, so nothing moves */
-html[data-platform='web'] .chat-identity-bot .chat-identity-name { padding-inline: 16px; }
-html[data-platform='web'] .chat-identity-bot .chat-identity-chev { position: absolute; inset-block: 0; inset-inline-end: 5px; margin-block: auto; opacity: 0; }
-html[data-platform='web'] .chat-identity-bot:focus-visible .chat-identity-chev { opacity: 1; }
+.chat-identity-bot .chat-identity-name { padding-inline: 16px; }
+.chat-identity-bot .chat-identity-chev { position: absolute; inset-block: 0; inset-inline-end: 5px; margin-block: auto; opacity: 0; }
+.chat-identity-bot:focus-visible .chat-identity-chev { opacity: 1; }
 @media (hover: hover) {
-  html[data-platform='web'] .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--name-fill)); }
+  .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--name-fill)); }
 }
 @media (hover: hover) and (pointer: fine) {
-  html[data-platform='web'] .chat-identity-bot:hover .chat-identity-chev { opacity: 1; }
+  .chat-identity-bot:hover .chat-identity-chev { opacity: 1; }
 }
-html[data-platform='web'] .chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--name-fill)); }
-html[data-platform='web'] .chat-identity-btn:focus-visible .chat-identity-name { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
+.chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--name-fill)); }
+.chat-identity-btn:focus-visible .chat-identity-name { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-platform='web'] .chat-identity-btn { transition: scale 150ms var(--ease-out-quint); }
-  html[data-platform='web'] .chat-identity-btn:active { scale: .97; }
-  html[data-platform='web'] .chat-identity-bot .chat-identity-chev { transition: opacity 150ms ease; }
+  .chat-identity-btn { transition: scale 150ms var(--ease-out-quint); }
+  .chat-identity-btn:active { scale: .97; }
+  .chat-identity-bot .chat-identity-chev { transition: opacity 150ms ease; }
 }
-html[data-platform='web'] .chat-identity .chat-identity-dot { inset: auto; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }

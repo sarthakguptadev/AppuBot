@@ -10,7 +10,7 @@ const INTO = 360;
 const BACK = 320;
 const STEP = 50;
 
-/** in the web's bot list (data-steady) the body keeps its size: where it would squash it dips, this far for all of its height */
+/** in the bot list (data-steady) the body keeps its size: where it would squash it dips, this far for all of its height */
 const DIP = 30;
 
 interface Mover { busy: BotBusy; reach: number; steady: boolean; phase: () => number; layer: HTMLElement; runs: Animation[]; held: boolean }
