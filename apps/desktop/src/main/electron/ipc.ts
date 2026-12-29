@@ -206,9 +206,9 @@ export function registerIpc(core: Core): void {
     } catch { return null; }
   });
   ipcMain.handle('appubot:setTheme', (_e, t: 'system' | 'light' | 'dark') => {
+    // `updated` below repaints the windows when light or dark changes with it; nothing else may: the page reports its
+    // colour under the window buttons again only after that
     nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system';
-    if (process.platform !== 'darwin') themeWindow(mainWindow());
-    themeDashboardWindow();
   });
   ipcMain.handle('appubot:getNativeTheme', () => nativeTheme.shouldUseDarkColors);
   nativeTheme.on('updated', () => {
