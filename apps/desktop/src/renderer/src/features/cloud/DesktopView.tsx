@@ -74,7 +74,7 @@ export function ScreenSurface({ slot, className, active = true }: { slot: 'previ
 /** The computer's name: "Sarthak’s Cloud Computer", the team's "Acme Cloud Computer", or the name of one more of the person's own. */
 export function useScreenTitle(team: string | undefined): string {
   return useCloud((s) => {
-    const extra = computerOfSlot(team);
+    const extra = computerOfSlot(team) ?? serverOfSlot(team);
     const c = extra ? s.view?.computers?.find((x) => x.id === extra) : undefined;
     if (c) return c.name;
     const t = team ? s.view?.teams?.find((x) => x.team.id === team) : undefined;
