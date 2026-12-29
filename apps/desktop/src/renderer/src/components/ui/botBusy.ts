@@ -10,23 +10,27 @@ const INTO = 360;
 const BACK = 320;
 const STEP = 50;
 
-interface Mover { busy: BotBusy; reach: number; phase: () => number; layer: HTMLElement; runs: Animation[]; held: boolean }
+/** in the web's bot list (data-steady) the body keeps its size: where it would squash it dips, this far for all of its height */
+const DIP = 30;
+
+interface Mover { busy: BotBusy; reach: number; steady: boolean; phase: () => number; layer: HTMLElement; runs: Animation[]; held: boolean }
 const movers = new Map<HTMLElement, Mover>();
 const loops = new Map<string, Keyframe[]>();
 let watch: MutationObserver | null = null;
 
-function pose(b: BotBusy, t: number, reach: number): string {
+export function pose(b: BotBusy, t: number, reach: number, steady = false): string {
   const p = busyAt(b, t, reach);
   const n = (v: number) => String(+v.toFixed(3));
+  if (steady) return `translate(${n(p.x)}px, ${n(p.y + (1 - p.sy) * DIP)}px) rotate(${n(p.turn)}deg)`;
   return `translate(${n(p.x)}px, ${n(p.y)}px) rotate(${n(p.turn)}deg) scale(${n(p.sx)}, ${n(p.sy)})`;
 }
 
-function frames(b: BotBusy, reach: number): Keyframe[] {
-  const key = `${b} ${reach}`;
+function frames(b: BotBusy, reach: number, steady: boolean): Keyframe[] {
+  const key = `${b} ${reach} ${steady}`;
   let k = loops.get(key);
   if (!k) {
     const steps = Math.round(busyMs(b) / STEP);
-    k = Array.from({ length: steps + 1 }, (_, i) => ({ transform: pose(b, i === steps ? 0 : (i / steps) * busyMs(b), reach) }));
+    k = Array.from({ length: steps + 1 }, (_, i) => ({ transform: pose(b, i === steps ? 0 : (i / steps) * busyMs(b), reach, steady) }));
     loops.set(key, k);
   }
   return k;
@@ -39,8 +43,8 @@ function play(m: Mover): void {
   for (const r of m.runs) r.cancel();
   const ms = busyMs(m.busy);
   const at = m.phase() % ms;
-  const loop = m.layer.animate(frames(m.busy, m.reach), { duration: ms, iterations: Infinity, delay: -at });
-  const into = m.layer.animate([{ transform: from }, { transform: pose(m.busy, at + INTO, m.reach) }], { duration: INTO, easing: 'cubic-bezier(.37,0,.63,1)' });
+  const loop = m.layer.animate(frames(m.busy, m.reach, m.steady), { duration: ms, iterations: Infinity, delay: -at });
+  const into = m.layer.animate([{ transform: from }, { transform: pose(m.busy, at + INTO, m.reach, m.steady) }], { duration: INTO, easing: 'cubic-bezier(.37,0,.63,1)' });
   m.runs = [loop, into];
 }
 
@@ -61,7 +65,7 @@ export function startBusy(el: HTMLElement, busy: BotBusy, reach: number, base: n
   if (!layer?.animate) return;
   layer.style.transformOrigin = `50px ${base}px`;
   const was = movers.get(el);
-  const m: Mover = { busy, reach, phase, layer, runs: was?.layer === layer ? was.runs : layer.getAnimations(), held: true };
+  const m: Mover = { busy, reach, steady: !!el.closest('[data-steady]'), phase, layer, runs: was?.layer === layer ? was.runs : layer.getAnimations(), held: true };
   movers.set(el, m);
   if (!watch) {
     watch = new MutationObserver(() => { for (const x of movers.keys()) fitBusy(x); });

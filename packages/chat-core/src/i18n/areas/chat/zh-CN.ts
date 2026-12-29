@@ -114,6 +114,7 @@ export default {
   'chat.message.more': '更多',
   'chat.message.sentAt': '发送于：{time}',
   'chat.message.repliedAt': '回复于：{time}',
+  'chat.message.reply': '回复',
   'chat.message.copyReply': '复制回复',
   'chat.message.copyMessage': '复制消息',
   'chat.media.openImage': '打开图片',

@@ -81,6 +81,7 @@ export const Settings = createIcon(lucide.Settings, 'Settings');
 export const Search = createIcon(lucide.Search, 'Search');
 export const Smile = createIcon(lucide.FaceSlightlySmiling, 'Smile');
 export const MoreHorizontal = createIcon(lucide.Ellipsis, 'MoreHorizontal');
+export const Reply = createIcon(lucide.Reply, 'Reply', true);
 export const GripVertical = createIcon(lucide.GripVertical, 'GripVertical');
 export const ChevronDown = createIcon(lucide.ChevronDown, 'ChevronDown');
 export const ChevronUp = createIcon(lucide.ChevronUp, 'ChevronUp');

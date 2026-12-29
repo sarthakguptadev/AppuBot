@@ -753,7 +753,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   return (
     <aside data-list="folded" className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
       {IS_WEB ? null : <div className="drag h-16 shrink-0" />}
-      <nav ref={scroller} data-drag-scroll className={cn('min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none]', IS_WEB ? 'pt-1' : 'pt-2')} style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
+      <nav ref={scroller} data-drag-scroll className={cn('min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none]', IS_WEB ? 'pt-1' : 'pt-2')} style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
         <ul className="flex flex-col items-center gap-1">
           {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
           {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
@@ -973,7 +973,7 @@ export function Sidebar() {
 
         {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (
-        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
+        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (

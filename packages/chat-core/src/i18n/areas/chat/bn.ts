@@ -116,6 +116,7 @@ export default {
   'chat.message.more': 'আরও',
   'chat.message.sentAt': 'পাঠানো হয়েছে: {time}',
   'chat.message.repliedAt': 'উত্তর দেওয়া হয়েছে: {time}',
+  'chat.message.reply': 'উত্তর দিন',
   'chat.message.copyReply': 'উত্তর কপি করুন',
   'chat.message.copyMessage': 'মেসেজ কপি করুন',
   'chat.media.openImage': 'ছবি খুলুন',

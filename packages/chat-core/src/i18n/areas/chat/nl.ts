@@ -116,6 +116,7 @@ export default {
   'chat.message.more': 'Meer',
   'chat.message.sentAt': 'Verstuurd: {time}',
   'chat.message.repliedAt': 'Beantwoord: {time}',
+  'chat.message.reply': 'Antwoorden',
   'chat.message.copyReply': 'Antwoord kopiëren',
   'chat.message.copyMessage': 'Bericht kopiëren',
   'chat.media.openImage': 'Afbeelding openen',

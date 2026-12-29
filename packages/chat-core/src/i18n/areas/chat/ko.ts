@@ -114,6 +114,7 @@ export default {
   'chat.message.more': '더 보기',
   'chat.message.sentAt': '보냄: {time}',
   'chat.message.repliedAt': '답장: {time}',
+  'chat.message.reply': '답장',
   'chat.message.copyReply': '답장 복사',
   'chat.message.copyMessage': '메시지 복사',
   'chat.media.openImage': '이미지 열기',

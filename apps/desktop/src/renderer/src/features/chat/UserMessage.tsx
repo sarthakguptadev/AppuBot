@@ -19,7 +19,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { ChatMarkdown } from './Markdown';
 import { copyText } from './copyImage';
-import { MessageActions } from './MessageActions';
+import { BESIDE, MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
 import { useDeletedParts } from './deletedParts';
@@ -175,6 +175,18 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   const reacted = msg.reactions?.some((r) => r.by === 'bot');
   const marked = msg.via === 'routine' || (msg.via === 'bot' && !!msg.from);
   const remove = canDeleteMessages() && deletable(msg, { waiting }) ? () => deleteChatMessage(msg) : undefined;
+  const worded = !!body || !!paths.length;
+  const carried = (
+    <>
+      {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
+      {pictures.length ? <div className={BESIDE ? 'mb-1 max-w-full' : 'mb-1'}><ImageBox pictures={pictures} /></div> : null}
+      {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
+      {/* a spoken message: its recording over the words that were heard */}
+      {voices.map((v) => (
+        <VoiceNote key={v.file.id} part={v} color={themed ? botColor : bubble.fill} className="mb-1" />
+      ))}
+    </>
+  );
 
   return (
     // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
@@ -194,14 +206,14 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
       }))}
     >
       <div className="group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px">
-        {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
-        {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
-        {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
-        {/* a spoken message: its recording over the words that were heard */}
-        {voices.map((v) => (
-          <VoiceNote key={v.file.id} part={v} color={themed ? botColor : bubble.fill} className="mb-1" />
-        ))}
-        {body || paths.length ? (
+        {/* with no words, its ⋯ stands by what it carries (BESIDE) */}
+        {BESIDE && !worded ? (
+          <div className="relative flex max-w-full min-w-0 flex-col items-end gap-px">
+            {carried}
+            <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} className="absolute end-full bottom-2 me-1.5 mb-0" />
+          </div>
+        ) : carried}
+        {worded ? (
           <div className="flex max-w-full min-w-0 items-center gap-1.5">
             <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />
             {themed ? (
@@ -215,7 +227,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
               </div>
             )}
           </div>
-        ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />}
+        ) : BESIDE ? null : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />}
         {/* under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (

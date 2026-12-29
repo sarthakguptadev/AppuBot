@@ -42,6 +42,7 @@ import { IS_WEB, shortcut } from '../../lib/platform';
 import { FindBar, openFind } from '../chat/ThreadSearch';
 import { useDockHeight } from '../chat/dockHeight';
 import { canDeleteMessages, deleteRoomMessage } from '../chat/deleteMessage';
+import { BESIDE, LAST_LINE } from '../chat/MessageActions';
 import { Trans } from '../../lib/Trans';
 
 
@@ -107,7 +108,7 @@ const roomDeletable = (m: GroupMessage): boolean => !m.id.startsWith('local:') &
 function MessageDetails({ m }: { m: GroupMessage }) {
   const tr = useT();
   return (
-    <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
+    <span className={cn('flex shrink-0 self-center', BESIDE && LAST_LINE[m.from.kind === 'user' ? 'left' : 'right'], 'opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100')}>
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
         trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-control-xs place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}

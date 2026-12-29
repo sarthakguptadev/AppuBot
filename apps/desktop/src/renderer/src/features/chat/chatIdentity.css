@@ -97,13 +97,22 @@ html[data-platform='web'] .chat-identity-name {
   transition: background-color 150ms ease;
 }
 html[data-platform='web'] .chat-identity-chev { color: var(--ab-muted); opacity: 1; }
+/* a bot's pill is its name alone, centred: the arrow comes under a mouse or on keyboard focus, in room the pill always
+   keeps at both ends, so nothing moves */
+html[data-platform='web'] .chat-identity-bot .chat-identity-name { padding-inline: 16px; }
+html[data-platform='web'] .chat-identity-bot .chat-identity-chev { position: absolute; inset-block: 0; inset-inline-end: 5px; margin-block: auto; opacity: 0; }
+html[data-platform='web'] .chat-identity-bot:focus-visible .chat-identity-chev { opacity: 1; }
 @media (hover: hover) {
   html[data-platform='web'] .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--name-fill)); }
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-platform='web'] .chat-identity-bot:hover .chat-identity-chev { opacity: 1; }
 }
 html[data-platform='web'] .chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--name-fill)); }
 html[data-platform='web'] .chat-identity-btn:focus-visible .chat-identity-name { outline: 2px solid color-mix(in srgb, currentColor 50%, transparent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-platform='web'] .chat-identity-btn { transition: scale 150ms var(--ease-out-quint); }
   html[data-platform='web'] .chat-identity-btn:active { scale: .97; }
+  html[data-platform='web'] .chat-identity-bot .chat-identity-chev { transition: opacity 150ms ease; }
 }
 html[data-platform='web'] .chat-identity .chat-identity-dot { inset: auto; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }
