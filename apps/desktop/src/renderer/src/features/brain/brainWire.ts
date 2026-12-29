@@ -227,23 +227,21 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
   const sent = (id: string, bytes: Uint8Array, mimeType: string) => { if (mimeType.startsWith('image/')) pictureSent?.(o.account, id, bytes, mimeType); };
   return Object.assign(client, {
     wireFetch: t.fetch,
-    // in a browser a message's pictures are packed on their way out
-    ...(IS_WEB ? {
-      call: (async (method, params, opts) => {
-        const p = params as MethodParams<'chat.send'> | undefined;
-        if (method !== 'chat.send' || !p?.images?.length) return call(method, params, opts);
-        const images = await packed(p.images);
-        const r = await call('chat.send', { ...p, images: images.map(({ mimeType, data }) => ({ mimeType, data })) }, opts);
-        const ids = r.userMessage.parts.flatMap((x) => (x.type === 'image' ? [/^\/files\/([^/?#]+)/.exec(x.url ?? '')?.[1]] : []));
-        if (ids.length === images.length) ids.forEach((id, i) => { if (id) sent(id, images[i]!.bytes, images[i]!.mimeType); });
-        return r;
-      }) as GatewayLike['call'],
-      prepare: (file: Blob) => { if (file.type.startsWith('image/')) void packFile(file); },
-    } : {}),
+    // a message's pictures are packed on their way out
+    call: (async (method, params, opts) => {
+      const p = params as MethodParams<'chat.send'> | undefined;
+      if (method !== 'chat.send' || !p?.images?.length) return call(method, params, opts);
+      const images = await packed(p.images);
+      const r = await call('chat.send', { ...p, images: images.map(({ mimeType, data }) => ({ mimeType, data })) }, opts);
+      const ids = r.userMessage.parts.flatMap((x) => (x.type === 'image' ? [/^\/files\/([^/?#]+)/.exec(x.url ?? '')?.[1]] : []));
+      if (ids.length === images.length) ids.forEach((id, i) => { if (id) sent(id, images[i]!.bytes, images[i]!.mimeType); });
+      return r;
+    }) as GatewayLike['call'],
+    prepare: (file: Blob) => { if (file.type.startsWith('image/')) void packFile(file); },
     // the web's gateway has an address a frame can load; the desktop's is reached through main only
     ...(t.base.startsWith('http') ? { pageUrl: (path: string, dark: boolean) => cardPageUrl(t.base, path, dark) } : {}),
     upload: async (given: Blob, givenName: string): Promise<FileAttachment> => {
-      const picture = IS_WEB && given.type.startsWith('image/');
+      const picture = given.type.startsWith('image/');
       const webp = picture ? await packFile(given) : null;
       const file = webp ?? given;
       const name = webp ? packedName(givenName, webp.type) : givenName;

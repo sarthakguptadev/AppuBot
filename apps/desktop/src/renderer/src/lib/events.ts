@@ -1,5 +1,5 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot, type TeachSession } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, chatInFront, dropMessage, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, updateToast, upsertBy, upsertThread, type Toast } from './store';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropMessage, dropThreads, getState, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, setState, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { forgetBot } from './botRemoval';
 import { layOverStore, noteServerEvent } from './optimistic';
@@ -9,13 +9,8 @@ import { filesDeleted } from './deletedFiles';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
-import { boardSpotOf, openWorkflow, workflowOnScreen } from '../features/workflows/madeToast';
-import { useRuns } from '../features/workflows/workflowsClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
-import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
-import { pushNews } from './done';
-import { IS_WEB } from './platform';
 import { APP_SPOT } from './said';
 
 type P<E extends EventName> = EventPayload<E>;
@@ -50,21 +45,6 @@ function stub(threadId: string, messageId: string): () => Message {
  * A reply's first word (a delta, a part, a question) for a message not here yet: it comes in through `arriveMessage`,
  * so it takes the working row placed under a message sent from here instead of opening a second one.
  */
-/** what a toast about `threadId` (a question, an approval, a failed reply) opens: a group's room, a workflow's board, or the chat */
-/** a workflow's own thread whose workflow is on screen: what it asks shows on the board */
-function onBoardNow(threadId: string): boolean {
-  const s = getState();
-  const spot = boardSpotOf(threadId, s.threads, useRuns.getState().byWorkflow);
-  return !!spot && workflowOnScreen(s, spot.workflowId) && document.hasFocus();
-}
-
-function toastOpens(threadId: string): Pick<Toast, 'threadId' | 'groupId' | 'groupChatId' | 'workflowId' | 'workflowStep'> {
-  const s = getState();
-  const room = groupThreadOf(s, threadId);
-  if (room) return { groupId: room.groupId, groupChatId: room.chatId };
-  return boardSpotOf(threadId, s.threads, useRuns.getState().byWorkflow) ?? { threadId };
-}
-
 function ensureReply(threadId: string, messageId: string): void {
   const c = getState().convo[threadId];
   if (c && !c.byId[messageId]) arriveMessage(threadId, stub(threadId, messageId)());
@@ -109,7 +89,7 @@ function readTeach(): void {
 /** The bot whose chat a thread is. */
 const botOfThread = (threadId: string): string | undefined => getState().threads.find((t) => t.id === threadId)?.botId;
 
-/** the last warning said over the page on the web */
+/** the last warning said over the page */
 let warned: { id: string; ts: number } | null = null;
 
 function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
@@ -228,10 +208,6 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       for (const fn of turnListeners) fn(d.threadId, botId, d.status);
       if (botId && d.status === 'error') playBotAct(botId, 'sad');
       else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
-      if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
-        // the computer's own notice of it, right after, takes this one's place (below)
-        pushNews({ id: `failed:${d.threadId}`, title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
-      }
       return;
     }
     case 'question.asked': {
@@ -242,10 +218,6 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
           m.parts.push({ type: 'question', questionId: q.questionId, question: q.question, options: q.options });
         }
       }, stub(q.threadId, q.messageId));
-      if (!seenOnScreen(getState(), q.threadId) && !onBoardNow(q.threadId) && toastHere(getState())) {
-        // a member's question in a group opens the room, and a workflow's its board, never the hidden thread
-        pushNews({ title: tr('app.toast.question'), body: q.question, level: 'info', ...toastOpens(q.threadId) });
-      }
       return;
     }
 
@@ -253,9 +225,6 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'permission.requested': {
       const p = payload as P<'permission.requested'>;
       setState((s) => ({ pendingPermissions: upsertBy(s.pendingPermissions, p, byId) }));
-      if (!seenOnScreen(getState(), p.threadId) && !onBoardNow(p.threadId) && toastHere(getState())) {
-        pushNews({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...toastOpens(p.threadId) });
-      }
       return;
     }
     case 'permission.resolved': {
@@ -322,15 +291,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'teach.updated': {
       const t = payload as P<'teach.updated'>;
-      const prev = getState().teach;
       setState({ teach: t.status === 'cancelled' ? null : t });
-      // the skill is saved: said, never navigated to (the person may be busy with another bot); the banner keeps its
-      // Open chat until dismissed
-      if (t.status === 'done' && prev?.status !== 'done') {
-        pushNews({ title: tr('app.toast.skillSaved'), body: t.skillName ? tr('app.toast.skillSaved.named', { name: t.skillName }) : tr('app.toast.skillSaved.body'), level: 'success', threadId: t.threadId });
-      } else if (t.status === 'error') {
-        pushNews({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
-      }
       return;
     }
 
@@ -481,27 +442,13 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'notification': {
       const n = payload as P<'notification'>;
-      // main sends a notice here only while the app is in front, or when its OS notification couldn't go out. A
-      // question or an approval has its own toast (above) then, unless that one stayed away for an OS notification
-      // that failed
-      // A notice about the thread on screen (a reply that just finished there) needs none
-      const s = getState();
-      if (n.threadId && seenOnScreen(s, n.threadId) && document.hasFocus()) return;
-      if (n.kind && toastHere(s)) return;
-      // a failed reply already has a toast (above): it becomes this notice, which names the bot
-      if (n.level === 'error' && n.threadId && updateToast(`failed:${n.threadId}`, { title: n.title, body: n.body })) return;
-      // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
-      if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
-      // a workflow's (an approval waiting, a run that failed, one of its threads asking): it opens the workflow, at the
-      // step when it names one, never the thread it may carry (that is for a phone)
-      const wf = n.workflowId;
-      // on the web its chat, its room or its workflow has it, with the marks on their rows and tabs; a warning that belongs
-      // to none of them is the strip over the page
-      if (IS_WEB) {
-        if (!wf && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) { pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT }); warned = { id: n.id, ts: n.ts }; }
-        return;
+      // main sends one here only while the app is in front, or when its OS notification couldn't go out. A chat, a room or
+      // a workflow has its own, with the marks on their rows and tabs; a warning that belongs to none of them is the strip
+      // over the page
+      if (!n.workflowId && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) {
+        pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT });
+        warned = { id: n.id, ts: n.ts };
       }
-      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, ...(wf ? { workflowId: wf, ...(n.workflowStep ? { workflowStep: n.workflowStep } : {}) } : { threadId: n.threadId }), ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
       return;
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */
@@ -515,10 +462,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'brain.resync':
       return;
     case 'brain.notice': {
-      // a limit, storage or the free week also comes as the plain notice just before it: on the web the chat's own notice
-      // and Usage say those
+      // a limit, storage or the free week also comes as the plain notice just before it: the chat's own notice and Usage
+      // say those
       const n = payload as P<'brain.notice'>;
-      if (IS_WEB && warned?.ts === n.at && n.code !== 'plan_reconnect') dismissToast(warned.id);
+      if (warned?.ts === n.at && n.code !== 'plan_reconnect') dismissToast(warned.id);
       return;
     }
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */

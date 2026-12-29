@@ -1,23 +1,22 @@
 // A routine's options as rows of one card, the same in its dialog and in Planning's card for a day.
 import { useId, type ReactNode } from 'react';
 import type { Routine } from '@appubot/protocol';
-import { CardRow, Icon, SETTINGS_CARD, SETTINGS_ROW_BUTTON, Select, SettingsCard, Switch, cn } from '../../components/ui';
+import { CardRow, Icon, SETTINGS_CARD, SETTINGS_ROW_BUTTON, Select, Switch, cn } from '../../components/ui';
 import { ChevronDown } from '../../components/ui/icons';
 import { useT } from '../../lib/i18n';
-import { IS_WEB } from '../../lib/platform';
 import { useBrainComputer } from '../brain/brainSandbox';
 import { useCloudLink } from '../cloud/cloudClient';
 
-/** On the web with a bot in the cloud: it runs whether the app is open or not, so what to do after it was closed isn't asked. */
+/** With a bot in the cloud: it runs whether the app is open or not, so what to do after it was closed isn't asked. */
 export function useNeverClosed(): boolean {
   const team = useCloudLink((s) => s.team);
-  return useBrainComputer(team) && IS_WEB;
+  return useBrainComputer(team);
 }
 
 export interface Options { deliverTo: Routine['deliverTo']; onLimit: 'wait' | 'skip'; onMissed: 'skip' | 'once'; newThread: boolean; /** absent: not asked (a new routine for a day runs) */ enabled?: boolean }
 
 /**
- * The web's card of options: two columns every row shares, so the choices are one width in any language, and one row
+ * The card of options: two columns every row shares, so the choices are one width in any language, and one row
  * height. Where the card is as narrow as a phone's, a choice has a line of its own.
  */
 const OPTIONS = cn(SETTINGS_CARD, 'grid grid-cols-[minmax(0,1fr)_fit-content(54%)] gap-x-3 border-[length:var(--ab-hair)] border-[var(--ab-hairline)] shadow-none');
@@ -48,17 +47,17 @@ function MoreOptions({ open, onToggle, children }: { open: boolean; onToggle: ()
   );
 }
 
-/** `once`: it runs one time, so no usage limit is waited for. `more`: the fold is open (the web's). */
+/** `once`: it runs one time, so no usage limit is waited for. `more`: the fold is open. */
 export function RoutineOptions({ options: o, onChange, once, more, onMore }: {
   options: Options; onChange: (o: Partial<Options>) => void; once: boolean; more: boolean; onMore: (open: boolean) => void;
 }) {
   const t = useT();
   const neverClosed = useNeverClosed();
-  const choice = cn(IS_WEB && OPTION, IS_WEB && CHOICE);
-  const under = cn(IS_WEB && OPTION, IS_WEB && LINE);
+  const choice = cn(OPTION, CHOICE);
+  const under = cn(OPTION, LINE);
   const deliver = (
-    <CardRow title={t('routines.dialog.deliver')} description={IS_WEB ? undefined : t('routines.dialog.deliverDesc')} className={choice}>
-      <Select fit={!IS_WEB} aria-label={t('routines.dialog.deliver')} value={o.deliverTo} onChange={(e) => onChange({ deliverTo: e.target.value === 'thread' ? 'thread' : 'notify' })}>
+    <CardRow title={t('routines.dialog.deliver')} className={choice}>
+      <Select fit={false} aria-label={t('routines.dialog.deliver')} value={o.deliverTo} onChange={(e) => onChange({ deliverTo: e.target.value === 'thread' ? 'thread' : 'notify' })}>
         <option value="notify">{t('routines.dialog.notify')}</option>
         <option value="thread">{t('routines.dialog.thread')}</option>
       </Select>
@@ -68,7 +67,7 @@ export function RoutineOptions({ options: o, onChange, once, more, onMore }: {
     <>
       {once ? null : (
         <CardRow title={t('planning.create.onLimit')} className={cn(under, choice)}>
-          <Select fit={!IS_WEB} aria-label={t('planning.create.onLimit')} value={o.onLimit} onChange={(e) => onChange({ onLimit: e.target.value === 'skip' ? 'skip' : 'wait' })}>
+          <Select fit={false} aria-label={t('planning.create.onLimit')} value={o.onLimit} onChange={(e) => onChange({ onLimit: e.target.value === 'skip' ? 'skip' : 'wait' })}>
             <option value="wait">{t('planning.create.onLimit.wait')}</option>
             <option value="skip">{t('planning.create.onLimit.skip')}</option>
           </Select>
@@ -76,7 +75,7 @@ export function RoutineOptions({ options: o, onChange, once, more, onMore }: {
       )}
       {neverClosed ? null : (
         <CardRow title={t('planning.create.onMissed')} className={cn(under, choice)}>
-          <Select fit={!IS_WEB} aria-label={t('planning.create.onMissed')} value={o.onMissed} onChange={(e) => onChange({ onMissed: e.target.value === 'once' ? 'once' : 'skip' })}>
+          <Select fit={false} aria-label={t('planning.create.onMissed')} value={o.onMissed} onChange={(e) => onChange({ onMissed: e.target.value === 'once' ? 'once' : 'skip' })}>
             <option value="skip">{t('planning.create.onMissed.skip')}</option>
             <option value="once">{t('planning.create.onMissed.once')}</option>
           </Select>
@@ -86,13 +85,12 @@ export function RoutineOptions({ options: o, onChange, once, more, onMore }: {
         <Switch checked={o.newThread} onChange={(newThread) => onChange({ newThread })} label={t('planning.create.newThread')} />
       </CardRow>
       {o.enabled === undefined ? null : (
-        <CardRow title={t('routines.dialog.enabled')} description={IS_WEB ? undefined : t('routines.dialog.enabledDesc')} className={under}>
+        <CardRow title={t('routines.dialog.enabled')} className={under}>
           <Switch checked={o.enabled} onChange={(enabled) => onChange({ enabled })} label={t('routines.dialog.enabled')} />
         </CardRow>
       )}
     </>
   );
-  if (!IS_WEB) return <SettingsCard>{deliver}{rest}</SettingsCard>;
   return (
     <div className="@container">
       <div className={OPTIONS}>

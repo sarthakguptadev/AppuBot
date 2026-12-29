@@ -5,12 +5,11 @@ import type { MessageSearchHit } from '@appubot/protocol';
 import { intlLocale, rosterTime, threadTitle } from '@appubot/chat-core';
 import { Search } from '../../components/ui/icons';
 import { BotAvatar, EmptyState, Icon, cn } from '../../components/ui';
-import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageFrame, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
+import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageFrame, CHAT_FRAME } from '../../components/layout/PageHeader';
 import { ComputerPicker } from '../cloud/ComputerPicker';
 import { Marked, PaletteSkeleton } from '../../components/layout/PaletteRow';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
-import { IS_WEB } from '../../lib/platform';
 import { dateFormat } from '../../lib/intlFormat';
 import { pushToast, setState, upsertThreads, useStore } from '../../lib/store';
 import { tn, useT } from '../../lib/i18n';
@@ -35,7 +34,6 @@ export function SearchView() {
   const input = useRef<HTMLInputElement>(null);
   const threads = useStore((s) => s.threads);
   const bots = useStore((s) => s.bots);
-  const panelOpen = useStore((s) => s.rightOpen);
   const now = useNow();
   const text = q.trim();
   const searching = !!text && result?.query !== text;
@@ -70,7 +68,7 @@ export function SearchView() {
   const groups = useMemo(() => groupHits(result?.hits ?? []), [result]);
 
   return (
-    <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('common.search')} lead={<PageHistoryNav />} computer={!IS_WEB} className={chatFrame(panelOpen)}>
+    <PageFrame titleHidden title={t('common.search')} className={CHAT_FRAME}>
       <div className={cn(PAGE_COLUMN, 'search-top flex items-center gap-2 pb-2 pt-4')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />
@@ -87,7 +85,7 @@ export function SearchView() {
             className="h-full min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
-        {IS_WEB ? <ComputerPicker variant="page" className="shrink-0" /> : null}
+        <ComputerPicker variant="page" className="shrink-0" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={searching || undefined}>
         <div className={PAGE_COLUMN}>

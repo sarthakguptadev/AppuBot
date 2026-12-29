@@ -9,6 +9,7 @@ export async function svgToJpeg(svg: string, size: number, quality = 92): Promis
     width: size, height: size, show: false, frame: false, useContentSize: true,
     webPreferences: { offscreen: true, javascript: false, sandbox: true, images: true },
   });
+  let late: NodeJS.Timeout | undefined;
   try {
     win.webContents.setZoomFactor(1);
     const html = `<!doctype html><html><body style="margin:0;overflow:hidden;background:#fff"><img style="display:block;width:${size}px;height:${size}px" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}"></body></html>`;
@@ -19,12 +20,14 @@ export async function svgToJpeg(svg: string, size: number, quality = 92): Promis
     await win.loadURL(`data:text/html;base64,${Buffer.from(html).toString('base64')}`);
     const image = await Promise.race([
       painted,
-      new Promise<NativeImage>((resolve) => setTimeout(() => { void win.webContents.capturePage().then(resolve); }, 1500)),
+      new Promise<NativeImage>((resolve, reject) => { late = setTimeout(() => { win.webContents.capturePage().then(resolve, reject); }, 1500); }),
     ]);
     const { width } = image.getSize();
     const out = width && width !== size ? image.resize({ width: size, height: size, quality: 'best' }) : image;
     return out.toJPEG(quality);
   } finally {
+    // the window is gone by then
+    clearTimeout(late);
     win.destroy();
   }
 }

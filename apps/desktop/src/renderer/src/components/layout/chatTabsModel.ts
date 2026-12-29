@@ -1,11 +1,10 @@
 // The open tabs, as plain data (tested on its own): in what order, the one on screen, closing (its neighbour shows),
 // stepping, moving, the tabs of bots and rooms that went away, and how they're kept on this device for each computer.
-// Where the tabs show as a row (TAB_ROW, the web) each one holds any place, a chat or a page, with its own way back and
-// forward (`Row`, at the end); the desktop app, until it has the row, keeps one for every chat opened, named by its chat.
-import type { AppState, MainPage } from '../../lib/store';
+// Each holds any place, a chat or a page, with its own way back and forward (`Row`, at the end).
+import type { MainPage } from '../../lib/store';
 import { EMPTY_HISTORY, samePlace, step, visit, type History, type Place } from './chatHistory';
 
-/** a tab: `b:<bot id>` or `g:<group id>`, or in the row a name of its own */
+/** a tab's name; `b:<bot id>` and `g:<group id>` name what is open in one */
 export type TabId = string;
 export const botTab = (id: string): TabId => `b:${id}`;
 export const groupTab = (id: string): TabId => `g:${id}`;
@@ -16,30 +15,10 @@ export function tabTarget(id: TabId): { botId: string } | { groupId: string } | 
 }
 
 type Lists = { bots: readonly { id: string }[]; groups: readonly { id: string }[] };
-type Screen = Pick<AppState, 'selectedBotId' | 'selectedGroupId' | 'mainPage'>;
-
-/** the chat on screen's tab: a room, else a bot's chat; none while a page is in the chat's place or no chat is open */
-export function screenTab(s: Screen): TabId | null {
-  if (s.mainPage) return null;
-  return s.selectedGroupId ? groupTab(s.selectedGroupId) : s.selectedBotId ? botTab(s.selectedBotId) : null;
-}
-
-export const tabExists = (s: Lists, id: TabId): boolean => {
+const tabExists = (s: Lists, id: TabId): boolean => {
   const to = tabTarget(id);
   return !!to && ('botId' in to ? s.bots.some((b) => b.id === to.botId) : s.groups.some((g) => g.id === to.groupId));
 };
-/** a bot or chat shown before the computer has made it (lib/actions.ts): on screen, never kept */
-export const localCopy = (id: TabId): boolean => id.slice(2).startsWith('local:');
-
-/** a chat opened: its tab joins the end of the row unless it's open already */
-export const openTab = (ids: readonly TabId[], id: TabId): TabId[] => (ids.includes(id) ? [...ids] : [...ids, id]);
-
-/** the tabs drawn: the open ones whose bot or room still exists, and always the one on screen */
-export function shownTabs(ids: readonly TabId[], s: Lists, on: TabId | null): TabId[] {
-  const kept = ids.filter((id) => id === on || tabExists(s, id));
-  return on && !kept.includes(on) ? [...kept, on] : kept;
-}
-
 /**
  * Closes tab `id`. When it's the one on screen, its neighbour shows: the next one to its right, else the one to its
  * left, else none (`next: null`). `next` is undefined when the one on screen stays.
@@ -98,16 +77,16 @@ export function dropGone(ids: readonly TabId[], before: Lists, after: Lists): Ta
   return gone.size ? ids.filter((id) => !gone.has(id)) : [...ids];
 }
 
-/** what a computer opens on with no chat on screen: its tab on screen last, else its first open one; none when every tab was closed */
+/** what a computer opens on with no chat on screen: its tab on screen last, else its first open one */
 export function openingTab(saved: Saved | null, s: Lists): { botId: string | null; groupId: string | null } | undefined {
   if (!saved) return undefined;
   const id = [saved.on, ...saved.ids].find((x): x is TabId => !!x && tabExists(s, x));
-  if (!id) return saved.ids.length ? undefined : { botId: null, groupId: null };
+  if (!id) return undefined;
   const to = tabTarget(id)!;
   return 'botId' in to ? { botId: to.botId, groupId: null } : { botId: s.bots[0]?.id ?? null, groupId: to.groupId };
 }
 
-/* ---------- kept per computer, on this device ---------- */
+/* ---------- the chats open in a version from before the row, kept per computer ---------- */
 
 export interface Saved { ids: TabId[]; on: TabId | null }
 export const tabsKey = (computer: string): string => `appubot:chat-tabs:${computer}`;
@@ -120,11 +99,6 @@ export function readSaved(store: Store | undefined, computer: string): Saved | n
     return { ids: v.ids.filter((x): x is TabId => typeof x === 'string' && !!tabTarget(x)), on: typeof v.on === 'string' ? v.on : null };
   } catch { return null; }
 }
-export function writeSaved(store: Store | undefined, computer: string, saved: Saved): void {
-  try { store?.setItem(tabsKey(computer), JSON.stringify({ ids: saved.ids.filter((x) => !localCopy(x)), on: saved.on && !localCopy(saved.on) ? saved.on : null })); } catch { /* full or blocked: the tabs just aren't kept */ }
-}
-
-
 /* ---------- the row: each tab with its own place and history ---------- */
 
 export interface Tab { at: Place; history: History }

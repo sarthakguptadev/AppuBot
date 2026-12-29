@@ -127,10 +127,9 @@ export class RemoteFileLoader {
     return flight;
   }
 
-  /** A picture that just went up from here: shown from its bytes, and its small copy sent after it. */
+  /** A picture that just went up from here: its small copy is sent after it, and where there is no disk it is shown from its bytes. */
   sent(ref: RemoteRef, bytes: Uint8Array, mimeType: string): void {
-    if (this.deps.disk) return;
-    this.keep(refKey(ref), bytes);
+    if (!this.deps.disk) this.keep(refKey(ref), bytes);
     this.deps.giveSmall?.(ref, bytes, mimeType);
   }
 

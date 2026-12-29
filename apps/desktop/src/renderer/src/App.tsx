@@ -5,7 +5,6 @@ import { StartDone } from './components/layout/StartScreen';
 import { UpdateRequired } from './components/layout/UpdateRequired';
 import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
-import { Toaster } from './features/notifications/Toaster';
 import { ContextMenuHost } from './components/ui/ContextMenu';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
@@ -19,16 +18,16 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
-import { IS_WEB } from './lib/platform';
 import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openSettingsHere } from './features/cloud/allComputers';
 import { openOnComputer } from './features/cloud/openOn';
+import { draftTo } from './features/chat/draftTo';
 import { openGroupChat } from './features/groups/groups';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
 import { endVoice } from './features/voice/useVoiceConversation';
-import { openWorkflow } from './features/workflows/madeToast';
+import { openWorkflow } from './features/workflows/openWorkflow';
 import { openMarketApps, openMarketItem } from './features/marketplace/marketplaceStore';
 import { followHeld, followWhenReady } from './lib/heldLink';
 import { watchAnalytics } from './lib/analyticsWatch';
@@ -39,7 +38,7 @@ const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));
 
-if (IS_WEB) watchPresses();
+watchPresses();
 
 export default function App() {
   const { error } = useGatewayBoot();
@@ -50,7 +49,7 @@ export default function App() {
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
   // the menu bar menu's Settings… and bot items open their place here
-  useEffect(() => native().onNavigate(({ to, id, computer, groupId, step }) => {
+  useEffect(() => native().onNavigate(({ to, id, computer, groupId, step, draft }) => {
     // a clicked notification: its chat, on the computer it is on (which comes on screen first)
     if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
@@ -68,6 +67,8 @@ export default function App() {
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     // a room opened from the bots at the top of the screen, on the thread its ask came from
     else if (to === 'group') { if (groupId) { ui.selectGroup(groupId); if (id) void openGroupChat(groupId, id); } }
+    // from the Dashboard's own window: the bot is this computer's, whichever is on screen
+    else if (id && computer) void openOnComputer(computer, { botId: id }).then(() => { if (draft && getState().selectedBotId === id) draftTo(id, draft); });
     else if (id) openBot(id);
   }), []);
   const hydrated = useStore((s) => s.hydrated);
@@ -115,12 +116,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {!hydrated || placing || gate === 'wait' ? <Splash error={error} />
-        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone /></Suspense>
-          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone /></Suspense>}
+        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone alone /></Suspense>
+          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone alone /></Suspense>}
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
-      <Toaster />
       <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>

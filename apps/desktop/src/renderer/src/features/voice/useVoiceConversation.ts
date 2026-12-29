@@ -349,7 +349,14 @@ class Session {
   private newRecording(): void {
     this.dropCheck();
     this.rec?.discard();
-    this.rec = this.stream ? createRecorder(this.stream) : null;
+    try { this.rec = this.stream ? createRecorder(this.stream) : null; } catch (e) {
+      // a microphone that went away while it was open: said once and muted, and the unmute opens it again
+      voiceLog('recording didn’t start', { message: errorMessage(e) });
+      this.rec = null;
+      this.setMuted(true);
+      set({ error: t('voice.mic.openFailedFull') });
+      return;
+    }
     const v = getState().settings?.voice;
     const h = this.rec && this.capture
       ? new Hearing(

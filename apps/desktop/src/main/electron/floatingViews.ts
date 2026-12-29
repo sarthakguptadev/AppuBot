@@ -28,7 +28,7 @@ function apply(f: Settings['floating'], h: Settings['heyAppu'] | undefined, log:
 }
 
 /** Opens a bot or a group's room in the main window, in front of the app in use. */
-function openInApp(to: { to: 'bot'; id: string } | { to: 'group'; groupId: string; id?: string } | { to: 'newBot' } | { to: 'chat'; id: string; computer: 'cloud' }): void {
+function openInApp(to: { to: 'bot'; id: string; computer?: 'local'; draft?: string } | { to: 'group'; groupId: string; id?: string } | { to: 'newBot' } | { to: 'chat'; id: string; computer: 'cloud' }): void {
   const w = showMainWindow();
   const send = () => mainWindow()?.webContents.send('appubot:navigate', to);
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
@@ -37,8 +37,8 @@ function openInApp(to: { to: 'bot'; id: string } | { to: 'group'; groupId: strin
 export function startFloating(core: Core, log: Logger): () => void {
   registerFloatingIpc();
   registerTalkIpc();
-  ipcMain.on('appubot:openInApp', (_e, to: { botId?: unknown; groupId?: unknown; chatId?: unknown; newBot?: unknown; computer?: unknown }) => {
-    if (typeof to?.botId === 'string' && to.botId) openInApp({ to: 'bot', id: to.botId });
+  ipcMain.on('appubot:openInApp', (_e, to: { botId?: unknown; groupId?: unknown; chatId?: unknown; newBot?: unknown; computer?: unknown; draft?: unknown }) => {
+    if (typeof to?.botId === 'string' && to.botId) openInApp({ to: 'bot', id: to.botId, ...(to.computer === 'local' ? { computer: 'local' } : {}), ...(typeof to.draft === 'string' ? { draft: to.draft } : {}) });
     // a chat on the account's brain (Hey Appu handed it a job): the cloud comes on screen, then the chat
     else if (to?.computer === 'cloud' && typeof to.chatId === 'string' && to.chatId && typeof to.groupId !== 'string') openInApp({ to: 'chat', id: to.chatId, computer: 'cloud' });
     else if (typeof to?.groupId === 'string' && to.groupId) openInApp({ to: 'group', groupId: to.groupId, ...(typeof to.chatId === 'string' && to.chatId ? { id: to.chatId } : {}) });

@@ -18,8 +18,6 @@ import { useNow } from '../../lib/hooks';
 import { remember, useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
-import { IS_WEB } from '../../lib/platform';
-import { TAB_ROW } from '../../lib/tabRow';
 import { ComputerPicker } from '../cloud/ComputerPicker';
 import { filesDeleted } from '../../lib/deletedFiles';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
@@ -33,7 +31,7 @@ import { SelectionBar, type BarFace } from './SelectionBar';
 import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
 import { HEADER_BUTTON, HEADER_ON, HEADER_TEXT, LIB_ROOT } from './headerButton';
 import { FilePage } from './FilePage';
-import { closeFileViewer, useFileViewer } from '../files/FileViewer';
+import { useFileViewer } from '../files/FileViewer';
 import { BotPicker, LibrarySide, placeKey, useSideState, type Place, type Places } from './LibrarySide';
 import { DragContext, useDrag } from './useDrag';
 import { botOfFiles } from './drag';
@@ -112,8 +110,6 @@ export function LibraryView() {
   const [view, setViewState] = useState<View>(keptView);
   const setView = (v: View) => { keptView = v; setViewState(v); };
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
-  // leaving the page closes the file, unless a tab keeps it (chatTabState.ts)
-  useEffect(() => () => { if (!TAB_ROW && useFileViewer.getState().page) closeFileViewer(); }, []);
   /** where the files were scrolled to, for coming back from a file */
   const top = useRef(0);
   const bots = useStore((s) => s.bots);
@@ -402,15 +398,15 @@ export function LibraryView() {
     ) : start ? null : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
-  // on the web the page has one row: the chips and the actions over the files, level with the search beside them
+  // the page has one row: the chips and the actions over the files, level with the search beside them
   const narrow = useStore((st) => st.narrow);
-  const oneRow = IS_WEB && !narrow;
+  const oneRow = !narrow;
   // beside the bots' list the page can be narrow in a wide window too
   const files = useRef<HTMLDivElement>(null);
   const [small, setSmall] = useState(false);
   useLayoutEffect(() => {
     const page = files.current?.parentElement;
-    if (!page || !TAB_ROW) return undefined;
+    if (!page) return undefined;
     const fit = () => { if (page.offsetWidth) setSmall(page.offsetWidth < SLIM_PX); };
     fit();
     const ro = new ResizeObserver(fit);
@@ -444,7 +440,6 @@ export function LibraryView() {
       {viewing ? <FilePage /> : null}
       <div className={cn('contents', viewing && 'hidden')} data-lib-slim={slim || undefined} inert={viewing}>
         <PageFrame
-          bare
           className={LIB_ROOT}
           computer={!oneRow}
           // no place name over the files (the places list beside them says where you are); screen readers still hear it

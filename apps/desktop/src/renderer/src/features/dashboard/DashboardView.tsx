@@ -7,7 +7,7 @@
 // its data with Allow and Don't allow (cardAsk.tsx).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, AppWindow, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
+import { AlertTriangle, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
@@ -18,11 +18,11 @@ import { dismissToast, getState, isSideView, pushToast, useStore } from '../../l
 import { pushDone } from '../../lib/done';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
-import { useWindowEntry } from './windowEntry';
 import { remember, useRemembered } from '../../lib/remembered';
 import { t as tr, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
-import { DashboardStart, askFor, draftTo, useBoardBot } from './DashboardStart';
+import { draftTo } from '../chat/draftTo';
+import { DashboardStart, askFor, useBoardBot } from './DashboardStart';
 import { TemplateMenu } from './TemplatePicks';
 import { NetworkAsk, SourceAsk } from './cardAsk';
 import { reloadCard } from './cardFrame';
@@ -71,7 +71,7 @@ function askBot(card: DashboardCard, text: string): void {
   if (isSideView()) {
     const name = getState().bots.find((b) => b.id === card.botId)?.name ?? '';
     rpc('chat.send', { botId: card.botId!, text }).then(
-      () => native().openInApp({ botId: card.botId! }),
+      () => native().openInApp({ botId: card.botId!, computer: 'local' }),
       (e: unknown) => pushToast({ title: tr('dashboard.askFailed', { name }), body: errorMessage(e) || tr('dashboard.tryAgain'), level: 'error' }),
     );
     return;
@@ -91,7 +91,7 @@ export function DashboardView() {
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
-    <PageFrame bare titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()} actions={<WindowButton />}>
+    <PageFrame titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
@@ -99,18 +99,6 @@ export function DashboardView() {
         {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
-  );
-}
-
-function WindowButton() {
-  const t = useT();
-  const open = useWindowEntry();
-  if (!open) return null;
-  const label = t('dashboard.openWindow');
-  return (
-    <Tooltip label={label} side="bottom">
-      <button type="button" aria-label={label} onClick={open} className="page-top-icon"><Icon icon={AppWindow} size={17} /></button>
-    </Tooltip>
   );
 }
 

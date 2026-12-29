@@ -23,7 +23,7 @@ vi.mock('../cloud/cloudClient', async (orig) => ({
 vi.mock('@appubot/chat-core', async (orig) => ({ ...(await orig<typeof import('@appubot/chat-core')>()), onBrain: () => true }));
 
 import { useCloudLink } from '../cloud/cloudClient';
-import { getState } from '../../lib/store';
+import { useSaid } from '../../lib/said';
 import { ViewerBody, useViewer, viewerKind } from './FileViewer';
 
 // the window's rules refuse a fetch of a blob: address, and so does this
@@ -65,10 +65,10 @@ it('shows a text file’s words', async () => {
 it('says when a file can’t come, and Try again brings it', async () => {
   answer = () => new Response('', { status: 500 });
   await open(file('f_bad', 'plan.txt', 'text/plain'));
-  const toast = getState().toasts.find((x) => x.id === 'viewer-failed-f_bad');
-  expect(toast?.title).toContain('plan.txt');
+  expect(host.textContent).toContain('plan.txt');
+  expect(useSaid.getState().list).toEqual([]);
   answer = () => new Response('here now');
-  await act(async () => toast!.actions![0]!.onClick?.());
+  await act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
   await settle();
   expect(host.querySelector('pre')?.textContent).toBe('here now');
 });

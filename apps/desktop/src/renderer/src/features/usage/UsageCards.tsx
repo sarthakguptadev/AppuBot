@@ -49,15 +49,15 @@ export function useUsageCards(shared: string | undefined): { cards: UsageCard[];
   const [asked, setAsked] = useState(false);
   const reload = useCallback(async () => {
     setAsked(false);
-    await Promise.all([loadCredits(shared), web ? loadWebBrainStatus() : undefined]);
+    await Promise.all([loadCredits(shared), web ? loadWebBrainStatus() : on ? loadBrain(true) : undefined]);
     setAsked(true);
-  }, [shared, web]);
-  useEffect(() => { setAsked(false); void Promise.all([openCredits(shared), web ? loadWebBrainStatus({ opening: true }) : undefined]).then(() => setAsked(true)); }, [shared, web]);
+  }, [shared, web, on]);
+  useEffect(() => { setAsked(false); void Promise.all([openCredits(shared), web ? loadWebBrainStatus({ opening: true }) : on ? loadBrain() : undefined]).then(() => setAsked(true)); }, [shared, web, on]);
   useEffect(() => {
-    if (!web) return;
-    const timer = setInterval(() => { if (!document.hidden) void loadWebBrainStatus(); }, STATUS_EVERY_MS);
+    if (!on) return;
+    const timer = setInterval(() => { if (!document.hidden) void (web ? loadWebBrainStatus() : loadBrain()); }, STATUS_EVERY_MS);
     return () => clearInterval(timer);
-  }, [web]);
+  }, [on, web]);
   const weekAhead = status?.plan === 'free' && status.caps?.cloudEndsAt === null;
   useEffect(() => {
     if (!weekAhead) return;

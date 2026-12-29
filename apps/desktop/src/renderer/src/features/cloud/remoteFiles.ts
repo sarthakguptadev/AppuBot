@@ -114,7 +114,7 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const macKey = info ? fromBase64Url(info.key) : null;
     if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
     // a server's files come through its room on AppuBot Connect, a cloud computer's straight from its public port
-    const session = 'room' in info ? relaySession({ connectId: info.room, macKey }) : directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
+    const session = 'room' in info ? relaySession({ connectId: info.room, macKey, ...(info.relay ? { relayUrl: info.relay } : {}) }) : directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },
@@ -123,7 +123,7 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     if (res.status !== 200) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
     return res.body;
   },
-  // only the account's brain keeps small copies, and only a browser has no disk of its own for them
+  // only the account's brain keeps small copies, and only a browser, with no disk of its own, shows them
   ...(IS_WEB ? {
     fetchShown: async (ref) => {
       const team = teamOf(ref);
@@ -136,15 +136,15 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
       const mimeType = res.headers.get('content-type') ?? undefined;
       return { bytes: new Uint8Array(await res.arrayBuffer()), ...(mimeType ? { mimeType } : {}), small: kind === 'yes', none: kind === 'none' };
     },
-    giveSmall: (ref, bytes, mimeType) => {
-      const team = teamOf(ref);
-      making = making.then(async () => {
-        if (!onBrain(useCloud.getState().view, team)) return;
-        const small = await smallPicture(bytes, mimeType);
-        if (small) await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}/small`, { method: 'POST', body: small, headers: { 'content-type': small.type } });
-      }).catch((e: unknown) => console.warn('[cloud] small copy', ref.id, errorMessage(e)));
-    },
   } satisfies Partial<RemoteFileDeps> : {}),
+  giveSmall: (ref, bytes, mimeType) => {
+    const team = teamOf(ref);
+    making = making.then(async () => {
+      if (!onBrain(useCloud.getState().view, team)) return;
+      const small = await smallPicture(bytes, mimeType);
+      if (small) await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}/small`, { method: 'POST', body: small, headers: { 'content-type': small.type } });
+    }).catch((e: unknown) => console.warn('[cloud] small copy', ref.id, errorMessage(e)));
+  },
   onProgress: (key, p) => useRemoteFiles.setState((s) => {
     const progress = { ...s.progress };
     if (p) progress[key] = p; else delete progress[key];

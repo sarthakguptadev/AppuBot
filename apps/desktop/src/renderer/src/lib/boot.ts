@@ -3,18 +3,11 @@ import { applyEvent } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
 import { watchBrain } from '../features/brain/brainStore';
-import { watchBrainToasts } from '../features/brain/BrainChatNotice';
 import { watchPlanNotices } from '../features/brain/planStore';
-import { macAway, noticeAway } from '../features/cloud/rosters';
-import type { EventPayload } from '@appubot/protocol';
+import { macAway } from '../features/cloud/rosters';
 import { getState, isSideView, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
 import { t } from './i18n';
-
-/** One of this Mac's notices while another computer is on screen: shown when it is about a chat, which a click opens here. */
-export function awayNotice(n: EventPayload<'notification'>): void {
-  noticeAway('local', n);
-}
 
 /** Create the gateway client, wire every event into the store, and connect. */
 export function useGatewayBoot(): { error?: string } {
@@ -26,12 +19,10 @@ export function useGatewayBoot(): { error?: string } {
       .then((client) => {
         if (cancelled) return;
         offs = [
-          // while the cloud computer is on screen (features/cloud), this Mac's events wait: switching back reconnects.
-          // Only its notices about a chat still show (main sends one here while the app is in front, or when its OS
-          // notification couldn't go out): a click on one puts this Mac back on screen, then opens the chat
+          // while the cloud computer is on screen (features/cloud), this Mac's events wait: switching back reconnects
           client.onAny((event, payload) => {
             if (activeComputer() !== 'local') {
-              // its bots stay in the sidebar's one list, kept up to date, and its notices show (features/cloud/rosters.ts)
+              // its bots stay in the sidebar's one list, kept up to date (features/cloud/rosters.ts)
               macAway(event, payload);
               return;
             }
@@ -63,7 +54,7 @@ export function useGatewayBoot(): { error?: string } {
           });
         }
         // the cloud account lives on this Mac (`cloudAccount.*`, whichever computer is on screen)
-        if (!isSideView()) offs.push(watchCloud(), watchBrain(), watchBrainToasts(), watchPlanNotices());
+        if (!isSideView()) offs.push(watchCloud(), watchBrain(), watchPlanNotices());
         if (client.snapshot) applyEvent('hello', client.snapshot);
         if (client.state === 'idle' || client.state === 'closed') client.connect();
       })

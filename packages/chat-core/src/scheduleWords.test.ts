@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayChipLabel, daySetLabel } from './scheduleParts';
+import { dayChipLabel, daySetLabel } from './scheduleWords';
 
 const t = (k: string) => ({ 'planning.sched.everyDay': 'Every day', 'planning.sched.weekdays': 'Weekdays', 'planning.sched.weekends': 'Weekends' })[k] ?? k;
 

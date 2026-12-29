@@ -19,6 +19,7 @@ import { useDevicesCloud, useDevicesPage } from '../../devices/devicesPage';
 import { DeviceNameForm, setDeviceNotifications } from '../../devices/deviceRow';
 import { SignedInGroup } from '../../devices/SignedIn';
 import { cloudGateway } from '../../../lib/gateway';
+import { OwnServersGroup, ServerDetail } from '../../devices/OwnServers';
 
 const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
   ios: Smartphone, android: Smartphone, desktop: Laptop, web: Globe, cli: Terminal,
@@ -192,7 +193,8 @@ export function DevicesSection() {
   const forBots = useDevicesPage();
   const cloudItself = useDevicesCloud();
   const [opened, setOpened] = useState<string | null>(null);
-  const back = useCallback(() => setOpened(null), []);
+  const [server, setServer] = useState<string | null>(null);
+  const back = useCallback(() => { setOpened(null); setServer(null); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -206,10 +208,11 @@ export function DevicesSection() {
   const others = sorted.filter((d) => d.id !== selfId);
 
   if (opened) return <DeviceDetail id={opened} onBack={back} onOpen={setOpened} />;
+  if (server) return <ServerDetail id={server} onBack={back} />;
 
   return (
     <div className="space-y-6">
-      {forBots ? <WorkDevicesGroup onOpen={setOpened} /> : null}
+      {forBots ? <><WorkDevicesGroup onOpen={setOpened} /><OwnServersGroup onOpen={setServer} /></> : null}
       {cloudItself ? <SignedInGroup selfId={cloudGateway()?.deviceId ?? null} now={now} /> : (
         <SettingsGroup
           title={t('prefs.devices.paired')}

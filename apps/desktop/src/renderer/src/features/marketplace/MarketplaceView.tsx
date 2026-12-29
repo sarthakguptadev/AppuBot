@@ -62,7 +62,7 @@ export function MarketplaceView() {
   }
 
   return (
-    <PageFrame bare titleHidden title={t('marketplace.title')} className="mk-root">
+    <PageFrame titleHidden title={t('marketplace.title')} className="mk-root">
       <div className="mk-top">
         <div className="mk-find">
           <SearchField value={query} onChange={setMarketQuery} />

@@ -1,5 +1,5 @@
 /**
- * The chat's header on the web: no disc, the bot itself larger and standing on its name, its lowest point on the pill
+ * The chat's header: the bot itself standing on its name, its lowest point on the pill
  * whatever its shape and what it wears, with the dot for another thread's unread reply drawn on the bot.
  */
 import { createElement } from 'react';
@@ -8,7 +8,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BotAccessory, BotSchema, BotShape, type Bot } from '@appubot/protocol';
 import { botAvatarLook } from '@appubot/chat-core';
 
-vi.mock('../../lib/platform', async (real) => ({ ...(await real<object>()), IS_WEB: true }));
 vi.mock('../../lib/store', async (orig) => {
   const real = await orig<typeof import('../../lib/store')>();
   const useStore = Object.assign(<T,>(sel: (s: ReturnType<typeof real.getState>) => T): T => sel(real.getState()), real.useStore);
@@ -17,7 +16,7 @@ vi.mock('../../lib/store', async (orig) => {
 
 const px = (html: string, name: string): number => Number(new RegExp(`${name}:(-?[\\d.]+)px`).exec(html)?.[1]);
 
-describe('the bot on its name (the web)', async () => {
+describe('the bot on its name', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }; });
   const { setState } = await import('../../lib/store');
   const { ChatHeader } = await import('./ChatHeader');

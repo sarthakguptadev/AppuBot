@@ -24,7 +24,8 @@ vi.mock('./cloudAccount', async (orig) => {
   };
 });
 
-import { getState, setState } from '../../lib/store';
+import { resetSaid, useSaid } from '../../lib/said';
+import { setState } from '../../lib/store';
 import { setCloudClientFactory, switchComputer, useCloudLink } from './cloudClient';
 import { useCloud } from './cloudAccount';
 import { setServerCheck, useServerChecks } from './serverCheck';
@@ -56,7 +57,8 @@ beforeEach(async () => {
   useCloud.setState({ view: view(), supported: true });
   useServerChecks.setState({ checks: {}, busy: null });
   useComputerFilter.setState({ key: null });
-  setState({ hydrated: true, conn: 'connected', toasts: [] });
+  setState({ hydrated: true, conn: 'connected' });
+  resetSaid();
 });
 afterEach(() => { setCloudClientFactory(null); setServerCheck(null); });
 
@@ -67,14 +69,14 @@ describe('the check before a server comes on screen', () => {
     expect(asked).toHaveBeenCalledTimes(1);
     expect(useCloudLink.getState()).toMatchObject({ computer: 'local', switching: false });
     expect(useServerChecks.getState().checks.srv_1).toMatchObject({ ok: false });
-    const toast = getState().toasts.find((x) => x.id === 'server-check-srv_1');
+    const toast = useSaid.getState().list.find((x) => x.id === 'server-check-srv_1');
     expect(toast).toMatchObject({ title: 'Hetzner box', body: 'Didn’t answer', level: 'error' });
     expect(toast?.actions?.map((a) => a.label)).toEqual(['Try again']);
 
     toast!.actions![0]!.onClick();
     await vi.waitFor(() => expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: 's:srv_1' }));
     expect(asked).toHaveBeenCalledTimes(2);
-    expect(getState().toasts.some((x) => x.id === 'server-check-srv_1')).toBe(false);
+    expect(useSaid.getState().list.some((x) => x.id === 'server-check-srv_1')).toBe(false);
     expect(useServerChecks.getState().checks.srv_1).toMatchObject({ ok: true, ms: 180 });
   });
 

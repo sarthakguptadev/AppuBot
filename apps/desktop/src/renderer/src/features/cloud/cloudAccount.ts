@@ -17,7 +17,7 @@ import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
-import { computerOfSlot, heldComputers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, heldComputers, ownServers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
 import { track } from '../../lib/analytics';
 import { SANDBOX_READY_WAIT_MS } from '@appubot/client';
 import { brainComputerView, loadSandbox, sandboxLink, sandboxStopped, startSandbox } from '../brain/brainSandbox';
@@ -141,6 +141,9 @@ export async function deleteCloudAccount(): Promise<boolean> {
   return true;
 }
 
+/** A page the account answered with, in a browser tab: in the web app from here; the desktop's core has opened it already. */
+const openInTab = async (url: string): Promise<void> => { if (IS_WEB) await native().openExternal(url); };
+
 /**
  * Opens Dodo's checkout for a plan in the browser; the return link (`appubot://cloud/checkout-done`) reads the view
  * again. A Work plan takes the team's size (`members`): the buyer becomes the team's first admin.
@@ -155,7 +158,7 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   const r = await act('checkout', t('cloud.account.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
   if (r) {
     track('checkout_started', { plan, interval: interval === 'yearly' ? 'year' : 'month', source: 'app' });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
   }
 }
 
@@ -183,7 +186,7 @@ export async function addComputer(plan: CloudPlanId, interval: CloudInterval): P
   setBusy('addComputer', true);
   try {
     const r = await cloudCall('cloudAccount.addComputer', { plan, interval });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
     return true;
   } catch (e) {
     if (e instanceof GatewayError && e.code === 'plan_limit') useCloud.setState((s) => ({ addRefusedAt: heldComputers(s.view) }));
@@ -223,7 +226,7 @@ export async function cancelPlanChange(team?: string): Promise<boolean> {
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
   const r = await act(busyKey('portal', team), t('cloud.account.err.billing'), () => cloudCall('cloudAccount.portal', target(team)));
-  if (r) await native().openExternal(r.url);
+  if (r) await openInTab(r.url);
 }
 
 /** puts a computer the backend answered into the view (the person's own, or a team's) */
@@ -278,7 +281,9 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
+    const server = serverOfSlot(team);
+    if (server) pushToast({ title: ownServers(useCloud.getState().view).find((c) => c.id === server)?.name ?? t('shared.server.own'), body: e instanceof GatewayError && e.code === 'pair_failed' ? errorMessage(e) : t('shared.server.noAnswer'), level: 'error' });
+    else pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);
@@ -286,7 +291,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
     const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info', ...(IS_WEB ? { at: APP_SPOT, sticky: true } : {}) });
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info', at: APP_SPOT, sticky: true });
   }
   await loadCloud();
   return true;

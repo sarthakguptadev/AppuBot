@@ -1,19 +1,16 @@
 // @vitest-environment happy-dom
-// The web app has no popups: whatever is said there is said in a place on the page (lib/said.ts).
+// The app has no popups: whatever it says is said in a place on the page (lib/said.ts).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const build = vi.hoisted(() => ({ web: true }));
 vi.mock('./platform', async (orig) => Object.defineProperty({ ...(await orig<typeof import('./platform')>()) }, 'IS_WEB', { get: () => build.web, enumerable: true }));
 
-import { Toaster } from '../features/notifications/Toaster';
 import { runConfirm } from '../components/layout/confirmRun';
-import { pushDone, pushNews } from './done';
+import { pushDone } from './done';
 import { APP_SPOT, NOWHERE, watchPresses, closeSaid, failuresOf, pressed, pressedHere, resetSaid, spotShown, tryingAgain, useSaid } from './said';
-import { dismissToast, getState, pushToast, setState, toastIsUp, updateToast } from './store';
+import { dismissToast, pushToast, toastIsUp, updateToast } from './store';
 
 const list = () => useSaid.getState().list;
 const at = (title: string) => list().find((x) => x.title === title)?.at;
@@ -25,31 +22,22 @@ function page(html: string): Record<string, () => void> {
 }
 const press = (id: string) => pressed(document.getElementById(id));
 
-beforeEach(() => { vi.useRealTimers(); build.web = true; resetSaid(); setState({ toasts: [] }); document.body.innerHTML = ''; });
+beforeEach(() => { vi.useRealTimers(); build.web = true; resetSaid(); document.body.innerHTML = ''; });
 
-describe('no popups on the web', () => {
-  it('keeps the stack empty whatever is said, and draws none', () => {
-    fail('Failed'); pushToast({ title: 'Told', level: 'info' }); pushDone({ title: 'Done', level: 'success' }); pushNews({ title: 'News', level: 'warning' });
-    expect(getState().toasts).toEqual([]);
+describe('no popups', () => {
+  it.each([['the web', true], ['the desktop', false]])('says what failed in its place on %s, and nothing of what worked', (_name, web) => {
+    build.web = web;
+    fail('Failed'); pushToast({ title: 'Told', level: 'info' }); pushDone({ title: 'Done', level: 'success' });
     expect(list().map((x) => x.title)).toEqual(['Failed', 'Told']);
-    setState({ toasts: [{ id: 'x', title: 'Slipped in', level: 'error', ts: 1 }] });
-    expect(renderToStaticMarkup(createElement(Toaster))).toBe('');
   });
 
-  it('has one stack in the code, which the web build does not draw, and one way into it', () => {
+  it('has no stack of notices in the code', () => {
     const root = join(__dirname, '..');
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => join(root, f));
     const having = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f).replaceAll('\\', '/')).sort();
-    expect(having(/<ToastSurface\b|data-toast-stack=|data-toast-stack\b(?=[^\]]*>)/)).toEqual(['features/notifications/Toaster.tsx']);
-    expect(having(/\btoasts:\s*\[\.\.\./)).toEqual(['lib/store.ts']);
+    expect(having(/<Toaster\b|<ToastSurface\b|data-toast-stack/)).toEqual([]);
+    expect(having(/\btoasts:\s*\[/)).toEqual([]);
     expect(having(/from ['"](sonner|react-hot-toast|react-toastify|notistack|@radix-ui\/react-toast)['"]/)).toEqual([]);
-  });
-
-  it('leaves the desktop app its notices', () => {
-    build.web = false;
-    fail('Failed'); pushDone({ title: 'Done', level: 'success' }); pushNews({ title: 'News', level: 'warning' });
-    expect(getState().toasts.map((x) => x.title)).toEqual(['Failed', 'Done', 'News']);
-    expect(list()).toEqual([]);
   });
 });
 

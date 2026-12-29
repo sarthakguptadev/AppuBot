@@ -5,7 +5,7 @@ import { NoticeCard } from '../chat/NoticeCard';
 import { ui, useStore } from '../../lib/store';
 import { openBilling, useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { brainOwnView, cloudPhase } from './cloudView';
+import { cloudItself, cloudPhase } from './cloudView';
 import { useT } from '../../lib/i18n';
 import { exportOnlyText, onHoldText } from './names';
 
@@ -42,7 +42,7 @@ export function CloudStateNotice() {
   const busy = useCloud((s) => s.busy);
   const paused = useCloud((s) => !!planPaused(s.view));
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
-  const itself = useCloud((s) => brainOwnView(s.view));
+  const itself = useCloud((s) => cloudItself(s.view));
   switch (kind) {
     case null: return null;
     case 'on-hold':

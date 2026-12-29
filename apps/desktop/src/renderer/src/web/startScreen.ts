@@ -1,9 +1,8 @@
-// The web app's page before the app is in (web.html's `#start`): AppuBot's logo alive in the middle of one flat colour.
+// The page before the app is in (`#start`: web.html's own, and in the desktop window the same one, scripts/startMark.mjs): AppuBot's logo alive in the middle of one flat colour.
 // The app loads and draws behind it at full speed. Once what opens is there with its messages, and the logo has played one
 // whole beat, the colour fades off the app and the logo glides to its place over the rail (TabRow.tsx); where the window has
 // no such place (a phone's), it goes where it stands. A key or a click sends it off at once, and what was typed goes to the
 // chat. A tab nobody sees, and whoever asked for less motion, get the app as soon as it's there.
-import { IS_WEB } from '../lib/platform';
 
 /** the beat: it arrives, blinks, looks to a side and back (web.html's moves up to here), from its own first paint */
 export const BEAT_MS = 1500;
@@ -21,12 +20,12 @@ const LEAVE_MS = 260;
 const TRAVEL = 'cubic-bezier(0.45, 0.1, 0.25, 1)';
 const SETTLE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
-const start = (): HTMLElement | null => (IS_WEB && typeof document !== 'undefined' ? document.getElementById('start') : null);
+const start = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.getElementById('start'));
 
-/** the logo has the whole window (always false off the web) */
+/** the logo has the whole window (never in the small windows, which have none) */
 export const startShown = (): boolean => { const el = start(); return !!el && !el.hidden && !el.hasAttribute('data-in'); };
 
-/** the logo as the page has it, for a load after the app was in ('' off the web) */
+/** the logo as the page has it, for a load after the app was in ('' where there is none) */
 export const startLogo = (): string => start()?.querySelector('.appu')?.innerHTML ?? '';
 
 /** From where it is now, through `steps`, to its plain shape. */

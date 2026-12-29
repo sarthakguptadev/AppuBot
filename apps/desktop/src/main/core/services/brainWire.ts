@@ -40,7 +40,7 @@ export function wirePathOk(path: string, method: 'GET' | 'POST'): boolean {
   const safe = safeGatewayPath(path);
   if (!safe) return false;
   const bare = safe.replace(/[?#].*$/, '');
-  if (method === 'POST') return bare === '/api/files' || bare === EXPORT_PATH;
+  if (method === 'POST') return bare === '/api/files' || bare === EXPORT_PATH || /^\/files\/[^/]+\/small$/.test(bare);
   return /^\/(files|pages|dashboard-pages)\/[^/]+$/.test(bare) || bare === '/api/health';
 }
 

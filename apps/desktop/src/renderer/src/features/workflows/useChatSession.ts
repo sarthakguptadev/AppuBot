@@ -4,7 +4,7 @@
 // person's own edits meanwhile left out), with the changed steps flashed. A card can be undone and redone.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react';
 import type { Message, Workflow, WorkflowChatPick, WorkflowChatStep, WorkflowNode } from '@appubot/protocol';
-import { changeItems, onBoard, patchBoard, pickChanges, touchedIds, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
+import { changeItems, onBoard, patchBoard, touchedIds, workflowTurnBoard, workflowTurnCard, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { loadConversation } from '../../lib/actions';
 import { upload } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
@@ -14,7 +14,7 @@ import type { BoardHandle } from './Board';
 import { workflowsNow } from './workflowsClient';
 import { loadWorkflowChat, onChatEdit, onOwnChange, pickWorkflowChatModel, sendWorkflowChat, stopWorkflowChat, useWorkflowChats } from './workflowChatClient';
 import { useThreadAsks } from './steps/StepAsks';
-import { chatEntries, keptFor, shownMessage, stepLabel, undoBlocked, withNote, workingOn, type ChatCard, type CursorRun } from './chatSession';
+import { chatEntries, keptFor, shownMessage, stepLabel, undoBlocked, withNote, workingOn, type CursorRun } from './chatSession';
 
 /** changed steps keep the outline this long */
 export const FLASH_MS = 2400;
@@ -27,7 +27,7 @@ interface Turn {
   focus: string[];
   edits: WorkflowChangeItem[];
   /** what the person changed by hand meanwhile */
-  mine: Set<string>;
+  others: Set<string>;
 }
 
 const marks = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -112,18 +112,15 @@ export function useChatSession(o: {
   /* ---------------------------------------------- a turn, followed */
   const startTurn = (before: WorkflowBoard, focus: string[]) => {
     runs += 1;
-    turn.current = { run: runs, before, focus, edits: [], mine: new Set() };
+    turn.current = { run: runs, before, focus, edits: [], others: new Set() };
     mark(focus, true);
     setCursor({ id: runs, state: 'working', focus, edits: [], items: [] });
   };
-  /** the bot's part of what changed from `before` to `after` */
-  const botsPart = (cur: Turn, after: WorkflowBoard) => pickChanges(cur.before, after, new Set([...touchedIds(cur.before, after)].filter((x) => !cur.mine.has(x))));
-
   useEffect(() => onChatEdit((e) => {
     const cur = turn.current;
     if (e.workflowId !== id || !cur) return;
     const listed = new Set(cur.edits.map((i) => i.id));
-    const fresh = changeItems(cur.before, botsPart(cur, e.after), nameOf).filter((i) => i.op !== 'removed' && !listed.has(i.id));
+    const fresh = changeItems(cur.before, workflowTurnBoard(cur, e.after), nameOf).filter((i) => i.op !== 'removed' && !listed.has(i.id));
     if (!fresh.length) return;
     cur.edits = [...cur.edits, ...fresh];
     setCursor({ id: cur.run, state: 'working', focus: cur.focus, edits: cur.edits, items: [] });
@@ -132,7 +129,7 @@ export function useChatSession(o: {
     const cur = turn.current;
     if (e.workflowId !== id || !cur) return;
     const bots = new Set(cur.edits.map((i) => i.id));
-    for (const x of touchedIds(e.before, e.after)) if (!bots.has(x)) cur.mine.add(x);
+    for (const x of touchedIds(e.before, e.after)) if (!bots.has(x)) cur.others.add(x);
   }), [id]);
 
   const settle = (cur: Turn) => {
@@ -141,13 +138,11 @@ export function useChatSession(o: {
     if (!k.open) { k.unread += 1; bump(); }
     const saved = workflowsNow().find((w) => w.id === id);
     const now: WorkflowBoard = saved ? { nodes: saved.nodes, edges: saved.edges } : boardRef.current.doc;
-    const after = botsPart(cur, now);
-    const items = changeItems(cur.before, after, nameOf);
-    if (!items.length) { setCursor({ id: cur.run, state: 'stopped', focus: [], edits: [], items: [] }); return; }
-    const card: ChatCard = { id: `change-${cur.run}-${Date.now()}`, anchorId: lastReply(), items, undone: false, before: cur.before, after };
+    const card = workflowTurnCard(cur, now, { id: `change-${cur.run}-${Date.now()}`, anchorId: lastReply(), name: nameOf });
+    if (!card) { setCursor({ id: cur.run, state: 'stopped', focus: [], edits: [], items: [] }); return; }
     k.cards = [...k.cards, card];
     bump();
-    const shown = items.filter((i) => i.op !== 'removed');
+    const shown = card.items.filter((i) => i.op !== 'removed');
     setCursor({ id: cur.run, state: 'applied', focus: [], edits: cur.edits, items: shown });
     flash(shown.map((i) => i.id));
   };

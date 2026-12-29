@@ -7,6 +7,7 @@ const rpcMock = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock }));
 
 import { GatewayError } from '../../lib/gateway';
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
 
@@ -16,7 +17,8 @@ const room = () => getState().groupMessages.g1 ?? [];
 
 beforeEach(() => {
   rpcMock.mockReset();
-  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {}, toasts: [] });
+  resetSaid();
+  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {} });
 });
 
 describe('posting to a room', () => {
@@ -32,7 +34,7 @@ describe('posting to a room', () => {
     rpcMock.mockRejectedValue(new GatewayError('denied', 'no'));
     expect(await sendGroupMessage('g1', 'g1', 'hello')).toBe(false);
     expect(room()).toEqual([]);
-    expect(getState().toasts.length).toBe(1);
+    expect(useSaid.getState().list.length).toBe(1);
   });
 
   it('sends nothing for an empty draft', async () => {

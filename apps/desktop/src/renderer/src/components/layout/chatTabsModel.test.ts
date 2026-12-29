@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeTab, closeTabsWhere, cycleTab, dropGone, moveTab, openTab, openingTab, readSaved, screenTab, shownTabs, tabsKey, writeSaved } from './chatTabsModel';
+import { closeTab, closeTabsWhere, cycleTab, dropGone, moveTab, openingTab, readSaved, tabsKey } from './chatTabsModel';
 
 const lists = (bots: string[], groups: string[] = []) => ({ bots: bots.map((id) => ({ id })), groups: groups.map((id) => ({ id })) });
 const memory = () => {
@@ -8,23 +8,6 @@ const memory = () => {
 };
 
 describe('the chat tabs', () => {
-  it('name the chat on screen: a room, else a bot, and none behind a page or with no chat open', () => {
-    expect(screenTab({ selectedBotId: 'ada', selectedGroupId: null, mainPage: null })).toBe('b:ada');
-    expect(screenTab({ selectedBotId: 'ada', selectedGroupId: 'team', mainPage: null })).toBe('g:team');
-    expect(screenTab({ selectedBotId: 'ada', selectedGroupId: null, mainPage: 'workflows' })).toBeNull();
-    expect(screenTab({ selectedBotId: null, selectedGroupId: null, mainPage: null })).toBeNull();
-  });
-
-  it('add a chat opened at the end, once', () => {
-    expect(openTab(['b:ada'], 'g:team')).toEqual(['b:ada', 'g:team']);
-    expect(openTab(['b:ada', 'g:team'], 'b:ada')).toEqual(['b:ada', 'g:team']);
-  });
-
-  it('draw the open ones that still exist, and always the one on screen', () => {
-    expect(shownTabs(['b:ada', 'b:gone', 'g:team'], lists(['ada'], ['team']), 'b:ada')).toEqual(['b:ada', 'g:team']);
-    expect(shownTabs(['b:ada'], lists(['ada', 'local:1']), 'b:local:1')).toEqual(['b:ada', 'b:local:1']);
-  });
-
   it('close the one on screen to its neighbour: the right one, else the left, else none', () => {
     expect(closeTab(['b:a', 'b:b', 'b:c'], 'b:b', 'b:b')).toEqual({ ids: ['b:a', 'b:c'], next: 'b:c' });
     expect(closeTab(['b:a', 'b:b', 'b:c'], 'b:c', 'b:c')).toEqual({ ids: ['b:a', 'b:b'], next: 'b:b' });
@@ -64,20 +47,21 @@ describe('the chat tabs', () => {
     expect(dropGone(['b:a'], lists(['a', 'local:1']), lists(['a', 'z']))).toEqual(['b:a']);
   });
 
-  it('open a computer on its tab on screen last, its first open one, or none once every tab was closed', () => {
+  it('open a computer on its tab on screen last, or its first open one', () => {
     const l = lists(['a', 'b'], ['team']);
     expect(openingTab(null, l)).toBeUndefined();
     expect(openingTab({ ids: ['b:a', 'b:b'], on: 'b:b' }, l)).toEqual({ botId: 'b', groupId: null });
     expect(openingTab({ ids: ['b:a', 'b:b'], on: 'b:gone' }, l)).toEqual({ botId: 'a', groupId: null });
     expect(openingTab({ ids: ['b:b', 'g:team'], on: 'g:team' }, l)).toEqual({ botId: 'a', groupId: 'team' });
-    expect(openingTab({ ids: [], on: null }, l)).toEqual({ botId: null, groupId: null });
+    // (kept empty when a computer was opened before its lists had come: its own choice)
+    expect(openingTab({ ids: [], on: null }, l)).toBeUndefined();
     expect(openingTab({ ids: ['b:gone'], on: 'b:gone' }, l)).toBeUndefined();
   });
 
-  it('are kept per computer, without chats the computer hasn\'t made yet', () => {
+  it('are read per computer as a version from before the row kept them', () => {
     const store = memory();
-    writeSaved(store, 'local', { ids: ['b:a', 'b:local:1', 'g:team'], on: 'b:local:1' });
-    writeSaved(store, 'cloud', { ids: ['b:x'], on: 'b:x' });
+    store.setItem(tabsKey('local'), JSON.stringify({ ids: ['b:a', 'g:team'], on: null }));
+    store.setItem(tabsKey('cloud'), JSON.stringify({ ids: ['b:x'], on: 'b:x' }));
     expect(readSaved(store, 'local')).toEqual({ ids: ['b:a', 'g:team'], on: null });
     expect(readSaved(store, 'cloud')).toEqual({ ids: ['b:x'], on: 'b:x' });
     expect(readSaved(store, 'server:1')).toBeNull();

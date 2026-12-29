@@ -5,7 +5,7 @@
  * lib/macName.ts), described in sentences as "Acme's AppuBot computer". Internal code names (`cloud*`,
  * `cloudAccount.*`) stay. The desktop's own words live here; the ones both apps show are in chat-core's `cloud.ts`.
  */
-import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, shortDate } from '@appubot/chat-core';
+import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, computerDisplayName, keepDaysText, shortDate } from '@appubot/chat-core';
 import { t } from '../../lib/i18n';
 
 /** "your AppuBot computer" mid-sentence */
@@ -15,9 +15,11 @@ export const CLOUD_ITSELF = 'AppuBot Cloud';
 /** "Your AppuBot computer" at the start of a sentence */
 export const yourComputerCap = (): string => t('cloud.names.yourComputerCap');
 
-/** "Acme’s AppuBot computer" */
+/** "Acme’s AppuBot computer", a person's plan "Sam’s Cloud Computer" */
 export function teamComputerLong(teamName: string | undefined): string {
   const n = teamName?.trim();
+  // a person's own plan is already named as theirs ("Sam’s")
+  if (n && /[’']s?$/.test(n)) return computerDisplayName({ team: n });
   return n ? t('cloud.names.teamComputer', { team: n }) : t('cloud.names.theTeamComputer');
 }
 

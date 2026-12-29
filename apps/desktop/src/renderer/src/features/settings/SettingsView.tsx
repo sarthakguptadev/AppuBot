@@ -227,8 +227,8 @@ function SettingsContent({ said }: { said: Spot }) {
           {/* the title alone (what is on the page stays its tooltip and the search's) */}
           {inner ? null : <h1 title={page.description} className={cn(SETTINGS_PAGE_TITLE, 'truncate')}>{page.label}</h1>}
           <div ref={setHead} className="settings-inner-head -my-1 flex [--tile-on:var(--ab-content)] min-w-0 flex-1 items-center gap-3.5 empty:hidden" />
-          {/* every computer's bots showing: which computer a computer's page is, and where its changes go */}
-          {settingsPageIsComputers(section) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
+          {/* every computer's bots showing: which computer a computer's page is, and where its changes go; on a phone a view inside the page has the width for its own name */}
+          {settingsPageIsComputers(section) && !(narrow && inner) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
         </header>
       </div>
       <SaidHere spot={said} className="mx-auto w-full max-w-4xl shrink-0 px-8 pt-2" />

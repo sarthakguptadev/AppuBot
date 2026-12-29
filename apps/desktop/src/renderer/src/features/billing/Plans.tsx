@@ -10,9 +10,8 @@ import { t as tr, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { buyCloud, changePlan, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
-import { cloudPhase, extraComputers, hasPersonalPlan, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
+import { cloudPhase, extraComputers, hasPersonalPlan, ownComputerName, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
-import { ownCloudName } from '../cloud/thisComputer';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
 import { changeWords, type Pending } from './Billing';
 import { plansFor, plansToBilling, type PlansShown } from './billingRoute';
@@ -168,7 +167,7 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
   const [asking, setAsking] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const title = shown.kind === 'own' ? t('billing.chooser.own') : extra ? t('billing.chooser.team', { team: extra.name }) : entry ? t('billing.chooser.team', { team: entry.team.name }) : t('billing.chooser.theTeam');
-  const line = shown.kind === 'own' ? ownCloudName(view) : extra ? extra.name : entry ? computerDisplayName({ team: entry.team.name }) : undefined;
+  const line = shown.kind === 'own' ? ownComputerName(view) : extra ? extra.name : entry ? computerDisplayName({ team: entry.team.name }) : undefined;
   const used = entry?.team.used ?? 0;
   const blocked = entry && choice.members < used ? t('billing.chooser.blocked', { people: peopleText(used), team: entry.team.name }) : undefined;
 

@@ -1,8 +1,9 @@
-// What the web app has to say, said in its place: nothing pops up there. A press that failed is told where the press
+// What the app has to say, said in its place: nothing pops up. A press that failed is told where the press
 // was (its row, its dialog, its page, or over the message box of its chat); a place is any part of the window that
-// carries `data-said` and draws `SaidHere` (components/ui/Said.tsx). `pushToast` (store.ts) ends up here on the web.
+// carries `data-said` and draws `SaidHere` (components/ui/Said.tsx). `pushToast` (store.ts) ends up here.
 import { create } from 'zustand';
 import { IS_WEB } from './platform';
+import { playSound } from './sounds';
 
 /**
  * `row`: a row, a card or a form. `layer`: a dialog or a viewer, over all that opened before it. `page` and `chat`: what
@@ -115,7 +116,7 @@ export function pressed(target: EventTarget | null): void {
 /** Where the person just pressed, to keep for a call that may fail later. */
 export function pressedHere(): Place {
   const last = presses.at(-1);
-  if (!IS_WEB || !last || Date.now() - last.ts > PRESS_MS) return NOWHERE;
+  if (!last || Date.now() - last.ts > PRESS_MS) return NOWHERE;
   const ids: string[] = [];
   for (const p of [...presses].reverse()) {
     ids.push(...p.ids);
@@ -126,13 +127,13 @@ export function pressedHere(): Place {
 
 /** A press started something: what had failed around it is answered by it. */
 export function tryingAgain(): void {
-  if (!IS_WEB || !useSaid.getState().list.length) return;
+  if (!useSaid.getState().list.length) return;
   const from = pressedHere();
   unsay((x) => (x.level === 'error' || x.level === 'warning') && x.from.ids.length > 0 && x.ts < from.ts && !!x.at && from.ids.includes(x.at));
 }
 
 let watching = false;
-/** Follows the person's presses. Once, as the web app starts. */
+/** Follows the person's presses. Once, as a window starts. */
 export function watchPresses(): void {
   if (watching) return;
   watching = true;
@@ -155,6 +156,7 @@ export function say({ at, from = pressedHere(), sticky, ...x }: ToSay): string {
   const id = x.id ?? `said${++seq}`;
   const life = x.life ?? (sticky || x.busy || x.level === 'error' || x.level === 'warning' ? undefined : NEWS_MS);
   const place = at ?? spotFor(from);
+  if (x.level === 'error' && !IS_WEB) playSound('error');
   useSaid.setState((s) => ({
     list: [
       ...s.list.filter((o) => o.id !== id && !(o.at === place && o.title === x.title && o.body === x.body)),
@@ -188,7 +190,7 @@ export async function failuresOf(work: () => void | Promise<void>): Promise<Said
   const before = new Set(useSaid.getState().list.map((x) => x.id));
   const from = pressedHere();
   await work();
-  if (!IS_WEB || !from.ids.length) return [];
+  if (!from.ids.length) return [];
   return useSaid.getState().list.filter((x) => !before.has(x.id) && x.from.ids[0] === from.ids[0] && (x.level === 'error' || x.level === 'warning'));
 }
 

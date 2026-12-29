@@ -8,13 +8,7 @@ import { BotAvatar, Button, Menu, cn } from '../../components/ui';
 import { CHECK_PATH, Plus } from '../../components/ui/icons';
 import { ui } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { nextDay } from './plan';
 import './planning.css';
-
-/** the first day on screen whose clock changes (its offset at its start differs from the next day's), if any */
-export function clockChangeIn(days: readonly number[]): number | undefined {
-  return days.find((d) => new Date(d).getTimezoneOffset() !== new Date(nextDay(d)).getTimezoneOffset());
-}
 
 /** A band over the calendar: the clocks change on a day on screen. */
 export function ClockBand({ day }: { day: number }) {

@@ -4,7 +4,7 @@ import {
   cloudText, teamLoginsOptions, peopleText, priceText, seatDropOffer, shortDate,
   computerDisplayName, contactPill, planSeatsText, teamRoleNote, workPrice,
 } from '@appubot/chat-core';
-import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
+import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
 import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
 import { Badge, Button, CachedImg, Dialog, FIELD_LABEL, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
@@ -19,7 +19,7 @@ import {
 } from './cloudAccount';
 import { forgetTeamCloud } from './cloudClient';
 import { openSupport } from '../support/support';
-import { cloudPhase, inviteEmails, memberRows, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
+import { brainOwnView, cloudPhase, inviteEmails, memberRows, ownComputerName, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
 import { teamComputerLong } from './names';
 import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from './PlanParts';
 
@@ -117,6 +117,10 @@ export function InvitesGroup({ view }: { view: CloudAccountView }) {
 // Seats
 
 /** "−  5 seats  +" */
+/** what people are invited to and removed from: the person's own cloud, a shared plan's computer, or a team by its bare name */
+const placeName = (view: CloudAccountView, team: CloudTeam): string =>
+  !team.workspace ? team.name : team.id === view.account?.id && brainOwnView(view) ? ownComputerName(view) : computerDisplayName({ team: team.name });
+
 function SeatStepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   const t = useT();
   return (
@@ -246,7 +250,7 @@ export function TeamHeader({ view, t: entry, onInvite, onSeats }: { view: CloudA
     <>
       <PlanCardBox
         tile={<TeamTile name={team.name} size={52} />}
-        title={<span className="text-lead">{mine && view.account?.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: team.name })}</span>}
+        title={<span className="text-lead">{mine && brainOwnView(view) ? ownComputerName(view) : mine && view.account?.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: team.name })}</span>}
         badges={admin && !team.workspace ? <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={t('cloud.teams.renameAria', { team: team.name })} onClick={() => setRenaming(true)} /> : null}
         line={team.workspace ? undefined : t('cloud.teams.line', { computer: teamComputerLong(team.name) })}
         actions={admin ? <Button size="md" variant="primary" icon={UserPlus} onClick={onInvite}>{t('cloud.teams.invitePeople')}</Button> : null}
@@ -394,7 +398,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
             ...(team.workspace ? [] : [{ label: role === 'admin' ? t('cloud.teams.makeMember') : t('cloud.teams.makeAdmin'), icon: User, onSelect: () => void setMemberRole(team.id, r.id, role === 'admin' ? 'member' : 'admin') }]),
             { label: t('cloud.teams.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
             'separator',
-            { label: t('cloud.teams.removeFrom', { team: team.workspace ? computerDisplayName({ team: team.name }) : team.name }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
+            { label: t('cloud.teams.removeFrom', { team: placeName(view, team) }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
           ];
           return (
             <div key={r.id} className={cn(ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
@@ -471,7 +475,7 @@ function RemoveDialog({ view, t: entry, removing, onClose }: { view: CloudAccoun
       onClose={onClose}
       size="md"
       title={removing?.invited ? t('cloud.teams.takeBackAsk', { email: removing.email }) : t('cloud.teams.removeAsk', { email: removing?.email ?? '' })}
-      description={removing?.invited ? t('cloud.teams.linkStops') : t('cloud.teams.theyLose', { team: team.workspace ? computerDisplayName({ team: team.name }) : team.name })}
+      description={removing?.invited ? t('cloud.teams.linkStops') : t('cloud.teams.theyLose', { team: placeName(view, team) })}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
@@ -574,7 +578,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
       open={open}
       onClose={onClose}
       size="md"
-      title={t('cloud.teams.inviteTo', { team: ws ? computerDisplayName({ team: team.name }) : team.name })}
+      title={t('cloud.teams.inviteTo', { team: placeName(view, team) })}
       description={t('cloud.teams.invite.desc', { seats: [free ? tn('cloud.teams.seatsLeft', free) : t('cloud.teams.noSeatsLeft'), per && !ws ? t(interval === 'yearly' ? 'cloud.teams.extraYear' : 'cloud.teams.extraMonth', { price: per.display }) : ''].filter(Boolean).join(' · ') })}
       footer={(
         <>

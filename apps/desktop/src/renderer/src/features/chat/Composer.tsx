@@ -23,7 +23,7 @@ import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, pickBrowserFiles, withFileLines, type PendingImage } from './attachments';
-import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
+import { DRAFT_EVENT, draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
 import { prepareUploads } from '../../lib/gateway';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
@@ -323,6 +323,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     return () => window.removeEventListener(DROP_EVENT, onDrop);
   }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
+  // words added to its draft from elsewhere (draftTo.ts: the Dashboard's own window asks the bot)
+  useEffect(() => {
+    const onDraft = (e: Event) => { if ((e as CustomEvent<string>).detail === draftKey) { setText(drafts.get(draftKey) ?? ''); ta.current?.focus(); } };
+    window.addEventListener(DRAFT_EVENT, onDraft);
+    return () => window.removeEventListener(DRAFT_EVENT, onDraft);
+  }, [draftKey]);
 
   // the "/" menu of the agent's commands is off (owner's call, 2026-11-07): a "/" is just text, and a typed command
   // still reaches the agent as it is; the context ring's Compact sends /compact itself

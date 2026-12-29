@@ -72,7 +72,8 @@ export function AddComputerCards({ onClose, onServer }: { onClose: () => void; o
   return serverCard ? <OfferCards>{serverCard}</OfferCards> : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>;
 }
 
-function ServerSetupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Your own server's steps in a dialog: the line to run, then the server found (Add a computer, Settings › Devices). */
+export function ServerSetupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const setup = useServerSetup(onClose);
   const [name, setName] = useState('');
   const [named, setNamed] = useState(false);

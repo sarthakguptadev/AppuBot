@@ -10,7 +10,6 @@ import { threadMenuItems } from './rowMenus';
 import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { ui, upsertThreads, useStore } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 import { actOn } from '../../features/cloud/awayActions';
 import { openOnComputer } from '../../features/cloud/openOn';
 
@@ -64,7 +63,7 @@ export function BotThreads({ bot, away }: { bot: Bot; away?: AwayThreads }) {
   const reduced = !!useReducedMotion();
   const here = useStore((s) => s.threads);
   const all = away ? away.threads : here;
-  const onScreenId = useStore((s) => (away || (TAB_ROW && s.mainPage) ? null : s.selectedThreadId));
+  const onScreenId = useStore((s) => (away || s.mainPage ? null : s.selectedThreadId));
   const unread = useStore((s) => s.unread);
   const pendingHere = useStore((s) => s.pendingPermissions);
   const pending = away ? away.asks ?? [] : pendingHere;

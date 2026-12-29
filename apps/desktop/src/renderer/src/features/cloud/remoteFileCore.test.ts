@@ -104,6 +104,14 @@ describe('RemoteFileLoader', () => {
     expect(s.fetched).toEqual(['bad1', 'bad1']);
   });
 
+  test('with a disk, a picture that went up from here still sends its small copy', () => {
+    const s = setup();
+    const given: string[] = [];
+    const loader = new RemoteFileLoader({ ...s.deps, giveSmall: (r, b, type) => { given.push(`${r.id} ${b.length} ${type}`); } });
+    loader.sent(ref('mine'), new Uint8Array(10), 'image/webp');
+    expect(given).toEqual(['mine 10 image/webp']);
+  });
+
   test('in a browser a picture shows from the computer’s small copy; opened, it is the whole one', async () => {
     const s = setup({ disk: false });
     const asked: string[] = [];

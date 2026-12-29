@@ -225,18 +225,21 @@ export class AnalyticsClient {
     this.setGroup(o.group === undefined ? accountId : o.group);
     const traits = cleanProfileTraits(o.traits as Record<string, unknown> | undefined);
     if (was === accountId && !Object.keys(traits).length) return;
-    void this.post('/identify', 'client_id', {
+    void this.identified({
       websiteId: this.o.clientId, profileId: accountId, anonymousId: this.anonymousId, anonymizeVisitorIds: false,
       ...(Object.keys(traits).length ? { traits } : {}),
     });
   }
+
+  /** one that couldn't be sent is let go: nothing of the app waits on it */
+  private identified(body: Record<string, unknown>): Promise<unknown> { return this.post('/identify', 'client_id', body).catch(() => undefined); }
 
   /** traits on the signed-in profile (the onboarding's "Where did you hear about AppuBot?") */
   setTraits(traits: ProfileTraits): void {
     const profile = this.profileId;
     const clean = cleanProfileTraits(traits as Record<string, unknown>);
     if (!profile || !Object.keys(clean).length) return;
-    void this.post('/identify', 'client_id', { websiteId: this.o.clientId, profileId: profile, anonymousId: this.anonymousId, anonymizeVisitorIds: false, traits: clean });
+    void this.identified({ websiteId: this.o.clientId, profileId: profile, anonymousId: this.anonymousId, anonymizeVisitorIds: false, traits: clean });
   }
 
   /** the paying account each event belongs to; null: none */

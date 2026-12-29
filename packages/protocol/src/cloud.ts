@@ -652,6 +652,15 @@ export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you']);
 export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional(), owners: z.array(z.string()).optional().catch(undefined) });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
+/**
+ * A notice of a cloud the core follows for itself (the account's brain, a shared plan's or team's), as it was said there:
+ * `computer` names that cloud (`cloud`, `cloud:<team>`). The window marks that cloud by it while another is on screen.
+ */
+export const CloudSaidSchema = z.object({
+  computer: z.string(), id: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']),
+  kind: z.enum(['question', 'approval']).optional(), threadId: z.string().optional(), groupId: z.string().optional(),
+});
+export type CloudSaid = z.infer<typeof CloudSaidSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */
 export const CloudNoticesSchema = z.object({ seq: z.number().int().nonnegative(), items: z.array(CloudNoticeSchema) });
 export type CloudNotices = z.infer<typeof CloudNoticesSchema>;
@@ -762,8 +771,12 @@ export type CloudServerClaim = z.infer<typeof CloudServerClaimSchema>;
  */
 export const CloudServerClaimState = z.enum(['waiting', 'found', 'done', 'expired']);
 export type CloudServerClaimState = z.infer<typeof CloudServerClaimState>;
+/** a relay the account service names in place of AppuBot Connect's own */
+const RelayUrl = z.string().regex(/^wss?:\/\/[^\s/]+$/);
 export const CloudServerClaimStatusSchema = z.object({
   state: CloudServerClaimState,
+  /** while it waits: when the code runs out, once that is later than the claim said (the server is downloading) */
+  expiresAt: Ms.optional(),
   server: z.object({ id: z.string(), hostName: z.string(), specs: CloudServerSpecsSchema, check: z.string() }).optional(),
 });
 export type CloudServerClaimStatus = z.infer<typeof CloudServerClaimStatusSchema>;
@@ -793,6 +806,7 @@ export type CloudServerRedeemRequest = z.infer<typeof CloudServerRedeemRequestSc
 export const CloudServerRedeemResponseSchema = z.object({
   computerId: z.string(), ownerId: z.string(), backendToken: z.string(), backendUrl: z.string().url(),
   grantKeys: z.array(PublicKey).min(1).max(8), check: z.string(),
+  relay: RelayUrl.optional(),
 });
 export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponseSchema>;
 /**
@@ -803,6 +817,7 @@ export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponse
 export const CloudServerGrantSchema = z.object({
   grant: z.string().min(1).max(PAIR_GRANT_MAX), room: z.string().regex(ROOM_ID_RE), key: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), expiresAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerGrant = z.infer<typeof CloudServerGrantSchema>;
 
@@ -1185,6 +1200,7 @@ export const CloudServerConnectionSchema = z.object({
   computer: z.string(),
   room: z.string().regex(ROOM_ID_RE), key: z.string(), token: z.string(), deviceId: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), pairedAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerConnection = z.infer<typeof CloudServerConnectionSchema>;
 
@@ -1314,8 +1330,8 @@ export const CloudGatewayMethods = {
 export const CloudGatewayEvents = {
   /** the view changed (a poll, a sign-in, a checkout landing) */
   'cloudAccount.updated': CloudAccountViewSchema,
-  /** a cloud notice while the window is hidden (§5.8 item 8): the Mac raises an OS notification */
-  'cloudAccount.notice': CloudNoticeSchema,
+  /** a cloud notice (§5.8 item 8): the Mac raises an OS notification while the window is hidden */
+  'cloudAccount.notice': z.union([CloudSaidSchema, CloudNoticeSchema]),
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------

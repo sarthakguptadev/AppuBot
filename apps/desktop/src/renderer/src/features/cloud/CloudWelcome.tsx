@@ -32,9 +32,11 @@ import { STEP_WORDS, estimateBytes, findClash, listNames, summaryText, trimmedTe
 import { GroupMembers } from '../transfer/GroupMembers';
 import { useTransfer, type Transfer } from '../transfer/useTransfer';
 import { useCloud } from './cloudAccount';
-import { ownComputerName } from './cloudView';
+import { brainOwnView, ownComputerName } from './cloudView';
+import { CLOUD_ITSELF } from './names';
 import { CloudTile } from './PlanParts';
 import { CloudConnectButton } from './CloudAgentLogin';
+import { useOwnAiLocked } from '../billing/Locked';
 import { EASE_OUT } from '../../lib/motion';
 import { TaskCheck } from '../../components/rare/TaskCheck';
 import { openMarketApps } from '../marketplace/marketplaceStore';
@@ -64,6 +66,9 @@ const SLIDE = {
 const size = (n: number) => bytes(n) || '0 B';
 const figureOf = (item: ExportableBot) => (item.character ? { body: item.character.body, face: item.character.face } : item.bot.shape);
 
+/** the person's own cloud, where their bots have no computer of their own: it is called by its name */
+const useCloudItself = (teamName?: string, named?: string): boolean => useCloud((s) => !teamName && !named && brainOwnView(s.view));
+
 export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-welcome' }> | null }) {
   const t = useT();
   const open = !!modal;
@@ -72,12 +77,13 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
   // the team it was opened for stays while the screen fades out
   const [last, setLast] = useState(modal);
   useEffect(() => { if (modal) setLast(modal); }, [modal]);
+  const itself = useCloudItself((modal ?? last)?.teamName, (modal ?? last)?.name);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open ? (
         <motion.div
-          key="cloud-welcome" {...said.here} role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
+          key="cloud-welcome" {...said.here} role="dialog" aria-modal="true" aria-label={itself ? CLOUD_ITSELF : t('cloud.welcome.aria')}
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
@@ -93,7 +99,8 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
 function Flow({ teamName, named, onClose }: { teamName?: string; /** one more computer of the person's own: its name */ named?: string; onClose: () => void }) {
   const t = useT();
   const view = useCloud((s) => s.view);
-  const name = named ?? (teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view));
+  const itself = useCloudItself(teamName, named);
+  const name = named ?? (teamName ? computerDisplayName({ team: teamName }) : itself ? CLOUD_ITSELF : ownComputerName(view));
   const transfer = useTransfer({ only: worthBringing });
   // a team's computer is shared: nothing of one person's goes there by a default; nor to one more computer of the
   // person's own, which starts empty
@@ -135,8 +142,8 @@ function Flow({ teamName, named, onClose }: { teamName?: string; /** one more co
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="flex min-h-0 flex-1 flex-col">
-          {step === 'start' ? <Start name={name} teamName={teamName} tint={named} looking={looking} onNext={next} /> : null}
-          {step === 'transfer' ? <TransferStep t={transfer} onNext={() => goTo('next')} onBack={back} /> : null}
+          {step === 'start' ? <Start name={name} teamName={teamName} itself={itself} tint={named} looking={looking} onNext={next} /> : null}
+          {step === 'transfer' ? <TransferStep t={transfer} itself={itself} onNext={() => goTo('next')} onBack={back} /> : null}
           {step === 'next' ? <NextStep onBack={busy ? undefined : back} onClose={onClose} /> : null}
         </motion.div>
       </AnimatePresence>
@@ -160,8 +167,8 @@ function Progress({ at, of }: { at: number; of: number }) {
 
 /* ------------------------------------------------------------------ 1: the computer is ready */
 
-function Start({ name, teamName, tint, looking, onNext }: {
-  name: string; teamName?: string;
+function Start({ name, teamName, itself, tint, looking, onNext }: {
+  name: string; teamName?: string; itself: boolean;
   /** one more computer of the person's own: its name, for its cloud's colour */
   tint?: string | undefined;
   /** this Mac's bots are still being read */
@@ -170,7 +177,7 @@ function Start({ name, teamName, tint, looking, onNext }: {
 }) {
   const t = useT();
   const { machine } = machineParams();
-  const title = teamName ? t('cloud.welcome.readyTeam', { name }) : t('cloud.welcome.ready');
+  const title = teamName || itself ? t('cloud.welcome.readyTeam', { name }) : t('cloud.welcome.ready');
   const action = (
     <Button size="xl" variant="primary" iconRight={looking ? undefined : ArrowRight} disabled={looking} onClick={onNext} className="min-w-[150px]" autoFocus>
       {looking ? <><Spinner size={14} />{t('cloud.welcome.moment')}</> : t('cloud.welcome.continue')}
@@ -199,7 +206,7 @@ function holds(item: ExportableBot): string {
   ].filter(Boolean).join(' · ');
 }
 
-function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => void; onBack?: () => void }) {
+function TransferStep({ t: tr, itself, onNext, onBack }: { t: Transfer; itself: boolean; onNext: () => void; onBack?: () => void }) {
   const t = useT();
   const { machine } = machineParams();
   const bots = tr.mac?.bots ?? [];
@@ -244,7 +251,7 @@ function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => vo
             const ranItem = tr.ran?.find((x) => x.key === key);
             const state = ranItem ? tr.states[key] : undefined;
             const clash = tr.ran ? undefined : findClash(item.bot.name, tr.refs);
-            const trimmed = tr.ran || !pick.selected ? null : trimmedText(item, pick, tr.limit, { target: t('cloud.welcome.target'), machine });
+            const trimmed = tr.ran || !pick.selected ? null : trimmedText(item, pick, tr.limit, { target: itself ? CLOUD_ITSELF : t('cloud.welcome.target'), machine });
             return (
               <label key={item.bot.id} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'border-t border-[var(--ab-hairline)]', locked ? 'cursor-default' : 'cursor-pointer')}>
                 <Tick on={pick.selected} disabled={locked} onChange={(v) => tr.setPick(item.bot.id, { selected: v })} label={t('cloud.welcome.bring', { name: item.bot.name })} />
@@ -364,6 +371,8 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
   const [cheer, setCheer] = useState(0);
   useEffect(() => { const timer = setTimeout(() => setCheer(1), 500); return () => clearTimeout(timer); }, []);
   const go = (open: () => void) => () => { onClose(); open(); };
+  // a plan without the person's own AI has nothing to sign in to
+  const ownAiLocked = useOwnAiLocked();
   // the computer's agent list not read yet (or an older one without them): Settings › Agents instead
   const listsAi = useStore((s) => s.providers.some((p) => p.id === 'claude-code' || p.id === 'codex'));
   return (
@@ -384,14 +393,14 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
         </NextRow>
         {codes ? <div className="border-t border-[var(--ab-hairline)] px-4 py-3"><PhoneAppCodes size={84} /></div> : null}
         {/* signed in right here, the AI installed first where missing: never through the computer's screen */}
-        <NextRow icon={Blocks} title={t('cloud.welcome.ai')} line={t('cloud.welcome.ai.line')}>
+        {ownAiLocked ? null : <NextRow icon={Blocks} title={t('cloud.welcome.ai')} line={t('cloud.welcome.ai.line')}>
           {listsAi ? (
             <div className="flex items-center gap-2">
               <CloudConnectButton providerId="claude-code" label="Claude" />
               <CloudConnectButton providerId="codex" label="ChatGPT" />
             </div>
           ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>{t('cloud.signIn.button')}</Button>}
-        </NextRow>
+        </NextRow>}
         <NextRow icon={AppsAdd} title={t('cloud.welcome.apps')} line={t('cloud.welcome.apps.line')}>
           <Button size="sm" variant="secondary" onClick={go(() => openMarketApps())}>{t('cloud.welcome.connect')}</Button>
         </NextRow>

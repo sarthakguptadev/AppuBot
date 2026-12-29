@@ -53,6 +53,7 @@ import { useCloud } from './cloudAccount';
 import { useComputerFilter } from './computerFilter';
 import type { ComputerEntry } from './computers';
 import { mockCloudView } from '../../dev/mockCloud';
+import { tabsNow, watchChatTabs } from '../../components/layout/chatTabState';
 import { allShownNow, goesBackTo, openPageHere, openSettingsHere, pickHere, settingsPageIsComputers } from './allComputers';
 
 /** a cloud computer's client: named by the address it was made for, its settings saying whose they are */
@@ -176,5 +177,55 @@ describe('one computer picked in the sidebar', () => {
     expect(activeComputer()).toBe('cloud');
     await updateSettings({ chatView: 'everything' });
     expect(updatesOn()).toEqual(['own']);
+  });
+});
+
+describe('with the open tabs kept for each computer', () => {
+  let stop: () => void;
+  beforeEach(async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } });
+    await switchComputer('local');
+    setState({ bots: [{ id: 'mac-bot', name: 'Mac' } as never], selectedBotId: 'mac-bot', mainPage: null });
+    stop = watchChatTabs();
+    await settle();
+    await switchComputer('cloud');
+    await settle();
+    setState({ selectedBotId: 'own-bot', modal: null });
+    await settle();
+  });
+  afterEach(() => { stop(); vi.unstubAllGlobals(); });
+
+  it('keeps Settings up on this Mac, its own tab waiting behind, and then puts the cloud\'s back', async () => {
+    openSettingsHere();
+    await settle();
+    expect(getState().settingsSection).toBe('general');
+    expect(activeComputer()).toBe('local');
+    expect(tabsNow().on).not.toBeNull();
+    ui.closeSettings();
+    await settle();
+    expect(activeComputer()).toBe('cloud');
+    expect(getState().selectedBotId).toBe('own-bot');
+  });
+
+  it('keeps every page of one computer\'s up on this Mac', async () => {
+    for (const page of ['search', 'dashboard', 'library', 'planning', 'workflows', 'marketplace'] as const) {
+      openPageHere(page);
+      await settle();
+      expect([getState().mainPage, activeComputer()], page).toEqual([page, 'local']);
+      ui.closePage();
+      await settle();
+      expect(activeComputer(), page).toBe('cloud');
+    }
+  });
+
+  it('shows the tab of the computer picked in Settings once Settings closes', async () => {
+    openSettingsHere();
+    await settle();
+    await pickHere({ ...OWN, key: 'local', kind: 'local' });
+    await settle();
+    ui.closeSettings();
+    await settle();
+    expect([activeComputer(), getState().selectedBotId]).toEqual(['local', 'mac-bot']);
   });
 });

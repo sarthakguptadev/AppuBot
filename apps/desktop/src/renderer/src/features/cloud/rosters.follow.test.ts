@@ -13,6 +13,7 @@ vi.mock('../../lib/native', () => ({ native: () => ({ version: 'test' }) }));
 
 const { followRoster, keepRoster, stopFollowing, useAwayMoods, useRosters } = await import('./rosters');
 const { getState, setState } = await import('../../lib/store');
+const { useSaid } = await import('../../lib/said');
 
 const bot = (id: string): Bot => ({ id, name: id } as Bot);
 const thread = (id: string, extra: Partial<Thread> = {}): Thread => ({ id, botId: 'ada', commands: [], status: 'idle', updatedAt: 1, lastMessagePreview: '', ...extra } as Thread);
@@ -23,7 +24,7 @@ const mood = (threadId = 't1') => useAwayMoods.getState().moods[K]?.[threadId];
 beforeEach(() => {
   useRosters.setState({ lists: {} });
   useAwayMoods.setState({ moods: {} });
-  setState({ toasts: [], unread: {} });
+  setState({ unread: {} });
 });
 
 describe('a working bot\'s picture on a followed list', () => {
@@ -79,20 +80,12 @@ describe('replies on a followed list', () => {
     expect(getState().unread).toEqual({});
   });
 
-  it('a failed reply and a notice about a chat show as on screen, opening on that computer', () => {
+  it('a failed reply and a notice about a chat leave its row marked, with nothing said over the chat on screen', () => {
     followRoster(K, 'hello', hello([thread('t1')]));
     followRoster(K, 'message.completed', { threadId: 't1', messageId: 'm1', status: 'error', error: 'The agent stopped' });
     followRoster(K, 'notification', { id: 'n1', title: 'Ada needs you', body: 'Approve?', threadId: 't1', level: 'warning', kind: 'approval', ts: 1 });
-    followRoster(K, 'notification', { id: 'n2', title: 'Paired', body: '', level: 'info', ts: 1 });
-    expect(getState().toasts.map((x) => [x.title.length > 0, x.threadId, x.computer])).toEqual([[true, 't1', K], [true, 't1', K]]);
+    expect(useSaid.getState().list).toEqual([]);
     expect(getState().unread.t1).toBe('m1');
-  });
-
-  it('a failed reply is said once: its toast becomes the computer’s own notice of it', () => {
-    followRoster(K, 'hello', hello([thread('t1')]));
-    followRoster(K, 'message.completed', { threadId: 't1', messageId: 'm1', status: 'error', error: 'It stopped' });
-    followRoster(K, 'notification', { id: 'n1', title: 'Ada', body: 'It stopped', threadId: 't1', level: 'error', ts: 1 });
-    expect(getState().toasts.map((x) => [x.title, x.threadId, x.computer])).toEqual([['Ada', 't1', K]]);
   });
 
   it('keeps the approvals the store held as its computer leaves the screen', () => {

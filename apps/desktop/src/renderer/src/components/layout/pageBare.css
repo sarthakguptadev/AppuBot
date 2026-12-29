@@ -1,7 +1,6 @@
 /* A page with no top bar (PageFrame `bare`: Dashboard, Library): its rounded panel runs to the window's top, and what the
    bar held sits in a slim row at the panel's top, the title (when it is a control) at the start, the computer picker
-   and the actions at the end, the room between dragging the window. Clear of the traffic lights where the panel starts
-   near them, and of Windows' and Linux's window buttons at the end. */
+   and the actions at the end, the room between dragging the window. */
 .page-frame-bare > .page-panel { margin-top: 4px; }
 .page-bare-row { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-shrink: 0; padding: 4px 8px 0 12px; }
 .page-bare-title { display: flex; min-width: 0; align-items: center; margin: 0; font-size: var(--text-copy); font-weight: 500; line-height: var(--text-copy--line-height); }
@@ -9,17 +8,14 @@
 .page-bare-title:focus { outline: none; }
 .page-bare-tabs { min-width: 0; }
 .page-bare-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
-html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='rail'] .page-bare-row { padding-left: max(12px, calc(var(--page-lights-end) + 22px - 52px)); }
-html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='folded'] .page-bare-row { padding-left: max(12px, calc(var(--page-lights-end) + 14px - 116px)); }
-html:is([data-platform='win32'], [data-platform='linux']) .page-bare-row { padding-inline-end: calc(8px + var(--wco-right)); }
-/* A browser tab has its own back, forward and title, so on the web every page is bare: its first row is level with the
+/* The row of tabs has back, forward and the title, so every page is bare: its first row is level with the
    rail's first button (36px, 8px from the top) on each of them, and a row with nothing in it takes no room. The row's
    height is set here alone: --page-row, and where a 32px control in its middle starts, --page-row-in. */
-html[data-platform='web'] { --page-row: 52px; --page-row-in: calc((var(--page-row) - 32px) / 2); }
-html[data-platform='web']:not([data-narrow]) .page-frame-bare > .page-panel { margin-top: 0; }
-html[data-platform='web']:not([data-narrow]) .page-frame-bare .page-bare-row { height: var(--page-row); min-height: 0; padding-block: 0; }
-html[data-platform='web'] .page-frame-bare .page-bare-row:not(:has(button, input, .page-bare-title)) { height: 0; min-height: 0; padding-block: 0; }
-html[data-platform='web']:not([data-narrow]) .search-top { padding-top: calc(var(--page-row-in) - 4px); }
+:root { --page-row: 52px; --page-row-in: calc((var(--page-row) - 32px) / 2); }
+html:not([data-narrow]) .page-frame-bare > .page-panel { margin-top: 0; }
+html:not([data-narrow]) .page-frame-bare .page-bare-row { height: var(--page-row); min-height: 0; padding-block: 0; }
+:root .page-frame-bare .page-bare-row:not(:has(button, input, .page-bare-title)) { height: 0; min-height: 0; padding-block: 0; }
+html:not([data-narrow]) .search-top { padding-top: calc(var(--page-row-in) - 4px); }
 /* On the glass frame, Dashboard and Library sit on the window's glass like the rail beside them: everything behind
    their cards shows the desktop through the coat, and only the cards (and Library's own panels) stay solid. */
 html[data-glass="on"] .content-card:is([data-page='dashboard'], [data-page='library']) { background: transparent; }
@@ -36,13 +32,6 @@ html[data-glass="on"] .content-card[data-page='planning'] { background: transpar
 html[data-glass="on"] .content-card[data-page='planning']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='planning'] .page-frame { background: transparent; --page-canvas: transparent; }
 html[data-glass="on"] .content-card[data-page='planning'] .page-frame > .page-panel { background: transparent; box-shadow: none; }
-/* with no panel under the bar to join, Planning's tabs are pills: the picked one filled, no joining outline */
-html[data-glass="on"] .content-card[data-page='planning'] .page-top :is(.page-tab-row, .page-tabs) { align-self: center; align-items: center; height: auto; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab { height: var(--spacing-control-sm); margin-bottom: 0; border-radius: 9999px; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab[aria-selected='true'] { background: var(--page-pressed); }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top .page-tab-shape { display: none; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top :is(.page-top-icon, .page-top-btn) { height: var(--spacing-control-sm); border-radius: 9999px; }
-html[data-glass="on"] .content-card[data-page='planning'] .page-top > .page-top-actions { align-self: center; margin-top: 0; }
 /* Workflows: only its top bar (and the frame round its canvas) shows the glass; the canvas stays as it is. */
 html[data-glass="on"] .content-card[data-page='workflows'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='workflows']::before { display: none; }
@@ -51,7 +40,6 @@ html[data-glass="on"] .content-card[data-page='workflows'] .page-frame { backgro
 html[data-glass="on"] .content-card[data-page='marketplace'] { background: transparent; }
 html[data-glass="on"] .content-card[data-page='marketplace']::before { display: none; }
 html[data-glass="on"] .content-card[data-page='marketplace'] .page-frame { --page-canvas: transparent; }
-html[data-glass="on"]:not([data-platform='web']) .mk-search { background: color-mix(in srgb, var(--page-fg) 5%, transparent); }
-/* A browser tab has no desktop behind it: every page stands on the page tone, as the chat does, with its line where it starts. */
-html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .content-card[data-page] { background: var(--ab-content); }
-html[data-platform="web"][data-glass="on"]:not([data-theme="messages"], [data-narrow]) .content-card[data-page]::before { display: block; }
+/* Every page stands on the page tone, as the chat does, with its line where it starts. */
+html[data-glass="on"]:not([data-theme="messages"]) .content-card[data-page] { background: var(--ab-content); }
+html[data-glass="on"]:not([data-theme="messages"], [data-narrow]) .content-card[data-page]::before { display: block; }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine, RoutineRun } from '@appubot/protocol';
-import { DAY_CAP, byHour, droppedSettings, sameZone, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
+import { DAY_CAP, byHour, droppedSettings, firstRun, sameZone, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './planning';
+import { DEFAULT_SENTENCE } from './scheduleSentence';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
@@ -132,5 +133,29 @@ describe('planning', () => {
     expect(sameZone('Europe/Kiev', 'Europe/Kyiv')).toBe(true);
     expect(sameZone('Asia/Kolkata', 'Asia/Tokyo')).toBe(false);
     expect(sameZone('Not/AZone', 'Not/AZone')).toBe(true);
+  });
+});
+
+it('stops at the runs a day asked for', () => {
+  const day = new Date(2026, 11, 14).getTime();
+  const busy = { id: 'r1', botId: 'b1', name: 'Busy', prompt: 'p', schedule: '*/5 * * * *', enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0 } as Routine;
+  const days = [day, nextDay(day), nextDay(day, 2)];
+  expect([...planDays([busy], days, { now: day, perDay: 1 }).values()].map((l) => l.length)).toEqual([1, 1]);
+  expect([...planDays([busy], days, { now: day }).values()].map((l) => l.length)).toEqual([DAY_CAP, DAY_CAP]);
+});
+
+describe('firstRun', () => {
+  // a Monday, 10:30 here
+  const now = new Date(2026, 11, 14, 10, 30).getTime();
+  it('is the first time a repeating schedule comes round', () => {
+    expect(firstRun({ ...DEFAULT_SENTENCE, kind: 'daily', time: '09:00', days: [1, 2, 3, 4, 5] }, now)).toBe(new Date(2026, 11, 15, 9).getTime());
+    expect(firstRun({ ...DEFAULT_SENTENCE, kind: 'yearly', time: '08:15', month: 3, day: 1 }, now)).toBe(new Date(2027, 2, 1, 8, 15).getTime());
+  });
+  it('is a one-off’s own time, and none once that has passed', () => {
+    expect(firstRun({ ...DEFAULT_SENTENCE, kind: 'once', date: '2026-12-14', time: '11:00' }, now)).toBe(new Date(2026, 11, 14, 11).getTime());
+    expect(firstRun({ ...DEFAULT_SENTENCE, kind: 'once', date: '2026-12-14', time: '10:00' }, now)).toBeNull();
+  });
+  it('is none for a cron that can’t be read', () => {
+    expect(firstRun({ ...DEFAULT_SENTENCE, kind: 'custom', cron: '99 9 * * *' }, now)).toBeNull();
   });
 });

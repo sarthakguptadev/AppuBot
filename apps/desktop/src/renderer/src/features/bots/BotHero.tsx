@@ -11,7 +11,6 @@ import { BotAvatar, Popover, TitleTag, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
 import { useT } from '../../lib/i18n';
-import { IS_WEB } from '../../lib/platform';
 import '../chat/chatIdentity.css';
 import './botHero.css';
 
@@ -40,9 +39,8 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
         className="bot-hero-btn no-drag relative inline-flex rounded-full outline-none"
         data-open={open || undefined}
       >
-        {/* a round disc as the chat's header has, the bot floating and swaying in it at rest (chatIdentity.css); on the web no
-            disc, and the bot about as large as the disc was (botHero.css) */}
-        <span className="chat-identity-orb bot-hero-orb"><BotAvatar bot={bot} size={IS_WEB ? 92 : 60} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
+        {/* floating and swaying at rest, as in the chat's header (chatIdentity.css) */}
+        <span className="chat-identity-orb bot-hero-orb"><BotAvatar bot={bot} size={92} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">

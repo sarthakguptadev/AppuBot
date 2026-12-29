@@ -4,13 +4,11 @@
  * team's "Acme Cloud Computer" (chat-core `computerDisplayName`). Settings pages
  * and dialogs that say where something is kept or runs read it, so a cloud computer's pages never say "this Mac".
  */
-import { computerDisplayName, computerOfSlot, getLocale, viewOfSlot } from '@appubot/chat-core';
+import { computerDisplayName, computerOfSlot, getLocale, serverOfSlot, viewOfSlot } from '@appubot/chat-core';
 import { THIS_MACHINE } from '../../lib/platform';
-import type { CloudAccountView } from '@appubot/protocol';
-import { brainOwnView } from '../brain/brainSandbox';
+import { cloudItself } from './cloudView';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { ownComputerName } from './cloudView';
 import { CLOUD_ITSELF, yourComputer } from './names';
 import { t } from '../../lib/i18n';
 
@@ -40,15 +38,13 @@ export function thisComputer(remote: boolean, teamName: string | undefined | nul
 export function useThisComputer(): ThisComputer {
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const team = useCloudLink((s) => s.team);
-  const extra = computerOfSlot(team);
+  // one more of the person's own, or their server
+  const extra = computerOfSlot(team) ?? serverOfSlot(team);
   const named = useCloud((s) => (extra ? s.view?.computers?.find((c) => c.id === extra)?.name : undefined));
   const teamName = useCloud((s) => (team && !extra ? s.view?.teams?.find((t) => t.team.id === team)?.team.name ?? t('cloud.thisComputer.theTeam') : undefined));
-  const cloudItself = useCloud((s) => !team && brainOwnView(s.view));
-  return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, cloudItself);
+  const itself = useCloud((s) => !team && cloudItself(s.view));
+  return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, itself);
 }
-
-/** What Account and Billing call the person's own cloud: "AppuBot Cloud" where it has no computer, else its computer's name. */
-export const ownCloudName = (v: CloudAccountView | null | undefined): string => (brainOwnView(v) ? CLOUD_ITSELF : ownComputerName(v));
 
 /**
  * Whether the remote computer on screen is on the newest version (`CloudComputer.fix.upToDate`); undefined on this

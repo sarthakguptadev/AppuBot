@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import { ArrowLeft, type IconComponent } from '../../components/ui/icons';
-import { Icon, Spinner, cn } from '../../components/ui';
+import { Icon, SaidHere, Spinner, cn, useSpot } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { IS_MAC, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { PHASES, phaseOf, type OnboardingStep } from './setupFlow';
@@ -29,11 +29,13 @@ export function PageDots({ index, count }: { index: number; count: number }) {
   );
 }
 
-/** The window's top: draggable, with Back, the dots (the step's stage, unless the page has its own) and an action on the right. */
+/** The window's top, with what failed on the step under it: draggable, with Back, the dots (the step's stage, unless the page has its own) and an action on the right. */
 export function TopBar({ onBack, center, right }: { onBack?: () => void; center?: ReactNode; right?: ReactNode }) {
   const t = useT();
   const step = useContext(StepContext);
+  const said = useSpot('page');
   return (
+    <>
     <div className="drag relative flex h-16 shrink-0 items-center justify-center">
       {onBack ? (
         <button
@@ -46,6 +48,8 @@ export function TopBar({ onBack, center, right }: { onBack?: () => void; center?
       {center ?? <PageDots index={PHASES.indexOf(phaseOf(step))} count={PHASES.length} />}
       {right ? <div className={cn('no-drag absolute top-3', RIGHT)}>{right}</div> : null}
     </div>
+    <SaidHere spot={said} look="strip" />
+    </>
   );
 }
 

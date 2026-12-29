@@ -52,7 +52,9 @@ export function createAppUpdaterHost(log: Logger): AppUpdaterHost | undefined {
 
   return {
     async check() {
-      await autoUpdater.checkForUpdates();
+      const found = await autoUpdater.checkForUpdates();
+      // the download it started fails by the updater's own `error` event
+      found?.downloadPromise?.catch(() => undefined);
     },
     install() {
       // the user asked for it: no quit prompt (index.ts before-quit), and the window closes rather than hides

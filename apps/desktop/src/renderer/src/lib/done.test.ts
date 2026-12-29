@@ -7,27 +7,28 @@ vi.mock('./platform', async (orig) => {
 });
 
 import { canUndoHere, pushDone, undoHere } from './done';
-import { getState, setState } from './store';
+import { useSaid } from './said';
+import { setState } from './store';
 
-const said = () => getState().toasts.map((x) => x.title);
+const said = () => useSaid.getState().list.map((x) => x.title);
 
 beforeEach(() => {
   build.web = true;
-  setState({ toasts: [], mainPage: 'dashboard', selectedBotId: 'b1', selectedGroupId: null, settingsSection: null });
+  setState({ mainPage: 'dashboard', selectedBotId: 'b1', selectedGroupId: null, settingsSection: null });
   while (canUndoHere()) undoHere();
 });
 
 afterEach(() => { vi.useRealTimers(); });
 
 describe('saying the person’s own action worked', () => {
-  it('shows nothing on the web, and the notice on the desktop', () => {
+  it('shows nothing, on the web or on the desktop, and keeps its undo', () => {
     pushDone({ title: 'Copied', level: 'success' });
     expect(said()).toEqual([]);
     expect(canUndoHere()).toBe(false);
     build.web = false;
     pushDone({ title: 'Copied', level: 'success' }, () => undefined);
-    expect(said()).toEqual(['Copied']);
-    expect(canUndoHere()).toBe(false);
+    expect(said()).toEqual([]);
+    expect(canUndoHere()).toBe(true);
   });
 
   it('undoes the last thing first, each once', () => {

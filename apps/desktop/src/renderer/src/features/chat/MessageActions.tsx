@@ -1,4 +1,4 @@
-// On the web under a mouse (`BESIDE`): react and reply (bot replies only; reply quotes that bubble) and ⋯, outside the bubble level with its last line, right of
+// Under a mouse (`BESIDE`): react and reply (bot replies only; reply quotes that bubble) and ⋯, outside the bubble level with its last line, right of
 // a reply and left of your own message; the message's details, Copy and Delete are ⋯'s. Everywhere else, as below.
 // The hover actions beside a message bubble: react (bot replies only), copy and the time it was sent, with more under ⋯ (a
 // reply) or (i) (your own message: where it was sent from, the exact time and what it carried, `messageInfo.ts`; the
@@ -10,7 +10,7 @@ import { clockHours, intlLocale } from '@appubot/chat-core';
 import { stripMarkdown, type Message } from '@appubot/protocol';
 import { Clock, Copy, Info, Mic, MoreHorizontal, Paperclip, Repeat, Reply, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
-import { IS_WEB, MACHINE } from '../../lib/platform';
+import { MACHINE } from '../../lib/platform';
 import { copyText } from './copyImage';
 import { CopyButton } from './Markdown';
 import { messageQuote, sendQuote } from './QuoteSelection';
@@ -21,8 +21,8 @@ import { useT } from '../../lib/i18n';
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100';
 
-/** the web under a mouse; a touch screen keeps the row a tap brings out (lib/narrow.ts, narrow.css) */
-export const BESIDE = IS_WEB && !(typeof window !== 'undefined' && window.matchMedia?.('(hover: none), (pointer: coarse)').matches);
+/** under a mouse; a touch screen keeps the row a tap brings out (lib/narrow.ts, narrow.css) */
+export const BESIDE = !(typeof window !== 'undefined' && window.matchMedia?.('(hover: none), (pointer: coarse)').matches);
 /** level with the bubble's last line: a reply's (right) and your own (left) */
 export const LAST_LINE = { right: 'self-end mb-1.5', left: 'self-end mb-[5px]' };
 

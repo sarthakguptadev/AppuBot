@@ -6,9 +6,8 @@ import { byId, getState, pushToast, setState, upsertBy, useStore } from '../../l
 import { SchedulePicker } from './SchedulePicker';
 import { RoutineOptions, useNeverClosed } from './RoutineOptions';
 import { RoutineHistory } from './RoutineHistory';
-import { DEFAULT_SENTENCE, scheduleFields, sentenceOf, type Sentence } from './scheduleSentence';
+import { DEFAULT_SENTENCE, scheduleFields, sentenceOf, type ScheduleSentence, droppedSettings, localZone } from '@appubot/chat-core';
 import { useT } from '../../lib/i18n';
-import { droppedSettings, localZone } from '../planning/plan';
 import { featureUsed } from '../../lib/analytics';
 
 /** Create or edit a routine: a new one is for `botId`, else the selected bot. */
@@ -24,7 +23,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
 
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [sched, setSched] = useState<Sentence>(DEFAULT_SENTENCE);
+  const [sched, setSched] = useState<ScheduleSentence>(DEFAULT_SENTENCE);
   const [deliverTo, setDeliverTo] = useState<Routine['deliverTo']>('notify');
   const [enabled, setEnabled] = useState(true);
   const [onLimit, setOnLimit] = useState<'wait' | 'skip'>('wait');
