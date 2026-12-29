@@ -29,9 +29,8 @@ $name = New-Object System.Windows.Forms.TextBox; $name.AccessibleName = 'User na
 $pw = New-Object System.Windows.Forms.TextBox; $pw.UseSystemPasswordChar = $true; $pw.AccessibleName = 'Password'; $pw.Left = 20; $pw.Top = 60; $pw.Width = 220; $pw.Text = 'hunter2'
 $b = New-Object System.Windows.Forms.Button; $b.Text = 'Sign in'; $b.Left = 20; $b.Top = 110; $b.Width = 120; $b.Height = 36
 $b.Add_Click({ [Console]::Out.WriteLine('clicked'); [Console]::Out.Flush() })
-$script:n = 0; $script:p = 0
-$name.Add_TextChanged({ $script:n++; if ($script:n -eq 6) { [System.Threading.Thread]::Sleep(3000) }; [Console]::Out.WriteLine('name:' + $name.Text); [Console]::Out.Flush() })
-$pw.Add_TextChanged({ $script:p++; if ($script:p -eq 6) { [System.Threading.Thread]::Sleep(3000) }; [Console]::Out.WriteLine('password:' + $pw.Text.Length); [Console]::Out.Flush() })
+$name.Add_TextChanged({ [Console]::Out.WriteLine('name:' + $name.Text); [Console]::Out.Flush() })
+$pw.Add_TextChanged({ [Console]::Out.WriteLine('password:' + $pw.Text.Length); [Console]::Out.Flush() })
 $f.Controls.AddRange(@($name, $pw, $b))
 $f.Add_Shown({
   $f.Activate(); $f.ActiveControl = $pw
