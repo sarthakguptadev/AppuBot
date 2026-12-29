@@ -51,7 +51,7 @@ export default defineConfig({
     build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), supportChat: resolve('src/preload/supportChat.ts') } }, minify: true },
   },
   renderer: {
-    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), ownBackend(process.env.APPUBOT_CLOUD_URL), noticesPlugin('renderer', { write: true })],
+    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), ownBackend(process.env.APPUBOT_CLOUD_URL, process.env.APPUBOT_CONNECT_URL), noticesPlugin('renderer', { write: true })],
     resolve: { alias: { '@': resolve('src/renderer/src') } },
     build: { rollupOptions: { input: { index: resolve('src/renderer/index.html') } }, minify: true },
   },
