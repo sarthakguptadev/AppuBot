@@ -830,6 +830,7 @@ export default {
   'shared.paywall.contact': 'Ti servono più di {count} persone o vuoi ospitarlo tu?',
   'shared.paywall.contactUs': 'Contattaci',
   'shared.workspace.full': 'Il tuo piano {plan} accoglie fino a {count} persone.',
+  'shared.workspace.theyLose': 'Perde subito {team} su tutti i dispositivi. I bot che ha condiviso restano. I suoi bot personali si fermano e restano nascosti finché non aggiungi di nuovo questa persona.',
   'shared.limit.fiveHour': '5 ore',
   'shared.limit.fiveHourShort': '5 h',
   'shared.limit.day': 'Giorno',

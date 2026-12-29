@@ -945,6 +945,7 @@ export default {
   'shared.paywall.contact': 'Нужно больше {count} человек или свой сервер?',
   'shared.paywall.contactUs': 'Связаться с нами',
   'shared.workspace.full': 'В плане {plan} может быть не больше {count} участников.',
+  'shared.workspace.theyLose': 'Человек сразу теряет {team} на всех устройствах. Боты, которыми он поделился, остаются. Его личные боты останавливаются и скрыты, пока вы не добавите этого человека снова.',
   'shared.limit.fiveHour': '5 часов',
   'shared.limit.fiveHourShort': '5 ч',
   'shared.limit.day': 'День',

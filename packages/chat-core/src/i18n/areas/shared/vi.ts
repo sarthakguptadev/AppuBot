@@ -772,6 +772,7 @@ export default {
   'shared.paywall.contact': 'Cần hơn {count} người hoặc muốn tự lưu trữ?',
   'shared.paywall.contactUs': 'Liên hệ chúng tôi',
   'shared.workspace.full': 'Gói {plan} của bạn dùng được tối đa {count} người.',
+  'shared.workspace.theyLose': 'Họ mất quyền truy cập {team} ngay trên mọi thiết bị. Bot họ đã chia sẻ vẫn ở lại. Bot cá nhân của họ dừng và bị ẩn cho đến khi bạn thêm lại người này.',
   'shared.limit.fiveHour': '5 giờ',
   'shared.limit.fiveHourShort': '5 giờ',
   'shared.limit.day': 'Ngày',

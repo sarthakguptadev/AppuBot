@@ -772,6 +772,7 @@ export default {
   'shared.paywall.contact': '需要超过 {count} 人，或想自行托管？',
   'shared.paywall.contactUs': '联系我们',
   'shared.workspace.full': '你的 {plan} 套餐最多可供 {count} 人使用。',
+  'shared.workspace.theyLose': '对方会立即在所有设备上失去{team}。对方共享的机器人会保留。对方的个人机器人会停止并隐藏，直到你重新添加对方。',
   'shared.limit.fiveHour': '5 小时',
   'shared.limit.fiveHourShort': '5 小时',
   'shared.limit.day': '日',

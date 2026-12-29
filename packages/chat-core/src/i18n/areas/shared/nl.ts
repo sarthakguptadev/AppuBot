@@ -830,6 +830,7 @@ export default {
   'shared.paywall.contact': 'Meer dan {count} mensen nodig, of zelf hosten?',
   'shared.paywall.contactUs': 'Neem contact op',
   'shared.workspace.full': 'Je {plan}-abonnement is voor maximaal {count} mensen.',
+  'shared.workspace.theyLose': 'Ze verliezen {team} meteen op al hun apparaten. Bots die ze deelden, blijven. Hun persoonlijke bots stoppen en blijven verborgen tot je deze persoon weer toevoegt.',
   'shared.limit.fiveHour': '5 uur',
   'shared.limit.fiveHourShort': '5u',
   'shared.limit.day': 'Dag',

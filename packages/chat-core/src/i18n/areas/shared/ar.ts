@@ -1062,6 +1062,7 @@ export default {
   'shared.paywall.contact': 'تحتاج إلى أكثر من {count} أشخاص، أو تريد الاستضافة الذاتية؟',
   'shared.paywall.contactUs': 'تواصل معنا',
   'shared.workspace.full': 'خطة {plan} لديك تتسع لـ {count} أشخاص كحد أقصى.',
+  'shared.workspace.theyLose': 'سيفقدون الوصول إلى {team} فورًا على كل الأجهزة. البوتات التي شاركوها تبقى. أما بوتاتهم الشخصية فتتوقف وتبقى مخفية ما لم تُضفهم مجددًا.',
   'shared.limit.fiveHour': '5 ساعات',
   'shared.limit.fiveHourShort': '5 س',
   'shared.limit.day': 'يوم',

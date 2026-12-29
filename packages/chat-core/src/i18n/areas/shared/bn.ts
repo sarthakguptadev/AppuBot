@@ -830,6 +830,7 @@ export default {
   'shared.paywall.contact': '{count} জনের বেশি মানুষ দরকার, নাকি নিজে হোস্ট করতে চান?',
   'shared.paywall.contactUs': 'যোগাযোগ করুন',
   'shared.workspace.full': 'আপনার {plan} প্ল্যানে সর্বোচ্চ {count} জন থাকতে পারেন।',
+  'shared.workspace.theyLose': 'তাঁরা সব ডিভাইসে সঙ্গে সঙ্গে {team}-এর অ্যাক্সেস হারাবেন। তাঁদের শেয়ার করা বট থাকবে। তাঁদের ব্যক্তিগত বট বন্ধ হয়ে যাবে এবং আপনি এই মানুষটিকে আবার যোগ না করা পর্যন্ত লুকানো থাকবে।',
   'shared.limit.fiveHour': '5 ঘণ্টা',
   'shared.limit.fiveHourShort': '5 ঘ',
   'shared.limit.day': 'দিন',

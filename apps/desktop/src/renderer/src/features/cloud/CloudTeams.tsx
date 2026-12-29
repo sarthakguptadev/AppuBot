@@ -475,7 +475,7 @@ function RemoveDialog({ view, t: entry, removing, onClose }: { view: CloudAccoun
       onClose={onClose}
       size="md"
       title={removing?.invited ? t('cloud.teams.takeBackAsk', { email: removing.email }) : t('cloud.teams.removeAsk', { email: removing?.email ?? '' })}
-      description={removing?.invited ? t('cloud.teams.linkStops') : t('cloud.teams.theyLose', { team: placeName(view, team) })}
+      description={removing?.invited ? t('cloud.teams.linkStops') : t(team.workspace ? 'shared.workspace.theyLose' : 'cloud.teams.theyLose', { team: placeName(view, team) })}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>

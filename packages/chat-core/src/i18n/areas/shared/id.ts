@@ -772,6 +772,7 @@ export default {
   'shared.paywall.contact': 'Butuh lebih dari {count} orang, atau ingin hosting sendiri?',
   'shared.paywall.contactUs': 'Hubungi kami',
   'shared.workspace.full': 'Paket {plan} Anda memuat hingga {count} orang.',
+  'shared.workspace.theyLose': 'Mereka langsung kehilangan akses ke {team} di semua perangkat. Bot yang mereka bagikan tetap ada. Bot pribadi mereka berhenti dan tersembunyi sampai Anda menambahkan orang ini lagi.',
   'shared.limit.fiveHour': '5 jam',
   'shared.limit.fiveHourShort': '5j',
   'shared.limit.day': 'Hari',

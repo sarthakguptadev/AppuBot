@@ -772,6 +772,7 @@ export default {
   'shared.paywall.contact': 'ต้องการมากกว่า {count} คน หรืออยากโฮสต์เอง?',
   'shared.paywall.contactUs': 'ติดต่อเรา',
   'shared.workspace.full': 'แพ็กเกจ {plan} ของคุณรองรับได้สูงสุด {count} คน',
+  'shared.workspace.theyLose': 'เขาจะเข้าถึง {team} ไม่ได้ทันทีในทุกอุปกรณ์ บอทที่เขาแชร์ไว้ยังอยู่ ส่วนบอทส่วนตัวของเขาจะหยุดทำงานและถูกซ่อนไว้จนกว่าคุณจะเพิ่มเขาอีกครั้ง',
   'shared.limit.fiveHour': '5 ชั่วโมง',
   'shared.limit.fiveHourShort': '5 ชม.',
   'shared.limit.day': 'วัน',

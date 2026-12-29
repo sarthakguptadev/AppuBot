@@ -830,6 +830,7 @@ export default {
   'shared.paywall.contact': '{count} से ज़्यादा लोग चाहिए, या खुद होस्ट करना है?',
   'shared.paywall.contactUs': 'हमसे संपर्क करें',
   'shared.workspace.full': 'आपके {plan} प्लान में अधिकतम {count} लोग हो सकते हैं।',
+  'shared.workspace.theyLose': 'उनकी {team} तक पहुँच हर डिवाइस पर तुरंत खत्म हो जाएगी। उनके शेयर किए बॉट बने रहेंगे। उनके निजी बॉट रुक जाएँगे और तब तक छिपे रहेंगे जब तक आप इस व्यक्ति को फिर से नहीं जोड़ते।',
   'shared.limit.fiveHour': '5 घंटे',
   'shared.limit.fiveHourShort': '5 घं',
   'shared.limit.day': 'दिन',
