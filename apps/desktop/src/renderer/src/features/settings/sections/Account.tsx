@@ -17,7 +17,7 @@ import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, ServerTile } from '../../cloud/PlanParts';
 import { RemoveServerDialog } from '../../cloud/RemoveServer';
 import { FixComputerGroup } from '../../cloud/FixComputer';
-import { cloudPhase, computerAsView, extraComputers, hasComputer, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+import { brainOwnView, cloudPhase, computerAsView, extraComputers, hasComputer, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 import { useComputers } from '../../cloud/ComputerMenu';
 import { nothingToPick } from '../../cloud/ComputerPicker';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
@@ -165,7 +165,7 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
           line={ownLine(view, phase)}
           computer={view.computer}
         />
-      ) : null}
+      ) : !IS_WEB && brainOwnView(view) ? <ComputerRow tile={<CloudTile size={36} />} name={ownComputerName(view)} line={t('billing.free')} /> : null}
       {extraComputers(view).map((x) => {
         // one more computer of the person's own reads as their first does: its state, its plan, its own Fix rows
         const cv = computerAsView(view, x);
