@@ -10,12 +10,13 @@ g.window = { addEventListener() {}, removeEventListener() {}, location: g.locati
 g.document = { visibilityState: 'visible', documentElement: { lang: '', dir: '' }, hasFocus: () => true, addEventListener() {}, removeEventListener() {} };
 
 const kept = vi.hoisted(() => new Map<string, unknown>());
-const wire = vi.hoisted(() => ({ asked: [] as { url: string; body: Record<string, unknown> }[], opened: [] as Record<string, unknown>[], status: 200, closed: 0 }));
+const wire = vi.hoisted(() => ({ asked: [] as { url: string; body: Record<string, unknown> }[], opened: [] as Record<string, unknown>[], status: 200, closed: 0, down: 0 }));
 vi.mock('./webNative', async (real) => ({ ...(await real<object>()), kvGet: async (k: string) => kept.get(k), kvSet: async (k: string, v: unknown) => { if (v === undefined) kept.delete(k); else kept.set(k, structuredClone(v)); }, kvKeys: async () => [...kept.keys()] }));
 vi.mock('@appubot/client', async (real) => ({
   ...(await real<object>()),
   relaySession: (o: Record<string, unknown>) => { wire.opened.push(o); return { close: () => { wire.closed++; } }; },
   relayFetch: () => async (url: string, init: { body: string }) => {
+    if (wire.down) { wire.down--; throw new Error('not on the relay'); }
     wire.asked.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
     return new Response(JSON.stringify(wire.status === 200 ? { token: 'tok_1', deviceId: 'dev_1', hostName: 'box', role: 'owner' } : { error: 'No.' }), { status: wire.status });
   },
@@ -64,6 +65,26 @@ describe('a server of the person’s own in the web app', () => {
     await core.call('cloudAccount.pair', { computer: 'srv_1' });
     expect(wire.opened[0]).toMatchObject({ relayUrl: 'wss://relay.test' });
     expect(await core.call('cloudAccount.serverConnection', { computer: 'srv_1' })).toMatchObject({ relay: 'wss://relay.test' });
+  });
+
+  it('confirmed a moment ago and not on the relay yet, it is tried until it is; any other is not', async () => {
+    vi.useFakeTimers();
+    try {
+      const { core, api } = await start();
+      wire.down = 1;
+      await expect(core.call('cloudAccount.pair', { computer: 'srv_1' })).rejects.toMatchObject({ code: 'cloud_unreachable' });
+      Object.assign(api, { serverClaimConfirm: async () => server });
+      await core.call('cloudAccount.serverClaimConfirm', { id: 'clm_1', name: 'Box' });
+      wire.down = 3;
+      const paired = core.call('cloudAccount.pair', { computer: 'srv_1' });
+      await vi.advanceTimersByTimeAsync(7_000);
+      expect(await paired).toMatchObject({ paired: true });
+      expect(api.serverGrant).toHaveBeenCalledTimes(2);
+      wire.down = 1000;
+      const never = expect(core.call('cloudAccount.pair', { computer: 'srv_1' })).rejects.toMatchObject({ code: 'cloud_unreachable' });
+      await vi.advanceTimersByTimeAsync(80_000);
+      await never;
+    } finally { wire.down = 0; vi.useRealTimers(); }
   });
 
   it('a refusal by the server keeps nothing', async () => {

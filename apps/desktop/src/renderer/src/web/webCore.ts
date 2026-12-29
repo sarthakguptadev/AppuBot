@@ -9,7 +9,7 @@
  * Each browser pairs once with each cloud computer as a device of its own ("Chrome on Mac"); the device token and the
  * pinned key are kept in this origin's IndexedDB under the account, and forgotten at sign-out.
  */
-import { BrainClient, CloudApi, CloudApiError, PlansApiError, PlansClient, cloudDirectUrl, directSession, relayFetch, relaySession, sandboxDesktopLink, type CloudScope } from '@appubot/client';
+import { BrainClient, CloudApi, CloudApiError, PlansApiError, PlansClient, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, type CloudScope } from '@appubot/client';
 import {
   ROOM_ID_RE, SettingsSchema, fromBase64Url, marketItemOf, newId, setChannelCipher, webCryptoChannelCipher,
   type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudServerConnection, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
@@ -60,6 +60,9 @@ const SIGNED_OUT_KEY = 'appubot:web:signedOutAt';
 const PAIR_TIMEOUT_MS = 240_000;
 /** a server never sleeps: it answers the pairing soon or not at all */
 const SERVER_PAIR_TIMEOUT_MS = 30_000;
+/** but one just confirmed hears so within a minute, and is tried again until then */
+const SERVER_CONFIRMED_MS = 75_000;
+const SERVER_AGAIN_MS = 2_000;
 /** how long the brain's gateway's answer (whether it is on for this account) holds */
 const WIRE_CHECK_MS = 10 * 60_000;
 /** and once it answered (its own switch is all that turns it off again) */
@@ -499,25 +502,32 @@ export class WebCore implements GatewayLike {
    * id, then `POST /api/pair` inside the end-to-end channel to the server's room on AppuBot Connect, its key pinned.
    * The server checks the grant itself; the backend and the relay never see the device token it answers with.
    */
+  private confirmed: { id: string; until: number } | null = null;
   private async pairServer(id: string): Promise<{ paired: true; deviceId: string }> {
     const identity = this.pairId();
     const g = await this.act(() => this.api.serverGrant(id, this.device(), identity, 'owner'));
     const macKey = fromBase64Url(g.key);
     if (!macKey || macKey.length !== 32 || !ROOM_ID_RE.test(g.room)) throw new GatewayError('cloud_error', 'The server’s key didn’t come through. Try again.');
-    const session = relaySession({ connectId: g.room, macKey, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(g.relay ? { relayUrl: g.relay } : {}) });
     let res: { token?: string; deviceId?: string; hostName?: string; role?: string; error?: string };
-    try {
-      const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ grant: g.grant, device: { id: identity, name: this.device().name, platform: 'web', appVersion: import.meta.env.VITE_APPUBOT_VERSION ?? '' } }),
-      });
-      res = (await r.json().catch(() => ({}))) as typeof res;
-      if (!r.ok || !res.token || !res.deviceId) throw new GatewayError('pair_failed', res.error || `The server answered ${r.status}.`);
-    } catch (e) {
-      if (e instanceof GatewayError) throw e;
-      throw new GatewayError('cloud_unreachable', e instanceof Error ? e.message : String(e));
-    } finally {
-      session.close();
+    for (;;) {
+      const session = relaySession({ connectId: g.room, macKey, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(g.relay ? { relayUrl: g.relay } : {}) });
+      try {
+        const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ grant: g.grant, device: { id: identity, name: this.device().name, platform: 'web', appVersion: import.meta.env.VITE_APPUBOT_VERSION ?? '' } }),
+        });
+        res = (await r.json().catch(() => ({}))) as typeof res;
+        if (!r.ok || !res.token || !res.deviceId) throw new GatewayError('pair_failed', res.error || `The server answered ${r.status}.`);
+        break;
+      } catch (e) {
+        if (e instanceof GatewayError && e.code === 'pair_failed') throw e;
+        // confirmed a moment ago: it gets onto the relay once it hears so
+        if (this.confirmed?.id !== id || Date.now() > this.confirmed.until) throw e instanceof GatewayError ? e : new GatewayError('cloud_unreachable', e instanceof Error ? e.message : String(e));
+      } finally {
+        session.close();
+      }
+      await new Promise((r) => setTimeout(r, SERVER_AGAIN_MS));
+      retryRelaySoon(g.room);
     }
     this.pairings[serverSlot(id)] = { publicUrl: '', room: g.room, ...(g.relay ? { relay: g.relay } : {}), key: g.key, token: res.token!, deviceId: res.deviceId!, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now(), computer: id };
     await this.savePairings();
@@ -633,7 +643,7 @@ export class WebCore implements GatewayLike {
     // the person's own servers: claimed and removed at the backend, reached through AppuBot Connect
     'cloudAccount.serverClaim': () => this.act(() => this.api.serverClaim()),
     'cloudAccount.serverClaimStatus': (p) => this.act(() => this.api.serverClaimStatus(p.id)),
-    'cloudAccount.serverClaimConfirm': (p) => this.act(() => this.api.serverClaimConfirm(p.id, p.name), true),
+    'cloudAccount.serverClaimConfirm': async (p) => { const w = await this.act(() => this.api.serverClaimConfirm(p.id, p.name), true); this.confirmed = { id: w.id, until: Date.now() + SERVER_CONFIRMED_MS }; return w; },
     'cloudAccount.serverClaimCancel': (p) => this.act(() => this.api.serverClaimCancel(p.id)),
     'cloudAccount.serverRemove': async (p) => { const r = await this.act(() => this.api.serverRemove(p.computer), true); await this.forgetPairing(serverSlot(p.computer)); return r; },
     'cloudAccount.serverConnection': (p) => this.serverConnection(p.computer),

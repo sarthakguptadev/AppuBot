@@ -297,6 +297,8 @@ async function connectionFor(team?: string): Promise<ClientInfo> {
   if (!info && !pairedWith(team)) {
     const paired = await pairCloud(team);
     if (paired === 'full') throw new SaidAlready(t(teamOfSlot(team) ? 'cloud.view.removeDeviceTeam' : 'cloud.view.removeDevice', machineParams()));
+    // (a server's failure was said under its own name)
+    if (!paired && serverOfSlot(team)) throw new SaidAlready();
     if (!paired) throw new Error(t(teamOfSlot(team) ? 'cloud.view.couldntConnectTeam' : 'cloud.view.couldntConnect', machineParams()));
     info = await cloudConnection(team).catch(() => null);
   }
