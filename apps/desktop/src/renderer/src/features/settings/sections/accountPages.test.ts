@@ -56,6 +56,14 @@ describe('account pages', async () => {
     expect(page(AccountSection)).toMatch(/AppuBot Cloud\s+Free/);
   });
 
+  it('the people on a plan whose bots run in the cloud itself: under that cloud’s name', () => {
+    const view = mockCloudView('team-admin') as { account: { id: string }; teams: { team: object }[] };
+    const mine = { ...view.teams[0]!, team: { ...view.teams[0]!.team, id: view.account.id, name: 'Sam', workspace: true } };
+    const at = (v: object) => { Object.assign(cloudState, { view: { ...view, teams: [mine], ...v }, supported: true, busy: {} }); return words(renderToStaticMarkup(createElement(TeamSection))); };
+    expect(at({ brain: true, brainWire: true, computer: undefined })).toContain('AppuBot Cloud');
+    expect(at({})).toMatch(/Cloud Computer/);
+  });
+
   it('Billing: no plan opens the Plans screen, with the site-style cards, Free first, Pro highlighted, Max no longer offered', () => {
     // the mock keeps one team for the whole run: no plan and no team here
     Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), teams: [] }, supported: true, busy: {} });
