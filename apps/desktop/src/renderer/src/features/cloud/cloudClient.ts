@@ -216,7 +216,8 @@ export function makeClient(info: ClientInfo, o: { watch?: boolean } = {}): Gatew
   const features = o.watch ? [...CLIENT_FEATURES, WATCH_FEATURE] : CLIENT_FEATURES;
   if ('room' in info) {
     const room = info.room;
-    session = () => relaySession({ connectId: room, macKey });
+    const relay = info.relay ? { relayUrl: info.relay } : {};
+    session = () => relaySession({ connectId: room, macKey, ...relay });
     client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
   } else {
     const url = cloudDirectUrl(info.publicUrl);

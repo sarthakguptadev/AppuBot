@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CloudServerClaim, CloudServerClaimStatus } from '@appubot/protocol';
-import { serverSlot, serverSpecsText } from '@appubot/chat-core';
+import { clockTime, serverSlot, serverSpecsText } from '@appubot/chat-core';
 import { Check, Copy } from '../../components/ui/icons';
 import { Button, Field, Input, Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -9,6 +9,8 @@ import { switchComputer } from './cloudClient';
 
 /** how often the claim's state is asked while the dialog waits (the backend allows 900 an hour) */
 export const CLAIM_POLL_MS = 2000;
+/** how long the dialog waits before it says what to do if nothing happens */
+export const NOTHING_YET_MS = 90_000;
 
 export type ServerStep =
   | { kind: 'loading' }
@@ -23,8 +25,10 @@ export function nextServerStep(claim: CloudServerClaim, status: CloudServerClaim
   if (status?.state === 'expired') return { kind: 'expired' };
   if (status?.state === 'found' && status.server) return { kind: 'found', claim, server: status.server };
   // the code ran out and the backend hasn't said so yet (or can't be reached): it can't be used now
-  if (now > claim.expiresAt) return { kind: 'expired' };
-  return null;
+  const expiresAt = status?.expiresAt ?? claim.expiresAt;
+  if (now > expiresAt) return { kind: 'expired' };
+  // the server is downloading AppuBot: the code lasts longer
+  return expiresAt === claim.expiresAt ? null : { kind: 'waiting', claim: { ...claim, expiresAt } };
 }
 
 /**
@@ -91,11 +95,11 @@ export function ServerSetupBody({ step, name, setName, onSubmit }: { step: Serve
     const copy = () => { void navigator.clipboard.writeText(step.claim.command); setCopied(true); };
     return (
       <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <code className="selectable ab-pill min-w-0 flex-1 truncate rounded-control bg-surface-2 px-3 py-1.5 font-mono text-ui text-fg" title={step.claim.command}>{step.claim.command}</code>
+        <div className="flex items-start gap-2">
+          <code className="selectable squircle min-w-0 flex-1 rounded-form bg-surface-2 px-3 py-2 font-mono text-ui break-words text-fg">{step.claim.command}</code>
           <Button size="sm" variant="outline" icon={copied ? Check : Copy} onClick={copy}>{copied ? t('chat.markdown.copied') : t('chat.markdown.copy')}</Button>
         </div>
-        <p className="flex items-center gap-2 text-note text-muted"><Spinner size={12} /> {t('shared.server.waiting')}</p>
+        <Waiting key={step.claim.id} expiresAt={step.claim.expiresAt} />
       </div>
     );
   }
@@ -108,10 +112,25 @@ export function ServerSetupBody({ step, name, setName, onSubmit }: { step: Serve
         </div>
         <div className="selectable ab-pill shrink-0 rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-heading tracking-[0.12em] text-fg">{step.server.check}</div>
       </div>
+      <p className="text-ui text-fg-2">{t('shared.server.checkNumber')}</p>
       <Field label={t('bots.name')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
     </form>
+  );
+}
+
+/** The wait, when its code runs out, and after a while what to do if nothing happens. */
+function Waiting({ expiresAt }: { expiresAt: number }) {
+  const t = useT();
+  const [long, setLong] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLong(true), NOTHING_YET_MS); return () => clearTimeout(id); }, []);
+  return (
+    <div className="flex flex-col gap-2 text-note text-muted">
+      <p className="flex items-center gap-2"><Spinner size={12} /> {t('shared.server.waiting')}</p>
+      <p>{t('shared.server.codeUntil', { time: clockTime(expiresAt) })}</p>
+      {long ? <p role="status">{t('shared.server.nothingYet')}</p> : null}
+    </div>
   );
 }
 

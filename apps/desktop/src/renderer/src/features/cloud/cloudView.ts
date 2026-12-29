@@ -16,7 +16,7 @@ import {
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
-import { exportOnlyText, onHoldText, soldOutText } from './names';
+import { CLOUD_ITSELF, exportOnlyText, onHoldText, soldOutText } from './names';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudPhase.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
@@ -274,6 +274,9 @@ export function ownComputerName(v: CloudAccountView | null | undefined): string 
   return firstComputerName(v);
 }
 
+/** What the switcher calls the person's own cloud: "AppuBot Cloud" where their bots have no computer of their own, else its computer's name. */
+export const ownPlaceName = (v: CloudAccountView | null | undefined): string => (brainOwnView(v) ? CLOUD_ITSELF : ownComputerName(v));
+
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */
 export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarget[] {
   if (!v) return [];
@@ -282,7 +285,7 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
   const paused = planPaused(v);
   const own = computerMenuStatus(v) ?? (v.signedIn && (v.brain === true || paused) ? { warn: paused === 'on-hold' } : null);
   const teams = teamsWithComputer(v);
-  if (own) out.push({ name: ownComputerName(v), ...own });
+  if (own) out.push({ name: ownPlaceName(v), ...own });
   for (const c of extraComputers(v)) {
     const st = computerMenuStatus(computerAsView(v, c));
     if (st) out.push({ team: computerSlot(c.id), teamName: c.name, name: c.name, ...st });

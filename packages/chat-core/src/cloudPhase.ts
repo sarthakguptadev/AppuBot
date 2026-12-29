@@ -5,8 +5,7 @@
  */
 import type { CloudAccountView, CloudComputerState, CloudServerSpecs, CloudSubscription, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { computerOfSlot, computerSlot, serverOfSlot, serverSlot } from './cloudCache';
-import { computerDisplayName } from './cloud';
-import { t } from './i18n';
+import { computerDisplayName, shapeText } from './cloud';
 
 export type CloudPhase =
   /** this Mac's AppuBot predates the cloud (`unknown_method`), or its status hasn't been read yet */
@@ -165,9 +164,9 @@ export function serverPlaces(v: CloudAccountView | null | undefined): { show: bo
   return { show: true, free: p.used < p.slots, slots: p.slots, used: p.used };
 }
 
-/** A server's machine in one line: "4 vCPU · 8 GB · 80 GB" (memory in whole GB). */
+/** A server's machine in one line, as every computer's: "8 GB RAM · 4 vCPU · 80 GB disk" (memory in whole GB). */
 export function serverSpecsText(s: CloudServerSpecs): string {
-  return t('shared.server.specs', { cpu: s.cpu, memory: Math.max(1, Math.round(s.memoryMb / 1024)), disk: s.diskGb });
+  return shapeText({ cpu: s.cpu, memory: Math.max(1, Math.round(s.memoryMb / 1024)), disk: s.diskGb });
 }
 
 /** How many computers a person may hold beside their first. The backend's own count decides; the apps only stop offering one it would refuse. */

@@ -11,7 +11,7 @@ vi.mock('./cloudClient', async (orig) => ({ ...(await orig<typeof import('./clou
 
 import { useComputers, type Computers } from './ComputerMenu';
 import { computerFilterItems } from '../../components/layout/ComputerFilter';
-import { hidesComputers } from './computers';
+import { hidesComputers, listedComputers, places } from './computers';
 import { t } from '../../lib/i18n';
 
 const account = { id: 'acc_1', email: 'a@b.co', createdAt: 0, signupsOpen: true, teams: [], invites: [] };
@@ -42,6 +42,39 @@ describe('the computers in the web app', () => {
     const brain = { signedIn: true, paired: false, account, teams: [], brain: true, brainWire: true } as unknown as CloudAccountView;
     expect(hidesComputers(brain, [{}, { team: 's:srv_1' }])).toBe(false);
     expect(hidesComputers(brain, [{}, { team: 'c:cmp_1' }])).toBe(false);
+  });
+
+  const withServer = {
+    brain: true, brainWire: true, servers: { slots: 1, used: 1 },
+    computers: [{ id: 'srv_1', kind: 'server', name: 'Hetzner box', createdAt: 1, server: { hostName: 'box', specs: { cpu: 4, memoryMb: 8192, diskGb: 80 }, version: '1', state: 'online', lastSeenAt: Date.now() } }],
+    teams: [{ team: { id: 'team_1', name: 'Acme', people: [], members: 1 }, brain: true }],
+  } as unknown as Partial<CloudAccountView>;
+
+  it('show one place at a time: the cloud with its teams, or the server alone', () => {
+    link.team = undefined;
+    const inCloud = listed(withServer, 'cloud');
+    expect(inCloud.computers.map((c) => c.key)).toEqual(['cloud', 'server:srv_1', 'cloud:team_1']);
+    expect(listedComputers(inCloud.computers).map((c) => c.key)).toEqual(['cloud', 'cloud:team_1']);
+    link.team = 's:srv_1';
+    expect(listedComputers(listed(withServer, 'cloud').computers).map((c) => c.key)).toEqual(['server:srv_1']);
+    link.team = undefined;
+  });
+
+  it('are switched between by their own names, the cloud once and no All', () => {
+    const { computers, ...rest } = listed(withServer, 'cloud');
+    const view = cloudState.view as CloudAccountView;
+    const items = computerFilterItems({ ...rest, computers: places(view, computers), filter: null, view, onRename: () => {}, t: t as never, onePlace: true });
+    const rows = items.filter((i) => i !== 'separator').map((i) => [i.label, i.checked]);
+    expect(rows.slice(0, 2)).toEqual([['AppuBot Cloud', true], ['Hetzner box', false]]);
+    expect(rows.map(([label]) => label)).not.toContain('All computers');
+    // its last row is Devices' own Add a device, and nothing where no more may be added
+    expect(rows).toHaveLength(2);
+    const more = computerFilterItems({ ...rest, canAddMore: true, computers: places(view, computers), filter: null, view, onRename: () => {}, t: t as never, onePlace: true }).at(-1);
+    expect(more).toMatchObject({ label: 'Add a device' });
+    // a team's chat on screen is still the cloud
+    link.team = 'team_1';
+    expect(places(view, listed(withServer, 'cloud').computers).find((c) => c.key === 'cloud')?.current).toBe(true);
+    link.team = undefined;
   });
 
   it('are none for an account with none yet, where the menu is the way to one', () => {

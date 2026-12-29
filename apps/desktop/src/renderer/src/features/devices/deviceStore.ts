@@ -12,6 +12,8 @@ export const useWorkDevices = create<{ list: WorkDevices | null; supported: bool
 
 type Client = Pick<GatewayLike, 'call' | 'onAny' | 'onState' | 'state' | 'serverFeatures'>;
 let from: Client | null = null;
+/** where Settings › Devices opens straight on Add a device (`ui.openSettings('devices', ADD_DEVICE)`) */
+export const ADD_DEVICE = 'add-device';
 /** Settings › Devices was opened on this connection: a reconnect reads the list again */
 let wanted = false;
 

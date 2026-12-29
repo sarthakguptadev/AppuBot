@@ -4,7 +4,8 @@ import { ui } from '../../lib/store';
 import { IS_WEB } from '../../lib/platform';
 import { paywallStart } from './cloudAccount';
 import { switchComputer } from './cloudClient';
-import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, type CloudTarget } from './cloudView';
+import { CLOUD_ITSELF } from './names';
+import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownPlaceName, type CloudTarget } from './cloudView';
 
 /**
  * A computer the app can switch to: this Mac, the person's own cloud computer, each more of their own (where the
@@ -80,7 +81,7 @@ export function computerList({ view, supported, computer, team, macName, macShor
       ...(t.team ? { team: t.team, teamName: t.teamName ?? t.name } : {}),
     };
   };
-  const ownName = ownComputerName(view);
+  const ownName = ownPlaceName(view);
   // each more computer of the person's own, in the account's order: one to switch to, or greyed while it is being set up
   const extras = (supported ? extraComputers(view) : []).flatMap((c): ComputerEntry[] => {
     const slot = computerSlot(c.id);
@@ -123,9 +124,29 @@ export function hidesComputers(view: CloudAccountView | null | undefined, comput
   return IS_WEB && (!view || (onBrain(view) && computers.every((c) => onBrain(view, c.team))));
 }
 
+/**
+ * What the sidebar's list shows bots of: every computer, but in the web app one place at a time: the server on
+ * screen alone, else the cloud (the computers button switches between them).
+ */
+export function listedComputers(computers: readonly ComputerEntry[], onePlace = IS_WEB): ComputerEntry[] {
+  if (!onePlace) return [...computers];
+  const server = computers.find((c) => c.current && c.server);
+  return server ? [server] : computers.filter((c) => !c.server);
+}
+
+/**
+ * The places the web app's computers button switches between: the cloud as one row (a team whose bots run in the
+ * cloud itself is in its list), then the rest.
+ */
+export function places(view: CloudAccountView | null | undefined, computers: readonly ComputerEntry[]): ComputerEntry[] {
+  const inCloud = computers.filter((c) => !c.server && onBrain(view, c.team));
+  const cloud = inCloud.find((c) => !c.team) ?? inCloud[0];
+  return computers.filter((c) => c === cloud || !inCloud.includes(c)).map((c) => (c === cloud ? { ...c, current: inCloud.some((x) => x.current), needs: inCloud.some((x) => x.needs) } : c));
+}
+
 /** The person's own cloud computer in one word ("Sarthak’s Cloud Computer" → "Cloud": chat-core `computerNameSteps`). */
 function cloudShortName(name: string): string {
-  return computerNameSteps(name).at(-1) ?? name;
+  return name === CLOUD_ITSELF ? 'Cloud' : computerNameSteps(name).at(-1) ?? name;
 }
 
 /** Puts `c` on screen: the one switch every picker goes through (cloudClient `switchComputer`). */

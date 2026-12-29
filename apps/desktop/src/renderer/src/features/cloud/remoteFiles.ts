@@ -114,7 +114,7 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const macKey = info ? fromBase64Url(info.key) : null;
     if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
     // a server's files come through its room on AppuBot Connect, a cloud computer's straight from its public port
-    const session = 'room' in info ? relaySession({ connectId: info.room, macKey }) : directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
+    const session = 'room' in info ? relaySession({ connectId: info.room, macKey, ...(info.relay ? { relayUrl: info.relay } : {}) }) : directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },
