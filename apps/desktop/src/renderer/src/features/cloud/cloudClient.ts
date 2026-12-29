@@ -392,7 +392,7 @@ let untold: EarlyBrain | null = null;
 function wireClient(team?: string) {
   const transport = brainTransport(team);
   // the bot browser on the account's computer on demand goes to that computer's own live socket (brain/sandboxLive.ts): a bot's is on its first
-  const client = withSandboxLive(brainWireClient(transport), {
+  const client = withSandboxLive(brainWireClient(transport, team ? { account: team } : {}), {
     computerOf: (botId) => { const list = useSandbox.getState().computers; return list ? computerOfBot(list, botId, 1)?.id ?? '' : undefined; },
     liveUrl: async (id) => (await cloudCall('cloudAccount.sandboxScreen', { ...(id ? { id } : {}), ...(team ? { team } : {}) })).live,
     on: sandboxReady,

@@ -89,11 +89,17 @@ export interface RemoteFileDeps {
   } | null;
   /** a file's progress changed (null: done or failed) */
   onProgress(key: string, p: RemoteProgress | null): void;
+  /**
+   * a picture as the computer has it to show: its small copy, or the whole picture (`none`: it has no small copy and
+   * takes one from here, `giveSmall`). Null: this computer keeps none.
+   */
+  fetchShown?(ref: RemoteRef): Promise<{ bytes: Uint8Array; mimeType?: string; small: boolean; none: boolean } | null>;
+  giveSmall?(ref: RemoteRef, bytes: Uint8Array, mimeType: string): void;
   /** a smaller copy of a picture to keep as its thumbnail (null: it is small already, or can't be read) */
   makeThumb?(bytes: Uint8Array, mimeType: string): Promise<Uint8Array | null>;
 }
 
-/** A picture or clip to show: its thumbnail (kept on disk) or the file itself. */
+/** A picture or clip to show: its thumbnail (kept on disk, or the computer's small copy) or the file itself. */
 export interface Preview { bytes: Uint8Array; mimeType: string; thumb: boolean }
 
 /** What a brought file is: its copy on this Mac and/or (just fetched, or no cache in main) its bytes. */
@@ -119,6 +125,13 @@ export class RemoteFileLoader {
     });
     this.flights.set(key, flight);
     return flight;
+  }
+
+  /** A picture that just went up from here: shown from its bytes, and its small copy sent after it. */
+  sent(ref: RemoteRef, bytes: Uint8Array, mimeType: string): void {
+    if (this.deps.disk) return;
+    this.keep(refKey(ref), bytes);
+    this.deps.giveSmall?.(ref, bytes, mimeType);
   }
 
   /** Lets go of files' bytes, by `refKey` (they were deleted). */
@@ -152,6 +165,16 @@ export class RemoteFileLoader {
     if (small) {
       const t = await disk!.read(thumbRef(ref)).catch(() => null);
       if (t?.length) return { bytes: t, mimeType: sniffImage(t), thumb: true };
+    }
+    if (!disk && thumbable(mimeType) && this.deps.fetchShown && !this.memory.has(refKey(ref))) {
+      if (!this.deps.connected()) return null;
+      const got = await this.deps.fetchShown(ref);
+      if (got?.small) return { bytes: got.bytes, mimeType: got.mimeType ?? sniffImage(got.bytes), thumb: true };
+      if (got) {
+        this.keep(refKey(ref), got.bytes);
+        if (got.none) this.deps.giveSmall?.(ref, got.bytes, mimeType);
+        return { bytes: got.bytes, mimeType, thumb: false };
+      }
     }
     const bytes = await this.preview(ref);
     if (!bytes) return null;

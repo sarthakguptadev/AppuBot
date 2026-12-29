@@ -11,11 +11,10 @@ import { Check, ChevronLeft, ChevronRight, Copy, Download, MessageCircle, X } fr
 import { Icon, SaidHere, Tooltip, cn, useModalPresence, useSpot } from '../../components/ui';
 import { closeGallery, goGallery, stepGallery, useGallery, type Gallery, type GalleryRect } from './imageGallery';
 import { FIT, PAN_STEP, ZOOM_TAP, clampView, swipeStep, wheelScale, zoomAt, type Point, type View } from './galleryZoom';
-import { readable } from '../../lib/blobUrl';
+import { blobUrl, bytesAt, dropBlobUrl, isSmall, readable } from '../../lib/blobUrl';
 import { copyImage } from './copyImage';
 import { browserSave } from '../cloud/remoteFiles';
 import { pushToast } from '../../lib/store';
-import { bytesAt } from '../../lib/blobUrl';
 import { EASE_OUT } from '../../lib/motion';
 import { useT, t as tr } from '../../lib/i18n';
 import { goToChat, parseChatAttr } from '../library/library';
@@ -63,6 +62,26 @@ function over(el: Element, to: GalleryRect): string {
   return `translate(${to.x + to.width / 2 - (r.x + r.width / 2)}px, ${to.y + to.height / 2 - (r.y + r.height / 2)}px) scale(${k})`;
 }
 
+/** The whole picture behind one shown from its small copy, once it is here and decoded; until then the copy itself. */
+function useWhole(src: string): string {
+  const [whole, setWhole] = useState<{ of: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!isSmall(src)) return;
+    let made = '';
+    let gone = false;
+    void bytesAt(src).then(async (blob) => {
+      if (gone) return;
+      made = blobUrl(blob);
+      const ready = new Image();
+      ready.src = made;
+      await ready.decode();
+      if (!gone) setWhole({ of: src, url: made });
+    }).catch(() => undefined);
+    return () => { gone = true; if (made) dropBlobUrl(made); };
+  }, [src]);
+  return whole?.of === src ? whole.url : src;
+}
+
 export function ImageGallery() {
   const open = useGallery((s) => s.gallery);
   useModalPresence(!!open, closeGallery);
@@ -88,6 +107,7 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   const mayRead = readable(item.src);
   const copyLabel = t(copied ? 'chat.gallery.copied' : mayRead ? 'chat.gallery.copy' : 'ctx.copyLink');
   const chat = parseChatAttr(item.chat ?? null);
+  const shown = useWhole(item.src);
 
   const fit = useCallback((v: View): View => {
     const i = img.current;
@@ -181,7 +201,15 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   /** grows out of the thumbnail it opened from, once */
   const onLoad = () => {
     const el = img.current;
-    if (grown.current || !el) return;
+    const box = stage.current;
+    if (!el || !box) return;
+    // a small copy takes the room the whole picture will
+    if (isSmall(shown)) {
+      const pad = getComputedStyle(box);
+      const room = { w: box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight), h: box.clientHeight - 16 };
+      el.style.width = `${Math.floor(el.naturalWidth * Math.min(room.w / el.naturalWidth, room.h / el.naturalHeight))}px`;
+    } else el.style.width = '';
+    if (grown.current) return;
     grown.current = true;
     if (!gallery.from || reduced()) return;
     el.animate([{ transform: over(el, gallery.from), opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: MORPH_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
@@ -265,7 +293,7 @@ function Viewer({ gallery }: { gallery: Gallery }) {
         <img
           ref={img}
           key={item.src}
-          src={item.src}
+          src={shown}
           alt={item.title ?? ''}
           draggable={false}
           onLoad={onLoad}

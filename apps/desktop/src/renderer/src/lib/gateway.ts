@@ -21,6 +21,8 @@ export interface GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;
+  /** gets a file that was picked ready to be stored, ahead of its `upload` */
+  prepare?(file: Blob): void;
   /** where a Dashboard card's page loads from for a frame, on a computer with a web address of its own for it; null for any other path */
   pageUrl?(path: string, dark: boolean): string | null;
   /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
@@ -129,6 +131,12 @@ export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, o
 /** Stores a file in AppuBot (`POST /api/files`, not copied into any bot's inbox): a spoken message's recording. */
 export function upload(file: Blob, name: string): Promise<FileAttachment> {
   return uploadTo(gateway(), file, name);
+}
+
+/** Files picked for a message that hasn't gone yet. */
+export function prepareUploads(files: readonly Blob[]): void {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  if (g?.prepare) for (const f of files) g.prepare(f);
 }
 
 /** Whether the computer on screen can store a file sent to it (`upload`). */
