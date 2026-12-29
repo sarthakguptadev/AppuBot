@@ -68,7 +68,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           data-panel-toggle={panelOpen ? undefined : ''}
           onClick={open}
           onContextMenu={menu}
-          className="chat-identity-btn no-drag"
+          className="chat-identity-btn chat-identity-bot no-drag"
           whileHover={still ? undefined : { scale: 1.05 }}
           whileTap={still ? undefined : { scale: 0.9 }}
           transition={{ type: 'spring', stiffness: 520, damping: 24 }}
