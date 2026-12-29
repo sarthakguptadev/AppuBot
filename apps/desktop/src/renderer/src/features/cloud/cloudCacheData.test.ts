@@ -87,6 +87,15 @@ describe('serializeComputer / restoreComputer', () => {
     expect(back.state.threads![0]!.status).toBe('idle');
   });
 
+  it('a reply still going at the save gives way to the computer’s own copy, though that one bears an earlier time', async () => {
+    const { mergeConversation, useStore } = await import('../../lib/store');
+    const reply = (at: number) => msg('m1', 't1', NOW, { role: 'agent', status: 'streaming', updatedAt: at });
+    const s = state({ threads: [thread('t1', 'b1', NOW, { status: 'waiting' })], convo: { t1: convo([reply(NOW + 9_000)]) } });
+    useStore.setState({ convo: restoreComputer(serializeComputer(s, [], NOW), NOW)!.state.convo! });
+    mergeConversation('t1', [reply(NOW + 2_000)], { newest: true, hasMore: false });
+    expect(useStore.getState().convo.t1!.byId.m1!.status).toBe('streaming');
+  });
+
   it('drops the least recent chats first when the copy would be too big', () => {
     const threads = [thread('old', 'b1', NOW - 5000), thread('new', 'b1', NOW)];
     const long = (t: string) => Array.from({ length: 20 }, (_, i) => msg(`${t}${i}`, t, NOW + i, { parts: [{ type: 'text', text: 'x'.repeat(1000) }] }));

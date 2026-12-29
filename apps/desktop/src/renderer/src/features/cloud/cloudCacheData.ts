@@ -134,8 +134,9 @@ export function lighten(m: Message): Message {
   if (!streaming && m.parts.every(isLight)) return m;
   return {
     ...m,
-    // a reply cut off by the save shows as it was, not as a turn still running
-    ...(streaming ? { status: 'complete' as const } : {}),
+    // a reply cut off by the save shows as it was, not as a turn still running; dated as it began, so the computer's own
+    // copy takes its place whatever time that one bears (`mergeConversation` keeps the newer), a question in it still open
+    ...(streaming ? { status: 'complete' as const, updatedAt: m.createdAt } : {}),
     parts: m.parts.map(lightPart),
   };
 }
