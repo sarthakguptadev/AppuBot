@@ -946,6 +946,7 @@ export default {
   'shared.paywall.contactUs': 'Skontaktuj się z nami',
   'shared.workspace.full': 'Twój plan {plan} obejmuje do {count} osób.',
   'shared.workspace.theyLose': 'Ta osoba od razu traci {team} na wszystkich urządzeniach. Udostępnione przez nią boty zostają. Jej osobiste boty zatrzymują się i pozostają ukryte, dopóki nie dodasz tej osoby ponownie.',
+  'shared.workspace.youLose': 'Twoje urządzenia od razu tracą {computer}. Udostępnione przez Ciebie boty zostają. Twoje osobiste boty zatrzymują się i pozostają ukryte, dopóki ktoś nie doda Cię ponownie.',
   'shared.limit.fiveHour': '5-godzinny',
   'shared.limit.fiveHourShort': '5 h',
   'shared.limit.day': 'Dzień',

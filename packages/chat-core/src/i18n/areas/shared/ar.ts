@@ -1063,6 +1063,7 @@ export default {
   'shared.paywall.contactUs': 'تواصل معنا',
   'shared.workspace.full': 'خطة {plan} لديك تتسع لـ {count} أشخاص كحد أقصى.',
   'shared.workspace.theyLose': 'سيفقدون الوصول إلى {team} فورًا على كل الأجهزة. البوتات التي شاركوها تبقى. أما بوتاتهم الشخصية فتتوقف وتبقى مخفية ما لم تُضفهم مجددًا.',
+  'shared.workspace.youLose': 'ستفقد أجهزتك الوصول إلى {computer} فورًا. البوتات التي شاركتها تبقى. أما بوتاتك الشخصية فتتوقف وتبقى مخفية ما لم تتم إضافتك مجددًا.',
   'shared.limit.fiveHour': '5 ساعات',
   'shared.limit.fiveHourShort': '5 س',
   'shared.limit.day': 'يوم',

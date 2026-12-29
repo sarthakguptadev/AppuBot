@@ -773,6 +773,7 @@ export default {
   'shared.paywall.contactUs': 'Hubungi kami',
   'shared.workspace.full': 'Paket {plan} Anda memuat hingga {count} orang.',
   'shared.workspace.theyLose': 'Mereka langsung kehilangan akses ke {team} di semua perangkat. Bot yang mereka bagikan tetap ada. Bot pribadi mereka berhenti dan tersembunyi sampai Anda menambahkan orang ini lagi.',
+  'shared.workspace.youLose': 'Perangkat Anda langsung kehilangan akses ke {computer}. Bot yang Anda bagikan tetap ada. Bot pribadi Anda berhenti dan tersembunyi sampai Anda ditambahkan lagi.',
   'shared.limit.fiveHour': '5 jam',
   'shared.limit.fiveHourShort': '5j',
   'shared.limit.day': 'Hari',

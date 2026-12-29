@@ -773,6 +773,7 @@ export default {
   'shared.paywall.contactUs': 'お問い合わせ',
   'shared.workspace.full': '{plan}プランは最大{count}人までです。',
   'shared.workspace.theyLose': 'すべてのデバイスで、すぐに{team}を使えなくなります。共有したボットは残ります。個人用のボットは停止し、この人をもう一度追加するまで誰にも表示されません。',
+  'shared.workspace.youLose': 'あなたのデバイスはすぐに{computer}を使えなくなります。共有したボットは残ります。個人用のボットは停止し、もう一度追加されるまで誰にも表示されません。',
   'shared.limit.fiveHour': '5時間',
   'shared.limit.fiveHourShort': '5時間',
   'shared.limit.day': '日',

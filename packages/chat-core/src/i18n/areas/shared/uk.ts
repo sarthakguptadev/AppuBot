@@ -946,6 +946,7 @@ export default {
   'shared.paywall.contactUs': 'Зв’язатися з нами',
   'shared.workspace.full': 'У плані {plan} може бути не більше {count} учасників.',
   'shared.workspace.theyLose': 'Людина одразу втрачає {team} на всіх пристроях. Боти, якими вона поділилася, лишаються. Її особисті боти зупиняються й приховані, доки ви не додасте цю людину знову.',
+  'shared.workspace.youLose': 'Ваші пристрої одразу втрачають {computer}. Боти, якими ви поділилися, лишаються. Ваші особисті боти зупиняються й приховані, доки вас не додадуть знову.',
   'shared.limit.fiveHour': '5 годин',
   'shared.limit.fiveHourShort': '5 год',
   'shared.limit.day': 'День',

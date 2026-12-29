@@ -970,6 +970,7 @@ export const en = {
   'shared.paywall.contactUs': 'Contact us',
   'shared.workspace.full': 'Your {plan} plan takes up to {count} people.',
   'shared.workspace.theyLose': 'They lose {team} at once on every device. Bots they shared stay. Their personal bots stop and stay hidden unless you add them again.',
+  'shared.workspace.youLose': 'Your devices lose {computer} at once. Bots you shared stay. Your personal bots stop and stay hidden unless you’re added again.',
 
   // Plan limits (limits.ts): the windows an AI plan counts, and the words around them
   'shared.limit.fiveHour': '5-hour',

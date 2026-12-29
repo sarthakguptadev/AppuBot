@@ -831,6 +831,7 @@ export default {
   'shared.paywall.contactUs': 'Contattaci',
   'shared.workspace.full': 'Il tuo piano {plan} accoglie fino a {count} persone.',
   'shared.workspace.theyLose': 'Perde subito {team} su tutti i dispositivi. I bot che ha condiviso restano. I suoi bot personali si fermano e restano nascosti finché non aggiungi di nuovo questa persona.',
+  'shared.workspace.youLose': 'I tuoi dispositivi perdono subito {computer}. I bot che hai condiviso restano. I tuoi bot personali si fermano e restano nascosti finché non vieni aggiunto di nuovo.',
   'shared.limit.fiveHour': '5 ore',
   'shared.limit.fiveHourShort': '5 h',
   'shared.limit.day': 'Giorno',

@@ -475,7 +475,7 @@ function RemoveDialog({ view, t: entry, removing, onClose }: { view: CloudAccoun
       onClose={onClose}
       size="md"
       title={removing?.invited ? t('cloud.teams.takeBackAsk', { email: removing.email }) : t('cloud.teams.removeAsk', { email: removing?.email ?? '' })}
-      description={removing?.invited ? t('cloud.teams.linkStops') : t(team.workspace ? 'shared.workspace.theyLose' : 'cloud.teams.theyLose', { team: placeName(view, team) })}
+      description={removing?.invited ? t('cloud.teams.linkStops') : t('shared.workspace.theyLose', { team: placeName(view, team) })}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
@@ -733,7 +733,7 @@ export function DangerGroup({ t: entry }: { t: CloudTeamView }) {
         <LinkRow
           lead={null}
           title={t('cloud.teams.leave', { team: team.name })}
-          description={t('cloud.teams.leave.desc', { computer: teamComputerLong(team.name) })}
+          description={t('shared.workspace.youLose', { computer: teamComputerLong(team.name) })}
           action={<Button size="sm" variant="danger" icon={LogOut} onClick={() => setOpen(true)}>{t('cloud.teams.leaveButton')}</Button>}
         />
         {closes ? (
@@ -750,7 +750,7 @@ export function DangerGroup({ t: entry }: { t: CloudTeamView }) {
         onClose={() => setOpen(false)}
         size="md"
         title={t('cloud.teams.leaveAsk', { team: team.name })}
-        description={t('cloud.teams.leaveAsk.desc', { computer: teamComputerLong(team.name) })}
+        description={t('shared.workspace.youLose', { computer: teamComputerLong(team.name) })}
         footer={(
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>

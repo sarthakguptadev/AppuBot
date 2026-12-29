@@ -831,6 +831,7 @@ export default {
   'shared.paywall.contactUs': 'Bize ulaşın',
   'shared.workspace.full': '{plan} planınız en fazla {count} kişi alır.',
   'shared.workspace.theyLose': 'Bu kişinin {team} erişimi tüm cihazlarında hemen kalkar. Paylaştığı botlar kalır. Kişisel botları durur ve bu kişiyi yeniden ekleyene kadar gizli kalır.',
+  'shared.workspace.youLose': 'Cihazlarınızın {computer} erişimi hemen kalkar. Paylaştığınız botlar kalır. Kişisel botlarınız durur ve siz yeniden eklenene kadar gizli kalır.',
   'shared.limit.fiveHour': '5 saatlik',
   'shared.limit.fiveHourShort': '5 sa',
   'shared.limit.day': 'Gün',

@@ -773,6 +773,7 @@ export default {
   'shared.paywall.contactUs': '문의하기',
   'shared.workspace.full': '{plan} 요금제는 최대 {count}명까지 사용할 수 있어요.',
   'shared.workspace.theyLose': '모든 기기에서 즉시 {team}에 접근할 수 없게 됩니다. 공유한 봇은 남습니다. 개인 봇은 멈추고, 이 사람을 다시 추가할 때까지 숨겨집니다.',
+  'shared.workspace.youLose': '내 기기에서 즉시 {computer}에 접근할 수 없게 됩니다. 공유한 봇은 남습니다. 개인 봇은 멈추고, 내가 다시 추가될 때까지 숨겨집니다.',
   'shared.limit.fiveHour': '5시간',
   'shared.limit.fiveHourShort': '5시간',
   'shared.limit.day': '일',

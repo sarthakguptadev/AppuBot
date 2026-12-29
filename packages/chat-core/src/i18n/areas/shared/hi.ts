@@ -831,6 +831,7 @@ export default {
   'shared.paywall.contactUs': 'हमसे संपर्क करें',
   'shared.workspace.full': 'आपके {plan} प्लान में अधिकतम {count} लोग हो सकते हैं।',
   'shared.workspace.theyLose': 'उनकी {team} तक पहुँच हर डिवाइस पर तुरंत खत्म हो जाएगी। उनके शेयर किए बॉट बने रहेंगे। उनके निजी बॉट रुक जाएँगे और तब तक छिपे रहेंगे जब तक आप इस व्यक्ति को फिर से नहीं जोड़ते।',
+  'shared.workspace.youLose': 'आपके डिवाइस की {computer} तक पहुँच तुरंत खत्म हो जाएगी। आपके शेयर किए बॉट बने रहेंगे। आपके निजी बॉट रुक जाएँगे और तब तक छिपे रहेंगे जब तक आपको फिर से नहीं जोड़ा जाता।',
   'shared.limit.fiveHour': '5 घंटे',
   'shared.limit.fiveHourShort': '5 घं',
   'shared.limit.day': 'दिन',
