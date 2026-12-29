@@ -282,6 +282,12 @@ export function SettingsModal() {
   // (on a phone that would bring the keyboard up over the list)
   const narrow = useStore((s) => s.narrow);
   const listed = useStore((s) => s.settingsList);
+  // closed, it goes back to where it was (a chat's message box), unless something has taken it since
+  useEffect(() => {
+    if (!open || narrow) return;
+    const was = document.activeElement;
+    return () => { if (was instanceof HTMLElement && was.isConnected && document.activeElement === document.body) was.focus({ preventScroll: true }); };
+  }, [open]);
   useEffect(() => { if (!open) setQuery(''); else if (!narrow) input.current?.focus({ preventScroll: true }); }, [open]);
   useEffect(() => {
     if (!open) return;
