@@ -238,10 +238,17 @@
   },
   {
     "kind": "asset",
+    "name": "Lucide",
+    "by": "Lucide Icons and Contributors",
+    "url": "https://lucide.dev",
+    "used": "The desktop app's icons."
+  },
+  {
+    "kind": "asset",
     "name": "Hugeicons",
     "by": "Hugeicons",
     "url": "https://hugeicons.com",
-    "used": "The icons across both apps (its free set)."
+    "used": "The phone app's icons (its free set)."
   },
   {
     "kind": "asset",

@@ -23,7 +23,7 @@ function LanguageRow() {
   const setting = useLanguageSetting();
   const auto = localeInfo(systemLocale());
   return (
-    <SettingRow title={t('general.language.title')} description={t('general.language.desc', machineParams())}>
+    <SettingRow title={t('general.language.title')}>
       <Select fit aria-label={t('general.language.title')} value={setting} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
         <option value="auto">{t('general.language.auto', { name: auto.native })}</option>
         {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
@@ -82,7 +82,7 @@ function PowerRows({ settings }: { settings: Settings }) {
         title={t('general.lid')}
         description={
           <>
-            {t('general.lid.desc')} {t(`general.lid.how.${OS_KEY}`)}
+            {t(`general.lid.how.${OS_KEY}`)}
             {note && (lid || status?.lidClosed === 'error') ? <span className="mt-1 block text-fg-2">{note}</span> : null}
           </>
         }

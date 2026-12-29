@@ -199,6 +199,31 @@ export function isTextField(os: string, role: string | undefined): boolean {
   return false;
 }
 
+/** Kinds of field a saved item can be typed into (macOS AX, UI Automation and AT-SPI roles). */
+const FIELDS: Record<string, Set<string>> = {
+  darwin: new Set(['AXTextField', 'AXTextArea', 'AXComboBox', 'AXSearchField']),
+  win32: new Set(['Edit', 'ComboBox', 'Spinner']),
+  linux: new Set(['text', 'entry', 'password text', 'editbar', 'spin button', 'combo box']),
+};
+export const isField = (os: string, role: string | undefined): boolean => !!role && !!FIELDS[os]?.has(role);
+/** AT-SPI's role for a password field, the one system whose element list tells it apart */
+export const LINUX_PASSWORD = 'password text';
+
+/** What a bot is told when a saved item's text is not typed, or not in full: never the text, always what to do next. */
+export const SECRET_REFUSED = {
+  password: 'The field there is not a password field (or no longer one), so nothing was typed. Look at the window again and name the password field by label or element. If the page shows the password as plain text, turn that off first.',
+  field: 'There is no field for it there any more, so nothing was typed. Look at the window again and name the field by label or element.',
+  unread: 'What kind of field that is could not be read, so nothing was typed. Look at the window again and try once more; if it stays that way, ask the user to type it themselves.',
+  part: 'Typing stopped before the end, so part of it may have been typed. Look at the window again, clear the field, then fill it once more.',
+  reach: 'The field could not be reached (something covers it), so nothing was typed. Look at the window again.',
+} as const;
+
+/** What a bot is told besides when a password was typed, but not plainly all of it. */
+export const SECRET_NOTE = {
+  unchecked: 'Whether all of it went in could not be checked: look at the window before you go on.',
+  short: 'The field takes fewer characters than it has, so only the beginning went in: tell the user if the sign-in fails.',
+} as const;
+
 /** The menu bar's role (its menus, hundreds of items in some apps, crowd the element list). */
 export const menuBarRole = (os: string): string => (os === 'darwin' ? 'AXMenuBar' : os === 'win32' ? 'MenuBar' : 'menu bar');
 

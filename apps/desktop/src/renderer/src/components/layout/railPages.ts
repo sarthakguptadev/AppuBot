@@ -1,15 +1,15 @@
 /**
- * The pages under the rail's tabs, each taking the chat's place. A page is in the rail when the person pinned it, and
- * out of it when they unpinned it; with neither, by its own rule (the Dashboard while it holds a card or is the page
- * open, the others always). Every page, in the rail or not, is in the rail's ⋯ with its pin. The pins are this
- * install's, kept across restarts and shared by its windows.
+ * The pages under the rail's tabs, each taking the chat's place. They are all pinned, so in the rail, until the
+ * person unpins one. Every page, in the rail or not, is in the rail's ⋯ with its pin. The pins are this install's, kept
+ * across restarts and shared by its windows.
  */
 import { create } from 'zustand';
 import type { MessageKey } from '@appubot/chat-core';
-import { AlarmClock, ChartArea, LayoutDashboard, Library, Store, Waypoints, type LucideIcon } from '../ui/icons';
+import { AlarmClock, LayoutDashboard, Library, Store, Waypoints, type LucideIcon } from '../ui/icons';
 import type { MainPage } from '../../lib/store';
+import { TAB_ROW } from '../../lib/tabRow';
 
-export type RailPage = Exclude<MainPage, 'search'>;
+export type RailPage = Exclude<MainPage, 'search' | 'start'>;
 
 export interface RailPageItem {
   page: RailPage;
@@ -24,12 +24,13 @@ export const RAIL_PAGES: readonly RailPageItem[] = [
   { page: 'planning', icon: AlarmClock, label: 'planning.title' },
   { page: 'workflows', icon: Waypoints, label: 'workflows.title' },
   { page: 'marketplace', icon: Store, label: 'marketplace.title' },
-  { page: 'usage', icon: ChartArea, label: 'settings.page.usage' },
 ];
 
 export const isRailPage = (p: MainPage | null): p is RailPage => RAIL_PAGES.some((x) => x.page === p);
+/** the page takes the bots' list's place: a rail page fills the window from the rail to its edge, except under the row of tabs, where the list stays beside every page */
+export const takesList = (p: MainPage | null): boolean => !TAB_ROW && isRailPage(p);
 
-/** the person's own choice per page: pinned, unpinned, or (missing) the page's rule */
+/** the person's own choice per page: pinned or not; a page with none is pinned */
 export type RailPins = Partial<Record<RailPage, boolean>>;
 
 const KEY = 'appubot.railPins';
@@ -53,13 +54,8 @@ export function setRailPin(page: RailPage, on: boolean): void {
 // another window of this install changed a pin
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === KEY) useRailPins.setState({ pins: load() }); });
 
-/** what a page's own rule says when the person chose nothing: the Dashboard needs a card or to be open, Planning to be open (the ⋯ opens it), the others are always in */
-export interface RailRule { dashboardCards: number; open: MainPage | null }
-
-/** whether the page's pin shows as on: the person's choice, else its rule */
-export function railPinned(page: RailPage, pins: RailPins, rule: RailRule): boolean {
-  return pins[page] ?? (page === 'dashboard' ? rule.dashboardCards > 0 || rule.open === page : page === 'planning' ? rule.open === page : true);
-}
+/** whether the page's pin shows as on: the person's choice, else yes */
+export const railPinned = (page: RailPage, pins: RailPins): boolean => pins[page] ?? true;
 
 /** the pages in the rail, in RAIL_PAGES order */
-export const railShown = (pins: RailPins, rule: RailRule): RailPageItem[] => RAIL_PAGES.filter((x) => railPinned(x.page, pins, rule));
+export const railShown = (pins: RailPins): RailPageItem[] => RAIL_PAGES.filter((x) => railPinned(x.page, pins));

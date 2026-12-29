@@ -14,12 +14,18 @@ import { rpc } from '../../lib/gateway';
 import { connectionDropped, loadConversation } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
-import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
+import { useHeldFor } from '../../lib/connectionQuiet';
+import { IS_WEB } from '../../lib/platform';
+import { filesDeleted, useDeletedFiles } from '../../lib/deletedFiles';
+import { useChatBackgroundOn, useMessagesTheme, useWorkTrail } from '../../lib/appearance';
+import { useRemoteComputer } from '../cloud/remoteFiles';
+import { emptied } from './deletedParts';
 import { AgentTurn, ArrivingTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import type { BubbleSpot } from './Bubble';
 import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
+import { SponsoredCard } from './SponsoredCard';
 import { clearOfToasts, repliesFrom, unreadPlace } from './unreadAbove';
 import { t, tn, useT } from '../../lib/i18n';
 
@@ -56,7 +62,7 @@ const isLocalSend = (m: Message | undefined) => m?.role === 'user' && m.via === 
 export function Separator({ label }: { label: string }) {
   return (
     <div role="separator" aria-label={label} className="chat-separator mt-4 mb-3 flex items-center justify-center px-1 first:mt-0">
-      <span className="shrink-0 text-[13px] leading-4 text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
+      <span className="shrink-0 text-ui text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
     </div>
   );
 }
@@ -80,7 +86,7 @@ export function NewDivider() {
   return (
     <div role="separator" aria-label={t('chat.transcript.new')} className="chat-new mt-3 mb-3 flex items-center justify-center gap-2.5 px-1">
       <Squiggle />
-      <span className="chat-new-word shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
+      <span className="chat-new-word shrink-0 text-tiny font-medium tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
       <Squiggle />
     </div>
   );
@@ -170,12 +176,16 @@ export const RAIL_GLIDE_MS = 320;
 const stopFrame = (frame: { current: number | null }) => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } };
 const distanceFromEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
+/** where each chat was being read when it left the screen, away from its end: the first row showing, how far down the view it stood, and how many rows were drawn */
+const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export function Transcript({ threadId, botName, cwd, footer }: {
+export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
   threadId: string; botName: string; cwd?: string;
   /** a row of pills under the latest message (what the system still has to allow: ThreadView's `SetupPill`) */
   footer?: ReactNode;
+  /** the newest reply gets a sponsored card under it (SponsoredCard.tsx) */
+  sponsored?: { id: string; question: string } | null;
 }) {
   useT();
   const ids = useStore((s) => s.convo[threadId]?.ids ?? EMPTY);
@@ -185,10 +195,12 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   // cloud computer waking), not only once its page is asked for
   const waiting = useStore((s) => !!s.convo[threadId]?.loading || s.conn !== 'connected');
   const loading = waiting && !loaded && !ids.length;
+  // on the web the first chat comes a moment after the loading screen's logo has left it: no spinner for that moment
+  const spinner = useHeldFor(loading, 500) || (loading && !IS_WEB);
   // the newest page couldn't be had and nothing is kept to show: say so, with Try again
   const failed = useStore((s) => !!s.convo[threadId]?.failed) && !waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
-  const [limit, setLimit] = useState(WINDOW);
+  const [limit, setLimit] = useState(() => leftAt.get(threadId)?.limit ?? WINDOW);
   const [paging, setPaging] = useState(false);
   const [showJump, setShowJump] = useState(false);
   /** the replies already finished when the reader left the end: any that finish after are new to them, and the arrow counts them */
@@ -247,10 +259,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     return sig;
   });
   const notRead = useMemo(() => new Set(unreadSig.split(' ').filter(Boolean)), [unreadSig]);
-  // the lines that don't show: a side thread's, from before they were removed
+  const deleted = useDeletedFiles((s) => s.files);
+  const computer = useRemoteComputer();
+  const trail = useWorkTrail();
+  // the lines that don't show: a side thread's, from before they were removed, and a message whose files were all it had and are deleted
   const hiddenSig = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
-    return byId ? ids.slice(start).filter((id) => byId[id]?.via === 'system' && isOldThreadLine(byId[id]!)).join(' ') : '';
+    return byId ? ids.slice(start).filter((id) => { const m = byId[id]; return !!m && ((m.via === 'system' && isOldThreadLine(m)) || emptied(m, deleted, computer, trail)); }).join(' ') : '';
   });
   // a memory line an older computer still adds (memory works quietly now) never shows
   const visible = useMemo(() => {
@@ -439,6 +454,27 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     };
   }, [detach, onScrollGesture, release, resume, showJumpSoon]);
 
+  // back on a chat that was scrolled up: the same row stands where it stood
+  const drawnLimit = useRef(limit);
+  drawnLimit.current = limit;
+  useLayoutEffect(() => {
+    const at = leftAt.get(threadId);
+    const el = scroller.current;
+    const row = at && el?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(at.id)}"]`);
+    if (at && el && row) {
+      follow.current = false;
+      setShowJump(true);
+      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - at.top;
+    }
+    return () => {
+      leftAt.delete(threadId);
+      if (!el || follow.current || nearEnd(el)) return;
+      const view = el.getBoundingClientRect().top;
+      const first = [...el.querySelectorAll<HTMLElement>('[data-message-id]')].find((r) => r.getBoundingClientRect().bottom > view);
+      if (first) leftAt.set(threadId, { id: first.dataset.messageId!, top: first.getBoundingClientRect().top - view, limit: drawnLimit.current });
+    };
+  }, [threadId]);
+
   // a saved copy on screen first: its fresh page landing keeps a reader who scrolled up where they are
   useLayoutEffect(() => { if (follow.current) toBottom(); if (loaded) markOnce('appubot:transcript-painted', true); }, [loaded, toBottom]);
 
@@ -470,12 +506,19 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     }
   });
 
+  /** a sponsored card is taking its room: what is being read stays where it is, the card comes in under it */
+  const cardComing = useRef(false);
+  const onCardRoom = useCallback(() => { cardComing.current = true; }, []);
   // growth (deltas, new rows, images) keeps the end in view while following
   useEffect(() => {
     const el = content.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
+      const card = cardComing.current;
+      cardComing.current = false;
       if (!follow.current) return;
+      const at = scroller.current;
+      if (card && at && !nearEnd(at)) { follow.current = false; setEdges((e) => ({ ...e, bottom: true })); return; }
       const smooth = riseNext.current;
       riseNext.current = false;
       toBottom(smooth);
@@ -546,6 +589,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       try {
         const page = await rpc('threads.history', { id: threadId, limit: PAGE, before: { id: oldest.id, createdAt: oldest.createdAt, role: oldest.role } });
         page.messages.forEach((m) => known.current?.add(m.id));
+        filesDeleted(page.deletedFiles ?? []);
         // older than every row drawn: they wait to be drawn (anchored, by `showEarlier`). A window with room to spare
         // (a short chat, the last growth) would take them at once, above the reader and unanchored: it shrinks to
         // what is drawn first, in the same render
@@ -723,7 +767,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const messagesTheme = useMessagesTheme();
   const behind = useChatBackgroundOn();
   const wallpaper = messagesTheme || behind;
-  const mask = wallpaper ? `linear-gradient(to bottom, ${edges.top ? 'transparent 0, black 10px' : 'black 0'}, ${edges.bottom ? 'black calc(100% - 18px), transparent 100%' : 'black 100%'})` : undefined;
+  const mask = wallpaper ? `linear-gradient(to bottom, ${edges.top ? 'transparent var(--chat-fade-from, 0px), black var(--chat-fade-to, 10px)' : 'black 0'}, ${edges.bottom ? 'black calc(100% - 18px), transparent 100%' : 'black 100%'})` : undefined;
   return (
     <div className="relative min-h-0 flex-1">
       <div
@@ -744,7 +788,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         {/* the list rising under a new message stays inside this, so its offset never adds to what the chat can scroll */}
         <div className="[overflow-y:clip]">
           <div ref={content} className="chat-column chat-transcript flex flex-col pt-4">
-            {loading ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
+            {spinner ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
             {failed ? (
               <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
                 <span className="text-ui text-muted">{t('app.error.loadThread')}</span>
@@ -761,6 +805,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
             )))}
             {/* 8px under the last bubble: a turn leaves 14px under itself (`pb-3.5`), so the row is pulled up into it */}
             {footer ? <div className="-mt-1.5 px-1">{footer}</div> : null}
+            {/* last, so nothing already on screen moves when it comes */}
+            {sponsored ? <SponsoredCard key={sponsored.id} id={sponsored.id} question={sponsored.question} threadId={threadId} gap={footer ? 12 : 0} onRoom={onCardRoom} /> : null}
             {/* room under the last turn: the resting gap (the list's bottom inset less the 20px the transcript
                 tucks under the floating composer) */}
             <div aria-hidden className="chat-end-room h-11 shrink-0" />
@@ -802,7 +848,7 @@ export function JumpButton({ show, fresh, onJump }: { show: boolean; fresh: numb
           'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
           // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
           fresh
-            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-ui font-medium text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
             // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
             : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
           show ? 'pointer-events-auto' : 'pointer-events-none',
@@ -845,14 +891,14 @@ function UnreadPill({ count, onShow, onRead }: { count: number; onShow: () => vo
       <div
         ref={pill}
         style={drop ? { transform: `translateY(${drop}px)` } : undefined}
-        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-ui text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
       >
-        <button type="button" onClick={onShow} className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+        <button type="button" onClick={onShow} className="ab-pill squircle flex h-control-sm min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
           <Icon icon={ArrowUp} size={14} className="size-3.5 shrink-0" />
           <span className="truncate tabular-nums">{tn('chat.transcript.newReplies', count)}</span>
         </button>
         <span aria-hidden className="h-4 w-px shrink-0 bg-current opacity-30" />
-        <button type="button" onClick={onRead} className="ab-pill squircle flex h-7 shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+        <button type="button" onClick={onRead} className="ab-pill squircle flex h-control-sm shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
           {t('ctx.markRead')}
         </button>
       </div>

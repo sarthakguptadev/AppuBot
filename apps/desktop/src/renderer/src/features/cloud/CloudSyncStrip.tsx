@@ -6,6 +6,7 @@ import { ownCloudPaused } from '@appubot/chat-core';
 import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
+import { cloudWords } from './cloudWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 
@@ -20,7 +21,7 @@ export function CloudSyncStrip() {
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
   // paused by its plan: the chat says why (CloudStateNotice), and trying again can't help
   const paused = useCloud((s) => !link.team && !!ownCloudPaused(s.view));
-  const view = paused ? null : syncStripView({ ...link, late });
+  const view = paused ? null : syncStripView({ ...link, late }, cloudWords);
   return (
     <AnimatePresence initial={false}>
       {view ? (

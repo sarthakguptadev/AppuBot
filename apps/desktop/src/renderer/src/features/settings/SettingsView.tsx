@@ -1,34 +1,37 @@
 import { useT } from '../../lib/i18n';
-import { Fragment, useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
-import { CreditCard, Search, X } from '../../components/ui/icons';
-import { useCloud } from '../cloud/cloudAccount';
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
+import { ChevronLeft, Search, X } from '../../components/ui/icons';
 import './settings.css';
-import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
+import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, SaidHere, SettingsSize, cn, isDialogOpen, useSpot, type Spot } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
-import { settingsPartAnchor, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
+import { getState, settingsPartAnchor, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
 import { SETTINGS_PAGES, invitedTeam, settingsPage } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
 import { shortcut } from '../../lib/platform';
 import { LeaveCopy } from '../../components/ui/leave';
+import { InnerHeadSlot, SETTINGS_PAGE_TITLE } from './sections/shared';
 
 type SettingResult = ReturnType<typeof searchSettings<SettingRow>>[number];
 import { AppearanceSection } from './sections/Appearance';
 import { ComputerUseSection } from './sections/ComputerUse';
 import { useComputerPermissionsNeeded, useNotificationsMissing } from './sections/Permissions';
 import { NotificationsSection } from './sections/Notifications';
-import { AboutPage, AccountPage, BotsPage, ConnectionsPage, DataPage, GeneralPage, VoicePage } from './pages';
+import { AboutPage, AccountPage, BotsPage, ConnectionsPage, DataPage, DevicesPage, GeneralPage, VoicePage } from './pages';
+import { UsageSection } from '../usage/UsagePage';
+import { BillingPage } from '../billing/Billing';
 import { useSettingsShown } from './shown';
 import { useCloudLink } from '../cloud/cloudClient';
 import { ComputerPicker } from '../cloud/ComputerPicker';
 import { settingsPageIsComputers } from '../cloud/allComputers';
+import { useLoadDevices } from '../devices/WorkDevices';
 import { landWhenReady } from './landOn';
 
 /*
- * Settings is a centred overlay over the dimmed app, about 898×700 (the owner's call
- * 2026-11-27; settings.css holds its colours): Esc, ✕ or a click outside closes it, and
- * it opens and closes in one frame. A 197px nav down its left (search with "/", then one short list of pages with no
- * headings: 32px rows, 14px labels, 16px icons at a 1.5px line) and the page beside it: a 24px title, then titled
+ * Settings is a centred overlay over the dimmed app, 900×700 where the window has room (the owner's
+ * calls 2026-11-27 and 2026-12-28; settings.css holds its colours, components/ui/settingsSize.css every size): Esc, ✕ or a click outside closes it, and
+ * it opens and closes in one frame. A nav down its left (search with "/", then one short list of pages with no
+ * headings) and the page beside it: its title, then titled
  * sections, each one rounded card of rows; ✕ at the top right.
  */
 
@@ -38,20 +41,23 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   appearance: AppearanceSection,
   notifications: NotificationsSection,
   account: AccountPage,
+  usage: UsageSection,
+  billing: BillingPage,
   bots: BotsPage,
   voice: VoicePage,
   computer: ComputerUseSection,
+  workDevices: DevicesPage,
   connections: ConnectionsPage,
   data: DataPage,
   about: AboutPage,
 };
 
 /*
- * The nav's rows: 32px, 2px apart, a 16px icon and a 14px label in the text colour, 10px corners; a light
+ * The nav's rows, 2px apart: an icon and a label in the text colour, 10px corners; a light
  * fill under the pointer, and the chosen or pressed one the darker fill, in place.
  */
 const NAV_ROW =
-  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[14px] leading-5 text-fg select-none outline-none ' +
+  'no-drag relative flex h-control-lg w-full min-w-0 items-center gap-3 rounded-[10px] px-[11px] text-start text-copy text-fg select-none outline-none ' +
   '';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
@@ -73,16 +79,16 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const computerNeeded = useComputerPermissionsNeeded();
   const notificationsNeeded = useNotificationsMissing();
   const shown = useSettingsShown();
-  // Billing (its popup) right under Account wherever the cloud is offered, signed in or out, as the Account page's card has it
-  const billing = useCloud((s) => s.supported !== false);
   const searching = query.trim().length > 0;
+  const narrow = useStore((s) => s.narrow);
 
   return (
-    <nav aria-label={t('settings.nav.aria')} className="flex w-[197px] shrink-0 flex-col border-e border-[var(--st-divider)]">
+    <nav aria-label={t('settings.nav.aria')} data-searching={searching || undefined} className="settings-nav flex w-[var(--st-nav)] shrink-0 flex-col border-e border-[var(--st-divider)]">
+      {narrow ? <h1 className="settings-nav-title">{t('common.settings')}</h1> : null}
       {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), the app's
           one-line field (a filled pill, Input's size and fill), its icon and text in line with the rows' below */}
-      <div className="shrink-0 px-3 pt-[17px] pb-2">
-        <label className={cn(FIELD_SHAPE, 'squircle no-drag flex w-full items-center gap-2 bg-surface-2 ps-[9px] pe-2 text-muted transition-[background-color] duration-150 ease-rare hover:bg-surface-3')}>
+      <div className="shrink-0 px-3 pt-3 pb-2">
+        <label className={cn(FIELD_SHAPE, 'squircle no-drag flex w-full items-center gap-3 bg-surface-2 ps-[11px] pe-2 text-muted transition-[background-color] duration-150 ease-rare hover:bg-surface-3')}>
           <Icon icon={Search} size={16} className="shrink-0" />
           <input
             ref={input}
@@ -99,7 +105,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             aria-expanded={searching}
             aria-controls={RESULTS_ID}
             aria-autocomplete="list"
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
           {searching ? (
             <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); input.current?.focus(); }} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg">
@@ -109,34 +115,25 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
         </label>
       </div>
       {/* the pages: one list, each a row with its own icon (nav.ts) */}
-      <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
-        <ul className="flex flex-col gap-0.5">
+      <div className="settings-nav-pages no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
+        <ul className="flex flex-col gap-[2px]">
           {SETTINGS_PAGES.filter((p) => shown(p.id)).map((p) => {
-            const on = !searching && p.id === active;
+            const on = !searching && !narrow && p.id === active;
             const dot = (p.id === 'computer' && computerNeeded) || (p.id === 'notifications' && notificationsNeeded);
             return (
-              <Fragment key={p.id}>
-              <li>
+              <li key={p.id}>
                 <button
                   type="button"
                   aria-current={on ? 'page' : undefined}
                   className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
-                  onClick={() => { setQuery(''); ui.openSettings(p.id); }}
+                  // the page already open goes back from what it opened in its place
+                  onClick={() => { setQuery(''); if (on) getState().settingsInner?.(); ui.openSettings(p.id); }}
                 >
                   <Icon icon={p.icon} size={16} className="shrink-0" />
                   <span className="truncate">{p.label}</span>
                   {dot ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
                 </button>
               </li>
-              {p.id === 'account' && billing ? (
-                <li>
-                  <button type="button" className={cn(NAV_ROW, NAV_ROW_IDLE)} onClick={() => { setQuery(''); ui.openBilling(); }}>
-                    <Icon icon={CreditCard} size={16} className="shrink-0" />
-                    <span className="truncate">{t('cloud.paywall.billing')}</span>
-                  </button>
-                </li>
-              ) : null}
-              </Fragment>
             );
           })}
         </ul>
@@ -159,7 +156,7 @@ function SettingsResults({ results, at, setAt, onPick }: {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: 'nearest' }); }, [at]);
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-14">
+    <div className="settings-results relative flex min-h-0 min-w-0 flex-1 flex-col pt-14">
       <div ref={list} id={RESULTS_ID} role="listbox" aria-label={t('settings.search.results')} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
         {results.map((r, i) => (
           <button
@@ -191,12 +188,16 @@ function SettingsResults({ results, at, setAt, onPick }: {
 }
 
 /** The page: its title (✕ sits at the overlay's top right), then its sections scrolling below it. */
-function SettingsContent() {
+function SettingsContent({ said }: { said: Spot }) {
+  const t = useT();
   const section = useStore((s) => s.settingsSection) ?? 'general';
   const target = useStore((s) => s.settingsTarget);
   const visit = useStore((s) => s.settingsVisit);
   const page = settingsPage(section);
+  const narrow = useStore((s) => s.narrow);
+  const inner = useStore((s) => s.settingsInner);
   const Page = PAGES[section];
+  const [head, setHead] = useState<HTMLElement | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const last = useRef<SettingsPageId | null>(null);
 
@@ -218,18 +219,23 @@ function SettingsContent() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {/* a header row above the scroller, so ✕ never sits on the scrollbar or a card: the page's title on the
           content's left edge (the same gutter as the scroller below, so they line up), ✕ level with the title */}
-      <div className="relative me-1.5 shrink-0 overflow-clip pt-8 [scrollbar-gutter:stable]">
-        <header className="mx-auto flex w-full max-w-4xl items-center gap-3 pe-14 ps-[45px]">
+      <div className="relative me-1.5 -mb-1 shrink-0 overflow-clip pt-[31px] pb-1 [scrollbar-gutter:stable]">
+        <header className="settings-head mx-auto flex w-full max-w-4xl items-center gap-3 pe-14 ps-[calc(var(--spacing)*8+var(--st-inset))]">
+          {narrow ? <button type="button" aria-label={t('common.back')} onClick={inner ?? ui.listSettings} className="settings-back" data-rtl-mirror><Icon icon={ChevronLeft} size={20} /></button>
+            // the arrow drawn on the text's edge, as a dialog's is
+            : inner ? <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={inner} className="-ms-3.5 -me-3" /> : null}
           {/* the title alone (what is on the page stays its tooltip and the search's) */}
-          <h1 title={page.description} className="min-w-0 flex-1 truncate text-[24px] leading-8 font-medium tracking-[-0.01em] text-fg">{page.label}</h1>
+          {inner ? null : <h1 title={page.description} className={cn(SETTINGS_PAGE_TITLE, 'truncate')}>{page.label}</h1>}
+          <div ref={setHead} className="settings-inner-head -my-1 flex [--tile-on:var(--ab-content)] min-w-0 flex-1 items-center gap-3.5 empty:hidden" />
           {/* every computer's bots showing: which computer a computer's page is, and where its changes go */}
           {settingsPageIsComputers(section) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
         </header>
       </div>
+      <SaidHere spot={said} className="mx-auto w-full max-w-4xl shrink-0 px-8 pt-2" />
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
-      <div ref={scroller} data-settings-scroller="" tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
-        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pe-4 pb-9 ps-8">
-          <Page key={section} />
+      <div ref={scroller} data-settings-scroller="" tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-scroll outline-none">
+        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[26px] pe-4 pb-9 ps-8">
+          <InnerHeadSlot value={head}><Page key={section} /></InnerHeadSlot>
         </div>
       </div>
     </div>
@@ -240,7 +246,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 
 /**
  * Settings over the dimmed app (the owner's call 2026-11-27; from 2026-11-14 it filled the window):
- * an ≈898×700 panel, smaller windows keep a 24px margin. It opens and closes in one frame. Escape (once a field has
+ * a 900×700 panel, smaller windows keep a 24px margin. It opens and closes in one frame. Escape (once a field has
  * let go), ✕ or a click on the dimmed app closes it, and Tab stays inside it. The whole window is dimmed, the rail
  * with it (the owner's call 2026-12-17). A computer picked in the page's header brings its own settings, and a page
  * that computer doesn't have gives way to General.
@@ -248,9 +254,11 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 export function SettingsModal() {
   const t = useT();
   const open = useStore((s) => s.settingsSection !== null);
+  const said = useSpot('layer');
   const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = useSettingsShown();
+  useLoadDevices(open);
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const results = searchSettings(settingRows().filter((r) => shown(r.section)), query);
@@ -271,7 +279,10 @@ export function SettingsModal() {
     else ui.closeSettings();
   }, open);
   // the search field takes the keyboard as Settings opens, and on ⌘F or "/" while it is open
-  useEffect(() => { if (open) input.current?.focus({ preventScroll: true }); else setQuery(''); }, [open]);
+  // (on a phone that would bring the keyboard up over the list)
+  const narrow = useStore((s) => s.narrow);
+  const listed = useStore((s) => s.settingsList);
+  useEffect(() => { if (!open) setQuery(''); else if (!narrow) input.current?.focus({ preventScroll: true }); }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -322,24 +333,29 @@ export function SettingsModal() {
 
   if (!open) return null;
   return (
-    // closed, it is gone at once and a still copy of it fades out (leave.ts)
+    <SettingsSize.Provider value>
+    {/* closed, it is gone at once and a still copy of it fades out (leave.ts) */}
     <div data-leave-root="" className="settings-layer fixed inset-0 z-40 flex items-center justify-center p-6">
       <div aria-hidden data-leave="scrim" className={cn('ab-scrim absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
       <div
         ref={popup}
+        {...said.here}
         role="dialog"
         aria-modal="true"
         aria-label={t('common.settings')}
         data-leave="sheet"
         tabIndex={-1}
         onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'ab-sheet settings-sheet no-drag relative flex h-[min(700px,100%)] w-[min(898px,100%)] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
+        className={cn(MODAL_SURFACE, 'ab-sheet settings-sheet settings-size no-drag relative flex h-[min(700px,100%)] w-[min(900px,100%)] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
       >
-        <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
-        {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
-        <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={ui.closeSettings} className="absolute top-2.5 end-2.5" />
+        {/* a narrow window has room for one of them: the list (with the search and what it finds), or the page picked */}
+        {!narrow || listed ? <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} /> : null}
+        {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : !narrow || !listed ? <SettingsContent said={said} /> : null}
+        {searching || (narrow && listed) ? <div className="absolute inset-x-0 bottom-0"><SaidHere spot={said} look="strip" /></div> : null}
+        <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={ui.closeSettings} className="settings-close absolute top-2.5 end-2.5" />
       </div>
       <LeaveCopy />
     </div>
+    </SettingsSize.Provider>
   );
 }

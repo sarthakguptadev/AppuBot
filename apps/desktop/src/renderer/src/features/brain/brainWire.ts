@@ -13,14 +13,15 @@
  * Until it is on, nothing here runs: the brain's own frames (`brainGateway.ts`, `brainStore.ts`) carry the cloud's
  * chats as before.
  */
-import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket } from '@appubot/client';
-import type { FileAttachment } from '@appubot/protocol';
+import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
+import type { DeviceBrowser, DeviceIdentity, FileAttachment, MethodParams } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
 import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { macName } from '../../lib/macName';
 import { IS_WEB } from '../../lib/platform';
 import { useCloud } from '../cloud/cloudAccount';
+import { packFile, packPicture, packedName } from '../cloud/pictures';
 
 /** the backend's word for a ticket it won't give: the person has to act (sign in, choose a plan), so no retry */
 const REFUSALS = new Set(['unauthorized', 'signed_out', 'brain_off', 'free_ended', 'forbidden']);
@@ -35,10 +36,12 @@ export interface BrainWireTransport {
   base: string;
   /** the socket's whole address with a fresh ticket; `TicketRefused` when the backend said no */
   socketUrl(): Promise<string>;
+  /** opens that address (default: the platform's WebSocket) */
+  open?: (url: string) => WebSocketLike;
   /** the id this window goes by there, once known */
   deviceId(): string;
-  /** what this window is called there (the desktop's: this computer's name) */
-  deviceName?: string;
+  /** what this window is called there, and the browser it is in (the desktop's: this computer's name) */
+  describe?(): { name: string; browser?: DeviceBrowser };
   /** one of the gateway's own paths (`/files/<id>`, `/pages/<id>`, `/api/files`) with the session */
   fetch: typeof fetch;
 }
@@ -85,20 +88,35 @@ export function desktopTransport(account?: string): BrainWireTransport {
   };
 }
 
-/** The web app's: the gateway is on this origin under the app's base, signed in by the page's own cookie. */
-export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; deviceName?: string; account?: string }): BrainWireTransport {
+/**
+ * The web app's: the gateway is on this origin under the app's base, signed in by the page's own cookie. A page that
+ * says whose it is (`person`) opens the socket with that cookie, no ticket first; a socket refused that way goes on
+ * with a ticket, whose answer says why.
+ */
+export function webTransport(o: { origin: string; base: string; header: string; deviceId: () => string; describe?: BrainWireTransport['describe']; account?: string; person?: string | null; fetch?: typeof fetch }): BrainWireTransport {
   const backend = `${o.origin}${o.base}`;
+  let own = !!o.person;
   const send = (url: string, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
     headers.set(o.header, '1');
     headers.delete('authorization');
-    return fetch(url, { ...init, headers, credentials: 'same-origin' });
+    return (o.fetch ?? fetch)(url, { ...init, headers, credentials: 'same-origin' });
   };
   return {
     base: backend,
+    open: (url) => {
+      const ws = new WebSocket(url);
+      if (own) {
+        let up = false;
+        ws.addEventListener('open', () => { up = true; });
+        ws.addEventListener('close', () => { if (!up) own = false; });
+      }
+      return ws as unknown as WebSocketLike;
+    },
     deviceId: o.deviceId,
-    ...(o.deviceName ? { deviceName: o.deviceName } : {}),
+    ...(o.describe ? { describe: o.describe } : {}),
     socketUrl: async () => {
+      if (own) return `${brainGatewayBase(backend).replace(/^http/, 'ws')}${brainPathFor(`/ws?person=${encodeURIComponent(o.person!)}`, o.account)}`;
       const r = await send(`${backend}/v1/brain/ticket`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o.account ? { account: o.account } : {}) });
       const body = (await r.json().catch(() => null)) as { ticket?: unknown; error?: { code?: unknown; message?: unknown } } | null;
       if (r.ok && typeof body?.ticket === 'string') return brainGatewaySocketUrl(backend, body.ticket);
@@ -134,6 +152,41 @@ export function brainTransport(account?: string): BrainWireTransport {
   return t;
 }
 
+/** a card's page, or a page a bot shows, as the backend names it: `/dashboard-pages/<id>?v=<its own viewing key>…`, `/pages/…`, and nothing else */
+const CARD_PAGE = /^\/(?:dashboard-)?pages\/[\w-]+\?[\w.=&%-]+$/;
+/** Such a page at the gateway under `base`, for a sandboxed frame: its viewing key is its own, no session is needed. */
+export const cardPageUrl = (base: string, path: string, dark: boolean): string | null =>
+  (CARD_PAGE.test(path) ? `${brainGatewayBase(base)}${path}&theme=${dark ? 'dark' : 'light'}` : null);
+
+function fromBase64(data: string): Uint8Array {
+  const bin = atob(data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** a picture that went up from here, by its file: whoever shows it needn't fetch it (features/cloud/remoteFiles.ts) */
+type PictureSent = (account: string | undefined, id: string, bytes: Uint8Array, mimeType: string) => void;
+let pictureSent: PictureSent | null = null;
+export function onPictureSent(fn: PictureSent): void { pictureSent = fn; }
+
+/** a message's pictures packed one by one, so large photos aren't all open at once */
+async function packed(images: MethodParams<'chat.send'>['images']): Promise<{ mimeType: string; data: string; bytes: Uint8Array }[]> {
+  const out: { mimeType: string; data: string; bytes: Uint8Array }[] = [];
+  for (const x of images ?? []) {
+    const bytes = fromBase64(x.data);
+    const webp = await packPicture(bytes, x.mimeType);
+    const now = webp && new Uint8Array(await webp.arrayBuffer());
+    out.push(now ? { mimeType: 'image/webp', data: toBase64(now), bytes: now } : { mimeType: x.mimeType, data: x.data, bytes });
+  }
+  return out;
+}
+
 /** how long the brain may take to say hello: it is always up, but a cold object and a ticket come first */
 const CONNECT_TIMEOUT_MS = 20_000;
 
@@ -141,10 +194,11 @@ const CONNECT_TIMEOUT_MS = 20_000;
  * The brain's client: the computer's gateway client over the plain socket, with `fetch` for its files (the
  * window's blobs, cloudClient.ts) and `upload` through `/api/files` as a computer takes one.
  */
-export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[] } = {}): GatewayLike & { wireFetch: typeof fetch } {
-  const device = {
+export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[]; account?: string } = {}): GatewayLike & { wireFetch: typeof fetch } & Pick<GatewayClient, 'retell'> {
+  const device: DeviceIdentity = {
     id: IS_WEB ? t.deviceId() : 'pending',
-    name: t.deviceName ?? (IS_WEB ? 'AppuBot on the web' : macName()),
+    name: IS_WEB ? 'AppuBot on the web' : macName(),
+    ...t.describe?.(),
     platform: IS_WEB ? 'web' as const : 'desktop' as const,
     ...(o.appVersion ?? native().version ? { appVersion: o.appVersion ?? native().version } : {}),
   };
@@ -161,20 +215,46 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
         // the id the core pairs this install as (known with its first ticket)
         const id = t.deviceId();
         if (id) device.id = id;
+        // what tells some browsers apart is there only once the page has been open a moment
+        Object.assign(device, t.describe?.());
         return url;
       },
+      ...(t.open ? { open: t.open } : {}),
     }),
     log: (...args: unknown[]) => console.warn('[brain]', ...args),
   });
+  const call = client.call.bind(client) as GatewayLike['call'];
+  const sent = (id: string, bytes: Uint8Array, mimeType: string) => { if (mimeType.startsWith('image/')) pictureSent?.(o.account, id, bytes, mimeType); };
   return Object.assign(client, {
     wireFetch: t.fetch,
-    upload: async (file: Blob, name: string): Promise<FileAttachment> => {
+    // in a browser a message's pictures are packed on their way out
+    ...(IS_WEB ? {
+      call: (async (method, params, opts) => {
+        const p = params as MethodParams<'chat.send'> | undefined;
+        if (method !== 'chat.send' || !p?.images?.length) return call(method, params, opts);
+        const images = await packed(p.images);
+        const r = await call('chat.send', { ...p, images: images.map(({ mimeType, data }) => ({ mimeType, data })) }, opts);
+        const ids = r.userMessage.parts.flatMap((x) => (x.type === 'image' ? [/^\/files\/([^/?#]+)/.exec(x.url ?? '')?.[1]] : []));
+        if (ids.length === images.length) ids.forEach((id, i) => { if (id) sent(id, images[i]!.bytes, images[i]!.mimeType); });
+        return r;
+      }) as GatewayLike['call'],
+      prepare: (file: Blob) => { if (file.type.startsWith('image/')) void packFile(file); },
+    } : {}),
+    // the web's gateway has an address a frame can load; the desktop's is reached through main only
+    ...(t.base.startsWith('http') ? { pageUrl: (path: string, dark: boolean) => cardPageUrl(t.base, path, dark) } : {}),
+    upload: async (given: Blob, givenName: string): Promise<FileAttachment> => {
+      const picture = IS_WEB && given.type.startsWith('image/');
+      const webp = picture ? await packFile(given) : null;
+      const file = webp ?? given;
+      const name = webp ? packedName(givenName, webp.type) : givenName;
       const form = new FormData();
       form.append('file', file, name);
       const req = new Request('https://brain.invalid/api/files', { method: 'POST', body: form });
       const r = await t.fetch('/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
       if (!r.ok) throw new Error(`Upload failed (${r.status})`);
-      return (await r.json()) as FileAttachment;
+      const kept = (await r.json()) as FileAttachment;
+      if (picture) sent(kept.id, new Uint8Array(await file.arrayBuffer()), file.type);
+      return kept;
     },
   });
 }

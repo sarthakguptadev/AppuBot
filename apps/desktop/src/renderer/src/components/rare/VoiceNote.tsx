@@ -1,5 +1,5 @@
 /**
- * VoiceNote: a voice message as a pill: a play button whose triangle morphs into pause bars, a waveform that fills as
+ * VoiceNote: a voice message as a pill: a play button whose triangle gives way to pause bars, a waveform that fills as
  * it plays and can be scrubbed, the time left (press it to change the speed), and lights in the accent colour that
  * drift around the pill's edge while it plays.
  *
@@ -27,7 +27,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  animate,
   motion,
   useMotionValue,
   useReducedMotion,
@@ -35,6 +34,7 @@ import {
   type Transition,
 } from "motion/react";
 import { cn } from "../ui/cn";
+import { Pause, Play } from "../ui/icons";
 import { t } from "../../lib/i18n";
 
 const GLOW: Transition = { duration: 0.5, ease: [0.22, 1, 0.36, 1] };
@@ -97,46 +97,11 @@ const pointOnPill = (distance: number, width: number, height: number) => {
   return [radius + radius * Math.cos(a), radius + radius * Math.sin(a)];
 };
 
-// the triangle is split down the middle, giving it the same two four-point quads as the bars
-const PLAY_SHAPE = [
-  7.7, 5.8, 13, 8.9, 13, 15.1, 7.7, 18.2, 13, 8.9, 18.3, 12, 18.3, 12, 13, 15.1,
-];
-const PAUSE_SHAPE = [
-  8.2, 6.8, 10.9, 6.8, 10.9, 17.2, 8.2, 17.2, 13.1, 6.8, 15.8, 6.8, 15.8, 17.2,
-  13.1, 17.2,
-];
-
-const toPath = (shape: number[]) => {
-  let d = "";
-  for (let quad = 0; quad < shape.length; quad += 8) {
-    d += `M${shape[quad]} ${shape[quad + 1]}`;
-    for (let point = 2; point < 8; point += 2) {
-      d += ` L${shape[quad + point]} ${shape[quad + point + 1]}`;
-    }
-    d += " Z";
-  }
-  return d;
-};
-
-const morph = (from: number[], to: number[], t: number) =>
-  toPath(from.map((value, i) => value + ((to[i] ?? value) - value) * t));
-
-const PLAY_PATH = toPath(PLAY_SHAPE);
-const PAUSE_PATH = toPath(PAUSE_SHAPE);
-
-// stroke rounds the corners the path leaves sharp
-const ICON_PAINT = {
-  fill: "currentColor",
-  stroke: "currentColor",
-  strokeWidth: 1.2,
-  strokeLinejoin: "round",
-  strokeLinecap: "round",
-} as const;
 
 const SIZES = {
-  sm: { height: 40, gap: 8, bar: 2, barGap: 2, pad: 12, text: "text-[11px]" },
-  md: { height: 52, gap: 10, bar: 3, barGap: 3, pad: 14, text: "text-xs" },
-  lg: { height: 64, gap: 12, bar: 3, barGap: 4, pad: 16, text: "text-sm" },
+  sm: { height: 40, gap: 8, bar: 2, barGap: 2, pad: 12, text: "text-tiny" },
+  md: { height: 52, gap: 10, bar: 3, barGap: 3, pad: 14, text: "text-note" },
+  lg: { height: 64, gap: 12, bar: 3, barGap: 4, pad: 16, text: "text-copy" },
 } as const;
 
 const SEEK_STEP = 5;
@@ -670,36 +635,22 @@ function TransportIcon({
   size: number;
   reduced: boolean;
 }) {
-  const shape = useMotionValue(playing ? PAUSE_PATH : PLAY_PATH);
-  const previous = useRef(playing);
-
-  useEffect(() => {
-    if (previous.current === playing) return;
-    previous.current = playing;
-    shape.set(playing ? PAUSE_PATH : PLAY_PATH);
-    if (reduced) return;
-
-    const from = playing ? PLAY_SHAPE : PAUSE_SHAPE;
-    const to = playing ? PAUSE_SHAPE : PLAY_SHAPE;
-    const controls = animate(0, 1, {
-      ...ICON,
-      onUpdate: (t) => shape.set(morph(from, to, clamp(t))),
-      // the spring can overshoot, so land on the exact path
-      onComplete: () => shape.set(playing ? PAUSE_PATH : PLAY_PATH),
-    });
-    return () => controls.stop();
-  }, [playing, reduced, shape]);
-
+  // lucide's two, filled, one growing into the other's place; drawn a little smaller, as the button wants them
+  const px = Math.round(size * 0.7);
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      aria-hidden
-    >
-      <motion.path d={shape} {...ICON_PAINT} />
-    </svg>
+    <span aria-hidden className="relative grid place-items-center" style={{ width: size, height: size }}>
+      {([[Play, !playing], [Pause, playing]] as const).map(([Mark, shown]) => (
+        <motion.span
+          key={Mark.displayName}
+          className="absolute grid place-items-center"
+          initial={false}
+          animate={{ opacity: shown ? 1 : 0, scale: shown ? 1 : 0.6 }}
+          transition={reduced ? INSTANT : ICON}
+        >
+          <Mark size={px} className="fill-current" />
+        </motion.span>
+      ))}
+    </span>
   );
 }
 

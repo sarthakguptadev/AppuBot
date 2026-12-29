@@ -1,6 +1,6 @@
 /**
- * Dev-only: the account's Usage Credits for the mock, with the cloud brain on (`&brain=<state>`): the plan's month (or
- * Free's one credit) and what used it. `&credits=low|empty|new|bought|off` for the other states.
+ * Dev-only: the account's Usage Credits for the mock, with the cloud brain on (`&brain=<state>`): the plan's month (with
+ * what a free week left, which isn't shown; or Free's one credit) and what used it. `&credits=low|empty|new|bought|off` for the other states.
  */
 import type { CreditEntry, Credits, CreditsHistory } from '@appubot/protocol';
 import { mockBrainState } from './mockBrain';
@@ -20,7 +20,7 @@ export function mockCredits(now = Date.now()): Credits | null {
   }
   const left = s === 'empty' ? 0 : s === 'low' ? 41.27 : s === 'new' ? 500 : s === 'bought' ? 0 : 312.48;
   const bought = s === 'bought' ? 860 : 0;
-  return { left: left + bought, level, month: { left, total: 500, endsAt: now + 23 * DAY, next: 500 }, bought, restricted: [] };
+  return { left: left + bought, level, month: { left, total: 500, endsAt: now + 23 * DAY, next: 500 }, bought, restricted: [{ left: 0.01, total: 1, kinds: ['computer'] }] };
 }
 
 export function mockCreditsHistory(cursor?: string, now = Date.now()): CreditsHistory {

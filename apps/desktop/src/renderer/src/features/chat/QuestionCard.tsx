@@ -24,7 +24,7 @@ const KEYS = 9;
 const FOLD = { duration: 0.2, ease: [0.25, 1, 0.5, 1] } as const;
 
 function KeyChip({ children }: { children: React.ReactNode }) {
-  return <span aria-hidden className="gen-q-key">{children}</span>;
+  return <span aria-hidden className="gen-q-key" data-letter={typeof children === 'string' || undefined}>{children}</span>;
 }
 
 /** what's typed in a card's own-answer row, by question: it comes back if the computer refuses the answer */
@@ -127,7 +127,7 @@ export function QuestionCard({ part, botName, botColor, expired, keys = true }: 
       <div className="flex flex-col gap-0.5 px-2 pb-2">
         <span className="text-note text-muted">{expired ? t('chat.question.asked', { name: botName }) : t('chat.question.asks', { name: botName })}</span>
         {/* questions can be several lines (a bot asking to change another bot shows the whole new text): keep them */}
-        <span className="block max-h-[22rem] overflow-y-auto text-copy leading-snug font-display font-semibold tracking-[-0.04em] whitespace-pre-wrap break-words text-fg">{part.question}</span>
+        <span className="block max-h-[22rem] overflow-y-auto text-copy font-display font-medium tracking-[-0.04em] whitespace-pre-wrap break-words text-fg">{part.question}</span>
       </div>
       <div className="flex flex-col" data-unavailable={expired ? true : undefined}>
         <AnimatePresence initial={false}>

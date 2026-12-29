@@ -10,8 +10,9 @@ import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMent
 import { JumpButton, Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { ChevronRight, Code, Copy, Monitor, MoreHorizontal, Search, Settings, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, cn, contextMenu, useLiquidGlass, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, cn, contextMenu, useSpot, type MenuItem, type MenuItems, type Spot } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
+import { ChatBack } from '../../components/layout/ChatBack';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useNoSandbox } from '../cloud/useCloudLacks';
@@ -37,10 +38,11 @@ import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { t, useT } from '../../lib/i18n';
-import { shortcut } from '../../lib/platform';
+import { IS_WEB, shortcut } from '../../lib/platform';
 import { FindBar, openFind } from '../chat/ThreadSearch';
 import { useDockHeight } from '../chat/dockHeight';
 import { canDeleteMessages, deleteRoomMessage } from '../chat/deleteMessage';
+import { BESIDE, LAST_LINE } from '../chat/MessageActions';
 import { Trans } from '../../lib/Trans';
 
 
@@ -51,6 +53,9 @@ function chatName(c: GroupChat): string {
   return (!isDefaultThreadTitle(c.title) && c.title) || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('sidebar.newThread'));
 }
 
+/** on the web a room's members stand on its name in a row, each this big (px) by how many there are */
+const STANDING = [44, 52, 44, 38, 34, 30, 28, 26, 24];
+
 function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; members: Bot[] }) {
   const tr = useT();
   const panelOpen = useStore((s) => s.rightOpen);
@@ -58,20 +63,18 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
   const noSandbox = useNoSandbox();
   const remote = useCloudLink((s) => s.computer === 'cloud') && !noSandbox;
   const chats = groupChats(group);
-  const orbGlass = useLiquidGlass<HTMLSpanElement>();
-  const nameGlass = useLiquidGlass<HTMLSpanElement>();
   return (
-    // no bar over the room, as a bot's chat: the group's picture in a glass orb with its name in a glass pill under
-    // it (features/chat/chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
+    // no bar over the room, as a bot's chat: the group's picture in a round disc (none on the web) with its name in a pill
+    // under it (features/chat/chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
     <header className="app-header chat-identity drag">
       <h1 className="sr-only">{group.name}</h1>
-      <div className="chat-identity-side no-drag" />
+      <div className="chat-identity-side no-drag"><ChatBack /></div>
       <Menu
         align="center"
         trigger={(p) => (
           <button {...p} type="button" aria-label={tr('groups.view.actions')} className="chat-identity-btn no-drag">
-            <span ref={orbGlass} className="chat-identity-orb liquid-glass"><GroupTile members={members} size={34} bare={members.length < 2} /></span>
-            <span ref={nameGlass} className="chat-identity-name liquid-glass"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
+            <span className="chat-identity-orb">{IS_WEB ? <GroupTile members={members} working={group.working} size={STANDING[Math.min(members.length, STANDING.length - 1)]} bare /> : <GroupTile members={members} size={34} bare={members.length < 2} />}</span>
+            <span className="chat-identity-name"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
           </button>
         )}
         items={[
@@ -105,10 +108,10 @@ const roomDeletable = (m: GroupMessage): boolean => !m.id.startsWith('local:') &
 function MessageDetails({ m }: { m: GroupMessage }) {
   const tr = useT();
   return (
-    <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
+    <span className={cn('flex shrink-0 self-center', BESIDE && LAST_LINE[m.from.kind === 'user' ? 'left' : 'right'], 'opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100')}>
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
-        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
+        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-control-xs place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
           { label: m.from.kind === 'user' ? tr('groups.view.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
@@ -178,12 +181,12 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
-          {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+          {first ? <div className="mb-0.5 truncate text-ui font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
           <ChatMarkdown text={text} />
         </Bubble>
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
@@ -207,7 +210,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
-      <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
+      <span className={cn('text-copy text-muted', !needsYou && 'shimmer-group')}>
         {needsYou ? tr('groups.working.waiting', { name: bot.name }) : <Trans k="groups.working.working" params={{ name: bot.name, time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />}
       </span>
     </div>
@@ -294,7 +297,7 @@ function GroupModelPicker({ group }: { group: Group }) {
   );
 }
 
-function RoomComposer({ group, chatId, working, members, onSend }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean> }) {
+function RoomComposer({ group, chatId, working, members, onSend, said }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean>; said: Spot }) {
   const tr = useT();
   const pending = useRoomApprovals(group, chatId);
   // the group's goal in this thread, if one is on or just ended
@@ -312,6 +315,7 @@ function RoomComposer({ group, chatId, working, members, onSend }: { group: Grou
     <div ref={dock} className="chat-dock relative shrink-0 px-5 pb-4">
       <div className="chat-column">
         {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? tr('groups.aBot')} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: tr('groups.goalFailed') })} /> : null}
+        <SaidHere spot={said} look="bar" />
         <Composer
           key={chatId}
           docked={pending.length > 0}
@@ -355,8 +359,8 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
     <div className="chat-landing relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
-        <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
+        <h1 className="mt-4 text-display font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
+        <p className="mt-2 max-w-[30rem] text-copy text-muted">
           {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : failed ? tr('groups.error.read') : tr('groups.loading')}
         </p>
         {failed && !loaded ? <Button size="sm" className="mt-4" onClick={onRetry}>{tr('chat.failure.retry')}</Button> : null}
@@ -367,7 +371,7 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
                 key={t}
                 type="button"
                 onClick={() => onPick(t)}
-                className="ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
+                className="ab-press ab-pill squircle inline-flex h-control-lg items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
               >
                 {t}
               </button>
@@ -379,6 +383,9 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
   );
 }
 
+/** where each room was being read when it was left away from its end */
+const readingAt = new Map<string, number>();
+
 export function GroupView() {
   const tr = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === s.selectedGroupId));
@@ -389,6 +396,7 @@ export function GroupView() {
   const conn = useStore((s) => s.conn);
   const { animatedBackground, chatBackground } = useAppearancePrefs();
   const overPicture = chatBackground !== 'none';
+  const wallpaper = useMessagesTheme() || overPicture;
   const panelOpen = useStore((s) => s.rightOpen);
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
@@ -418,7 +426,14 @@ export function GroupView() {
   const [leftAt, setLeftAt] = useState<number | null>(null);
   /** our own glide to the end: its scroll events aren't the reader leaving it */
   const gliding = useRef(0);
-  useEffect(() => { setStuck(true); setLeftAt(null); }, [chatId]);
+  // each room opens at its end, or where it was being read when it was left
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const at = chatId ? readingAt.get(chatId) : undefined;
+    setStuck(at === undefined);
+    setLeftAt(null);
+    if (el && at !== undefined) el.scrollTop = at;
+  }, [chatId]);
   const latest = rows[rows.length - 1]?.m.createdAt ?? 0;
   const fresh = leftAt === null ? 0 : rows.reduce((n, r) => n + (r.m.from.kind === 'bot' && r.m.createdAt > leftAt ? 1 : 0), 0);
   // older messages, a page at a time, as the reader nears the top; where they were reading stays put
@@ -451,6 +466,7 @@ export function GroupView() {
     if (atEnd) gliding.current = 0;
     if (!atEnd && Date.now() < gliding.current) return;
     setStuck(atEnd);
+    if (chatId && atEnd) readingAt.delete(chatId); else if (chatId) readingAt.set(chatId, el.scrollTop);
     setLeftAt((l) => (atEnd ? null : l ?? latest));
     pageOlder(el);
   };
@@ -472,12 +488,13 @@ export function GroupView() {
   // your own messages in a room are a neutral grey a step lighter than the bots' bubbles, never a bot's colour: in a
   // room of several bots one bot's colour reads as that bot's (the owner's call, 2026-11-18)
   const mine = { fill: 'var(--ab-room-sent)', ink: 'var(--ab-room-sent-ink)' };
+  const said = useSpot('chat', `group:${chatId ?? ''}`);
   if (!group || !chat || !chatId) return null;
   const empty = !rows.length && !working.length;
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div {...said.here} className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
     <GroupHeader group={group} chat={chat} members={members} />
     <div className={cn('page-panel chat-wallpaper room-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
@@ -489,7 +506,7 @@ export function GroupView() {
         ) : (
           // the transcript's own frame: a 20px gutter, the scrollbar's track outside the chat's column, its resting gap at the end
           <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]">
+          <div ref={scroller} onScroll={onScroll} className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]', wallpaper && 'chat-top-mask')}>
             <div ref={transcript} className="chat-column chat-transcript flex flex-col pt-4">
               {failed === chatId && !loaded ? (
                 <div className="flex items-center justify-center gap-3 pb-3.5">
@@ -510,7 +527,7 @@ export function GroupView() {
             </div>
           </div>
           {/* the room's messages fade out under its floating header, as a bot's chat's do (chatIdentity.css) */}
-          <div aria-hidden className="chat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10" />
+          {wallpaper ? null : <div aria-hidden className="chat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10" />}
           <JumpButton show={!stuck} fresh={fresh} onJump={toEnd} />
           <FindBar
             scope={chatId}
@@ -521,7 +538,7 @@ export function GroupView() {
           />
           </div>
         )}
-        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />
+        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} said={said} />
       </div>
     </div>
     </div>

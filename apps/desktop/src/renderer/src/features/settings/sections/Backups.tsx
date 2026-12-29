@@ -13,7 +13,7 @@ import { useT } from '../../../lib/i18n';
 import { native } from '../../../lib/native';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { downloadRemoteFile } from '../../cloud/remoteFiles';
-import { BACKUPS_SAVED_TITLE } from '../nav';
+import { BACKUPS_SAVED_TITLE, BACKUPS_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup, showInFolderLabel } from './shared';
 
 const EVERY: BackupEvery[] = ['off', 'day', 'week'];
@@ -122,7 +122,7 @@ export function BackupsSection() {
 
   return (
     <div>
-      <SettingsGroup>
+      <SettingsGroup title={BACKUPS_TITLE}>
         <SettingRow title={t('prefs.backup.last')} controlClassName="min-w-0">
           <Value><LastValue st={st} /></Value>
           <Button size="sm" variant="secondary" icon={HardDrive} loading={st.running} onClick={() => needPassword(() => void runNow())}>{t('prefs.backup.now')}</Button>

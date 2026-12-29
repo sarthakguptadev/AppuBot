@@ -9,6 +9,8 @@ import {
   byId, dropLocalReply, getState, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
   type Conversation,
 } from './store';
+import { pushDone } from './done';
+import { pressedHere, type Place } from './said';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { forgetBot, leaveBot } from './botRemoval';
@@ -18,29 +20,32 @@ import { moveDraft } from '../features/chat/drafts';
 import type { EventProps } from '@appubot/chat-core/analytics';
 import { track as trackEvent } from './analytics';
 import { openedPlans } from '../features/billing/Locked';
+import { cloudWords } from '../features/cloud/cloudWords';
+import { filesDeleted } from './deletedFiles';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
 
-/** RPC with error toasts. Resolves to `undefined` on failure. */
+/** RPC that says its errors (`pushToast`). Resolves to `undefined` on failure. */
 export async function call<M extends MethodName>(
   method: M,
   params?: MethodParams<M>,
   opts: { success?: string; errorTitle?: string; timeoutMs?: number } = {},
 ): Promise<MethodResult<M> | undefined> {
   const on = activeComputer();
+  const from = pressedHere();
   try {
     const res = await rpc(method, params, opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : undefined);
-    if (opts.success) pushToast({ title: opts.success, level: 'success' });
+    if (opts.success) pushDone({ title: opts.success, level: 'success' });
     return res;
   } catch (e) {
-    toastCallError(e, opts.errorTitle, on);
+    toastCallError(e, opts.errorTitle, on, from);
     return undefined;
   }
 }
 
 /** The small error toast a failed call shows (none for errors something else on screen already explains). */
-export function toastCallError(e: unknown, title?: string, on: ComputerId = activeComputer()): void {
+export function toastCallError(e: unknown, title?: string, on: ComputerId = activeComputer(), from?: Place): void {
   // a stopped version refuses everything but updating: the Update required screen already says so
   if (e instanceof GatewayError && e.code === 'update_required') return;
   // the connection, not the computer, failed (closed on a switch or a hidden window, dropped, not up yet): what was on
@@ -52,7 +57,7 @@ export function toastCallError(e: unknown, title?: string, on: ComputerId = acti
   if (e instanceof GatewayError && e.code === 'not_connected' && (on === 'cloud' || on !== activeComputer())) return;
   // something the account's plan doesn't have: the plans say it
   if (openedPlans(e)) return;
-  pushToast({ title: title ?? tr('app.error.generic'), body: errorMessage(e), level: 'error' });
+  pushToast({ title: title ?? tr('app.error.generic'), body: errorMessage(e), level: 'error', ...(from ? { from } : {}) });
 }
 
 /** The connection failed under a call (closed, dropped, not up yet), not the computer: retrying later is the fix. */
@@ -76,6 +81,7 @@ export async function loadConversation(threadId: string): Promise<void> {
   setState((s) => ({ convo: { ...s.convo, [threadId]: { ...s.convo[threadId]!, loading: true, failed: false } } }));
   try {
     const page = await rpc('threads.history', { id: threadId, limit: FIRST_PAGE });
+    filesDeleted(page.deletedFiles ?? []);
     mergeConversation(threadId, page.messages, { newest: true, hasMore: page.hasMore });
     loadTries.delete(threadId);
     // messages from here the computer already has: nothing more goes out for them
@@ -98,7 +104,7 @@ export async function loadConversation(threadId: string): Promise<void> {
       const cur = s.convo[threadId];
       return cur ? { convo: { ...s.convo, [threadId]: { ...cur, failed: true } } } : {};
     });
-    if (getState().convo[threadId]?.ids.length) pushToast({ title: tr('app.error.loadThread'), body: errorMessage(e), level: 'error' });
+    if (getState().convo[threadId]?.ids.length) pushToast({ id: `load:${threadId}`, title: tr('app.error.loadThread'), body: errorMessage(e), level: 'error', at: `chat:${threadId}` });
   }
 }
 
@@ -128,6 +134,7 @@ export async function prefetchChats(): Promise<void> {
         if (activeComputer() !== from) return;
         if (has(id)) continue;
         keepConversationLast(id);
+        filesDeleted(page.deletedFiles ?? []);
         mergeConversation(id, page.messages, { newest: true, hasMore: page.hasMore });
       } catch {
         // quiet: opening it loads it
@@ -145,7 +152,7 @@ export async function prefetchChats(): Promise<void> {
  */
 export async function whenUp<R>(send: () => Promise<R>): Promise<R> {
   if (activeComputer() === 'cloud' && !(await whenCloudReady())) {
-    throw new GatewayError('not_connected', tr('app.error.cloudNoAnswer'));
+    throw new GatewayError('not_connected', cloudWords('app.error.cloudNoAnswer'));
   }
   return send();
 }
@@ -440,7 +447,7 @@ export async function duplicateBot(bot: { id: string; name: string }): Promise<B
 export async function updateBot(bot: { id: string; name: string }, patch: MethodParams<'bots.update'>['patch'], opts: { errorTitle?: string } = {}): Promise<Bot | undefined> {
   const fields = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Record<string, unknown>;
   // `''` clears these on the computer (protocol `patchOf`): the bot has none until it says otherwise
-  for (const k of ['characterId', 'modelId', 'modeId']) if (fields[k] === '') fields[k] = undefined;
+  for (const k of ['characterId', 'modelId', 'modeId', 'computerId']) if (fields[k] === '') fields[k] = undefined;
   return optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields }],
     () => onBot(bot.id, (id) => rpc('bots.update', { id, patch })),

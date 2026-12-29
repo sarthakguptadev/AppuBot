@@ -85,7 +85,7 @@ export function ServerSetupBody({ step, name, setName, onSubmit }: { step: Serve
   const t = useT();
   const [copied, setCopied] = useState(false);
   if (step.kind === 'loading') return <div className="flex justify-center py-6"><Spinner size={16} className="text-muted" /></div>;
-  if (step.kind === 'error') return <p className="selectable text-ui leading-snug text-danger">{step.message}</p>;
+  if (step.kind === 'error') return <p className="selectable text-ui text-danger">{step.message}</p>;
   if (step.kind === 'expired') return null;
   if (step.kind === 'waiting') {
     const copy = () => { void navigator.clipboard.writeText(step.claim.command); setCopied(true); };
@@ -103,10 +103,10 @@ export function ServerSetupBody({ step, name, setName, onSubmit }: { step: Serve
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="selectable truncate text-copy leading-5 font-medium text-fg">{step.server.hostName}</p>
-          <p className="text-ui leading-5 text-muted">{serverSpecsText(step.server.specs)}</p>
+          <p className="selectable truncate text-copy font-medium text-fg">{step.server.hostName}</p>
+          <p className="text-ui text-muted">{serverSpecsText(step.server.specs)}</p>
         </div>
-        <div className="selectable ab-pill shrink-0 rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-[24px] tracking-[0.12em] text-fg">{step.server.check}</div>
+        <div className="selectable ab-pill shrink-0 rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-heading tracking-[0.12em] text-fg">{step.server.check}</div>
       </div>
       <Field label={t('bots.name')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" spellCheck={false} className="w-full" />

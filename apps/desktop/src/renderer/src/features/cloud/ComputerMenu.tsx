@@ -3,12 +3,11 @@ import { Icon, Spinner, cn } from '../../components/ui';
 import { useMacName, useThisMacLabel } from '../../lib/macName';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { teamTint, unreadChats, workingClouds } from '@appubot/chat-core';
+import { teamTint, unreadChats } from '@appubot/chat-core';
 import { useMemo } from 'react';
 import { useStore } from '../../lib/store';
 import { useRosters } from './rosters';
 import { useServerChecks } from './serverCheck';
-import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { computerList, type ComputerEntry, type ComputerList } from './computers';
 import { useAttention } from './attention';
@@ -49,9 +48,8 @@ export interface Computers extends ComputerList {
 }
 
 /**
- * The computers to switch between (`computerList`) from the app's state: this Mac by its own name (`useMacName`; the
- * web build, which has no bots of its own, leaves itself out while a cloud computer can work, unless the one on screen
- * has been out of reach for a while or refuses this one, so it is never a dead end), the cloud computers the account has.
+ * The computers to switch between (`computerList`) from the app's state: this Mac by its own name (`useMacName`; never
+ * in the web app, since a browser has no bots of its own), then the cloud computers the account has.
  */
 export function useComputers(): Computers {
   const view = useCloud((s) => s.view);
@@ -59,20 +57,15 @@ export function useComputers(): Computers {
   const computer = useCloudLink((s) => s.computer);
   const team = useCloudLink((s) => s.team);
   const switching = useCloudLink((s) => s.switching);
-  const conn = useCloudLink((s) => s.conn);
-  const onCloud = computer === 'cloud';
   const macName = useMacName();
   const macShort = useThisMacLabel();
   const needs = useAttention((s) => s.needs);
   const addRefusedAt = useCloud((s) => s.addRefusedAt);
-  const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
-  const webOnCloud = IS_WEB && supported !== false && workingClouds(view).length > 0;
-  const listsMac = !webOnCloud || !onCloud || late;
   const checks = useServerChecks((s) => s.checks);
   const lists = useRosters((s) => s.lists);
   const marks = useStore((s) => s.unread);
   // each server's chats with a reply not seen, from what the sidebar lists of it (rosters.ts) and the window's marks
   const unread = useMemo(() => Object.fromEntries(Object.entries(lists).filter(([k]) => k.startsWith('server:')).map(([k, r]) => [k, unreadChats(r.threads, marks)])), [lists, marks]);
-  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt, checks, unread });
+  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac: !IS_WEB, needs, addRefusedAt, checks, unread });
   return { ...list, switching };
 }

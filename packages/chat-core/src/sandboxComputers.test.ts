@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SandboxComputer } from '@appubot/protocol';
-import { computerStep, computerText } from './sandboxComputers';
+import { computerState, computerStep, computerText } from './sandboxComputers';
 
 const now = 1_800_000_000_000;
 const c = (o: Partial<SandboxComputer> = {}): SandboxComputer => ({ id: 'c1', size: '2x4', phase: 'ready', startedAt: now - 72 * 60_000, botId: 'b1', botName: 'Scout', credits: 1.42, ...o });
@@ -18,9 +18,14 @@ describe('a computer in the list', () => {
   });
   it('says what it is doing while it isn’t on, and why one didn’t start', () => {
     expect(computerText(c({ phase: 'starting' }), now).detail).toBe('Starting');
-    expect(computerText(c({ phase: 'restoring' }), now).detail).toBe('Restoring files');
+    expect(computerText(c({ phase: 'restoring' }), now).detail).toBe('Starting');
     expect([computerStep('ready'), computerStep('none'), computerStep(undefined)]).toEqual([undefined, undefined, undefined]);
     expect(computerText(c({ phase: 'saving' }), now).detail).toBe('Saving…');
     expect(computerText(c({ phase: 'none', error: { code: 'no_credits', message: 'You’re out of credits.' } }), now)).toEqual({ title: 'Scout', detail: 'You’re out of credits.', failed: true });
+  });
+  it('says in a word that one is starting or couldn’t start, and nothing else', () => {
+    expect([computerState(c({ phase: 'starting' })), computerState(c({ phase: 'restoring' }))]).toEqual([{ text: 'Starting', failed: false }, { text: 'Starting', failed: false }]);
+    expect(computerState(c({ phase: 'none', error: { code: 'failed', message: 'It didn’t start.' } }))).toEqual({ text: 'Couldn’t start', failed: true });
+    expect([computerState(c()), computerState(c({ phase: 'saving' })), computerState({ phase: 'none' }), computerState(null)]).toEqual([undefined, undefined, undefined, undefined]);
   });
 });

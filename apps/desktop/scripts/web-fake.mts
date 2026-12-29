@@ -8,6 +8,9 @@
  * `FAKE_BRAIN=1` makes the account's cloud its brain, answering the computer's protocol at `/v1/brain/gw` (the plain
  * socket with a ticket, its files and uploads), relayed to the same core, so the web app's cloud slot runs on the brain.
  * `FAKE_SANDBOXES=1` with it: the account has several computers on demand, one for each bot.
+ * `FAKE_DEVICES=<n>` with it: the account's bots can work on n devices (Settings › Devices; 0: none yet, `FAKE_DEVICES_PLAN=free`:
+ * none can be made; not given: the cloud doesn't name them), made, woken and deleted here. The rates are made up (`FAKE_DEVICE_RATES=cpu,memory,disk` for others).
+ * `FAKE_BOT_COMPUTER=1` with it: it also keeps the computer each bot starts on.
  * `FAKE_SHARED=1`: the person is on Sam's plan, whose bots run in the cloud, and has none of their own (with
  * `FAKE_BRAIN=1`, theirs too, played by the same core). Only asks that name Sam's account reach Sam's;
  * `POST /v1/fake/unshare` takes the person off it, their connections to it ended.
@@ -21,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { randomBytes } from 'node:crypto';
-import { CloudComputerSchema, CloudOverviewSchema, CloudPairedDevicesSchema, CloudPairResponseSchema, PAIRED_DEVICES_MAX, type CloudComputer, type PlanId, type PlanOption, type PlanSignIn, type SandboxComputer } from '@appubot/protocol';
+import { CloudComputerSchema, CloudOverviewSchema, CloudPairedDevicesSchema, CloudPairResponseSchema, BOT_COMPUTER_FEATURE, PAIRED_DEVICES_MAX, WORK_DEVICES_FEATURE, type CloudComputer, type PlanId, type PlanOption, type PlanSignIn, type SandboxComputer, type WorkDevice, type WorkDevices } from '@appubot/protocol';
 import { createCore } from '../src/main/core/app';
 import type { CloudDeps } from '../src/main/core/context';
 import { FakeRuntime } from '../src/main/core/testing/fakeRuntime';
@@ -159,6 +162,7 @@ const server = createServer((req, res) => {
     if (BRAIN && path === '/v1/brain/sandbox/start' && req.method === 'POST') { if (sandbox.phase === 'none') { sandboxFails = false; setSandbox('starting'); } return json(res, 200, sandboxNow()); }
     if (BRAIN && path === '/v1/brain/sandbox/stop' && req.method === 'POST') { sandboxFails = url.searchParams.has('fail'); setSandbox('none'); return json(res, 200, sandboxNow()); }
     if (BRAIN && path === '/v1/brain/sandbox/screen' && req.method === 'POST') {
+      if (devices.some((d) => d.state === 'on')) return json(res, 200, { desktop: `ws://127.0.0.1:${PORT}/websockify?a37_token=fake`, live: 'ws://127.0.0.1:1/live', expiresAt: Date.now() + 60_000 });
       if (sandbox.phase !== 'ready') return json(res, 409, { error: { code: 'not_ready', message: 'The computer isn’t ready yet.' } });
       return json(res, 200, { desktop: `ws://127.0.0.1:${PORT}/websockify?a37_token=fake`, live: 'ws://127.0.0.1:1/live', expiresAt: Date.now() + 60_000 });
     }
@@ -239,7 +243,56 @@ async function toCore(req: IncomingMessage, res: ServerResponse, rest: string): 
   res.writeHead(r.status, out);
   res.end(Buffer.from(await r.arrayBuffer()));
 }
-interface BrainFrame { type?: string; token?: string; id?: string; method?: string }
+interface BrainFrame { type?: string; token?: string; id?: string; method?: string; params?: Record<string, unknown> }
+
+/** the devices the account's bots can work on (protocol workDevices.ts) */
+const DEVICES = BRAIN && process.env.FAKE_DEVICES !== undefined;
+const DAY = 86_400_000;
+const device = (d: Partial<WorkDevice> & Pick<WorkDevice, 'id' | 'name'>): WorkDevice => ({ kind: 'stays', state: 'on', since: now, asks: 'full', using: [], createdAt: now - DAY, ...d });
+let devices: WorkDevice[] = [
+  device({ id: 'dev_1', name: 'Research box', shape: { cpu: 2, memory: 4, disk: 12 }, createdAt: now - 9 * DAY }),
+  device({ id: 'dev_2', name: 'Build machine', state: 'asleep', shape: { cpu: 4, memory: 16, disk: 40 }, createdAt: now - 5 * DAY }),
+  device({ id: 'dev_3', name: 'MacBook Pro', kind: 'laptop', state: 'offline', asks: 'ask', linkId: 'dev_3' }),
+  device({ id: 'dev_4', name: 'Old projects', state: 'asleep', shape: { cpu: 2, memory: 4, disk: 12 }, held: { why: 'credits', deletesAt: now + 5 * DAY } }),
+].slice(0, Number(process.env.FAKE_DEVICES ?? 0));
+const [cpu = 0.2, memoryGb = 0.05, diskGb = 0.011] = (process.env.FAKE_DEVICE_RATES ?? '').split(',').filter(Boolean).map(Number);
+const setDevices = (next: WorkDevice[]): void => {
+  devices = next;
+  for (const ws of wire.clients) if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'event', event: 'workDevices.updated', payload: { devices }, seq: 0 }));
+};
+const ofDevices = (c: BrainFrame): boolean => !!c.method?.startsWith('workDevices.') || (c.method === 'macFiles.link' && c.params?.everyBot === true);
+function deviceCall(method: string, p: Record<string, unknown>): unknown {
+  if (method === 'workDevices.list') {
+    return {
+      devices, rates: { cpu, memoryGb, diskGb }, max: 5, ...(process.env.FAKE_DEVICES_PLAN === 'free' ? { refused: 'plan' } : {}),
+      offers: [[2, 4, 12], [4, 8, 20], [4, 16, 40], [4, 32, 80]].map(([c, m, max]) => ({ cpu: c!, memory: m!, disk: { min: 12, max: max! } })),
+    } satisfies WorkDevices;
+  }
+  const change = (id: string, patch: Partial<WorkDevice>): WorkDevice | undefined => { setDevices(devices.map((d) => (d.id === id ? { ...d, ...patch, since: Date.now() } : d))); return devices.find((d) => d.id === id); };
+  const wake = (id: string): WorkDevice | undefined => { setTimeout(() => change(id, { state: 'on' }), 4_000); return change(id, { state: 'starting' }); };
+  if (method === 'workDevices.make') {
+    const id = `dev_${String(p.requestId)}`;
+    if (!devices.some((d) => d.id === id)) setDevices([...devices, device({ id, name: String(p.name), state: 'starting', shape: p.shape as WorkDevice['shape'], createdAt: Date.now() })]);
+    return wake(id);
+  }
+  // a laptop's app lends it to every bot
+  if (method === 'macFiles.link') {
+    const linkId = String(p.linkId);
+    setDevices([...devices, device({ id: linkId, linkId, name: String(p.name), kind: 'laptop', asks: 'ask', createdAt: Date.now() })]);
+    return { linked: { linkId, name: String(p.name), since: Date.now() } };
+  }
+  const id = String(p.id);
+  if (method === 'workDevices.delete') { setDevices(devices.filter((d) => d.id !== id)); return { ok: true }; }
+  if (method === 'workDevices.wake') return wake(id);
+  if (method === 'workDevices.sleep') return change(id, { state: 'asleep' });
+  return change(id, { ...(p.name ? { name: String(p.name) } : {}), ...(p.asks ? { asks: p.asks as WorkDevice['asks'] } : {}) });
+}
+/** the hello of a cloud that keeps devices names them */
+function withDevices(text: string): string {
+  if (!text.startsWith('{"type":"hello"')) return text;
+  const f = JSON.parse(text) as { ok?: boolean; features?: string[] };
+  return f.ok ? JSON.stringify({ ...f, features: [...(f.features ?? []), WORK_DEVICES_FEATURE, ...(process.env.FAKE_BOT_COMPUTER === '1' ? [BOT_COMPUTER_FEATURE] : [])] }) : text;
+}
 const wire = new WebSocketServer({ noServer: true });
 function brainSocket(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void {
   const ticket = new URL(req.url ?? '/', 'http://x').searchParams.get('ticket') ?? '';
@@ -251,7 +304,7 @@ function brainSocket(req: IncomingMessage, socket: import('node:stream').Duplex,
     const upstream = new WebSocket(`ws://127.0.0.1:${core.gateway.port}/ws`);
     const early: string[] = [];
     upstream.on('open', () => { for (const m of early.splice(0)) upstream.send(m); });
-    upstream.on('message', (m) => ws.send(String(m)));
+    upstream.on('message', (m) => ws.send(DEVICES ? withDevices(String(m)) : String(m)));
     upstream.on('close', (code, reason) => ws.close(code === 1005 ? 1000 : code, String(reason)));
     ws.on('message', (m) => {
       let text = String(m);
@@ -259,7 +312,13 @@ function brainSocket(req: IncomingMessage, socket: import('node:stream').Duplex,
       try {
         const f = JSON.parse(text) as BrainFrame & { items?: BrainFrame[] };
         if (f.type === 'connect') text = JSON.stringify({ ...f, token: core.ownerToken });
-        else if (given.shared) {
+        else if (DEVICES && (f.type === 'batch' ? f.items ?? [] : [f]).some(ofDevices)) {
+          const calls = f.type === 'batch' ? f.items ?? [] : [f];
+          const rest = calls.filter((c) => !ofDevices(c));
+          for (const c of calls) if (!rest.includes(c)) ws.send(JSON.stringify({ type: 'res', id: c.id, ok: true, result: deviceCall(c.method!, c.params ?? {}) }));
+          if (!rest.length) return;
+          text = JSON.stringify({ ...f, items: rest });
+        } else if (given.shared) {
           const calls = f.type === 'batch' ? f.items ?? [] : [f];
           const rest = calls.filter((c) => !c.method?.startsWith('credits.'));
           for (const c of calls) if (!rest.includes(c)) ws.send(JSON.stringify({ type: 'res', id: c.id, ...(c.method === 'credits.get' ? { ok: true, result: sharedCredits } : { ok: false, error: { code: 'forbidden', message: 'This connection can’t do that.' } }) }));

@@ -19,8 +19,9 @@
 import { create } from 'zustand';
 import { ownThread, shownPreview, type Bot, type EventName, type EventPayload, type Group, type Part, type Snapshot, type Thread } from '@appubot/protocol';
 import { botWorkMood, type BotMood } from '@appubot/chat-core';
-import { isSideView, pushToast, toastHere, ui, getState } from '../../lib/store';
+import { isSideView, toastHere, ui, updateToast, getState } from '../../lib/store';
 import { t } from '../../lib/i18n';
+import { pushNews } from '../../lib/done';
 
 export interface Roster {
   bots: Bot[];
@@ -116,7 +117,7 @@ function replyUnread(key: string, r: Roster | undefined, d: EventPayload<'messag
   const th = r?.threads.find((x) => x.id === d.threadId);
   if (!th) return;
   if (th.source !== 'channel' && ownThread(th) && d.status !== 'cancelled' && !d.nothingNew) ui.markUnread(d.threadId, d.messageId);
-  if (d.status === 'error' && !isSideView() && toastHere(getState())) pushToast({ title: t('app.toast.runFailed'), body: d.error ?? t('app.toast.runFailed.body'), level: 'error', threadId: d.threadId, computer: key });
+  if (d.status === 'error' && !isSideView() && toastHere(getState())) pushNews({ id: `failed:${key}:${d.threadId}`, title: t('app.toast.runFailed'), body: d.error ?? t('app.toast.runFailed.body'), level: 'error', threadId: d.threadId, computer: key });
 }
 
 /**
@@ -136,7 +137,9 @@ function missedReplies(before: Roster, after: Roster): void {
 /** One of a computer's notices while it isn't on screen: shown when it is about a chat, which a click opens on that computer. */
 export function noticeAway(key: string, n: EventPayload<'notification'>): void {
   if (isSideView() || (!n.threadId && !n.groupId)) return;
-  pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, computer: key, ...(n.groupId ? { groupId: n.groupId } : { threadId: n.threadId }) });
+  // a failed reply's toast becomes the computer's own notice of it, as on screen
+  if (n.level === 'error' && n.threadId && updateToast(`failed:${key}:${n.threadId}`, { title: n.title, body: n.body })) return;
+  pushNews({ id: n.id, title: n.title, body: n.body, level: n.level, computer: key, ...(n.groupId ? { groupId: n.groupId } : { threadId: n.threadId }) });
 }
 
 /* ---------- what a working bot's picture shows on a list followed from here ---------- */

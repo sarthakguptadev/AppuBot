@@ -1,0 +1,53 @@
+/* The row of open tabs over every page (TabRow.tsx), on the frame's own tone: 48px high, its buttons' room as wide as
+   the rail and the list (so the first tab starts where the page beside the list does; the
+   buttons stand at its end, 8px before the tabs, or beside the mark over the rail with the list folded), then the tabs, 268px by one control (32px) and
+   8px apart until there is no room, and +. Under it the page is one rounded card, the side panel inside it. */
+.tab-row { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 48px; padding-inline-end: 8px; }
+.tab-row-start { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 8px; }
+.tab-row-start[data-folded] { min-width: max-content; padding-left: 52px; }
+.tab-row-logo { position: absolute; inset-block: 0; left: 0; display: grid; place-items: center; }
+.tab-row-btn { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9999px; color: var(--page-fg); outline: none; }
+.tab-row-btn:hover { background: var(--page-hover); }
+.tab-row-btn:active { background: var(--page-pressed); }
+.tab-row-btn:focus-visible { box-shadow: 0 0 0 2px var(--page-ring-strong); }
+.tab-row-btn:disabled { opacity: 0.3; pointer-events: none; }
+.tab-row-list { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 100%; margin-inline-end: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab-row-list::-webkit-scrollbar { display: none; }
+.tab-row-list[data-more-before] { mask-image: linear-gradient(to right, transparent, #000 28px); }
+.tab-row-list[data-more-after] { mask-image: linear-gradient(to left, transparent, #000 28px); }
+.tab-row-list[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+
+/* every tab has a fill: light at rest, a step more under the pointer, the current one the strongest; a small rectangle in the page's card's shape */
+.open-tab { position: relative; display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: 268px; min-width: 120px; height: var(--spacing-control); padding-inline: 12px 7px; border-radius: var(--radius-control-sm); --open-tab-fill: var(--page-hover); background: var(--open-tab-fill); color: var(--page-muted); font-size: var(--text-copy); line-height: var(--text-copy--line-height); cursor: default; user-select: none; outline: none; transition: transform var(--page-slow) var(--page-ease); }
+.open-tab:is(:hover, [data-menu-open]) { --open-tab-fill: var(--page-pressed); color: var(--page-fg); }
+.open-tab[aria-selected='true'] { --open-tab-fill: color-mix(in srgb, var(--page-fg) 16%, transparent); color: var(--page-fg); font-weight: 500; }
+.open-tab:focus-visible { box-shadow: 0 0 0 2px var(--page-ring-strong); }
+.open-tab-face { display: grid; flex: none; place-items: center; min-width: 20px; }
+.open-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-tab-close { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--page-muted); opacity: 0; transition: opacity var(--page-fast) var(--page-ease); }
+.open-tab:is(:hover, :focus-visible, [aria-selected='true'], [data-menu-open]) .open-tab-close { opacity: 1; }
+.open-tab-close:hover { background: var(--page-hover); color: var(--page-fg); }
+.open-tab-close:active { background: var(--page-pressed); }
+.tab-row-list[data-dragging] .open-tab[data-dragged] { z-index: 2; background: linear-gradient(var(--open-tab-fill) 0 0), var(--ground, var(--ab-coat-solid)); transition: none; }
+@media (hover: none) { .open-tab-close { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .open-tab, .open-tab-close { transition: none; } }
+/* the window's frame keeps its places in right-to-left languages (index.css): the tabs run from the list, each reads its own way */
+html[dir='rtl'] .tab-row { direction: ltr; }
+html[dir='rtl'] .open-tab { direction: rtl; }
+
+/* the page's card, 8px off the window's right and foot */
+.app-tabbed > .app-shell > .app-main { position: relative; margin: 0 8px 8px 0; border-radius: var(--ab-page-r, 14px); overflow: hidden; }
+.app-tabbed > .app-shell > .app-main::after { content: ''; position: absolute; inset: 0; z-index: 45; border: var(--ab-hair) solid var(--ab-hairline); border-radius: inherit; pointer-events: none; }
+.app-tabbed > .app-shell .content-card::before { display: none !important; }
+.app-tabbed .page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
+/* The bots' list stands inside the card, as the Library's places do: the card runs on under it to the rail, on the page's
+   colour, and the line where the chat starts parts the two. The rail's account button keeps level with what stands at the list's
+   foot. The Messages theme keeps its list on the lit ground. */
+html:not([data-theme='messages']) .app-tabbed .rail-edge { padding-bottom: 16px; }
+html:not([data-theme='messages']) .app-tabbed [data-list] { isolation: isolate; z-index: 1; height: calc(100% - 8px); --ab-coat-solid: var(--ab-content); }
+html:not([data-theme='messages']) .app-tabbed [data-list]::before {
+  content: ''; position: absolute; inset-block: 0; inset-inline: 0; z-index: -1; pointer-events: none; background: var(--ab-content);
+  border: var(--ab-hair) solid var(--ab-hairline); border-right: 0; border-radius: var(--ab-page-r, 14px) 0 0 var(--ab-page-r, 14px);
+}
+html:not([data-theme='messages']) .app-tabbed [data-list='open']::before { inset-inline-start: 8px; }
+html:not([data-theme='messages']) .app-tabbed > .app-shell:not([data-lead='rail']) > .app-main { border-top-left-radius: 0; border-bottom-left-radius: 0; }

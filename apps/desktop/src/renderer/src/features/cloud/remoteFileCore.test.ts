@@ -27,7 +27,7 @@ function setup(opts: { connected?: boolean; disk?: boolean; size?: number; thumb
     onProgress: (k, p) => progress.push([k, p]),
     ...(opts.thumb ? { makeThumb: async (b: Uint8Array) => opts.thumb!(b) } : {}),
   };
-  return { loader: new RemoteFileLoader(deps), files, progress, fetched, wakes: () => wakes, release: () => release?.(), setConnected: (v: boolean) => { connected = v; } };
+  return { deps, loader: new RemoteFileLoader(deps), files, progress, fetched, wakes: () => wakes, release: () => release?.(), setConnected: (v: boolean) => { connected = v; } };
 }
 const ref = (id: string, size = 10): RemoteRef => ({ computer: 'own', id, name: `${id}.png`, size });
 
@@ -102,6 +102,40 @@ describe('RemoteFileLoader', () => {
     expect(s.progress.at(-1)).toEqual(['own:bad1', null]);
     await expect(s.loader.bring(ref('bad1'), { wake: true })).rejects.toThrow('HTTP 404');
     expect(s.fetched).toEqual(['bad1', 'bad1']);
+  });
+
+  test('in a browser a picture shows from the computer’s small copy; opened, it is the whole one', async () => {
+    const s = setup({ disk: false });
+    const asked: string[] = [];
+    const given: string[] = [];
+    const kept = new Set(['has']);
+    const loader = new RemoteFileLoader({
+      ...s.deps,
+      fetchShown: async (r) => { asked.push(r.id); return r.id === 'old' ? null : kept.has(r.id) ? { bytes: new Uint8Array(3), mimeType: 'image/jpeg', small: true, none: false } : { bytes: new Uint8Array(10), small: false, none: r.id === 'wants' }; },
+      giveSmall: (r, b, type) => { given.push(`${r.id} ${b.length} ${type}`); },
+    });
+    expect(await loader.show(ref('has'), 'image/webp')).toEqual({ bytes: new Uint8Array(3), mimeType: 'image/jpeg', thumb: true });
+    expect((await loader.bring(ref('has'), { wake: true })).bytes).toHaveLength(10);
+    expect(s.fetched).toEqual(['has']);
+    // one without: the whole picture, kept, and a small copy sent back where one is asked for
+    expect(await loader.show(ref('wants'), 'image/png')).toMatchObject({ mimeType: 'image/png', thumb: false });
+    expect(await loader.show(ref('plain'), 'image/png')).toMatchObject({ thumb: false });
+    expect(given).toEqual(['wants 10 image/png']);
+    await loader.bring(ref('wants'), { wake: true });
+    expect(s.fetched).toEqual(['has']);
+    // a clip, a GIF and a computer that keeps none go the way they went
+    await loader.show(ref('clip'), 'video/mp4');
+    await loader.show(ref('gif'), 'image/gif');
+    await loader.show(ref('old'), 'image/png');
+    expect(s.fetched).toEqual(['has', 'clip', 'gif', 'old']);
+    expect(asked).toEqual(['has', 'wants', 'plain', 'old']);
+    // one that just went up from here isn't fetched at all
+    loader.sent(ref('mine'), new Uint8Array(10), 'image/webp');
+    expect(await loader.show(ref('mine'), 'image/webp')).toMatchObject({ thumb: false });
+    expect(given.at(-1)).toBe('mine 10 image/webp');
+    expect(asked).not.toContain('mine');
+    s.setConnected(false);
+    expect(await loader.show(ref('later'), 'image/png')).toBeNull();
   });
 
   test('without main’s cache the bytes stay in the window, the newest first', async () => {

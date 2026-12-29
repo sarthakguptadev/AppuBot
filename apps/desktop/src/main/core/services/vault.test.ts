@@ -18,7 +18,7 @@ import { checkRole } from '../handlers';
 let core: Core;
 let root: string;
 let bot: Bot;
-const typed: { action: ComputerAction; threadId: string }[] = [];
+const typed: { action: ComputerAction; threadId: string; field?: string }[] = [];
 const events: { event: string; payload: unknown }[] = [];
 const ctx = () => ({ botId: bot.id, threadId: core.services.threads.chatFor(bot.id).id });
 
@@ -60,8 +60,8 @@ beforeAll(async () => {
   await core.start();
   bot = core.services.bots.list()[0]!;
   // the computer: record what would be typed
-  const computer = core.services.computer as unknown as { typeSecret: (a: ComputerAction, t: string) => Promise<{ ok: boolean }>; windowName: () => string };
-  computer.typeSecret = async (action, threadId) => { typed.push({ action, threadId }); return { ok: true }; };
+  const computer = core.services.computer as unknown as { typeSecret: (a: ComputerAction, t: string, field?: string) => Promise<{ ok: boolean }>; windowName: () => string };
+  computer.typeSecret = async (action, threadId, field) => { typed.push({ action, threadId, field }); return { ok: true }; };
   computer.windowName = () => 'Safari (“Sign in · GitHub”)';
   core.ctx.bus.on((e) => { events.push(e as { event: string; payload: unknown }); });
 });
@@ -113,6 +113,7 @@ describe('vault', () => {
     const q = events.slice(asked).find((e) => e.event === 'question.asked')!.payload as { question: string };
     expect(q.question).toMatch(/type your “GitHub” password \(saved for github.com\) into Safari/);
     expect(typed.at(-1)!.action).toMatchObject({ type: 'type', text: 'hunter2', pid: 1, windowId: 2, label: 'Password' });
+    expect(typed.at(-1)!.field).toBe('password');
 
     // the same chat doesn't ask again; the username (not secret) never asks
     const n = events.filter((e) => e.event === 'question.asked').length;
@@ -120,7 +121,13 @@ describe('vault', () => {
     await v.fill(ctx(), { id: login.id, field: 'username', pid: 1, windowId: 2 });
     expect(events.filter((e) => e.event === 'question.asked').length).toBe(n);
     expect(typed.at(-1)!.action.text).toBe('me@example.com');
+    expect(typed.at(-1)!.field).toBe('username');
     await expect(v.fill(ctx(), { id: login.id, field: 'cvc', pid: 1, windowId: 2 })).rejects.toThrow(/no security code/);
+    // what the computer says besides goes on to the bot
+    const computer = core.services.computer as unknown as { typeSecret: () => Promise<{ ok: boolean; text?: string }> };
+    const plain = computer.typeSecret;
+    computer.typeSecret = async () => ({ ok: true, text: 'Only the beginning went in.' });
+    try { expect(await v.fill(ctx(), { id: login.id, field: 'password', pid: 1, windowId: 2 })).toEqual({ ok: true, text: 'Typed the password of “GitHub” (hidden from you). Only the beginning went in.' }); } finally { computer.typeSecret = plain; }
   });
 
   it('puts an API key in the bot\'s private keys file after the Allow, and takes it out again', async () => {

@@ -33,13 +33,14 @@ function backend(log: { a: ComputerAction; o?: ActOptions }[], onAct?: (a: Compu
   };
 }
 
-function makeCore(root: string, b: ComputerBackend, cloud: boolean): Core {
+function makeCore(root: string, b: ComputerBackend, cloud: boolean, oneBot = false): Core {
   return createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => new FakeRuntime(hooks),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: cloud ? 'AppuBot Cloud' : 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
     computerBackends: () => [b], helperTransport: () => null,
+    ...(oneBot ? { oneBot } : {}),
     ...(cloud ? { cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 1 } } : {}),
   });
 }
@@ -197,5 +198,30 @@ describe('the bots’ own screen (your AppuBot computer)', () => {
     c.screenWaitMs = 50;
     await expect(c.act({ type: 'key', key: 'd' }, 'thr_3')).rejects.toMatchObject({ code: 'screen_busy' });
     c.screenWaitMs = null;
+  });
+});
+
+describe('the screen of a computer that is one bot’s', () => {
+  it('takes no turns between that bot’s chats, and all of them wait while a person has control', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-control-one-'));
+    const log: { a: ComputerAction; o?: ActOptions }[] = [];
+    const core = makeCore(root, backend(log), true, true);
+    try {
+      await core.start();
+      const c = core.services.computer;
+      c.settleMs = 0;
+      await c.act({ type: 'key', key: 'a' }, 'thr_1');
+      expect((await c.act({ type: 'key', key: 'b' }, 'thr_2')).text ?? '').not.toMatch(/Waited/);
+      expect((await c.act({ type: 'key', key: 'c' }, 'thr_1')).text ?? '').not.toMatch(/Waited/);
+      expect(c.status()).not.toHaveProperty('screenThreadId');
+      expect(c.status()).not.toHaveProperty('screens');
+      c.takeControl({ key: 'vnc:1', name: 'Sam', via: 'desktop' });
+      const held = [c.act({ type: 'key', key: 'd' }, 'thr_1'), c.act({ type: 'key', key: 'e' }, 'thr_2')];
+      await until(() => c.status().waits?.length === 2);
+      expect(log).toHaveLength(3);
+      c.releaseControl('vnc:1');
+      for (const r of await Promise.all(held)) expect(r.text).toMatch(/while Sam had control/);
+      expect(log).toHaveLength(5);
+    } finally { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   });
 });

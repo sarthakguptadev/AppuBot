@@ -8,7 +8,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { startCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
 import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
-import { addCloudComputer, addComputer, type ComputerEntry } from '../../features/cloud/computers';
+import { addCloudComputer, addComputer, hidesComputers, type ComputerEntry } from '../../features/cloud/computers';
 import { asleepNow, filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { useServerChecks } from '../../features/cloud/serverCheck';
 import { computerMenuRows } from './computerMenu';
@@ -27,7 +27,7 @@ function ServerHint({ c, state }: { c: ComputerEntry; state: string | null }) {
   if (!count && !c.signal && !word) return null;
   return (
     <span className="ms-3 flex shrink-0 items-center gap-2">
-      {count ? <span data-unread={c.unread} aria-label={`${count} ${t('sidebar.unread')}`} className="ab-pill grid h-4 min-w-4 place-items-center rounded-full bg-unread px-1 text-[10.5px] leading-none font-semibold text-white tabular-nums">{count}</span> : null}
+      {count ? <span data-unread={c.unread} aria-label={`${count} ${t('sidebar.unread')}`} className="ab-pill grid h-4 min-w-4 place-items-center rounded-full bg-unread px-1 text-tiny leading-none font-medium text-white tabular-nums">{count}</span> : null}
       {c.signal || word ? (
         <span className="flex items-center gap-1.5 text-note text-muted">
           {word}
@@ -94,7 +94,8 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
   return [
     ...(many ? [{ label: t('sidebar.allComputers'), icon: MonitorSmartphone, checked: !filter, current: !filter, onSelect: () => pickFilter(null) }, 'separator' as const] : []),
     ...computers.map(row),
-    ...(add.length ? ['separator' as const, ...add] : []),
+    ...(add.length && computers.length ? ['separator' as const] : []),
+    ...add,
   ];
 }
 
@@ -103,7 +104,8 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
  * (search and +): the all-computers glyph while every computer's bots show (the default, kept while the app runs), else
  * the picked computer's icon (with one computer, its icon), a spinner while switching, the attention dot while a
  * computer off screen needs the person, one is on hold, or the one on screen has been out of reach a while. Its menu:
- * `computerFilterItems`. Picking a computer shows only its bots and puts it on screen; All shows every computer's.
+ * `computerFilterItems`. Picking a computer shows only its bots and puts it on screen; All shows every computer's. No
+ * button where the web app shows no computers (`hidesComputers`).
  */
 export function ComputerFilter() {
   const t = useT();
@@ -115,11 +117,12 @@ export function ComputerFilter() {
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   const [renaming, setRenaming] = useState<ComputerEntry | null>(null);
   const checking = useServerChecks((s) => s.busy);
-  if (!computers.length) return null;
+  // (in the web app an account with no computer yet: only the way to one)
+  if (hidesComputers(view, computers) || (!computers.length && !canAdd && !canAddMore)) return null;
   const many = computers.length > 1;
   const picked = many ? computers.find((c) => c.key === filter) : computers[0];
   const dot = computers.some((c) => !c.pending && (c.needs || c.warn)) || down;
-  const label = checking ? t('shared.server.connecting') : picked ? t('cloud.menu.computer', { name: picked.name }) : t('sidebar.allComputers');
+  const label = checking ? t('shared.server.connecting') : picked ? t('cloud.menu.computer', { name: picked.name }) : many ? t('sidebar.allComputers') : cloudText('addComputer');
   const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t, checking });
   const rows = renaming ? computerMenuRows(renaming, view, addRefusedAt) : null;
   return (

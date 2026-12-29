@@ -39,6 +39,19 @@ export type Picture = { part: ImagePart } | { file: FileAttachment; sending?: st
 
 export const isPictureFile = (f: FileAttachment): boolean => f.mimeType.startsWith('image/');
 
+/** a picture not here after this long says so */
+const LATE_MS = 10_000;
+function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!waiting) return;
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return waiting && late;
+}
+
 /** the largest one picture shows, px */
 const MAX_W = 360;
 const MAX_H = 400;
@@ -85,7 +98,9 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
   const [w, h] = shape ?? [4, 3];
   // a picture that won't load (deleted, moved, gone from the computer): a quiet tile that says so, nothing to open
   const [broken, setBroken] = useState<string | null>(null);
-  const gone = !!src && broken === src;
+  // or one that still hasn't come (no connection, a sleeping computer, an error): the same tile until it does
+  const late = useLate(!src && sending === undefined);
+  const gone = (!!src && broken === src) || (late && !busy);
   const box = single
     ? { style: { aspectRatio: `${w} / ${h}`, width: Math.round(Math.min(MAX_W, (MAX_H * w) / h)), maxWidth: '100%' }, className: 'rounded-[16px] squircle' }
     : { style: undefined, className: wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square' };
@@ -113,7 +128,7 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
       {gone ? (
         <span role="img" aria-label={t('chat.media.unavailable')} title={file?.name} className="flex size-full min-h-16 flex-col items-center justify-center gap-1 px-2 text-center text-muted">
           <Icon icon={ImageIcon} size={18} />
-          <span className="text-note leading-tight">{t('chat.media.unavailable')}</span>
+          <span className="text-note">{t('chat.media.unavailable')}</span>
         </span>
       ) : src ? (
         <button type="button" aria-label={t('chat.media.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none">
@@ -236,12 +251,13 @@ function FileCardBody({ file, sending }: { file: FileAttachment; sending?: strin
     );
   }
   const tile = (
-    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5">
+    // in a narrow window the actions go under the name, which would have no room beside them
+    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5 max-[600px]:flex-wrap max-[600px]:gap-y-1">
       {/* a rounded square, like every row's thumbnail (two-line rows), not a circle */}
       <span className="squircle flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-muted">
         <Icon icon={file.mimeType === 'application/pdf' || file.mimeType.startsWith('text/') ? FileText : media === 'audio' ? Music : media === 'video' ? Video : File} size={18} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col max-[600px]:min-w-24">
         <span className="truncate text-copy font-medium text-fg" title={file.name}>{file.name}</span>
         <span className="truncate text-note text-muted" title={file.caption}>{[bytes(file.size), typeLabel(file), file.caption].filter(Boolean).join(' · ')}</span>
       </span>
@@ -249,7 +265,7 @@ function FileCardBody({ file, sending }: { file: FileAttachment; sending?: strin
         sending ? <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums">{sending}</span> : null
       ) : busy ? (
         <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums"><Spinner size={12} />{busy}</span>
-      ) : actions}
+      ) : <span className="ms-auto flex shrink-0 gap-3">{actions}</span>}
     </div>
   );
   // a remote computer's song or clip is a tile until it's here (a big one only after Open)
@@ -262,7 +278,7 @@ export function PathChip({ path }: { path: string }) {
   const remote = useRemoteComputer();
   if (remote) {
     return (
-      <span title={path} className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2">
+      <span title={path} className="inline-flex h-control-sm max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2">
         <Icon icon={File} size={14} className="text-muted" />
         <span className="truncate">{basename(path)}</span>
       </span>
@@ -277,7 +293,7 @@ export function PathChip({ path }: { path: string }) {
         save: 'reveal', path,
         on: { open: () => void call('system.openPath', { path }), reveal: () => void native().showInFolder(path), download: () => {}, copyPath: () => copyText(path) },
       }))}
-      className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
+      className="inline-flex h-control-sm max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
     >
       <Icon icon={File} size={14} className="text-muted" />
       <span className="truncate">{basename(path)}</span>

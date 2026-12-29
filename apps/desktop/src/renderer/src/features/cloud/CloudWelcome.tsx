@@ -20,7 +20,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { bytes, computerDisplayName } from '@appubot/chat-core';
 import type { BotExportPart, ExportableBot } from '@appubot/protocol';
-import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
+import { BotAvatar, Button, Icon, Logo, SaidHere, Spinner, cn, useModalPresence, useSpot } from '../../components/ui';
 import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
 import { getLocale } from '@appubot/chat-core';
 import { machineParams, tn, useT } from '../../lib/i18n';
@@ -68,6 +68,7 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
   const t = useT();
   const open = !!modal;
   useModalPresence(open);
+  const said = useSpot('layer');
   // the team it was opened for stays while the screen fades out
   const [last, setLast] = useState(modal);
   useEffect(() => { if (modal) setLast(modal); }, [modal]);
@@ -76,10 +77,11 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
     <AnimatePresence>
       {open ? (
         <motion.div
-          key="cloud-welcome" role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
+          key="cloud-welcome" {...said.here} role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
+          <SaidHere spot={said} look="strip" />
           <Flow teamName={(modal ?? last)?.teamName} named={(modal ?? last)?.name} onClose={ui.closeModal} />
         </motion.div>
       ) : null}
@@ -250,8 +252,8 @@ function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => vo
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{item.bot.name}</div>
                   {state?.status === 'failed' && state.error
-                    ? <div className="text-ui leading-snug text-danger">{state.error}</div>
-                    : trimmed ? <div className="text-ui leading-snug text-attention">{trimmed}</div>
+                    ? <div className="text-ui text-danger">{state.error}</div>
+                    : trimmed ? <div className="text-ui text-attention">{trimmed}</div>
                     : <div className="truncate text-ui text-muted">{clash ? (pick.selected ? t('cloud.welcome.thereCopy') : t('cloud.welcome.there')) : holds(item) || item.bot.job || t('cloud.welcome.newBot')}</div>}
                 </div>
                 <div className="shrink-0 text-end text-ui tabular-nums">
@@ -274,7 +276,7 @@ function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => vo
                 <GroupMembers members={members} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{g.name}</div>
-                  <div className={cn('text-ui leading-snug', (state?.status === 'failed' && state.error) ? 'text-danger' : held && on ? 'text-attention' : 'truncate text-muted')}>{line}</div>
+                  <div className={cn('text-ui', (state?.status === 'failed' && state.error) ? 'text-danger' : held && on ? 'text-attention' : 'truncate text-muted')}>{line}</div>
                 </div>
                 <div className="shrink-0 text-end text-ui tabular-nums">{ranItem ? <RowStatus state={state} /> : null}</div>
               </label>
@@ -306,7 +308,7 @@ function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => vo
             <span>{done ? tn('cloud.welcome.inCloud', came) : `${summaryText(tr.ran!, tr.states)}.`}</span>
           </div>
         ) : (
-          <p className="text-ui leading-normal text-muted">
+          <p className="text-ui text-muted">
             {t('cloud.welcome.routinesOff')} {t('cloud.welcome.passwords', { machine })}
           </p>
         )}
@@ -333,7 +335,7 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
     <button
       type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       className={cn(
-        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pe-2.5 ps-1.5 text-ui focus-visible:outline-none disabled:cursor-default',
+        'ab-pill squircle flex h-control-sm items-center gap-1.5 rounded-control-sm border pe-2.5 ps-1.5 text-ui focus-visible:outline-none disabled:cursor-default',
         on ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg' : 'border-[var(--ab-hairline)] text-muted hover:text-fg',
       )}
     >
@@ -407,7 +409,7 @@ function NextRow({ icon, title, line, children }: { icon: typeof Smartphone; tit
       <span aria-hidden className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-3 text-fg-2"><Icon icon={icon} size={17} /></span>
       <div className="min-w-0 flex-1">
         <div className="text-copy font-medium text-fg">{title}</div>
-        <div className="text-ui leading-snug text-muted">{line}</div>
+        <div className="text-ui text-muted">{line}</div>
       </div>
       <div className="shrink-0">{children}</div>
     </div>

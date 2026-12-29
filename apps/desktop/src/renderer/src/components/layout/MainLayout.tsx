@@ -1,12 +1,15 @@
-import { Activity, useEffect, useState } from 'react';
+import { Activity, useEffect, useLayoutEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
-import { isDialogOpen } from '../ui';
+import { SaidHere, cn, isDialogOpen, useSpot } from '../ui';
+import { useChatIsIn } from '../../lib/chatIsIn';
 import { useHotkey } from '../../lib/hooks';
+import { canUndoHere, undoHere } from '../../lib/done';
+import { isEditable } from '../ui/contextMenuEvents';
 import { chordMatches, closeTabKey, commandChord, tabStepKey, type KeyCommand } from '../../lib/keys';
 import { closeChatTab, cycleChatTab, tabsNow, watchChatTabs } from './chatTabState';
 import { toggleBotPanel } from '../../features/chat/ChatHeader';
-import { getState, readingInFront, saveChatInFront, ui, useStore } from '../../lib/store';
+import { getState, listInFront, readingInFront, saveChatInFront, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
@@ -16,15 +19,20 @@ import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
 import { useAskNudge } from '../../features/bots/askNudge';
 import { ReconnectBanner } from './Connection';
+import { StartDone } from './StartScreen';
 import { preloadDialogs } from './ModalHost';
 import { RightPanel } from './RightPanel';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
-import { isRailPage, type RailPage } from './railPages';
-import { toggleSidebar, useSidebarFold } from './sidebarFold';
+import { TabRow } from './TabRow';
+import { StartPage } from './StartPage';
+import { isRailPage, takesList, type RailPage } from './railPages';
+import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
-import { IS_MAC } from '../../lib/platform';
+import { IS_MAC, IS_WEB } from '../../lib/platform';
+import { useRemembered } from '../../lib/remembered';
+import { TAB_ROW } from '../../lib/tabRow';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
@@ -36,6 +44,11 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { useWindowGlass } from '../../lib/windowGlass';
+import { watchNarrow } from '../../lib/narrow';
+import { watchBackSwipe } from './backSwipe';
+import { useRosters } from '../../features/cloud/rosters';
+import { WORKFLOWS_KEY, loadWorkflows } from '../../features/workflows/workflowsClient';
+import './narrow.css';
 
 /** the composer of the chat on screen: the last one in the window that can take the keys */
 const composerOnScreen = (): HTMLTextAreaElement | undefined =>
@@ -49,6 +62,9 @@ function useShortcuts(): void {
     const m = getState().modal;
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
+  // on the web, ⌘Z takes back what a notice's Undo would (lib/done.ts); a field being typed in keeps its own undo
+  useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'z'
+    && !isEditable(e.target) && !isEditable(document.activeElement) && !isDialogOpen() && canUndoHere(), undoHere);
   useHotkey((e) => is(e, 'settings'), () => openSettingsHere());
   useHotkey((e) => is(e, 'keyboard'), () => openSettingsHere('keyboard'));
   // ⇧Esc from anywhere in the window: back to typing in the chat on screen (not while a dialog holds the keys)
@@ -63,10 +79,10 @@ function useShortcuts(): void {
   // the chats open as tabs (chatTabState.ts): ⌥⌘B opens or closes the bot's side panel; ⌘W (Ctrl+F4 off a Mac) closes the
   // tab on screen; Control+Tab and Control+Shift+Tab step through them. Only while a chat is on screen and nothing
   // else holds the keys
-  useEffect(watchChatTabs, []);
+  useLayoutEffect(watchChatTabs, []);
   useHotkey((e) => is(e, 'panel') && free() && chatOnScreen() && !getState().selectedGroupId && !!getState().selectedBotId, () => toggleBotPanel());
-  useHotkey((e) => closeTabKey(e) && free() && chatOnScreen(), () => { const on = tabsNow().on; if (on) closeChatTab(on); });
-  useHotkey((e) => !!tabStepKey(e) && free() && chatOnScreen(), (e) => cycleChatTab(tabStepKey(e)!));
+  useHotkey((e) => closeTabKey(e) && free() && tabOnScreen(), () => { const on = tabsNow().on; if (on) closeChatTab(on); });
+  useHotkey((e) => !!tabStepKey(e) && free() && tabOnScreen(), (e) => cycleChatTab(tabStepKey(e)!));
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];
@@ -96,6 +112,9 @@ const free = (): boolean => !isDialogOpen() && !document.querySelector('[role=me
 /** a bot's chat or a room is on screen: no page in its place, Settings shut */
 const chatOnScreen = (): boolean => { const s = getState(); return !s.mainPage && s.settingsSection === null; };
 
+/** what is on screen has a tab: a chat, or in the row any page */
+const tabOnScreen = (): boolean => (TAB_ROW ? getState().settingsSection === null : chatOnScreen());
+
 /** a text field or editor that has something typed in it */
 function typedIn(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return target.value.length > 0;
@@ -107,7 +126,7 @@ function useReadTracking(): void {
   const threadId = useStore((s) => s.selectedThreadId);
   const isUnread = useStore((s) => !!s.selectedThreadId && !!s.unread[s.selectedThreadId]);
   // the settings page covers the chat
-  const hidden = useStore((s) => s.settingsSection !== null || s.selectedGroupId !== null || s.mainPage !== null);
+  const hidden = useStore((s) => s.settingsSection !== null || s.selectedGroupId !== null || s.mainPage !== null || listInFront(s));
   useEffect(() => {
     if (!threadId || hidden) return;
     const mark = () => { if (document.hasFocus() && document.visibilityState === 'visible') ui.markRead(threadId); };
@@ -146,7 +165,6 @@ const LibraryView = lazyComponent(() => import('../../features/library/LibraryVi
 const PlanningView = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
 const WorkflowsView = lazyComponent(() => import('../../features/workflows/WorkflowsView').then((m) => m.WorkflowsView));
 const MarketplaceView = lazyComponent(() => import('../../features/marketplace/MarketplaceView').then((m) => m.MarketplaceView));
-const UsagePage = lazyComponent(() => import('../../features/usage/UsagePage').then((m) => m.UsagePage));
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
 
 /**
@@ -154,7 +172,7 @@ const SettingsModal = lazyComponent(() => import('../../features/settings/Settin
  * so opening Workflows or Marketplace the first time showed a blank page for a beat. Each waits for the next idle
  * moment so launch and typing never pay for them.
  */
-const PAGES = [WorkflowsView, MarketplaceView, LibraryView, UsagePage, DashboardView, PlanningView];
+const PAGES = [WorkflowsView, MarketplaceView, LibraryView, DashboardView, PlanningView];
 function preloadPages(): () => void {
   let id = 0;
   let i = 0;
@@ -171,12 +189,20 @@ function SettingsHost() {
   const open = useStore((s) => s.settingsSection !== null);
   const [wanted, setWanted] = useState(open);
   if (open && !wanted) setWanted(true);
+  const later = useChatIsIn();
   useEffect(() => {
+    if (!later) return undefined;
     const id = requestIdleCallback(() => setWanted(true), { timeout: 5000 });
     return () => cancelIdleCallback(id);
-  }, []);
+  }, [later]);
   // once loaded it stays mounted: it opens and closes (with its fade) by itself
   return wanted ? <SettingsModal /> : null;
+}
+
+/** The workflows, read once after launch: the mark on their button and tabs says one waits on you (features/workflows/openWorkflows.ts). */
+function WorkflowsKnown() {
+  useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  return null;
 }
 
 export function MainLayout() {
@@ -185,6 +211,9 @@ export function MainLayout() {
   const mainPage = useStore((s) => s.mainPage);
   useShortcuts();
   useWindowGlass();
+  useLayoutEffect(watchNarrow, []);
+  useLayoutEffect(watchListRoom, []);
+  useEffect(watchBackSwipe, []);
   useReadTracking();
   useChatInFront();
   useWhatsNewAutoOpen();
@@ -192,15 +221,17 @@ export function MainLayout() {
   useAskNudge();
   // an update ready shows on the sidebar's card; with the sidebar off screen, as a toast
   const sidebarFolded = useSidebarFold((s) => s.folded);
-  useUpdateToast(!isRailPage(mainPage) && !sidebarFolded);
+  useUpdateToast(!takesList(mainPage) && !sidebarFolded);
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame
+  const later = useChatIsIn();
   useEffect(() => {
+    if (!later) return undefined;
     const id = requestIdleCallback(() => { if (appearanceNow().math) void loadMath(); preloadDialogs(); }, { timeout: 8000 });
     return () => cancelIdleCallback(id);
-  }, []);
-  useEffect(() => preloadPages(), []);
+  }, [later]);
+  useEffect(() => (later ? preloadPages() : undefined), [later]);
   // the cloud computer's connection follows what the user looks at (plan §5.8): open while on screen, closed when not
   useEffect(() => watchCloudVisibility(), []);
   // its saved copy kept as it changes (shown at once on the next switch there)
@@ -233,33 +264,51 @@ export function MainLayout() {
   const pages = kept.screen === screen ? kept.pages : kept.pages.filter((p) => p === mainPage);
   if (kept.screen !== screen || (isRailPage(mainPage) && !pages.includes(mainPage))) setKept({ screen, pages: isRailPage(mainPage) && !pages.includes(mainPage) ? [...pages, mainPage] : pages });
   const shown = (on: boolean) => (on && !cloudWaiting ? 'visible' : 'hidden');
+  // Search the same where a tab keeps it: what was typed, what it found and where it was scrolled to
+  const [searched, setSearched] = useState(false);
+  if (mainPage === 'search' && !searched) setSearched(true);
 
-  return (
-    <div className="app-shell flex h-full" data-lead={isRailPage(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
-      <Rail />
-      {/* a rail page fills the window from the rail to its edge: the chat list steps aside */}
-      <Activity mode={isRailPage(mainPage) ? 'hidden' : 'visible'}>
+  // a narrow window has room for one of them: the list, the chat picked, or a page. With no bot anywhere the chat's place
+  // shows, which says why (none made yet, the plan on hold)
+  const narrow = useStore((s) => s.narrow);
+  const picked = useStore((s) => s.chatOpen && (s.selectedGroupId !== null || s.bots.some((b) => b.id === s.selectedBotId)));
+  const anyHere = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
+  const anyAway = useRosters((s) => Object.values(s.lists).some((l) => l.bots.length > 0));
+  const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
+
+  const said = useSpot('app', 'window');
+
+  const shell = (
+    <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={takesList(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
+      {view === 'chat' ? null : <Rail />}
+      {/* beside every page under the row of tabs, one and the same; without it a rail page fills the window from the rail to its edge and the list steps aside */}
+      <Activity mode={(narrow ? view !== 'list' : takesList(mainPage)) ? 'hidden' : 'visible'}>
         <Sidebar />
       </Activity>
-      <main className="app-main flex min-w-0 flex-1 py-[3px] pr-[3px]">
+      {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /><SaidHere spot={said} look="strip" /></div> : null}
+      <main className={cn('app-main flex min-w-0 flex-1 py-[3px] pr-[3px]', narrow && 'min-h-0', view === 'list' && 'hidden')}>
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden" data-page={mainPage && !cloudWaiting ? mainPage : undefined}>
           <ReconnectBanner />
           <CloudSyncStrip />
+          {view === 'list' ? null : <SaidHere spot={said} look="strip" />}
           <TeachBanner />
-          {cloudWaiting ? <CloudPane /> : null}
+          {cloudWaiting ? <CloudPane /> : <StartDone page={mainPage} />}
           {pages.map((page) => (
             <Activity key={page} mode={shown(mainPage === page)}>
               <div className="flex min-h-0 flex-1">
-                {page === 'dashboard' ? <DashboardView /> : page === 'library' ? <LibraryView key={screen} /> : page === 'planning' ? <PlanningView key={screen} /> : page === 'workflows' ? <WorkflowsView /> : page === 'marketplace' ? <MarketplaceView /> : <UsagePage />}
+                {page === 'dashboard' ? <DashboardView /> : page === 'library' ? <LibraryView key={screen} /> : page === 'planning' ? <PlanningView key={screen} /> : page === 'workflows' ? <WorkflowsView /> : <MarketplaceView />}
               </div>
             </Activity>
           ))}
-          {mainPage === 'search' && !cloudWaiting ? (
-            <div className="flex min-h-0 flex-1">
-              <SearchView />
-            </div>
+          {(TAB_ROW ? searched : mainPage === 'search' && !cloudWaiting) ? (
+            <Activity mode={shown(mainPage === 'search')}>
+              <div className="flex min-h-0 flex-1">
+                <SearchView key={screen} />
+              </div>
+            </Activity>
           ) : null}
-          <Activity mode={shown(!mainPage)}>
+          {mainPage === 'start' && !cloudWaiting ? <StartPage /> : null}
+          <Activity mode={shown(!mainPage && view !== 'list')}>
             <div className="flex min-h-0 flex-1">
               {groupOpen ? <GroupView /> : <ThreadView />}
             </div>
@@ -272,6 +321,9 @@ export function MainLayout() {
       <BrowserViewer />
       <MoveBotDialog />
       <SupportWidget />
+      {IS_WEB && later ? <WorkflowsKnown key={screen} /> : null}
     </div>
   );
+  // the open tabs over all of it (never in a narrow window, which has one thing on screen at a time)
+  return TAB_ROW ? <div className={cn('flex h-full flex-col', !narrow && 'app-tabbed')}>{narrow ? null : <TabRow />}{shell}</div> : shell;
 }

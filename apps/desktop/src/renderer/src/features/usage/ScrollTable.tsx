@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../../components/ui';
 
-/** The Usage page's table: names at the start, numbers at the end, rows that open something; it scrolls sideways where it doesn't fit. */
+/** Usage's table: names at the start, numbers at the end, rows that open something; it scrolls sideways where it doesn't fit. */
 export function ScrollTable({ head, body, clicks }: { head: string[]; body: ReactNode[][]; clicks: ((() => void) | undefined)[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState('');
@@ -24,7 +24,7 @@ export function ScrollTable({ head, body, clicks }: { head: string[]; body: Reac
     <div ref={box} onScroll={measure} data-fade={fade} className="usage-scroll usage-in overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-copy tabular-nums">
         <thead>
-          <tr>{head.map((h, i) => <th key={h} scope="col" className={cn(cell(i), 'py-2 text-[13px] font-normal text-[var(--page-muted)]')}>{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={h} scope="col" className={cn(cell(i), 'py-2 text-ui font-normal text-[var(--page-muted)]')}>{h}</th>)}</tr>
         </thead>
         <tbody className="text-[var(--page-fg-2)] [&>tr:last-child>td]:shadow-none">
           {body.map((r, n) => {

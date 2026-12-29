@@ -53,7 +53,7 @@ import { useCloud } from './cloudAccount';
 import { useComputerFilter } from './computerFilter';
 import type { ComputerEntry } from './computers';
 import { mockCloudView } from '../../dev/mockCloud';
-import { allShownNow, goesBackTo, openPageHere, openSettingsHere, pickHere } from './allComputers';
+import { allShownNow, goesBackTo, openPageHere, openSettingsHere, pickHere, settingsPageIsComputers } from './allComputers';
 
 /** a cloud computer's client: named by the address it was made for, its settings saying whose they are */
 function fakeClient(name: string) {
@@ -149,10 +149,9 @@ describe('every computer\'s bots showing, with the cloud computer last on screen
     expect(activeComputer()).toBe('cloud');
   });
 
-  it('leaves the screen alone for Usage (every computer added up)', () => {
-    openPageHere('usage');
-    expect(activeComputer()).toBe('cloud');
-    expect(goesBackTo()).toBeNull();
+  it('has no computer to pick on Usage (every computer added up)', () => {
+    expect(settingsPageIsComputers('usage')).toBe(false);
+    expect(settingsPageIsComputers('general')).toBe(true);
   });
 
   it('stays on this Mac when a chat is opened there meanwhile', async () => {

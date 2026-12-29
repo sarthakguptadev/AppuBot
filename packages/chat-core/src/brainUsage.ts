@@ -2,7 +2,7 @@
  * The cloud brain's plan caps and usage as meters (the apps' Usage page and Settings), and which prompt to choose a
  * plan, if any, a person sees now. Numbers only: each app words them.
  */
-import type { BrainNotice, BrainStatus, Credits } from '@appubot/protocol';
+import type { BrainNotice, BrainStatus } from '@appubot/protocol';
 import { limitTone, type LimitTone } from './limits';
 
 const DAY = 86_400_000;
@@ -52,14 +52,15 @@ export function brainMeters(status: BrainStatus | null | undefined, now = Date.n
 
 /**
  * The prompt to choose a plan the person sees now, most pressing first: the free week over (cloud chat stopped),
- * the storage or Free's credit used up, the free week ending soon. Null: none.
+ * the storage used up, the free week ending soon. Null: none. Free with no credit isn't told so: it may never have had
+ * any (the credit comes with the week), and a reply it has no AI for says to join a plan itself.
  */
 export type BrainOffer =
   | { kind: 'ended' }
-  | { kind: 'limit'; limit: 'storage' | 'credits' }
+  | { kind: 'limit'; limit: 'storage' }
   | { kind: 'ending'; daysLeft: number };
 
-export function brainOffer(o: { status: BrainStatus | null | undefined; error?: string | undefined; notice?: BrainNotice | null; /** the account's Usage Credits, where it has some */ credits?: Pick<Credits, 'level'> | null }, now = Date.now()): BrainOffer | null {
+export function brainOffer(o: { status: BrainStatus | null | undefined; error?: string | undefined; notice?: BrainNotice | null }, now = Date.now()): BrainOffer | null {
   const { status } = o;
   if (o.error === 'free_ended' || o.notice?.code === 'free_ended') return { kind: 'ended' };
   const days = brainDaysLeft(status, now);
@@ -67,7 +68,6 @@ export function brainOffer(o: { status: BrainStatus | null | undefined; error?: 
   const meters = brainMeters(status, now);
   const out = (id: BrainMeterId) => meters.find((m) => m.id === id && m.tone === 'out');
   if (out('storage')) return { kind: 'limit', limit: 'storage' };
-  if (status?.plan === 'free' && o.credits?.level === 'empty') return { kind: 'limit', limit: 'credits' };
   if (days !== null && days <= BRAIN_ENDING_DAYS) return { kind: 'ending', daysLeft: days };
   return null;
 }

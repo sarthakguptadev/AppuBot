@@ -52,9 +52,9 @@ describe('the account row', () => {
     return src.slice(from, src.indexOf('export function Rail'));
   };
 
-  it('is a rail button like the tabs (round, as the rail\'s foot), filled while its menu, Settings or Billing is open', () => {
+  it('is a rail button like the tabs (round, as the rail\'s foot), filled while its menu or Settings is open', () => {
     expect(row()).toContain("<RailButton {...p} round label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>");
-    expect(row()).toContain('s.settingsSection !== null || s.billingOpen');
+    expect(row()).toContain('s.settingsSection !== null');
     expect(row()).not.toMatch(/RAISED|ab-pill|rounded-full/);
   });
 

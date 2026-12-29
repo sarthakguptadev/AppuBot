@@ -72,7 +72,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.createDocument', 'agent.queryData', 'agent.showDashboard', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.board', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.skills.open', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
@@ -81,7 +81,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
-  'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put', 'agent.desktop.control',
+  'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put', 'agent.desktop.control', 'agent.devices.list', 'agent.devices.use',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
   'browser.act',
 ]);
@@ -677,6 +677,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.showDashboard': (p, cx) => s.documents.dashboard(agentCtx(cx), p),
     'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
+    'agent.dashboard.board': (p, cx) => s.dashboard.agentBoard(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'workflows.list': () => s.workflows.list(),
     'workflows.create': (p, cx) => s.workflows.create(p, { person: personFor(cx) }),
@@ -753,6 +754,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.mac.fetch': (p, cx) => s.macFiles.agentFetch(agentCtx(cx), p.path),
     'agent.mac.put': (p, cx) => s.macFiles.agentPut(agentCtx(cx), p),
     'agent.desktop.control': (p, cx) => s.macFiles.agentControl(agentCtx(cx), p.op),
+    // answered by AppuBot Cloud for the bots it runs; a computer of the user's has none to offer
+    'agent.devices.list': () => { throw new RpcError('unavailable', 'Devices are for bots in AppuBot Cloud.'); },
+    'agent.devices.use': () => { throw new RpcError('unavailable', 'Devices are for bots in AppuBot Cloud.'); },
     'agent.vault.request': (p, cx) => s.vault.request(agentCtx(cx), p),
     'agent.react': (p, cx) => s.agentBridge.react(agentCtx(cx), p.emoji, p.messageId),
 
@@ -859,6 +863,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // a cloud account's: this computer keeps no balance
     'credits.get': () => { throw new RpcError('unknown_method', 'Unknown method credits.get'); },
     'credits.history': () => { throw new RpcError('unknown_method', 'Unknown method credits.history'); },
+    'workDevices.list': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.list'); },
+    'workDevices.make': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.make'); },
+    'workDevices.update': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.update'); },
+    'workDevices.delete': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.delete'); },
+    'workDevices.wake': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.wake'); },
+    'workDevices.sleep': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.sleep'); },
     'cloudAccount.serverConnection': (p) => s.cloudAccount.serverConnection(p.computer),
     'cloud.export': async (_p, cx) => {
       if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));

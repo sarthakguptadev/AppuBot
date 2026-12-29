@@ -22,6 +22,7 @@ import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } fro
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
 import { dismissToast, getState, macSettingsOf, pushToast } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { playSound } from '../../../lib/sounds';
 
 type Theme = Settings['theme'];
@@ -79,14 +80,14 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
     void updateMacSettings({ customThemes: custom.filter((c) => c.id !== p.id), ...(wasOn ? { palette: DEFAULT_PALETTE } : {}) }).then((ok) => {
       if (!ok) return;
       const toast = `theme-removed-${p.id}`;
-      pushToast({
+      const undo = () => {
+        const now = macSettingsOf(getState())?.customThemes ?? [];
+        void updateMacSettings({ customThemes: withThemeBack(now, p, at), ...(wasOn ? { palette: p.id } : {}) });
+      };
+      pushDone({
         id: toast, title: t('appearance.theme.removed', { name: nameOf(p) }), level: 'info',
-        actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => {
-          dismissToast(toast);
-          const now = macSettingsOf(getState())?.customThemes ?? [];
-          void updateMacSettings({ customThemes: withThemeBack(now, p, at), ...(wasOn ? { palette: p.id } : {}) });
-        } }],
-      });
+        actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }],
+      }, undo);
     });
   };
   return (
@@ -276,7 +277,7 @@ export function AppearanceSection() {
           <SettingsCard className="mt-3">
             <SettingRow title={t('appearance.chatBackground.dim')}>
               <Slider label={t('appearance.chatBackground.dim')} min={DIM_MIN} max={DIM_MAX} value={prefs.chatBackgroundDim} onChange={(v) => appearance.setChatBackgroundDim(v)} />
-              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{prefs.chatBackgroundDim}%</span>
+              <span className="w-9 text-end text-copy tabular-nums text-muted">{prefs.chatBackgroundDim}%</span>
             </SettingRow>
             {prefs.chatBackground === 'custom' ? (
               <SettingRow title={t('appearance.chatBackground.dither')}>
@@ -303,16 +304,16 @@ export function AppearanceSection() {
                 label={t('appearance.translucency')} min={GLASS_MIN} max={GLASS_MAX} value={glass} disabled={!prefs.translucentSidebar || systemSolid}
                 onChange={(v) => appearance.setOpacity(v)}
               />
-              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{glass}%</span>
+              <span className="w-9 text-end text-copy tabular-nums text-muted">{glass}%</span>
             </SettingRow>
           </>
         ) : null}
         <SettingRow title={glassOpacityTitle()} description={t('appearance.glassOpacity.desc')}>
           {prefs.solid !== null ? <Button size="xs" variant="ghost" className="text-muted" onClick={() => appearance.resetSolid()}>{t('common.reset')}</Button> : null}
           <Slider label={glassOpacityTitle()} min={0} max={100} value={solid} onChange={(v) => appearance.setSolid(v)} />
-          <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{solid}%</span>
+          <span className="w-9 text-end text-copy tabular-nums text-muted">{solid}%</span>
         </SettingRow>
-        <SettingRow title={shapeTitle()} description={t('appearance.shape.desc')}>
+        <SettingRow title={shapeTitle()}>
           <SettingsSegmented
             label={shapeTitle()}
             options={[{ value: 'round', label: t('appearance.shape.round') }, { value: 'squircle', label: t('appearance.shape.squircle') }]}
@@ -321,25 +322,22 @@ export function AppearanceSection() {
           />
         </SettingRow>
         {IS_WEB ? null : <InterfaceSizeRow />}
-        <SettingRow title={tooltipsTitle()} description={t('appearance.tooltips.desc')}>
+        <SettingRow title={tooltipsTitle()}>
           <Switch label={tooltipsTitle()} checked={prefs.tooltips} onChange={(v) => appearance.setTooltips(v)} />
         </SettingRow>
-        <SettingRow title={soundsTitle()} description={t('appearance.sounds.desc')}>
+        <SettingRow title={soundsTitle()}>
           <Switch label={soundsTitle()} checked={prefs.sounds} onChange={(v) => { appearance.setSounds(v); if (v) playSound('select', true); }} />
         </SettingRow>
       </SettingsGroup>
 
       <SettingsGroup title={t('appearance.chats')}>
-        <SettingRow
-          title={chatShowsTitle()}
-          description={prefs.workTrail ? t('general.chatShows.everything.desc') : t('general.chatShows.answers.desc')}
-        >
+        <SettingRow title={chatShowsTitle()}>
           <SettingsSegmented
             label={chatShowsTitle()} options={shows} value={prefs.workTrail ? 'everything' : 'answers'}
             onChange={(v) => appearance.setWorkTrail(v === 'everything')}
           />
         </SettingRow>
-        <SettingRow title={mathTitle()} description={t('appearance.math.desc')}>
+        <SettingRow title={mathTitle()}>
           <Switch label={mathTitle()} checked={prefs.math} onChange={(v) => appearance.setMath(v)} />
         </SettingRow>
         <SettingRow
@@ -348,7 +346,7 @@ export function AppearanceSection() {
         >
           <SettingsSegmented label={sendShortcutTitle()} options={SEND_KEYS} value={prefs.sendKey} onChange={(k) => appearance.setSendKey(k)} />
         </SettingRow>
-        <SettingRow title={clockTitle()} description={t('appearance.clock.desc')}>
+        <SettingRow title={clockTitle()}>
           <SettingsSegmented label={clockTitle()} options={clocks} value={prefs.clock} onChange={(c) => appearance.setClock(c)} />
         </SettingRow>
         <SettingRow title={animatedBackgroundTitle()} description={t('appearance.animatedBackground.desc')}>

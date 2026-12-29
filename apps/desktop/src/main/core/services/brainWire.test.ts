@@ -88,5 +88,7 @@ describe('the brain’s gateway from this core', () => {
     expect(wirePathOk('/dashboard-pages/d_1', 'GET')).toBe(true);
     expect(wirePathOk('/files/%2e%2e', 'GET')).toBe(false);
     expect(wirePathOk('/api/files', 'GET')).toBe(false);
+    expect(wirePathOk('/export', 'POST')).toBe(true);
+    expect(wirePathOk('/export', 'GET')).toBe(false);
   });
 });

@@ -18,7 +18,7 @@ export function Switch({ checked, onChange, disabled, label, className }: {
         'focus-visible:outline-none',
         checked
           ? 'bg-primary'
-          : 'bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_21%,transparent)]',
+          : 'bg-[color-mix(in_srgb,var(--ab-fg)_20%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_26%,transparent)]',
         className,
       )}
     >

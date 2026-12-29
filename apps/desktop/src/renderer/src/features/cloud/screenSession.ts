@@ -10,6 +10,7 @@ import { CLIPBOARD_MAX, PREVIEW_LEVELS, PREVIEW_PACE_MS, XK_CONTROL_L, controlUn
 import { ViewerChannel } from './viewerChannel';
 import { ScreenWants } from './screenWants';
 import { brainComputerView, loadSandbox, sandboxGone, sandboxStopped } from '../brain/brainSandbox';
+import { cloudSays, type CloudWordsKey } from './cloudWords';
 
 /*
  * The screen of your AppuBot computer (or a team's), one connection for every view of it in this window: the side
@@ -92,6 +93,8 @@ let running = false;
 let runningTeam: string | undefined;
 let runningScreen: string | undefined;
 let runningSandbox: string | undefined;
+/** the bot's screen asked for can't be had: the computer's first is shown, where its bot works then too, until it is asked for again */
+let onFirst = false;
 /** every link fetch and connection belongs to one generation; anything from an older one is ignored */
 let gen = 0;
 let client: RFB | null = null;
@@ -184,8 +187,8 @@ function reconcile(list: Want[]): void {
   const wasFull = useScreen.getState().full;
   set({ full, team, screen, sandbox });
   if (!running) { start(team, screen, sandbox); return; }
-  // opened again after it failed: asked for anew, not shown failed
-  if (full && !wasFull && useScreen.getState().phase === 'failed') { retryScreen(); return; }
+  // opened again after it failed, or on the first screen in a bot's place: asked for anew
+  if (full && !wasFull && (onFirst || useScreen.getState().phase === 'failed')) { retryScreen(); return; }
   applyMode(full);
   if (wasFull && !full) giveBack();
   if (takeOnConnect && useScreen.getState().phase === 'connected') { takeOnConnect = false; takeControl(); }
@@ -268,14 +271,18 @@ function dispose(): void {
   socket = null;
 }
 
-async function fetchLink(): Promise<void> {
+/** in the words of the cloud whose screen this is */
+const says = (key: CloudWordsKey, params?: Record<string, string>): string => cloudSays(brainComputerView(useCloud.getState().view, runningTeam), key, params);
+
+async function fetchLink(first = false): Promise<void> {
+  onFirst = first;
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   const my = ++gen;
   // a computer on demand that went isn't made again to reconnect: Try again (or Wake) starts one
   if (failures && brainComputerView(useCloud.getState().view, runningTeam)) {
     await loadSandbox();
     if (my !== gen || !running) return;
-    if (sandboxGone(runningSandbox)) { refuse(sandboxStopped(runningSandbox) ?? t('cloud.screen.dropped')); return; }
+    if (sandboxGone(runningSandbox)) { refuse(sandboxStopped(runningSandbox) ?? says('cloud.screen.dropped')); return; }
   }
   if (!failures) set({ phase: 'linking', why: '' });
   const l = (await desktopLink(runningTeam, runningSandbox)) ?? null;
@@ -283,9 +290,9 @@ async function fetchLink(): Promise<void> {
   if (!l) {
     const stopped = brainComputerView(useCloud.getState().view, runningTeam) ? sandboxStopped(runningSandbox) : undefined;
     if (stopped) { refuse(stopped); return; }
-    if (runningSandbox && sandboxGone(runningSandbox)) { refuse(t('cloud.screen.dropped')); return; }
-    if (failures) { lost(t('cloud.screen.noLink')); return; }
-    set({ phase: 'failed', why: t('cloud.screen.noLink') });
+    if (runningSandbox && sandboxGone(runningSandbox)) { refuse(says('cloud.screen.dropped')); return; }
+    if (failures) { lost(says('cloud.screen.noLink')); return; }
+    set({ phase: 'failed', why: says('cloud.screen.noLink') });
     return;
   }
   void connect(l, my);
@@ -361,9 +368,9 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   target.replaceChildren();
   // the socket is ours: what comes through it is measured for the auto quality, and its text frames are the control
   // channel (who has control; this view's input reaches the screen only while it has it)
-  const sock = new WebSocket(screenUrl(link.websocketUrl, runningScreen));
+  const sock = new WebSocket(screenUrl(link.websocketUrl, onFirst ? undefined : runningScreen));
   socket = sock;
-  // a bot's screen that couldn't start: the computer says why, then closes for good (before noVNC hears the close)
+  // a bot's screen that can't be had: the computer says why, then closes for good (before noVNC hears the close)
   let said: string | undefined;
   let refused: string | null = null;
   sock.addEventListener('close', (e) => { if (my === gen) refused = screenRefused(e.code, said); });
@@ -435,9 +442,10 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   });
   c.addEventListener('disconnect', (e) => {
     if (my !== gen) return;
+    if (refused && !onFirst) { dispose(); void fetchLink(true); return; }
     if (refused) { refuse(refused); return; }
     const clean = !!(e as CustomEvent<{ clean: boolean }>).detail?.clean;
-    lost(clean ? t('cloud.screen.closed') : t('cloud.screen.dropped'));
+    lost(clean ? says('cloud.screen.closed') : says('cloud.screen.dropped'));
   });
   c.addEventListener('clipboard', (e) => {
     if (my !== gen) return;
@@ -446,7 +454,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   c.addEventListener('securityfailure', (e) => {
     if (my !== gen) return;
     const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason;
-    lost(reason ? t('cloud.screen.refused', { reason }) : t('cloud.screen.refusedRetry'));
+    lost(reason ? says('cloud.screen.refused', { reason }) : says('cloud.screen.refusedRetry'));
   });
 }
 
@@ -507,6 +515,8 @@ export function keepControl(): void {
 export function noteInput(force = false): void {
   const s = useScreen.getState();
   if (!s.mine) return;
+  // a copy the browser refused outside a press (Safari always does) goes with this one
+  if (clipPending !== null && navigator.userActivation?.isActive) void writeMacClipboard(clipPending);
   const now = Date.now();
   if (!force && now - lastInputNote < 1000) return;
   lastInputNote = now;
@@ -530,7 +540,7 @@ async function writeMacClipboard(text: string): Promise<void> {
     await navigator.clipboard.writeText(text);
     if (clipPending === text) clipPending = null;
   } catch {
-    // the window isn't focused (the system refuses): written once it is
+    // refused (the window isn't focused, or Safari outside a press): written once it is, or with the next press
     clipPending = text;
   }
 }

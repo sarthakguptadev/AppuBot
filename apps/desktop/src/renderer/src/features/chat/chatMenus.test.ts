@@ -72,6 +72,9 @@ describe('a picture’s and a file’s right-click', () => {
   it('a picture on another computer downloads instead', () => {
     expect(labels(pictureMenuItems({ view: true, open: true, save: 'download', on }))).toEqual(['Open image', 'Open in its app', 'Copy image', '—', 'Download']);
   });
+  it('a picture whose bytes can’t be read has no Copy image', () => {
+    expect(labels(pictureMenuItems({ view: true, sealed: true, open: false, save: null, on }))).toEqual(['Open image']);
+  });
   it('a picture still loading has nothing to view or copy yet', () => {
     expect(labels(pictureMenuItems({ view: false, open: false, save: null, on }))).toEqual([]);
   });

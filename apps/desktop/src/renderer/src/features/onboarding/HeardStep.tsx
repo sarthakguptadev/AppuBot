@@ -45,7 +45,7 @@ export function HeardStep({ onNext, onSkip = onNext, onBack }: { onNext: () => v
       <div className="flex flex-wrap justify-center gap-2">
         {CHOICES.map((c, i) => (
           <motion.div key={c.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.12 + 0.04 * i, ease: [0.25, 1, 0.5, 1] }}>
-            <Button size="lg" variant="secondary" onClick={() => pick(c.id)}>{c.label ?? t(`onboarding.heard.${c.id}`)}</Button>
+            <Button size="md" variant="secondary" onClick={() => pick(c.id)}>{c.label ?? t(`onboarding.heard.${c.id}`)}</Button>
           </motion.div>
         ))}
       </div>

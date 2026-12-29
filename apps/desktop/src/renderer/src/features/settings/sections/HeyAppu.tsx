@@ -44,7 +44,7 @@ const MODE_LABEL = { background: 'heyAppu.mode.background', drive: 'heyAppu.mode
 const TOLERANCES: HeyAppuTolerance[] = ['sensitive', 'standard', 'assistive'];
 const TOLERANCE_LABEL = { sensitive: 'heyAppu.settings.tolerance.sensitive', standard: 'heyAppu.settings.tolerance.standard', assistive: 'heyAppu.settings.tolerance.assistive' } as const;
 const COUNTDOWNS = Array.from({ length: HEY_APPU_LIMITS.countdownMaxS - HEY_APPU_LIMITS.countdownMinS + 1 }, (_, i) => HEY_APPU_LIMITS.countdownMinS + i);
-const CONTROL = 'w-full @min-[440px]:w-auto';
+const CONTROL = 'w-full @min-[400px]:w-auto';
 
 /**
  * A model row: chat's picker, its "Automatic" row while none is picked. `levels`: false keeps no level (Fast checks run

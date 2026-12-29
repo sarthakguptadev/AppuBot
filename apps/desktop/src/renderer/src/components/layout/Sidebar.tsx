@@ -4,16 +4,18 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type M
 import { DUPLICATE_FEATURE, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
+import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, TitleTag, Tooltip, cn, contextMenu, useSpot, type BotPresence, type MenuItems } from '../ui';
 import { fadeStyle, useScrollEdges } from '../ui/scrollEdges';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
 import { exportBot } from '../../features/bots/botFileActions';
 import { call, deleteBot, duplicateBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway, serverHas } from '../../lib/gateway';
-import { shortcut } from '../../lib/platform';
+import { IS_WEB, shortcut } from '../../lib/platform';
+import { TAB_ROW } from '../../lib/tabRow';
 import { useOffscreenPause } from '../../lib/away';
 import { commandLabel } from '../../lib/keys';
-import { SIDEBAR_WIDTH, getState, pushToast, setState, threadFor, ui, useStore } from '../../lib/store';
+import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, chatThreadFor, getState, groupThreadOf, groupWaits, pushToast, setListWidth, threadFor, ui, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -25,7 +27,7 @@ import githubLogo from '../../assets/app-logos/github.svg';
 import { ResizeHandle } from './ResizeHandle';
 import { ComputerFilter } from './ComputerFilter';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
-import type { ComputerEntry } from '../../features/cloud/computers';
+import { hidesComputers, type ComputerEntry } from '../../features/cloud/computers';
 import { useAwayMood, useRosters } from '../../features/cloud/rosters';
 import { actOn, pinAway } from '../../features/cloud/awayActions';
 import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
@@ -61,7 +63,7 @@ const PINNED_AVATAR = 56;
 /** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
 const TILE = 'squircle relative h-full min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-full min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-1.5 outline-none';
-const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
+const TILE_NAME = 'min-w-0 truncate text-ui leading-[17px] font-medium text-fg';
 /** the computer's icon after a tile's name, and after a row's: the name's size */
 const TILE_MARK = 13;
 const ROW_MARK = 15;
@@ -80,8 +82,8 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
  * holds keyboard focus; it fades, so the name never moves. No fill behind it: hovered it only darkens, and keyboard
  * focus draws a ring.
  */
-const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-data-focus-visible/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg';
-export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none';
+const CHEVRON = 'bot-chevron ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-data-focus-visible/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-control-sm place-items-center rounded-control text-muted outline-none hover:text-fg';
+export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-control-lg shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none';
 
 /** a row being dragged: lifted off the list, solid in the chosen row's tone, following the pointer; held, it doesn't shrink */
 const LIFTED = 'squircle relative z-10 cursor-grabbing rounded-row bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,var(--ab-coat-solid,var(--ab-bg)))] shadow-[0_8px_24px_rgba(0,0,0,.14),0_1px_3px_rgba(0,0,0,.08),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)] dark:bg-[color-mix(in_srgb,var(--ab-fg)_11%,var(--ab-coat-solid,var(--ab-bg)))] dark:shadow-[0_10px_28px_rgba(0,0,0,.55),0_2px_6px_rgba(0,0,0,.4),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] [&_.ab-press]:![transform:none]';
@@ -148,12 +150,28 @@ function openAway(where: Where, bot: Bot, main: Thread | undefined): void {
   void openOnComputer(where.c.key, { botId: bot.id, ...(main ?? bot.mainThreadId ? { threadId: main?.id ?? bot.mainThreadId } : {}) });
 }
 
+/** how long a group's member stays live after its work, to ease back to rest */
+const FACE_REST_MS = 1200;
+
+/** A group's member: still, except while it works on the web. */
+function GroupFace({ bot, size, works }: { bot: Bot; size: number; works: boolean }) {
+  const on = IS_WEB && works;
+  const [live, setLive] = useState(on);
+  useEffect(() => {
+    if (on) { setLive(true); return; }
+    const done = setTimeout(() => setLive(false), FACE_REST_MS);
+    return () => clearTimeout(done);
+  }, [on]);
+  return <BotAvatar bot={bot} size={size} still={!on && !live} compact={on || live} mood={on ? 'working' : 'rest'} cheer={false} className="ab-bot-calm" />;
+}
+
 /**
  * A group's picture. In the sidebar its members sit on the corners of a shape that slowly turns, each bot upright
  * (Reduce motion holds it still); an empty group shows the people icon. The room's header (`bare`, a breadcrumb's
- * size, too small for a shape) lays every member in a row, each next one over the one before.
+ * size, too small for a shape) lays every member in a row, each next one over the one before. On the web a member that
+ * is `working` (bot ids) moves as it does in its own row.
  */
-export function GroupTile({ members, size = AVATAR, bare = false }: { members: Bot[]; size?: number; bare?: boolean }) {
+export function GroupTile({ members, working, size = AVATAR, bare = false }: { members: Bot[]; working?: readonly string[]; size?: number; bare?: boolean }) {
   const tile = useRef<HTMLSpanElement>(null);
   useOffscreenPause(tile, !bare && members.length > 1);
   if (!members.length) return <span className="grid shrink-0 place-items-center text-muted" style={{ width: size, height: size }}><Icon icon={Users} size={Math.round(size * 0.5)} /></span>;
@@ -167,7 +185,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
         {shown.map((b, k) => (
           <span key={b.id} className="absolute grid place-items-center" style={{ left: points[k]!.x - avatar / 2, top: points[k]!.y - avatar / 2, width: avatar, height: avatar }}>
             <span className={cn('grid place-items-center', spin && 'motion-reduce:!animate-none')} style={spin ? { animation: `ab-orbit-upright ${turn}` } : undefined}>
-              <BotAvatar bot={b} size={avatar} still />
+              <GroupFace bot={b} size={avatar} works={!!working?.includes(b.id)} />
             </span>
           </span>
         ))}
@@ -180,7 +198,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
     <span aria-hidden className="flex shrink-0 items-center">
       {shown.map((b, k) => (
         <span key={b.id} className="grid shrink-0 place-items-center" style={{ marginLeft: k ? -Math.round(size * 0.38) : 0, zIndex: k + 1 }}>
-          <BotAvatar bot={b} size={size} still />
+          <GroupFace bot={b} size={size} works={!!working?.includes(b.id)} />
         </span>
       ))}
     </span>
@@ -215,6 +233,9 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
   // another computer's group, followed or from its saved copy: who was working last, as its own view shows
   const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   const open = () => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id));
+  // a member waiting on you in the room: the chip a bot's own row has
+  const waits = useStore((s) => IS_WEB && !where?.away && groupWaits(s, group.id));
+  const asks = useStore((s) => waits && s.pendingPermissions.some((p) => !p.resolvedAt && groupThreadOf(s, p.threadId)?.groupId === group.id));
   const items = useGroupMenu(group, where);
   return (
     <div
@@ -225,12 +246,13 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
       <OutTip where={where}>
       <button type="button" aria-current={selected || undefined} data-chat-row onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
         <span className="relative grid size-9 shrink-0 place-items-center">
-          <GroupTile members={members} />
+          <GroupTile members={members} working={group.working} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{group.name}</span>
             <DeviceMark where={where} size={ROW_MARK} className="-ms-0.5" />
+            {waits ? <><span className="min-w-1 flex-1" /><NeedsYouChip kind={asks ? 'review' : 'answer'} /></> : null}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, PREVIEW_INK)}>
             {working.length ? t('nav.group.working', { names: working.join(', ') }) : group.lastMessagePreview || members.map((b) => b.name).join(', ') || t('sidebar.noBots')}
@@ -302,7 +324,7 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
         className={cn(TILE_BUTTON, where?.out && OUT)}
       >
         <span className="relative grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}>
-          <GroupTile members={members} size={PINNED_AVATAR} />
+          <GroupTile members={members} working={group.working} size={PINNED_AVATAR} />
         </span>
         <span className="flex max-w-full min-w-0 items-center gap-1">
           <span className={TILE_NAME}>{group.name}</span>
@@ -313,6 +335,12 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
       <RowMenuButton label={t('nav.group.actions', { name: group.name })} items={items} className="top-1.5 end-1.5" />
     </div>
   );
+}
+
+/** A row of the list, and under it what went wrong with something pressed on it (components/ui/Said.tsx). */
+function SaidRow({ of, children }: { of: string; children: ReactNode }) {
+  const said = useSpot('row', of);
+  return <div {...said.here}>{children}<SaidHere spot={said} className="ps-14 pe-2 pt-0.5 pb-1.5" /></div>;
 }
 
 /**
@@ -363,7 +391,8 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         }}
         className={cn(ROW_BUTTON, where?.out && OUT)}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
+        <BotAvatar bot={bot} size={AVATAR} presence={IS_WEB && need && !expanded ? null : presence} badge compact mood={presence === 'working' ? work ?? 'working' : presence ?? undefined} work={kind} />
+        {IS_WEB && presence === 'working' ? <span className="sr-only">{t('shared.roster.working')}</span> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
@@ -447,7 +476,7 @@ function useBotMenu({ bot, where, chat, unread, threadsOf }: {
       makeGroup: () => there(() => { if (getState().groupsSupported) ui.openModal({ kind: 'group', withBotId: bot.id }); }),
       openWorkspace: () => (away ? void localGateway().call('system.openPath', { path: bot.workspace }).catch(() => undefined) : void call('system.openPath', { path: bot.workspace })),
       copyId: () => void navigator.clipboard.writeText(bot.id).then(
-        () => pushToast({ title: t('ui.code.copied'), level: 'success' }),
+        () => pushDone({ title: t('ui.code.copied'), level: 'success' }),
         () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
       ),
       remove: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),
@@ -481,6 +510,7 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
       >
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
+          {IS_WEB && presence ? <span className="sr-only">{t(presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou')}</span> : null}
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
@@ -523,7 +553,7 @@ function FolderSection({ name, count, folded, onToggle, rows, handle, children }
       <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
           <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
-          <span dir="auto" className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg-2">{name}</span>
+          <span dir="auto" className="min-w-0 truncate text-ui font-medium tracking-ui text-fg-2">{name}</span>
           {folded && count ? <span className="shrink-0 text-note tabular-nums text-muted/80">{count}</span> : null}
           <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-data-focus-visible/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
         </button>
@@ -559,7 +589,7 @@ function FolderList({ names, render }: { names: readonly string[]; render: (name
 }
 
 /** a folder's header: a one-line row, its name a step quieter than a bot's */
-const FOLDER_HEAD = 'ab-press squircle no-drag flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none';
+const FOLDER_HEAD = 'ab-press squircle no-drag flex h-control min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none';
 
 /**
  * A list of bot rows that drag up or down among themselves (or ⌥↑ ⌥↓), each taking its new place on its own computer:
@@ -663,12 +693,14 @@ const STRIP_RULE = 'my-1 h-px w-6 shrink-0 bg-[color-mix(in_srgb,var(--ab-fg)_10
 
 /** A bot in the folded strip: its avatar with its presence, its name in the tooltip; a click opens it as its row would. */
 function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; where?: Where }) {
+  const t = useT();
   const work = useRowMood(where, r.presence === 'working' ? r.bot.id : undefined);
+  const doing = IS_WEB && r.presence ? t(r.presence === 'working' ? 'shared.roster.working' : 'shared.roster.needsYou') : null;
   return (
     <Tooltip label={where?.out ? `${r.bot.name} · ${where.out}` : r.bot.name} side="right">
       <button
         type="button"
-        aria-label={r.bot.name}
+        aria-label={doing ? `${r.bot.name}, ${doing}` : r.bot.name}
         aria-current={selected || undefined}
         data-chat-row
         onClick={() => {
@@ -687,17 +719,18 @@ function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; wh
 
 /** A group in the folded strip: its members' tile, its name in the tooltip. */
 function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean; where?: Where }) {
+  const t = useT();
   return (
     <Tooltip label={g.group.name} side="right">
       <button
         type="button"
-        aria-label={g.group.name}
+        aria-label={IS_WEB && g.group.working.length ? `${g.group.name}, ${t('shared.roster.working')}` : g.group.name}
         aria-current={selected || undefined}
         data-chat-row
         onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: g.group.id }) : ui.selectGroup(g.group.id))}
         className={cn(STRIP_BOT, selected && STRIP_ON, where?.out && OUT)}
       >
-        <GroupTile members={g.members} />
+        <GroupTile members={g.members} working={g.group.working} />
       </button>
     </Tooltip>
   );
@@ -706,7 +739,7 @@ function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean
 /**
  * The sidebar folded: a strip of the bots' avatars beside the rail, the pinned ones first, then every other bot, then
  * the groups, each with its presence and unread dot; the one on screen sits on the rail's darker square. The button
- * at its foot (or ⌘B) opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons.
+ * at its foot (in the row of tabs where there is one, TabRow.tsx) or ⌘B opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons (a browser tab has neither).
  */
 function FoldedStrip({ rows, groups, selected, wheres }: {
   rows: { pinned: BotListing[]; listed: BotListing[] };
@@ -718,9 +751,9 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   const [scroller, edges] = useScrollEdges();
   const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
   return (
-    <aside className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
-      <div className="drag h-16 shrink-0" />
-      <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
+    <aside data-list="folded" className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
+      {IS_WEB ? null : <div className="drag h-16 shrink-0" />}
+      <nav ref={scroller} data-drag-scroll className={cn('min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none]', IS_WEB ? 'pt-1' : 'pt-2')} style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
         <ul className="flex flex-col items-center gap-1">
           {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
           {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
@@ -729,24 +762,24 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
           {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><StripGroup g={g} selected={g.here && g.group.id === selected.groupId} where={wheres[g.key]} /></li>)}
         </ul>
       </nav>
-      <div className="flex shrink-0 justify-center pt-1.5 pb-4"><UnfoldButton /></div>
+      {TAB_ROW ? null : <div className="flex shrink-0 justify-center pt-1.5 pb-2"><UnfoldButton /></div>}
     </aside>
   );
 }
 
 /**
  * Opens the Marketplace on its Apps: a full-width pill pinned at the foot of the bots' column, under the cards that come
- * and go above it. It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
+ * and go above it. It and the rail's account circle are one row: 36px tall, with 8px around and between them.
  */
 function ConnectApps() {
   const t = useT();
   return (
-    <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-4">
+    <div className="flex shrink-0 items-center px-2 pt-1.5 pb-2">
       <button
         type="button"
         onClick={() => openMarketApps()}
         className={cn(
-          'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none',
+          'ab-press ab-pill squircle no-drag flex h-control-lg min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-medium tracking-ui text-fg focus-visible:outline-none',
           RAISED,
         )}
       >
@@ -759,25 +792,30 @@ function ConnectApps() {
 
 /** a few of the apps that connect, shown on the Connect apps button: their logos ship with the app, so the button is whole from the first frame and offline */
 const STACK_APPS = [gmailLogo, slackLogo, notionLogo, githubLogo];
-const STACK_TILE = 18;
-const STACK_STEP = 12;
+const STACK_TILE = 20;
+const STACK_STEP = 17;
+/** a tile's edge under the next one: cut away 1.5px around it, so the button's own fill shows between them whatever it is */
+const STACK_CUT = `radial-gradient(circle at ${STACK_STEP + STACK_TILE / 2}px 50%, transparent ${STACK_TILE / 2 + 1.25}px, #000 ${STACK_TILE / 2 + 1.75}px)`;
 
-/** Those apps' logos as a row of small tiles, each lying over the one before it. */
+/** Those apps' logos as a row of small round tiles, each just under the next, with every logo whole. */
 function AppStack() {
   return (
-    <span aria-hidden className="flex shrink-0 items-center" style={{ width: STACK_TILE + STACK_STEP * (STACK_APPS.length - 1), height: STACK_TILE }}>
+    <span aria-hidden dir="ltr" className="flex shrink-0 items-center">
       {STACK_APPS.map((logo, i) => (
         <span
           key={logo}
-          className="ab-pill grid shrink-0 place-items-center overflow-hidden rounded-[6px] bg-white shadow-[0_0_0_2px_var(--ab-surface)]"
-          style={{ width: STACK_TILE, height: STACK_TILE, marginLeft: i ? STACK_STEP - STACK_TILE : 0, zIndex: i }}
+          className="grid shrink-0 place-items-center rounded-full bg-white"
+          style={{ width: STACK_TILE, height: STACK_TILE, marginInlineEnd: i < STACK_APPS.length - 1 ? STACK_STEP - STACK_TILE : 0, maskImage: i < STACK_APPS.length - 1 ? STACK_CUT : undefined }}
         >
-          <img src={logo} alt="" draggable={false} className="size-[68%] object-contain" />
+          <img src={logo} alt="" draggable={false} className="size-[58%] object-contain" />
         </span>
       ))}
     </span>
   );
 }
+
+/** the rail's own margin at its right: the sidebar starts in it, so its rows and its foot sit 8px from the rail's buttons */
+const RAIL_GAP = 8;
 
 export function Sidebar() {
   const t = useT();
@@ -789,7 +827,8 @@ export function Sidebar() {
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
   const tab = useRailTab((s) => s.tab);
-  const sidebarFolded = useSidebarFold((s) => s.folded);
+  const narrow = useStore((s) => s.narrow);
+  const sidebarFolded = useSidebarFold((s) => s.folded) && !narrow;
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   // paused by its plan: the pane beside it says so (CloudPane)
@@ -802,7 +841,9 @@ export function Sidebar() {
   const hydrated = useStore((s) => s.hydrated);
   const onScreenThreadId = useStore((s) => (s.selectedGroupId === null ? s.selectedThreadId : null));
   const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
-  useEffect(() => { if (hydrated) setOpenBots((s) => threadShown(s, onScreenThreadId, onScreenBotId)); }, [hydrated, onScreenThreadId, onScreenBotId]);
+  // (where tabs show chats, a bot's own chat is its row, as when the row is clicked: only another of its threads opens it)
+  const ownChat = useStore((s) => TAB_ROW && !!onScreenBotId && chatThreadFor(s, onScreenBotId) === onScreenThreadId);
+  useEffect(() => { if (hydrated) setOpenBots((s) => threadShown(s, onScreenThreadId, ownChat ? undefined : onScreenBotId)); }, [hydrated, onScreenThreadId, onScreenBotId, ownChat]);
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(bots.filter((b) => sidebarRows(threads, b).length).map((b) => b.id)), [threads, bots]);
   const awayLists = useRosters((s) => s.lists);
@@ -816,7 +857,8 @@ export function Sidebar() {
   // every computer's bots in one list (features/cloud/rosters.ts), or the one the filter picks
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
-  const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
+  // (a page, or a narrow window's list, has no chat beside it to point at)
+  const selectedGroupId = useStore((s) => (s.mainPage || s.narrow ? '' : s.selectedGroupId));
   const { computers } = useComputers();
   const view = useCloud((s) => s.view);
   const lists = useRosters((s) => s.lists);
@@ -873,7 +915,7 @@ export function Sidebar() {
   // where each row's bot lives; its computer's icon shows only when there is more than one computer to tell apart
   const wheres = useMemo(() => {
     const out: Record<string, Where> = {};
-    for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : rowOutOfReach(c, view), asleep: !c.current && asleepNow(c, view) ? outOfReach(c, view) : null, solo: !many };
+    for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : rowOutOfReach(c, view), asleep: !c.current && asleepNow(c, view) ? outOfReach(c, view) : null, solo: !many || hidesComputers(view, computers) };
     return out;
   }, [shape, many, view, lists, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
 
@@ -886,32 +928,33 @@ export function Sidebar() {
     const away: AwayThreads | undefined = awayList ? { key: r.key, threads: awayList.threads, ...(awayList.asks ? { asks: awayList.asks } : {}) } : undefined;
     return {
       row: (
-        <BotRow
+        <SaidRow of={`bot:${r.key}/${r.bot.id}`}><BotRow
           bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
           expanded={threadsHere ? expanded.has(openId) : undefined} onToggle={() => setOpen(openId, !expanded.has(openId))}
           onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
           where={wheres[r.key]}
           threadsOf={() => threadsOf(r.key, r.bot.id)}
-        />
+        /></SaidRow>
       ),
       after: <AnimatePresence initial={false}>{threadsHere && expanded.has(openId) ? <BotThreads key="threads" bot={r.bot} away={away} /> : null}</AnimatePresence>,
     };
   };
-  const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>;
+  const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><SaidRow of={`group:${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></SaidRow></li>;
 
+  const said = useSpot('row');
   if (sidebarFolded) {
     const filed = { bots: sections.folders.flatMap((f) => f.bots).concat(sections.bots), groups: sections.folders.flatMap((f) => f.groups).concat(sections.groups) };
     return <FoldedStrip rows={{ pinned, listed: filed.bots }} groups={[...pinnedGroups, ...filed.groups]} selected={{ botId: selectedBotId, groupId: selectedGroupId }} wheres={wheres} />;
   }
   return (
-    <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
+    <aside {...said.here} data-list="open" className={cn('relative flex flex-col', narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0')} style={narrow ? undefined : { width: width + RAIL_GAP, marginInlineStart: -RAIL_GAP }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
-            apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 8px
+            apart and off the edges: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
             computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
             has no field) and +, a menu that makes a bot or a group. ⌘B folds the sidebar to a strip of avatars.
             Connect apps is at the foot. The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
+        <div className={cn('sidebar-top drag flex shrink-0 items-center justify-end gap-2 pe-2 pl-6', IS_WEB ? 'py-2' : 'h-16')}>
           <ComputerFilter />
           <Tooltip label={t('common.search')} keys={commandLabel('search')}>
             <button
@@ -930,7 +973,7 @@ export function Sidebar() {
 
         {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (
-        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
+        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')} data-steady={IS_WEB || undefined}>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
@@ -969,13 +1012,14 @@ export function Sidebar() {
         </nav>
         ) : null}
 
+        <SaidHere spot={said} className="shrink-0 px-4 pt-2 pb-3" />
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
         <ConnectApps />
       </>
 
-      <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
+      {narrow ? null : <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} onWidth={setListWidth} onReset={() => setListWidth(SIDEBAR_WIDTH)} />}
     </aside>
   );
 }

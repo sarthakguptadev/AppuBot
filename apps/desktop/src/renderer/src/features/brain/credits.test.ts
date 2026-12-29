@@ -1,9 +1,9 @@
 /**
  * The window's Usage Credits (credits.ts): read for a brain account only, kept by the cloud's events, never shown to
- * another account, and kept through a read that fails; a history page read again says a line still going anew.
+ * another account, and kept through a read that fails.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CloudAccountView, CreditEntry, Credits } from '@appubot/protocol';
+import type { CloudAccountView, Credits } from '@appubot/protocol';
 
 const g = globalThis as { window?: unknown; location?: unknown; document?: unknown };
 g.window ??= { addEventListener() {}, removeEventListener() {}, location: { search: '', hash: '', pathname: '/' } };
@@ -18,7 +18,7 @@ vi.mock('../../lib/gateway', async (orig) => ({
 }));
 
 const { useCloud } = await import('../cloud/cloudAccount');
-const { creditsHistory, followCredits, loadCredits, mergeNewest, useCreditsStore } = await import('./credits');
+const { followCredits, loadCredits, useCreditsStore } = await import('./credits');
 
 const pro = (left: number): Credits => ({ left, level: 'ok', month: { left, total: 500, endsAt: 1_800_000_000_000, next: 500 }, bought: 0, restricted: [] });
 const signedIn = (id: string, brain = true): void => useCloud.setState({ view: { signedIn: true, paired: false, ...(brain ? { brain: true } : {}), account: { id } } as CloudAccountView });
@@ -76,25 +76,16 @@ describe('a shared plan’s Usage Credits', () => {
     const over: unknown[] = [];
     let say: (event: string, payload: unknown) => void = () => undefined;
     let state: (s: string) => void = () => undefined;
-    const call = (async (method: string, params: unknown) => { over.push([method, params]); return method === 'credits.get' ? pro(40) : { entries: [] }; }) as never;
+    const call = (async (method: string, params: unknown) => { over.push([method, params]); return pro(40); }) as never;
     const off = followCredits({ call, onAny: (fn) => { say = fn as unknown as typeof say; return () => undefined; }, onState: (fn) => { state = fn as unknown as typeof state; return () => undefined; } }, 'acc_sam');
     state('connected');
     await vi.waitFor(() => expect(useCreditsStore.getState().shared).toEqual({ team: 'acc_sam', credits: pro(40) }));
     say('credits.updated', pro(39));
     expect(useCreditsStore.getState()).toMatchObject({ account: 'a', credits: pro(312), shared: { credits: pro(39) } });
-    await creditsHistory(undefined, 'acc_sam');
-    expect(over).toEqual([['credits.get', {}], ['credits.history', {}]]);
+    expect(over).toEqual([['credits.get', {}]]);
     expect(asked).toEqual([]);
     off();
     expect(useCreditsStore.getState()).toMatchObject({ credits: pro(312) });
     expect(useCreditsStore.getState().shared).toBeUndefined();
-    await expect(creditsHistory(undefined, 'acc_sam')).rejects.toMatchObject({ code: 'disconnected' });
-  });
-});
-
-describe('the history', () => {
-  it('the newest page read again replaces a line still going and keeps the older ones', () => {
-    const e = (id: string, credits: number): CreditEntry => ({ id, type: 'use', credits, at: 1 });
-    expect(mergeNewest([e('3', -1), e('2', -2)], [e('2', -1), e('1', -5)]).map((x) => [x.id, x.credits])).toEqual([['3', -1], ['2', -2], ['1', -5]]);
   });
 });

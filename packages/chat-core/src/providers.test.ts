@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Provider } from '@appubot/protocol';
-import { PROVIDER_MARKS, agentDisplayName, modelMarkId, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode, modeText, REGISTRY_MARKS } from './providers';
+import { ProviderSchema, type Provider } from '@appubot/protocol';
+import { PROVIDER_MARKS, agentDisplayName, modelMarkId, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, pickerAgents, plansToConnect, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode, modeText, offeredInCloud, REGISTRY_MARKS } from './providers';
 import { effortText, shownEffortSteps } from './efforts';
 import { addTranslations, setLocale } from './i18n';
 import { TRANSLATIONS } from './i18n/translations';
@@ -163,3 +163,70 @@ describe('modeText and effortText', () => {
   });
 });
 
+
+describe('what a picker lists', () => {
+  const agent = (id: string, more: Partial<Provider> = {}): Provider => ProviderSchema.parse({ id, name: id, command: id, builtin: true, installed: true, authStatus: 'needs_auth', auth: { state: 'logged_out', checkedAt: 1 }, ...more });
+  const on: Partial<Provider> = { authStatus: 'authenticated', auth: { state: 'logged_in', checkedAt: 1 } };
+  const ids = (list: readonly Provider[]) => list.map((p) => p.id);
+  const ai = agent('appubot-ai', { authStatus: 'authenticated', auth: undefined });
+  const claude = agent('claude-code');
+  const codex = agent('codex', on);
+  const grok = agent('grok');
+  const copilot = agent('copilot');
+  const server = agent('endpoint:ep1', { builtin: false, authStatus: 'authenticated', auth: undefined });
+  const credit = agent('claude-code@appubot-ai', { ...on, profile: { of: 'claude-code', name: 'AppuBot AI', home: '/h', source: 'credit' } });
+
+  it('on the new cloud: AppuBot AI, the plans connected and the servers of their own', () => {
+    expect(ids(pickerAgents([ai, claude, codex, grok, copilot, credit, server], { cloud: true, current: 'appubot-ai' }))).toEqual(['appubot-ai', 'codex', 'endpoint:ep1']);
+  });
+
+  it('keeps the agent in use, disconnected or not', () => {
+    expect(ids(pickerAgents([ai, claude, codex, grok], { cloud: true, current: 'grok' }))).toEqual(['appubot-ai', 'codex', 'grok']);
+  });
+
+  it('leaves out one whose sign-in nobody has read, unless it has a key', () => {
+    const unread: Partial<Provider> = { authStatus: 'unknown', auth: undefined };
+    const list = [ai, agent('claude-code', unread), agent('codex', { ...unread, keysSaved: ['OPENAI_API_KEY'] })];
+    expect(ids(pickerAgents(list, { cloud: true }))).toEqual(['appubot-ai', 'codex']);
+  });
+
+  it('has the free agent on the new cloud only with a key saved for it, or in use', () => {
+    const free = agent('opencode', { authStatus: 'authenticated', auth: { state: 'logged_in', account: 'Free models', checkedAt: 1 } });
+    const keyed = { ...free, keysSaved: ['OPENROUTER_API_KEY'] };
+    expect([free, keyed, credit, codex].map(offeredInCloud)).toEqual([false, true, false, true]);
+    expect(ids(pickerAgents([ai, free], { cloud: true }))).toEqual(['appubot-ai']);
+    expect(ids(pickerAgents([ai, { ...free, locked: true as const }], { cloud: true }))).toEqual(['appubot-ai']);
+    expect(ids(pickerAgents([ai, keyed], { cloud: true }))).toEqual(['appubot-ai', 'opencode']);
+    expect(ids(pickerAgents([ai, free], { cloud: true, current: 'opencode' }))).toEqual(['appubot-ai', 'opencode']);
+    expect(ids(pickerAgents([free]))).toEqual(['opencode']);
+  });
+
+  it('leaves out a server without its key, and an agent switched off', () => {
+    expect(ids(pickerAgents([agent('endpoint:ep1', { auth: undefined }), agent('codex', { ...on, enabled: false })], { cloud: true }))).toEqual([]);
+  });
+
+  it('lists what the plan does not have, which opens the plans', () => {
+    const locked = [ai, ...[claude, codex, grok, copilot, credit].map((p) => ({ ...p, locked: true as const }))];
+    expect(ids(pickerAgents(locked, { cloud: true }))).toEqual(['appubot-ai', 'claude-code', 'codex', 'grok', 'copilot']);
+    expect(plansToConnect(locked)).toBe(false);
+  });
+
+  it('lists every agent installed and on where a computer runs them, signed out ones too', () => {
+    expect(ids(pickerAgents([claude, codex, agent('grok', { enabled: false }), agent('copilot', { installed: false }), credit]))).toEqual(['claude-code', 'codex', 'claude-code@appubot-ai']);
+  });
+
+  it('has a plan to connect until every one is', () => {
+    expect(plansToConnect([ai, claude, codex])).toBe(true);
+    expect(plansToConnect([ai, codex, credit, agent('grok', { enabled: false })])).toBe(false);
+  });
+});
+
+describe("AppuBot AI's mark", () => {
+  it('is the orange tile with two white eyes, and never the initials', () => {
+    const mark = providerMark('appubot-ai')!;
+    expect(mark.paths.map((p) => p.color)).toEqual(['#F28327', '#FFFFFF', '#FFFFFF']);
+    expect(mark.viewBox).toBe('0 0 1024 1024');
+    // the credit's profile of Claude Code keeps Claude's
+    expect(providerMark('claude-code@appubot-ai')).toBe(providerMark('claude-code'));
+  });
+});

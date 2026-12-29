@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComputerAction } from '@appubot/protocol';
 import { silentLogger, sleep } from '../util';
 import type { ActOptions, Borrow } from './computerBackend';
+import type { FocusedElement } from './cuaLinuxFocus';
 import { LinuxRoutes, elementAt, frontPastPanels, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
 
 /* The Linux (X11) routes: what goes out for a bot's step on a window in front, and on one behind the user's. */
@@ -16,7 +17,7 @@ const FIELD: SeenElement = { token: 's1:2', role: 'text', label: 'Name', actions
 const BAR: SeenElement = { token: 's1:9', role: 'scroll bar', value: '0.0', box: { x: 300, y: 100, w: 6, h: 300 } };
 
 /** The routes over a pretend desktop: `front` is whether the bot's window is on top (bring_to_front puts it there). */
-function desk(o: { front?: boolean; ordered?: boolean; on?: Record<string, (args: Record<string, unknown>) => Said> } = {}) {
+function desk(o: { focused?: (give: boolean) => FocusedElement | 'covered' | undefined; /** what the field holds (all that was typed, unless said), and what it says of its room */ holds?: (typed: number) => number | 'gone' | undefined; room?: { selected: number; most?: number }; front?: boolean; /** a dock lies over the window's edge, so it never counts as in front: which points of it show */ docked?: (pt: { x: number; y: number }) => boolean; ordered?: boolean; on?: Record<string, (args: Record<string, unknown>) => Said> } = {}) {
   const calls: Call[] = [];
   const order: string[] = [];
   let front = !!o.front;
@@ -29,12 +30,18 @@ function desk(o: { front?: boolean; ordered?: boolean; on?: Record<string, (args
     },
     refused: (r) => /refused/.test(r instanceof Error ? r.message : (r as Said | undefined)?.text ?? ''),
     ordered: async () => o.ordered !== false,
-    isFront: async () => front,
-    visibleAt: async () => front,
+    isFront: async () => front && !o.docked,
+    visibleAt: async (_pid, _windowId, pt) => front && (!o.docked || o.docked(pt)),
     restacked: () => undefined,
     desktopPx: (pt) => pt,
     screenPoint: (_key, px) => ({ x: px.x + 100, y: px.y + 50 }),
     typeAll: async (text, at) => { calls.push({ name: 'type_text', args: { text, ...at } }); return { text: 'ok' }; },
+    ...(o.focused ? { focusedAt: async (_pid: number, _at: unknown, give = false) => o.focused!(give) } : {}),
+    field: {
+      still: async () => { const f = o.focused?.(false); return f === 'covered' ? undefined : f; },
+      holds: async () => { const n = calls.filter((c) => c.name === 'type_text').map((c) => String(c.args.text)).join('').length; return o.holds ? o.holds(n) : n; },
+      room: async () => o.room ?? { selected: 0 },
+    },
     log: silentLogger,
   };
   // background mode's borrow: the user's window is back on top after it
@@ -404,5 +411,156 @@ describe('which window is in front on Linux', () => {
   it('does not look past a strip that covers part of the window, nor past anything while the screen is not known', () => {
     expect(frontPastPanels([panel, { bounds: { x: 100, y: 300, width: 900, height: 600 } }], 1, screen)).toBe(false);
     expect(frontPastPanels([panel, app], 1, null)).toBe(false);
+  });
+});
+
+describe('a saved item, for one field', () => {
+  const SECRET: SeenElement = { token: 's1:3', role: 'password text', label: 'Password', box: { x: 40, y: 80, w: 200, h: 20 }, web: true };
+  const fill = act({ type: 'type', element: SECRET.token, text: 'made' });
+  const long = { ...fill, text: 'made-up-1234' };
+  const typed = (d: ReturnType<typeof desk>): unknown[] => d.calls.filter((c) => c.name === 'type_text').map((c) => c.args);
+  const on = (e: Partial<FocusedElement> = {}): FocusedElement => ({ role: 'password text', name: 'Password', editable: true, ...e });
+
+  it('types with real keystrokes once the app says the field has the keyboard, without a click where it can', async () => {
+    const d = desk({ front: true, focused: () => on() });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['type_text desktop']);
+    expect(typed(d)).toEqual([{ text: 'made', scope: 'desktop' }]);
+  });
+
+  it('clicks the field when the app does not give it the keyboard, and brings a window behind forward', async () => {
+    let clicked = false;
+    const d = desk({ focused: (give) => (give ? undefined : clicked ? on() : undefined), on: { click: () => { clicked = true; return { text: 'ok' }; } } });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.behind, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.order).toEqual(['wait', 'back']);
+    expect(d.names().slice(-2)).toEqual(['click desktop', 'type_text desktop']);
+  });
+
+  it('waits for a page to hand the keyboard to the field, given or clicked', async () => {
+    const page: FocusedElement = { role: 'document web', name: 'Sign in', editable: false };
+    let asks = 0;
+    const d = desk({ front: true, focused: () => (++asks < 3 ? page : on()) });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['type_text desktop']);
+    let clicked = 0;
+    const c = desk({ front: true, focused: () => (clicked ? (++clicked < 4 ? page : on()) : undefined), on: { click: () => { clicked = 1; return { text: 'ok' }; } } });
+    c.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await c.routes.typeSecret(fill, c.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(c.names().slice(-3)).toEqual(['click desktop', 'move_cursor desktop', 'type_text desktop']);
+    const stays = desk({ front: true, focused: () => page });
+    stays.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(stays.routes.typeSecret(fill, stays.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect(stays.names()).toEqual([]);
+  });
+
+  it('closes a list of suggestions over the field first, and clicks nothing in it', async () => {
+    let list = true;
+    const d = desk({ front: true, focused: () => (list ? 'covered' : on()), on: { press_key: () => { list = false; return { text: 'ok' }; } } });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['press_key desktop', 'type_text desktop']);
+    const stays = desk({ front: true, focused: () => 'covered' });
+    stays.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(stays.routes.typeSecret(fill, stays.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect(stays.names()).toEqual(['press_key desktop']);
+  });
+
+  it('types into a field that shows in a window with a dock over its edge, and nothing under the dock', async () => {
+    const d = desk({ docked: (p) => p.y < 200, focused: () => on() });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    expect(await d.routes.typeSecret(fill, d.onScreen, 'password')).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['bring_to_front', 'type_text desktop']);
+    const under = desk({ docked: (p) => p.y < 100, focused: () => on() });
+    under.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(under.routes.typeSecret(fill, under.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    const other = desk({ docked: () => true, focused: () => on({ role: 'entry', name: 'Username' }) });
+    other.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(other.routes.typeSecret(fill, other.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect([...typed(under), ...typed(other)]).toEqual([]);
+  });
+
+  it.each([
+    ['another field has the keyboard', on({ role: 'entry', name: 'Username' })], ['the password shows as text', on({ role: 'entry' })],
+    ['another password field is there', on({ name: 'Repeat it' })], ['the field takes no text now', on({ editable: false })], ['nobody says', undefined],
+  ])('types nothing when %s', async (_why, focused) => {
+    const d = desk({ front: true, focused: () => focused });
+    d.routes.looked(KEY, [FIELD, SECRET]);
+    await expect(d.routes.typeSecret(fill, d.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect(typed(d)).toEqual([]);
+  });
+
+  describe('a password, a few characters at a time', () => {
+    const texts = (d: ReturnType<typeof desk>): unknown[] => d.calls.filter((c) => c.name === 'type_text').map((c) => c.args.text);
+    const run = async (o: Parameters<typeof desk>[0], into: 'password' | 'field' = 'password') => {
+      const d = desk({ front: true, focused: () => on(), ...o });
+      d.routes.looked(KEY, [SECRET]);
+      const said = await d.routes.typeSecret(long, d.onScreen, into).then((r) => r.text, (e: Error) => `failed: ${e.message}`);
+      expect(said).not.toMatch(/made|1234|\d/);
+      return { said, sent: texts(d) };
+    };
+    const ALL = ['made', '-up-', '1234'];
+
+    it('sends the next ones once the field holds those before, however long it takes', async () => {
+      let asks = 0;
+      expect(await run({ holds: (n) => (n && ++asks % 3 ? n - 1 : n) })).toEqual({ said: 'Typed.', sent: ALL });
+    });
+
+    it('stops when another field, or none, has the keyboard after the first ones', async () => {
+      for (const then of [on({ role: 'entry', name: 'Username' }), on({ name: 'Repeat it' }), on({ role: 'entry' }), undefined]) {
+        let sent = false;
+        const r = await run({ focused: () => (sent ? then : on()), holds: (n) => { sent = n > 0; return n; } });
+        expect(r).toEqual({ said: expect.stringMatching(/^failed: .*part of it may have been typed.*clear the field/), sent: ['made'] });
+      }
+    });
+
+    it('stops when the field does not hold all of what was sent', async () => {
+      expect(await run({ holds: (n) => Math.min(n, 3) })).toEqual({ said: expect.stringContaining('part of it may have been typed'), sent: ['made'] });
+      expect(await run({ holds: (n) => (n > 8 ? 9 : n) })).toEqual({ said: expect.stringContaining('part of it may have been typed'), sent: ALL });
+    }, 15_000);
+
+    it('says so when a field does not tell what it holds, and still asks who has the keyboard', async () => {
+      expect(await run({ holds: () => undefined })).toEqual({ said: expect.stringContaining('could not be checked'), sent: ALL });
+      let asks = 0;
+      expect((await run({ holds: () => undefined, focused: () => (++asks < 3 ? on() : on({ name: 'Username', role: 'entry' })) })).sent).toEqual(['made', '-up-']);
+    });
+
+    it('says so when the field takes fewer characters than the password has', async () => {
+      expect(await run({ room: { selected: 0, most: 6 }, holds: (n) => Math.min(n, 6) })).toEqual({ said: expect.stringContaining('only the beginning'), sent: ['made', '-up-'] });
+      expect(await run({ room: { selected: 0, most: 12 } })).toEqual({ said: 'Typed.', sent: ALL });
+    });
+
+    it('counts from what the field held before, less what was selected in it', async () => {
+      expect(await run({ holds: (n) => 5 + n })).toEqual({ said: 'Typed.', sent: ALL });
+      expect(await run({ holds: (n) => (n ? n : 5), room: { selected: 5 } })).toEqual({ said: 'Typed.', sent: ALL });
+    });
+
+    it('says so when the page went on once it had all of it, and stops when it went before', async () => {
+      expect(await run({ holds: (n) => (n === 12 ? 'gone' : n) })).toEqual({ said: expect.stringContaining('could not be checked'), sent: ALL });
+      expect(await run({ holds: (n) => (n === 8 ? 'gone' : n) })).toEqual({ said: expect.stringContaining('part of it may have been typed'), sent: ['made', '-up-'] });
+    });
+
+    it('sends a card number or a code in one go, as its page may hand the keyboard on', async () => {
+      expect(await run({ holds: () => 1 }, 'field')).toEqual({ said: 'Typed.', sent: ['made-up-1234'] });
+    });
+  });
+
+  it('types nothing where the keyboard can not be read, or into an element it does not know', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [SECRET]);
+    await expect(d.routes.typeSecret(fill, d.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    await expect(d.routes.typeSecret({ ...fill, element: 's0:3' }, d.onScreen, 'password')).rejects.toThrow('nothing was typed');
+    expect(typed(d)).toEqual([]);
+  });
+
+  it('takes any text field for a card number, a masked one too, and nothing else', async () => {
+    for (const [role, ok] of [['entry', true], ['password text', true], ['spin button', true], ['heading', false], ['push button', false]] as const) {
+      const d = desk({ front: true, focused: () => on({ role }) });
+      d.routes.looked(KEY, [SECRET]);
+      const r = d.routes.typeSecret(fill, d.onScreen, 'field');
+      if (ok) await expect(r).resolves.toEqual({ text: 'Typed.' }); else await expect(r).rejects.toThrow('nothing was typed');
+    }
   });
 });

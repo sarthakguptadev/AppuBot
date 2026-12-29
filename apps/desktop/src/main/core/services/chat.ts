@@ -935,7 +935,7 @@ export class ChatService {
       run.needsPreface = false;
       // a fresh session: the thread's recent turns when it had some (its own session was lost; a new thread has
       // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
-      convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
+      convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name, fileIds: !!this.ctx.deps.cloud });
       if (convo) blocks.unshift({ type: 'text', text: convo });
       // a long memory is cut to what this first message needs (what it says, before anything is put in front of it)
       const memory = await this.ctx.s.bots.memoryPreface(bot, job.userMsg ? job.text : undefined);

@@ -1,6 +1,6 @@
 /** A Word file (.docx) from a document's blocks: Word's own headings, lists, tables and page breaks. */
 import {
-  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, PageOrientation,
+  AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, LineRuleType, Packer, PageBreak, PageOrientation,
   Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType, type IParagraphOptions, type ParagraphChild,
 } from 'docx';
 import type { ChartSpec } from '@appubot/protocol';
@@ -138,7 +138,7 @@ export async function writeDocx(title: string, blocks_: Block[], images: ImageMa
     title, creator: 'AppuBot',
     styles: {
       default: {
-        document: { run: { font: OFFICE_FONT, size: 21, color: COLOR }, paragraph: { spacing: { after: 160, line: 300 } } },
+        document: { run: { font: OFFICE_FONT, size: 21, color: COLOR }, paragraph: { spacing: { after: 160, line: 300, lineRule: LineRuleType.AUTO } } },
         heading1: heading(42, 0, 240), heading2: heading(28, 360, 120), heading3: heading(23, 280, 80),
         heading4: heading(21, 240, 80), heading5: heading(21, 240, 80), heading6: heading(21, 240, 80),
         hyperlink: { run: { color: LINK.slice(1), underline: {} } },

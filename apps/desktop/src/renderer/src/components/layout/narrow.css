@@ -1,0 +1,171 @@
+/* The web app in a window as narrow as a phone's (lib/narrow.ts): the list or the open chat at the full width, the rail
+   a bar along the foot. Its edges keep clear of a phone's notch and home bar. */
+html[data-platform='web'] .app-shell { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+html[data-narrow] { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+html[data-narrow] body { overscroll-behavior: none; }
+html[data-narrow] #root { height: var(--app-h, 100dvh); }
+html[data-narrow] :is(button, a, [role='button']) { touch-action: manipulation; }
+html[data-narrow] :is(button, [role='button']) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* under 16px Safari zooms the page into a field as it is tapped */
+html[data-narrow] :is(input, textarea, select) { font-size: var(--text-touch); }
+/* a form's choices beside its fields: the same text */
+html[data-narrow] [role=radiogroup][data-large] button { font-size: var(--text-touch); }
+
+html[data-narrow] .app-shell { padding-top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .app-shell[data-view='chat'] { padding-top: 0; }
+html[data-narrow] .app-main { position: relative; }
+html[data-narrow] .content-card::before { display: none; }
+
+/* the rail as a bar */
+.app-bar {
+  display: flex; flex-shrink: 0; align-items: center; justify-content: space-around;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  box-shadow: inset 0 .5px 0 var(--ab-hairline);
+}
+.app-bar button { width: 44px; height: 44px; }
+html[data-keyboard] .app-bar { display: none; }
+
+/* the list */
+html[data-narrow] .sidebar-top button { width: 44px; height: 44px; }
+
+/* no pointer to bring it out: a bot's chevron always shows, so a tap by its name never opens its threads unseen */
+html[data-narrow] .bot-chevron { opacity: 1; }
+
+/* the open chat */
+html[data-narrow] .chat-identity-frame { --chat-top-room: calc(var(--chat-identity-room, 88px) + env(safe-area-inset-top, 0px)); }
+html[data-narrow] .chat-identity { top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .chat-identity .chat-identity-mini { width: 44px; height: 44px; }
+html[data-narrow] .chat-identity-side { top: 8px; }
+html[data-narrow] .chat-identity-name { max-width: 52vw; }
+html[data-narrow] .chat-dock { padding: 0 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+html[data-narrow][data-keyboard] .chat-dock { padding-bottom: 8px; }
+html[data-narrow] .chat-composer :is(.chat-round, .chat-quiet, div > button.ab-round-in) { width: 36px; height: 36px; }
+html[data-narrow] .chat-composer .chat-composer-field { padding-block: 6px; }
+html[data-narrow]:not([data-shape='squircle']) .chat-composer { border-radius: 25px; }
+html[data-narrow] .chat-rail { display: none; }
+
+/* the side panel, over the chat */
+html[data-narrow] .app-panel { position: absolute; inset: 0; z-index: 40; width: auto !important; background: var(--ab-content); }
+html[data-narrow] .app-panel.page-frame > .page-panel { border-left: 0; padding-top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .panel-close { top: calc(8px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; }
+html[data-narrow] .panel-boxes { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* menus: rows a finger can hit, solid (the page behind read through the glass) */
+html[data-narrow] .menu-row { height: 44px; font-size: var(--text-touch); }
+html[data-narrow] .menu-end { width: 40px; height: 40px; inset-inline-end: 2px; opacity: 1; }
+html[data-narrow] .menu-row:has(+ .menu-end) { padding-inline-end: 44px; }
+html[data-narrow] .glass-popover { background: linear-gradient(var(--ab-popover), var(--ab-popover)), var(--ab-content); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* search (⌘K's palette): the field on a line of its own, what it looks through under it */
+html[data-narrow] .palette { width: calc(100vw - 24px); margin-top: calc(env(safe-area-inset-top, 0px) - 12px); max-height: calc(var(--app-h, 100dvh) - 24px - env(safe-area-inset-top, 0px)); }
+html[data-narrow] .palette-head { flex-wrap: wrap; }
+html[data-narrow] .palette-filters { width: 100%; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+html[data-narrow] .palette [role='option'] { min-height: 44px; }
+
+/* Settings: its list of pages, or one of them, over the whole window */
+html[data-narrow] .settings-layer { padding: 0; }
+html[data-narrow] .settings-sheet { width: 100%; height: 100%; flex-direction: column; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .settings-nav { width: 100%; flex: 1 1 auto; min-height: 0; border: 0; }
+html[data-narrow] .settings-nav[data-searching] { flex: none; }
+html[data-narrow] .settings-nav[data-searching] .settings-nav-pages { display: none; }
+.settings-nav-title { display: none; }
+html[data-narrow] .settings-nav-title { display: block; padding: 12px 20px 0; font-size: var(--text-heading); line-height: 36px; font-weight: 600; letter-spacing: -.01em; }
+html[data-narrow] .settings-nav > div { padding-inline: 12px; }
+html[data-narrow] .settings-nav label { height: 40px; }
+html[data-narrow] .settings-nav-pages { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+html[data-narrow] .settings-nav-pages button { height: 48px; gap: 12px; padding-inline: 12px; font-size: var(--text-touch); }
+html[data-narrow] .settings-nav-pages svg { width: 20px; height: 20px; }
+html[data-narrow] .settings-results { padding-top: 0; }
+html[data-narrow] .settings-results [role='option'] { min-height: 48px; }
+html[data-narrow] .settings-close { top: calc(8px + env(safe-area-inset-top, 0px)); inset-inline-end: 12px; width: 44px; height: 44px; }
+html[data-narrow] .settings-head { padding-inline: 8px 64px; gap: 4px; }
+html[data-narrow] .settings-sheet > div:has(.settings-head), html[data-narrow] .settings-sheet div:has(> .settings-head) { margin-inline: 0; padding-top: 4px; }
+.settings-back { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 9999px; }
+.settings-back:active { background: var(--st-selected); }
+/* an agent's Log in, Install or Update goes under its name: the menu and the switch keep their places at the end */
+html[data-narrow] .agent-row .agent-primary { order: 1; flex-basis: 100%; margin-top: 10px; padding-inline-start: 46px; }
+html[data-narrow] [data-settings-scroller] { margin: 0; overflow-y: auto; }
+html[data-narrow] .settings-page { padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+
+/* a team's search: a line of its own under Everyone and Invited */
+html[data-narrow] .team-find { flex-wrap: wrap; }
+html[data-narrow] .team-find > label { width: 100%; max-width: none; }
+
+/* a team's people: who it is with the ⋯, the role and the date (or the invite) under it, and a ⋯ a finger can hit */
+html[data-narrow] .team-row { grid-template-columns: auto minmax(0, 1fr) 28px; row-gap: 6px; }
+html[data-narrow] .team-row > :nth-child(1) { grid-column: 1 / 3; }
+/* (an email too long is cut at its end in Arabic too, so whose it is stays) */
+html[data-narrow] .team-row > :nth-child(1) .selectable { direction: ltr; }
+html[data-narrow] .team-row > :nth-child(2) { margin-inline-start: 44px; }
+html[data-narrow] .team-row > :nth-child(3) { grid-column: 2 / 4; }
+html[data-narrow] .team-row > :nth-child(4) { grid-area: 1 / 3; }
+html[data-narrow] .team-row > :nth-child(4) button { position: relative; }
+html[data-narrow] .team-row > :nth-child(4) button::after { content: ''; position: absolute; inset: -8px; }
+
+/* the rail pages: the full width under the notch */
+html[data-narrow] .page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
+html[data-narrow] .app-main { padding: 0; }
+html[data-narrow] .page-top { min-height: 48px; }
+/* (back and forward are the browser's own there) */
+html[data-narrow] .page-history { display: none; }
+html[data-narrow] :is(.plan-zone, .plan-top-sep) { display: none; }
+html[data-narrow] .plan-tab { min-width: 0; padding-inline: 10px; }
+html[data-narrow] .page-top-icon { width: 40px; height: 40px; }
+html[data-narrow] .page-bare-row { min-height: 48px; padding-inline: 12px; }
+html[data-narrow] .page-bare-actions > button { min-width: 40px; height: 40px; }
+
+/* Planning: the range on a line of its own, its steps and views under it */
+html[data-narrow] .planning-page .page-bare-row:has(button) { flex-wrap: wrap; row-gap: 4px; padding: 10px 24px 4px; }
+html[data-narrow] .planning-page .page-bare-tabs { width: 100%; }
+html[data-narrow] .planning-page .page-bare-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; row-gap: 6px; margin: 0; }
+
+/* the Library in it: fields and rows a finger can hit (its slim layout is in library.css) */
+html[data-narrow] .lib-side label { height: 40px; }
+html[data-narrow] .lib-side-here { height: 44px; margin-top: 6px; font-size: var(--text-touch); }
+html[data-narrow] .lib-side [data-side-row] { min-height: 44px; }
+
+/* the Marketplace: its search the full width, its chips past the edges and on sideways, and what a finger presses reaching past what it sees */
+html[data-narrow] .filter-chip { height: var(--spacing-control-lg); padding-inline: var(--spacing-pad); }
+html[data-narrow] .mk-root { --mk-pad: 16px; }
+html[data-narrow] .mk-search { height: var(--spacing-control-xl); }
+html[data-narrow] .mk-search input { font-size: var(--text-touch); }
+html[data-narrow] .mk-chips { margin-inline: calc(-1 * var(--mk-pad)); padding-inline: var(--mk-pad); overflow-x: auto; scrollbar-width: none; }
+html[data-narrow] .mk-btn { height: var(--spacing-control); }
+html[data-narrow] :is(.mk-btn, .mk-all)::after { content: ''; position: absolute; inset: -8px 0; }
+html[data-narrow] .mk-scroll::-webkit-scrollbar { width: 0; }
+
+/* the workflow board: its zoom over its tools, which scroll where they don't fit */
+html[data-narrow] [data-wf-tools] { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+html[data-narrow] [data-wf-tools] > * { flex: none; }
+/* (its own place too: it isn't pushed aside for the workflow's chat, which sits over it) */
+html[data-narrow] [data-wf-tools] { gap: 1px; padding-inline: 2px; translate: -50% 0 !important; }
+html[data-narrow] [data-wf-tools] .wf-sep { margin-inline: 1px; }
+html[data-narrow] [data-wf-zoom] { bottom: 62px; }
+/* (a new one's starting cards: under its name, over its chat's pill and the tools, with nothing to zoom yet) */
+html[data-narrow] .wf-start { inset: 58px 0 122px; gap: 16px; padding: 8px 16px; place-content: start; }
+html[data-narrow] .wf-start-title { font-size: var(--text-heading); }
+html[data-narrow] .wf-root:has(.wf-start) [data-wf-zoom] { display: none; }
+html[data-narrow] .wf-root :is(.page-top, .page-bare-row) .wf-status { font-size: 0; gap: 0; }
+/* (what floats on the board: its marks alone, the workflow's name between them) */
+html[data-narrow] :is(.wf-switch-all, .wf-run-label, .wf-paused-label > span) { display: none; }
+html[data-narrow] .wf-corner-name { max-width: 34vw; }
+
+/* a computer's screen: ✕ and the pill clear of the notch and the home bar */
+html[data-narrow] .viewer-head { height: calc(52px + env(safe-area-inset-top, 0px)) !important; padding-top: env(safe-area-inset-top, 0px); }
+html[data-narrow] .viewer-head button { width: 44px; height: 44px; }
+
+/* a plan's facts: a line each, its number whole */
+html[data-narrow] .plan-facts { grid-template-columns: minmax(0, 1fr); }
+html[data-narrow] .plan-facts > :not(:first-child) { border-inline-start: 0; border-top: 1px solid color-mix(in srgb, var(--ab-fg) 6%, transparent); }
+
+/* a message's buttons: under it once it is tapped (narrow.ts), big enough for a finger. (Safari on an iPhone sends a
+   tap's click only where the pointer says it can be pressed) */
+html[data-narrow] .group\/msg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: none), (pointer: coarse) {
+  html[data-narrow] .msg-actions { display: none; }
+  html[data-narrow] [data-tapped] .msg-actions { display: flex; width: 100%; opacity: 1; }
+  html[data-narrow] [data-tapped]:has(> .msg-actions), html[data-narrow] [data-tapped] :has(> .msg-actions) { flex-wrap: wrap; }
+  html[data-narrow] .msg-foot { height: 40px; }
+  html[data-narrow] .msg-foot .msg-actions { display: flex; opacity: 1; }
+  html[data-narrow] .msg-actions button { width: 40px; height: 40px; }
+}

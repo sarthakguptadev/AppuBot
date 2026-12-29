@@ -21,6 +21,9 @@ import { exportOnlyText, onHoldText, soldOutText } from './names';
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudPhase.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
 
+/** The account's own cloud is its brain, reached as a gateway, with no computer of its own. */
+export const brainOwnView = (v: CloudAccountView | null | undefined): boolean => v?.brain === true && v.brainWire === true && !hasComputer(v);
+
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 
 /** The badge and one line for a phase ("Asleep" · "It wakes when a message or a routine needs it."). */
@@ -41,7 +44,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       label: t('cloud.view.paymentFailed'), tone: 'warning',
       line: sub?.pastDueEndsAt ? t('cloud.view.pastDue.by', { date: shortDate(sub.pastDueEndsAt, now) }) : t('cloud.view.pastDue'),
     };
-    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
+    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now, brainOwnView(v)) };
     case 'ending': return {
       label: t('cloud.view.ending'), tone: 'warning',
       line: sub ? t('cloud.view.ending.on', { date: shortDate(sub.periodEnd, now), days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }) : t('cloud.view.ending.line', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }),
@@ -50,7 +53,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       const until = c?.exportUntil ?? v?.account?.exportUntil;
       return { label: t('cloud.view.planEnded'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t('cloud.view.suspended.line') };
+    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t(brainOwnView(v) ? 'cloud.itself.suspended' : 'cloud.view.suspended.line') };
     case 'failed': return { label: t('cloud.view.slow'), tone: 'warning', line: c?.message ?? t('cloud.view.slow.line') };
     case 'deleted': return { label: t('cloud.view.deleted'), tone: 'neutral', line: t('cloud.view.deleted.line') };
   }

@@ -682,7 +682,7 @@ export class Gateway {
       } catch {
         return c.json({ error: 'That request can’t be read. AppuBot on the other computer may need an update.', code: 'invalid_params' }, 400);
       }
-      try { return c.json(await this.ctx.s.desktopControl.handle(link, req)); } catch (e) { return linkError(c, e); }
+      try { return c.json(await this.ctx.s.desktopControl.handle(link, req, c.req.raw.signal)); } catch (e) { return linkError(c, e); }
     });
 
     app.notFound((c) => c.json({ error: 'Not found' }, 404));

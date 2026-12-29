@@ -241,10 +241,10 @@ export function keepInMemory(s: AppState): Partial<AppState> {
 /**
  * The slim line over a cloud computer's saved copy once it has gone `CONNECT_QUIET_MS` (30 s, `late`) without its word
  * (with Try again). Before that nothing says it is waking or connecting: the copy shows and fills in behind. A refusal
- * retrying can't fix (signed out, too old) says so at once. Null: nothing shows.
+ * retrying can't fix (signed out, too old) says so at once. Null: nothing shows. `say`: its words (cloudWords.ts).
  */
-export function syncStripView(l: { computer: 'local' | 'cloud'; cached: boolean; ready: boolean; conn: string; error?: string; late?: boolean }): { text: string } | null {
+export function syncStripView(l: { computer: 'local' | 'cloud'; cached: boolean; ready: boolean; conn: string; error?: string; late?: boolean }, say: (key: 'cloud.strip.error' | 'cloud.strip.late', params?: Record<string, string>) => string = t): { text: string } | null {
   if (l.computer !== 'cloud' || !l.cached || l.ready) return null;
   if (!l.late && l.conn !== 'unauthorized' && l.conn !== 'incompatible') return null;
-  return { text: l.error ? t('cloud.strip.error', { error: l.error }) : t('cloud.strip.late') };
+  return { text: l.error ? say('cloud.strip.error', { error: l.error }) : say('cloud.strip.late') };
 }

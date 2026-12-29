@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BotAccessory, BotShape } from '@appubot/protocol';
+import { BOT_COLORS, BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botFilterDefs, botFinish, botPointerInk, mixHex, orbTones } from './botAvatar';
-import { characterBox } from './characters';
+import { CHARACTER_PHOTO_FIGURE, characterBox, lowestBetween } from './characters';
 import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
@@ -143,6 +143,26 @@ describe('what a bot wears', () => {
     }
   });
 
+  it('keeps what sits on the head off the eyes, on every shape and on a character whose face is high up', () => {
+    const high = { ...CHARACTER_PHOTO_FIGURE, face: { x: 50, y: 24, s: 1 } };
+    for (const figure of [...BotShape.options, high]) {
+      for (const a of BotAccessory.options.filter((x) => x !== 'glasses' && x !== 'headphones')) {
+        const what = (typeof figure === 'string' ? figure : 'high') + ' ' + a;
+        const look = botAvatarLook(figure, '#2E8EFF', a);
+        for (const l of look.wear!.front) {
+          if (l.fill) for (const e of look.eyes) expect(lowestBetween(l.d, e.x, e.x + e.w) ?? 0, what).toBeLessThan(e.y - 1);
+          expect(characterBox(l.d)!.y0, what).toBeGreaterThan(0);
+        }
+        expect(characterBox(look.body)!.y1, what).toBeLessThan(96);
+      }
+    }
+  });
+
+  it('puts the headphones band over a crown, where it shows', () => {
+    const look = botAvatarLook('crown', '#2E8EFF', 'headphones');
+    expect(characterBox(look.wear!.back[0]!.d)!.y0).toBeLessThan(characterBox(look.body)!.y0 - 2);
+  });
+
   it('keeps the eyes in their lenses behind glasses, and the moving parts with the body', () => {
     const bare = botAvatarLook('circle', '#2E8EFF');
     const look = botAvatarLook('circle', '#2E8EFF', 'glasses');
@@ -158,6 +178,14 @@ describe('what a bot wears', () => {
     // the cap sits on the head, as wide as it, not between the ears
     const cap = characterBox(cat.wear!.front[1]!.d)!;
     expect(cap.x1 - cap.x0).toBeGreaterThan(30);
+  });
+
+  it('has its beret in the light colour on a red body, where the red one is lost, and what it wears in its own colour elsewhere', () => {
+    const beret = (color: string) => JSON.stringify(botAvatarLook('circle', color, 'beret').wear);
+    for (const c of BOT_COLORS) expect(beret(c), c).toContain('#F7E6D2');
+    // on a light sandy body the light one is lost, so it is the red one there
+    expect(beret('#F4D9B0')).toContain('#FF5A6E');
+    expect(JSON.stringify(botAvatarLook('circle', '#FFA826', 'cap').wear)).toContain('#2F6BFF');
   });
 
   it('wears nothing it does not know, and draws what it wears in the still picture', () => {

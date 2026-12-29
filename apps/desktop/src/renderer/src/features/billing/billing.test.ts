@@ -1,6 +1,6 @@
 /**
- * Billing as a popup of its own (Settings' Billing row, the command palette and Settings' search through `ui.openSettings`,
- * main's old Cloud page), Settings staying on its page beneath, and the full-window Plans screen every way to buy or change a
+ * Billing as a page of Settings (its list, the command palette and Settings' search through `ui.openSettings`, main's old
+ * Cloud page), or the Plans screen where it has nothing but plans, and the full-window Plans screen every way to buy or change a
  * plan opens (the rail's +, the account menu's Upgrade plan, the sidebar's promo card, the cloud's
  * notices, Add a computer, a team's seats, Billing's own Change plan and See plans). In it the plan cards, laid out as the
  * site's /pricing, start a trial, change a plan and manage billing through the same calls as before.
@@ -64,7 +64,7 @@ const find = (name: RegExp): Clickable => {
   return hit;
 };
 
-describe('the Billing popup', async () => {
+describe('Billing', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, location: { search: '' } }; });
   const { getState, ui } = await import('../../lib/store');
   const { paywallStart } = await import('../cloud/cloudAccount');
@@ -80,38 +80,60 @@ describe('the Billing popup', async () => {
     return renderToStaticMarkup(el);
   };
   beforeEach(() => {
-    ui.closeBilling();
+    cloudState.view = null;
     ui.closePlans();
     ui.closeSettings();
     for (const f of Object.values(calls)) f.mockClear();
   });
 
   describe('opens from every way to Billing', () => {
-    it("Settings' Billing row, the command palette and search open the popup over the page Settings shows", () => {
+    /** a mock account that keeps the modules (and this store) as they are */
+    const sameView = async (state: Parameters<typeof mockView>[0]) => (await import('../../dev/mockCloud')).mockCloudView(state);
+
+    it("Settings' Billing row, the command palette and search open its page, at the place they name", async () => {
+      cloudState.view = { ...(await sameView('running')), teams: [] };
       ui.openSettings('voice');
       ui.openSettings('billing');
-      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['voice', true, null]);
-      ui.closeBilling();
+      expect([getState().settingsSection, getState().settingsTarget, getState().settingsList]).toEqual(['billing', null, false]);
       ui.openSettings('billing', settingAnchorId(BILLING_PLAN_TITLE));
-      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['voice', true, settingAnchorId(BILLING_PLAN_TITLE)]);
+      expect([getState().settingsSection, getState().settingsTarget]).toEqual(['billing', settingAnchorId(BILLING_PLAN_TITLE)]);
+    });
+
+    it('with nothing but plans in it, the Plans screen opens over what Settings shows', async () => {
+      cloudState.view = { ...(await sameView('no-plan')), teams: [] };
+      ui.openSettings('voice');
+      ui.openBilling();
+      expect([getState().settingsSection, getState().plans]).toEqual(['voice', { kind: 'auto', billing: true }]);
+      ui.closePlans();
+      expect(getState().settingsSection).toBe('voice');
+    });
+
+    it('while the account loads it opens its page, and stays there without a plan', async () => {
+      ui.openBilling();
+      expect([getState().settingsSection, getState().plans]).toEqual(['billing', null]);
+      cloudState.view = { ...(await sameView('no-plan')), teams: [] };
+      expect([getState().settingsSection, getState().plans]).toEqual(['billing', null]);
+      const { BillingView } = await import('./Billing');
+      draw(createElement(BillingView));
+      expect(clickables.some((c) => c.name === 'See plans')).toBe(true);
     });
 
     it("main's old Cloud page (after a sign-in or a checkout) opens it with Settings closed", () => {
       ui.openSettings('cloud');
-      expect([getState().settingsSection, getState().billingOpen]).toEqual([null, true]);
+      expect([getState().settingsSection, getState().plans]).toEqual(['billing', null]);
     });
 
-    it('another Settings page asked for from inside it closes it', () => {
+    it('another Settings page asked for from inside it takes its place', () => {
       ui.openBilling();
       ui.openSettings('team');
-      expect([getState().settingsSection, getState().settingsTarget, getState().billingOpen]).toEqual(['account', 'settings-part-team', false]);
+      expect([getState().settingsSection, getState().settingsTarget]).toEqual(['account', 'settings-part-team']);
     });
 
     it("the rail's + opens the Plans screen, on Personal", async () => {
       paywallStart.kind = 'work';
       const { addCloudComputer } = await import('../cloud/computers');
       addCloudComputer();
-      expect([getState().settingsSection, getState().billingOpen, getState().plans, paywallStart.kind]).toEqual([null, false, { kind: 'auto' }, 'personal']);
+      expect([getState().settingsSection, getState().plans, paywallStart.kind]).toEqual([null, { kind: 'auto' }, 'personal']);
     });
 
     it("the account menu's Upgrade plan opens the Plans screen", async () => {
@@ -123,7 +145,7 @@ describe('the Billing popup', async () => {
       upgrade!.onSelect();
       // the account's mock reset the modules: the rail's store is the one imported after it
       const { getState } = await import('../../lib/store');
-      expect([getState().settingsSection, getState().billingOpen, getState().plans]).toEqual([null, false, { kind: 'auto' }]);
+      expect([getState().settingsSection, getState().plans]).toEqual([null, { kind: 'auto' }]);
     });
 
     it("a team admin's Upgrade plan opens the Plans screen on their team's plan", async () => {
@@ -132,7 +154,7 @@ describe('the Billing popup', async () => {
       draw(createElement(Rail));
       menus.flat().find((r): r is Exclude<Row, 'separator'> => r !== 'separator' && r.label === 'Upgrade plan')!.onSelect();
       const { getState } = await import('../../lib/store');
-      const { plansFor } = await import('./Plans');
+      const { plansFor } = await import('./billingRoute');
       expect(getState().plans).toEqual({ kind: 'auto', prefer: 'team' });
       expect(plansFor(cloudState.view as never, getState().plans!)).toEqual({ kind: 'team', team: 'team_acme' });
     });
@@ -143,7 +165,7 @@ describe('the Billing popup', async () => {
       draw(createElement(CloudPromoCard));
       find(/Try 3 days for \$1/).click();
       const { getState } = await import('../../lib/store');
-      expect([getState().billingOpen, getState().plans]).toEqual([false, { kind: 'auto' }]);
+      expect([getState().settingsSection, getState().plans]).toEqual([null, { kind: 'auto' }]);
     });
 
     it("Add a computer's Upgrade (a server needs a bigger plan) opens the Plans screen", async () => {
@@ -165,7 +187,7 @@ describe('the Billing popup', async () => {
       expect(src.match(/ui\.openPlans\(\{ kind: 'team', team: (team|entry\.team)\.id \}\)/g)).toHaveLength(3);
     });
 
-    it('no screen asks Settings for a Billing page any more', async () => {
+    it('every screen asks for Billing by `ui.openBilling`', async () => {
       const { readdirSync, readFileSync, statSync } = await import('node:fs');
       const { join } = await import('node:path');
       const root = join(__dirname, '..', '..');
@@ -180,11 +202,12 @@ describe('the Billing popup', async () => {
 
   describe('the plan actions', async () => {
     const { BillingView } = await import('./Billing');
-    const { PlansBody, billingRoute, plansFor } = await import('./Plans');
+    const { PlansBody } = await import('./Plans');
+    const { billingPlans, plansFor, plansToBilling } = await import('./billingRoute');
 
     it('on Free: Billing holds only plans, so it opens the Plans screen, where the site-style cards stand under one title (whole row, no one-row squeeze), and a card starts its trial at checkout', async () => {
       cloudState.view = { ...(await mockView('no-plan')), teams: [] };
-      expect(billingRoute(cloudState.view as never, { billingOpen: true, billingTarget: null, plans: null })).toEqual({ dialog: false, plans: { kind: 'buy' } });
+      expect(plansFor(cloudState.view as never, billingPlans(cloudState.view as never)!)).toEqual({ kind: 'buy' });
       const html = draw(createElement(PlansBody, { shown: { kind: 'buy' }, onDone: () => {} }));
       expect(html).toContain('id="plans-title"');
       expect(html).toContain('>Choose a plan<');
@@ -229,10 +252,10 @@ describe('the Billing popup', async () => {
 
     it('signed out, Billing is only the plans too; Settings\' search for Plans opens them on any account', async () => {
       cloudState.view = await mockView('signed-out');
-      expect(billingRoute(cloudState.view as never, { billingOpen: true, billingTarget: null, plans: null }).plans).toEqual({ kind: 'buy' });
+      expect(plansFor(cloudState.view as never, billingPlans(cloudState.view as never)!)).toEqual({ kind: 'buy' });
       cloudState.view = { ...(await mockView('running')), teams: [] };
-      expect(billingRoute(cloudState.view as never, { billingOpen: true, billingTarget: null, plans: null })).toEqual({ dialog: true, plans: null });
-      expect(billingRoute(cloudState.view as never, { billingOpen: true, billingTarget: settingAnchorId(BILLING_PLANS_TITLE), plans: null })).toEqual({ dialog: false, plans: { kind: 'own' } });
+      expect(billingPlans(cloudState.view as never)).toBeNull();
+      expect(billingPlans(cloudState.view as never, settingAnchorId(BILLING_PLANS_TITLE))).toEqual({ kind: 'own' });
     });
 
     it('on a paid plan: Billing shows the plan with Change plan, which opens the Plans screen on it, the plan marked; another one previews the change first', async () => {
@@ -241,7 +264,7 @@ describe('the Billing popup', async () => {
       expect(billing).not.toContain('class="pw"');
       find(/^Change plan$/).click();
       expect(getState().plans).toEqual({ kind: 'own' });
-      expect(billingRoute(cloudState.view as never, { billingOpen: true, billingTarget: null, plans: getState().plans })).toEqual({ dialog: true, plans: { kind: 'own' } });
+      expect(plansToBilling(cloudState.view as never, getState().plans!, true)).toBe(false);
       const html = draw(createElement(PlansBody, { shown: { kind: 'own' }, onDone: () => {} }));
       expect(html).toContain('>Change your plan<');
       expect(html).toContain('Current plan');
@@ -268,7 +291,7 @@ describe('the Billing popup', async () => {
       expect(html).not.toContain('class="pw"');
       expect(clickables.some((c) => c.name === 'Change plan')).toBe(false);
       expect(plansFor(cloudState.view as never, { kind: 'auto' })).toBeNull();
-      expect(billingRoute(cloudState.view as never, { billingOpen: false, billingTarget: null, plans: { kind: 'auto' } })).toEqual({ dialog: true, plans: null });
+      expect(plansToBilling(cloudState.view as never, { kind: 'auto' }, false)).toBe(true);
       find(/^Update card$/).click();
       expect(calls.openBilling).toHaveBeenCalled();
     });

@@ -13,7 +13,7 @@
  */
 import type { BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_SHAPES, type BotPart } from './botShapes';
-import { bodyEdge, bodySpan, characterBox, movePath, type CharacterFigure } from './characters';
+import { bodyEdge, bodySpan, characterBox, lowestBetween, movePath, type CharacterFigure } from './characters';
 import { CHIEF_BADGE, chiefBadgeSvg } from './chiefBadge';
 
 export type { BotPart } from './botShapes';
@@ -219,7 +219,7 @@ export function botFilterDefs(prefix = 'ab-bot-', only?: readonly (keyof typeof 
 
 /* ---------------------------------------------------------------- what it wears */
 
-/** Each accessory's own colour, and the one it takes instead on a body it would vanish against. */
+/** Each accessory's own colour, and the one it takes instead on a body it would vanish against (unless that one would too, and more). */
 const WEAR_COLORS: Readonly<Record<BotAccessory, readonly [string, string]>> = {
   cap: ['#FFD233', '#2F6BFF'], headphones: ['#C9B6FF', '#FFC6E4'], beret: ['#F7E6D2', '#FF5A6E'], bow: ['#FFB3D9', '#D9CCFF'],
   glasses: ['#ffffff', '#ffffff'], daisies: ['#ffffff', '#ffffff'],
@@ -233,10 +233,14 @@ const GLASSES = { dx: 13.4, k: 0.78, r: 12.4, stroke: 3.4, reach: { yaw: 5, pitc
 
 function wearColor(kind: BotAccessory, body: string): string {
   const [a, b] = WEAR_COLORS[kind];
-  const [h1, s1, l1] = hsl(a);
   const [h2, , l2] = hsl(body);
-  const dh = Math.min(Math.abs(h1 - h2), 360 - Math.abs(h1 - h2));
-  return (s1 < 0.1 ? Math.abs(l1 - l2) < 0.14 : dh < 38 && Math.abs(l1 - l2) < 0.3) ? b : a;
+  const off = (c: string): number => Math.abs(hsl(c)[2] - l2);
+  const lost = (c: string): boolean => {
+    const [h1, s1] = hsl(c);
+    const dh = Math.min(Math.abs(h1 - h2), 360 - Math.abs(h1 - h2));
+    return s1 < 0.1 ? off(c) < 0.14 : dh < 38 && off(c) < 0.3;
+  };
+  return lost(a) && (!lost(b) || off(b) > off(a)) ? b : a;
 }
 
 type Place = (x: number, y: number) => Pt;
@@ -280,7 +284,9 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   const s = face.s;
   const t = botTones(wearColor(kind, color));
   const span = (y: number): [number, number] => bodySpan(head, y, face.x) ?? [box.x0, box.x1];
-  const top = box.y0;
+  // a crown's tips are its head to a band that goes over it
+  const top = kind === 'headphones' && g.parts?.parts.some((p) => p.name === 'tips') ? g.box.y0 : box.y0;
+  const lift = g.lift ?? 0;
   const pt = (x: number, y: number) => `${f(x)} ${f(y)}`;
   if (kind === 'glasses') {
     const r = GLASSES.r * s;
@@ -300,7 +306,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
     const y = top + 13 * s;
     const [l, r] = span(y);
     const k = Math.min(27 * s, (r - l) / 2 + 3) / 24;
-    const to = place((l + r) / 2, y, k, -11);
+    const to = place((l + r) / 2, y - lift, k, -11);
     return {
       kind, back: [], overEyes: false,
       front: [
@@ -314,7 +320,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
     const y = top + 9 * s;
     const [l, r] = span(y + 3 * s);
     const k = Math.min(30 * s, (r - l) / 2 + 9) / 28;
-    const to = place((l + r) / 2 + 3 * s, y, k, 13);
+    const to = place((l + r) / 2 + 3 * s, y - lift, k, 13);
     return {
       kind, back: [], overEyes: false,
       front: [
@@ -335,7 +341,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   if (kind === 'bow') {
     const [x, y] = bodyEdge(head, face.x, face.y, -50);
     const k = 1.12 * s;
-    const to = place(x - 6 * s, y + 7 * s, k, 16);
+    const to = place(x - 6 * s, y + 7 * s - lift, k, 16);
     return {
       kind, back: [], overEyes: false,
       front: [
@@ -352,7 +358,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   ];
   const [x1, y1] = bodyEdge(head, face.x, face.y, -128);
   const [x2, y2] = bodyEdge(head, face.x, face.y, -98);
-  return { kind, back: [], overEyes: false, front: [...daisy(x1 + 3 * s, y1 + 4 * s, 12.5 * s, 8), ...daisy(x2 + 5 * s, y2 + 3 * s, 9.5 * s, 25)] };
+  return { kind, back: [], overEyes: false, front: [...daisy(x1 + 3 * s, y1 + 4 * s - lift, 12.5 * s, 8), ...daisy(x2 + 5 * s, y2 + 3 * s - lift, 9.5 * s, 25)] };
 }
 
 /* ---------------------------------------------------------------- the look */
@@ -363,6 +369,8 @@ interface Geometry {
   box: { x0: number; y0: number; x1: number; y1: number };
   middle: number;
   parts?: { hull: string; parts: readonly BotPart[] };
+  /** how much higher than on most bodies what it wears sits, to stay off the eyes */
+  lift?: number;
 }
 
 /** The figure's body, where its face goes and how big, its box, middle and moving parts; a character that won't read: the round bot. */
@@ -376,9 +384,8 @@ function figureGeometry(figure: BotFigure): Geometry {
   return { body: sh.d, face: sh.face, box: sh.box, middle: sh.middle, ...(sh.parts ? { parts: sh.parts } : {}) };
 }
 
-/** A figure's geometry wearing `kind`: the body made room (WEAR_FIT), everything of it moved with it. */
-function fitted(g: Geometry, kind: BotAccessory): Geometry {
-  const [k, dx, dy] = WEAR_FIT[kind];
+/** A figure's geometry `k` times as big and moved by (`dx`, `dy`), everything of it with it. */
+function fitted(g: Geometry, k: number, dx: number, dy: number): Geometry {
   if (k === 1 && !dx && !dy) return g;
   const tx = 50 + dx - 50 * k;
   const ty = 50 + dy - 50 * k;
@@ -394,6 +401,34 @@ function fitted(g: Geometry, kind: BotAccessory): Geometry {
 }
 const fittedCache = new Map<string, Geometry>();
 
+/** How far what `g` wears comes down over its eyes, or nearer to them than a small gap; 0 when it stays clear. */
+function tooLow(kind: BotAccessory, g: Geometry): number {
+  if (kind === 'glasses' || kind === 'headphones') return 0;
+  const { x, y, s } = g.face;
+  const w = BOT_FACE.eye.w * s;
+  const above = y - (BOT_FACE.eye.h * s) / 2 - 2 * s;
+  let over = 0;
+  for (const l of wearOn(kind, g, '#808080').front) {
+    if (!l.fill) continue;
+    for (const side of [-1, 1]) {
+      const eye = x + side * BOT_FACE.eye.dx * s;
+      over = Math.max(over, (lowestBetween(l.d, eye - w / 2 - s, eye + w / 2 + s) ?? 0) - above);
+    }
+  }
+  return over;
+}
+
+/** A figure's geometry wearing `kind`: the body made room (WEAR_FIT), more of it when the two are too tall for the box. */
+function wearing(g: Geometry, kind: BotAccessory): Geometry {
+  const [k, dx, dy] = WEAR_FIT[kind];
+  const seated = (m: Geometry): Geometry => ({ ...m, lift: tooLow(kind, m) });
+  const worn = seated(fitted(g, k, dx, dy));
+  const top = Math.min(...wearOn(kind, worn, '#808080').front.map((l) => characterBox(l.d)?.y0 ?? 1));
+  if (top >= 1) return worn;
+  const less = k * ((worn.box.y1 - 1) / (worn.box.y1 - top));
+  return seated(fitted(g, less, dx, dy + (g.box.y1 - 50) * (k - less)));
+}
+
 /** White eyes on a body this light or lighter get a ring (BotAvatarLook.ring), stronger the lighter the body. */
 const RING = { from: 0.36, width: 3, least: 0.4, rise: 1.2, most: 0.9 } as const;
 
@@ -404,7 +439,7 @@ export function botAvatarLook(figure: BotFigure, color: string, accessory?: BotA
     const key = kind + '|' + g.body;
     let hit = fittedCache.get(key);
     if (!hit) {
-      hit = fitted(g, kind);
+      hit = wearing(g, kind);
       if (fittedCache.size > 60) fittedCache.delete(fittedCache.keys().next().value!);
       fittedCache.set(key, hit);
     }

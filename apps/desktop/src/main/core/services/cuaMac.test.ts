@@ -246,3 +246,31 @@ describe('macOS routes: the front, the settle and the stop', () => {
     expect(m.calls).toEqual([{ cmd: 'release_input', params: {} }]);
   });
 });
+
+describe('macOS routes: a saved item, for one field', () => {
+  const fill = act({ type: 'type', element: 's1:3', text: 'made-up' });
+
+  it('has the helper check and write into the field at that place, in front or behind', async () => {
+    for (const mode of ['onScreen', 'behind'] as const) {
+      const m = mac({ front: mode === 'onScreen' });
+      expect(await m.routes.typeSecret(fill, { ...m[mode], web: true }, 'password')).toEqual({ text: 'Typed.' });
+      expect(m.calls).toEqual([{ cmd: 'window_type', params: { ...WIN, x: 200, y: 150, text: 'made-up', only: 'password', delay_ms: 3 } }]);
+    }
+  });
+
+  it('sends it no other way when the helper types nothing', async () => {
+    for (const code of ['wrong_field', 'unsupported', 'unknown_command', 'not_found']) {
+      const m = mac({ on: { window_type: () => fail(code) } });
+      await expect(m.routes.typeSecret(fill, m.behind, 'field')).rejects.toThrow('nothing was typed');
+      expect(m.calls.map((c) => c.cmd)).toEqual(['window_type']);
+    }
+  });
+
+  it('asks the helper whether a field is a password field', async () => {
+    const m = mac({ on: { window_field: (p) => ({ role: 'AXTextField', secure: p.y === 150 }) } });
+    expect(await m.routes.passwordAt(42, 7, PT)).toBe(true);
+    expect(await m.routes.passwordAt(42, 7, { x: 200, y: 90 })).toBe(false);
+    expect(await mac({ on: { window_field: () => fail('not_found') } }).routes.passwordAt(42, 7, PT)).toBe(false);
+    await expect(mac({ on: { window_field: () => fail('timeout') } }).routes.passwordAt(42, 7, PT)).rejects.toThrow();
+  });
+});

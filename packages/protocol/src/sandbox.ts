@@ -105,8 +105,11 @@ export const SandboxStartSchema = z.object({ botId: Id.optional(), size: Sandbox
 export type SandboxStart = z.infer<typeof SandboxStartSchema>;
 /** a start's refusals: `at_limit` (409), as many as the plan allows are in use; `no_credits` (402), no Usage Credits are left */
 export const SANDBOX_REFUSALS = ['at_limit', 'no_credits'] as const;
-/** `POST …/stop` and `…/screen`: which computer; nothing: the account's one computer, as before */
-export const SandboxPickSchema = z.object({ id: z.string().min(1).max(128).optional() });
+/**
+ * `POST …/stop` and `…/screen`: which computer; nothing: the account's one computer, as before. `…/screen` takes a
+ * device's id too (`workDevices.ts`), with the bot whose screen of it is meant: its links open that one.
+ */
+export const SandboxPickSchema = z.object({ id: z.string().min(1).max(128).optional(), botId: Id.optional() });
 export type SandboxPick = z.infer<typeof SandboxPickSchema>;
 
 /** the backend's routes for it, with the account's session */

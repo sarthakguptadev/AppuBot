@@ -10,8 +10,8 @@ const pro = (o: Partial<Credits> = {}): Credits => ({ left: 312.48, level: 'ok',
 const free = (left: number): Credits => ({ left, level: left ? 'ok' : 'empty', month: null, bought: 0, restricted: [{ left, total: 1, kinds: ['computer'] }] });
 
 describe('credits as numbers', () => {
-  it('whole from 10 up, to two decimals under it, never rounded up', () => {
-    expect([1000, 312.99, 10, 9.99, 0.62, 0.29, 0.009, 0].map((n) => creditsNumber(n, 'en'))).toEqual(['1,000', '312', '10', '9.99', '0.62', '0.29', '0', '0']);
+  it('to two decimals, never rounded up, so that one short reply shows', () => {
+    expect([1000, 499.97, 312.999, 10, 9.99, 0.62, 0.29, 0.009, 0].map((n) => creditsNumber(n, 'en'))).toEqual(['1,000', '499.97', '312.99', '10', '9.99', '0.62', '0.29', '0', '0']);
   });
   it('a change has its sign, and two decimals', () => {
     expect([500, -1.42, -12.5, 0].map((n) => creditsChange(n, 'en'))).toEqual(['+500', '-1.42', '-12.5', '0']);
@@ -23,7 +23,7 @@ describe('the balance', () => {
     const [m] = creditMeters(pro());
     expect(m).toMatchObject({ id: 'month', tone: 'ok' });
     expect(Math.round(m!.percent)).toBe(62);
-    expect(creditsLeftOf(m!)).toBe('312 of 500 left');
+    expect(creditsLeftOf(m!)).toBe('312.48 of 500 left');
     expect(creditsRenewal(pro(), NOW)).toBe(`Renews ${on}`);
     expect(creditsRenewal(pro({ month: { left: 1, total: 500, endsAt: ENDS, next: null } }), NOW)).toBe(`Ends ${on}`);
   });
@@ -31,6 +31,17 @@ describe('the balance', () => {
     expect(creditMeters(free(0.62))[0]).toMatchObject({ id: 'computer', total: 1, tone: 'ok' });
     expect(creditsLeftOf(creditMeters(free(0.62))[0]!)).toBe('0.62 of 1 left');
     expect(creditsRenewal(free(1), NOW)).toBeUndefined();
+  });
+  it('a paid plan has no meter for what is left of its free credit, only for ones added for computers', () => {
+    const kinds = ['computer'];
+    expect(creditMeters(pro({ restricted: [{ left: 0.97, total: 1, kinds }] })).map((m) => m.id)).toEqual(['month']);
+    expect(creditMeters(pro({ restricted: [{ left: 0.97, total: 1, kinds }, { left: 5, total: 5, kinds, endsAt: ENDS }] })).map((m) => [m.id, m.total])).toEqual([['month', 500], ['computer', 5]]);
+  });
+  it('credits good for AppuBot AI only have their own meter, and none beside a month', () => {
+    const ai = { left: 8.2, total: 13, kinds: ['deepseek'], endsAt: ENDS };
+    const week = free(1);
+    expect(creditMeters({ ...week, left: 9.2, restricted: [ai, ...week.restricted] }).map((m) => [m.id, creditsLeftOf(m)])).toEqual([['ai', '8.2 of 13 left'], ['computer', '1 of 1 left']]);
+    expect(creditMeters(pro({ restricted: [ai] })).map((m) => m.id)).toEqual(['month']);
   });
   it('low and empty colour the meter; bought credits keep an empty month from reading as out', () => {
     expect(creditMeters(pro({ level: 'low' }))[0]!.tone).toBe('low');

@@ -33,6 +33,18 @@ describe('a failed turn, as something to act on', () => {
     expect(turnFailure('usage limit reached', { botName: 'Olive', agentName: 'Claude Code', asked: true }).title).toBe('Claude Code has reached its limit');
   });
 
+  it('a turn the plan has no AI for asks for a plan, whatever its words', () => {
+    for (const error of ['Join a plan to use AppuBot AI.', 'This bot’s agent comes with a paid plan.', undefined]) {
+      expect(turnFailure(error, { botName: 'Olive', agentName: 'AppuBot AI', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: '', detail: '', fixes: ['plans', 'model'] });
+    }
+    expect(turnFailure('fetch failed', { botName: 'Olive', stopReason: 'end_turn' }).kind).toBe('network');
+  });
+
+  it('a plan notice says what is used up', () => {
+    const words = 'Your free credit is used up. Choose a plan for more.';
+    expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: words, detail: '', fixes: ['plans', 'model'] });
+  });
+
   it('keeps the agent’s own words short, and says something when it said nothing', () => {
     expect(turnFailure(`boom\n\n  ${'x'.repeat(600)}`, { botName: 'Olive' }).detail.length).toBe(400);
     expect(turnFailure('', { botName: 'Olive', asked: true })).toMatchObject({ kind: 'other', title: 'Olive couldn’t finish', body: 'Something went wrong on the way.', detail: '', fixes: ['retry', 'model'] });

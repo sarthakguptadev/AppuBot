@@ -362,7 +362,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
         </button>
       ) : <div className={ROW}>{summary}</div>}
       {/* the line that explains a failure reads without opening the row */}
-      {excerpt && !open ? <p className="wt-fail truncate pb-1 font-mono text-note leading-5 opacity-80" title={excerpt}>{excerpt}</p> : null}
+      {excerpt && !open ? <p className="wt-fail truncate pb-1 font-mono text-note opacity-80" title={excerpt}>{excerpt}</p> : null}
       {expandable ? <DisclosureRegion open={open} className="min-w-0 pt-0.5 pb-2"><ToolDetails part={part} /></DisclosureRegion> : null}
     </div>
   );

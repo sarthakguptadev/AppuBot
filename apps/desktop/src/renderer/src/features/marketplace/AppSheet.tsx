@@ -8,10 +8,10 @@ import { useT } from '../../lib/i18n';
 import { addOnArrival, startConnect, useAppsUi, useCatalog } from '../apps/appsData';
 import { useStore } from '../../lib/store';
 import { useMarketplace } from './marketplaceStore';
+import { AppLogo } from '../apps/AppRow';
 import { BotAccess } from '../apps/BotAccess';
 import { Row } from '../bots/BotPanel';
 import { AppCardAction, useAppConns } from './AppsTab';
-import { AppArt } from './CardArt';
 
 export function AppSheet({ slug, onClose }: { slug: string | null; onClose: () => void }) {
   const t = useT();
@@ -40,13 +40,13 @@ export function AppSheet({ slug, onClose }: { slug: string | null; onClose: () =
     body = (
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-          <AppArt toolkit={app} tile />
+          <AppLogo toolkit={app} size={56} square />
           <div className="min-w-0 flex-1">
             <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{app.name}</div>
             {connected ? <BotAccess toolkit={app} /> : cats ? <div dir="auto" className="truncate text-ui text-muted">{cats}</div> : null}
           </div>
         </div>
-        {app.description ? <p dir="auto" className="selectable px-0.5 text-copy leading-normal text-muted">{app.description}</p> : null}
+        {app.description ? <p dir="auto" className="selectable px-0.5 text-copy text-muted">{app.description}</p> : null}
         {cats && connected ? (
           <SettingsCard className="@container shrink-0">
             <Row label={t('marketplace.category')}><span className="min-w-0 truncate text-ui text-muted">{cats}</span></Row>

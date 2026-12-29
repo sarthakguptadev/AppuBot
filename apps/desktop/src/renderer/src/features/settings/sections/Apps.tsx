@@ -55,20 +55,17 @@ export function AppsSection() {
           {error ? (
             <div role="alert" className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <Icon icon={AlertCircle} size={16} className="shrink-0 text-danger" />
-              <p className="selectable min-w-0 flex-1 text-copy leading-5 text-fg-2">{error}</p>
+              <p className="selectable min-w-0 flex-1 text-copy text-fg-2">{error}</p>
               <Button size="sm" variant="secondary" icon={RotateCw} onClick={() => { void loadAppsStatus(); void loadConnections(); }}>{t('cloud.tryAgain')}</Button>
             </div>
           ) : null}
+          {signedIn ? (
+            <SettingRow title={DISCONNECT_APPS_TITLE}>
+              <Button size="sm" variant="ghost" onClick={signOut}>{t('prefs.apps.disconnectAll')}</Button>
+            </SettingRow>
+          ) : null}
         </SettingsCard>
       </SettingsGroup>
-
-      {signedIn ? (
-        <SettingsCard>
-          <SettingRow title={DISCONNECT_APPS_TITLE} description={t('prefs.apps.disconnectAll.desc')}>
-            <Button size="sm" variant="ghost" onClick={signOut}>{t('prefs.apps.disconnectAll')}</Button>
-          </SettingRow>
-        </SettingsCard>
-      ) : null}
 
       <ConnectorsGroup />
     </div>

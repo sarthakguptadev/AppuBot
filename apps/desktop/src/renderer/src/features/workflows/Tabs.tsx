@@ -39,7 +39,7 @@ export function TopBar({ tabs, current, canGo, onGo, readOnly = false, renaming,
   const t = useT();
   return (
     <>
-      <div className="no-drag flex items-center">
+      <div className="page-history no-drag flex items-center">
         <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canGo.back} onClick={() => onGo(-1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
         <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canGo.forward} onClick={() => onGo(1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
       </div>

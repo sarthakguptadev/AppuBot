@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { VAULT_SECRETS, cardBrand, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
+import { VAULT_SECRETS, cardBrand, isAiKeyName, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
 import { ChevronDown, Contact, CreditCard, Eye, EyeOff, KeyRound, LockKeyhole, Unlock, type LucideIcon } from '../../../components/ui/icons';
 import { Button, Dialog, Field, Icon, Input, Menu, Textarea, cn } from '../../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../../components/ui/Tabs';
 import { call } from '../../../lib/actions';
+import { ui } from '../../../lib/store';
 import { useCloudUpToDate, useThisComputer } from '../../cloud/thisComputer';
 import { VAULT_TITLE } from '../nav';
+import { LockedButton, LockedMark, useOwnAiLocked } from '../../billing/Locked';
 import { t, useT } from '../../../lib/i18n';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
@@ -42,10 +44,11 @@ function itemLine(i: VaultItem): string {
 
 function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => void; onRemove: () => void }) {
   const t = useT();
+  const locked = useOwnAiLocked() && item.kind === 'apiKey' && isAiKeyName(item.envName);
   return (
     <div className={cn(SETTINGS_ROW, 'group flex items-center gap-3')}>
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none">
-        <span className="ab-pill squircle flex size-[34px] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
+      <button type="button" onClick={onOpen} className={cn('flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none', locked && 'opacity-55')}>
+        <span className="ab-pill squircle flex size-control shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
           <Icon icon={kindOf(item.kind).icon} size={16} />
         </span>
         <span className="min-w-0">
@@ -53,6 +56,7 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
           <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{itemLine(item)}</span>
         </span>
       </button>
+      {locked ? <LockedMark size={14} /> : null}
       <Button size="xs" variant="ghost" onClick={onOpen}>{t('prefs.vault.edit')}</Button>
       <DeleteButton label={t('prefs.vault.remove', { name: item.name })} onConfirm={onRemove} />
     </div>
@@ -101,14 +105,14 @@ export function VaultSection() {
             {items && !unsealedRemote ? <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>{t('prefs.vault.import')}</Button> : null}
             <Menu
               align="end"
-              trigger={(p) => <Button size="sm" variant="primary" iconRight={ChevronDown} {...p}>{t('prefs.vault.newItem')}</Button>}
+              trigger={(p) => <Button size="sm" variant="secondary" iconRight={ChevronDown} {...p}>{t('prefs.vault.newItem')}</Button>}
               items={kinds.map((k) => ({ label: kindText(k.kind, 'one'), icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
             />
           </span>
         )}
       >
         <div className="flex flex-col gap-3">
-          <div role="tablist" aria-label={t('prefs.vault.show')} className={cn(SEGMENT_TRACK, 'w-fit flex-wrap')}>
+          {items?.length ? <div role="tablist" aria-label={t('prefs.vault.show')} className={cn(SEGMENT_TRACK, 'w-fit flex-wrap')}>
             {tabs.map((tab) => (
               <button
                 key={tab.id} type="button" role="tab" aria-selected={filter === tab.id} onClick={() => setFilter(tab.id)}
@@ -118,7 +122,7 @@ export function VaultSection() {
                 <span className="relative inline-flex items-center gap-2">{tab.label}<span className="font-medium tabular-nums text-muted">{count(tab.id)}</span></span>
               </button>
             ))}
-          </div>
+          </div> : null}
           {!items ? <SectionLoading /> : shown.length ? (
             <SettingsCard>{shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}</SettingsCard>
           ) : (
@@ -127,7 +131,7 @@ export function VaultSection() {
             </SettingsEmptyState>
           )}
           {!encrypted ? (
-            <p className="flex items-start gap-2 px-[13px] text-note leading-[18px] text-muted">
+            <p className="flex items-start gap-2 px-[var(--st-inset)] text-note text-muted">
               <Icon icon={Unlock} size={14} className="mt-0.5 shrink-0" />
               <span>
                 {unsealedRemote
@@ -169,7 +173,7 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
         className={cn('pe-9', mono && 'font-mono text-copy')}
       />
       {saved || value ? (
-        <button type="button" onClick={() => void toggle()} aria-label={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} title={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} className="absolute top-1/2 end-2 ab-pill flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
+        <button type="button" onClick={() => void toggle()} aria-label={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} title={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} className="absolute top-1/2 end-2 ab-pill flex size-control-xs -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
           <Icon icon={shown ? EyeOff : Eye} size={14} />
         </button>
       ) : null}
@@ -210,8 +214,11 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
   const [busy, setBusy] = useState(false);
   const setSecret = (f: VaultSecretField) => (v: string) => setSecrets((s) => ({ ...s, [f]: v }));
   const brand = secrets.number ? cardBrand(secrets.number) : item?.brand;
+  const ownAiLocked = useOwnAiLocked();
+  const locked = ownAiLocked && kind === 'apiKey' && isAiKeyName(envName);
 
   const save = async () => {
+    if (locked) return ui.openPlans();
     if (!name.trim()) return setError(t('prefs.vault.needName'));
     const missing = VAULT_SECRETS[kind].filter((f) => f !== 'cvc' && !item?.secrets.includes(f) && !secrets[f]?.trim());
     if (missing.length) return setError(kind === 'login' ? t('prefs.vault.needPassword') : kind === 'card' ? t('prefs.vault.needNumber') : t('prefs.vault.needKey'));
@@ -245,7 +252,8 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? t('prefs.common.save') : t('prefs.common.add')}</Button>
+          {locked ? <LockedButton variant="primary">{item ? t('prefs.common.save') : t('prefs.common.add')}</LockedButton>
+            : <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? t('prefs.common.save') : t('prefs.common.add')}</Button>}
         </>
       )}
     >
@@ -287,7 +295,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         {kind === 'apiKey' ? (
           <>
             <Field label={t('prefs.vault.envName')} hint={t('prefs.vault.envName.hint')}>
-              <Input value={envName} onChange={(e) => setEnvName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} placeholder="OPENAI_API_KEY" spellCheck={false} className="font-mono text-copy" />
+              <Input value={envName} onChange={(e) => setEnvName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} placeholder={ownAiLocked ? 'GITHUB_TOKEN' : 'OPENAI_API_KEY'} spellCheck={false} className="font-mono text-copy" />
             </Field>
             <Field label={t('prefs.vault.key')}><SecretInput item={item} field="key" value={secrets.key} onChange={setSecret('key')} placeholder="sk-…" /></Field>
           </>
@@ -295,7 +303,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         <Field label={t('prefs.vault.notes')} hint={t('prefs.vault.notes.hint')}>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} maxLength={1000} />
         </Field>
-        {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+        {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
         <button type="submit" hidden />
       </form>
     </Dialog>

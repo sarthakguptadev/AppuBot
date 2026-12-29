@@ -1,39 +1,55 @@
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from './icons';
+import { ChevronLeft, X } from './icons';
 import { cn } from './cn';
 import { Button } from './Button';
 import { t } from '../../lib/i18n';
 import { fadeStyle, useScrollEdges } from './scrollEdges';
 import { leaveFrom } from './leave';
+import { useSettingsSize } from './settingsSize';
+import { SaidHere, useSpot } from './Said';
 
-const stack: string[] = [];
+const stack: { id: string; close?: () => void }[] = [];
+const drop = (id: string) => { const i = stack.findIndex((d) => d.id === id); if (i !== -1) stack.splice(i, 1); };
+const isTop = (id: string) => stack[stack.length - 1]?.id === id;
 /** True when any dialog is open (lets global shortcuts like Esc-to-reject stand down). */
 export function isDialogOpen(): boolean {
   return stack.length > 0;
 }
 
 const watchers = new Set<() => void>();
-const changed = () => { for (const w of watchers) w(); };
+const changed = () => { for (const w of [...watchers]) w(); };
+/** Hears each dialog that opens or closes. */
+export function watchDialogs(heard: () => void): () => void {
+  watchers.add(heard);
+  return () => { watchers.delete(heard); };
+}
+/** What closes each open dialog, the one in front last (the browser's Back on a phone: layout/backSwipe.ts). */
+export function openDialogs(): (() => void)[] {
+  return stack.flatMap((d) => (d.close ? [d.close] : []));
+}
 /** True while any dialog is open, as a hook (What's new waits for them to close before it opens by itself). */
 export function useDialogOpen(): boolean {
-  return useSyncExternalStore((w) => { watchers.add(w); return () => { watchers.delete(w); }; }, isDialogOpen);
+  return useSyncExternalStore(watchDialogs, isDialogOpen);
 }
 
 /**
  * A full-window screen that isn't a `Dialog` counts as one while it is up (the launch gift): what opens by itself
  * (What's new) waits for it, and global shortcuts stand down. It answers whether the screen is the top one (a dialog
- * opened over it takes Esc).
+ * opened over it takes Esc). `onClose`: how it closes, where the browser's Back may close it.
  */
-export function useModalPresence(open: boolean): () => boolean {
+export function useModalPresence(open: boolean, onClose?: () => void): () => boolean {
   const id = useId();
+  const close = useRef(onClose);
+  useLayoutEffect(() => { close.current = onClose; });
+  const closes = !!onClose;
   useEffect(() => {
     if (!open) return;
-    stack.push(id);
+    stack.push({ id, ...(closes ? { close: () => close.current?.() } : {}) });
     changed();
-    return () => { const i = stack.indexOf(id); if (i >= 0) stack.splice(i, 1); changed(); };
-  }, [open, id]);
-  return () => stack[stack.length - 1] === id;
+    return () => { drop(id); changed(); };
+  }, [open, id, closes]);
+  return () => isTop(id);
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,7 +61,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  */
 export const MODAL_BACKDROP = 'bg-[color-mix(in_srgb,var(--ab-content)_64%,transparent)]';
 export const MODAL_SURFACE =
-  'squircle rounded-sheet bg-[var(--ab-content)] text-fg shadow-[0_0_0_1px_var(--ab-hairline),0_25px_50px_-12px_rgba(0,0,0,.4)]';
+  'squircle rounded-sheet bg-[var(--ab-content)] text-fg shadow-[0_0_0_var(--ab-hair)_var(--ab-hairline),0_25px_50px_-12px_rgba(0,0,0,.4)]';
 
 const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
 
@@ -53,6 +69,8 @@ export interface DialogProps {
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
+  /** a step reached from another: an arrow before the title, back to it */
+  onBack?: () => void;
   description?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
@@ -68,8 +86,10 @@ export interface DialogProps {
   instant?: boolean;
 }
 
-function Panel({ onClose, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant }: Omit<DialogProps, 'open'>) {
+function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant }: Omit<DialogProps, 'open'>) {
   const id = useId();
+  const said = useSpot('layer');
+  const settingsSize = useSettingsSize();
   const ref = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [scroller, edges] = useScrollEdges();
@@ -83,7 +103,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
   }, [instant]);
 
   useEffect(() => {
-    stack.push(id);
+    stack.push({ id, close: () => close.current() });
     changed();
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
@@ -91,7 +111,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
     // React's autoFocus focuses its field on mount without leaving an attribute: keep that focus if it's inside
     requestAnimationFrame(() => { if (!el?.contains(document.activeElement)) (first ?? el)?.focus(); });
     const onKey = (e: KeyboardEvent) => {
-      if (stack[stack.length - 1] !== id) return;
+      if (!isTop(id)) return;
       if (e.key === 'Escape') { if (e.defaultPrevented) return; e.preventDefault(); close.current(); return; }
       // a menu inside the dialog handles its own Tab (it closes and gives focus back to its trigger)
       if (e.key === 'Tab' && el && !e.defaultPrevented) {
@@ -110,18 +130,18 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      const i = stack.indexOf(id);
-      if (i !== -1) stack.splice(i, 1);
+      drop(id);
       changed();
       prev?.focus?.();
     };
   }, [id]);
 
   return (
-    <div ref={root} className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div ref={root} className={cn('fixed inset-0 z-50 flex items-center justify-center p-6', settingsSize)}>
       <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
       <div
         ref={ref}
+        {...said.here}
         role="dialog"
         aria-modal="true"
         data-leave="sheet"
@@ -133,17 +153,20 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
         className={cn(MODAL_SURFACE, !instant && 'ab-sheet', 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
-          // Settings' page header, a step down: the title in the system face, semibold, its line under it
-          <div className="flex items-start gap-3 px-6 pt-5 pb-1">
-            <div className="min-w-0 flex-1">
-              {title ? <h2 id={`${id}-title`} className="text-[18px] leading-tight font-semibold tracking-ui text-fg">{title}</h2> : null}
-              {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
+          // Settings' page header, a step down: Back, the title and Close on one line, the arrow and the cross drawn on the
+          // content's own edges (their buttons reach past them), the description under it
+          <div className="px-6 pt-5 pb-1">
+            <div className="flex min-h-6 items-center gap-3">
+              {onBack ? <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={onBack} className="-my-1.5 -ms-3.5 -me-3" /> : null}
+              <div className="min-w-0 flex-1">{title ? <h2 id={`${id}-title`} className="text-title font-semibold tracking-ui text-fg">{title}</h2> : null}</div>
+              {headerAction ? <div className="-my-1.5 shrink-0">{headerAction}</div> : null}
+              {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={onClose} className="-my-1.5 -me-3" /> : null}
             </div>
-            {headerAction}
-            {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={onClose} className="-mt-1 -me-2.5" /> : null}
+            {description ? <p id={`${id}-description`} className="mt-1 text-copy text-muted">{description}</p> : null}
           </div>
         ) : null}
-        <div ref={scroller} style={fadeStyle(edges)} className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}>{children}</div>
+        <div ref={scroller} style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4', bodyClassName)}>{children}</div>
+        <SaidHere spot={said} className="shrink-0 px-6 pt-1 pb-4" />
         {footer ? <div className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
       </div>
     </div>

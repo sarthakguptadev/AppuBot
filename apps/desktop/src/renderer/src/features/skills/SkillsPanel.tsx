@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Skill } from '@appubot/protocol';
-import { BookOpen, GraduationCap, Sparkles, Wand2 } from '../../components/ui/icons';
-import { Badge, Button, EmptyState, Icon, Skeleton, cn, type BadgeTone } from '../../components/ui';
-import { ROW_HOVER } from '../../components/layout/PanelChrome';
-import { call } from '../../lib/actions';
+import type { Bot, Skill } from '@appubot/protocol';
+import { BookOpen, ChevronRight, GraduationCap, Pencil, Sparkles } from '../../components/ui/icons';
+import { Badge, Button, EmptyState, Icon, Skeleton, type BadgeTone } from '../../components/ui';
+import { PanelPage } from '../../components/layout/PanelPage';
+import { PanelCard, PanelScroll } from '../../components/layout/PanelRows';
+import { call, confirm } from '../../lib/actions';
 import { timeAgo } from '@appubot/chat-core';
 import { useNow } from '../../lib/hooks';
 import { getState, selectSelectedBot, selectSelectedThread, setState, ui, upsertBy, useStore } from '../../lib/store';
@@ -11,6 +12,7 @@ import { isLocalId } from '../../lib/outbox';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
+import { ChatMarkdown } from '../chat/Markdown';
 
 export const skillKey = (k: Skill): string => `${k.botId ?? ''}/${k.name}`;
 
@@ -21,6 +23,8 @@ const SOURCE: Record<Skill['source'], { label: string; tone: BadgeTone }> = {
 };
 /** a skill added from the Marketplace */
 const MARKETPLACE = { label: 'marketplace.title', tone: 'success' } as const;
+
+const sourceOf = (k: Skill): { label: string; tone: BadgeTone } => (k.marketplace && k.source === 'user' ? MARKETPLACE : SOURCE[k.source]);
 
 /** "just now" / "5m ago" / "Mar 4" - timeAgo with a readable suffix. */
 export function ago(ts: number | undefined, now = Date.now()): string {
@@ -40,7 +44,23 @@ export function mergeBotSkills(botId: string, list: Skill[]): void {
   });
 }
 
-/** Right-panel list of the selected bot's skills (a click opens one to read or edit), with the Teach CTA on top. */
+/** Asks, then takes a bot's skill away. */
+export function deleteSkill(botId: string, name: string, onGone?: () => void): void {
+  confirm({
+    title: t('routines.delete.title', { name }),
+    body: t('skills.delete.body'),
+    confirmLabel: t('skills.delete.confirm'),
+    danger: true,
+    onConfirm: async () => {
+      const res = await call('skills.delete', { botId, name }, { errorTitle: t('skills.error.delete') });
+      if (!res) return;
+      setState((s) => ({ skills: s.skills.filter((k) => !(k.name === name && (k.botId ?? '') === botId)) }));
+      onGone?.();
+    },
+  });
+}
+
+/** The side panel's Skills page: the bot's skills by name and what each does; a click opens one as a page to read. */
 export function SkillsPanel() {
   const tr = useT();
   const bot = useStore(selectSelectedBot);
@@ -49,7 +69,9 @@ export function SkillsPanel() {
   const [answered, setAnswered] = useState<string | null>(null);
   /** the bot whose list the computer refused to read */
   const [failed, setFailed] = useState<string | null>(null);
-  const now = useNow(60_000);
+  /** the skill whose page was opened last (kept while the page slides away), and whether it is open */
+  const [opened, setOpened] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const botId = bot?.id;
   // the computer on screen's connection: right after switching computers it isn't up yet, so the list waits for it
   // (and comes again once it is) rather than failing
@@ -90,6 +112,8 @@ export function SkillsPanel() {
     [allSkills, botId],
   );
 
+  const skill = skills.find((k) => skillKey(k) === opened);
+
   if (!bot) {
     return (
       <div className="flex h-full flex-col">
@@ -97,56 +121,80 @@ export function SkillsPanel() {
       </div>
     );
   }
-  const open = (k: Skill) => ui.openModal({ kind: 'skill', botId: k.botId ?? bot.id, name: k.name });
-
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-
-        {skills.length === 0 ? (
-          answered !== bot.id && (connected || !readBefore) ? (
-            <Skeleton />
-          ) : failed === bot.id ? (
-            <EmptyState
-              icon={Wand2} title={tr('skills.error.load')}
-              action={<Button size="sm" variant="secondary" onClick={() => { setAnswered(null); void load(bot.id); }}>{tr('chat.failure.retry')}</Button>}
-            />
-          ) : (
-            <EmptyState
-              icon={Wand2}
-              title={tr('skills.empty')}
-              body={tr('skills.empty.body', { name: bot.name })}
-            />
-          )
+    <PanelScroll>
+      {skills.length === 0 ? (
+        answered !== bot.id && (connected || !readBefore) ? (
+          <Skeleton />
+        ) : failed === bot.id ? (
+          <EmptyState
+            icon={BookOpen} title={tr('skills.error.load')}
+            action={<Button size="sm" variant="secondary" onClick={() => { setAnswered(null); void load(bot.id); }}>{tr('chat.failure.retry')}</Button>}
+          />
         ) : (
-          <ul className="flex flex-col gap-px">
-            {skills.map((k) => {
-              const src = k.marketplace && k.source === 'user' ? MARKETPLACE : SOURCE[k.source];
-              return (
-                <li key={skillKey(k)}>
-                  <button
-                    type="button"
-                    onClick={() => open(k)}
-                    className={cn('flex w-full items-start gap-2.5 rounded-row px-2 py-2 text-start outline-none', ROW_HOVER)}
-                  >
-                    <span className="ab-pill mt-px flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2">
-                      <Icon icon={k.source === 'taught' ? GraduationCap : BookOpen} size={15} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate font-mono text-ui font-medium text-fg">{k.name}</span>
-                        <Badge tone={src.tone}>{tr(src.label)}</Badge>
-                      </span>
-                      {k.description ? <span className="mt-0.5 line-clamp-2 text-note leading-snug text-fg-2">{k.description}</span> : null}
-                      <span className="mt-0.5 block text-note text-muted">{tr('skills.updated', { time: ago(k.updatedAt, now) })}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <EmptyState icon={BookOpen} title={tr('skills.empty')} body={tr('skills.empty.body', { name: bot.name })} />
+        )
+      ) : (
+        <PanelCard list>
+          <ul>
+            {skills.map((k) => (
+              <li key={skillKey(k)}>
+                <button type="button" onClick={(e) => { e.currentTarget.focus(); setOpened(skillKey(k)); setReading(true); }} className="panel-item">
+                  <Icon icon={k.source === 'taught' ? GraduationCap : BookOpen} size={18} className="shrink-0 text-fg-2" />
+                  <span className="min-w-0 flex-1">
+                    <span className="panel-item-title">{k.name}</span>
+                    <span dir="auto" className="panel-item-sub line-clamp-2">{k.description || tr(sourceOf(k).label)}</span>
+                  </span>
+                  <Icon icon={ChevronRight} size={16} className="shrink-0 text-muted" data-rtl-mirror="" />
+                </button>
+              </li>
+            ))}
           </ul>
-        )}
+        </PanelCard>
+      )}
+      <PanelPage open={reading && !!skill} title={skill?.name ?? ''} onBack={() => setReading(false)}>
+        {skill ? <SkillPage key={skillKey(skill)} bot={bot} skill={skill} /> : null}
+      </PanelPage>
+    </PanelScroll>
+  );
+}
+
+/** One skill to read: where it comes from, what it does, its steps and its file; one of the bot's own can be edited or deleted. */
+function SkillPage({ bot, skill: k }: { bot: Bot; skill: Skill }) {
+  const t = useT();
+  const now = useNow(60_000);
+  const botId = k.botId ?? bot.id;
+  const [body, setBody] = useState(k.body);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // read when it opens, and again once it was changed here or by the bot
+  useEffect(() => {
+    let alive = true;
+    setFailed(false);
+    void call('skills.get', { botId, name: k.name }, { errorTitle: t('skills.error.loadOne') }).then((got) => {
+      if (!alive) return;
+      if (got) setBody(got.body ?? ''); else setFailed(true);
+    });
+    return () => { alive = false; };
+  }, [botId, k.name, k.updatedAt, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const source = sourceOf(k);
+  return (
+    <PanelScroll>
+      <div className="flex flex-wrap gap-1.5 px-1">
+        <Badge tone={source.tone}>{t(source.label)}</Badge>
+        <Badge>{t('skills.updated', { time: ago(k.updatedAt, now) })}</Badge>
       </div>
-    </div>
+      {k.description ? <p dir="auto" className="px-1 text-copy text-fg-2 select-text">{k.description}</p> : null}
+      {body === undefined
+        ? failed ? <Button size="sm" variant="secondary" className="self-start" onClick={() => setAttempt((n) => n + 1)}>{t('chat.failure.retry')}</Button> : <Skeleton rows={[64, 82, 48, 70]} icon={false} />
+        : body.trim() ? <ChatMarkdown text={body} className="panel-doc px-1" /> : <p className="px-1 text-ui text-muted">{t('skills.noContent')}</p>}
+      {k.path ? <PanelCard className="px-3.5 py-2.5"><span dir="ltr" className="block font-mono text-note break-all text-muted select-text">{k.path}</span></PanelCard> : null}
+      {k.source !== 'bundled' && k.botId ? (
+        <div className="flex gap-2.5">
+          <Button variant="danger" onClick={() => deleteSkill(botId, k.name)}>{t('common.delete')}</Button>
+          <Button variant="secondary" icon={Pencil} className="flex-1" onClick={() => ui.openModal({ kind: 'skill', botId, name: k.name })}>{t('skills.edit')}</Button>
+        </div>
+      ) : null}
+    </PanelScroll>
   );
 }

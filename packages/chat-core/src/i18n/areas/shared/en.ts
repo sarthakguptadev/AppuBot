@@ -423,6 +423,7 @@ export const en = {
   'shared.turn.network.body': 'Something it needed didn’t answer. It usually passes.',
   'shared.turn.stopped.title': '{agent} stopped before it finished',
   'shared.turn.stopped.body': 'It starts again with your next message.',
+  'shared.turn.plan.title': 'Join a plan to chat with {bot}',
   'shared.turn.other.title': '{bot} couldn’t finish',
   'shared.turn.other.body': 'Something went wrong on the way.',
 
@@ -443,6 +444,9 @@ export const en = {
   'shared.approval.fetch': 'fetch from the web',
   // {action}: what it would do on screen, as the computer reports it
   'shared.approval.computer': 'use your computer ({action})',
+  'shared.approval.computerOn': 'use {device} ({action})',
+  // {action}: any of these; {device}: the name the person gave the computer or laptop it would be done on
+  'shared.approval.on': '{action} on {device}',
   'shared.approval.ask': 'ask you a question',
   'shared.approval.something': 'do something',
   'shared.approval.useApp': 'use {app}',
@@ -952,7 +956,7 @@ export const en = {
   'shared.plan.seatsUpTo': 'Up to {count} users',
   // a plan card where bots work in the cloud; the first is the small line under a number ("500" "Usage Credits a month")
   'shared.plan.creditsMonth': 'Usage Credits a month',
-  'shared.plan.creditsFor': 'Credits pay for cloud computers and Claude',
+  'shared.plan.creditsFor': 'Credits pay for cloud computers and AI',
   'shared.plan.computersAtOnce_one': '{count} cloud computer at once',
   'shared.plan.computersAtOnce_other': '{count} cloud computers at once',
   'shared.plan.noMessageLimits': 'No message limits',
@@ -960,6 +964,8 @@ export const en = {
   'shared.plan.free.cloudDays_other': '{count} days in the cloud',
   'shared.plan.free.credits_one': '{count} Usage Credit for a cloud computer',
   'shared.plan.free.credits_other': '{count} Usage Credits for a cloud computer',
+  'shared.plan.free.aiCredits_one': '{count} Usage Credit for AI (DeepSeek)',
+  'shared.plan.free.aiCredits_other': '{count} Usage Credits for AI (DeepSeek)',
   'shared.paywall.contact': 'Need more than {count} people, or want to self-host?',
   'shared.paywall.contactUs': 'Contact us',
   'shared.workspace.full': 'Your {plan} plan takes up to {count} people.',
@@ -1047,7 +1053,8 @@ export const en = {
   'shared.credit.used.instrumentSans': 'The face of headings in the phone app and on the install screens. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'The face of code, commands and file names. SIL Open Font License 1.1.',
   'shared.credit.used.inter': 'Text where the system\'s own face isn\'t there. SIL Open Font License 1.1.',
-  'shared.credit.used.hugeicons': 'The icons across both apps (its free set).',
+  'shared.credit.used.lucide': 'The desktop app\'s icons.',
+  'shared.credit.used.hugeicons': 'The phone app\'s icons (its free set).',
   'shared.credit.used.agentClientProtocol': 'How AppuBot talks to every agent, and the registry behind More agents.',
   'shared.credit.used.cua': 'Computer use: how a bot sees and works an app\'s window.',
   'shared.credit.used.sherpaOnnx': 'Hearing and speaking on your own computer.',

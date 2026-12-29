@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { MotionConfig } from 'motion/react';
 import { ConnectionOverlay, Splash } from './components/layout/Connection';
+import { StartDone } from './components/layout/StartScreen';
 import { UpdateRequired } from './components/layout/UpdateRequired';
 import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
@@ -18,6 +19,8 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
+import { IS_WEB } from './lib/platform';
+import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openSettingsHere } from './features/cloud/allComputers';
 import { openOnComputer } from './features/cloud/openOn';
@@ -35,6 +38,8 @@ import { signInGated, useSignInGate } from './features/cloud/signInFirst';
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));
+
+if (IS_WEB) watchPresses();
 
 export default function App() {
   const { error } = useGatewayBoot();
@@ -110,8 +115,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {!hydrated || placing || gate === 'wait' ? <Splash error={error} />
-        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /></Suspense>
-          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
+        : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone /></Suspense>
+          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone /></Suspense>}
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}

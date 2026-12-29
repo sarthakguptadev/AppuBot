@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Snapshot, TeachSession } from '@appubot/protocol';
 
 vi.mock('./native', () => ({ native: () => ({ version: '1' }) }));
-vi.mock('./platform', () => ({ MACHINE: 'Mac' }));
+vi.mock('./platform', () => ({ MACHINE: 'Mac', IS_WEB: false }));
 const status = vi.fn<() => Promise<TeachSession | null>>();
 vi.mock('./gateway', async (orig) => ({
   ...(await orig<typeof import('./gateway')>()),

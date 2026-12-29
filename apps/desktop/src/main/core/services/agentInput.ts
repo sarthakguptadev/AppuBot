@@ -50,7 +50,8 @@ export function inputCard(ask: ElicitationAsk): InputCard | null {
 
   // one thing asked: a question in the chat, answered with a choice or in words
   if (one) {
-    const question = one.description ?? one.title ?? (message || t('main.agentInput.aQuestion'));
+    // Claude Code asks one question in the form's message, its field's title only a word on what it is about
+    const question = one.description ?? (message && !BLAND.test(message) ? message : one.title) ?? (message || t('main.agentInput.aQuestion'));
     const twin = twins.get(one.id);
     if (one.kind === 'choice' && twin) {
       return {

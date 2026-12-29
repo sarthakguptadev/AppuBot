@@ -102,7 +102,7 @@ export function DesktopView() {
   }, [open, team, screen, sandbox, teach, signIn]);
 
   return (
-    <ScreenViewerShell open={open} from={from} label={teach ? t('cloud.screen.showOn', { name: title }) : title}>
+    <ScreenViewerShell open={open} onClose={closeCloudDesktop} from={from} label={teach ? t('cloud.screen.showOn', { name: title }) : title}>
       <Viewer teach={teach} signIn={signIn} />
     </ScreenViewerShell>
   );
@@ -111,6 +111,7 @@ export function DesktopView() {
 function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   const t = useT();
   const team = useCloudDesktop((s) => s.team);
+  const bot = useCloudDesktop((s) => s.screen);
   const step = useSandboxStep(useCloudDesktop((s) => s.sandbox));
   // false while it fades out after closing: the picture goes back to the preview at once
   const open = useCloudDesktop((s) => s.open);
@@ -190,6 +191,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   return (
     <ScreenViewerBody
       onClose={close}
+      botId={bot}
       fb={fb}
       // noVNC would refit a frame later on its own: fit it before this paints
       onFit={() => refitScreen()}

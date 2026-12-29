@@ -1,12 +1,13 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { parseConnectorImport, type Connector, type ConnectorSave, type ConnectorTransport } from '@appubot/protocol';
-import { ChevronLeft, ChevronRight, ClipboardPaste, Globe, LogIn, LogOut, Pencil, Plus, RefreshCw, Terminal, Trash2, X, type IconComponent } from '../../components/ui/icons';
+import { ChevronRight, ClipboardPaste, Globe, LogIn, LogOut, Pencil, Plus, RefreshCw, Terminal, Trash2, X, type IconComponent } from '../../components/ui/icons';
 import {
   BotAvatar, Button, CardSection, Dialog, FIELD_HINT, FIELD_LABEL, Field, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION,
   SETTINGS_ROW_TITLE, SettingsSegmented, Spinner, StatusDot, Switch, Textarea, cn,
 } from '../../components/ui';
-import { pushToast, useStore } from '../../lib/store';
+import { useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { checkConnector, removeConnector, saveConnector, setConnectorBots, setConnectorTool, signInConnector, signOutConnector, useConnector } from './connectorsData';
 import { connectorSummary, joinArgs, splitArgs } from './connectorText';
 import { tn, useT } from '../../lib/i18n';
@@ -172,7 +173,7 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
           </Field>
           <div className="flex flex-col gap-1.5">
             <span className={FIELD_LABEL}>{tr('apps.cd.connection')}</span>
-            <SettingsSegmented label={tr('apps.cd.connection')} value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
+            <SettingsSegmented fill label={tr('apps.cd.connection')} value={transport} onChange={setTransport} options={[{ value: 'http', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]} />
             <span className={FIELD_HINT}>{tr('apps.cd.connection.hint')}</span>
           </div>
           <Pairs
@@ -197,7 +198,7 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
           />
         </>
       )}
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={edit ? undefined : Plus} loading={busy}>{edit ? tr('routines.dialog.save') : tr('apps.cd.add')}</Button>
       </FooterActions>
@@ -223,7 +224,7 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
     for (const c of found.connectors) { const s = await saveConnector(c); if (s) saved.push(s); }
     setBusy(false);
     if (!saved.length) return;
-    pushToast({ title: saved.length === 1 ? tr('apps.cd.added', { name: saved[0]!.name }) : tn('apps.cd.addedN', saved.length), level: 'success' });
+    pushDone({ title: saved.length === 1 ? tr('apps.cd.added', { name: saved[0]!.name }) : tn('apps.cd.addedN', saved.length), level: 'success' });
     onDone(saved.length === 1 ? saved[0] : undefined);
   };
   return (
@@ -248,7 +249,7 @@ function PasteForm({ onDone, actions }: { onDone: (first?: Connector) => void; a
           ))}
         </CardSection>
       ) : null}
-      {found?.problems.length ? <ul className="selectable space-y-1 text-ui leading-snug text-danger">{found.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
+      {found?.problems.length ? <ul className="selectable space-y-1 text-ui text-danger">{found.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy} disabled={!found?.connectors.length}>
           {found?.connectors.length === 1 ? tr('apps.cd.add') : found?.connectors.length ? tn('apps.cd.addN', found.connectors.length) : tr('apps.cd.addSome')}
@@ -362,7 +363,7 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const actions: Actions = { at: footer, formId: useId(), onCancel: step.kind === 'form' && step.edit ? () => setStep({ kind: 'view', id: step.edit!.id }) : onClose };
   const back = step.kind === 'form' || step.kind === 'paste' ? (step.kind === 'form' && step.edit ? { kind: 'view' as const, id: step.edit.id } : start.kind === 'menu' ? { kind: 'menu' as const } : null) : null;
-  const text = step.kind === 'menu' ? { title: tr('apps.cd.addTitle'), description: tr('apps.cd.addTitle.desc') }
+  const text = step.kind === 'menu' ? { title: tr('apps.cd.addTitle'), description: undefined }
     : step.kind === 'paste' ? { title: tr('apps.cd.paste'), description: tr('apps.cd.paste.desc') }
       : step.kind === 'form' ? (step.edit ? { title: tr('apps.cd.edit', { name: step.edit.name }), description: undefined } : step.transport === 'remote'
         ? { title: tr('apps.cd.remote'), description: tr('apps.cd.remote.desc') }
@@ -373,12 +374,8 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
       open
       onClose={onClose}
       size={step.kind === 'view' ? 'lg' : 'md'}
-      title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : back ? (
-        <span className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={tr('common.back')} onClick={() => setStep(back)} className="-ms-2" />
-          {text.title}
-        </span>
-      ) : text.title}
+      title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : text.title}
+      onBack={back ? () => setStep(back) : undefined}
       description={text.description}
       footer={step.kind === 'form' || step.kind === 'paste' ? <div ref={setFooter} className="contents" /> : undefined}
     >

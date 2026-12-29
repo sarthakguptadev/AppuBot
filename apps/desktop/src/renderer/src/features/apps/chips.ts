@@ -30,7 +30,8 @@ export function useChipFit(chips: unknown, gap: number, moreRoom: number): [Reac
     const list = row?.firstElementChild;
     if (!row || !list) return;
     const measure = () => {
-      const { count, width } = chipsThatFit(Array.from(list.children, (k) => (k as HTMLElement).offsetWidth), row.clientWidth, gap, moreRoom);
+      // rounded up: a line even a fraction too short wraps its last chip out of sight, and More doesn't have it
+      const { count, width } = chipsThatFit(Array.from(list.children, (k) => Math.ceil(parseFloat(getComputedStyle(k).width))), row.clientWidth, gap, moreRoom);
       setFit((was) => (was.count === count && was.width === width ? was : { count, width }));
     };
     measure();

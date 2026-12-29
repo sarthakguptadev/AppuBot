@@ -39,7 +39,7 @@ describe('the computer on demand in the Computer tab', () => {
     expect(card({ phase: 'starting' })).toBe('waking');
     expect(card({ phase: 'restoring' })).toBe('waking');
     expect(screenCard({ ...sandboxScreenState({ phase: 'starting' }, 'connected'), phase: 'idle' }).title).toBe('Starting');
-    expect(screenCard({ ...sandboxScreenState({ phase: 'restoring' }, 'connected'), phase: 'idle' }).title).toBe('Restoring files');
+    expect(screenCard({ ...sandboxScreenState({ phase: 'restoring' }, 'connected'), phase: 'idle' }).title).toBe('Starting');
     expect(mayStream(sandboxScreenState({ phase: 'none' }, 'connected'))).toBe(false);
     expect(mayStream(sandboxScreenState({ phase: 'ready' }, 'connected'))).toBe(true);
   });

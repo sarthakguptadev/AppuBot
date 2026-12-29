@@ -5,7 +5,7 @@
 // The speech model downloads on first use (the chat's notice shows how far).
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { VOICE_MAX_SECONDS } from '@appubot/protocol';
-import { ArrowUp, Check, MicSolid, VoiceWave, X } from '../../components/ui/icons';
+import { ArrowUp, AudioLines, Check, Mic, X } from '../../components/ui/icons';
 import { Icon, Spinner, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { errorMessage, gateway, localGateway, rpc } from '../../lib/gateway';
@@ -22,7 +22,7 @@ type DictationState = 'idle' | 'opening' | 'recording' | 'transcribing';
 
 /** A quiet round control in the composer: a faint fill and hairline, the glyph a step back from the text (+, the mic, ✕). */
 export const QUIET_ROUND =
-  'ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg/[.06] text-fg/60 shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--ab-fg)_9%,transparent)] hover:bg-fg/10 hover:text-fg focus-visible:outline-none disabled:opacity-50';
+  'chat-quiet ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg/[.06] text-fg/60 shadow-[inset_0_0_0_.5px_color-mix(in_srgb,var(--ab-fg)_9%,transparent)] hover:bg-fg/10 hover:text-fg focus-visible:outline-none disabled:opacity-50';
 
 /** how many bars the listening strip draws: the newest on the right */
 const BARS = 18;
@@ -228,7 +228,7 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
         style={round ? style : undefined}
         className={round ? className : cn(QUIET_ROUND, className)}
       >
-        {state === 'transcribing' || state === 'opening' ? <Spinner size={13} /> : <Icon icon={round ? VoiceWave : MicSolid} size={16} />}
+        {state === 'transcribing' || state === 'opening' ? <Spinner size={13} /> : <Icon icon={round ? AudioLines : Mic} size={16} />}
       </button>
     </Tooltip>
   );

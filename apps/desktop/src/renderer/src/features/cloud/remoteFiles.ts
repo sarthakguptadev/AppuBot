@@ -4,23 +4,31 @@
  * in Finder). The pure part is remoteFileCore.ts; main's cache is electron/remoteFiles.ts (`native().remoteFile`).
  *
  * The bytes come through the computer's end-to-end channel: the same `directSession` the cloud client runs on (one per
- * computer, so no second connection) with its device token, `GET /files/:id` (the phone's way).
+ * computer, so no second connection) with its device token, `GET /files/:id` (the phone's way); the account's brain
+ * answers the same path on its gateway, with the session (brain/brainWire.ts).
  * A main older than this window (a dev reload) has no cache: the bytes stay here and Open/Download let the browser
  * engine save them.
  */
+import { blobUrl, dropBlobUrl, isSmall } from '../../lib/blobUrl';
+import { IS_WEB } from '../../lib/platform';
 import { create } from 'zustand';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GatewayClient, cloudDirectUrl, directSession, relaySession } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type CloudServerConnection, type FileAttachment } from '@appubot/protocol';
+import { onBrain } from '@appubot/chat-core';
 import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
+import { brainTransport, onPictureSent } from '../brain/brainWire';
 import { cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
 import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
 import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, refKey, remoteRef, type RemoteFileDeps, type RemoteProgress, type RemoteRef } from './remoteFileCore';
 import { forgetShown } from '../../lib/imageCache';
+import { markDeleted, saysDeleted, useDeletedFiles } from '../../lib/deletedFiles';
+import { cloudWords } from './cloudWords';
+import { smallPicture } from './pictures';
 
 export { progressLabel } from './remoteFileCore';
 
@@ -29,8 +37,10 @@ interface RemoteFilesState {
   progress: Record<string, RemoteProgress>;
   /** blob: URLs of pictures and clips shown, by `refKey` */
   srcs: Record<string, string>;
+  /** pictures and clips that couldn't be had, by `refKey`: how many times running, and when last */
+  failed: Record<string, { n: number; at: number }>;
 }
-export const useRemoteFiles = create<RemoteFilesState>()(() => ({ progress: {}, srcs: {} }));
+export const useRemoteFiles = create<RemoteFilesState>()(() => ({ progress: {}, srcs: {}, failed: {} }));
 
 /** the team behind each cache name (`computerKey` folds a team id into a file-safe name) */
 const teams = new Map<string, string | undefined>();
@@ -76,6 +86,9 @@ const onScreen = (ref: RemoteRef): boolean => {
   return l.computer === 'cloud' && computerKey(l.team) === ref.computer;
 };
 
+/** small copies are made one at a time */
+let making: Promise<void> = Promise.resolve();
+
 const deps: Omit<RemoteFileDeps, 'disk'> = {
   connected: () => cloudGateway()?.state === 'connected',
   wake: async () => {
@@ -85,10 +98,19 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
   fetchBytes: async (ref, onProgress) => {
     const client = cloudGateway();
     if (mock() || (client && !(client instanceof GatewayClient))) {
-      if (!client) throw new Error(t('cloud.files.notConnected'));
+      if (!client) throw new Error(cloudWords('cloud.files.notConnected'));
       return new Uint8Array(await (await cloudFileBlob(client, ref)).arrayBuffer());
     }
-    const info = await connectionOf(teamOf(ref));
+    const team = teamOf(ref);
+    // the account's brain (its own, a shared plan's) has no channel of its own: its gateway, with the session
+    if (onBrain(useCloud.getState().view, team)) {
+      const res = await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}?download=1`);
+      if (await saysDeleted(res)) markDeleted(ref.computer, [ref.id]);
+      if (res.status === 404) throw new Error(t('cloud.files.gone'));
+      if (!res.ok) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
+      return new Uint8Array(await res.arrayBuffer());
+    }
+    const info = await connectionOf(team);
     const macKey = info ? fromBase64Url(info.key) : null;
     if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
     // a server's files come through its room on AppuBot Connect, a cloud computer's straight from its public port
@@ -101,6 +123,28 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     if (res.status !== 200) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
     return res.body;
   },
+  // only the account's brain keeps small copies, and only a browser has no disk of its own for them
+  ...(IS_WEB ? {
+    fetchShown: async (ref) => {
+      const team = teamOf(ref);
+      if (mock() || !onBrain(useCloud.getState().view, team)) return null;
+      const res = await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}?small=1`);
+      if (await saysDeleted(res)) markDeleted(ref.computer, [ref.id]);
+      if (res.status === 404) throw new Error(t('cloud.files.gone'));
+      if (!res.ok) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
+      const kind = res.headers.get('x-appubot-small');
+      const mimeType = res.headers.get('content-type') ?? undefined;
+      return { bytes: new Uint8Array(await res.arrayBuffer()), ...(mimeType ? { mimeType } : {}), small: kind === 'yes', none: kind === 'none' };
+    },
+    giveSmall: (ref, bytes, mimeType) => {
+      const team = teamOf(ref);
+      making = making.then(async () => {
+        if (!onBrain(useCloud.getState().view, team)) return;
+        const small = await smallPicture(bytes, mimeType);
+        if (small) await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}/small`, { method: 'POST', body: small, headers: { 'content-type': small.type } });
+      }).catch((e: unknown) => console.warn('[cloud] small copy', ref.id, errorMessage(e)));
+    },
+  } satisfies Partial<RemoteFileDeps> : {}),
   onProgress: (key, p) => useRemoteFiles.setState((s) => {
     const progress = { ...s.progress };
     if (p) progress[key] = p; else delete progress[key];
@@ -148,23 +192,27 @@ async function makeThumb(bytes: Uint8Array, mimeType: string): Promise<Uint8Arra
 }
 
 const loader = new RemoteFileLoader({ ...deps, makeThumb, get disk() { return disk(); } });
+onPictureSent((account, id, bytes, mimeType) => {
+  const computer = computerKey(account);
+  teams.set(computer, account);
+  loader.sent({ computer, id, name: id }, bytes, mimeType);
+});
 
 /* ---------- thumbnails and players ---------- */
 
 const SRCS_MAX = 300;
-/** previews asked for, and when one last failed (tried again after a while or when the computer connects) */
+/** previews asked for; one that failed is tried again while it is on screen, less and less often, and when the computer connects */
 const previewing = new Set<string>();
-const failedAt = new Map<string, number>();
-const RETRY_MS = 30_000;
+const RETRY_MS = [5_000, 30_000, 120_000, 600_000];
 
-function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+function showBytes(key: string, bytes: Uint8Array, mimeType: string, whole?: () => Promise<Blob>): void {
+  const url = blobUrl(new Blob([new Uint8Array(bytes)], { type: mimeType }), whole);
   useRemoteFiles.setState((s) => {
     const srcs = { ...s.srcs, [key]: url };
     const keys = Object.keys(srcs);
     const dropped = new Set<string>();
     for (const k of keys.slice(0, Math.max(0, keys.length - SRCS_MAX))) {
-      URL.revokeObjectURL(srcs[k]!);
+      dropBlobUrl(srcs[k]!);
       dropped.add(srcs[k]!);
       delete srcs[k];
     }
@@ -173,20 +221,28 @@ function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
   });
 }
 
+/** the picture a small copy stands for */
+async function wholeOf(ref: RemoteRef, mimeType: string): Promise<Blob> {
+  const got = await bring(ref);
+  if (!got.bytes) throw new Error(t('cloud.files.downloadFailedName', { name: ref.name }));
+  return new Blob([new Uint8Array(got.bytes)], { type: mimeType });
+}
+
 function loadPreview(ref: RemoteRef, mimeType: string): void {
   const key = refKey(ref);
   if (previewing.has(key) || useRemoteFiles.getState().srcs[key]) return;
-  const failed = failedAt.get(key);
-  if (failed && Date.now() - failed < RETRY_MS) return;
   previewing.add(key);
   void loader.show(ref, mimeType)
-    .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType); })
-    .catch((e: unknown) => { failedAt.set(key, Date.now()); console.warn('[cloud] preview', ref.id, errorMessage(e)); })
+    .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType, p.thumb && !disk() ? () => wholeOf(ref, mimeType) : undefined); })
+    .catch((e: unknown) => {
+      useRemoteFiles.setState((s) => ({ failed: { ...s.failed, [key]: { n: (s.failed[key]?.n ?? 0) + 1, at: Date.now() } } }));
+      console.warn('[cloud] preview', ref.id, errorMessage(e));
+    })
     .finally(() => previewing.delete(key));
 }
 
 // a computer coming up (woken, reconnected) tries what couldn't be shown before
-useCloudLink.subscribe((s, prev) => { if (s.conn === 'connected' && prev.conn !== 'connected') failedAt.clear(); });
+useCloudLink.subscribe((s, prev) => { if (s.conn === 'connected' && prev.conn !== 'connected') useRemoteFiles.setState({ failed: {} }); });
 
 /**
  * A file's picture or player source in the chat. This Mac's: its gateway URL as before. A remote computer's: from
@@ -198,12 +254,57 @@ export function useFileSrc(file: Partial<Pick<FileAttachment, 'id' | 'name' | 's
   const ref = useMemo(() => (computer && !mock() ? remoteRef(computer, file) : null), [computer, file.id, file.url, file.name, file.size]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = ref ? refKey(ref) : null;
   const src = useRemoteFiles((s) => (key ? s.srcs[key] : undefined));
+  const failed = useRemoteFiles((s) => (key ? s.failed[key] : undefined));
   const show = !!ref && previewable(file);
   useEffect(() => {
-    if (ref && show && !src) loadPreview(ref, file.mimeType);
-  }, [key, show, src, conn]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ref || !show || src) return;
+    const wait = failed ? failed.at + RETRY_MS[Math.min(failed.n, RETRY_MS.length) - 1]! - Date.now() : 0;
+    if (wait <= 0) { loadPreview(ref, file.mimeType); return; }
+    const timer = setTimeout(() => loadPreview(ref, file.mimeType), wait);
+    return () => clearTimeout(timer);
+  }, [key, show, src, conn, failed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ref) return /^(data:|blob:|https?:)/.test(file.url) || computer === null || mock() ? fileUrl(file) : '';
   return src ?? '';
+}
+
+export interface OpenedFile { src: string; blob: Blob | null; failed: boolean }
+const NOT_HERE: OpenedFile = { src: '', blob: null, failed: false };
+
+/**
+ * An opened file in the viewer. The person asked for it, so a remote computer's is brought over whatever its kind or
+ * size (a sleeping computer is woken), unless the chat shows it already. `bytes`: the viewer reads it rather than plays
+ * it, and gets the `blob`, since the window's own rules don't let it fetch a blob: address. `failed`: it couldn't be
+ * brought; a new `attempt` tries again.
+ */
+export function useOpenedFile(file: FileAttachment, o: { on: boolean; bytes: boolean; attempt: number }): OpenedFile {
+  const shown = useFileSrc(file);
+  const computer = useRemoteComputer();
+  const [opened, setOpened] = useState(NOT_HERE);
+  // one the chat shows from its small copy is brought whole
+  const bringing = o.on && !!computer && !mock() && (o.bytes || !shown || isSmall(shown));
+  useEffect(() => {
+    if (!bringing) return;
+    let alive = true;
+    let made = '';
+    fileBytes(file).then(
+      (bytes) => {
+        if (!alive) return;
+        const blob = new Blob([new Uint8Array(bytes)], { type: file.mimeType });
+        made = blobUrl(blob);
+        setOpened({ src: made, blob, failed: false });
+      },
+      (e: unknown) => {
+        console.warn('[cloud] open', file.id, errorMessage(e));
+        if (alive) setOpened({ ...NOT_HERE, failed: true });
+      },
+    );
+    return () => {
+      alive = false;
+      if (made) dropBlobUrl(made);
+      setOpened(NOT_HERE);
+    };
+  }, [bringing, computer, file.id, o.attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  return bringing ? opened : { ...NOT_HERE, src: shown };
 }
 
 /** A file's progress while it comes over ("Waking…", "Downloading 45%"), for its card. */
@@ -217,7 +318,10 @@ export function useFileProgress(file: Partial<Pick<FileAttachment, 'id' | 'url'>
 
 /** The browser engine saves bytes where main can't (it asks where). */
 export function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
-  const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }));
+  saveBlob(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }), name);
+}
+export function saveBlob(blob: Blob, name: string): void {
+  const href = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = href;
   a.download = name;
@@ -297,6 +401,16 @@ export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id'
 
 /* ---------- forgetting ---------- */
 
+// deleted files: the window's own copies of them go too
+useDeletedFiles.subscribe(({ files }) => {
+  loader.forget(files);
+  const dropped = Object.entries(useRemoteFiles.getState().srcs).filter(([k]) => files.has(k)).map(([, src]) => src);
+  if (!dropped.length) return;
+  useRemoteFiles.setState((s) => ({ srcs: Object.fromEntries(Object.entries(s.srcs).filter(([k]) => !files.has(k))) }));
+  for (const src of dropped) dropBlobUrl(src);
+  forgetShown((src) => dropped.includes(src));
+});
+
 // signed out, or off a team: that computer's copies leave this Mac (and the window's pictures of them)
 useCloud.subscribe((s, prev) => {
   const lost = lostComputers(prev.view, s.view);
@@ -310,7 +424,7 @@ useCloud.subscribe((s, prev) => {
   useRemoteFiles.setState((st) => {
     const srcs = { ...st.srcs };
     for (const k of Object.keys(srcs)) {
-      if (lost === 'all' || lost.some((c) => k.startsWith(`${c}:`))) { URL.revokeObjectURL(srcs[k]!); const gone = srcs[k]!; forgetShown((src) => src === gone); delete srcs[k]; }
+      if (lost === 'all' || lost.some((c) => k.startsWith(`${c}:`))) { dropBlobUrl(srcs[k]!); const gone = srcs[k]!; forgetShown((src) => src === gone); delete srcs[k]; }
     }
     return { srcs };
   });

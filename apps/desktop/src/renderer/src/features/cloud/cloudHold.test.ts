@@ -19,6 +19,12 @@ describe('cloudHold: when the desktop keeps the cloud computer connected', () =>
     expect(holdsCloud({ visible: false, focused: true, sinceLookMs: 0 })).toBe(false);
     expect(holdLeftMs({ visible: false, focused: true, sinceLookMs: 0 })).toBe(0);
   });
+  it('hidden, on a connection that keeps nothing awake: IDLE_CLOSE_MS, so a quick return opens nothing again', () => {
+    expect(holdsCloud({ visible: false, focused: false, sinceLookMs: 4 * M, free: true })).toBe(true);
+    expect(holdsCloud({ visible: false, focused: true, sinceLookMs: IDLE_CLOSE_MS, free: true })).toBe(false);
+    expect(holdLeftMs({ visible: false, focused: true, sinceLookMs: 4 * M, free: true })).toBe(M);
+    expect(holdsCloud({ visible: true, focused: true, sinceLookMs: 20 * M, free: true })).toBe(true);
+  });
   it('the values: 5 min behind, 30 min in front', () => {
     expect(IDLE_CLOSE_MS).toBe(5 * M);
     expect(AWAY_MS).toBe(30 * M);

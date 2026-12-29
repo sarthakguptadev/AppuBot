@@ -121,6 +121,8 @@ export const MacFilesLinkParamsSchema = z.object({
   connectKey: z.string().min(16).max(120),
   /** the lending computer's name ("Sarthak’s MacBook Pro") */
   name: z.string().trim().min(1).max(120),
+  /** the lending computer has one level for every bot there (`LAPTOP_BOTS`): it becomes one of the person's devices (`workDevices.ts`) */
+  everyBot: z.boolean().optional(),
 });
 
 /** the lending computer as the reading one knows it (never the token) */
@@ -184,6 +186,12 @@ export const CONTROL_RUN_DEFAULT_SEC = 120;
 export const CONTROL_RUN_MAX_SEC = 600;
 /** how many bots one computer keeps levels for */
 export const CONTROL_BOTS_MAX = 100;
+
+/**
+ * The `botId` that stands for every bot of an account in the cloud, where a laptop is a device any of them may use: the
+ * laptop's app gives it a level (`macLink.setControl`), and each request comes with it and the acting bot's own name.
+ */
+export const LAPTOP_BOTS = 'every-bot';
 
 /** what a bot there may do here: nothing (`off`, every bot until the person picks), ask first, or everything */
 export const ControlLevel = z.enum(['off', 'ask', 'full']);

@@ -1,8 +1,11 @@
 // Moving between chats and pages from the keyboard, the mouse and the top bar's arrows (MainLayout.tsx, PageHeader.tsx):
 // back and forward through the places opened (chatHistory.ts), and the previous or next chat in the sidebar's list.
 import { useSyncExternalStore } from 'react';
-import { getState, ui, useStore, type AppState, type MainPage } from '../../lib/store';
-import { EMPTY_HISTORY, samePlace, step, visit, type History, type Place } from './chatHistory';
+import { TAB_ROW } from '../../lib/tabRow';
+import { getState, ui, useStore, type AppState } from '../../lib/store';
+import { EMPTY_HISTORY, samePlace, step, visit, type History } from './chatHistory';
+import { historyInFront, placeExists as exists, stepTab, useChatTabs } from './chatTabState';
+import { placeOf, showPlace } from './places';
 
 /** ⌘[ and ⌘] on a Mac, Alt+← and Alt+→ elsewhere (mirrored when the interface reads right to left) */
 export function historyKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac: boolean, rtl = false): 'back' | 'forward' | undefined {
@@ -33,10 +36,7 @@ export function chatRowAt<T>(rows: readonly T[], current: (row: T) => boolean, b
   return rows[at + by];
 }
 
-export const placeOf = (s: Pick<AppState, 'mainPage' | 'selectedBotId' | 'selectedGroupId' | 'selectedThreadId'>): Place => ({
-  page: s.mainPage, botId: s.selectedBotId, groupId: s.selectedGroupId, threadId: s.selectedGroupId ? null : s.selectedThreadId,
-});
-
+/** the whole window's places, where the tabs aren't a row; in the row each tab has its own (chatTabState.ts) */
 let history: History = EMPTY_HISTORY;
 let moving = false;
 let watching: (() => void) | null = null;
@@ -45,6 +45,7 @@ const changed = (h: History): void => { history = h; for (const f of heard) f();
 
 /** Starts keeping the history of this window's chats and pages (once). */
 export function watchChatHistory(): () => void {
+  if (TAB_ROW) return () => undefined;
   watching ??= useStore.subscribe((s, prev) => {
     const to = placeOf(s);
     const from = placeOf(prev);
@@ -54,21 +55,24 @@ export function watchChatHistory(): () => void {
   return () => { watching?.(); watching = null; changed(EMPTY_HISTORY); };
 }
 
-const exists = (s: AppState) => (p: Place): boolean => (p.page ? true : p.groupId ? s.groups.some((g) => g.id === p.groupId)
-  : p.threadId ? s.threads.some((t) => t.id === p.threadId) : !!p.botId && s.bots.some((b) => b.id === p.botId));
+const historyNow = (): History => (TAB_ROW ? historyInFront() ?? EMPTY_HISTORY : history);
+const hear = (f: () => void): (() => void) => { if (TAB_ROW) return useChatTabs.subscribe(f); heard.add(f); return () => heard.delete(f); };
 
 /** Whether a step back (or forward) has somewhere to go. */
-export const canGoHistory = (dir: 'back' | 'forward', s: AppState = getState()): boolean => !!step(history, placeOf(s), dir, exists(s));
+export const canGoHistory = (dir: 'back' | 'forward', s: AppState = getState()): boolean => !!step(historyNow(), placeOf(s), dir, exists(s));
 
 /** The top bar's arrows: whether each has somewhere to go, kept up as the history and the place on screen change. */
 export function useHistoryCan(): { back: boolean; forward: boolean } {
-  const h = useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, () => history, () => history);
+  const h = useSyncExternalStore(hear, historyNow, historyNow);
   const can = useStore((s) => `${+!!step(h, placeOf(s), 'back', exists(s))}${+!!step(h, placeOf(s), 'forward', exists(s))}`);
   return { back: can[0] === '1', forward: can[1] === '1' };
 }
+/** The workflow a step back shows, if it is one. */
+export function workflowBehind(): string | undefined { const s = getState(); return step(historyNow(), placeOf(s), 'back', exists(s))?.to.workflowId ?? undefined; }
 
 /** Back or forward one place: a chat, or a page in the chat's place. */
 export function goHistory(dir: 'back' | 'forward'): void {
+  if (TAB_ROW) { stepTab(dir); return; }
   const s = getState();
   const here = placeOf(s);
   const next = step(history, here, dir, exists(s));
@@ -77,15 +81,13 @@ export function goHistory(dir: 'back' | 'forward'): void {
   const { to } = next;
   moving = true;
   try {
-    if (to.page) ui.openPage(to.page as MainPage);
-    else if (s.mainPage && samePlace(to, { ...here, page: null })) ui.closePage();
-    else if (to.groupId) {
-      if (to.botId && to.botId !== s.selectedBotId) ui.selectBot(to.botId);
-      ui.selectGroup(to.groupId);
-    } else if (to.threadId) ui.openThread(to.threadId);
-    else ui.selectBot(to.botId);
+    if (!to.page && s.mainPage && samePlace(to, { ...here, page: null })) ui.closePage();
+    else showPlace(to);
   } finally { moving = false; }
 }
+
+/** Out of a page (Escape): back to the chat, or in the row a step back in its tab. */
+export function leavePage(): void { if (TAB_ROW) stepTab('back'); else ui.closePage(); }
 
 /** Opens the chat above or below the one on screen in the sidebar's list (as it is drawn, pinned ones first). */
 export function stepChat(by: -1 | 1): void {

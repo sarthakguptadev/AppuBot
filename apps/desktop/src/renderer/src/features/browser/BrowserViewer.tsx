@@ -18,6 +18,13 @@ import { closeBrowserViewer, handBackBrowser, openBrowserViewer, takeBrowser, us
 /** dev: \`?browserview=1\` opens the selected bot's browser full page in the mock */
 const PREVIEW = import.meta.env.VITE_APPUBOT_MOCK === '1' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('browserview');
 
+/** Closes it, handing the browser back to its bot if the person had it. */
+function close(): void {
+  const { botId } = useBrowserViewer.getState();
+  if (botId && useBrowser.getState().view?.mine) void handBackBrowser(botId);
+  closeBrowserViewer();
+}
+
 export function BrowserViewer() {
   const t = useT();
   const open = useBrowserViewer((s) => s.open);
@@ -36,7 +43,7 @@ export function BrowserViewer() {
   useEffect(() => { if (open && view && !page) closeBrowserViewer(); }, [open, view, page]);
 
   return (
-    <ScreenViewerShell open={open && !!bot} from={from} label={bot ? t('browser.pageAria', { bot: bot.name }) : ''}>
+    <ScreenViewerShell open={open && !!bot} onClose={close} from={from} label={bot ? t('browser.pageAria', { bot: bot.name }) : ''}>
       {bot ? <Page botId={bot.id} label={t('browser.pageAria', { bot: bot.name })} /> : null}
     </ScreenViewerShell>
   );
@@ -47,10 +54,6 @@ function Page({ botId, label }: { botId: string; label: string }) {
   const frame = useBrowser((s) => (s.botId === botId ? s.frame : undefined));
   const mine = !!view?.control && !!view.mine;
   const live = !!frame;
-  const close = () => {
-    if (useBrowser.getState().view?.mine) void handBackBrowser(botId);
-    closeBrowserViewer();
-  };
 
   // Esc closes it, unless you're in control: then the key is the page's (✕ still works)
   useEffect(() => {
@@ -72,6 +75,7 @@ function Page({ botId, label }: { botId: string; label: string }) {
 
   return (
     <ScreenViewerBody
+      botId={botId}
       onClose={close}
       fb={frame ? { w: frame.width, h: frame.height } : undefined}
       boxClassName={live ? 'bg-white' : 'bg-white/[0.04]'}

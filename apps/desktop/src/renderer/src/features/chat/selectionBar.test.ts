@@ -8,7 +8,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { en } from '@appubot/chat-core';
 
-const { PRESETS, QUOTE_EVENT, QuoteSelection, askAbout, barLeft, withQuotes } = await import('./QuoteSelection');
+const { PRESETS, QUOTE_EVENT, QuoteSelection, askAbout, barLeft, messageQuote, withQuotes } = await import('./QuoteSelection');
 
 describe('what the bar sends', () => {
   it('quotes the words, then the request', () => {
@@ -22,6 +22,20 @@ describe('what the bar sends', () => {
       expect((en as Record<string, string>)[p.label]?.split(' ')).toHaveLength(1);
       expect((en as Record<string, string>)[p.prompt]).toBeTruthy();
     }
+  });
+});
+
+describe('a whole message as a quote', () => {
+  it('stays whole up to the longest quote, and ends at a word with "…" past it', () => {
+    expect(messageQuote(' Saved. ')).toBe('Saved.');
+    expect(messageQuote('a'.repeat(2000))).toHaveLength(2000);
+    const long = messageQuote('The report is ready. '.repeat(200));
+    expect(long.length).toBeLessThanOrEqual(2000);
+    expect(long).toMatch(/ (The|report|is|ready\.)…$/);
+  });
+
+  it('never cuts an emoji in two where there is no space to end at', () => {
+    for (const lead of ['', 'a']) expect(messageQuote(lead + '😀'.repeat(1500))).toMatch(/^a?(😀)+…$/u);
   });
 });
 

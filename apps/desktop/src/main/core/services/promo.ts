@@ -38,7 +38,8 @@ import { t } from '../i18n';
 /** the first look after launch */
 export const FIRST_CHECK_MS = 8_000;
 export const CHECK_OPEN_MS = 30 * 60_000;
-export const CHECK_IDLE_MS = 3_600_000;
+/** no day on: each check is a backend request from every open app, so a new day may be heard of this late (or at the next launch) */
+export const CHECK_IDLE_MS = 6 * 3_600_000;
 /** while the day is on here: the account's place read again this often */
 export const REFRESH_MS = 10 * 60_000;
 /** a day that ended here is offered again only with this much of it left (a clock a little ahead never flaps at the end) */

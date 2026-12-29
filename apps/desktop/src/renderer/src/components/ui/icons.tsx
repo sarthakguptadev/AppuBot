@@ -1,50 +1,11 @@
 /**
- * App-wide icon set: Hugeicons (stroke rounded, free set). Every export keeps the name of the lucide icon it
- * replaced, so call sites only change their import path (same approach as appstyle.dev's icons.tsx).
+ * App-wide icon set: Lucide (https://lucide.dev), its shapes from the `lucide` package, drawn by `createIcon`. An
+ * export named for its use (Library) or whose lucide namesake means something else takes the icon that fits.
  * Props follow lucide's API (`size`, `strokeWidth`, `color`, `className`, any SVG attribute).
  */
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
-import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
-import { VolumeHighIcon, VolumeOffIcon } from '@hugeicons/core-free-icons';
-import { mergeIconParts, type IconPart } from './iconParts';
-import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
-import { Calendar03Icon, Files01Icon, CallEnd01Icon, ClipboardCopyIcon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
-import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
-import { BrowserIcon } from '@hugeicons/core-free-icons';
-import { CopyPlusIcon } from '@hugeicons/core-free-icons';
-import { Store01Icon } from '@hugeicons/core-free-icons';
-import { AlarmClockIcon } from '@hugeicons/core-free-icons';
-import { Bug01Icon } from '@hugeicons/core-free-icons';
-import { SidebarLeftIcon, SidebarRightIcon } from '@hugeicons/core-free-icons';
-import { DecimalsArrowRightIcon, HashtagIcon, LeftToRightListBulletIcon, PackageIcon, RadioButtonIcon } from '@hugeicons/core-free-icons';
-import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
-import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
-import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
-import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
-import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
-import { GroupLayersIcon, LayerBringToFrontIcon, LayerSendToBackIcon, UnfoldLessIcon, UngroupLayersIcon } from '@hugeicons/core-free-icons';
-import { EraserIcon, HighlighterIcon, PencilIcon, TextAlignCenterIcon, TextAlignJustifyLeftIcon, TextAlignLeftIcon, TextAlignRightIcon, TextBoldIcon, UserPenIcon } from '@hugeicons/core-free-icons';
-import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
-import {
-  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, ChipIcon, MemoryStickIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
-  ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
-  BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
-  CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
-  ComputerTerminal01Icon, Copy01Icon, Delete02Icon, ArchiveArrowDownIcon, ArchiveArrowUpIcon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
-  FolderOpenIcon, FolderSearchIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
-  Key01Icon, LaptopIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, MagicWand01Icon, Mic02Icon, Moon02Icon,
-  MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
-  Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
-  Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
-  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, Home01Icon, ArrowUpRight01Icon,
-  TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, HandIcon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
-  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
-  KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
-  MusicNote01Icon, Video01Icon, Message01Icon, Mail01Icon, MicOff02Icon, AudioLinesIcon, SourceCodeIcon,
-  CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon, WorkflowSquare01Icon,
-} from '@hugeicons/core-free-icons';
-
-export { HugeiconsIcon, type IconSvgElement };
+import * as lucide from 'lucide';
+import { mergeIconParts, type IconNode } from './iconParts';
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
   size?: number | string;
@@ -53,21 +14,21 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
   color?: string;
 }
 
-/** A renderable icon component (what lucide called `LucideIcon`). */
+/** A renderable icon component. */
 export type IconComponent = ForwardRefExoticComponent<IconProps & RefAttributes<SVGSVGElement>>;
 /** Kept so older call sites typed with lucide's name still compile. */
 export type LucideIcon = IconComponent;
 
-/** Hugeicons' 1.5 default reads too thin on glass, so icons draw a little heavier, at 1.8. */
+/** The line width, in the 24-unit box, of icons larger than the interface's. */
 export const ICON_STROKE = 1.8;
 /** Line width in CSS px of icons up to 24px, so they all read with one weight. */
 export const UI_LINE_PX = 1.5;
 
 /** `mirror`: an arrow that points the way the text reads, drawn flipped in right-to-left languages (index.css). */
-export function createIcon(icon: IconSvgElement, displayName: string, mirror = false): IconComponent {
-  // one path wherever the strokes' styles allow, so a see-through colour lands once where they cross (iconParts.ts)
-  const parts = mergeIconParts(icon as unknown as readonly IconPart[]);
-  const C = forwardRef<SVGSVGElement, IconProps>(function HugeIcon(
+export function createIcon(icon: IconNode, displayName: string, mirror = false): IconComponent {
+  // one path wherever the parts' fills allow, so a see-through colour lands once where they cross (iconParts.ts)
+  const parts = mergeIconParts(icon);
+  const C = forwardRef<SVGSVGElement, IconProps>(function LucideIcon(
     { size = 24, strokeWidth, absoluteStrokeWidth, color = 'currentColor', ...rest },
     ref,
   ) {
@@ -88,22 +49,24 @@ export function createIcon(icon: IconSvgElement, displayName: string, mirror = f
         height={px}
         viewBox="0 0 24 24"
         fill="none"
+        strokeWidth={sw}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         color={color}
         aria-hidden={rest['aria-label'] ? undefined : true}
         data-rtl-mirror={mirror || undefined}
         {...rest}
       >
-        {/* as Hugeicons' own renderer does once a line width is given: every part stroked at that width */}
         {parts.length === 1
-          ? parts.map((p, i) => createElement('path', { ...p.attrs, key: i, d: p.d, stroke: 'currentColor', strokeWidth: sw, fill: p.attrs.fill ?? 'none' }))
+          ? parts.map((p) => createElement('path', { key: 0, d: p.d, stroke: 'currentColor', ...(p.fill ? { fill: p.fill } : {}) }))
           : (
-            // strokes whose styles differ can't share a path (a bell's body and its clapper): they are drawn white into
-            // a mask and the colour is painted once through it, so a see-through colour never doubles where they cross
+            // an outline and its filled dots can't share a path (a palette's colours): they are drawn white into a
+            // mask and the colour is painted once through it, so a see-through colour never doubles where they cross
             <>
               <mask id={maskId} maskUnits="userSpaceOnUse" x={-2} y={-2} width={28} height={28}>
-                {parts.map((p, i) => createElement('path', { ...p.attrs, key: i, d: p.d, stroke: '#fff', strokeWidth: sw, fill: p.attrs.fill && p.attrs.fill !== 'none' ? '#fff' : 'none' }))}
+                {parts.map((p, i) => createElement('path', { key: i, d: p.d, stroke: '#fff', fill: p.fill ? '#fff' : 'none' }))}
               </mask>
-              <rect x={-2} y={-2} width={28} height={28} fill="currentColor" mask={`url(#${maskId})`} />
+              <rect x={-2} y={-2} width={28} height={28} stroke="none" fill="currentColor" mask={`url(#${maskId})`} />
             </>
           )}
       </svg>
@@ -114,303 +77,272 @@ export function createIcon(icon: IconSvgElement, displayName: string, mirror = f
 }
 
 /* ---------- chrome & navigation ---------- */
-export const Settings = createIcon(Settings02Icon, 'Settings');
-export const Search = createIcon(Search01Icon, 'Search');
-export const Smile = createIcon(SmileIcon, 'Smile');
-export const MoreHorizontal = createIcon(MoreHorizontalIcon, 'MoreHorizontal');
-export const GripVertical = createIcon(DragDropVerticalIcon, 'GripVertical');
-export const ChevronDown = createIcon(ArrowDown01Icon, 'ChevronDown');
-export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
-export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');
-export const ChevronRight = createIcon(ArrowRight01Icon, 'ChevronRight');
-export const ChevronsUpDown = createIcon(UnfoldMoreIcon, 'ChevronsUpDown');
-export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft', true);
-export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight', true);
-export const ArrowUp = createIcon(ArrowUp02Icon, 'ArrowUp');
-export const ArrowDown = createIcon(ArrowDown02Icon, 'ArrowDown');
-export const ArrowUpRight = createIcon(ArrowUpRight01Icon, 'ArrowUpRight', true);
-export const ExternalLink = createIcon(LinkSquare02Icon, 'ExternalLink');
-export const RefreshCw = createIcon(ReloadIcon, 'RefreshCw');
-export const Dice = createIcon(DiceFaces03Icon, 'Dice');
-/* lucide's circular arrows, ↻ and ↺ (Hugeicons' RotateLeft01/RotateRight01 are a hand's rotate gesture, which read
-   as a scribble on Relaunch and Revert; its RotateCw/RotateCcw are half dotted) */
-export const RotateCcw = createIcon(UndoIcon, 'RotateCcw');
-export const RotateCw = createIcon(Refresh01Icon, 'RotateCw');
-export const LogIn = createIcon(Login03Icon, 'LogIn');
-export const LogOut = createIcon(Logout03Icon, 'LogOut');
+export const Settings = createIcon(lucide.Settings, 'Settings');
+export const Search = createIcon(lucide.Search, 'Search');
+export const Smile = createIcon(lucide.FaceSlightlySmiling, 'Smile');
+export const MoreHorizontal = createIcon(lucide.Ellipsis, 'MoreHorizontal');
+export const Reply = createIcon(lucide.Reply, 'Reply', true);
+export const GripVertical = createIcon(lucide.GripVertical, 'GripVertical');
+export const ChevronDown = createIcon(lucide.ChevronDown, 'ChevronDown');
+export const ChevronUp = createIcon(lucide.ChevronUp, 'ChevronUp');
+export const ChevronLeft = createIcon(lucide.ChevronLeft, 'ChevronLeft');
+export const ChevronRight = createIcon(lucide.ChevronRight, 'ChevronRight');
+export const ChevronsUpDown = createIcon(lucide.ChevronsUpDown, 'ChevronsUpDown');
+export const ArrowLeft = createIcon(lucide.ArrowLeft, 'ArrowLeft', true);
+export const ArrowRight = createIcon(lucide.ArrowRight, 'ArrowRight', true);
+export const ArrowUp = createIcon(lucide.ArrowUp, 'ArrowUp');
+export const ArrowDown = createIcon(lucide.ArrowDown, 'ArrowDown');
+export const ArrowUpRight = createIcon(lucide.ArrowUpRight, 'ArrowUpRight', true);
+export const ExternalLink = createIcon(lucide.ExternalLink, 'ExternalLink');
+export const RefreshCw = createIcon(lucide.RefreshCw, 'RefreshCw');
+export const Dice = createIcon(lucide.Dices, 'Dice');
+export const RotateCcw = createIcon(lucide.RotateCcw, 'RotateCcw');
+export const RotateCw = createIcon(lucide.RotateCw, 'RotateCw');
+export const LogIn = createIcon(lucide.LogIn, 'LogIn');
+export const LogOut = createIcon(lucide.LogOut, 'LogOut');
 
 /* ---------- actions ---------- */
-export const Plus = createIcon(PlusSignIcon, 'Plus');
-export const X = createIcon(Cancel01Icon, 'X');
-export const Check = createIcon(Tick02Icon, 'Check');
-export const Copy = createIcon(Copy01Icon, 'Copy');
-export const CopyPlus = createIcon(CopyPlusIcon, 'CopyPlus');
-export const Link = createIcon(Link01Icon, 'Link');
-export const Quote = createIcon(QuoteDownIcon, 'Quote');
-export const Code = createIcon(SourceCodeIcon, 'Code');
-export const WrapText = createIcon(TextWrapIcon, 'WrapText');
-export const Trash2 = createIcon(Delete02Icon, 'Trash2');
-export const Archive = createIcon(ArchiveArrowDownIcon, 'Archive');
-export const Unarchive = createIcon(ArchiveArrowUpIcon, 'Unarchive');
-export const Download = createIcon(Download04Icon, 'Download');
-export const Upload = createIcon(Upload04Icon, 'Upload');
-export const ClipboardCopy = createIcon(ClipboardCopyIcon, 'ClipboardCopy');
-export const ClipboardPaste = createIcon(ClipboardPasteIcon, 'ClipboardPaste');
-export const Pencil = createIcon(PencilEdit01Icon, 'Pencil');
-export const Eye = createIcon(ViewIcon, 'Eye');
-export const EyeOff = createIcon(ViewOffSlashIcon, 'EyeOff');
-export const PenLine = createIcon(PencilEdit02Icon, 'PenLine');
-export const SquarePen = createIcon(PencilEdit02Icon, 'SquarePen');
-export const Send = createIcon(SentIcon, 'Send');
-export const Paperclip = createIcon(Attachment01Icon, 'Paperclip');
-export const Mic = createIcon(Mic02Icon, 'Mic');
-export const MicOff = createIcon(MicOff02Icon, 'MicOff');
-export const PhoneOff = createIcon(CallEnd01Icon, 'PhoneOff');
-export const AudioLines = createIcon(AudioLinesIcon, 'AudioLines');
-export const Play = createIcon(PlayIcon, 'Play');
-export const Pause = createIcon(PauseIcon, 'Pause');
-export const VolumeHigh = createIcon(VolumeHighIcon, 'VolumeHigh');
-export const VolumeOff = createIcon(VolumeOffIcon, 'VolumeOff');
-export const Square = createIcon(SquareIcon, 'Square');
-export const Stop = createIcon(StopIcon, 'Stop');
-export const Pin = createIcon(Pin02Icon, 'Pin');
-export const PinOff = createIcon(PinOffIcon, 'PinOff');
-export const AppWindow = createIcon(BrowserIcon, 'AppWindow');
+export const Plus = createIcon(lucide.Plus, 'Plus');
+export const CheckCheck = createIcon(lucide.CheckCheck, 'CheckCheck');
+export const X = createIcon(lucide.X, 'X');
+export const Check = createIcon(lucide.Check, 'Check');
+export const Copy = createIcon(lucide.Copy, 'Copy');
+export const CopyPlus = createIcon(lucide.CopyPlus, 'CopyPlus');
+export const Link = createIcon(lucide.Link, 'Link');
+export const Quote = createIcon(lucide.Quote, 'Quote');
+export const Code = createIcon(lucide.Code, 'Code');
+export const WrapText = createIcon(lucide.TextWrap, 'WrapText');
+export const Trash2 = createIcon(lucide.Trash, 'Trash2');
+export const Archive = createIcon(lucide.ArchiveArrowDown, 'Archive');
+export const Unarchive = createIcon(lucide.ArchiveArrowUp, 'Unarchive');
+export const Download = createIcon(lucide.Download, 'Download');
+export const Upload = createIcon(lucide.Upload, 'Upload');
+export const ClipboardCopy = createIcon(lucide.ClipboardCopy, 'ClipboardCopy');
+export const ClipboardPaste = createIcon(lucide.ClipboardPaste, 'ClipboardPaste');
+export const Pencil = createIcon(lucide.Pencil, 'Pencil');
+export const Eye = createIcon(lucide.Eye, 'Eye');
+export const EyeClosed = createIcon(lucide.EyeClosed, 'EyeClosed');
+export const EyeOff = createIcon(lucide.EyeOff, 'EyeOff');
+export const PenLine = createIcon(lucide.PenLine, 'PenLine');
+export const SquarePen = createIcon(lucide.SquarePen, 'SquarePen');
+export const Send = createIcon(lucide.Send, 'Send');
+export const Paperclip = createIcon(lucide.Paperclip, 'Paperclip');
+export const Mic = createIcon(lucide.Mic, 'Mic');
+export const MicOff = createIcon(lucide.MicOff, 'MicOff');
+export const PhoneOff = createIcon(lucide.PhoneOff, 'PhoneOff');
+export const AudioLines = createIcon(lucide.AudioLines, 'AudioLines');
+export const Play = createIcon(lucide.Play, 'Play');
+export const Pause = createIcon(lucide.Pause, 'Pause');
+export const VolumeHigh = createIcon(lucide.Volume2, 'VolumeHigh');
+export const VolumeOff = createIcon(lucide.VolumeOff, 'VolumeOff');
+export const Square = createIcon(lucide.Square, 'Square');
+export const Stop = createIcon(lucide.Square, 'Stop');
+export const Pin = createIcon(lucide.Pin, 'Pin');
+export const PinOff = createIcon(lucide.PinOff, 'PinOff');
+export const AppWindow = createIcon(lucide.AppWindow, 'AppWindow');
 /** outlined; filled with `fill-current` on its paths (a favourite) */
-export const Star = createIcon(StarIcon, 'Star');
-export const Wand2 = createIcon(MagicWand01Icon, 'Wand2');
-export const Sparkles = createIcon(SparklesIcon, 'Sparkles');
-export const Zap = createIcon(FlashIcon, 'Zap');
-export const Workflow = createIcon(WorkflowSquare01Icon, 'Workflow');
+export const Star = createIcon(lucide.Star, 'Star');
+export const Wand2 = createIcon(lucide.WandSparkles, 'Wand2');
+export const Sparkles = createIcon(lucide.Sparkles, 'Sparkles');
+export const Zap = createIcon(lucide.Zap, 'Zap');
+export const Workflow = createIcon(lucide.Workflow, 'Workflow');
 // a tab's menu: close the tabs to its right
-export const ArrowRightToLine = createIcon(ArrowRightToLineIcon, 'ArrowRightToLine', true);
+export const ArrowRightToLine = createIcon(lucide.ArrowRightToLine, 'ArrowRightToLine', true);
 // the Workflows page: a step that waits, one that waits for an OK, and a dry run
-export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
-export const Waypoints = createIcon(Route01Icon, 'Waypoints');
+export const Hourglass = createIcon(lucide.Hourglass, 'Hourglass');
+export const Waypoints = createIcon(lucide.Waypoints, 'Waypoints');
 /** the Marketplace (its page in the rail) */
-export const Store = createIcon(Store01Icon, 'Store');
-export const Group = createIcon(GroupLayersIcon, 'Group');
-export const Ungroup = createIcon(UngroupLayersIcon, 'Ungroup');
-export const BringToFront = createIcon(LayerBringToFrontIcon, 'BringToFront');
-export const SendToBack = createIcon(LayerSendToBackIcon, 'SendToBack');
-export const ChevronsDownUp = createIcon(UnfoldLessIcon, 'ChevronsDownUp');
-export const MessageSquareText = createIcon(MessageEdit01Icon, 'MessageSquareText');
-export const Split = createIcon(GitForkIcon, 'Split');
-export const UserCheck = createIcon(UserCheck01Icon, 'UserCheck');
-export const MousePointer2 = createIcon(Cursor01Icon, 'MousePointer2');
-export const StickyNote = createIcon(Note01Icon, 'StickyNote');
-export const Shapes = createIcon(ShapesIcon, 'Shapes');
-export const Type = createIcon(TextFontIcon, 'Type');
-export const Undo2 = createIcon(Undo02Icon, 'Undo2');
-export const Redo2 = createIcon(Redo02Icon, 'Redo2');
-export const MapIcon = createIcon(MapsIcon, 'Map');
-export const Scan = createIcon(FitToScreenIcon, 'Scan');
-export const History = createIcon(HistoryIcon, 'History');
-export const Braces = createIcon(BracesIcon, 'Braces');
-export const LayoutGrid = createIcon(GridViewIcon, 'LayoutGrid');
-export const PauseCircle = createIcon(PauseCircleIcon, 'PauseCircle');
-export const Tidy = createIcon(HierarchyIcon, 'Tidy');
-export const FitView = createIcon(FullScreenIcon, 'FitView');
+export const Store = createIcon(lucide.Store, 'Store');
+export const Group = createIcon(lucide.Group, 'Group');
+export const Ungroup = createIcon(lucide.Ungroup, 'Ungroup');
+export const BringToFront = createIcon(lucide.BringToFront, 'BringToFront');
+export const SendToBack = createIcon(lucide.SendToBack, 'SendToBack');
+export const ChevronsDownUp = createIcon(lucide.ChevronsDownUp, 'ChevronsDownUp');
+export const MessageSquareText = createIcon(lucide.MessageSquareText, 'MessageSquareText');
+export const Split = createIcon(lucide.Split, 'Split');
+export const UserCheck = createIcon(lucide.UserCheck, 'UserCheck');
+export const MousePointer2 = createIcon(lucide.MousePointer2, 'MousePointer2');
+export const StickyNote = createIcon(lucide.StickyNote, 'StickyNote');
+export const Shapes = createIcon(lucide.Shapes, 'Shapes');
+export const Type = createIcon(lucide.Type, 'Type');
+export const Undo2 = createIcon(lucide.Undo2, 'Undo2');
+export const Redo2 = createIcon(lucide.Redo2, 'Redo2');
+export const MapIcon = createIcon(lucide.Map, 'Map');
+export const Scan = createIcon(lucide.Scan, 'Scan');
+export const History = createIcon(lucide.RotateCcwClock, 'History');
+export const Braces = createIcon(lucide.Braces, 'Braces');
+export const LayoutGrid = createIcon(lucide.LayoutGrid, 'LayoutGrid');
+export const PauseCircle = createIcon(lucide.CirclePause, 'PauseCircle');
+export const Tidy = createIcon(lucide.Network, 'Tidy');
+export const FitView = createIcon(lucide.Scan, 'FitView');
 /** text, as a value's type: a serifed T */
-export const TextType = createIcon(TextIcon, 'TextType');
-export const Lock = createIcon(SquareLock01Icon, 'Lock');
-export const Unlock = createIcon(SquareUnlock01Icon, 'Unlock');
-export const ThumbsUp = createIcon(ThumbsUpIcon, 'ThumbsUp');
-export const FlaskConical = createIcon(FlaskConicalIcon, 'FlaskConical');
-export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizontal');
-export const Plug = createIcon(Plug01Icon, 'Plug');
+export const TextType = createIcon(lucide.Type, 'TextType');
+export const Lock = createIcon(lucide.Lock, 'Lock');
+export const Unlock = createIcon(lucide.LockOpen, 'Unlock');
+export const ThumbsUp = createIcon(lucide.ThumbsUp, 'ThumbsUp');
+export const FlaskConical = createIcon(lucide.FlaskConical, 'FlaskConical');
+export const SlidersHorizontal = createIcon(lucide.SlidersHorizontal, 'SlidersHorizontal');
+export const Plug = createIcon(lucide.Plug, 'Plug');
 /** apps (Settings › Apps and its search results, the sidebar's Connect apps, the palette's action, the cloud welcome's row): three squares and a +, the owner's pick (2026-11-27) */
-export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
+export const AppsAdd = createIcon(lucide.LayoutGridPlus, 'AppsAdd');
 // the Dashboard page: four tiles, a tall and a short one in each column (Connect apps is three and a plus)
-export const SidebarLeft = createIcon(SidebarLeftIcon, 'SidebarLeft');
-export const SidebarRight = createIcon(SidebarRightIcon, 'SidebarRight');
-export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
+export const SidebarLeft = createIcon(lucide.PanelLeft, 'SidebarLeft');
+export const SidebarRight = createIcon(lucide.PanelRight, 'SidebarRight');
+export const LayoutDashboard = createIcon(lucide.LayoutDashboard, 'LayoutDashboard');
 // the Library page: files stacked on one another (it lists the files shared in chats)
-export const Library = createIcon(Files01Icon, 'Library');
+export const Library = createIcon(lucide.Files, 'Library');
 // the Library's views: tiles each as tall as its picture, even tiles (LayoutGrid), rows
-export const LayoutMasonry = createIcon(LayoutDashboardIcon, 'LayoutMasonry');
-export const LayoutList = createIcon(LayoutListIcon, 'LayoutList');
+export const LayoutMasonry = createIcon(lucide.LayoutDashboard, 'LayoutMasonry');
+export const LayoutList = createIcon(lucide.LayoutList, 'LayoutList');
 // the Planning page: a calendar's page
-export const Calendar = createIcon(Calendar03Icon, 'Calendar');
-export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
-export const Headset = createIcon(CustomerSupportIcon, 'Headset');
-/**
- * The support chat's own mark, as on the site's chat button: a round bubble with its bottom-right corner squared off,
- * drawn in outline at the set's line.
- */
-export const SupportBubble = createIcon([
-  ['path', { d: 'M12 20H18.5A1.5 1.5 0 0 0 20 18.5V12A8 8 0 1 0 12 20Z', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0' }],
-] as unknown as IconSvgElement, 'SupportBubble');
-/** The rail's Bots tab, your chats with the bots: two chat bubbles, one behind the other. */
-export const BotTab = createIcon(MessagesSquareIcon, 'BotTab');
-export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
-export const Wrench = createIcon(Wrench01Icon, 'Wrench');
-export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
+export const Calendar = createIcon(lucide.Calendar, 'Calendar');
+export const CircleArrowUp = createIcon(lucide.CircleArrowUp, 'CircleArrowUp');
+export const Headset = createIcon(lucide.Headset, 'Headset');
+export const ToggleLeft = createIcon(lucide.ToggleRight, 'ToggleLeft');
+export const Wrench = createIcon(lucide.Wrench, 'Wrench');
+export const BarChart3 = createIcon(lucide.ChartColumn, 'BarChart3');
 /** Usage: an area chart on its axes */
-export const ChartArea = createIcon(ChartAreaIcon, 'ChartArea');
+export const ChartArea = createIcon(lucide.ChartArea, 'ChartArea');
 /** plan limits: a gauge */
-export const Gauge = createIcon(DashboardSpeed01Icon, 'Gauge');
+export const Gauge = createIcon(lucide.Gauge, 'Gauge');
 
 /* ---------- status ---------- */
-export const Info = createIcon(InformationCircleIcon, 'Info');
-export const AlertCircle = createIcon(AlertCircleIcon, 'AlertCircle');
-export const Bug = createIcon(Bug01Icon, 'Bug');
-export const AlertTriangle = createIcon(Alert02Icon, 'AlertTriangle');
-export const CheckCircle2 = createIcon(CheckmarkCircle02Icon, 'CheckCircle2');
+export const Info = createIcon(lucide.Info, 'Info');
+export const AlertCircle = createIcon(lucide.CircleExclamationPoint, 'AlertCircle');
+export const Bug = createIcon(lucide.Bug, 'Bug');
+export const AlertTriangle = createIcon(lucide.TriangleExclamationPoint, 'AlertTriangle');
+export const CheckCircle2 = createIcon(lucide.CircleCheck, 'CheckCircle2');
 export const CircleCheck = CheckCircle2;
-export const XCircle = createIcon(CancelCircleIcon, 'XCircle');
-export const ShieldCheck = createIcon(SecurityCheckIcon, 'ShieldCheck');
-export const ShieldAlert = createIcon(SecurityWarningIcon, 'ShieldAlert');
-export const ShieldQuestion = createIcon(SecurityIcon, 'ShieldQuestion');
-export const KeyRound = createIcon(Key01Icon, 'KeyRound');
-export const WifiOff = createIcon(WifiOff01Icon, 'WifiOff');
-export const Wifi = createIcon(Wifi01Icon, 'Wifi');
-export const Bell = createIcon(BellIcon, 'Bell');
-export const Clock = createIcon(Clock01Icon, 'Clock');
-export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
+export const XCircle = createIcon(lucide.CircleX, 'XCircle');
+export const ShieldCheck = createIcon(lucide.ShieldCheck, 'ShieldCheck');
+export const ShieldAlert = createIcon(lucide.ShieldExclamationPoint, 'ShieldAlert');
+export const ShieldQuestion = createIcon(lucide.ShieldQuestionMark, 'ShieldQuestion');
+export const KeyRound = createIcon(lucide.KeyRound, 'KeyRound');
+export const WifiOff = createIcon(lucide.WifiOff, 'WifiOff');
+export const Wifi = createIcon(lucide.Wifi, 'Wifi');
+export const Bell = createIcon(lucide.Bell, 'Bell');
+export const Clock = createIcon(lucide.Clock, 'Clock');
+export const AlarmClock = createIcon(lucide.AlarmClock, 'AlarmClock');
 
 /* ---------- things ---------- */
-// lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
-export const File = createIcon(FileEmpty02Icon, 'File');
-export const FileText = createIcon(File01Icon, 'FileText');
+// File is the blank folded page (the work rows' file reads); FileText has lines
+export const File = createIcon(lucide.File, 'File');
+export const FileText = createIcon(lucide.FileText, 'FileText');
 // a file's type, as the Library shows it on a file without a picture
-export const FilePdf = createIcon(Pdf02Icon, 'FilePdf');
-export const FileMusic = createIcon(FileMusicIcon, 'FileMusic');
-export const FileVideo = createIcon(FileVideoIcon, 'FileVideo');
-export const FileImage = createIcon(FileImageIcon, 'FileImage');
-export const FileSpreadsheet = createIcon(FileSpreadsheetIcon, 'FileSpreadsheet');
-export const FileSlides = createIcon(FileChartColumnIcon, 'FileSlides');
-export const FileCode = createIcon(FileCodeIcon, 'FileCode');
-export const FileArchive = createIcon(FileZipIcon, 'FileArchive');
-export const FileMarkdown = createIcon(FileTypeIcon, 'FileMarkdown');
-export const FileLines = createIcon(File02Icon, 'FileLines');
-export const Music = createIcon(MusicNote01Icon, 'Music');
-export const Video = createIcon(Video01Icon, 'Video');
-export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
-export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
-export const Folder = createIcon(Folder01Icon, 'Folder');
-export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
-export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
-export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
-export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
-export const Inbox = createIcon(InboxIcon, 'Inbox');
-export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
-export const Globe = createIcon(Globe02Icon, 'Globe');
-// the globe for small slots (the work trail's 14px): one meridian and the equator, where Globe's four lines blur together
-export const GlobeSimple = createIcon(InternetIcon, 'GlobeSimple');
-export const ImageIcon = createIcon(Image01Icon, 'ImageIcon');
+export const FilePdf = createIcon(lucide.FileText, 'FilePdf');
+export const FileMusic = createIcon(lucide.FileMusic, 'FileMusic');
+export const FileVideo = createIcon(lucide.FilePlay, 'FileVideo');
+export const FileImage = createIcon(lucide.FileImage, 'FileImage');
+export const FileSpreadsheet = createIcon(lucide.FileSpreadsheet, 'FileSpreadsheet');
+export const FileSlides = createIcon(lucide.FileChartColumn, 'FileSlides');
+export const FileCode = createIcon(lucide.FileCode, 'FileCode');
+export const FileArchive = createIcon(lucide.FileArchive, 'FileArchive');
+export const FileMarkdown = createIcon(lucide.FileType, 'FileMarkdown');
+export const FileLines = createIcon(lucide.FileText, 'FileLines');
+export const Music = createIcon(lucide.Music, 'Music');
+export const Video = createIcon(lucide.Video, 'Video');
+export const FileEdit = createIcon(lucide.FilePen, 'FileEdit');
+export const FolderOpen = createIcon(lucide.FolderOpen, 'FolderOpen');
+export const Folder = createIcon(lucide.Folder, 'Folder');
+export const FolderPlus = createIcon(lucide.FolderPlus, 'FolderPlus');
+export const FolderMinus = createIcon(lucide.FolderMinus, 'FolderMinus');
+export const FolderSearch = createIcon(lucide.FolderSearch, 'FolderSearch');
+export const FolderInput = createIcon(lucide.FolderInput, 'FolderInput');
+export const Inbox = createIcon(lucide.Inbox, 'Inbox');
+export const Unavailable = createIcon(lucide.Ban, 'Unavailable');
+export const Globe = createIcon(lucide.Globe, 'Globe');
+export const GlobeSimple = createIcon(lucide.Globe, 'GlobeSimple');
+export const ImageIcon = createIcon(lucide.Image, 'ImageIcon');
 export const Image = ImageIcon;
-export const BookOpen = createIcon(BookOpen01Icon, 'BookOpen');
-export const Brain = createIcon(AiBrain01Icon, 'Brain');
-export const Terminal = createIcon(ComputerTerminal01Icon, 'Terminal');
-export const SquareTerminal = createIcon(SquareTerminalIcon, 'SquareTerminal');
-export const Hammer = createIcon(HammerIcon, 'Hammer');
-export const Blocks = createIcon(PuzzleIcon, 'Blocks');
-export const CalendarClock = createIcon(TimeScheduleIcon, 'CalendarClock');
-export const Target = createIcon(Target02Icon, 'Target');
-export const Repeat = createIcon(RepeatIcon, 'Repeat');
-export const ListChecks = createIcon(CheckListIcon, 'ListChecks');
-export const Hash = createIcon(HashtagIcon, 'Hash');
-export const CircleDot = createIcon(RadioButtonIcon, 'CircleDot');
-export const ListBullets = createIcon(LeftToRightListBulletIcon, 'ListBullets');
-export const Decimal = createIcon(DecimalsArrowRightIcon, 'Decimal');
-export const StepUnknown = createIcon(PackageIcon, 'StepUnknown');
-export const MessageSquare = createIcon(BubbleChatIcon, 'MessageSquare');
-export const MessageCircle = createIcon(Message01Icon, 'MessageCircle');
-export const Mail = createIcon(Mail01Icon, 'Mail');
-export const GraduationCap = createIcon(Mortarboard02Icon, 'GraduationCap');
-export const HardDrive = createIcon(HardDriveIcon, 'HardDrive');
+export const BookOpen = createIcon(lucide.BookOpen, 'BookOpen');
+export const Brain = createIcon(lucide.Brain, 'Brain');
+export const Terminal = createIcon(lucide.Terminal, 'Terminal');
+export const SquareTerminal = createIcon(lucide.SquareTerminal, 'SquareTerminal');
+export const Hammer = createIcon(lucide.Hammer, 'Hammer');
+export const Blocks = createIcon(lucide.Puzzle, 'Blocks');
+export const CalendarClock = createIcon(lucide.CalendarClock, 'CalendarClock');
+export const Target = createIcon(lucide.Target, 'Target');
+export const Repeat = createIcon(lucide.Repeat, 'Repeat');
+export const ListChecks = createIcon(lucide.ListChecks, 'ListChecks');
+export const Hash = createIcon(lucide.Hash, 'Hash');
+export const CircleDot = createIcon(lucide.CircleDot, 'CircleDot');
+export const ListBullets = createIcon(lucide.List, 'ListBullets');
+export const Decimal = createIcon(lucide.DecimalsArrowRight, 'Decimal');
+export const StepUnknown = createIcon(lucide.Package, 'StepUnknown');
+export const MessageSquare = createIcon(lucide.MessageSquare, 'MessageSquare');
+export const MessageCircle = createIcon(lucide.MessageCircle, 'MessageCircle');
+export const Mail = createIcon(lucide.Mail, 'Mail');
+export const GraduationCap = createIcon(lucide.GraduationCap, 'GraduationCap');
+export const HardDrive = createIcon(lucide.HardDrive, 'HardDrive');
 // the computer's processor and memory (the Usage page's machine meter)
-export const Cpu = createIcon(ChipIcon, 'Cpu');
-export const MemoryStick = createIcon(MemoryStickIcon, 'MemoryStick');
+export const Cpu = createIcon(lucide.Cpu, 'Cpu');
+export const MemoryStick = createIcon(lucide.MemoryStick, 'MemoryStick');
 // clearing out what is no longer needed (Settings › Storage's Clean up now)
-export const Eraser = createIcon(CleanIcon, 'Eraser');
+export const Eraser = createIcon(lucide.BrushCleaning, 'Eraser');
 // the Workflows board's drawing: the pen, the marker and the eraser, text formatting, a note's author
-export const PenTool = createIcon(PencilIcon, 'PenTool');
-export const Highlighter = createIcon(HighlighterIcon, 'Highlighter');
-export const InkEraser = createIcon(EraserIcon, 'InkEraser');
-export const Bold = createIcon(TextBoldIcon, 'Bold');
-export const AlignLeft = createIcon(TextAlignLeftIcon, 'AlignLeft');
-export const AlignCenter = createIcon(TextAlignCenterIcon, 'AlignCenter');
-export const AlignRight = createIcon(TextAlignRightIcon, 'AlignRight');
-export const AlignJustify = createIcon(TextAlignJustifyLeftIcon, 'AlignJustify');
-export const UserPen = createIcon(UserPenIcon, 'UserPen');
-export const Bot = createIcon(RoboticIcon, 'Bot');
-export const CreditCard = createIcon(CreditCardIcon, 'CreditCard');
-export const Contact = createIcon(ContactBookIcon, 'Contact');
-export const LockKeyhole = createIcon(LockPasswordIcon, 'LockKeyhole');
-export const Accessibility = createIcon(AccessIcon, 'Accessibility');
+export const PenTool = createIcon(lucide.Pen, 'PenTool');
+export const Highlighter = createIcon(lucide.Highlighter, 'Highlighter');
+export const InkEraser = createIcon(lucide.Eraser, 'InkEraser');
+export const Bold = createIcon(lucide.LetterB, 'Bold');
+export const AlignLeft = createIcon(lucide.TextAlignStart, 'AlignLeft');
+export const AlignCenter = createIcon(lucide.TextAlignCenter, 'AlignCenter');
+export const AlignRight = createIcon(lucide.TextAlignEnd, 'AlignRight');
+export const AlignJustify = createIcon(lucide.TextAlignJustify, 'AlignJustify');
+export const UserPen = createIcon(lucide.UserPen, 'UserPen');
+/** a bot's head, our own drawing on Lucide's grid: bots in general (the rail's tab, Settings › Bots); a bot itself is its avatar */
+export const Bot = createIcon([
+  ['rect', { x: 3, y: 8, width: 18, height: 12.5, rx: 6 }],
+  ['path', { d: 'M12 8V5' }],
+  ['circle', { cx: 12, cy: 3.1, r: .9, fill: 'currentColor' }],
+  ['path', { d: 'M9 13v2.5M15 13v2.5' }],
+], 'Bot');
+export const CreditCard = createIcon(lucide.CreditCard, 'CreditCard');
+export const Contact = createIcon(lucide.Contact, 'Contact');
+export const LockKeyhole = createIcon(lucide.LockKeyhole, 'LockKeyhole');
+export const Accessibility = createIcon(lucide.CirclePersonArmsSpread, 'Accessibility');
 /** macOS's own Accessibility mark (a person, arms out), for pictures of System Settings */
-export const AccessibilityPerson = createIcon(PersonStandingIcon, 'AccessibilityPerson');
-export const Hand = createIcon(TouchInteraction01Icon, 'Hand');
+export const AccessibilityPerson = createIcon(lucide.PersonArmsSpread, 'AccessibilityPerson');
+export const Hand = createIcon(lucide.Pointer, 'Hand');
 /** an open hand: the board's pan tool */
-export const OpenHand = createIcon(HandIcon, 'OpenHand');
-export const MousePointerClick = createIcon(MouseLeftClick01Icon, 'MousePointerClick');
-const Navigation03 = createIcon(Navigation03Icon, 'Navigation03');
-/** Computer use: the pointer a bot drives, mirrored so it leans left like a mouse pointer. */
-export const ComputerUse: IconComponent = forwardRef<SVGSVGElement, IconProps>(function ComputerUse({ style, ...rest }, ref) {
-  return <Navigation03 ref={ref} style={{ transform: 'scaleX(-1)', ...style }} {...rest} />;
-});
-ComputerUse.displayName = 'ComputerUse';
-export const QrCode = createIcon(QrCodeIcon, 'QrCode');
-export const Telegram = createIcon(TelegramIcon, 'Telegram');
-export const Lightbulb = createIcon(BulbIcon, 'Lightbulb');
-export const Keyboard = createIcon(KeyboardIcon, 'Keyboard');
+export const OpenHand = createIcon(lucide.Hand, 'OpenHand');
+export const MousePointerClick = createIcon(lucide.MousePointerClick, 'MousePointerClick');
+/** Computer use: the pointer a bot drives */
+export const ComputerUse = createIcon(lucide.MousePointer2, 'ComputerUse');
+export const QrCode = createIcon(lucide.QrCode, 'QrCode');
+/** Telegram's paper plane: Lucide has no brands */
+export const Telegram = createIcon([['path', { d: 'M11.9854 15.4083L15.2268 19.0936C16.4277 20.4589 17.0282 21.1416 17.6567 20.9754C18.2852 20.8092 18.5008 19.9108 18.9318 18.1138L21.3229 8.1459C21.9868 5.37832 22.3187 3.99454 21.5808 3.312C20.843 2.62947 19.564 3.13725 17.0061 4.15282L5.13876 8.86449C3.09293 9.67674 2.07001 10.0829 2.00507 10.7808C1.99842 10.8522 1.99831 10.9241 2.00474 10.9955C2.06754 11.6937 3.08921 12.1033 5.13255 12.9223C6.05838 13.2934 6.5213 13.479 6.8532 13.8344C6.89052 13.8743 6.9264 13.9157 6.96078 13.9584C7.26658 14.3384 7.39709 14.8371 7.65808 15.8344L8.14653 17.701C8.4005 18.6715 8.52749 19.1568 8.86008 19.223C9.19267 19.2891 9.48225 18.8867 10.0614 18.0819L11.9854 15.4083ZM11.9854 15.4083L11.6676 15.0771C11.3059 14.7001 11.1251 14.5117 11.1251 14.2775C11.1251 14.0433 11.3059 13.8548 11.6676 13.4778L15.2406 9.75409' }]], 'Telegram');
+export const Lightbulb = createIcon(lucide.Lightbulb, 'Lightbulb');
+export const Keyboard = createIcon(lucide.Keyboard, 'Keyboard');
 
 /* ---------- devices ---------- */
-export const Laptop = createIcon(LaptopIcon, 'Laptop');
-export const Monitor = createIcon(ComputerIcon, 'Monitor');
-export const Maximize2 = createIcon(ArrowExpand01Icon, 'Maximize2');
-export const MonitorUp = createIcon(ComputerScreenShareIcon, 'MonitorUp');
-export const MonitorSmartphone = createIcon(ComputerPhoneSyncIcon, 'MonitorSmartphone');
-export const Smartphone = createIcon(SmartPhone01Icon, 'Smartphone');
+export const Laptop = createIcon(lucide.Laptop, 'Laptop');
+export const Monitor = createIcon(lucide.Monitor, 'Monitor');
+/** the computer a bot starts on */
+export const Computer = createIcon(lucide.Computer, 'Computer');
+export const Maximize2 = createIcon(lucide.Maximize2, 'Maximize2');
+export const MonitorUp = createIcon(lucide.MonitorUp, 'MonitorUp');
+export const MonitorSmartphone = createIcon(lucide.MonitorSmartphone, 'MonitorSmartphone');
+export const Smartphone = createIcon(lucide.Smartphone, 'Smartphone');
 /** AppuBot Cloud: the managed computer (features/cloud) */
-export const Cloud = createIcon(CloudIcon, 'Cloud');
+export const Cloud = createIcon(lucide.Cloud, 'Cloud');
 /** A person's own server running AppuBot (features/cloud) */
-export const Server = createIcon(ServerStack01Icon, 'Server');
-export const Minus = createIcon(MinusSignIcon, 'Minus');
-export const Users = createIcon(UserGroupIcon, 'Users');
+export const Server = createIcon(lucide.Server, 'Server');
+export const Minus = createIcon(lucide.Minus, 'Minus');
+export const Users = createIcon(lucide.Users, 'Users');
 /** a chief bot */
-export const User = createIcon(UserIcon, 'User');
-export const UserPlus = createIcon(UserAdd01Icon, 'UserPlus');
-export const ScrollText = createIcon(ScrollTextIcon, 'ScrollText');
+export const User = createIcon(lucide.User, 'User');
+export const UserPlus = createIcon(lucide.UserPlus, 'UserPlus');
+export const ScrollText = createIcon(lucide.ScrollText, 'ScrollText');
 
 /* ---------- appearance ---------- */
-export const Sun = createIcon(Sun03Icon, 'Sun');
-export const House = createIcon(Home01Icon, 'House');
-export const Moon = createIcon(Moon02Icon, 'Moon');
+export const Sun = createIcon(lucide.Sun, 'Sun');
+export const House = createIcon(lucide.House, 'House');
+export const Moon = createIcon(lucide.Moon, 'Moon');
+/** a plan card's lines: a computer that sleeps, no limit, a price for each person, storage */
+export const MoonStar = createIcon(lucide.MoonStar, 'MoonStar');
+export const InfinityIcon = createIcon(lucide.Infinity, 'InfinityIcon');
+export const Tag = createIcon(lucide.Tag, 'Tag');
+export const Database = createIcon(lucide.Database, 'Database');
 
-/**
- * Voice mode's glyph on the composer's round button (the owner's call, 2026-11-27, replacing his own of
- * 2026-11-17 for a hand-drawn one): five round-capped bars, the 2nd and 4th tall, the middle one half as tall, the outer
- * two short. Drawn here rather than from Hugeicons, as is the composer's
- * mic below.
- */
-const VOICE_WAVE_BARS: readonly (readonly [number, number, number])[] = [
-  [2.3, 9.2, 14.8], [7.1, 3, 21], [12, 8, 16], [16.9, 3, 21], [21.7, 9.2, 14.8],
-];
-export const VoiceWave: IconComponent = forwardRef<SVGSVGElement, IconProps>(function VoiceWave(
-  { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
-  ref,
-) {
-  return (
-    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
-      {VOICE_WAVE_BARS.map(([x, y1, y2]) => (
-        <line key={x} x1={x} x2={x} y1={y1} y2={y2} stroke={color} strokeWidth={2.6} strokeLinecap="round" />
-      ))}
-    </svg>
-  );
-}) as IconComponent;
-
-/** The composer's mic: a filled capsule in a U-shaped cradle on a short stem, no foot. */
-export const MicSolid: IconComponent = forwardRef<SVGSVGElement, IconProps>(function MicSolid(
-  { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
-  ref,
-) {
-  return (
-    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
-      <rect x={8.25} y={1} width={7.5} height={14} rx={3.75} fill={color} />
-      <path d="M4 8.5v.5a8 9.6 0 0 0 16 0v-.5M12 18.8V22.6" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
-    </svg>
-  );
-}) as IconComponent;
+/** Lucide's check from its short end, for the ticks that draw themselves */
+export const CHECK_PATH = 'M4 12l5 5L20 6';

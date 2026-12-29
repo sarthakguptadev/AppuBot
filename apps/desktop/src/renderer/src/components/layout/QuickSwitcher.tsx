@@ -159,7 +159,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('planning', CalendarClock, t('planning.title'), () => openPageHere('planning'), undefined, 'calendar schedule routines agenda week month'),
     a('workflows', Workflow, t('workflows.title'), () => openPageHere('workflows'), undefined, 'workflow automation steps runs approval schedule'),
     a('marketplace', Store, t('marketplace.title'), () => openPageHere('marketplace'), undefined, 'marketplace store bots skills add browse directory templates'),
-    a('usage', ChartArea, t('settings.page.usage'), () => openPageHere('usage'), undefined, 'limits plan tokens cost spend quota'),
+    a('usage', ChartArea, t('settings.page.usage'), () => openSettingsHere('usage'), undefined, 'limits plan tokens cost spend quota'),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId || s.selectedGroupId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
     ...page('model', t('nav.palette.action.model'), 'agent llm'),
@@ -495,12 +495,12 @@ function Palette({ onClose }: { onClose: () => void }) {
       hideClose
       instant
       label={tr('nav.palette.label')}
-      className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(640px,calc(100vw-48px))] self-start"
-      bodyClassName="flex flex-col overflow-hidden p-0!"
+      className="palette mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(640px,calc(100vw-48px))] self-start"
+      bodyClassName="flex flex-col overflow-hidden p-0! [scrollbar-gutter:auto]"
     >
-      <div className="hairline-b flex shrink-0 items-center gap-2.5 px-4">
+      <div className="palette-head hairline-b flex shrink-0 items-center gap-2.5 px-4">
         {page ? (
-          <button type="button" aria-label={tr('common.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
+          <button type="button" aria-label={tr('common.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-control-xs items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
             <Icon icon={ArrowLeft} size={17} />
           </button>
         ) : (
@@ -524,7 +524,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
         {filters.length ? (
-          <div className="-me-1.5 shrink-0">
+          <div className="palette-filters -me-1.5 shrink-0">
             <PanelTabs small items={filters.map((f) => ({ id: f, label: tr(FILTER_LABEL[f]) }))} value={filter} onChange={pickFilter} />
           </div>
         ) : null}

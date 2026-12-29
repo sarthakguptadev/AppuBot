@@ -19,8 +19,8 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
-  type Dashboard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
+  DASHBOARD_ORIGINS_MAX, appsOn, boardText, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, planBoard, sizeFits, templatesText,
+  type Dashboard, type DashboardBoardParams, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -601,6 +601,30 @@ export class DashboardService {
         : ` Its internet access (${card.network.origins.join(', ')}) waits for the user's Allow on the card; until then it has no network. Tell the user to allow it on the Dashboard.`;
     }
     return { id, text };
+  }
+
+  /** `dashboard_set_board`: a ready board, or several cards, each set as `agentSet` sets one */
+  agentBoard(a: AgentContext, p: DashboardBoardParams): MethodResult<'agent.dashboard.board'> {
+    if (!p.template && !p.cards?.length) return { text: templatesText() };
+    const had = this.cards();
+    const seen = () => this.cards().filter((c) => this.botSees(a, c)) as unknown as DashboardCard[];
+    const bot = this.ctx.s.bots.get(a.botId);
+    const connected = bot ? appsOn(bot, this.ctx.s.composioFor(this.ctx.s.logins.scopeOfBot(bot)).connectedSlugs()) : [];
+    const plan = planBoard(p, seen(), (id) => had.some((c) => c.id === id && !this.botSees(a, c)), connected);
+    const added = plan.steps.filter((x) => !had.some((c) => c.id === x.set.id)).length;
+    if (added && had.length + added > DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard holds ${DASHBOARD_CARDS_MAX} cards and has ${had.length}: no room for ${added} more. Leave some out, or ask the user which to remove.`);
+    const set = new Map<string, { id: string; note?: string }>();
+    for (const x of plan.steps) {
+      for (const one of [x.set, ...(x.or ? [x.or] : [])]) {
+        try {
+          const { id, text } = this.agentSet(a, one);
+          const other = had.find((c) => c.id === id)?.botId;
+          set.set(id, { id, ...(one.refresh || one.network || (other && other !== a.botId) ? { note: text } : {}) });
+          break;
+        } catch (e) { plan.refused.push({ id: one.id ?? one.title, why: errMsg(e) }); }
+      }
+    }
+    return { text: boardText(p, plan, [...set.values()], seen(), connected) };
   }
 
   /** `dashboard_remove_card` */

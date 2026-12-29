@@ -8,12 +8,10 @@ import { formatClockDuration } from './format';
 import { intlLocale, t } from './i18n';
 import type { LimitTone } from './limits';
 
-/** An amount of credits: whole from 10 up, to two decimals under it, never rounded up ("312", "0.62"). */
+/** An amount of credits, to two decimals and never rounded up ("499.97", "0.62"): one short reply uses a few hundredths. */
 export function creditsNumber(n: number, locale = intlLocale()): string {
-  const digits = Math.abs(n) < 10 ? 2 : 0;
-  const f = 10 ** digits;
   // 1e-6: 0.29 * 100 is 28.999999999999996
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(Math.trunc(n * f + Math.sign(n) * 1e-6) / f || 0);
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.trunc(n * 100 + Math.sign(n) * 1e-6) / 100 || 0);
 }
 
 /** A line's amount with its sign: "−1.42", "+500", to two decimals. */
@@ -22,17 +20,25 @@ export function creditsChange(n: number, locale = intlLocale()): string {
 }
 
 export interface CreditMeter {
-  /** `month`: the plan's; `computer`: good for cloud computers only (Free's); `other`: good for something newer */
-  id: 'month' | 'computer' | 'other';
+  /** `month`: the plan's; `computer`: good for cloud computers only (Free's, or added by support); `ai`: good for AppuBot AI only; `other`: good for something newer */
+  id: 'month' | 'computer' | 'ai' | 'other';
   left: number;
   total: number;
   /** what's left, 0..100 */
   percent: number;
   tone: LimitTone;
+  /** the free week's one credit */
+  free?: true;
 }
 
+/** the free plan's credit (the backend's `plans.free.usageCredits`): for computers, with no end. Ones support adds for computers have another size or an end */
+const FREE_CREDITS = 1;
+const onlyFor = (r: Credits['restricted'][number], kind: string): boolean => r.kinds.length === 1 && r.kinds[0] === kind;
+const isFree = (r: Credits['restricted'][number]): boolean => r.total === FREE_CREDITS && r.endsAt === undefined && onlyFor(r, 'computer');
+
 /**
- * The buckets that have a size, as meters: the month's, then the restricted ones. The balance's own `level` colours
+ * The buckets that have a size, as meters: the month's, then the restricted ones. What a paid account has left of its
+ * free week's credits is still spent, but isn't shown beside the month's. The balance's own `level` colours
  * them while they are the ones running out (a bought balance keeps an empty month from reading as out).
  */
 export function creditMeters(c: Credits): CreditMeter[] {
@@ -42,7 +48,7 @@ export function creditMeters(c: Credits): CreditMeter[] {
   };
   return [
     ...(c.month ? [meter('month', c.month.left, c.month.total)] : []),
-    ...c.restricted.map((r) => meter(r.kinds.length === 1 && r.kinds[0] === 'computer' ? 'computer' : 'other', r.left, r.total)),
+    ...c.restricted.filter((r) => !c.month || !(isFree(r) || onlyFor(r, 'deepseek'))).map((r) => ({ ...meter(onlyFor(r, 'computer') ? 'computer' : onlyFor(r, 'deepseek') ? 'ai' : 'other', r.left, r.total), ...(isFree(r) ? { free: true as const } : {}) })),
   ];
 }
 

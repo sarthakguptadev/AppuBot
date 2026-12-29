@@ -13,7 +13,7 @@
  */
 import { memo, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Copy } from '../ui/icons';
+import { CHECK_PATH, Copy } from '../ui/icons';
 import { cn } from '../ui/cn';
 import { t } from '../../lib/i18n';
 import './codeBlock.css';
@@ -24,7 +24,7 @@ const CHECK_SPRING = { type: 'spring', duration: 0.4, bounce: 0.35 } as const;
 const COPY_RESET_MS = 1800;
 
 const HEADER_BUTTON =
-  'ab-pill relative grid size-7 place-items-center rounded-lg text-(--cb-gutter) outline-none transition-[background-color,color] duration-150 ease-out hover:bg-(--cb-hover-wash) hover:text-(--cb-plain)';
+  'ab-pill relative grid size-control-sm place-items-center rounded-lg text-(--cb-gutter) outline-none transition-[background-color,color] duration-150 ease-out hover:bg-(--cb-hover-wash) hover:text-(--cb-plain)';
 
 /** A header button in the copy button's look (soft wrap, show source): pressed, it takes the accent. */
 export function CodeHeaderButton({ pressed, className, children, ...props }: ComponentProps<'button'> & { pressed?: boolean }) {
@@ -88,7 +88,7 @@ export const CodeCopyButton = memo(function CodeCopyButton({ code: codeRef, floa
         {copied ? (
           <motion.span key="check" className="col-start-1 row-start-1" {...swap} transition={reduceMotion ? { duration: 0.15 } : CHECK_SPRING}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="size-3.5" aria-hidden>
-              <motion.path d="M4 12.5l5 5L20 6.5" initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.2, ease: 'easeOut', delay: 0.05 }} />
+              <motion.path d={CHECK_PATH} initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.2, ease: 'easeOut', delay: 0.05 }} />
             </svg>
           </motion.span>
         ) : (
@@ -134,7 +134,7 @@ export function CodeFrame({ code, label, showLineNumbers = true, wrap = false, a
     >
       {/* (no backdrop blur: the frame under the header is a flat colour, and a filter per block costs every scroll) */}
       <div data-slot="code-block-header" className="flex h-10 shrink-0 items-center gap-1 border-b border-(--cb-border) bg-(--cb-header-bg) pe-1.5 ps-3.5">
-        <span className="me-2 min-w-0 flex-1 truncate font-mono text-xs text-(--cb-muted) select-none">{label}</span>
+        <span className="me-2 min-w-0 flex-1 truncate font-mono text-note text-(--cb-muted) select-none">{label}</span>
         {actions}
         <CodeCopyButton code={codeRef} />
       </div>

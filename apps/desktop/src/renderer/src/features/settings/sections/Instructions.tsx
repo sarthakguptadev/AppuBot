@@ -9,6 +9,8 @@ import { Button, MarkdownEditor } from '../../../components/ui';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
 import { SectionLoading, SettingsGroup, updateSettings } from './shared';
+import { useCloudLink } from '../../cloud/cloudClient';
+import { aboutYouHere } from '../aboutYouHere';
 import { AboutYouEditor } from './AboutYou';
 
 export { GLOBAL_INSTRUCTIONS_MAX };
@@ -65,9 +67,11 @@ export function InstructionsEditor({ title }: { title: string }) {
 /** Settings › Instructions: what every bot knows about you (ABOUT-YOU.md), then the instructions every bot gets before its own. */
 export function InstructionsSection() {
   const t = useT();
+  // who this is comes with the connection
+  useCloudLink((s) => s.conn);
   return (
     <div className="space-y-6">
-      <AboutYouEditor title={t('settings.page.about-you')} />
+      {aboutYouHere() ? <AboutYouEditor title={t('settings.page.about-you')} /> : null}
       <InstructionsEditor title={t('settings.page.instructions')} />
     </div>
   );

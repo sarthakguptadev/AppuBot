@@ -4,6 +4,8 @@
 // board, All workflows (every workflow and this one's actions), the tools, the zoom bar and the minimap. Picking a past
 // run shows it on the board, read-only, until Back to latest. With none, or after +, a blank one opens on the board,
 // saved once it is changed, run or renamed.
+// The web has no bar: the board runs to the top, the run controls float on it, and All workflows and the name beside it
+// (Switcher.tsx) do what the tabs do in the app; a blank workflow left untouched is gone.
 import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
@@ -11,9 +13,13 @@ import { nodeSize, templateBoard, templateStartsItself, templateTitle, templates
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
-import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
+import { useStartRead } from '../../components/layout/StartScreen';
+import { goHistory, useHistoryCan, workflowBehind } from '../../components/layout/chatNav';
+import { closeWorkflowTab, workflowSaved } from '../../components/layout/chatTabState';
+import { IS_WEB } from '../../lib/platform';
+import { TAB_ROW } from '../../lib/tabRow';
 import { useRemembered } from '../../lib/remembered';
-import { dismissToast, pushToast, useStore } from '../../lib/store';
+import { dismissToast, pushToast, setState, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer, connectionRole } from '../../lib/gateway';
 import { docOf, useBoard, type BoardDoc } from './useBoard';
@@ -30,6 +36,7 @@ import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
 import { setWorkflowOnScreen, takeStep, takeWanted, useWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { blankWorkflows as blanks } from './openWorkflows';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
@@ -38,6 +45,7 @@ import { moveKept } from './chatSession';
 import { forgetBoardSyncs } from './boardSync';
 import type { Placement } from './chatLayout';
 import './workflows.css';
+import { NOWHERE } from '../../lib/said';
 
 /** the HUD's choices, kept while the app runs */
 let kept = { minimap: false, hud: true };
@@ -54,8 +62,7 @@ export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(
 
 export { RUN_TONE } from './Switcher';
 
-/** blank workflows' ids: never kept as open tabs (a blank one isn't saved anywhere) */
-const blanks = new Set<string>();
+const NO_IDS: string[] = [];
 const NO_VERSIONS: WorkflowVersionInfo[] = [];
 /** a version on screen is never saved */
 const keepNothing = (): void => {};
@@ -100,7 +107,9 @@ export function WorkflowsView() {
   const connected = useStore((s) => s.conn === 'connected');
   const role = useMemo(() => connectionRole(), [connected]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tabState, setTabState] = useState(() => opened(computer));
-  const tabsNow = tabState.computer === computer ? tabState : opened(computer);
+  // where the open tabs are a row over the page, they hold the workflow on screen and this page keeps none of its own
+  const onTab = useStore((s) => s.workflowId);
+  const tabsNow = TAB_ROW ? { computer, ids: NO_IDS, picked: onTab ?? readLast(store(), computer) ?? null } : tabState.computer === computer ? tabState : opened(computer);
   const [, bump] = useState(0);
   const trail = trails.get(computer) ?? NO_TRAIL;
   const setTrail = (next: Trail) => { trails.set(computer, next); };
@@ -126,6 +135,7 @@ export function WorkflowsView() {
   const drawn = shown ? shownTabs(openTab(tabsNow.ids, shownId), openIds, shownId) : [];
 
   const setTabs = (ids: string[], picked = tabsNow.picked) => {
+    if (TAB_ROW) { if (picked !== onTab) setState({ workflowId: picked }); return; }
     writeTabs(store(), computer, ids.filter((id) => !blanks.has(id)));
     setTabState({ computer, ids, picked });
   };
@@ -135,7 +145,7 @@ export function WorkflowsView() {
     if (!loaded || !shown) return;
     if (blanks.has(shown.id) && !blankOf(shown.id)) setBlanks([...blanksHere, shown]);
     const ids = shownTabs(openTab(tabsNow.ids, shownId), openIds, shownId);
-    if (ids.join('\n') !== tabsNow.ids.join('\n') || tabsNow.picked !== shownId) setTabs(ids, shownId);
+    if (TAB_ROW ? onTab !== shownId : ids.join('\n') !== tabsNow.ids.join('\n') || tabsNow.picked !== shownId) setTabs(ids, shownId);
     if (current) writeLast(store(), computer, current.id);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -153,6 +163,7 @@ export function WorkflowsView() {
   // the arrows step through the workflows opened here first, then on to the window's own places (the page before)
   const app = useHistoryCan();
   const go = (by: -1 | 1) => {
+    if (TAB_ROW) { goHistory(by < 0 ? 'back' : 'forward'); return; }
     const next = step(trail, by, openIds);
     const id = next?.ids[next.at];
     if (!next || !id) { goHistory(by < 0 ? 'back' : 'forward'); return; }
@@ -177,7 +188,8 @@ export function WorkflowsView() {
     if (from === spare.id) setSpare(blankWorkflow(t('workflows.new')));
     const now = trails.get(computer) ?? NO_TRAIL;
     setTrail({ ...now, ids: now.ids.map((x) => (x === from ? id : x)) });
-    setTabState((st) => {
+    workflowSaved(from, id);
+    if (!TAB_ROW) setTabState((st) => {
       const ids = replaceTab(st.computer === computer ? st.ids : drawn, from, id);
       writeTabs(store(), computer, ids.filter((x) => !blanks.has(x)));
       return { computer, ids, picked: st.picked === from ? id : st.picked };
@@ -193,6 +205,7 @@ export function WorkflowsView() {
   };
   // the workflow on screen was deleted: the nearest open tab takes over, else the next in the list, else a blank one
   const deleted = (id: string) => {
+    if (TAB_ROW && closeWorkflowTab(id)) return;
     if (id !== shownId) { setTabs(drawn.filter((x) => x !== id)); return; }
     const ids = drawn.filter((x) => x !== id);
     const next = afterDelete(drawn.filter((x) => !blanks.has(x)), id, list.map((w) => w.id)) ?? ids.find((x) => blanks.has(x));
@@ -236,18 +249,21 @@ export function WorkflowsView() {
   };
 
   // a new workflow's start offers the one before it, a step back
-  const before = !current && own.back ? step(trail, -1, openIds) : null;
-  const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
+  const before = !current && !TAB_ROW && own.back ? step(trail, -1, openIds) : null;
+  const beforeId = TAB_ROW ? (!current && app.back ? workflowBehind() : undefined) : before?.ids[before.at];
+  const backTo = beforeId ? list.find((w) => w.id === beforeId) : undefined;
 
+  useStartRead('workflows', !!shown || old || failed);
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
-  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
-  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
+  if (failed && !data && !old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
+  if (old) return <PageFrame bare={IS_WEB} titleHidden={IS_WEB} title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
   return (
     <PageFrame
       title={t('workflows.title')}
       titleHidden
+      bare={IS_WEB}
       className="wf-root"
       computer
       lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : <PageHistoryNav />}
@@ -306,7 +322,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const access = useMemo(() => ({ owner, readOnly }), [owner, readOnly]);
   // a workflow that can't be changed here says why, once each time it opens
   useEffect(() => {
-    if (lock) pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info' });
+    if (!lock) return undefined;
+    const id = pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info', from: NOWHERE, sticky: IS_WEB });
+    return IS_WEB ? () => dismissToast(id) : undefined;
   }, [w.id, lock]); // eslint-disable-line react-hooks/exhaustive-deps
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
@@ -463,8 +481,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
       // the workflow leaves its tab once the computer has deleted it; if it can't, it's back on the board
       void deleteWorkflow(id).then((ok) => { if (ok) onDeleted(id); else putBack(); });
     };
-    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
-    off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
+    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, from: NOWHERE, onClose: () => settle(false), actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
+    if (!IS_WEB) off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
     settleDelete.current = () => settle(false);
   };
   useEffect(() => () => settleDelete.current?.(), []);

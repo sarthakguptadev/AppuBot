@@ -51,6 +51,8 @@ export interface SuggestionFacts {
   connected?: readonly string[];
   /** this bot may use the computer, and the computer can (computer use is on) */
   computerUse?: boolean;
+  /** the computer the bot works on is the person's own, with their files on it; false offers nothing about those */
+  ownFiles?: boolean;
   /** voice mode can be used here */
   voice?: boolean;
   /** Teach mode is offered here */
@@ -90,7 +92,7 @@ export function eligibleSuggestions(f: SuggestionFacts): Suggestion[] {
   if (apps.has('slack')) out.push(ask('slack', t('shared.suggest.slack')));
   if (apps.has('github')) out.push(ask('github', t('shared.suggest.github')));
   if (apps.has('notion')) out.push(ask('notion', t('shared.suggest.notion')));
-  if (f.computerUse) {
+  if (f.computerUse && f.ownFiles !== false) {
     out.push(ask('downloads', t('shared.suggest.downloads')));
     out.push(ask('find-file', t('shared.suggest.findFile')));
   }

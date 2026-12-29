@@ -14,7 +14,7 @@ import { GuideStep } from '../TailscaleGuide';
 import { settingAnchorId } from '../nav';
 import { t, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsEmptyState, SettingsGroup } from './shared';
 import { track } from '../../../lib/analytics';
 
 /*
@@ -30,8 +30,8 @@ const KINDS: Kind[] = ['telegram', 'slack', 'discord', 'whatsapp', 'imessage'];
 /** a saved token never shows, so its field only says one is there */
 const SAVED = '••••••••••••';
 /** a channel's unfolded part starts under its title: the row's 13px, the 36px tile and the 12px gap */
-const BODY = 'flex flex-col gap-4 ps-[61px] pe-[13px] pt-1 pb-3';
-const FIELD = 'h-8 font-mono text-copy';
+const BODY = 'flex flex-col gap-4 ps-[calc(var(--st-inset)+var(--spacing)*12)] pe-[var(--st-inset)] pt-1 pb-3';
+const FIELD = 'font-mono';
 
 function Mark({ kind, size = 36, bare }: { kind: Kind; size?: number; bare?: boolean }) {
   if (kind === 'slack') return <SlackMark size={size} bare={bare} />;
@@ -124,7 +124,7 @@ function Allowed({ people, placeholder, anchor, onChange, toId = (s) => s.trim()
       {people.length ? (
         <div className="flex flex-wrap gap-1.5">
           {people.map((u) => (
-            <span key={u.id} title={u.name ? u.id : undefined} className="ab-pill squircle inline-flex h-7 items-center gap-1 rounded-control-sm bg-surface-2 pe-1 ps-2.5 text-ui text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+            <span key={u.id} title={u.name ? u.id : undefined} className="ab-pill squircle inline-flex h-control-sm items-center gap-1 rounded-control-sm bg-surface-2 pe-1 ps-2.5 text-ui text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
               {label(u)}
               <button
                 type="button"
@@ -139,7 +139,7 @@ function Allowed({ people, placeholder, anchor, onChange, toId = (s) => s.trim()
         </div>
       ) : null}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-8 max-w-64 text-copy" spellCheck={false} />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} beside="sm" className="max-w-64" spellCheck={false} />
         <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>{t('prefs.common.add')}</Button>
       </form>
     </section>
@@ -168,7 +168,7 @@ function ChannelHeader({ kind, sub, error, live, badge, waiting, open, onToggle,
             {waiting ? <span title={t('prefs.channels.requests')}><Badge tone="accent">{waiting}</Badge></span> : null}
             {error ? null : badge}
           </span>
-          {error ? <span className="selectable mt-0.5 block text-copy leading-5 text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
+          {error ? <span className="selectable mt-0.5 block text-copy text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
         </span>
         <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} />
       </button>
@@ -198,7 +198,7 @@ function TokenField({ id, label, value, onChange, placeholder, saved }: { id: st
   return (
     <label htmlFor={id} className="flex flex-col gap-1">
       <span className="text-note text-muted">{label}</span>
-      <Input id={id} type="password" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} placeholder={saved ? SAVED : placeholder} className={FIELD} />
+      <Input id={id} type="password" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} placeholder={saved ? SAVED : placeholder} beside="sm" className={FIELD} />
     </label>
   );
 }
@@ -244,7 +244,7 @@ function TelegramChannel({ bot, channel, first, open, onToggle }: { bot: Bot; ch
       <Input
         type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false}
         aria-label={t('prefs.channels.botToken')} placeholder={signedIn ? SAVED : '123456789:AA…'}
-        className={FIELD} autoFocus={!signedIn}
+        beside="sm" className={FIELD} autoFocus={!signedIn}
       />
       <Button type="submit" size="sm" variant="secondary" loading={saving} disabled={!token.trim()}>{t('prefs.common.save')}</Button>
     </form>
@@ -474,12 +474,12 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
     <section className="flex flex-col items-start gap-2.5">
       <h3 className={SETTINGS_ROW_TITLE}>{m.pairingCode ? t('prefs.channels.whatsapp.enterCode') : t('prefs.channels.whatsapp.phone')}</h3>
       {m.pairingCode ? (
-        <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-[18px] tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+        <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-title tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
           {m.pairingCode.length === 8 ? `${m.pairingCode.slice(0, 4)}-${m.pairingCode.slice(4)}` : m.pairingCode}
         </span>
       ) : (
         <form className="flex w-full items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (whatsappId(phone).length >= 7) void signIn({ phone: whatsappId(phone) }); }}>
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" aria-label={t('prefs.channels.whatsapp.phone')} className="h-8 max-w-60 font-mono text-copy" autoFocus />
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" aria-label={t('prefs.channels.whatsapp.phone')} beside="sm" className="max-w-60 font-mono" autoFocus />
           <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={whatsappId(phone).length < 7}>{t('prefs.channels.whatsapp.getCode')}</Button>
         </form>
       )}
@@ -510,7 +510,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       />
       {open ? (
         <div id={bodyId} className={BODY}>
-          <p className="text-copy leading-5 text-warning">{t('prefs.channels.whatsapp.unofficial')}</p>
+          <p className="text-copy text-warning">{t('prefs.channels.whatsapp.unofficial')}</p>
           <div className="flex items-center gap-3">
             <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('prefs.channels.whatsapp.number')}</h3>
             <SettingsSegmented
@@ -581,7 +581,7 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       <div className="flex items-center gap-2">
         <Input
           value={handle} onChange={(e) => setHandle(e.target.value)} autoComplete="tel" spellCheck={false} autoFocus
-          placeholder="+1 415 555 0123" aria-label={t('prefs.channels.imessage.handle')} className="h-8 max-w-64 text-copy"
+          placeholder="+1 415 555 0123" aria-label={t('prefs.channels.imessage.handle')} beside="sm" className="max-w-64"
         />
         <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!handle.trim()}>{t('prefs.common.add')}</Button>
       </div>
@@ -597,7 +597,7 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
       <WhatsappQr text={m.link} alt={t('prefs.channels.imessage.qrAlt')} />
       <div className="flex min-w-0 flex-col items-start gap-1">
         <h3 className={SETTINGS_ROW_TITLE}>{t('prefs.channels.imessage.text')}</h3>
-        <span className="selectable text-[18px] leading-7 font-medium tabular-nums text-fg">{m.handle ?? number}</span>
+        <span className="selectable text-title font-medium tabular-nums text-fg">{m.handle ?? number}</span>
       </div>
     </div>
   ) : null;
@@ -629,7 +629,7 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
 
 /* --------------------------------------------------------------- the page */
 
-/** One bot: its name over a card of its channels, "Add channel" beside the name for the services it isn't on yet. */
+/** One bot: a row with its name and "Add channel" for the services it isn't on yet, its channels the rows under it. */
 function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
   bot: Bot; telegram?: Channel; messengers: Messenger[]; first: boolean; open: Set<string>; toggle: (id: string) => void;
 }) {
@@ -651,31 +651,25 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
   };
 
   return (
-    <SettingsGroup
-      title={bot.name}
-      leading={<BotAvatar bot={bot} size={20} still />}
-      action={missing.length ? (
-        <Menu
-          className="min-w-[180px]"
-          trigger={(p) => <Button {...p} size="sm" variant="secondary" icon={Plus}>{t('prefs.channels.add')}</Button>}
-          items={missing.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, onSelect: () => void add(k) }))}
-        />
-      ) : undefined}
-      bare
-    >
-      {telegram || messengers.length ? (
-        <SettingsCard>
-          {telegram ? <TelegramChannel bot={bot} channel={telegram} first={first} open={open.has(telegram.id)} onToggle={() => toggle(telegram.id)} /> : null}
-          {messengers.map((m) => (m.kind === 'whatsapp'
-            ? <WhatsappChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
-            : m.kind === 'imessage'
-              ? <ImessageChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
-              : <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />))}
-        </SettingsCard>
-      ) : (
-        <SettingsEmptyState>{t('prefs.channels.none')}</SettingsEmptyState>
-      )}
-    </SettingsGroup>
+    <>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+        <BotAvatar bot={bot} size={32} still />
+        <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1 truncate')}>{bot.name}</h3>
+        {missing.length ? (
+          <Menu
+            className="min-w-[180px]"
+            trigger={(p) => <Button {...p} size="sm" variant="secondary" icon={Plus}>{t('prefs.channels.add')}</Button>}
+            items={missing.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, onSelect: () => void add(k) }))}
+          />
+        ) : null}
+      </div>
+      {telegram ? <TelegramChannel bot={bot} channel={telegram} first={first} open={open.has(telegram.id)} onToggle={() => toggle(telegram.id)} /> : null}
+      {messengers.map((m) => (m.kind === 'whatsapp'
+        ? <WhatsappChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
+        : m.kind === 'imessage'
+          ? <ImessageChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
+          : <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />))}
+    </>
   );
 }
 
@@ -692,7 +686,7 @@ export function ChannelsSection() {
   const known = new Set<string>(KINDS);
 
   return (
-    <div id={settingAnchorId(t('settings.page.channels'))} className="scroll-mt-24">
+    <SettingsGroup title={t('settings.page.channels')} bare={!bots.length}>
       {bots.length ? bots.map((b, i) => (
         <BotChannels
           key={b.id} bot={b} first={i === 0} open={open} toggle={toggle}
@@ -704,6 +698,6 @@ export function ChannelsSection() {
           <span id={settingAnchorId(t('prefs.channels.telegramBot'))} className="scroll-mt-24">{t('sidebar.noBots')}</span>
         </SettingsEmptyState>
       )}
-    </div>
+    </SettingsGroup>
   );
 }

@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
-import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SaidHere, SettingsCard, Skeleton, cn, useSpot } from '../../../components/ui';
 import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
 import { PLATFORM } from '../../../lib/platform';
-import { settingsPartAnchor, type SettingsSection } from '../../../lib/store';
+import { setState, settingsPartAnchor, type SettingsSection } from '../../../lib/store';
 import { settingAnchorId } from '../nav';
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
@@ -19,32 +20,34 @@ export {
 /** "Show in Finder", "Show in File Explorer", "Show in folder": in the current language */
 export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('prefs.common.showInFolder') : t('prefs.common.showIn', { app: fileManagerName(PLATFORM) }));
 
-/** A labelled group of settings: section label (+ optional action) right above its card, nothing between them. */
-export function SettingsGroup({ title, leading, action, children, className, bare }: {
+/** A group of settings: one small grey label (+ optional action) right above its card, nothing between them. A card that needs no telling apart has none. */
+export function SettingsGroup({ id, title, action, children, className, bare }: {
+  /** its anchor, where that isn't its title's */
+  id?: string;
   title?: string; action?: ReactNode; children: ReactNode; className?: string;
-  /** before the title: a bot's avatar where the group is one bot's */
-  leading?: ReactNode;
   /** render children without the card (they bring their own) */
   bare?: boolean;
 }) {
+  const said = useSpot('row');
   return (
-    <section id={title ? settingAnchorId(title) : undefined} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
+    <section id={id ?? (title ? settingAnchorId(title) : undefined)} {...said.here} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
-        <div className="flex h-7 items-center justify-between gap-4 px-[13px]">
-          <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}>{leading}<span className="truncate">{title}</span></h2>
-          {action ? <div className="flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
+        // its buttons end at the card's own edge, as the card's do
+        <div className={cn('flex items-center justify-between gap-4 ps-[var(--st-inset)]', !action && 'pe-[var(--st-inset)]')}>
+          <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}><span className="truncate">{title}</span></h2>
+          {action ? <div className="settings-action flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
         </div>
       ) : null}
       {bare ? children : <SettingsCard>{children}</SettingsCard>}
+      <SaidHere spot={said} className="mt-1 px-[var(--st-inset)]" />
     </section>
   );
 }
 
 /*
- * A page is a stack of sections (`SettingsParts`). A section that holds several cards (`SettingsPart` with a title)
- * names itself in the section title's size, and its cards' own titles become the small grey labels over them
- * (settings.css `.settings-part-titled`). A section opened by its own id is scrolled to by its anchor
- * (`settingsPartAnchor`).
+ * A page is a stack of sections (`SettingsParts`). A section (`SettingsPart`) shows no heading of its own: its cards'
+ * labels are the only ones on the page, its title is for a screen reader. One opened by its own id is scrolled to by
+ * its anchor (`settingsPartAnchor`).
  */
 
 /** told by a section that a view of its own has taken over (its list of models, its backup models) */
@@ -74,8 +77,8 @@ export function SettingsParts({ children }: { children: ReactNode }) {
 }
 
 /**
- * One section of a page. With an `id` it is the place that id opens (`ui.openSettings('vault')`); with a `title` it
- * holds several cards under that title, each card's own title a small grey label.
+ * One section of a page. With an `id` it is the place that id opens (`ui.openSettings('vault')`); its `title` names it
+ * to a screen reader.
  */
 export function SettingsPart({ id, title, children }: { id?: SettingsSection; title?: string; children: ReactNode }) {
   const tell = useContext(PartsContext);
@@ -89,10 +92,40 @@ export function SettingsPart({ id, title, children }: { id?: SettingsSection; ti
     return () => tell(false);
   }, [alone, el, tell]);
   return (
-    <section ref={setEl} id={(id && settingsPartAnchor(id)) || undefined} data-alone={alone ? '' : undefined} className={cn('settings-part scroll-mt-6', title && 'settings-part-titled')}>
-      {title ? <h2 className="settings-part-title">{title}</h2> : null}
+    <section ref={setEl} id={(id && settingsPartAnchor(id)) || undefined} data-alone={alone ? '' : undefined} aria-label={title} className="settings-part scroll-mt-6">
       <SoloContext.Provider value={setAlone}>{children}</SoloContext.Provider>
     </section>
+  );
+}
+
+/** The page's title, and that of a view opened in its place. */
+export const SETTINGS_PAGE_TITLE = 'min-w-0 flex-1 text-heading font-medium tracking-[-0.01em] text-fg';
+const InnerHeadContext = createContext<HTMLElement | null>(null);
+/** Where such a view puts its title: the page's header (SettingsView.tsx), which draws the way back while one is open. */
+export const InnerHeadSlot = InnerHeadContext.Provider;
+
+/**
+ * A view a page opens in its own place (one device, a list of models): it shows alone, and its title takes the page's.
+ * `face`: a picture of what it is, before the title.
+ */
+export function InnerPage({ title, face, onBack, children }: { title: ReactNode; face?: ReactNode; onBack: () => void; children: ReactNode }) {
+  const head = useContext(InnerHeadContext);
+  const back = useRef(onBack);
+  useLayoutEffect(() => { back.current = onBack; });
+  useSolo(true);
+  useLayoutEffect(() => {
+    setState({ settingsInner: () => back.current() });
+    return () => setState({ settingsInner: null });
+  }, []);
+  return (
+    <>
+      {head ? createPortal(
+        <>
+          {face}
+          <h1 className={SETTINGS_PAGE_TITLE}>{typeof title === 'string' ? <span className="line-clamp-2 break-words">{title}</span> : title}</h1>
+        </>, head) : null}
+      {children}
+    </>
   );
 }
 
@@ -102,17 +135,19 @@ export function SettingRow({ title, description, children, className, controlCla
   /** the control's column: e.g. let a wide control shrink (its own labels truncating) rather than squeeze the title */
   controlClassName?: string;
 }) {
+  const said = useSpot('row');
   return (
-    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
-      <div className="flex flex-col gap-3 @min-[440px]:flex-row @min-[440px]:items-center @min-[440px]:justify-between @min-[440px]:gap-8">
-        <div className="min-w-0 flex-1 space-y-1">
+    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} {...said.here} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
+      <div className="flex flex-col gap-3 @min-[400px]:flex-row @min-[400px]:items-center @min-[400px]:justify-between @min-[400px]:gap-8">
+        <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className={SETTINGS_ROW_TITLE}>{title}</h3>
           </div>
           {description ? <p className={SETTINGS_ROW_DESCRIPTION}>{description}</p> : null}
         </div>
-        {children ? <div className={cn('flex w-full shrink-0 items-center gap-2 @min-[440px]:w-auto @min-[440px]:justify-end', controlClassName)}>{children}</div> : null}
+        {children ? <div className={cn('flex w-full shrink-0 items-center gap-2 @min-[400px]:w-auto @min-[400px]:justify-end', controlClassName)}>{children}</div> : null}
       </div>
+      <SaidHere spot={said} className="mt-2" />
     </div>
   );
 }
@@ -122,7 +157,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
   return (
     <div className={cn(SETTINGS_ROW, 'flex min-h-[45px] items-center justify-between gap-4')}>
       <div className={cn(SETTINGS_ROW_TITLE, 'shrink-0')}>{label}</div>
-      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
+      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy break-words text-muted', mono && 'font-mono text-note')}>
         {children}
       </div>
     </div>
@@ -133,7 +168,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
 export function SettingsEmptyState({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn(SETTINGS_CARD, 'settings-empty')}>
-      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted', className)}>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy text-muted', className)}>
         {children}
       </div>
     </div>
@@ -146,7 +181,7 @@ export function SettingsError({ children, onRetry }: { children: ReactNode; onRe
     <div role="alert" className={cn(SETTINGS_CARD, 'settings-error')}>
       <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
         <Icon icon={AlertCircle} size={16} className="shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 text-copy leading-5 text-fg-2">{children}</span>
+        <span className="min-w-0 flex-1 text-copy text-fg-2">{children}</span>
         {onRetry ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
       </div>
     </div>

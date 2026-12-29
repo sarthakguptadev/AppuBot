@@ -97,6 +97,9 @@ export function ApiSection() {
       >
         {bots.map((b) => <BotKeyRow key={b.id} bot={b} hint={hints.get(b.id)} onCreate={() => void create(b)} onRevoke={() => revoke(b)} />)}
         <InfoRow label={t('prefs.api.address')} mono>{status.url}</InfoRow>
+        <SettingRow title={t('prefs.api.tailscale')} description={t('prefs.api.tailscale.desc')}>
+          <Switch checked={status.tailscale} disabled={busy} onChange={(v) => void set({ tailscale: v })} label={t('prefs.api.tailscale')} />
+        </SettingRow>
       </SettingsGroup>
       <SettingsGroup title={API_MCP_TITLE}>
         <SettingRow title={t('prefs.api.mcpServer')} description={t('prefs.api.mcpServer.desc')}>
@@ -107,11 +110,6 @@ export function ApiSection() {
             <CopyButton text={status.mcpConfig} label={t('chat.markdown.copy')} />
           </SettingRow>
         ) : null}
-      </SettingsGroup>
-      <SettingsGroup title={t('prefs.api.access')}>
-        <SettingRow title={t('prefs.api.tailscale')} description={t('prefs.api.tailscale.desc')}>
-          <Switch checked={status.tailscale} disabled={busy} onChange={(v) => void set({ tailscale: v })} label={t('prefs.api.tailscale')} />
-        </SettingRow>
       </SettingsGroup>
       <Dialog
         open={!!made}

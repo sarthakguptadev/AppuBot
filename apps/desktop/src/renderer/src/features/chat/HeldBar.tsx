@@ -3,7 +3,7 @@
 // or lets it wait for the reset; ticking the box lets the bot switch by itself from then on.
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import type { BackupModel, Bot, Thread, ThreadHold } from '@appubot/protocol';
+import { catalogModel, type BackupModel, type Bot, type Thread, type ThreadHold } from '@appubot/protocol';
 import { agentDisplayName, backupsOf, holdPick, holdTime } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
 import { Button, Checkbox, Icon, Spinner } from '../../components/ui';
@@ -12,13 +12,15 @@ import { useNow } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ModelPicker } from '../providers/ModelPicker';
+import { modelWithNoPick, useNamedModel, usePickerAgents } from '../providers/pickerAgents';
 
 /** a model's name from its agent's catalog, else the agent's (`Codex · Work`) */
 export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>) => string {
   const catalogs = useStore((s) => s.catalogs);
   const providers = useStore((s) => s.providers);
   return (m) => {
-    const named = m.modelId ? catalogs[m.providerId]?.models.find((x) => x.id === m.modelId)?.name : undefined;
+    const catalog = catalogs[m.providerId];
+    const named = (m.modelId ? catalogModel(catalog, m.modelId) : modelWithNoPick(m.providerId, catalog))?.name;
     if (named) return named;
     const p = providers.find((x) => x.id === m.providerId);
     return p ? agentDisplayName(p, providers) : m.providerId;
@@ -28,11 +30,12 @@ export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>)
 export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHold; bot: Bot }) {
   const t = useT();
   const now = useNow();
+  useNamedModel(held.providerId);
   const name = useModelName();
-  const providers = useStore((s) => s.providers);
+  const offers = usePickerAgents();
   const limits = useStore((s) => s.limits);
   const settings = useStore((s) => s.settings);
-  const offered = holdPick(held, backupsOf(bot, settings), providers, limits, now);
+  const offered = holdPick(held, backupsOf(bot, settings), offers, limits, now);
   const [picked, setPicked] = useState<BackupModel | undefined>(undefined);
   const to = picked ?? offered;
   const [remember, setRemember] = useState(false);
@@ -70,11 +73,11 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
           {held.waiting ? (time ? t('chat.hold.waiting', { time }) : t('chat.hold.waitingLater')) : t('chat.hold.status')}
         </span>
       </div>
-      <p className="mt-1 ps-[22px] text-note leading-snug text-muted">{fromChannel
+      <p className="mt-1 ps-[22px] text-note text-muted">{fromChannel
           ? time ? t('chat.hold.detailChannel', { agent: bot.name, time }) : t('chat.hold.detailChannelLater', { agent: bot.name })
           : time ? t('chat.hold.detail', { time }) : t('chat.hold.detailLater')}</p>
       {error ? (
-        <p role="alert" className="mt-2 flex items-start gap-1.5 ps-[22px] text-note leading-snug text-danger">
+        <p role="alert" className="mt-2 flex items-start gap-1.5 ps-[22px] text-note text-danger">
           <Icon icon={AlertCircle} size={13} className="mt-px shrink-0" />
           <span className="selectable min-w-0 break-words">{t('chat.hold.failed', { error })}</span>
         </p>

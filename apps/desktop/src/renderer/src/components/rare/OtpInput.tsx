@@ -34,7 +34,7 @@ const SUCCESS = "#34C759";
 const SIZES = {
   sm: {
     box: "ab-pill size-10 rounded-lg",
-    text: "text-base",
+    text: "text-touch",
     caret: "h-5",
     gap: "gap-1.5",
     px: 40,
@@ -42,7 +42,7 @@ const SIZES = {
   },
   md: {
     box: "ab-pill size-12 rounded-xl",
-    text: "text-lg",
+    text: "text-title",
     caret: "h-6",
     gap: "gap-2",
     px: 48,
@@ -50,7 +50,7 @@ const SIZES = {
   },
   lg: {
     box: "ab-pill size-14 rounded-2xl",
-    text: "text-xl",
+    text: "text-title",
     caret: "h-7",
     gap: "gap-2.5",
     px: 56,

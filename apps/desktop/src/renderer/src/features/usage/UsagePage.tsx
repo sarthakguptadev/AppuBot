@@ -1,77 +1,62 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { updatedAgoText } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type UsageSummary } from '@appubot/protocol';
-import { cn } from '../../components/ui';
-import { escapeClosesPage } from '../../components/layout/pageEscape';
-import { PageFrame } from '../../components/layout/PageHeader';
+import { Select } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
-import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { useT } from '../../lib/i18n';
-import { ui, useStore } from '../../lib/store';
-import { useThisComputer } from '../cloud/thisComputer';
+import { useStore } from '../../lib/store';
 import { ComputerIcon } from '../cloud/ComputerMenu';
 import { useNow } from '../providers/useLimits';
 import { addUpUsage } from './usageAll';
-import { useUsageFocus } from './usageFocus';
 import { useElsewhere } from './useElsewhere';
 import { MachineMeter } from './MachineMeter';
-import { PlanLimits } from './PlanLimits';
-import { CloudLimits } from '../brain/CloudLimits';
-import { SandboxList } from '../brain/SandboxList';
-import { CreditsCard } from '../brain/CreditsCard';
-import { useBrainCloud, useBrainOnScreen, useSharedBrain } from '../brain/BrainChatNotice';
-import { UsagePicker } from './UsagePicker';
+import { ComputerCards, UsageCardView, useUsageCards } from './UsageCards';
+import { useBrainCloud, useSharedBrain } from '../brain/BrainChatNotice';
+import { USAGE_TITLE } from '../settings/nav';
+import { SectionLoading, SettingsEmptyState, SettingsError, SettingsGroup, SettingsPart, SettingsParts } from '../settings/sections/shared';
 import { UsageReport } from './UsageReport';
-import { USAGE_PERIODS, folderName, tooOld, type UsageMetric, type UsagePeriod } from './usageView';
+import { USAGE_PERIODS, folderName, tooOld, unused, type UsageMetric, type UsagePeriod } from './usageView';
 import './usage.css';
 
-/** how long a link's group is looked for while the page's numbers come */
-const TARGET_WAIT_MS = 3_000;
 /** a reply finishing or the window coming back to the front reads the numbers again, at most this often */
 const QUIET_EVERY_MS = 15_000;
-/** an open from a bot's panel counts this long (never again on a later visit) */
-const FOCUS_FRESH_MS = 3_000;
-/** at this window width and under, the page's slim row names it and the computer it reads */
-const NARROW_PX = 720;
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-function useWindowWidth(): number {
-  const [w, setW] = useState(() => window.innerWidth);
-  useEffect(() => {
-    const on = () => setW(window.innerWidth);
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return w;
+/** Settings › Usage: the cloud's limits and the computers it runs, or a computer's limits with its report under them. */
+export function UsageSection() {
+  return <SettingsParts><SettingsPart><div className="usage-page">{useBrainCloud() ? <CloudUsage /> : <ComputerUsage />}</div></SettingsPart></SettingsParts>;
+}
+
+/** The account's cloud, or a shared plan's or team's: each limit, and each computer running. */
+function CloudUsage() {
+  const t = useT();
+  const { cards, asked, reload, openPlans } = useUsageCards(useSharedBrain());
+  return (
+    <>
+      {cards.length ? <SettingsGroup>{cards.map((c) => <UsageCardView key={c.id} card={c} onPlans={openPlans} />)}</SettingsGroup>
+        : asked ? <SettingsError onRetry={() => void reload()}>{t('prefs.usage.failed')}</SettingsError> : <SectionLoading />}
+      <ComputerCards />
+    </>
+  );
 }
 
 /**
- * Usage, in the chat's place (a rail page): what the bots' agents used and what it would cost at API prices, for all
- * bots or one, over 7, 30 or 90 days or a year. The header holds the filters; the report reads again on each change,
+ * A computer's: what the bots' agents used and what it would cost at API prices, for all
+ * bots or one, over 7, 30 or 90 days or a year. Its pickers sit over it; the report reads again on each change,
  * when a reply finishes or the window comes back to the front (each at most every 15 s) and when the connection comes
- * back. Settings › Usage opens it (`ui.openSettings('usage', anchor)`): a search result's part is scrolled to once it
- * has rendered.
+ * back.
  */
-export function UsagePage() {
+function ComputerUsage() {
   const t = useT();
-  const computer = useThisComputer();
   const bots = useStore((s) => s.bots);
-  const target = useStore((s) => s.settingsTarget);
-  const focus = useUsageFocus();
-  const fresh = (f: typeof focus) => (f.botId && Date.now() - f.at <= FOCUS_FRESH_MS ? f.botId : '');
-  const [botId, setBotId] = useState<string>(() => fresh(focus));
-  const [chosen, setMetric] = useState<UsageMetric>('cost');
-  // the account's cloud counts its use in Usage Credits: tokens only, no estimate in dollars
-  const costs = !useBrainCloud();
-  // a shared plan's or team's cloud: its credits, and the person's own plan stays out of it
-  const shared = useSharedBrain();
-  const metric = costs ? chosen : 'tokens';
+  const [botId, setBotId] = useState('');
+  const [metric, setMetric] = useState<UsageMetric>('cost');
+  const { cards, openPlans } = useUsageCards(undefined);
   const [period, setPeriod] = useState<UsagePeriod>('30d');
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { const b = fresh(focus); if (b) setBotId(b); }, [focus]);
   const bot = bots.find((b) => b.id === botId);
   // the bot picked was deleted (or isn't on this computer): back to All bots
   const hydrated = useStore((s) => s.hydrated);
@@ -125,105 +110,50 @@ export function UsagePage() {
     return () => window.removeEventListener('focus', on);
   }, []);
 
-  // the title takes focus on open; focus goes back to whatever opened the page when it closes
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    title.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, []);
-
-  // a Settings search result: its part, once it has rendered
-  useEffect(() => {
-    if (!target) return;
-    const until = Date.now() + TARGET_WAIT_MS;
-    let frame = 0;
-    const look = () => {
-      const el = document.getElementById(target);
-      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      else if (Date.now() < until) frame = requestAnimationFrame(look);
-    };
-    frame = requestAnimationFrame(look);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-
-  // a new filter starts at the top
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [key]);
-
-  const width = useWindowWidth();
-  const narrow = IS_WEB || width <= NARROW_PX;
   const now = useNow(60_000);
-  // the cloud brain on screen keeps no usage report of its own: its card above says what its plan allows
-  const brainScreen = useBrainOnScreen();
 
   const periods: Record<UsagePeriod, string> = {
     '7d': t('shared.usage.range.7d'), '30d': t('shared.usage.range.30d'), '90d': t('prefs.usage.period.90d'), '1y': t('prefs.usage.period.1y'),
   };
 
-  return (
-    <PageFrame
-      title={<span>{t('settings.page.usage')}{narrow ? <span className="text-[var(--page-muted)]"> / {computer.name}</span> : null}</span>}
-      bare
-      titleHidden={!narrow}
-      titleRef={title}
-      className="usage-page"
-      actions={(
-        <>
-          <MachineMeter />
-          <UsagePicker variant="header" label={t('prefs.usage.col.bot')} value={botId} onChange={setBotId} options={[{ value: '', label: t('prefs.usage.allBots') }, ...bots.map((b) => ({ value: b.id, label: b.name })), ...(workflows || botId === USAGE_WORKFLOWS_DIR ? [{ value: USAGE_WORKFLOWS_DIR, label: t('workflows.title') }] : [])]} />
-          {costs ? <UsagePicker variant="header" label={t('prefs.usage.metric')} value={metric} onChange={setMetric} options={[{ value: 'cost', label: t('prefs.usage.col.cost') }, { value: 'tokens', label: t('prefs.usage.col.tokens') }]} /> : null}
-          <UsagePicker variant="header" label={t('prefs.usage.range')} value={period} onChange={setPeriod} options={USAGE_PERIODS.map((p) => ({ value: p, label: periods[p] }))} />
-        </>
-      )}
-    >
-      <div ref={scroller} className="usage-canvas min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]" aria-busy={loading}>
-        <div className="@container flex w-full flex-col gap-4 p-4 @min-[850px]:p-6">
-          {elsewhere.answers.length && data ? (
-            <div className="usage-muted flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
-              {elsewhere.answers.map(({ c, at: when }) => (
-                <span key={c.key} className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className="grid size-4 shrink-0 place-items-center text-[var(--page-fg-2)]"><ComputerIcon c={c} size={14} quiet /></span>
-                  <span className="truncate text-[var(--page-fg-2)]">{c.name}</span>
-                  <span className="shrink-0 tabular-nums">{updatedAgoText(when, now)}</span>
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {shared ? null : <CloudLimits compact={narrow} />}
-          <CreditsCard compact={narrow} team={shared} />
-          <SandboxList className="usage-card" titleClass="usage-title" />
-          <PlanLimits compact={narrow} />
-          {brainScreen ? null : !data ? (
-            failed || error ? (
-              <UsageNotice>
-                <p>{t('prefs.usage.failed')}</p>
-                <button type="button" className="usage-cta mt-3" onClick={() => void reload()}>{t('prefs.voice.retry')}</button>
-              </UsageNotice>
-            ) : (
-              <div className="usage-card flex flex-col gap-4">
-                <p className="usage-muted">{t('prefs.usage.loading')}</p>
-                <div className="h-[280px] rounded-[10px] bg-[var(--page-panel)]" />
-              </div>
-            )
-          ) : tooOld(data) ? (
-            <UsageNotice>{t('prefs.usage.tooOld')}</UsageNotice>
-          ) : (
-            <div className={cn('transition-opacity duration-[120ms]', stale && 'pointer-events-none opacity-50')}>
-              <UsageReport data={data} metric={metric} costs={costs} updatedAt={at ?? data.to} />
-            </div>
-          )}
-        </div>
-      </div>
-    </PageFrame>
+  const pickers = (
+    <>
+      <MachineMeter />
+      <Select fit aria-label={t('prefs.usage.col.bot')} value={botId} onChange={(e) => setBotId(e.target.value)}>
+        <option value="">{t('prefs.usage.allBots')}</option>
+        {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        {workflows || botId === USAGE_WORKFLOWS_DIR ? <option value={USAGE_WORKFLOWS_DIR}>{t('workflows.title')}</option> : null}
+      </Select>
+      <Select fit aria-label={t('prefs.usage.metric')} value={metric} onChange={(e) => setMetric(e.target.value as UsageMetric)}>
+        <option value="cost">{t('prefs.usage.col.cost')}</option>
+        <option value="tokens">{t('prefs.usage.col.tokens')}</option>
+      </Select>
+      <Select fit aria-label={t('prefs.usage.range')} value={period} onChange={(e) => setPeriod(e.target.value as UsagePeriod)}>
+        {USAGE_PERIODS.map((p) => <option key={p} value={p}>{periods[p]}</option>)}
+      </Select>
+    </>
   );
-}
-
-function UsageNotice({ children }: { children: ReactNode }) {
-  return <div className="usage-card text-copy text-[var(--page-fg-2)]">{children}</div>;
+  return (
+    <>
+      {cards.length ? <SettingsGroup>{cards.map((c) => <UsageCardView key={c.id} card={c} onPlans={openPlans} />)}</SettingsGroup> : null}
+      {!data || tooOld(data) || unused(data) ? (
+        <SettingsGroup title={USAGE_TITLE} action={pickers} bare>
+          {data ? <SettingsEmptyState>{tooOld(data) ? t('prefs.usage.tooOld') : t('prefs.usage.emptyRange')}</SettingsEmptyState>
+            : failed || error ? <SettingsError onRetry={() => void reload()}>{t('prefs.usage.failed')}</SettingsError>
+              : <SettingsEmptyState>{t('prefs.usage.loading')}</SettingsEmptyState>}
+        </SettingsGroup>
+      ) : <UsageReport data={data} metric={metric} updatedAt={at ?? data.to} pickers={pickers} stale={stale} />}
+      {elsewhere.answers.length && data ? (
+        <div className="usage-muted mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 px-[var(--st-inset)]">
+          {elsewhere.answers.map(({ c, at: when }) => (
+            <span key={c.key} className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="grid size-4 shrink-0 place-items-center text-fg-2"><ComputerIcon c={c} size={14} quiet /></span>
+              <span className="truncate text-fg-2">{c.name}</span>
+              <span className="shrink-0 tabular-nums">{updatedAgoText(when, now)}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
 }

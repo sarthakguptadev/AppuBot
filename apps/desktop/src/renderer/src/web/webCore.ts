@@ -12,34 +12,64 @@
 import { BrainClient, CloudApi, CloudApiError, PlansApiError, PlansClient, cloudDirectUrl, directSession, relayFetch, sandboxDesktopLink, type CloudScope } from '@appubot/client';
 import {
   SettingsSchema, fromBase64Url, marketItemOf, newId, setChannelCipher, webCryptoChannelCipher,
-  type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
+  type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
-import { computerOfSlot, computerSlot, hasComputer, onBrain, serverOfSlot, teamOfSlot } from '@appubot/chat-core';
-import { GatewayError, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
-import { browserName, browserOs, kvGet, kvKeys, kvSet } from './webNative';
-import { setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
-import { setWebBrainStatusSource } from '../features/brain/webBrainStatus';
+import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, serverOfSlot, teamOfSlot } from '@appubot/chat-core';
+import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
+import { browserTitle, readBrowser } from './browserInfo';
+import { kvGet, kvSet } from './webNative';
+import { copyKey, forgetKept, hidePage, keepStart, lastSlot, readAhead, readKeptCopy } from './kept';
+import { PERSON_KEY, clearStorage, pagePerson, storageIsMine } from './ownStorage';
+import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
+import { loadCredits } from '../features/brain/credits';
+import { IDLE_CLOSE_MS } from '../features/cloud/cloudHold';
+import { closeBrainEarly, forgetWindowCloud, openBrainEarly } from '../features/cloud/brainEarly';
+import { loadWebBrainStatus, setWebBrainStatusSource } from '../features/brain/webBrainStatus';
 
 /** where the app and the backend live: `/app` on this host (the dev server proxies it) */
 export const WEB_BASE = (import.meta.env.BASE_URL || '/app/').replace(/\/+$/, '');
 /** the header that marks the app's own requests (the backend takes the session cookie only with it) */
 export const WEB_HEADER = 'x-appubot-web';
+/** whose page this is, sent with each request: the backend refuses it once the browser is signed in as somebody else (`other_person`) */
+export const PERSON_HEADER = 'x-appubot-person';
 
-/** how often the account is read while the tab is in use (the push says sooner when a computer wakes or sleeps) */
-const READ_EVERY_MS = 2 * 60_000;
+/**
+ * How often the account is read while the tab shows, for what nothing announces (a plan or a sign-out on another
+ * device; in this browser, the return to the tab reads it). Every CHECK_EVERY_MS while the account has a computer whose
+ * push isn't connected.
+ */
+const READ_EVERY_MS = 10 * 60_000;
+const CHECK_EVERY_MS = 2 * 60_000;
+/** away from the tab for less than this, nobody bought a plan or signed out in another one */
+const AWAY_READ_MS = 5_000;
 /** a view younger than this answers `status()` as it is */
 const VIEW_FRESH_MS = 20_000;
 /** `status(true)` (a page watching progress) reads when the view is older than this */
 const QUICK_FRESH_MS = 4_000;
+/** a checkout opened in another tab: this long after it opened, and again after each return to this one, the account is read every PAYING_EVERY_MS until its plan shows */
+const PAYING_MS = 3 * 60_000;
+const PAYING_EVERY_MS = 5_000;
+/** a checkout opened longer ago than this is waited for no more */
+const PAYING_FOR_MS = 60 * 60_000;
 const SETTINGS_KEY = 'appubot:web:settings';
 const DEVICE_KEY = 'appubot:web:deviceId';
 const SIGN_IN_AT_KEY = 'appubot:web:signInAt';
+/** written at a sign-out: this browser's other tabs hear it (`storage`) and check their session */
+const SIGNED_OUT_KEY = 'appubot:web:signedOutAt';
 const PAIR_TIMEOUT_MS = 240_000;
 /** how long the brain's gateway's answer (whether it is on for this account) holds */
 const WIRE_CHECK_MS = 10 * 60_000;
+/** and once it answered (its own switch is all that turns it off again) */
+const WIRE_ON_MS = 60 * 60_000;
 
 interface Pairing { publicUrl: string; key: string; token: string; deviceId: string; hostName: string; role: 'owner' | 'full'; pairedAt: number; team?: string; computer?: string }
+
+/** what a payment changes: the person's plan, or the computers of their own beside it (one still being paid isn't theirs yet) */
+const boughtOf = ({ account: a, computers }: CloudAccountView): string => {
+  const plan = a?.subscription?.status === 'pending' ? [] : [a?.plan, a?.interval, a?.subscription?.status];
+  return JSON.stringify([...plan, ...(computers ?? []).filter((c) => c.subscription?.status !== 'pending').map((c) => c.id)].filter(Boolean));
+};
 
 /** the sign-in page, coming back to the app (on the app or Marketplace item its address still asks for: `?app=<slug>`, `?bot=`, `?skill=`, web/openApp.ts) */
 export function signInUrl(): string {
@@ -50,15 +80,33 @@ export function signInUrl(): string {
   return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent(next)}`;
 }
 
-const OS_LABEL = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' } as const;
+
+let leaving = false;
+/** Signed in as somebody else by now (in another tab): this page is the last person's, so it goes and theirs comes. */
+function startOver(): void {
+  if (leaving) return;
+  leaving = true;
+  storageIsMine();
+  hidePage();
+  location.reload();
+}
 
 function webFetch(): typeof fetch {
-  return (input, init) => {
+  const person = pagePerson();
+  return async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set(WEB_HEADER, '1');
+    if (person) headers.set(PERSON_HEADER, person);
     headers.delete('authorization');
-    return fetch(input, { ...init, headers, credentials: 'same-origin' });
+    const r = await fetch(input, { ...init, headers, credentials: 'same-origin' });
+    if (r.status === 409 && person && r.headers.get(PERSON_HEADER) === 'other') startOver();
+    return r;
   };
+}
+
+/** who the signed-in account is to the support chat, signed by the backend; null when it can't be read */
+export async function supportIdentity(): Promise<CloudSupportIdentity | null> {
+  return new CloudApi({ baseUrl: `${location.origin}${WEB_BASE}`, token: null, fetch: webFetch() }).supportIdentity().catch(() => null);
 }
 
 /**
@@ -95,11 +143,21 @@ export class WebCore implements GatewayLike {
   private pairings: Record<string, Pairing> = {};
   private pairingsOf: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** a checkout opened from here, until what it buys shows */
+  private paying: { was: string; until: number; end: number; timer: ReturnType<typeof setInterval> | null } | null = null;
   private push: WebSocket | null = null;
+  /** when the tab was last hidden; the push stays open IDLE_CLOSE_MS after it, for a quick return */
+  private hiddenAt = 0;
+  private pushClose: ReturnType<typeof setTimeout> | null = null;
   private pushRetry: ReturnType<typeof setTimeout> | null = null;
   private signedOut = false;
   /** whether the brain's gateway answers for this account, and when that was asked */
   private wire: { on: boolean | undefined; at: number } = { on: undefined, at: 0 };
+  /** the brain's socket opened beside the first read: whether the brain answered on it */
+  private early: Promise<boolean> | null = null;
+  /** the view is the one kept from the last visit: nothing has been read yet */
+  private kept = false;
+  private catalogRead = false;
 
   constructor(private origin = location.origin) {
     const c = webCryptoChannelCipher();
@@ -107,7 +165,7 @@ export class WebCore implements GatewayLike {
     this.settings = this.loadSettings();
     this.api = new CloudApi({ baseUrl: `${origin}${WEB_BASE}`, token: null, fetch: webFetch(), onUnauthorized: () => this.toSignIn() });
     // the brain's gateway on this origin: its ticket and files with the page's own cookie (features/brain/brainWire.ts)
-    setWebBrainTransport((account) => webTransport({ origin, base: WEB_BASE, header: WEB_HEADER, deviceId: () => this.pairId(), deviceName: this.device().name, ...(account ? { account } : {}) }));
+    setWebBrainTransport((account) => webTransport({ origin, base: WEB_BASE, header: WEB_HEADER, fetch: webFetch(), person: pagePerson(), deviceId: () => this.pairId(), describe: () => ({ name: this.device().name, browser: readBrowser() }), ...(account ? { account } : {}) }));
     // the brain's plan and usage for Settings › Usage, with the page's own session (no Mac follows the brain here)
     // (the cookie is the session: webFetch drops the bearer this placeholder makes)
     const brain = new BrainClient({ baseUrl: `${origin}${WEB_BASE}`, token: () => 'cookie', fetch: webFetch() });
@@ -115,13 +173,19 @@ export class WebCore implements GatewayLike {
     this.plans = new PlansClient({ baseUrl: `${origin}${WEB_BASE}`, token: () => 'cookie', fetch: webFetch() });
   }
 
-  /** Asks the brain's gateway whether it answers for this account, while the account's brain is on (then every WIRE_CHECK_MS). */
+  /** Asks the brain's gateway whether it answers for this account, while the account's brain is on (then every WIRE_CHECK_MS, or WIRE_ON_MS once it does). */
   private async wireFor(brain: boolean): Promise<boolean | undefined> {
     if (!brain) { this.wire = { on: undefined, at: 0 }; return undefined; }
-    if (this.wire.at && Date.now() - this.wire.at < WIRE_CHECK_MS) return this.wire.on;
-    const on = await webWireAnswers({ origin: this.origin, base: WEB_BASE, header: WEB_HEADER });
+    // its socket is connected: it answers
+    const cloud = cloudGateway();
+    if (this.wire.on && cloud?.state === 'connected' && isBrainWireClient(cloud)) { this.wire.at = Date.now(); return true; }
+    if (this.wire.at && Date.now() - this.wire.at < (this.wire.on ? WIRE_ON_MS : WIRE_CHECK_MS)) return this.wire.on;
+    // the socket opened with the first read says it by itself; the brain is asked only when it didn't come up
+    const early = this.early;
+    this.early = null;
+    const on = early && (await early) ? true : await webWireAnswers({ origin: this.origin, base: WEB_BASE, header: WEB_HEADER });
     // no answer: asked again with the next read a minute on, keeping what was known
-    this.wire = on === undefined ? { on: this.wire.on, at: Date.now() - WIRE_CHECK_MS + 60_000 } : { on, at: Date.now() };
+    this.wire = on === undefined ? { on: this.wire.on, at: Date.now() - (this.wire.on ? WIRE_ON_MS : WIRE_CHECK_MS) + 60_000 } : { on, at: Date.now() };
     return this.wire.on;
   }
 
@@ -131,8 +195,14 @@ export class WebCore implements GatewayLike {
     if (this.state === 'connected') return;
     this.setState('connecting');
     void (async () => {
-      await this.refresh().catch(() => undefined);
-      if (this.signedOut) return;
+      const kept = await readAhead().start;
+      // what is on screen comes from what is kept (the view here, the bots and chats in cloudClient.ts), and everything is asked for behind it
+      // a page that names nobody was made for no session: there is no cloud to connect to before the account says so
+      const ownFirst = !!pagePerson() && !lastSlot() && (!kept || kept.view.brainWire === true);
+      if (ownFirst) this.early = openBrainEarly();
+      const read = this.refresh().catch(() => undefined);
+      if (kept) await this.showKept(kept.account, kept.view); else await read;
+      if (this.signedOut || leaving) return;
       this.snapshot = this.makeSnapshot();
       this.setState('connected');
       this.deliver('hello' as EventName, this.snapshot);
@@ -143,6 +213,16 @@ export class WebCore implements GatewayLike {
   close(): void {
     this.unfollow();
     this.setState('closed');
+  }
+
+  private async showKept(account: string, view: CloudAccountView): Promise<void> {
+    await this.loadPairings(account);
+    // read already, or refused, in the meantime
+    if (this.view.account || this.signedOut) return;
+    this.kept = true;
+    // the gateway answered then: asked again a minute on, unless its socket is up by then
+    if (view.brainWire) this.wire = { on: true, at: Date.now() - WIRE_ON_MS + 60_000 };
+    this.publish(view);
   }
 
   onAny(fn: (event: EventName, payload: unknown, seq: number) => void): () => void { this.any.add(fn); return () => { this.any.delete(fn); }; }
@@ -173,20 +253,18 @@ export class WebCore implements GatewayLike {
   }
 
   private makeSnapshot(): Snapshot {
-    const os = browserOs();
     return {
       bots: [], threads: [], providers: [], pendingPermissions: [], devices: [], routines: [], channels: [], skills: [], groups: [], characters: [],
       computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } } as unknown as Snapshot['computer'],
       settings: this.settings,
-      system: { ...emptySystem(), hostName: `${browserName()} on ${OS_LABEL[os]}` },
+      system: { ...emptySystem(), hostName: browserTitle(readBrowser()) },
     };
   }
 
   /* ---------- the account ---------- */
 
   private device(): CloudDevice {
-    const os = browserOs();
-    return { name: `${browserName()} on ${OS_LABEL[os]}`.slice(0, 80), platform: 'web' };
+    return { name: browserTitle(readBrowser()).slice(0, 80), platform: 'web' };
   }
 
   private pairId(): string {
@@ -203,10 +281,14 @@ export class WebCore implements GatewayLike {
     if (this.signedOut) return;
     this.signedOut = true;
     this.unfollow();
+    closeBrainEarly();
+    void forgetKept();
+    storageIsMine();
     // once a minute at most: a session the backend keeps refusing right after a sign-in shows the error instead of a loop
     const last = Number(sessionStorage.getItem(SIGN_IN_AT_KEY) ?? 0);
-    if (Date.now() - last < 60_000) { this.setState('unauthorized', 'Signing in didn’t work. Reload the page to try again.'); return; }
+    if (Date.now() - last < 60_000) { forgetWindowCloud(); this.setState('unauthorized', 'Signing in didn’t work. Reload the page to try again.'); return; }
     sessionStorage.setItem(SIGN_IN_AT_KEY, String(Date.now()));
+    hidePage();
     location.assign(signInUrl());
   }
 
@@ -252,17 +334,36 @@ export class WebCore implements GatewayLike {
     if (this.reading) return this.reading;
     const p = (async () => {
       try {
+        const catalog = this.readCatalog();
         const o = await this.api.overview();
         await this.loadPairings(o.account.id);
-        const catalog = this.view.catalog ?? (await this.api.catalog().catch(() => undefined));
         const brain = o.brain === true;
+        if (!brain) { closeBrainEarly(); this.early = null; }
         const wire = await this.wireFor(brain);
-        return this.publish({
-          account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers, ...(catalog ? { catalog } : {}),
+        const was = this.view.account && { id: this.view.account.id, bought: boughtOf(this.view) };
+        // signed out meanwhile: nothing is put back
+        if (this.signedOut || leaving) return this.view;
+        const first = this.kept || !was;
+        this.kept = false;
+        const view = this.publish({
+          account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers,
           brain: brain ? true : undefined, brainWire: wire === true ? true : undefined, error: undefined, readAt: Date.now(),
         });
+        if (first) void forgetKept(o.account.id);
+        void keepStart(o.account.id, view);
+        void catalog.then((c) => { if (c && !this.signedOut) void keepStart(o.account.id, this.publish({ catalog: c })); });
+        // another plan: what the brain allows and the credits are other ones too
+        if (was?.id === o.account.id && was.bought !== boughtOf(view) && brain) { void loadWebBrainStatus(); void loadCredits(); }
+        if (this.timer) this.openPush();
+        if (this.paying && this.paying.was !== boughtOf(view)) this.stopPaying();
+        return view;
       } catch (e) {
-        if (e instanceof CloudApiError && e.status === 401) { this.toSignIn(); return this.view; }
+        if (e instanceof CloudApiError && e.status === 401) {
+          // signed out from another device, or its time is up: nothing of theirs stays, unless this browser is somebody else's by now
+          if (storageIsMine()) { clearStorage(); void kvSet('chatPicture', undefined).catch(() => undefined); }
+          this.toSignIn();
+          return this.view;
+        }
         return this.publish({ error: e instanceof Error ? e.message : String(e) });
       }
     })().finally(() => { this.reading = null; });
@@ -270,7 +371,16 @@ export class WebCore implements GatewayLike {
     return p;
   }
 
+  /** The prices, once a visit, beside the account; null when they are here or don't come (asked for again with the next read). */
+  private readCatalog(): Promise<CloudAccountView['catalog'] | null> {
+    if (this.catalogRead) return Promise.resolve(null);
+    this.catalogRead = true;
+    return this.api.catalog().catch(() => { this.catalogRead = false; return null; });
+  }
+
   private status(refresh?: boolean): Promise<CloudAccountView> | CloudAccountView {
+    // the view kept from the last visit answers at once; the read behind it publishes its own
+    if (this.kept && !refresh) { void this.refresh(); return this.view; }
     const age = Date.now() - (this.view.readAt ?? 0);
     if (age < (refresh ? QUICK_FRESH_MS : VIEW_FRESH_MS)) return this.view;
     return this.refresh();
@@ -306,6 +416,26 @@ export class WebCore implements GatewayLike {
       throw e;
     }
   }
+
+  /** Opens a checkout, then watches for what it buys: the payment reaches the account a little after the person is back. */
+  private async buy<T>(open: () => Promise<T>): Promise<T> {
+    const r = await this.act(open);
+    this.stopPaying();
+    this.paying = { was: boughtOf(this.view), until: 0, end: Date.now() + PAYING_FOR_MS, timer: null };
+    this.watchPaying();
+    return r;
+  }
+
+  private watchPaying(): void {
+    const p = this.paying;
+    if (!p) return;
+    if (Date.now() > p.end) { this.stopPaying(); return; }
+    p.until = Date.now() + PAYING_MS;
+    p.timer ??= setInterval(() => { if (Date.now() < p.until) void this.refresh(); else this.restPaying(); }, PAYING_EVERY_MS);
+  }
+
+  private restPaying(): void { if (this.paying?.timer) { clearInterval(this.paying.timer); this.paying.timer = null; } }
+  private stopPaying(): void { this.restPaying(); this.paying = null; }
 
   /**
    * Pair this browser with a cloud computer as its owner (a team's: as the backend decides by the person's role), as
@@ -361,8 +491,10 @@ export class WebCore implements GatewayLike {
 
   private async signOut(): Promise<{ ok: true }> {
     await fetch(`${WEB_BASE}/account/sign-out`, { method: 'POST', credentials: 'same-origin', headers: { [WEB_HEADER]: '1' } }).catch(() => undefined);
-    for (const k of await kvKeys().catch(() => [] as string[])) if (k.startsWith('pairings:') || k.startsWith('cache:') || k.startsWith('page:')) await kvSet(k, undefined).catch(() => undefined);
+    clearStorage();
+    await Promise.all([forgetKept(), kvSet('chatPicture', undefined).catch(() => undefined)]);
     this.pairings = {};
+    try { localStorage.setItem(SIGNED_OUT_KEY, String(Date.now())); } catch { /* private mode */ }
     this.toSignIn();
     return { ok: true };
   }
@@ -374,7 +506,7 @@ export class WebCore implements GatewayLike {
     this.publish({ teams: (this.view.teams ?? []).map((t) => (t.team.id === team ? { ...t, computer: c } : t)) });
   }
 
-  private cacheKey(kind: 'cache' | 'page', team: string | undefined, id = ''): string { return `${kind}:${this.pairingsOf ?? ''}:${team ?? ''}${id ? `:${id}` : ''}`; }
+  private cacheKey(team: string | undefined): string { return copyKey(this.pairingsOf ?? '', team); }
 
   private readonly handlers: { [M in MethodName]?: (p: MethodParams<M>) => MethodResult<M> | Promise<MethodResult<M>> } = {
     'settings.get': () => this.settings,
@@ -383,8 +515,8 @@ export class WebCore implements GatewayLike {
     'cloudAccount.signIn': () => { location.assign(signInUrl()); return { url: `${this.origin}${signInUrl()}`, state: '' }; },
     'cloudAccount.signOut': () => this.signOut(),
     'cloudAccount.deleteAccount': async () => { await this.act(() => this.api.deleteAccount()); return this.signOut(); },
-    'cloudAccount.checkout': (p) => this.act(() => this.api.checkout(p)),
-    'cloudAccount.addComputer': (p) => this.act(() => this.api.addComputer(p)),
+    'cloudAccount.checkout': (p) => this.buy(() => this.api.checkout(p)),
+    'cloudAccount.addComputer': (p) => this.buy(() => this.api.addComputer(p)),
     'cloudAccount.renameComputer': (p) => this.act(() => this.api.renameComputer(p.computer, p.name), true),
     'cloudAccount.portal': (p) => this.act(() => this.api.portal(this.on(p.computer ? computerSlot(p.computer) : p.team))),
     'cloudAccount.accountPage': (p) => ({ url: `${this.origin}${WEB_BASE}/account${p.team ? `/teams/${encodeURIComponent(p.team)}` : ''}` }),
@@ -400,8 +532,8 @@ export class WebCore implements GatewayLike {
       return r;
     },
     'cloudAccount.connection': (p) => this.connection(p.computer ? computerSlot(p.computer) : p.team),
-    'cloudAccount.cacheGet': async (p) => (await kvGet<{ data: string; savedAt: number }>(this.cacheKey('cache', p.computer ? computerSlot(p.computer) : p.team)).catch(() => undefined)) ?? null,
-    'cloudAccount.cacheSet': async (p) => { await kvSet(this.cacheKey('cache', p.computer ? computerSlot(p.computer) : p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
+    'cloudAccount.cacheGet': (p) => readKeptCopy(this.cacheKey(p.computer ? computerSlot(p.computer) : p.team)),
+    'cloudAccount.cacheSet': async (p) => { if (this.signedOut || leaving) return { ok: true as const }; await kvSet(this.cacheKey(p.computer ? computerSlot(p.computer) : p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
     'cloudAccount.pageGet': async () => null,
     'cloudAccount.desktopLink': (p) => (!p.computer && this.onDemand(p.team)
       ? this.act(() => sandboxDesktopLink({
@@ -448,26 +580,57 @@ export class WebCore implements GatewayLike {
   /* ---------- keeping the view fresh, only while the tab is in use ---------- */
 
   private readonly onVisibility = (): void => {
-    if (document.visibilityState === 'visible') { this.startTimers(); void this.refresh(); } else this.stopTimers();
+    if (document.visibilityState !== 'visible') {
+      this.hiddenAt = Date.now();
+      this.stopReading();
+      this.pushClose ??= setTimeout(() => this.closePush(), IDLE_CLOSE_MS);
+      return;
+    }
+    const away = Date.now() - this.hiddenAt;
+    // asleep or frozen meanwhile, that timer never ran: the socket is old
+    if (away >= IDLE_CLOSE_MS) this.closePush();
+    this.startTimers();
+    if (away >= AWAY_READ_MS) void this.refresh();
   };
+
+  private readonly onStorage = (e: StorageEvent): void => { if (e.key === SIGNED_OUT_KEY || (e.key === PERSON_KEY && !storageIsMine())) void this.refresh(); };
+
+  /** The push only speaks of computers waking and sleeping: an account whose clouds are all brains has none. */
+  private hasPush(): boolean {
+    const v = this.view;
+    return !!v.account && !(v.brain === true && !v.computer?.computer && !extraComputers(v).length && (v.teams ?? []).every((t) => t.brain));
+  }
 
   private follow(): void {
     document.addEventListener('visibilitychange', this.onVisibility);
-    if (document.visibilityState === 'visible') this.startTimers();
+    window.addEventListener('storage', this.onStorage);
+    if (document.visibilityState === 'visible') this.startTimers(); else this.hiddenAt = Date.now();
   }
 
   private unfollow(): void {
     document.removeEventListener('visibilitychange', this.onVisibility);
-    this.stopTimers();
+    window.removeEventListener('storage', this.onStorage);
+    this.stopReading();
+    this.closePush();
   }
 
   private startTimers(): void {
-    this.timer ??= setInterval(() => void this.refresh(), READ_EVERY_MS);
+    this.watchPaying();
+    this.timer ??= setInterval(() => {
+      const age = Date.now() - (this.view.error ? 0 : this.view.readAt ?? 0);
+      if (age >= READ_EVERY_MS || (this.hasPush() && this.push?.readyState !== WebSocket.OPEN)) void this.refresh();
+    }, CHECK_EVERY_MS);
+    if (this.pushClose) { clearTimeout(this.pushClose); this.pushClose = null; }
     this.openPush();
   }
 
-  private stopTimers(): void {
+  private stopReading(): void {
+    this.restPaying();
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+
+  private closePush(): void {
+    if (this.pushClose) { clearTimeout(this.pushClose); this.pushClose = null; }
     if (this.pushRetry) { clearTimeout(this.pushRetry); this.pushRetry = null; }
     const ws = this.push;
     this.push = null;
@@ -476,7 +639,7 @@ export class WebCore implements GatewayLike {
 
   /** the account's push (`/v1/presence`): a nudge to read the account again when a computer wakes or sleeps; it never touches a computer */
   private openPush(tries = 0): void {
-    if (this.push || this.signedOut || document.visibilityState !== 'visible') return;
+    if (this.push || this.pushRetry || this.signedOut || !this.hasPush() || document.visibilityState !== 'visible') return;
     const url = `${this.origin.replace(/^http/, 'ws')}${WEB_BASE}/v1/presence`;
     let ws: WebSocket;
     try { ws = new WebSocket(url); } catch { return; }

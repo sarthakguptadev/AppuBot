@@ -5,11 +5,15 @@
  *
  * A shared plan's or team's (`team`) are its account's own: asked over that cloud's connection (`credits.get`), as this
  * person, and kept only while it is the cloud connected.
+ *
+ * In the web app every read is a request to the backend, so one made moments ago stands for a page opening or the
+ * first connect (`creditsFresh`), unless a chat went on since: what that used is only told within a minute.
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { CreditEntry, Credits, CreditsHistory } from '@appubot/protocol';
-import { GatewayError, type GatewayLike } from '../../lib/gateway';
+import type { Credits } from '@appubot/protocol';
+import type { GatewayLike } from '../../lib/gateway';
+import { IS_WEB } from '../../lib/platform';
 import { cloudCall, useCloud } from '../cloud/cloudAccount';
 
 /** `account`: whose they are, so another account signed in never sees them; `shared`: the connected shared plan's or team's */
@@ -26,6 +30,14 @@ export function useCredits(team?: string): Credits | null {
   return useCreditsStore((s) => (team ? (s.shared?.team === team ? s.shared.credits : null) : account !== null && s.account === account ? s.credits : null));
 }
 
+/** the web app: a balance read or told this lately stands */
+const FRESH_MS = 30_000;
+/** when the balance shown was asked for or told, whose it is, and whether a chat went on since */
+let held: { account: string; at: number; used: boolean } | null = null;
+const creditsFresh = (): boolean => IS_WEB && !!held && !held.used && held.account === accountNow() && Date.now() - held.at < FRESH_MS;
+/** Reads the balance for a page that opens, unless the one here is fresh. */
+export function openCredits(team?: string): Promise<void> { return !team && creditsFresh() ? reading?.done ?? Promise.resolve() : loadCredits(team); }
+
 /** Reads the balance (a failed read keeps what was read); one read at a time for an account. */
 let reading: { account: string; done: Promise<void> } | null = null;
 export function loadCredits(team?: string): Promise<void> {
@@ -39,10 +51,11 @@ export function loadCredits(team?: string): Promise<void> {
 }
 
 async function read(account: string): Promise<void> {
+  const mine = held = { account, at: Date.now(), used: false };
   try {
     const credits = await cloudCall('cloudAccount.credits', {});
     if (accountNow() === account) useCreditsStore.setState({ account, credits });
-  } catch { /* kept */ }
+  } catch { if (held === mine) held = null; }
 }
 
 async function readShared(team: string): Promise<void> {
@@ -54,27 +67,25 @@ async function readShared(team: string): Promise<void> {
   } catch { /* kept */ }
 }
 
-/** Follows the balance on the cloud's connection (`team`: whose, where it isn't the person's own): read on each connect, then its events. */
+/**
+ * Follows the balance on the cloud's connection (`team`: whose, where it isn't the person's own): read on each connect,
+ * then its events. The web app's first connect takes the one the page just read; a later one always reads (what was
+ * told meanwhile was missed).
+ */
 export function followCredits(client: Pick<GatewayLike, 'call' | 'onAny' | 'onState'>, team?: string): () => void {
   if (team) sharedCloud = { team, client };
+  let first = true;
   const offs = [
-    client.onAny((event, payload) => { if (event === 'credits.updated') useCreditsStore.setState(team ? { shared: { team, credits: payload as Credits } } : { account: accountNow(), credits: payload as Credits }); }),
-    client.onState((s) => { if (s === 'connected') void loadCredits(team); }),
+    client.onAny((event, payload) => {
+      if (event !== 'credits.updated') { if (!team && held && /^message\./.test(event)) held.used = true; return; }
+      const account = accountNow();
+      if (!team && account !== null) held = { account, at: Date.now(), used: false };
+      useCreditsStore.setState(team ? { shared: { team, credits: payload as Credits } } : { account, credits: payload as Credits });
+    }),
+    client.onState((s) => { if (s !== 'connected') return; void (first ? openCredits(team) : loadCredits(team)); first = false; }),
   ];
   return () => {
     for (const off of offs) off();
     if (team) { sharedCloud = null; useCreditsStore.setState({ shared: undefined }); }
   };
-}
-
-export function creditsHistory(cursor?: string, team?: string): Promise<CreditsHistory> {
-  if (!team) return cloudCall('cloudAccount.creditsHistory', cursor ? { cursor } : {});
-  if (sharedCloud?.team !== team) return Promise.reject(new GatewayError('disconnected', 'Not connected'));
-  return sharedCloud.client.call('credits.history', cursor ? { cursor } : {});
-}
-
-/** The newest page read again over what was shown: a line still going is said anew, older pages stay. */
-export function mergeNewest(page: readonly CreditEntry[], shown: readonly CreditEntry[]): CreditEntry[] {
-  const ids = new Set(page.map((e) => e.id));
-  return [...page, ...shown.filter((e) => !ids.has(e.id))];
 }

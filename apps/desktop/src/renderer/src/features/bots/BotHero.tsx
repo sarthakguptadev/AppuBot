@@ -1,17 +1,17 @@
 /**
  * The top of a bot's side panel: its avatar, name and job, each changed where it stands (there is no editor dialog).
- * Under the pointer a light rounded-rect fill shows behind the avatar, darker while its picker is open (no pencil, and
- * no ring round the avatar's outline, which stayed put while the avatar moved: the owner's call, 2026-11-27), and a
- * click opens the look picker (shape, a saved or generated character, an accessory, colour) in a popover under it; every pick
+ * Under the pointer the avatar grows a little, and it is held smaller while its picker is open (no pencil, and no ring
+ * round the avatar's outline, which stayed put while the avatar moved: the owner's call, 2026-11-27); a click opens the look picker (shape, a saved or generated character, an accessory, colour) in a popover under it; every pick
  * applies at once, so the avatar is its own preview. The name and the job turn into a field on a click: Enter or
  * leaving saves, Esc puts it back.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BOT_TITLE_MAX, type Bot } from '@appubot/protocol';
-import { BotAvatar, Popover, TitleTag, cn, useLiquidGlass } from '../../components/ui';
+import { BotAvatar, Popover, TitleTag, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
 import { useT } from '../../lib/i18n';
+import { IS_WEB } from '../../lib/platform';
 import '../chat/chatIdentity.css';
 import './botHero.css';
 
@@ -22,7 +22,6 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
-  const orbGlass = useLiquidGlass<HTMLSpanElement>();
   // the avatar cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
   useEffect(() => { setOpen(false); setCheer(undefined); }, [bot.id]);
@@ -41,8 +40,9 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
         className="bot-hero-btn no-drag relative inline-flex rounded-full outline-none"
         data-open={open || undefined}
       >
-        {/* the same round glass orb as the chat's header, the bot floating and swaying in it at rest (chatIdentity.css) */}
-        <span ref={orbGlass} className="chat-identity-orb bot-hero-orb liquid-glass"><BotAvatar bot={bot} size={60} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
+        {/* a round disc as the chat's header has, the bot floating and swaying in it at rest (chatIdentity.css); on the web no
+            disc, and the bot about as large as the disc was (botHero.css) */}
+        <span className="chat-identity-orb bot-hero-orb"><BotAvatar bot={bot} size={IS_WEB ? 92 : 60} mood={working ? 'working' : 'rest'} cheerKey={cheer} /></span>
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
@@ -135,7 +135,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           max={NAME_MAX}
           required
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('bots.renameFailed') })}
-          className="font-display text-title font-medium tracking-heading text-fg"
+          className="font-display text-title font-semibold tracking-heading text-fg"
         />
         {bot.title ? (
           // the title shows only while the pointer is on the hero (or a field in it has focus): botHero.css
@@ -146,7 +146,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
             max={BOT_TITLE_MAX}
             onSave={(title) => void updateBot(bot, { title }, { errorTitle: t('bots.title.saveFailed') })}
             shown={(v) => <TitleTag title={v} className="max-w-full" />}
-            className="text-note leading-snug text-muted"
+            className="text-note text-muted"
           /></div></div>
         ) : null}
         <InlineField
@@ -156,7 +156,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           label={t('bots.job')}
           max={JOB_MAX}
           onSave={(job) => void updateBot(bot, { job }, { errorTitle: t('bots.job.saveFailed') })}
-          className="text-ui leading-snug text-muted"
+          className="bot-hero-job text-ui text-muted"
         />
       </div>
     </div>

@@ -18,6 +18,7 @@ import { LOCAL_PREFIX, TRANSIENT_CODES, isLocalId, localMessages, localTime, new
 import type { Message } from '@appubot/protocol';
 import { GatewayError, errorMessage, uploadTo, type GatewayLike } from './gateway';
 import { t } from './i18n';
+import { tryingAgain } from './said';
 
 export { LOCAL_PREFIX, isLocalId, newLocalId };
 
@@ -95,6 +96,8 @@ export interface OutboxLink {
   ready(): GatewayLike | null;
   /** open its connection (a send is the person's intent: it may wake the computer) */
   wake(): void;
+  /** what "Not sent" says once it gave no answer in that time */
+  noAnswer?(): string;
   /** how long a message waits for it before "Not sent" (default SEND_WAIT_MS) */
   waitMs?: number;
 }
@@ -161,6 +164,7 @@ export interface SendInput {
 export function enqueueSend(input: SendInput, now = Date.now()): QueuedSend | null {
   const at = onScreen();
   if (!at) return null;
+  tryingAgain();
   const { blobs, attachments, ...rest } = input;
   const q: QueuedSend = {
     localId: newLocalId(now), key: at.key, ...rest, sentAt: now, state: 'queued',
@@ -266,7 +270,7 @@ export function failWaiting(reason: string, key: string | null = screenKey()): v
 const RETRY_MS = 1000;
 
 const noAnswer = (key: string): string =>
-  key === MAC_KEY ? t('app.outbox.noAnswer') : t('app.outbox.noAnswerCloud');
+  key === MAC_KEY ? t('app.outbox.noAnswer') : cloudLink?.noAnswer?.() ?? t('app.outbox.noAnswerCloud');
 
 /** Upload what a message carries that isn't uploaded yet; returns the attachments, or throws. */
 async function uploadFiles(c: GatewayLike, q: QueuedSend): Promise<{ id: string }[]> {

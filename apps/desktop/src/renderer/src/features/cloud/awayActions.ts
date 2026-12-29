@@ -13,6 +13,7 @@ import { openOnComputer, type ChatTarget } from './openOn';
 import { screenComputerKey } from './cloudClient';
 import { MAC } from './rosters';
 import { watchCall } from './watchList';
+import { pushNews } from '../../lib/done';
 
 /** a switch that takes longer than this (a computer waking) says so while the action waits */
 const SLOW_SWITCH_MS = 800;
@@ -20,7 +21,7 @@ const SLOW_SWITCH_MS = 800;
 /** Puts `key`'s computer on screen with `to` open, then runs `fn` there (nothing when the switch didn't happen). */
 export async function actOn(key: string, to: ChatTarget, fn: () => unknown): Promise<void> {
   let waking: string | null = null;
-  const slow = setTimeout(() => { waking = pushToast({ title: t('cloud.view.waking'), body: t('cloud.view.waking.line'), level: 'info' }); }, SLOW_SWITCH_MS);
+  const slow = setTimeout(() => { waking = pushNews({ title: t('cloud.view.waking'), body: t('cloud.view.waking.line'), level: 'info' }); }, SLOW_SWITCH_MS);
   try {
     await openOnComputer(key, to);
   } finally {

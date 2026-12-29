@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CALLS_TITLE, LIVE_CALL_TITLE, ON_DEVICE_TITLE, PERMISSIONS_TITLE, SETTINGS_PAGES, SETTINGS_PARTS, SETTINGS_PART_IDS, SETTINGS_SEARCH_ENTRIES, SHOW_COMPUTER_SETTINGS, VAULT_TITLE, settingAnchorId, settingsPage, settingsPart } from './nav';
 import { searchSettings, settingRows } from './settingsSearch';
-import { SETTINGS_PAGE_IDS, getState, setState, settingsPageOf, settingsPartAnchor, ui, type SettingsSection } from '../../lib/store';
+import { SETTINGS_PAGE_IDS, getState, setBackupsHere, setDataDownloadHere, setDevicesPage, settingsPageOf, settingsPartAnchor, ui, type SettingsSection } from '../../lib/store';
 
 /** Settings' search as the overlay and the palette run it: pages, sections and settings, the palette's ranking */
 const rankSettingsSearch = (query: string, limit: number) => searchSettings(settingRows(), query).slice(0, limit).map((r) => ({ section: r.section, title: r.label }));
@@ -11,11 +11,11 @@ const at = (id: SettingsSection | 'cloud', target?: string) => { ui.openSettings
 describe('settings nav', () => {
   it('is one short list of pages, in order', () => {
     expect(SETTINGS_PAGES.map((p) => [p.id, p.label])).toEqual([
-      ['account', 'Account'], ['general', 'General'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['bots', 'Bots'], ['voice', 'Voice'],
+      ['general', 'General'], ['account', 'Account'], ['usage', 'Usage'], ['billing', 'Billing'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['bots', 'Bots'], ['voice', 'Voice'],
       ...(SHOW_COMPUTER_SETTINGS ? [['computer', 'Computer use']] : []),
-      ['connections', 'Connections'], ['data', 'Data'], ['about', 'About'],
+      ['workDevices', 'Devices'], ['connections', 'Connections'], ['data', 'Data'], ['about', 'About'],
     ]);
-    expect(SETTINGS_PAGE_IDS.length).toBeLessThanOrEqual(10);
+    expect(SETTINGS_PAGE_IDS.length).toBeLessThanOrEqual(13);
   });
 
   it('gives every page an icon and a name of its own', () => {
@@ -50,22 +50,22 @@ describe('settings nav', () => {
   });
 
   it('opens a row that is named, over its section', () => {
-    expect(at('vault', settingAnchorId(VAULT_TITLE))).toEqual(['connections', 'setting-saved-items']);
+    expect(at('vault', settingAnchorId(VAULT_TITLE))).toEqual(['connections', 'setting-vault']);
     ui.closeSettings();
   });
 
-  it('opens Billing as its popup and Usage as its page, both found on Account', () => {
+  it('opens Billing and Usage as pages of Settings', () => {
     ui.openSettings('about');
-    // Billing, and the old Cloud page main still names, are a popup over the page Settings shows
+    // the old Cloud page main still names is Billing
     for (const id of ['billing', 'cloud'] as const) {
+      ui.openSettings('about');
       ui.openSettings(id);
-      expect([getState().settingsSection, getState().billingOpen], id).toEqual(['about', true]);
-      ui.closeBilling();
+      expect(getState().settingsSection, id).toBe('billing');
     }
     ui.openSettings('usage');
-    expect([getState().settingsSection, getState().mainPage]).toEqual([null, 'usage']);
-    setState({ mainPage: null });
-    expect(['billing', 'usage'].map((id) => settingsPage(id as SettingsSection).id)).toEqual(['account', 'account']);
+    expect([getState().settingsSection, getState().mainPage]).toEqual(['usage', null]);
+    ui.closeSettings();
+    expect(['billing', 'usage'].map((id) => settingsPage(id as SettingsSection).id)).toEqual(['billing', 'usage']);
     expect(['billing', 'usage'].map((id) => settingsPartAnchor(id as SettingsSection))).toEqual([null, null]);
   });
 
@@ -95,7 +95,9 @@ describe('settings nav', () => {
   it('slugs titles into stable anchors', () => {
     expect(settingAnchorId("Show the bot's cursor")).toBe('setting-show-the-bot-s-cursor');
     expect(settingAnchorId('macOS permissions')).toBe('setting-macos-permissions');
-    expect(new Set(SETTINGS_SEARCH_ENTRIES.map((e) => settingAnchorId(e.title))).size).toBe(SETTINGS_SEARCH_ENTRIES.length);
+    // (one named as its own section is that section's row, at the section's place)
+    const own = SETTINGS_SEARCH_ENTRIES.filter((e) => settingsPart(e.section)?.label !== e.title);
+    expect(new Set(own.map((e) => settingAnchorId(e.title))).size).toBe(own.length);
   });
 });
 
@@ -125,10 +127,49 @@ describe('settings search', () => {
     expect(first('backups')).toMatchObject({ section: 'backups', label: 'Backups', trail: 'Data', anchor: 'settings-part-backups' });
     expect(first('agents')).toMatchObject({ section: 'providers', label: 'Agents', trail: 'Bots', anchor: 'settings-part-providers' });
     expect(first('what’s new')).toMatchObject({ section: 'whats-new', trail: 'About', anchor: 'settings-part-whats-new' });
-    // Billing and Usage have no place on a page: one is a popup, the other a page of the app
-    expect(first('billing')).toMatchObject({ section: 'billing', label: 'Billing', trail: 'Account' });
+    // Billing and Usage are pages
+    expect(first('billing')).toMatchObject({ section: 'billing', label: 'Billing', trail: '' });
     expect(first('billing')?.anchor).toBeUndefined();
-    expect(first('usage')).toMatchObject({ section: 'usage', label: 'Usage', trail: 'Account' });
+    expect(first('usage')).toMatchObject({ section: 'usage', label: 'Usage', trail: '' });
+  });
+
+  it('has Devices as a page of its own where bots are lent devices, found once', () => {
+    setDevicesPage(() => true);
+    try {
+      expect(at('devices')).toEqual(['workDevices', 'settings-part-devices']);
+      const found = searchSettings(settingRows(), 'devices').filter((r) => r.label === 'Devices');
+      expect(found.map((r) => [r.section, r.trail])).toEqual([['workDevices', '']]);
+      expect(settingsPage('devices').label).toBe('Devices');
+    } finally {
+      setDevicesPage(() => false);
+      ui.closeSettings();
+    }
+  });
+
+  it('has nothing of how long files and logs are kept where that isn’t chosen', () => {
+    const rows = () => settingRows().filter((r) => r.section === 'storage').map((r) => r.label);
+    expect(rows()).toEqual(expect.arrayContaining(['Keep files in chats', 'Keep logs']));
+    setBackupsHere(() => false);
+    try { expect(rows()).toEqual(['Storage']); } finally { setBackupsHere(() => true); }
+  });
+
+  it('has no Backups where the computer on screen makes none', () => {
+    const found = () => searchSettings(settingRows(), 'backups').filter((r) => r.section === 'backups' || r.section === 'data').length;
+    expect(found()).toBeGreaterThan(0);
+    expect(settingsPage('data').description).toContain('Backups');
+    setBackupsHere(() => false);
+    try {
+      expect(settingRows().some((r) => r.section === 'backups')).toBe(false);
+      expect(found()).toBe(0);
+      expect(settingsPage('data').description).not.toContain('Backups');
+    } finally { setBackupsHere(() => true); }
+  });
+
+  it('finds Download your data only where Data has it', () => {
+    const found = () => searchSettings(settingRows(), 'download your data').filter((r) => r.label === 'Download your data').map((r) => [r.trail, r.anchor]);
+    expect(found()).toEqual([['Data', settingAnchorId('Download your data')]]);
+    setDataDownloadHere(() => false);
+    try { expect(found()).toEqual([]); } finally { setDataDownloadHere(() => true); }
   });
 
   it('says where a setting is: its page, then its section', () => {
@@ -153,7 +194,8 @@ describe('settings search', () => {
   it('lists every section and every setting once', () => {
     const rows = settingRows();
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
-    for (const p of [...SETTINGS_PAGES, ...SETTINGS_PARTS]) expect(rows.some((r) => r.key === `tab:${p.id}`), p.id).toBe(true);
+    // Devices is a page or a section, never both
+    for (const p of [...SETTINGS_PAGES, ...SETTINGS_PARTS]) expect(rows.some((r) => r.key === `tab:${p.id}`), p.id).toBe(p.id !== 'workDevices');
     // a setting that is a section's own name is that section's row, not a second one
     for (const e of SETTINGS_SEARCH_ENTRIES) expect(rows.filter((r) => r.label === e.title && r.section === e.section).length, e.title).toBe(1);
   });
@@ -200,10 +242,10 @@ describe('voice settings', () => {
 });
 
 describe('account, billing and team', () => {
-  it('are one page, and Cloud is gone as a name', () => {
-    expect(SETTINGS_PAGES.filter((p) => /account|billing|usage|team|cloud/i.test(p.id)).map((p) => p.id)).toEqual(['account']);
+  it('are pages, Team on Account, and Cloud is gone as a name', () => {
+    expect(SETTINGS_PAGES.filter((p) => /account|billing|usage|team|cloud/i.test(p.id)).map((p) => p.id)).toEqual(['account', 'usage', 'billing']);
     expect([...SETTINGS_PAGES, ...SETTINGS_PARTS].some((s) => (s.id as string) === 'cloud' || /cloud/i.test(s.label) || /AppuBot Cloud/.test(s.description))).toBe(false);
-    expect(['billing', 'usage', 'team'].map((id) => settingsPart(id as SettingsSection)?.page)).toEqual(['account', 'account', 'account']);
+    expect(settingsPart('team')?.page).toBe('account');
   });
 
   it('finds them, "cloud" still a keyword', () => {

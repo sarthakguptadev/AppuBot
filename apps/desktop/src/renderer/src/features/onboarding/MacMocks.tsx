@@ -5,7 +5,7 @@
  * with a pointer that presses the right thing in a loop (still under Reduce motion). Once granted, the switch is on.
  */
 import type { ReactNode } from 'react';
-import { AccessibilityPerson, Check, ChevronDown, ChevronLeft, ChevronRight, Hand, MonitorUp, Search } from '../../components/ui/icons';
+import { AccessibilityPerson, Check, ChevronDown, ChevronLeft, ChevronRight, OpenHand, MonitorUp, Search } from '../../components/ui/icons';
 import { Icon, Logo, cn } from '../../components/ui';
 import { t } from '../../lib/i18n';
 import './onboarding.css';
@@ -54,13 +54,13 @@ function MacSwitch({ on, loop, className }: { on: boolean; loop?: boolean; class
   );
 }
 
-const SIDEBAR: { label: string; color: string; icon?: typeof Hand; selected?: boolean; gap?: boolean }[] = [
+const SIDEBAR: { label: string; color: string; icon?: typeof OpenHand; selected?: boolean; gap?: boolean }[] = [
   { label: 'Wi‑Fi', color: '#0a84ff' },
   { get label() { return t('onboarding.mac.bluetooth'); }, color: '#0a84ff' },
   { get label() { return t('onboarding.mac.network'); }, color: '#0a84ff' },
   { get label() { return t('onboarding.mac.general'); }, color: '#8e8e93', gap: true },
   { get label() { return t('onboarding.mac.accessibility'); }, color: '#0a84ff', icon: AccessibilityPerson },
-  { get label() { return t('onboarding.mac.privacy'); }, color: '#0a84ff', icon: Hand, selected: true },
+  { get label() { return t('onboarding.mac.privacy'); }, color: '#0a84ff', icon: OpenHand, selected: true },
   { get label() { return t('onboarding.mac.dock'); }, color: '#3a3a3c' },
   { get label() { return t('onboarding.mac.displays'); }, color: '#0a84ff' },
 ];

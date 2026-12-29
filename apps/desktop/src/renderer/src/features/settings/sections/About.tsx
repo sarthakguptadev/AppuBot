@@ -7,6 +7,7 @@ import { Button, Logo, Tooltip, cn } from '../../../components/ui';
 import { macCall, refreshMacSystem, useAppUpdate, useMacSystem } from '../../../lib/thisMac';
 import { FOUNDER_X_HANDLE, FOUNDER_X_URL, TELEGRAM_GROUP_HANDLE, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from '../../../lib/links';
 import { openSupport } from '../../support/support';
+import { IS_WEB } from '../../../lib/platform';
 import { restartToUpdate } from '../../update/restartToUpdate';
 import { native } from '../../../lib/native';
 import { CREDITS_TITLE, LINKS_TITLE, settingAnchorId } from '../nav';
@@ -14,11 +15,11 @@ import { CreditsDialog } from '../CreditsDialog';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsCard, SettingsGroup } from './shared';
 
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
-const links = (): { title: string; description: string; links: { label: string; url: string }[] }[] => [
-  { title: t('prefs.about.website'), description: t('prefs.about.website.desc'), links: [{ label: 'appu.bot', url: SITE_URL }] },
-  { title: t('prefs.about.x'), description: t('prefs.about.x.desc'), links: [{ label: X_HANDLE, url: X_URL }, { label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] },
-  ...(TELEGRAM_GROUP_URL ? [{ title: t('prefs.about.telegram'), description: t('prefs.about.telegram.desc'), links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
-  { title: t('prefs.about.email'), description: t('prefs.about.email.desc'), links: [{ label: 'sarthak@appubot.com', url: 'mailto:sarthak@appubot.com' }] },
+const links = (): { title: string; links: { label: string; url: string }[] }[] => [
+  { title: t('prefs.about.website'), links: [{ label: 'appu.bot', url: SITE_URL }] },
+  { title: t('prefs.about.x'), links: [{ label: X_HANDLE, url: X_URL }, { label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] },
+  ...(TELEGRAM_GROUP_URL ? [{ title: t('prefs.about.telegram'), links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
+  { title: t('prefs.about.email'), links: [{ label: 'sarthak@appubot.com', url: 'mailto:sarthak@appubot.com' }] },
 ];
 
 /** the line under the version: where AppuBot's own update stands */
@@ -97,16 +98,17 @@ export function AboutSection() {
           <Logo size={40} className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h3 className={SETTINGS_ROW_TITLE}>AppuBot</h3>
-            <p className={cn(SETTINGS_ROW_DESCRIPTION, 'selectable tabular-nums')}>{t('prefs.about.versionLine', { version })}</p>
+            {version ? <p className={cn(SETTINGS_ROW_DESCRIPTION, 'selectable tabular-nums')}>{t('prefs.about.versionLine', { version })}</p> : null}
           </div>
-          <CopyVersion version={version} />
+          {version ? <CopyVersion version={version} /> : null}
         </div>
-        <SettingRow
+        {/* (the web app is always the newest) */}
+        {IS_WEB ? null : <SettingRow
           title={t('prefs.about.updates')}
           description={line ? <span className={cn('selectable', update?.state === 'error' && 'text-danger', update?.state === 'ready' && 'text-fg-2')}>{line}</span> : undefined}
         >
           <UpdateButton update={update} />
-        </SettingRow>
+        </SettingRow>}
       </SettingsCard>
 
       <SettingsGroup title={LINKS_TITLE}>
@@ -114,7 +116,7 @@ export function AboutSection() {
           <Button size="sm" variant="outline" icon={MessageCircle} onClick={() => openSupport()}>{t('prefs.about.openChat')}</Button>
         </SettingRow>
         {links().map((l) => (
-          <SettingRow key={l.links[0]!.url} title={l.title} description={l.description}>
+          <SettingRow key={l.links[0]!.url} title={l.title}>
             <div className="flex flex-wrap justify-end gap-2">
               {l.links.map((k) => (
                 <Button key={k.url} size="sm" variant="outline" iconRight={ExternalLink} onClick={() => void native().openExternal(k.url)}>{k.label}</Button>

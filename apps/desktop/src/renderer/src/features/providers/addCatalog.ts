@@ -6,6 +6,7 @@
  */
 import { PROVIDER_PRESETS, type ProviderPreset } from '@appubot/connections';
 import type { PlanId, PlanOption, Provider, RegistryAgent, RegistryUnavailableAgent } from '@appubot/protocol';
+import { CLOUD_AI_ID, offeredInCloud, providerLogin } from '@appubot/chat-core';
 
 /** An agent: one built into AppuBot (`provider`), one from the registry to add, or one that can't run here. */
 export interface AgentWay {
@@ -64,10 +65,10 @@ const PLAN_ROWS: readonly { plan: PlanId; key: string; name: string; agentId: st
 ];
 const PLAN_TERMS: Record<PlanId, string> = { chatgpt: 'chatgpt plus pro codex', claude: 'claude pro max', copilot: 'github copilot', grok: 'grok supergrok', cursor: 'cursor pro' };
 
-/** `plans`: the cloud plans the account's brain offers (`brain.plans`): each brand's row offers its plan for the cloud computers too. */
-export function buildAddCatalog(input: { providers: readonly Provider[]; agents: readonly RegistryAgent[]; unavailable: readonly RegistryUnavailableAgent[]; plans?: readonly PlanId[] }): AddItem[] {
+/** `plans`: the cloud plans the account's brain offers (`brain.plans`): each brand's row offers its plan for the cloud computers too. `cloud`: on the new cloud, where AppuBot AI is built in and nothing to add, and a plan has a row only while its agent runs there. */
+export function buildAddCatalog(input: { providers: readonly Provider[]; agents: readonly RegistryAgent[]; unavailable: readonly RegistryUnavailableAgent[]; plans?: readonly PlanId[]; cloud?: boolean }): AddItem[] {
   const items: AddItem[] = [];
-  const builtins = new Map(input.providers.filter((p) => p.builtin && !p.profile).map((p) => [p.id, p]));
+  const builtins = new Map(input.providers.filter((p) => p.builtin && !p.profile && !(input.cloud && p.id === CLOUD_AI_ID)).map((p) => [p.id, p]));
   const usedAgents = new Set<string>();
   const usedPresets = new Set<string>();
 
@@ -120,7 +121,7 @@ export function buildAddCatalog(input: { providers: readonly Provider[]; agents:
 
   if (input.plans?.length) {
     for (const r of PLAN_ROWS) {
-      if (!input.plans.includes(r.plan)) continue;
+      if (!input.plans.includes(r.plan) || (input.cloud && !input.providers.some((p) => p.id === r.agentId))) continue;
       const way: Way = { kind: 'plan', plan: r.plan };
       const terms = `cloud plan ${PLAN_TERMS[r.plan]}`;
       const at = items.find((i) => i.key === r.key);
@@ -159,19 +160,26 @@ export function isUnavailable(i: AddItem): boolean {
   return i.ways.length === 1 && i.ways[0]!.kind === 'agent' && !!i.ways[0]!.unavailable;
 }
 
-/** Whether every way in is one the account's plan doesn't have: the row opens the plans. One in use still opens, to disconnect it. */
-export function isLocked(i: AddItem, plans: readonly PlanOption[] = []): boolean {
-  return i.ways.every((w) => {
-    if (w.kind === 'agent') return !!w.provider?.locked && w.provider.auth?.state !== 'logged_in';
-    if (w.kind !== 'plan') return false;
-    const o = plans.find((p) => p.plan === w.plan);
-    return !!o?.locked && !o.connection;
-  });
+/** Whether a way in is one the account's plan doesn't have (`own`: it has no AI of the person's own). One in use still opens, to disconnect it. */
+export function isWayLocked(w: Way, plans: readonly PlanOption[] = [], own = false): boolean {
+  if (w.kind === 'agent') return !w.unavailable && (own || !!w.provider?.locked) && w.provider?.auth?.state !== 'logged_in';
+  if (w.kind !== 'plan') return own;
+  const o = plans.find((p) => p.plan === w.plan);
+  return !!o?.locked && !o.connection;
+}
+/** Whether every way in is locked: the row opens the plans. */
+export const isLocked = (i: AddItem, plans: readonly PlanOption[] = [], own = false): boolean => i.ways.every((w) => isWayLocked(w, plans, own));
+
+/** Whether an agent is already here: one that's on; on the new cloud, which lists every agent it can run, one signed in or with a key saved. Never one the plan doesn't have. */
+function agentHere(p: Provider, cloud: boolean): boolean {
+  if (p.locked) return false;
+  if (cloud && p.builtin) return offeredInCloud(p) && (providerLogin(p).kind === 'logged_in' || p.keysSaved.length > 0);
+  return !p.builtin || p.enabled;
 }
 
-/** Whether something of it is already here: an agent that's on (not one the plan doesn't have), or (`endpointPresets`) a provider with a key saved. */
-export function isAdded(i: AddItem, endpointPresets: ReadonlySet<string>): boolean {
-  return i.ways.some((w) => (w.kind === 'agent' ? !!w.provider && !w.provider.locked && (!w.provider.builtin || w.provider.enabled) : w.kind === 'key' ? endpointPresets.has(w.preset.id) : w.kind === 'local' ? endpointPresets.has(w.type) : false));
+/** Whether something of it is already here: an agent (`agentHere`), or (`endpointPresets`) a provider with a key saved. */
+export function isAdded(i: AddItem, endpointPresets: ReadonlySet<string>, cloud = false): boolean {
+  return i.ways.some((w) => (w.kind === 'agent' ? !!w.provider && agentHere(w.provider, cloud) : w.kind === 'key' ? endpointPresets.has(w.preset.id) : w.kind === 'local' ? endpointPresets.has(w.type) : false));
 }
 
 /** The items whose words have every word of `query` (any order). */

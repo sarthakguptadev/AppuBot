@@ -52,6 +52,10 @@ describe("OpenCode's names for AppuBot's tools", () => {
     expect(isOwnTool('mcp.appubot.edit_workflow')).toBe(true);
     expect(isOwnTool('mcp.appubot.computer_click')).toBe(false);
   });
+
+  it('leaves asking about the user’s own devices to the cloud, which names the device', () => {
+    for (const name of ['mcp__appubot__use_device', 'mcp.appubot.list_devices', 'appubot-use_device: use_device']) expect(isOwnTool(name)).toBe(true);
+  });
 });
 
 describe("Cursor's names for AppuBot's tools", () => {

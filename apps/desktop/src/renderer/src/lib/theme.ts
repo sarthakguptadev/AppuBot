@@ -4,9 +4,12 @@ import { native } from './native';
 import { macSettingsOf, setState, useStore } from './store';
 import { updateMacSettings } from './thisMac';
 
+/** what the web app's page started in (web/scheme-v1.js), which holds until the settings are known */
+const STARTED = typeof document === 'undefined' ? undefined : document.documentElement.dataset.scheme as 'light' | 'dark' | undefined;
+
 /** The colour scheme is this app's own: this Mac's setting, also with an AppuBot computer on screen (lib/thisMac.ts). */
 export function useIsDark(): boolean {
-  const pref = useStore((s) => macSettingsOf(s)?.theme ?? 'system');
+  const pref = useStore((s) => macSettingsOf(s)?.theme ?? STARTED ?? 'system');
   const nativeDark = useStore((s) => s.nativeDark);
   return pref === 'dark' || (pref === 'system' && nativeDark);
 }
@@ -49,10 +52,12 @@ export function useThemeSync(): void {
     if (old && !palette) void updateMacSettings({ palette: old }).catch(() => undefined);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // glass needs the native vibrancy that only the macOS Electron window has; data-platform places the window chrome
+  // the glass frame: the macOS window, whose vibrancy shows the desktop behind it, and the web app in any browser,
+  // over a ground of its own (index.css); data-platform places the window chrome
   useEffect(() => {
-    document.documentElement.dataset.platform = import.meta.env.VITE_APPUBOT_WEB === '1' ? 'web' : native().platform;
-    const glass = !!(window as Partial<Window>).appubot && native().platform === 'darwin' && import.meta.env.VITE_APPUBOT_WEB !== '1';
+    const web = import.meta.env.VITE_APPUBOT_WEB === '1';
+    document.documentElement.dataset.platform = web ? 'web' : native().platform;
+    const glass = web || (!!(window as Partial<Window>).appubot && native().platform === 'darwin');
     document.documentElement.dataset.glass = glass ? 'on' : 'off';
   }, []);
 }

@@ -2,17 +2,19 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { createPortal } from 'react-dom';
 import { CUSTOM_PRESET_ID, presetApis, presetBaseUrl, type PresetNote, type ProviderPreset } from '@appubot/connections';
 import { ENDPOINT_PRESETS, USAGE_COMMAND_MAX, type EndpointApi, type EndpointKind, type ModelEndpoint, type PlanId } from '@appubot/protocol';
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Plus, Search } from '../../components/ui/icons';
+import { Check, ChevronRight, ExternalLink, Plus, Search } from '../../components/ui/icons';
 import { Badge, Button, Dialog, FIELD_LABEL, Field, Icon, Input, SETTINGS_CARD, SETTINGS_ROW_DESCRIPTION, SettingsSegmented, Switch, Textarea, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
+import { useBrainCloud } from '../brain/BrainChatNotice';
 import { useThisComputer } from '../cloud/thisComputer';
 import { byId, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { ProviderActions, ProviderStatusBadge, refreshProviders } from './ProviderRow';
 import { reloadEndpoints, useEndpoints } from './endpoints';
 import { AddMark } from './providerLogos';
-import { buildAddCatalog, isAdded, isLocked, isUnavailable, planItem, searchAdd, type AddItem, type AgentWay, type Way } from './addCatalog';
-import { LockedMark } from '../billing/Locked';
+import { buildAddCatalog, isAdded, isLocked, isUnavailable, isWayLocked, planItem, searchAdd, type AddItem, type AgentWay, type Way } from './addCatalog';
+import { LockedMark, useOwnAiLocked } from '../billing/Locked';
 import { PlanPane } from '../brain/PlanPane';
 import { loadPlans, usePlans, usePlansHere } from '../brain/planStore';
 import type { Registry } from './RegistryCatalog';
@@ -56,11 +58,18 @@ const FIELD_KEY: Record<string, Parameters<typeof t>[0]> = {
   region: 'agents.add.field.region', account: 'agents.add.field.account', gateway: 'agents.add.field.gateway', host: 'agents.add.field.host',
 };
 
+/** What a row of the new cloud needs ("Plan · API key"): an agent built in there runs on either, so it isn't one of them. */
+function cloudNeeds(i: AddItem): string[] {
+  const ways = i.ways.filter((w) => !(w.kind === 'agent' && w.provider?.builtin));
+  const plan = ways.some((w) => w.kind === 'plan') ? [t('agents.add.plan')] : [];
+  return [...plan, ...ways.filter((w) => w.kind !== 'plan').map(wayLabel)];
+}
+
 /** One line per row: its mark, its name, and what it is (Agent · Key) or that it's here already. */
-function ListRow({ item, added, locked, onOpen }: { item: AddItem; added: boolean; locked: boolean; onOpen: () => void }) {
+function ListRow({ item, added, locked, cloud, onOpen }: { item: AddItem; added: boolean; locked: boolean; cloud: boolean; onOpen: () => void }) {
   const tr = useT();
   const off = isUnavailable(item);
-  const kinds = [...new Set(item.ways.map(wayLabel).filter(Boolean))].join(' · ');
+  const kinds = [...new Set((cloud ? cloudNeeds(item) : item.ways.map(wayLabel)).filter(Boolean))].join(' · ');
   return (
     <button
       type="button" onClick={onOpen} aria-disabled={locked || undefined}
@@ -79,6 +88,8 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
   const tr = useT();
   const [query, setQuery] = useState('');
   const plans = usePlans((s) => s.view?.plans);
+  const own = useOwnAiLocked();
+  const cloud = useBrainCloud();
   const endpoints = useEndpoints();
   const here = useMemo(() => new Set(endpoints.map((e) => e.preset ?? (e.kind === 'openai' ? CUSTOM_PRESET_ID : e.kind))), [endpoints]);
   const shown = searchAdd(items, query, itemName);
@@ -90,7 +101,7 @@ function List({ items, onOpen }: { items: AddItem[]; onOpen: (i: AddItem) => voi
       </div>
       {shown.length ? (
         <div className={cn(SETTINGS_CARD, 'min-h-0 overflow-y-auto py-1')}>
-          {shown.map((i) => { const locked = isLocked(i, plans); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here)} locked={locked} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
+          {shown.map((i) => { const locked = isLocked(i, plans, own); return <ListRow key={i.key} item={i} added={!locked && isAdded(i, here, cloud)} locked={locked} cloud={cloud} onOpen={() => (locked ? ui.openPlans() : onOpen(i))} />; })}
         </div>
       ) : <p className="px-1 py-6 text-center text-ui text-muted">{tr('agents.add.noMatch', { query: query.trim() })}</p>}
     </div>
@@ -177,6 +188,8 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
   const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
   const computer = useThisComputer();
+  // where a server is an agent of its own, OpenCode isn't used for it
+  const cloud = useBrainCloud();
   const noList = preset?.models === 'none';
 
   const address = (): string => {
@@ -243,12 +256,12 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
       ...(preset ? { preset: preset.id, api, fields } : own ? { api } : {}),
     }, { errorTitle: tr('agents.custom.saveFailed', { name: name.trim() }) });
     if (!res) return setSaving(false);
-    const hint = await makeOpenCodeReady();
+    const hint = cloud ? undefined : await makeOpenCodeReady();
     await Promise.all([reloadEndpoints(), refreshProviders()]);
     setSaving(false);
-    pushToast({
+    (hint ? pushToast : pushDone)({
       title: edit ? tr('agents.custom.saved', { name: res.name }) : tr('agents.custom.added', { name: res.name }),
-      body: hint ?? tn('agents.custom.inList', res.models.length),
+      ...(cloud ? {} : { body: hint ?? tn('agents.custom.inList', res.models.length) }),
       level: hint ? 'warning' : 'success',
     });
     onDone();
@@ -269,7 +282,7 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
         </Field>
       ) : null}
       {own ? (
-        <SettingsSegmented label={tr('agents.add.api')} value={api} onChange={(v) => { setApi(v); setFound(edit ? found : null); }} options={apis.map((a) => ({ value: a, label: API_LABEL[a] }))} />
+        <SettingsSegmented fill label={tr('agents.add.api')} value={api} onChange={(v) => { setApi(v); setFound(edit ? found : null); }} options={apis.map((a) => ({ value: a, label: API_LABEL[a] }))} />
       ) : null}
       {preset ? (preset.fields ?? []).map((f) => (
         <Field key={f.id} label={FIELD_KEY[f.id] ? tr(FIELD_KEY[f.id]!) : f.label}>
@@ -319,8 +332,8 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           </div>
           {found.length > 8 ? (
             <div className="relative">
-              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-muted" />
-              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="h-8 ps-8 text-copy" />
+              <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-muted" />
+              <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('agents.custom.searchModels')} className="ps-9" />
             </div>
           ) : null}
           {found.length ? (
@@ -341,15 +354,15 @@ function EndpointForm({ type, preset, edit, onDone, actions }: { type: EndpointK
           <div className="flex gap-2">
             <Input
               value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={tr('agents.custom.addByName')} spellCheck={false}
-              className="h-8 flex-1 font-mono text-ui"
+              className="flex-1 font-mono"
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}
             />
-            <Button size="sm" variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
+            <Button variant="outline" icon={Plus} disabled={!typed.trim()} onClick={addTyped}>{tr('agents.add')}</Button>
           </div>
         </div>
       ) : null}
 
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         {found && !noList ? <Button variant="ghost" className="order-first me-auto" loading={probing} onClick={() => void probe()}>{tr('agents.custom.findAgain')}</Button> : null}
         {noList && !checked && !edit
@@ -427,7 +440,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
       <Field label={tr('agents.custom.usageCommand')} hint={tr('agents.custom.usageCommandHint')}>
         <Input value={usage} onChange={(e) => setUsage(e.target.value)} placeholder="/usage" maxLength={USAGE_COMMAND_MAX} spellCheck={false} className="font-mono text-copy" />
       </Field>
-      {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
+      {error ? <p className="selectable text-ui text-danger">{error}</p> : null}
       <FooterActions actions={actions}>
         <Button type="submit" form={actions.formId} variant="primary" icon={Plus} loading={busy}>{tr('agents.custom.addAgent')}</Button>
       </FooterActions>
@@ -437,12 +450,15 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
 
 /** The way picker for a brand with several (Agent · Key), then that way's pane. */
 function ItemPane({ item, registry, onDone, actions, way: first = 0 }: { item: AddItem; registry: Registry; onDone: () => void; actions: Actions; way?: number }) {
-  const [at, setAt] = useState(first);
+  const plans = usePlans((s) => s.view?.plans);
+  const own = useOwnAiLocked();
+  const [at, setAt] = useState(() => (isWayLocked(item.ways[first] ?? item.ways[0]!, plans, own) ? Math.max(0, item.ways.findIndex((w) => !isWayLocked(w, plans, own))) : first));
   const way = item.ways[at] ?? item.ways[0]!;
+  const pick = (i: number) => (isWayLocked(item.ways[i]!, plans, own) ? ui.openPlans() : setAt(i));
   return (
     <div className="flex flex-col gap-4">
       {item.ways.length > 1 ? (
-        <SettingsSegmented label={itemName(item)} value={String(at)} onChange={(v) => setAt(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
+        <SettingsSegmented fill label={itemName(item)} value={String(at)} onChange={(v) => pick(Number(v))} options={item.ways.map((w, i) => ({ value: String(i), label: wayLabel(w) }))} />
       ) : null}
       <WayPane key={at} way={way} registry={registry} onDone={onDone} actions={actions} />
     </div>
@@ -462,11 +478,12 @@ function WayPane({ way, registry, onDone, actions }: { way: Way; registry: Regis
 export function AddDialog({ registry, edit, plan, onClose }: { registry: Registry; edit?: ModelEndpoint; plan?: PlanId; onClose: () => void }) {
   const tr = useT();
   const providers = useStore((s) => s.providers);
+  const cloud = useBrainCloud();
   const plansHere = usePlansHere();
   const offered = usePlans((s) => s.view?.plans);
   const plans = useMemo(() => (plansHere && offered ? offered.map((p) => p.plan) : undefined), [plansHere, offered]);
   useEffect(() => { if (plansHere) void loadPlans(); }, [plansHere]);
-  const items = useMemo(() => buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans }), [providers, registry.agents, registry.unavailable, plans]);
+  const items = useMemo(() => buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans, cloud }), [providers, registry.agents, registry.unavailable, plans, cloud]);
   const [step, setStep] = useState<Step>(() => {
     if (edit) return { kind: 'edit', endpoint: edit };
     const at = plan ? planItem(items, plan) : null;
@@ -496,12 +513,12 @@ export function AddDialog({ registry, edit, plan, onClose }: { registry: Registr
       title={
         back ? (
           <span className="flex items-center gap-2">
-            <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={tr('common.back')} onClick={() => setStep({ kind: 'list' })} className="-ms-2" />
             <AddMark mark={step.item.mark} name={title} size={24} />
             {title}
           </span>
         ) : title
       }
+      onBack={back ? () => setStep({ kind: 'list' }) : undefined}
       footer={step.kind === 'list' ? undefined : <div ref={setFooter} className="contents" />}
     >
       {step.kind === 'list' ? <List items={items} onOpen={(item) => setStep({ kind: 'item', item })} />

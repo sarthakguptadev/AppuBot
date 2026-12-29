@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Brain, FolderSearch } from '../../components/ui/icons';
 import { Button, EmptyState, Skeleton, Tooltip } from '../../components/ui';
+import { PageFoot } from '../../components/layout/PanelRows';
 import { call } from '../../lib/actions';
 import { mod, useAutoSave } from '../../lib/hooks';
 import { native } from '../../lib/native';
@@ -121,10 +122,10 @@ export function MemoryPanel() {
   return (
     <div className="flex h-full flex-col">
       {stats.overCap ? (
-        <p className="px-4 pb-2.5 text-note leading-snug text-warning">{t('memory.overCap', { cap: MEMORY_CAP_LABEL })}</p>
+        <p className="px-5 pb-2.5 text-note text-warning">{t('memory.overCap', { cap: MEMORY_CAP_LABEL })}</p>
       ) : null}
 
-      <div className="relative flex min-h-0 flex-1 flex-col px-4">
+      <div className="relative flex min-h-0 flex-1 flex-col px-4 pt-1">
         {status === 'failed' ? (
           <EmptyState
             icon={Brain} title={t('memory.cantLoad')} className="flex-1"
@@ -144,24 +145,25 @@ export function MemoryPanel() {
             accent={bot.color}
             ariaLabel={t('memory.editorLabel', { name: bot.name })}
             placeholder={t('memory.placeholder', { name: bot.name })}
-            className="min-h-0 flex-1"
+            lineNumbers={false}
+            className="panel-text min-h-0 flex-1"
           />
         )}
       </div>
 
-      <div className="flex h-11 shrink-0 items-center gap-2 px-4">
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted select-text" title={path}>
+      <div className="px-4"><PageFoot>
+        <span className="min-w-0 flex-1 truncate font-mono text-tiny text-muted select-text" title={path}>
           {path || ' '}
         </span>
-        {busy ? <span role="status" className="shrink-0 text-[11px] text-muted">{t('memory.saving')}</span>
-          : ready && !stats.empty ? <span className="shrink-0 text-[11px] tabular-nums text-muted">{tn('memory.entries', stats.entries, { size: stats.size })}</span> : null}
+        {busy ? <span role="status" className="shrink-0">{t('memory.saving')}</span>
+          : ready && !stats.empty ? <span className="shrink-0 tabular-nums">{tn('memory.entries', stats.entries, { size: stats.size })}</span> : null}
         {/* a remote computer's memory file isn't in this Mac's Finder */}
         {path && !remote ? (
           <Tooltip label={SHOW_IN_FOLDER}>
             <Button variant="ghost" size="icon-sm" icon={FolderSearch} aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(path)} />
           </Tooltip>
         ) : null}
-      </div>
+      </PageFoot></div>
     </div>
   );
 }

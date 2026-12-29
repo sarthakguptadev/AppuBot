@@ -11,6 +11,10 @@
  *  - `full`: nothing asks;
  *  - Stop (`stop`, from the bar this computer shows while a bot works, or Settings) ends the command running, stops a
  *    batch of steps between two, and refuses every bot until the person resumes (`resume`), kept across restarts;
+ *  - a call the other computer takes back (the turn was stopped in the chat there), or whose connection went, ends the
+ *    same way, for that call alone: nothing goes on here that nobody waits for;
+ *  - a command no approval level allows (protocol `neverAllowed`: wiping a disk, deleting the home folder…) is refused
+ *    at every level;
  *  - steps in windows go through this computer's own computer use (`computer.ts`), so its switch, its pause and its
  *    permissions apply; a bot from there can't use the clipboard here.
  *
@@ -23,7 +27,7 @@ import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve, win32 } from 'node:path';
 import {
-  CONTROL_BOTS_MAX, CONTROL_OUTPUT_MAX, CONTROL_RUN_DEFAULT_SEC, CONTROL_RUN_MAX_SEC,
+  CONTROL_BOTS_MAX, CONTROL_OUTPUT_MAX, CONTROL_RUN_DEFAULT_SEC, CONTROL_RUN_MAX_SEC, FLOOR_TEXT, neverAllowed,
   type ComputerAction, type ControlActivity, type ControlLevel, type LinkControlRequest, type LinkControlResult, type MacControlStatus,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
@@ -165,7 +169,8 @@ export class DesktopControlService {
 
   /* ---------- what a linked computer's bot asks (`/api/link/control`) ---------- */
 
-  async handle(link: { id: string; name: string }, req: LinkControlRequest): Promise<LinkControlResult> {
+  /** `gone`: aborted once nobody waits for the answer any more */
+  async handle(link: { id: string; name: string }, req: LinkControlRequest, gone?: AbortSignal): Promise<LinkControlResult> {
     if (this.ctx.deps.cloud) throw new RpcError('forbidden', 'This computer isn’t one bots can use from another.');
     const name = req.bot.name;
     if (this.file.get().paused) throw new RpcError('forbidden', `The user pressed Stop on ${this.hostName}, so no bot may use it now. Don’t try again unless they ask you to: they let bots back in from AppuBot on ${this.hostName}.`);
@@ -176,15 +181,18 @@ export class DesktopControlService {
     }
     if (bot.level === 'ask' && !req.approved) throw new RpcError('ask', `${name} asks the user before each step on ${this.hostName}.`);
     const op = req.op;
+    const floor = op.kind === 'run' ? neverAllowed(op.command, this.home) : undefined;
+    if (floor) throw new RpcError('forbidden', `AppuBot never allows this command, at any approval level: it ${FLOOR_TEXT[floor]}. Don't look for another way to do it. Tell the user what you were trying to do instead.`);
     const stopsAtStart = this.stops;
+    const stopped = () => this.stops !== stopsAtStart || !!gone?.aborted;
     this.begin(link, bot, req.bot, op.kind === 'run' ? 'run' : op.kind === 'screenshot' ? 'look' : op.kind === 'open' ? 'open' : 'act', describe(op));
     try {
       switch (op.kind) {
-        case 'run': return await this.run(op.command, op.cwd, op.timeoutSec);
-        case 'screenshot': return await this.computer({ type: 'screenshot', ...(op.maxWidth ? { detail: String(op.maxWidth) } : {}) });
-        case 'open': return await this.open(op.app, op.url);
-        case 'act': return await this.computer(op.action);
-        case 'batch': return await this.batch(op.steps, op.look, stopsAtStart);
+        case 'run': return await this.run(op.command, op.cwd, op.timeoutSec, stopped, gone);
+        case 'screenshot': return await this.computer({ type: 'screenshot', ...(op.maxWidth ? { detail: String(op.maxWidth) } : {}) }, stopped);
+        case 'open': return await this.open(op.app, op.url, stopped);
+        case 'act': return await this.computer(op.action, stopped);
+        case 'batch': return await this.batch(op.steps, op.look, stopped);
       }
     } finally {
       this.end();
@@ -239,15 +247,16 @@ export class DesktopControlService {
     this.idle.unref?.();
   }
 
-  private async run(command: string, cwd: string | undefined, timeoutSec = CONTROL_RUN_DEFAULT_SEC): Promise<LinkControlResult> {
-    const home = this.ctx.deps.homeDir ?? homedir();
-    const dir = cwd?.trim() ? resolve(cwd.trim().replace(/^~(?=$|[\\/])/, home)) : home;
+  private get home(): string { return this.ctx.deps.homeDir ?? homedir(); }
+
+  private async run(command: string, cwd: string | undefined, timeoutSec = CONTROL_RUN_DEFAULT_SEC, wasStopped: () => boolean, gone?: AbortSignal): Promise<LinkControlResult> {
+    const dir = cwd?.trim() ? resolve(cwd.trim().replace(/^~(?=$|[\\/])/, this.home)) : this.home;
     let isDir = false;
     try { isDir = statSync(dir).isDirectory(); } catch { /* not there */ }
     if (!isDir) throw new RpcError('invalid_params', `${dir} isn’t a folder on ${this.hostName}.`);
     const limit = Math.min(Math.max(1, timeoutSec), CONTROL_RUN_MAX_SEC) * 1000;
     const { file, args } = shellFor(process.platform, command, process.env);
-    const stopsAtStart = this.stops;
+    if (gone?.aborted) return { ok: false, stopped: true };
     return new Promise<LinkControlResult>((done) => {
       let out = '';
       let err = '';
@@ -263,13 +272,16 @@ export class DesktopControlService {
       child.stdout?.setEncoding('utf8').on('data', (d: string) => { out = tail(out + d, CONTROL_OUTPUT_MAX * 2); });
       child.stderr?.setEncoding('utf8').on('data', (d: string) => { err = tail(err + d, CONTROL_OUTPUT_MAX * 2); });
       const timer = setTimeout(() => { timedOut = true; killTree(child); }, limit);
+      const end = () => killTree(child);
+      gone?.addEventListener('abort', end, { once: true });
       let settled = false;
       const finish = (code: number | null, failed?: string) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        gone?.removeEventListener('abort', end);
         this.running.delete(child);
-        const stopped = this.stops !== stopsAtStart;
+        const stopped = wasStopped();
         done({
           ok: !failed && !timedOut && !stopped && code === 0,
           exitCode: code,
@@ -285,31 +297,31 @@ export class DesktopControlService {
     });
   }
 
-  private async open(app: string | undefined, url: string | undefined): Promise<LinkControlResult> {
+  private async open(app: string | undefined, url: string | undefined, stop: () => boolean): Promise<LinkControlResult> {
     if (!app && !url) throw new RpcError('invalid_params', 'Say which app or address to open.');
     if (url && !app) {
       if (!openableUrl(url)) throw new RpcError('invalid_params', 'Only web (http, https) and mail addresses open in the browser. To open a file, name the app to open it in.');
       await Promise.resolve(this.ctx.deps.openExternal(url));
       return { ok: true, text: `Opened ${url} in the default browser on ${this.hostName}. Look at the screen to work in it.` };
     }
-    return this.computer({ type: 'open_app', app, detail: JSON.stringify(url ? { url } : {}) });
+    return this.computer({ type: 'open_app', app, detail: JSON.stringify(url ? { url } : {}) }, stop);
   }
 
-  private async computer(action: ComputerAction): Promise<LinkControlResult> {
+  private async computer(action: ComputerAction, stop: () => boolean): Promise<LinkControlResult> {
     if (REFUSED_STEPS.has(action.type)) throw new RpcError('forbidden', `A bot from another computer can’t use the clipboard on ${this.hostName}.`);
     try {
-      const r = await this.ctx.s.computer.act({ ...action, secret: undefined });
+      const r = await this.ctx.s.computer.act({ ...action, secret: undefined }, undefined, undefined, { stop });
       return { ok: r.ok, ...(r.text ? { text: r.text } : {}), ...(r.frame ? { frame: r.frame } : {}) };
     } catch (e) {
       throw this.computerError(e);
     }
   }
 
-  private async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', stopsAtStart: number): Promise<LinkControlResult> {
+  private async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', stop: () => boolean): Promise<LinkControlResult> {
     if (steps.some((s) => REFUSED_STEPS.has(s.type))) throw new RpcError('forbidden', `A bot from another computer can’t use the clipboard on ${this.hostName}.`);
     try {
-      const r = await this.ctx.s.computer.batch(steps.map((s) => ({ ...s, secret: undefined })), look, undefined, { stop: () => this.stops !== stopsAtStart });
-      const stopped = this.stops !== stopsAtStart;
+      const r = await this.ctx.s.computer.batch(steps.map((s) => ({ ...s, secret: undefined })), look, undefined, { stop });
+      const stopped = stop();
       return { ok: r.ok && !stopped, ...(r.text ? { text: r.text } : {}), ...(r.frame ? { frame: r.frame } : {}), ...(stopped ? { stopped: true } : {}) };
     } catch (e) {
       throw this.computerError(e);

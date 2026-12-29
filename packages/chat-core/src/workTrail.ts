@@ -498,6 +498,7 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'delete_routine': return { verb: tr(k('shared.trail.deletedRoutine')) };
     case 'dashboard_list_cards': return { verb: tr(k('shared.trail.lookedAtDashboard')) };
     case 'dashboard_set_card': return { verb: tr(k('shared.trail.changedDashboard')), object: str('title') };
+    case 'dashboard_set_board': return { verb: tr(k('shared.trail.changedDashboard')) };
     case 'dashboard_remove_card': return { verb: tr(k('shared.trail.removedDashboardCard')) };
     case 'list_workflows': return { verb: tr(k('shared.trail.listedWorkflows')) };
     case 'get_workflow': return { verb: tr(k('shared.trail.readWorkflow')) };

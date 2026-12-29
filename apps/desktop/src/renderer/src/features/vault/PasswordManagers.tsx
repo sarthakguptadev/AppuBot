@@ -69,7 +69,7 @@ export function PasswordManagersGroup() {
     });
   };
   // the first read asks each connected one for its vaults: grey rows in their place meanwhile
-  if (!managers) return <SettingsGroup title={t('prefs.vault.managers')}><Skeleton rows={[36, 36]} className="px-[13px] py-2" /></SettingsGroup>;
+  if (!managers) return <SettingsGroup title={t('prefs.vault.managers')}><Skeleton rows={[36, 36]} className="px-[var(--st-inset)] py-2" /></SettingsGroup>;
   // a computer that has none to offer (the account's cloud brain): no group
   if (!managers.length) return null;
   return (

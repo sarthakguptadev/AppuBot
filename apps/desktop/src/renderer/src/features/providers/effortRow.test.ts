@@ -35,7 +35,7 @@ function traits(m: ServerProviderModel, pick: Parameters<typeof pickSelections>[
 
 describe('options column', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
-  const { OptionsColumn, OptionsFooter } = await import('./ModelPicker');
+  const { OptionsColumn, OptionsFooter, hasColumn } = await import('./ModelPicker');
   const render = (t: TraitsSelectionInput | null, reading = false) => renderToStaticMarkup(createElement(OptionsColumn, { traits: t, onSelect: () => undefined, onToggle: () => undefined, modelName: 'Sonnet 5.5', reading }));
   const foot = (t: TraitsSelectionInput | null) => renderToStaticMarkup(createElement(OptionsFooter, { traits: t, onSelect: () => undefined, onToggle: () => undefined }));
   const heading = (html: string) => /data-effort-heading[^>]*>([^<]*)</.exec(html)?.[1];
@@ -57,6 +57,12 @@ describe('options column', async () => {
     expect(marked(html)).toEqual(['High']);
     expect(html).toContain('Sonnet 5.5');
     expect(html).not.toContain('No effort levels');
+  });
+
+  it('heads them "Effort" on AppuBot AI', () => {
+    const html = renderToStaticMarkup(createElement(OptionsColumn, { traits: traits(model('claude-sonnet-5-5')), onSelect: () => undefined, onToggle: () => undefined, asEffort: true }));
+    expect(heading(html)).toBe('Effort');
+    expect(html).toContain('role="radiogroup" aria-label="Effort"');
   });
 
   it('gives each model its own levels and its own default', () => {
@@ -114,6 +120,13 @@ describe('options column', async () => {
     // a model with one window has no such row
     expect(choices(render(traits(model('claude-opus-5-5'))))).toEqual([]);
     expect(choices(render(traits(model('claude-opus-4-5'))))).toEqual([]);
+  });
+
+  it('has something to show for a model with levels, Thinking or a context window, and nothing for one without', () => {
+    expect(hasColumn(traits(model('claude-opus-5-5')))).toBe(true);
+    expect(hasColumn(traits(model('claude-haiku-4-5')))).toBe(true);
+    expect(hasColumn(traits(openCode('opencode/big-pickle'), {}, 'opencode'))).toBe(false);
+    expect(hasColumn(null)).toBe(false);
   });
 
   it('has no footer for a model with neither, or with no model', () => {

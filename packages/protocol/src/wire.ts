@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   BackupModelSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
-  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, RegistryUnavailableAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
+  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, RegistryUnavailableAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DeviceBrowserSchema, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -20,9 +20,11 @@ import { BrowserEvents, BrowserMethods } from './browser';
 import { SandboxEvents } from './sandbox';
 import { SandboxAccountMethods } from './sandboxAccount';
 import { CreditsEvents, CreditsMethods } from './credits';
+import { WorkDeviceEvents, WorkDeviceMethods } from './workDevices';
 import { HeyAppuEvents, HeyAppuMethods } from './heyAppu';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { DashboardBoardMethods } from './dashboardBoard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
 import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
@@ -59,7 +61,7 @@ export function patchOf<T extends z.ZodObject>(schema: T): ReturnType<T['partial
  *  server -> client : hello | res | event
  * ===================================================================== */
 
-export const DeviceIdentitySchema = z.object({ id: Id, name: z.string(), platform: DevicePlatform, appVersion: z.string().optional() });
+export const DeviceIdentitySchema = z.object({ id: Id, name: z.string(), platform: DevicePlatform, appVersion: z.string().optional(), browser: DeviceBrowserSchema.optional().catch(undefined) });
 export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
 
 /**
@@ -120,6 +122,16 @@ export const DELETE_MESSAGE_FEATURE = 'delete-message';
  * `providers.renameProfile`); an app offers profiles only on the others.
  */
 export const ONE_ACCOUNT_FEATURE = 'one-account';
+/**
+ * `work-devices`: a cloud that names it keeps the devices its bots can work on (`workDevices.*`, workDevices.ts); an app
+ * asks for them, and has a place to add one, only there.
+ */
+export const WORK_DEVICES_FEATURE = 'work-devices';
+/**
+ * `bot-computer`: a cloud that names it keeps the computer a bot starts on (`Bot.computerId`); an app shows which it is,
+ * and takes a pick, only there.
+ */
+export const BOT_COMPUTER_FEATURE = 'bot-computer';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -437,7 +449,8 @@ export const Methods = {
   /** One thread's messages, a page at a time from the newest backwards (conversation order); `before` is the oldest the caller has. */
   'threads.history': {
     params: z.object({ id: Id, before: HistoryCursor.optional(), limit: z.number().int().min(1).max(500).default(100) }),
-    result: z.object({ messages: z.array(MessageSchema), hasMore: z.boolean() }),
+    /** `deletedFiles`: the files these messages carry that were deleted since, by id; an app shows the messages without them */
+    result: z.object({ messages: z.array(MessageSchema), hasMore: z.boolean(), deletedFiles: z.array(Id).optional() }),
   },
   'threads.get': { params: z.object({ id: Id }), result: z.object({ thread: ThreadSchema, messages: z.array(MessageSchema) }) },
   /**
@@ -1061,6 +1074,13 @@ export const Methods = {
     }),
     result: z.object({ ok: z.literal(true), theme: z.string(), name: z.string(), mode: z.enum(['system', 'light', 'dark']) }),
   },
+  /** the person's own devices a bot of an AppuBot Cloud computer may work on now, in words */
+  'agent.devices.list': { params: Empty, result: z.object({ text: z.string() }) },
+  /** one thing done on one of them: a tool by its name with that tool's own input, checked where it is run. No `device`: a file of the chat brought to the bot's own computer */
+  'agent.devices.use': {
+    params: z.object({ device: z.string().min(1).max(200).optional(), tool: z.string().min(1).max(60), input: z.record(z.string(), z.unknown()).default({}) }),
+    result: z.object({ text: z.string(), isError: z.literal(true).optional(), image: z.object({ mimeType: z.string(), data: z.string() }).optional() }),
+  },
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
   /** A visual reply: self-contained HTML shown in the chat (`page` part); local images by path are built in. */
   'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number() }) },
@@ -1385,6 +1405,9 @@ export const Methods = {
   ...BrainGatewayMethods,
   /* a cloud account's Usage Credits (credits.ts) */
   ...CreditsMethods,
+
+  /* the devices a cloud account's bots can work on (workDevices.ts) */
+  ...WorkDeviceMethods,
   ...BrowserMethods,
 
   /* Hey Appu, the notch's voice and screen mode: this computer's own windows only (heyAppu.ts) */
@@ -1395,6 +1418,7 @@ export const Methods = {
 
   /* the Dashboard: cards the bots keep, laid out by the person (dashboard.ts) */
   ...DashboardMethods,
+  ...DashboardBoardMethods,
 
   /* the Library: every file shared in the chats (library.ts) */
   ...LibraryMethods,
@@ -1490,6 +1514,8 @@ export const Events = {
   'connect.status': ConnectStatusSchema,
   /** `botId`: the bot whose chat the file belongs to (none for a file of no chat, an export) */
   'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
+  /** files that were deleted, by id: a message that carries one is shown without it */
+  'files.deleted': z.object({ ids: z.array(Id) }),
   /** the Library's folders or which file is in which changed (read `files.folders` again) */
   'library.folders': z.object({}),
   'settings.updated': SettingsSchema,
@@ -1520,6 +1546,8 @@ export const Events = {
   ...SandboxEvents,
   /* a cloud account's Usage Credits (credits.ts) */
   ...CreditsEvents,
+  /* the devices a cloud account's bots can work on (workDevices.ts) */
+  ...WorkDeviceEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

@@ -44,10 +44,6 @@ describe('brainOffer', () => {
   });
   it('a cap used up comes before the week ending', () => {
     expect(brainOffer({ status: free({ storage: 200 * MB, endsIn: DAY }) }, NOW)).toEqual({ kind: 'limit', limit: 'storage' });
-    expect(brainOffer({ status: free(), credits: { level: 'empty' } }, NOW)).toEqual({ kind: 'limit', limit: 'credits' });
-    expect(brainOffer({ status: free(), credits: { level: 'low' } }, NOW)).toBeNull();
-    // a paid plan's credits come back by themselves
-    expect(brainOffer({ status: { ...free(), plan: 'pro', caps: { ...free().caps!, cloudEndsAt: null } }, credits: { level: 'empty' } }, NOW)).toBeNull();
     expect(brainOffer({ status: free({ messages: 50 }) }, NOW)).toBeNull();
   });
 });

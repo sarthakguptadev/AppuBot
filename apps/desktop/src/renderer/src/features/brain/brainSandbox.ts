@@ -6,24 +6,24 @@
  * own and the brain answers as a gateway, or on a shared plan's or team's brain while that is the cloud connected (`team`).
  *
  * Where the backend keeps several (`computers`, null while it keeps only the one), each bot has its own, and they are
- * listed on the Usage page and beside a room (SandboxList.tsx).
+ * listed on the Usage page and beside a group's room (SandboxList.tsx).
  */
 import { create } from 'zustand';
-import { computerStep, hasComputer, onBrain } from '@appubot/chat-core';
+import { computerStep, onBrain } from '@appubot/chat-core';
 import type { CloudAccountView, SandboxComputer, SandboxComputers, SandboxStart, SandboxStatus } from '@appubot/protocol';
 import { sandboxDesktopLink } from '@appubot/client';
 import { GatewayError, type GatewayLike } from '../../lib/gateway';
-import type { CloudPhase } from '../cloud/cloudView';
+import { brainOwnView, type CloudPhase } from '../cloud/cloudView';
 import type { LinkConn } from '../cloud/screenView';
 import { cloudCall, useCloud } from '../cloud/cloudAccount';
+import { deviceStatus, loadWorkDevices, wakeDevice } from '../devices/deviceStore';
 
 /** how long `teach.start` may take where a computer on demand has to be made for it (the brain gives it as long) */
 export const SANDBOX_TEACH_WAIT_MS = 10 * 60_000;
 
 export const useSandbox = create<{ status: SandboxStatus | null; computers: SandboxComputers | null; team?: string }>()(() => ({ status: null, computers: null }));
 
-/** The account's own cloud is its brain, reached as a gateway, with no computer of its own. */
-export const brainOwnView = (v: CloudAccountView | null | undefined): boolean => v?.brain === true && v.brainWire === true && !hasComputer(v);
+export { brainOwnView };
 /** A cloud's computer is the one on demand: the person's own (no `team`), or a shared plan's or team's. */
 export const brainComputerView = (v: CloudAccountView | null | undefined, team?: string): boolean => (team ? onBrain(v, team) : brainOwnView(v));
 export function useBrainComputer(team?: string): boolean { return useCloud((s) => brainComputerView(s.view, team)); }
@@ -33,7 +33,7 @@ const ofTeam = (team: string | undefined): { team?: string } => (team ? { team }
 
 /**
  * What the screen's card and its preview read of the computer on demand, in a computer's words: none (or being
- * saved) sleeps, being made or brought back wakes, ready runs. The brain's own connection is always up, so it stands
+ * saved) sleeps, being made wakes, ready runs. The brain's own connection is always up, so it stands
  * for the screen's only while that is ready; the brain unreachable is still said as it is.
  */
 export function sandboxScreenState(s: SandboxStatus | null, conn: LinkConn, linkError?: string): { cloud: CloudPhase; conn: LinkConn; linkError?: string; stopped?: string; step?: string } {
@@ -65,10 +65,10 @@ function computerIn(list: SandboxComputers | null, id: string): SandboxComputer 
 /** Where a computer is now: one of several by its id (gone from the list: `none`), else the account's one. */
 const statusOf = (id?: string): SandboxStatus | null => statusIn(useSandbox.getState(), id);
 function statusIn({ status, computers }: { status: SandboxStatus | null; computers: SandboxComputers | null }, id?: string): SandboxStatus | null {
-  return id !== undefined ? computerIn(computers, id) ?? { phase: 'none' } : status;
+  return id !== undefined ? computerIn(computers, id) ?? deviceStatus(id) ?? { phase: 'none' } : status;
 }
 
-/** What it is doing while it is on its way, for its screen ("Restoring files"); undefined once it is ready, or for another computer. */
+/** What it is doing while it is on its way, for its screen ("Starting"); undefined once it is ready, or for another computer. */
 export function useSandboxStep(id?: string): string | undefined {
   const own = useBrainComputer(useSandbox((s) => s.team));
   const phase = useSandbox((s) => statusIn(s, id)?.phase);
@@ -116,7 +116,7 @@ export async function startSandbox(o: SandboxStart = {}, { team }: { team?: stri
  * next one started once it is gone (a bot's second and on only the bot starts). Undefined: there is none, and its status says why.
  */
 export async function sandboxLink(id: string): Promise<{ websocketUrl: string; expiresAt: number } | undefined> {
-  const status = async (): Promise<SandboxStatus> => { await loadSandbox(); return statusOf(id)!; };
+  const status = async (): Promise<SandboxStatus> => { await (deviceStatus(id) ? loadWorkDevices() : loadSandbox()); return statusOf(id)!; };
   const { team } = useSandbox.getState();
   let failed = false;
   try {
@@ -125,6 +125,7 @@ export async function sandboxLink(id: string): Promise<{ websocketUrl: string; e
       start: async () => {
         const s = await status();
         if (s.phase !== 'none' && s.phase !== 'saving') return s;
+        if (deviceStatus(id)) { await wakeDevice(id); return statusOf(id)!; }
         const { botId, number = 1 } = placeOf.get(id) ?? {};
         // a bot starts its other computers itself: only its first is started for the person
         if (number > 1) { failed = true; throw new GatewayError('gone', s.error?.message ?? ''); }

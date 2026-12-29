@@ -41,7 +41,7 @@ export function SignInGate() {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-10 text-center">
         <motion.div {...rise(0, 12)} className="mb-8 [@media(max-height:640px)]:mb-5"><BotCrew /></motion.div>
         <motion.div {...rise(0.08, 8)}>
-          <Headline className="[@media(max-height:640px)]:text-[32px]">{waiting ? t('cloud.signIn.waiting') : t('cloud.signIn.title')}</Headline>
+          <Headline>{waiting ? t('cloud.signIn.waiting') : t('cloud.signIn.title')}</Headline>
         </motion.div>
         {error && !waiting ? <p className="selectable mt-3 max-w-[420px] text-copy text-danger">{error}</p> : null}
         <motion.div {...rise(0.16, 8)} className="mt-8 flex flex-col items-center gap-1 [@media(max-height:640px)]:mt-5">

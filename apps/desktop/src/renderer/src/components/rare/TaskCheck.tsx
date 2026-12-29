@@ -14,6 +14,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { CHECK_PATH } from '../ui/icons';
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const;
@@ -83,8 +84,8 @@ export function TaskCheck({ checked, size = 20, accent = 'var(--ab-accent)', das
         transition={timing(FILL)}
       />
       <motion.path
-        d="M7.4 12.4 10.6 15.5 16.6 8.9"
-        fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+        d={CHECK_PATH} transform="translate(5 5.4) scale(.58)"
+        fill="none" stroke="white" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"
         initial={false}
         animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
         transition={timing(TICK)}

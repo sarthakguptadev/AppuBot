@@ -183,7 +183,7 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
     <div className={cn(SETTINGS_CARD, 'flex flex-col gap-2 px-3 py-2.5')}>
       {asking ? (
         <>
-          <div className="text-ui leading-snug text-fg">
+          <div className="text-ui text-fg">
             {wearers ? tn('bots.char.delete.wearers', wearers, { name: character.name }) : wornHere ? t('bots.char.delete.here', { name: character.name }) : t('bots.char.delete.none', { name: character.name })}
           </div>
           <div className="flex justify-end gap-1">
@@ -203,14 +203,14 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
               if (e.key === 'Enter') { e.preventDefault(); void rename(); }
               if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
             }}
-            className="h-7 flex-1"
+            beside="xs" className="flex-1"
           />
           <Button size="xs" variant="secondary" loading={busy} onClick={() => void rename()}>{t('common.rename')}</Button>
           <Button size="xs" variant="ghost" className="text-muted hover:text-danger" disabled={busy} onClick={() => setAsking(true)}>{t('common.delete')}</Button>
           <Button size="icon-xs" variant="ghost" icon={X} aria-label={t('common.close')} onClick={onClose} />
         </div>
       )}
-      {error ? <div className="text-note leading-snug text-danger">{error}</div> : null}
+      {error ? <div className="text-note text-danger">{error}</div> : null}
     </div>
   );
 }
@@ -310,14 +310,14 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
 
       {state.phase === 'idle' ? (
         <div className="flex flex-col items-center gap-2.5 pt-4 text-center">
-          <p className="max-w-[320px] text-note leading-snug text-muted">{t('bots.generate.hint')}</p>
+          <p className="max-w-[320px] text-note text-muted">{t('bots.generate.hint')}</p>
           <div className="flex flex-wrap justify-center gap-1.5">
             {IDEAS.map((k) => { const idea = t(k); return <Button key={k} size="xs" variant="secondary" onClick={() => { setPrompt(idea); field.current?.focus(); }}>{idea}</Button>; })}
           </div>
         </div>
       ) : state.phase === 'error' ? (
         <div role="alert" className="flex flex-col items-center gap-2.5 pt-4 text-center">
-          <p className="flex max-w-[340px] items-start gap-1.5 text-note leading-snug text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" />{state.message}</p>
+          <p className="flex max-w-[340px] items-start gap-1.5 text-note text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" />{state.message}</p>
           <Button size="xs" variant="secondary" disabled={!ready} onClick={() => void generate()}>{t('bots.generate.tryAgain')}</Button>
         </div>
       ) : (
@@ -529,7 +529,7 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
     } finally { setBusy(false); }
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); };
-  const note = error ? <span role="alert" className="text-note leading-snug text-danger">{error}</span> : null;
+  const note = error ? <span role="alert" className="text-note text-danger">{error}</span> : null;
   if (photo) {
     return (
       <div className="flex flex-col gap-2">
@@ -556,7 +556,7 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
           {opening ? <Spinner size={18} /> : <Icon icon={Image} size={20} />}
         </span>
         <span className="text-ui font-medium text-fg">{t('bots.photo.drop')}</span>
-        <span className="max-w-[300px] text-note leading-snug text-muted">{t('bots.photo.dropHint')}</span>
+        <span className="max-w-[300px] text-note text-muted">{t('bots.photo.dropHint')}</span>
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
       {note}

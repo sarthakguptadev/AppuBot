@@ -72,15 +72,15 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
     >
       {failed ? (
         <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">{m?.message}</p>
-          <p className="text-ui leading-relaxed text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
+          <p className="text-copy text-fg-2">{m?.message}</p>
+          <p className="text-ui text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
           <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
         </div>
       ) : !list ? (
         <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> {t('cloud.devices.reading')}</div>
       ) : rows.length === 0 ? (
         <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">{t('cloud.devices.none')}</p>
+          <p className="text-copy text-fg-2">{t('cloud.devices.none')}</p>
           <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button>
         </div>
       ) : (
@@ -91,7 +91,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
                 <Icon icon={d.kind === 'phone' ? Smartphone : Laptop} size={18} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-copy font-semibold tracking-ui text-fg">{d.name}</div>
+                <div className="truncate text-copy font-medium tracking-ui text-fg">{d.name}</div>
                 <div className={cn('text-ui', d.stale ? 'text-warning' : 'text-muted')}>{d.seen}</div>
               </div>
               <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>{t('cloud.devices.remove')}</Button>

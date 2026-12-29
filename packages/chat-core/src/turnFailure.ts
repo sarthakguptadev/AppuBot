@@ -4,14 +4,15 @@
  * what went wrong in plain words and what puts it right (another model, a sign-in, a new thread, trying again). The
  * app draws it as a card with those fixes in it; the raw words stay available under it. Pure.
  */
+import { PLAN_REQUIRED } from '@appubot/protocol';
 import { t } from './i18n';
 
-export type FailureKind = 'not-installed' | 'model' | 'limit' | 'context' | 'sign-in' | 'network' | 'stopped' | 'other';
+export type FailureKind = 'not-installed' | 'model' | 'limit' | 'context' | 'sign-in' | 'network' | 'stopped' | 'plan' | 'other';
 /**
  * What the card offers: `model` the chat's own model picker, `retry` the same message once more, `agents` Settings ›
- * Agents (install, sign in), `new-thread` a fresh thread.
+ * Agents (install, sign in), `new-thread` a fresh thread, `plans` the cloud plans.
  */
-export type FailureFix = 'model' | 'retry' | 'agents' | 'new-thread';
+export type FailureFix = 'model' | 'retry' | 'agents' | 'new-thread' | 'plans';
 
 export interface TurnFailure {
   kind: FailureKind;
@@ -51,8 +52,9 @@ export function failureKind(error: string | undefined): FailureKind {
  * The failure as the card says it. `agentName`: what runs the bot ("Claude Code", "OpenCode"), named where it is the
  * thing to fix; `asked`: the turn answered a message of the user's, so it can be sent again.
  */
-/** `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
-export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean; fresh?: boolean }): TurnFailure {
+/** `stopReason`: the message's own; `PLAN_REQUIRED` is a turn the account's plan has no AI for, whatever its words, which are said where they tell that something is used up. `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
+export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean; fresh?: boolean; stopReason?: string }): TurnFailure {
+  if (who.stopReason === PLAN_REQUIRED) return { kind: 'plan', title: t('shared.turn.plan.title', { bot: who.botName }), body: /\bused up\b/i.test(error ?? '') ? clip(error!.trim(), 400) : '', fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   const kind = failureKind(error);
   const agent = who.agentName?.trim() || t('shared.turn.itsAi');
   const bot = who.botName;

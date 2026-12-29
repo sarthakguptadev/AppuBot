@@ -1,3 +1,4 @@
+import { useBotFill } from '../../lib/botFill';
 import { useT } from '../../lib/i18n';
 // Prompt composer: a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
@@ -9,10 +10,10 @@ import { useT } from '../../lib/i18n';
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
-import { ArrowUp, File, GraduationCap, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
+import { ArrowUp, AudioLines, File, GraduationCap, Paperclip, Plus, Stop, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call, questionWaitingIn } from '../../lib/actions';
-import { basename, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
+import { basename, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
 import { PLATFORM, TEACH } from '../../lib/platform';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -21,9 +22,10 @@ import { getState, pushToast, ui, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
-import { drafts, withFileLines, type PendingImage } from './attachments';
+import { drafts, pickBrowserFiles, withFileLines, type PendingImage } from './attachments';
 import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
+import { prepareUploads } from '../../lib/gateway';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterCommands } from './SlashMenu';
@@ -43,13 +45,14 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
-import { DROP_EVENT, type DropRequest } from './DropZone';
+import { DROP_EVENT, takeFiles, type DropRequest } from './DropZone';
 import { pasteAsFile } from './pasteFile';
 import { glideHeight } from './heightGlide';
 import { Popover } from '../../components/ui';
 import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
+import { cloudWords } from '../cloud/cloudWords';
 
 export interface ComposerProps {
   thread?: Thread;
@@ -107,8 +110,8 @@ function FileFace({ name }: { name: string }) {
   return (
     <span className="flex size-full flex-col items-center justify-center gap-0.5 px-1 text-center">
       <Icon icon={File} size={18} className="text-muted" />
-      {ext ? <span className="text-[9.5px] font-semibold tracking-wide text-fg-2">{ext}</span> : null}
-      <span className="line-clamp-1 max-w-full text-[10px] leading-tight break-all text-muted">{name}</span>
+      {ext ? <span className="text-tiny font-medium tracking-wide text-fg-2">{ext}</span> : null}
+      <span className="line-clamp-1 max-w-full text-tiny break-all text-muted">{name}</span>
     </span>
   );
 }
@@ -120,7 +123,7 @@ function Preview({ src, name, video }: { src: string; name: string; video?: bool
       {video
         ? <video src={src} muted playsInline preload="metadata" className="size-full object-cover" />
         : <img src={src} alt="" className="size-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
+      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-tiny leading-none text-white">{name}</span>
     </>
   );
 }
@@ -172,7 +175,7 @@ function TextPreview({ file }: { file: globalThis.File }) {
         <FileFace name={file.name} />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" label={file.name} className="w-[420px] max-w-[calc(100vw-32px)] rounded-card">
-        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
+        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
       </Popover>
     </>
   );
@@ -205,15 +208,6 @@ export const SEND = cn(
   'chat-send ab-press ab-pill squircle flex shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)]',
   'focus-visible:outline-none disabled:opacity-20',
 );
-
-/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
-function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.onchange = () => { const files = Array.from(input.files ?? []); if (files.length) onFiles(files); };
-  input.click();
-}
 
 const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none aria-expanded:bg-surface-3 aria-expanded:text-fg';
 
@@ -316,7 +310,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     window.addEventListener(QUOTE_EVENT, onQuote);
     return () => window.removeEventListener(QUOTE_EVENT, onQuote);
   }, [thread?.id]);
-  // files dropped on the chat around it (DropZone)
+  // files dropped on the chat around it, or left for it by another page (DropZone)
   const addDropped = useRef<(files: globalThis.File[]) => void>(() => undefined);
   useEffect(() => {
     const onDrop = (e: Event) => {
@@ -324,6 +318,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (d.draftKey === draftKey) { addDropped.current(d.files); ta.current?.focus(); }
     };
     window.addEventListener(DROP_EVENT, onDrop);
+    const files = takeFiles(draftKey);
+    if (files.length) addDropped.current(files);
     return () => window.removeEventListener(DROP_EVENT, onDrop);
   }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
@@ -403,9 +399,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
-  // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
+  // (lib/botFill.ts). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
   const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
-  const tone = bot ? sentBubble(bot.color) : null;
+  const filled = useBotFill(bot?.color);
+  const tone = bot ? filled : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
   const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
@@ -524,9 +521,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** Files to carry over to a remote computer (the size check happens here, so a file too big is refused at once). */
   const keepFiles = useCallback((picked: globalThis.File[]) => {
     const big = tooBig(picked);
-    if (big) pushToast({ title: t('chat.composer.tooBig', { name: big.name }), body: t('chat.composer.tooBigBody'), level: 'error' });
+    if (big) pushToast({ title: t('chat.composer.tooBig', { name: big.name }), body: cloudWords('chat.composer.tooBigBody'), level: 'error' });
     const ok = picked.filter((f) => f !== big);
-    if (ok.length) setFiles((cur) => [...cur, ...ok]);
+    if (ok.length) { setFiles((cur) => [...cur, ...ok]); prepareUploads(ok); }
   }, []);
 
   /**
@@ -608,7 +605,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
                   <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
+                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui text-muted">{q}</p>
                     <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none">
                       <Icon icon={X} size={11} />
                     </button>
@@ -647,7 +644,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               rows={1}
               aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
               placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
-              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
+              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
@@ -657,7 +654,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           {onStop && !hasDraft ? (
             <Tooltip label={t('composer.stop')} side="top">
               <button type="button" aria-label={t('composer.stop')} onClick={onStop} className={ROUND} style={roundStyle}>
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
+                <Icon icon={Stop} size={12} className="fill-current" />
               </button>
             </Tooltip>
           ) : running && !hasDraft && thread && !thread.id.startsWith('local:') ? (
@@ -670,7 +667,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 className={ROUND}
                 style={roundStyle}
               >
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
+                <Icon icon={Stop} size={12} className="fill-current" />
               </button>
             </Tooltip>
           ) : onVoiceText && voice && !hasDraft && !sending ? (
@@ -678,7 +675,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => startVoice(bot.id, thread?.id ?? null)} className={cn(ROUND, 'chat-round')} style={roundStyle}>
-                <Icon icon={VoiceWave} size={16} />
+                <Icon icon={AudioLines} size={16} />
               </button>
             </Tooltip>
           ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (

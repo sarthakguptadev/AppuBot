@@ -19,10 +19,10 @@ const OS_KEY = IS_MAC ? 'mac' : PLATFORM === 'win32' ? 'win' : 'linux';
 /** alert levels in percent (0: off), and each part's row title */
 const ALERT_LEVELS = [0, 80, 85, 90, 95];
 const ALERT_PARTS = [
-  { id: 'cpu', title: 'prefs.usage.machine.cpu', description: 'prefs.storage.alert.cpu.desc' },
-  { id: 'memory', title: 'prefs.usage.machine.memory', description: 'prefs.storage.alert.memory.desc' },
-  { id: 'disk', title: 'prefs.usage.machine.disk', description: 'prefs.storage.alert.disk.desc' },
-] as const satisfies readonly { id: keyof MachineAlerts; title: string; description: string }[];
+  { id: 'cpu', title: 'prefs.usage.machine.cpu' },
+  { id: 'memory', title: 'prefs.usage.machine.memory' },
+  { id: 'disk', title: 'prefs.usage.machine.disk' },
+] as const satisfies readonly { id: keyof MachineAlerts; title: string }[];
 const levelLabel = (n: number): string => (n === 0 ? t('prefs.usage.off') : new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(n / 100));
 
 export function NotificationsSection() {
@@ -136,8 +136,8 @@ function MachineAlertsGroup({ storage }: { storage: Settings['storage'] }) {
   const t = useT();
   return (
     <SettingsGroup title={t('prefs.storage.alerts')}>
-      {ALERT_PARTS.map(({ id, title, description }) => (
-        <SettingRow key={id} title={t(title)} description={t(description)}>
+      {ALERT_PARTS.map(({ id, title }) => (
+        <SettingRow key={id} title={t(title)}>
           <Select aria-label={t(title)} fit value={storage.alerts[id]} onChange={(e) => void updateSettings({ storage: { ...storage, alerts: { ...storage.alerts, [id]: Number(e.target.value) } } })}>
             {[...new Set([...ALERT_LEVELS, storage.alerts[id]])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{levelLabel(n)}</option>)}
           </Select>

@@ -7,6 +7,7 @@ import { TYPE_AHEAD_MS, menuTarget, typeAheadTarget } from './menuKeys';
 import { claimContextMenu, tidy } from './contextMenuEvents';
 import { leaveFrom } from './leave';
 import { growsFrom } from './Popover';
+import { useSettingsSize } from './settingsSize';
 
 export interface MenuItem {
   label: string;
@@ -63,7 +64,7 @@ export const MENU_PANEL = 'glass-popover ab-pop squircle rounded-menu p-[5px]';
  * panel's own less the 5px between them (18 − 5 = 13), never a pill. Shared by the app's other lists that read as menus.
  */
 export const MENU_ITEM =
-  'squircle flex h-[34px] w-full items-center gap-1.5 rounded-menu-row px-2.5 text-start text-copy outline-none disabled:opacity-40';
+  'menu-row squircle flex h-control w-full items-center gap-beside rounded-menu-row px-pad-sm text-start text-copy outline-none disabled:opacity-40';
 /** A row with a second line under its name (a picker's option and what it does): the menu row's shape, as tall as it needs. */
 export const MENU_ITEM_TALL = 'squircle flex w-full items-start gap-1.5 rounded-menu-row px-2.5 py-2 text-start outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
@@ -81,7 +82,7 @@ function itemBody(it: MenuItem) {
       {it.leading ?? (it.icon ? <Icon icon={it.icon} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className={it.danger ? '' : 'text-muted'} /> : null)}
       <span className="min-w-0 flex-1 truncate">{it.label}</span>
       {it.hint}
-      {it.shortcut ? <span className="ms-4 shrink-0 text-note text-muted">{it.shortcut}</span> : null}
+      {it.shortcut ? <span className="ms-4 shrink-0 text-note text-muted pointer-coarse:hidden">{it.shortcut}</span> : null}
       {it.items ? <Icon icon={ChevronRight} size={18} strokeWidth={1.667} className="-me-1 text-muted" /> : null}
       {it.checked && !it.radio ? <Icon icon={Check} size={14} className="-me-0.5 text-fg" /> : null}
     </>
@@ -95,6 +96,10 @@ function menuItems(root: HTMLElement | null): HTMLElement[] {
 
 /** Item height and the menu's padding (both sides), in px. */
 const ITEM_H = 34;
+/** the same in a window as narrow as a phone's (narrow.css) */
+const ITEM_H_NARROW = 44;
+/** and in a menu Settings opens (settingsSize.css) */
+const ITEM_H_SETTINGS = 36;
 const MENU_PAD = 10;
 
 /** A menu's rows: its items, with separators between groups. */
@@ -118,6 +123,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
   label?: string;
 }) {
   const items = tidy(rows);
+  const settingsSize = useSettingsSize();
   const menu = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number; up?: boolean; origin?: string } | null>(null);
   /** what had focus when the menu opened (its trigger, usually), given it back when the menu closes from the keyboard */
@@ -131,7 +137,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
   const count = items.filter((it) => it !== 'separator').length;
   /** a row with a ⋯: every row keeps room for it, so their checks and hints line up */
   const withMore = items.some((it) => it !== 'separator' && !!it.more);
-  const maxHeight = count > scrollAfter ? `min(${(scrollAfter + 0.5) * ITEM_H + MENU_PAD}px, calc(100vh - 16px))` : undefined;
+  const maxHeight = count > scrollAfter ? `min(${(scrollAfter + 0.5) * (document.documentElement.hasAttribute('data-narrow') ? ITEM_H_NARROW : settingsSize ? ITEM_H_SETTINGS : ITEM_H) + MENU_PAD}px, calc(100vh - 16px))` : undefined;
 
   useLayoutEffect(() => {
     const h = menu.current?.offsetHeight ?? 0;
@@ -271,7 +277,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
           style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, minWidth: pos?.minWidth, maxHeight, transformOrigin: pos?.origin }}
           data-side={pos?.up ? 'top' : undefined}
           data-leave="pop"
-          className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', className)}
+          className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', settingsSize, className)}
         >
           {items.map((it, i) =>
             it === 'separator' ? (
@@ -297,7 +303,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   aria-checked={it.pin.on}
                   aria-label={it.pin.label}
                   onClick={it.pin.onToggle}
-                  className={cn('squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] group-hover/pin:opacity-100 group-focus-within/pin:opacity-100', it.pin.on ? 'text-fg' : 'text-muted opacity-0')}
+                  className={cn('menu-end squircle absolute end-1.5 top-1/2 grid size-control-xs -translate-y-1/2 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] group-hover/pin:opacity-100 group-focus-within/pin:opacity-100', it.pin.on ? 'text-fg' : 'text-muted opacity-0')}
                 >
                   <Icon icon={Pin} size={16} />
                 </button>
@@ -330,7 +336,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   aria-haspopup="menu"
                   aria-expanded={sub?.index === i}
                   onClick={(e) => openSub(i, e.currentTarget.parentElement ?? e.currentTarget, e.detail === 0)}
-                  className="squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
+                  className="menu-end squircle absolute end-1.5 top-1/2 grid size-control-xs -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
                 >
                   <Icon icon={MoreHorizontal} size={16} />
                 </button>
@@ -372,7 +378,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
               onContextMenu={(e) => e.preventDefault()}
               style={{ top: subPos?.top ?? -9999, left: subPos?.left ?? -9999, transformOrigin: subPos && subPos.left < sub.rect.left ? 'right top' : 'left top' }}
               data-leave="pop"
-              className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]')}
+              className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]', settingsSize)}
             >
               {((items[sub.index] as MenuItem).items ?? (items[sub.index] as MenuItem).more ?? []).map((s, n) => (
                 <Fragment key={`${n}:${s.label}`}>

@@ -1,6 +1,7 @@
 import type { CloudAccountView } from '@appubot/protocol';
-import { computerNameSteps, computerOfSlot, computerSlot, ownServers, serverPlaces, serverSignal, serverSlot, serverState, type ServerCheck, type ServerSignal, type ServerState } from '@appubot/chat-core';
+import { onBrain, computerNameSteps, computerOfSlot, computerSlot, ownServers, serverPlaces, serverSignal, serverSlot, serverState, type ServerCheck, type ServerSignal, type ServerState } from '@appubot/chat-core';
 import { ui } from '../../lib/store';
+import { IS_WEB } from '../../lib/platform';
 import { paywallStart } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, type CloudTarget } from './cloudView';
@@ -42,7 +43,7 @@ export interface ComputerList {
 
 /**
  * Every computer to switch between, in the rail's order: this Mac by its own name (left out where `listsMac` says
- * so: the web build on a cloud computer), the person's own cloud computer (greyed while it's being set up), each more
+ * so: the web app, a browser having no bots), the person's own cloud computer (greyed while it's being set up), each more
  * of their own in the account's order, each team's shared one. The one on screen is `current`. The sidebar's rail and
  * Home both draw this list.
  */
@@ -111,6 +112,15 @@ export function computerList({ view, supported, computer, team, macName, macShor
     // Add a computer: one more cloud computer may be added, or (where servers are offered) a server, for someone with a plan of their own
     canAddMore: !!supported && (mayAddComputer(view, addRefusedAt) || (serverPlaces(view).show && hasPersonalPlan(view))),
   };
+}
+
+/**
+ * The web app where every bot listed runs in the cloud itself (and while the account isn't read yet): there is no
+ * computer to tell apart, so the sidebar has no computers button and no bot has its computer's icon. With a server or a
+ * computer of the person's own among them, both are there.
+ */
+export function hidesComputers(view: CloudAccountView | null | undefined, computers: readonly Pick<ComputerEntry, 'team'>[]): boolean {
+  return IS_WEB && (!view || (onBrain(view) && computers.every((c) => onBrain(view, c.team))));
 }
 
 /** The person's own cloud computer in one word ("Sarthak’s Cloud Computer" → "Cloud": chat-core `computerNameSteps`). */

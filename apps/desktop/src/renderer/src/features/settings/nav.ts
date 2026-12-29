@@ -1,18 +1,20 @@
-import type { LucideIcon } from '../../components/ui/icons';
+import { ChartArea, CreditCard, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsAbout, SettingsAccount, SettingsAppearance, SettingsBots, SettingsComputerUse, SettingsConnections, SettingsData, SettingsGeneral, SettingsNotifications, SettingsVoice,
+  SettingsAbout, SettingsAccount, SettingsAppearance, SettingsBots, SettingsComputerUse, SettingsConnections, SettingsData, SettingsDevices, SettingsGeneral, SettingsNotifications, SettingsVoice,
 } from './settingsIcons';
-import { SETTINGS_PAGE_IDS, SETTINGS_PART_PAGE, settingsPageOf, type SettingsPageId, type SettingsPartId, type SettingsSection } from '../../lib/store';
+import { SETTINGS_PAGE_IDS, SETTINGS_PART_PAGE, settingsBackups, settingsDataDownload, settingsLiveView, settingsPageOf, type SettingsPageId, type SettingsPartId, type SettingsSection } from '../../lib/store';
 import { heyAppuAvailable } from '@appubot/protocol';
 import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
+import { aboutYouHere } from './aboutYouHere';
 
 /*
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search.
  *
  * The nav is one short list of pages with no headings (`SETTINGS_PAGES`, in `SETTINGS_PAGE_IDS`' order): General,
- * Appearance, Notifications, Account, Bots, Voice, Computer use, Connections, Data and About. A page is a stack of
+ * Account, Usage, Billing, Appearance, Notifications, Bots, Voice, Computer use, Devices (`devicesPage.ts` says when; else a
+ * section of Connections), Connections, Data and About. A page is a stack of
  * titled sections. Some sections have an id of their own (`SETTINGS_PARTS`: Vault, Channels, Agents, Backups, What's
  * new…): a link, `ui.openSettings` or a search result that names one opens its page scrolled to it (`settingsPageOf`,
  * `settingsPartAnchor` in lib/store.ts), and the search lists it by name with the page it is on.
@@ -29,7 +31,7 @@ export interface SettingsPage {
 
 /** A section of a page that is named on its own: found by its name in the search, opened by its id. */
 export interface SettingsPart {
-  id: SettingsPartId | 'billing' | 'usage';
+  id: SettingsPartId;
   /** the page it is on */
   page: SettingsPageId;
   label: string;
@@ -45,7 +47,7 @@ export const SHOW_COMPUTER_SETTINGS = COMPUTER_USE;
 /** the sections with an id of their own that each page holds, in the page's order */
 const PAGE_HOLDS: Partial<Record<SettingsPageId, readonly SettingsPart['id'][]>> = {
   general: ['keyboard'],
-  account: ['billing', 'usage', 'team'],
+  account: ['team'],
   bots: ['instructions', 'providers'],
   voice: ['heyAppu'],
   connections: ['apps', 'vault', 'channels', 'devices', 'api'],
@@ -54,8 +56,8 @@ const PAGE_HOLDS: Partial<Record<SettingsPageId, readonly SettingsPart['id'][]>>
 };
 
 const ICONS: Record<SettingsPageId, LucideIcon> = {
-  general: SettingsGeneral, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
-  computer: SettingsComputerUse, voice: SettingsVoice, connections: SettingsConnections, data: SettingsData, about: SettingsAbout,
+  general: SettingsGeneral, usage: ChartArea, billing: CreditCard, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
+  computer: SettingsComputerUse, voice: SettingsVoice, workDevices: SettingsDevices, connections: SettingsConnections, data: SettingsData, about: SettingsAbout,
 };
 
 /*
@@ -67,7 +69,7 @@ const describe = (id: string): string => t(`settings.page.${id}.desc`, machinePa
 /** A section whose name and line are read in the current language (`settings.page.<id>`, `.desc`). */
 const part = (id: SettingsPart['id']): SettingsPart => ({
   id,
-  page: settingsPageOf(id),
+  get page() { return settingsPageOf(id); },
   get label() { return t(`settings.page.${id}`); },
   get description() { return describe(id); },
 });
@@ -78,7 +80,7 @@ const part = (id: SettingsPart['id']): SettingsPart => ({
  */
 export const SETTINGS_PARTS: SettingsPart[] = [
   part('keyboard'),
-  part('billing'), part('usage'), part('team'),
+  part('team'),
   part('instructions'), part('providers'),
   ...(IS_WEB || !heyAppuAvailable() ? [] : [part('heyAppu')]),
   part('apps'), part('vault'), part('channels'), part('devices'), part('api'),
@@ -91,10 +93,13 @@ const OWN_LINE: Record<SettingsPageId, () => string> = {
   general: () => [t('general.language'), t('general.startup'), t('general.power'), t('general.onScreen')].join(', '),
   appearance: () => describe('appearance'),
   account: () => describe('account'),
+  usage: () => describe('usage'),
+  billing: () => describe('billing'),
   notifications: () => describe('notifications'),
   bots: () => describe('global'),
   computer: () => describe('computer'),
   voice: () => describe('voice'),
+  workDevices: () => [t('devices.forBots'), t('devices.where'), t('prefs.pair.title')].join(', '),
   connections: () => '',
   data: () => '',
   about: () => describe('about'),
@@ -104,9 +109,9 @@ const OWN_LINE: Record<SettingsPageId, () => string> = {
 const page = (id: SettingsPageId): SettingsPage => ({
   id,
   icon: ICONS[id],
-  get label() { return t(`settings.page.${id}`); },
+  get label() { return t(`settings.page.${id === 'workDevices' ? 'devices' : id}`); },
   get description() {
-    const holds = (PAGE_HOLDS[id] ?? []).flatMap((p) => SETTINGS_PARTS.filter((x) => x.id === p).map((x) => x.label));
+    const holds = (PAGE_HOLDS[id] ?? []).filter((p) => p !== 'backups' || settingsBackups()).flatMap((p) => SETTINGS_PARTS.filter((x) => x.id === p).map((x) => x.label));
     const own = OWN_LINE[id]();
     return [own, holds.join(', ')].filter(Boolean).join(own.endsWith('.') ? ' ' : ', ');
   },
@@ -162,7 +167,7 @@ export const chatShowsTitle = (): string => t('general.chatShows');
 export const transferTitle = (macName: string): string => t('prefs.title.transfer.from', { name: macName });
 /** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
 export const teamInviteTarget = (team: string): string => `invite:${team}`;
-/** A computer's plan card in the Billing popup (the person's own, or a team's): where `ui.openBilling` lands on it. */
+/** A computer's plan card on Settings › Billing (the person's own, or a team's): where `ui.openBilling` lands on it. */
 export const planCardTarget = (team?: string): string => (team ? `plan-card-${team}` : 'plan-card-own');
 export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
 
@@ -212,7 +217,7 @@ export let ACCOUNT_YOU_TITLE = '';
 export let ACCOUNT_COMPUTERS_TITLE = '';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export let FIX_COMPUTER_TITLE = '';
-/** the Billing popup's groups (found by Settings' search, which opens the popup at them) */
+/** Settings › Billing's groups */
 export let BILLING_PLAN_TITLE = '';
 export let BILLING_PLANS_TITLE = '';
 /** Settings › Team's groups */
@@ -240,9 +245,10 @@ export const API_DOCS_URL = 'https://github.com/sarthakguptadev/AppuBot/blob/mai
 /** Settings › Backups' groups */
 export let BACKUPS_TITLE = '';
 export let BACKUPS_SAVED_TITLE = '';
+export let DATA_DOWNLOAD_TITLE = '';
 
 function readTitles(): void {
-  VAULT_TITLE = t('prefs.title.vault.saved');
+  VAULT_TITLE = t('settings.page.vault');
   CONNECTORS_TITLE = t('prefs.title.apps.connectors');
   WHATS_NEW_TITLE = t('settings.page.whats-new');
   DISCONNECT_APPS_TITLE = t('prefs.title.apps.disconnectAll');
@@ -287,13 +293,14 @@ function readTitles(): void {
   TRANSFER_FILES_TITLE = t('prefs.title.transfer.files');
   TRANSFER_CONTROL_TITLE = t('prefs.title.transfer.control');
   TRANSFER_SECRETS_TITLE = t('prefs.title.transfer.secrets');
-  STORAGE_TITLE = t('prefs.title.storage.space');
+  STORAGE_TITLE = t('settings.page.storage');
   KEEP_FILES_TITLE = t('prefs.title.storage.keepFiles');
   KEEP_LOGS_TITLE = t('prefs.title.storage.keepLogs');
-  API_KEYS_TITLE = t('prefs.api.bots');
+  API_KEYS_TITLE = t('settings.page.api');
   API_MCP_TITLE = t('prefs.api.mcp');
   BACKUPS_TITLE = t('settings.page.backups');
   BACKUPS_SAVED_TITLE = t('prefs.backup.saved');
+  DATA_DOWNLOAD_TITLE = t('prefs.data.download');
 }
 readTitles();
 onLocaleChange(readTitles);
@@ -303,6 +310,8 @@ export interface SettingsSearchEntry {
   /** the row or group title exactly as rendered (its anchor is derived from it) */
   title: string;
   keywords?: string;
+  /** false while the row isn't there to be found */
+  here?: () => boolean;
   /** the row it is found on, for a choice inside a row that has no row of its own ("Live call", on Calls): where it lands */
   on?: string;
 }
@@ -353,7 +362,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   // Permissions is the Permissions page's title: Global's row is found by its card, by the same words
   entry('global', key('global.bots'), 'prefs.kw.newBotPermissions'),
   entry('global', key('general.language'), 'prefs.kw.replyLanguage'),
-  entry('instructions', key('settings.page.about-you'), 'prefs.kw.aboutYou'),
+  Object.assign(entry('instructions', key('settings.page.about-you'), 'prefs.kw.aboutYou'), { here: aboutYouHere }),
   entry('instructions', key('settings.page.instructions'), 'prefs.kw.instructions'),
   entry('providers', () => MORE_AGENTS_TITLE, 'prefs.kw.moreAgents'),
   entry('providers', () => 'Tailscale', 'prefs.kw.tailscale'),
@@ -365,7 +374,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('devices', key('prefs.tailscale.guide'), 'prefs.kw.tailscaleGuide'),
   ...(SHOW_COMPUTER_SETTINGS ? [
     entry('computer', key('prefs.computer.allow'), 'prefs.kw.allowComputerUse'),
-    entry('computer', key('prefs.computer.liveView'), 'prefs.kw.liveView'),
+    Object.assign(entry('computer', key('prefs.computer.liveView'), 'prefs.kw.liveView'), { here: settingsLiveView }),
     entry('computer', () => WORK_IN_BACKGROUND_TITLE, 'prefs.kw.workInBackground'),
     entry('computer', key('prefs.computer.cursor'), 'prefs.kw.cursor'),
     entry('computer', key('prefs.computer.quick'), 'prefs.kw.quickTurns'),
@@ -381,7 +390,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('team', () => TEAM_LOGINS_TITLE, 'prefs.kw.teamLogins'),
   entry('team', () => TEAM_PLAN_TITLE, 'prefs.kw.teamPlan'),
   // after Team's own rows, so "invite" finds People first
-  entry('import', key('prefs.import.from'), 'prefs.kw.import'),
+  entry('import', key('settings.page.import'), 'prefs.kw.import'),
   entry('transfer', () => TRANSFER_BOTS_TITLE, 'prefs.kw.transferBots'),
   entry('transfer', () => TRANSFER_SKILLS_TITLE, 'prefs.kw.transferSkills'),
   entry('transfer', () => TRANSFER_GROUPS_TITLE, 'prefs.kw.transferGroups'),
@@ -421,10 +430,11 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('voice', () => HEAR_WITH_TITLE, 'prefs.kw.hearWith'),
   entry('voice', () => READ_WITH_TITLE, 'prefs.kw.readWith'),
   entry('storage', () => STORAGE_TITLE, 'prefs.kw.storage'),
-  entry('storage', () => KEEP_FILES_TITLE, 'prefs.kw.keepFiles'),
-  entry('storage', () => KEEP_LOGS_TITLE, 'prefs.kw.keepLogs'),
+  Object.assign(entry('storage', () => KEEP_FILES_TITLE, 'prefs.kw.keepFiles'), { here: settingsBackups }),
+  Object.assign(entry('storage', () => KEEP_LOGS_TITLE, 'prefs.kw.keepLogs'), { here: settingsBackups }),
   entry('backups', () => BACKUPS_TITLE, 'prefs.kw.backups'),
   entry('backups', () => BACKUPS_SAVED_TITLE, 'prefs.kw.backupsSaved'),
+  Object.assign(entry('data', () => DATA_DOWNLOAD_TITLE, 'prefs.kw.dataDownload'), { here: settingsDataDownload }),
   entry('voice', () => VOICE_STORAGE_TITLE, 'prefs.kw.voiceStorage'),
   // a browser has no Mac to carry bots from (Transfer isn't in its settings)
 ].filter((e) => !IS_WEB || e.section !== 'transfer');

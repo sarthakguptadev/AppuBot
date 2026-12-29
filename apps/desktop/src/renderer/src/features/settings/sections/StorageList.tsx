@@ -10,10 +10,13 @@ import { confirm } from '../../../lib/actions';
 import { GatewayError, errorMessage, rpc } from '../../../lib/gateway';
 import { remember } from '../../../lib/remembered';
 import { pushToast, useStore } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { t, tn, useT } from '../../../lib/i18n';
 import { listNames } from '../../transfer/transferPlan';
 import { PAGE, SEARCH_FROM, firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick, type StorageOrder } from '../storagePick';
+import { filesDeleted } from '../../../lib/deletedFiles';
 import { SETTINGS_ROW } from './shared';
+import { pressedHere } from '../../../lib/said';
 
 /** "3 files", "1 voice model", "2 agents", "5 logs" */
 export function entryCount(part: StoragePartId, n: number): string {
@@ -61,6 +64,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
     if (!entries || !sum?.count) return;
     const what = entryCount(part, sum.count);
     const ids = sum.entries.map((e) => e.id);
+    const from = pressedHere();
     confirm({
       title: t('prefs.storage.deleteTitle', { what, size: bytes(sum.bytes) || '0 B' }),
       body: deleteBody(part, sum),
@@ -68,10 +72,11 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
       danger: true,
       onConfirm: async () => {
         const r = await rpc('storage.remove', { part, ids }, { timeoutMs: 180_000 });
+        if (part === 'files') filesDeleted(r.removed);
         remember('storage', r.summary);
-        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}) });
-        else pushToast({ level: 'success', title: t('prefs.storage.deleted', { what }) });
         await load();
+        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}), from });
+        else pushDone({ level: 'success', title: t('prefs.storage.deleted', { what }) });
       },
     });
   };
@@ -112,7 +117,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         {searchable ? (
           <div className="relative min-w-40 flex-1">
             <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="h-7 w-full ps-8 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="ps-9" spellCheck={false} />
           </div>
         ) : <span className="flex-1" />}
         {part === 'files' ? (

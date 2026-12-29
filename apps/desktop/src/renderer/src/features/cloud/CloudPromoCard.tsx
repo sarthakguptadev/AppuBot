@@ -134,16 +134,16 @@ export function CloudPromoCard() {
             >
               <Scene cheer={cheer} />
               <span className="flex flex-col px-3 pt-1.5 pb-3">
-                <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{promo.title}</span>
-                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]">{promo.line}</span>
+                <span className="text-ui font-medium tracking-ui text-fg">{promo.title}</span>
+                <span className="mt-0.5 line-clamp-2 text-ui text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]">{promo.line}</span>
                 <span className="mt-2.5 flex items-center gap-2">
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}
-                  <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] pe-2 ps-2.5 text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]">
+                  <span className="ab-pill squircle inline-flex h-control-sm shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] pe-2 ps-2.5 text-ui leading-none font-medium text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]">
                     {cta}
                     <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                   </span>
-                  {cheapest ? <span className="min-w-0 truncate text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
+                  {cheapest ? <span className="min-w-0 truncate text-ui text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
                 </span>
               </span>
               {/* the card's hairline */}
@@ -154,7 +154,7 @@ export function CloudPromoCard() {
               onClick={snooze}
               aria-label={t('cloud.card.hide')}
               title={t('cloud.card.hide')}
-              className="no-drag ab-pill absolute top-2 end-2 grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100"
+              className="no-drag ab-pill absolute top-2 end-2 grid size-control-xs place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100"
             >
               <Icon icon={X} size={12} strokeWidth={2.2} />
             </button>

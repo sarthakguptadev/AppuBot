@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotShape, type Part } from '@appubot/protocol';
 import {
+  BOT_BUSY, botBusy, busyAt, busyMs, busyReach, type BotBusy,
   BOT_ACT_NAMES, BOT_ACTS, BOT_BREATH, BOT_CLICK_ACTS, BOT_DOZE, BOT_IDLE, BOT_PART_LOOPS, BOT_WORK_MOTION, BOT_WORKS, botWorkKind,
   BOT_BASE, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_GAZE, BOT_LOOPS, BOT_MIDDLE, BOT_MORPH, BOT_MOTION, BOT_POSES, BOT_WORK_MOODS, botGaze,
   botHandoff, botShown, botWorkMood, cheersAt, motionEase, poseEase, sampleTrack, squash, type BotMood, type BotTrack,
@@ -280,5 +281,46 @@ describe('bot motion: livelier', () => {
     }
     for (const a of BOT_CLICK_ACTS) expect(BOT_ACT_NAMES).toContain(a);
     expect(BOT_IDLE.doze).toBeGreaterThan(BOT_IDLE.yawn);
+  });
+});
+
+describe('bot motion: busy in a list', () => {
+  const kinds = Object.keys(BOT_BUSY) as BotBusy[];
+
+  it('has a motion for every mood of a turn at work, and none for the others', () => {
+    for (const m of moods) expect(!!botBusy(m), m).toBe(BOT_WORK_MOODS.includes(m));
+    for (const w of BOT_WORKS) expect(botBusy('tool', w)).toBe(w);
+    expect(botBusy('tool')).toBe('read');
+  });
+
+  it('comes round without a jump, each track fitting the longest one, one track for each property', () => {
+    for (const b of kinds) {
+      const ts = BOT_BUSY[b];
+      expect(new Set(ts.map((t) => t.prop)).size, b).toBe(ts.length);
+      for (const t of ts) {
+        expect(t.layer, b).toBe('tilt');
+        expect(busyMs(b) % t.ms, b).toBe(0);
+        expect(t.keys[0]![1], b).toEqual(t.keys.at(-1)![1]);
+        for (let i = 1; i < t.keys.length; i++) expect(t.keys[i]![0], b).toBeGreaterThan(t.keys[i - 1]![0]);
+      }
+    }
+  });
+
+  it('is seen in a row and stays calm: a pixel or more of the body at 36 px, never past 10 degrees', () => {
+    for (const b of kinds) {
+      const at = Array.from({ length: busyMs(b) / 20 }, (_, i) => busyAt(b, i * 20));
+      const head = at.map((p) => p.y - 88 * p.sy + 88);
+      const turns = at.map((p) => p.turn);
+      const px = Math.max(Math.max(...head) - Math.min(...head), ((Math.max(...turns) - Math.min(...turns)) * Math.PI * 88) / 180) * 0.36;
+      expect(px, b).toBeGreaterThan(1);
+      expect(Math.max(...turns.map(Math.abs)), b).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('goes further in a tab than in a row, and less far on a pinned tile', () => {
+    expect(busyReach(36)).toBe(1);
+    expect(busyReach(20)).toBeGreaterThan(1.3);
+    expect(busyReach(56)).toBeLessThan(0.8);
+    expect(busyAt('ponder', 1500, 1.5).turn).toBeCloseTo(-13.5);
   });
 });

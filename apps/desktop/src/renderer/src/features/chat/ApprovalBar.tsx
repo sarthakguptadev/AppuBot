@@ -14,7 +14,7 @@ import { useApprovalOnScreen } from './approvalsOnScreen';
 import { useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 
-const MONO = 'selectable max-h-32 overflow-auto rounded-card bg-code-bg px-3 py-2 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2';
+const MONO = 'selectable max-h-32 overflow-auto rounded-card bg-code-bg px-3 py-2 font-mono text-note break-words whitespace-pre-wrap text-fg-2';
 
 export function ApprovalPreview({ req }: { req: PermissionRequest }) {
   const command = rawCommand(req.rawInput);
@@ -81,7 +81,7 @@ export function ApprovalBar({ requests, botName, keys = true, from }: { requests
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
-            {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}{keys ? <Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd> : null}
+            {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}{keys ? <Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-tiny text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd> : null}
           </Button>
         ) : null}
         {allowAlways && !req.purchase ? (
@@ -89,7 +89,7 @@ export function ApprovalBar({ requests, botName, keys = true, from }: { requests
         ) : null}
         {reject ? (
           <Button size="sm" variant="danger" onClick={() => void respond(reject.optionId)}>
-            {t('chat.approval.reject')}{keys ? <Kbd className="ms-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd> : null}
+            {t('chat.approval.reject')}{keys ? <Kbd className="ms-0.5 h-4 bg-transparent text-tiny text-danger/80">Esc</Kbd> : null}
           </Button>
         ) : null}
       </div>

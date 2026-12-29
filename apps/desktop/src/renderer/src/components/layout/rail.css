@@ -1,0 +1,21 @@
+/* The rail's one highlight: a square behind its buttons that slides to the one picked, and that one's icon filling in as
+   it comes (railSolid.tsx). Transitions, so a click half way turns both round from where they are. */
+.rail-square {
+  position: absolute; z-index: -1; top: 0; left: 0; width: 36px; height: 36px; pointer-events: none;
+  background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
+  transition: transform 280ms var(--ease-out-quint); will-change: transform;
+}
+/* the square is the fill of the button it is behind */
+[data-rail-on] { background-color: transparent; box-shadow: none; }
+.app-bar .rail-square { width: 44px; height: 44px; }
+.rail-icon { position: relative; display: grid; place-items: center; }
+.rail-icon > svg { grid-area: 1 / 1; transition: opacity 280ms var(--ease-out-quint); }
+.rail-solid { color: var(--ab-fg); opacity: 0; }
+[data-rail-on] .rail-solid { opacity: 1; }
+[data-rail-on] .rail-solid ~ svg { opacity: 0; }
+/* On the web the bots' list is inside the page's card (tabRow.css): what stands in it keeps as far from the card's edge as
+   from the line at the list's end (8px, Sidebar.tsx). */
+html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }
+@media (prefers-reduced-motion: reduce) {
+  .rail-square, .rail-icon > svg { transition: none; }
+}

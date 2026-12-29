@@ -441,8 +441,8 @@ export const CloudCatalogSchema = z.object({
    * 0 or absent: none. What a signed-out visitor is offered; a signed-in person's own is `CloudAccount.trialDays`.
    */
   trialDays: z.number().int().nonnegative().optional().catch(undefined),
-  /** what a free account gets of the cloud: its days there and its one-time Usage Credits, for a computer. Absent: nothing */
-  freeCloud: z.object({ days: z.number().int().positive(), credits: z.number().int().nonnegative() }).optional().catch(undefined),
+  /** what a free account gets of the cloud: its days there and its one-time Usage Credits, for a computer (`credits`) and for AI (`aiCredits`). Absent: nothing */
+  freeCloud: z.object({ days: z.number().int().positive(), credits: z.number().int().nonnegative(), aiCredits: z.number().int().nonnegative().optional().catch(undefined) }).optional().catch(undefined),
   /**
    * The plans a first plan's trial comes with (2026-12-19: Starter and Pro); any other is paid in full from the first
    * day. Absent: every plan (a backend from before). Plan ids as strings, so one this app doesn't know is no error.

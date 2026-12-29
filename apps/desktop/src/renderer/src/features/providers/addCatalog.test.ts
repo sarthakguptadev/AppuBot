@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PROVIDER_PRESETS } from '@appubot/connections';
 import type { PlanOption, Provider } from '@appubot/protocol';
 import { MOCK_REGISTRY, MOCK_UNAVAILABLE } from '../../dev/mockRegistry';
-import { buildAddCatalog, isAdded, isLocked, isUnavailable, planItem, searchAdd } from './addCatalog';
+import { buildAddCatalog, isAdded, isLocked, isUnavailable, isWayLocked, planItem, searchAdd } from './addCatalog';
 
 const builtin = (id: string, name: string): Provider => ({ id, name, builtin: true, enabled: id !== 'grok' } as Provider);
 const PROVIDERS = [builtin('claude-code', 'Claude Code'), builtin('codex', 'Codex'), builtin('grok', 'Grok'), builtin('copilot', 'GitHub Copilot'), builtin('cursor', 'Cursor'), builtin('opencode', 'OpenCode')];
@@ -83,11 +83,50 @@ describe('what the account’s plan doesn’t have', () => {
     expect(isLocked(at([{ ...cursor, locked: true, auth: { state: 'logged_in', checkedAt: 1 } }], 'cursor'))).toBe(false);
   });
 
+  it('locks every key, server and agent of the person’s own on a plan without them, what can’t run here aside', () => {
+    const list = buildAddCatalog({ providers: [{ ...cursor, locked: true }], agents: MOCK_REGISTRY, unavailable: MOCK_UNAVAILABLE });
+    expect(list.filter((i) => !isLocked(i, [], true)).every(isUnavailable)).toBe(true);
+    for (const key of ['openrouter', 'opencode', 'lmstudio', 'server', 'command']) expect(isLocked(list.find((i) => i.key === key)!, [], true), key).toBe(true);
+    // one still signed in opens for it, its key way locked
+    const claude = at([{ ...builtin('claude-code', 'Claude Code'), locked: true, auth: { state: 'logged_in', checkedAt: 1 } }], 'claude');
+    expect(isLocked(claude, [], true)).toBe(false);
+    expect(claude.ways.map((w) => isWayLocked(w, [], true))).toEqual([false, true, false]);
+  });
+
   it('never reads as added for an agent the plan doesn’t have, only for the person’s own key', () => {
     const claude = builtin('claude-code', 'Claude Code');
     const none = new Set<string>();
     expect(isAdded(at([claude], 'claude'), none)).toBe(true);
     expect(isAdded(at([{ ...claude, locked: true }], 'claude'), none)).toBe(false);
     expect(isAdded(at([{ ...claude, locked: true }], 'claude'), new Set(['anthropic']))).toBe(true);
+  });
+});
+
+describe('where the bots run in the cloud itself', () => {
+  const agent = (id: string, name: string, more: Partial<Provider> = {}): Provider => ({ ...builtin(id, name), installed: true, enabled: true, authStatus: 'needs_auth', keysSaved: [], ...more });
+  const at = (p: Provider, key: string) => buildAddCatalog({ providers: [p], agents: [], unavailable: [], cloud: true }).find((i) => i.key === key)!;
+  const none = new Set<string>();
+
+  it('has no row for AppuBot AI, which a computer still lists', () => {
+    const own = agent('appubot-ai', 'AppuBot AI', { authStatus: 'authenticated' });
+    const found = (cloud: boolean) => searchAdd(buildAddCatalog({ providers: [own, ...PROVIDERS], agents: [], unavailable: [], cloud }), 'appubot').length;
+    expect([found(true), found(false)]).toEqual([0, 1]);
+  });
+
+  it('has a plan\'s row only while its agent runs there', () => {
+    const keys = (providers: Provider[], cloud: boolean) => buildAddCatalog({ providers, agents: [], unavailable: [], plans: ['copilot', 'cursor'], cloud }).map((i) => i.key).filter((k) => k === 'copilot' || k === 'cursor');
+    expect(keys([agent('copilot', 'GitHub Copilot')], true)).toEqual(['copilot']);
+    expect(keys([agent('copilot', 'GitHub Copilot'), agent('cursor', 'Cursor')], true)).toEqual(['copilot', 'cursor']);
+    expect(keys([], false)).toEqual(['copilot', 'cursor']);
+  });
+
+  it('reads as added only for an agent signed in or with a key saved', () => {
+    expect(isAdded(at(agent('codex', 'Codex'), 'openai'), none, true)).toBe(false);
+    expect(isAdded(at(agent('codex', 'Codex', { auth: { state: 'logged_in', checkedAt: 1 } }), 'openai'), none, true)).toBe(true);
+    expect(isAdded(at(agent('codex', 'Codex', { keysSaved: ['OPENAI_API_KEY'] }), 'openai'), none, true)).toBe(true);
+    // the free agent answers with no sign-in, and is there only once it has a key
+    expect(isAdded(at(agent('opencode', 'OpenCode', { authStatus: 'authenticated' }), 'opencode'), none, true)).toBe(false);
+    // a computer's rule stays: an agent that is on
+    expect(isAdded(at(agent('codex', 'Codex'), 'openai'), none)).toBe(true);
   });
 });

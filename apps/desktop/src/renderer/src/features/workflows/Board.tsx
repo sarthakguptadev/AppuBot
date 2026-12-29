@@ -11,6 +11,7 @@ import { Icon, inFocusedField, openContextMenu, type MenuItems } from '../../com
 import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import { dismissToast, pushToast } from '../../lib/store';
+import { IS_WEB } from '../../lib/platform';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { BranchLabels } from './steps/ConditionBody';
@@ -285,6 +286,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     setSelected(new Set());
     const said = gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size });
     say(said);
+    // on the web ⌘Z on the board is the way back, with no notice
+    if (IS_WEB) { stage.current?.focus(); return; }
     // Undo on the notice takes the delete back while nothing has changed on the board since
     const toast = stepNotice({ title: said, level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); if (boardRef.current.doc === after) boardRef.current.undo(); } }] });
   };
@@ -857,7 +860,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               <GroupName group={g} readOnly={readOnly} onName={(name) => setGroup(g.id, { name })} />
               <button type="button" aria-label={t('workflows.unfold')} className="wf-group-fold" onClick={() => setGroup(g.id, { collapsed: false })}><Icon icon={ChevronsUpDown} size={13} /></button>
             </div>
-            <div className="flex items-center gap-1.5 px-1.5 text-[12px] text-[var(--wf-muted)]">
+            <div className="flex items-center gap-1.5 px-1.5 text-note text-[var(--wf-muted)]">
               {worstOf(g.ids) ? <span className="wf-dot" data-status={worstOf(g.ids)} /> : null}
               {t('workflows.groupCount', { n: g.ids.length })}
             </div>
@@ -991,7 +994,7 @@ function GroupName({ group: g, readOnly, onName }: { group: WorkflowGroup; readO
       onChange={(e) => onName(e.target.value)}
       onPointerDown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }}
       onDoubleClick={(e) => { if (!readOnly) (e.currentTarget as HTMLInputElement).focus(); }}
-      className="min-w-0 flex-1 cursor-default truncate bg-transparent text-[13px] font-medium text-[var(--wf-fg)] outline-none placeholder:text-[var(--wf-fg-2)] focus:cursor-text"
+      className="min-w-0 flex-1 cursor-default truncate bg-transparent text-ui font-medium text-[var(--wf-fg)] outline-none placeholder:text-[var(--wf-fg-2)] focus:cursor-text"
     />
   );
 }

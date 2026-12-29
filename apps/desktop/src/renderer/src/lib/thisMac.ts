@@ -14,6 +14,7 @@ import { updateSettings } from './choices';
 import { activeComputer, localGateway, onActiveComputer, type GatewayLike } from './gateway';
 import { getState, macSettingsOf, macSystemOf, setState, useStore } from './store';
 import { t } from './i18n';
+import { IS_WEB } from './platform';
 
 /** Follows this Mac's own settings and system info. Mount once, after the gateway is up. */
 export function watchThisMac(): () => void {
@@ -82,6 +83,8 @@ export async function macCall<M extends MethodName>(method: M, params?: MethodPa
 
 /** Reads this Mac's system info afresh (after asking it to check for an update). */
 export async function refreshMacSystem(): Promise<void> {
+  // a browser has no AppuBot of its own behind it to ask
+  if (IS_WEB) return;
   const info = await macCall('system.info', {}, { errorTitle: t('app.error.systemInfo') });
   if (!info) return;
   setState({ macSystem: info, ...(activeComputer() === 'local' ? { system: info } : {}) });

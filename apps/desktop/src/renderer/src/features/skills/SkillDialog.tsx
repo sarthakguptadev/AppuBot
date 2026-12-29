@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import type { Skill } from '@appubot/protocol';
 import { Trash2 } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Field, Input, MarkdownEditor, StatusOrb } from '../../components/ui';
-import { call, confirm } from '../../lib/actions';
+import { call } from '../../lib/actions';
 import { setState, upsertBy } from '../../lib/store';
-import { skillKey } from './SkillsPanel';
+import { deleteSkill, skillKey } from './SkillsPanel';
 import { t, useT } from '../../lib/i18n';
 
 export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
@@ -84,21 +84,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     onClose();
   };
 
-  const remove = () => {
-    if (!name) return;
-    confirm({
-      title: t('routines.delete.title', { name }),
-      body: t('skills.delete.body'),
-      confirmLabel: t('skills.delete.confirm'),
-      danger: true,
-      onConfirm: async () => {
-        const res = await call('skills.delete', { botId, name }, { errorTitle: t('skills.error.delete') });
-        if (!res) return;
-        setState((s) => ({ skills: s.skills.filter((k) => !(k.name === name && (k.botId ?? '') === botId)) }));
-        onClose();
-      },
-    });
-  };
+  const remove = () => { if (name) deleteSkill(botId, name, onClose); };
 
   return (
     <Dialog
@@ -108,7 +94,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       title={
         isNew ? t('skills.new') : (
           <span className="flex items-center gap-2">
-            <span className="font-mono text-[18px]">{name}</span>
+            <span className="font-mono text-title">{name}</span>
             {skill?.source === 'taught' ? <Badge tone="accent">{t('skills.source.taught')}</Badge> : skill?.source === 'bundled' ? <Badge>{t('skills.source.bundled')}</Badge> : skill?.marketplace ? <Badge tone="success">{t('marketplace.title')}</Badge> : null}
           </span>
         )

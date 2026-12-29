@@ -5,26 +5,9 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DASHBOARD_CARDS_MAX, DASHBOARD_CHART_ROWS_MAX, DASHBOARD_CHART_TEXT_MAX, DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodName } from '@appubot/protocol';
+import { DASHBOARD_CARDS_MAX, DASHBOARD_CHART_ROWS_MAX, DASHBOARD_CHART_TEXT_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA_HELP, DASHBOARD_ROWS_MAX, DASHBOARD_TEMPLATE_IDS, DashboardCardKind, type MethodName } from '@appubot/protocol';
 
-const DATA_HELP = [
-  'number: {value, unit?, caption? (a line under it, e.g. "Up 12% on last week")}',
-  'chart: {type: line|bar|area|pie|scatter|radar|funnel|sankey|candlestick|gantt, labels: [...], series: [{name, values: [...]}] (up to 8; null leaves a gap), stacked?, horizontal? (bars lying sideways), unit? ("USD", "%", "$" or a word), axes? ({x, y}: a scatter\'s axis names)} (pie and funnel use the first series, a radar\'s labels are its 3 or more axes, a scatter\'s series have points: [[x, y], ...] instead of values, and dates as labels, e.g. "2026-11-03", are written for the span they cover; a sankey has links: [{source, target, value}, ...] instead, a candlestick candles: [{open, high, low, close, volume?}, ...] one for each label (a date), and a gantt tasks: [{name, start, end, group?}, ...] with days as YYYY-MM-DD, needing 2 columns and 4 rows) e.g. {"type": "funnel", "labels": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "Users", "values": [4200, 610, 95]}]}',
-  'note: {text} (Markdown; ```lang code blocks are highlighted and ```mermaid blocks drawn)',
-  'table: {columns: [...], rows: [[...], ...]}',
-  'list: {items: [{text, meta?, done?, tone? (ok|warn|bad|info)}]}',
-  'progress: {items: [{label, value, max? (100 if left out), tone?}]}',
-  'image: {path (absolute path of a PNG, JPEG, GIF or WebP file on this computer) or url (an https link, shown once the user allows its site), alt?, fit? (cover|contain)}',
-  'code: {code, language? ("ts", "python", "sql"…), filename?, wrap?} e.g. {"code": "SELECT count(*) FROM orders;", "language": "sql"}',
-  'mermaid: {source} e.g. {"source": "graph LR\\n  A[Order] --> B[Invoice] --> C[Paid]"}',
-  'kpis: {items: [{label, value, unit?, change?, trend?}]} (up to 12 numbers side by side) e.g. {"items": [{"label": "MRR", "value": "$12.4K", "change": "+8%", "trend": "up"}, {"label": "Churn", "value": 1.9, "unit": "%"}]}',
-  'gauge: {value, min? (0), max? (100), unit?, label?, tone?} e.g. {"value": 72, "unit": "%", "label": "Disk used", "tone": "warn"}',
-  'heatmap: {days: [{date: "YYYY-MM-DD", value}], unit?} (a calendar of weeks, up to a year) e.g. {"days": [{"date": "2026-12-01", "value": 3}, {"date": "2026-12-02", "value": 7}], "unit": "commits"}',
-  'timeline: {items: [{time, title, detail?, tone?}]} e.g. {"items": [{"time": "09:40", "title": "Deployed 1.4", "tone": "ok"}, {"time": "11:02", "title": "Error rate up", "detail": "API p95 1.8 s", "tone": "bad"}]}',
-  'kanban: {columns: [{name, tone?, cards: [{text, meta?, tone?}]}]} (up to 6 columns) e.g. {"columns": [{"name": "To do", "cards": [{"text": "Renew domain", "meta": "Fri"}]}, {"name": "Done", "tone": "ok", "cards": []}]}',
-  'media: {path (absolute path of a video (MP4, M4V, WebM, MOV) or a sound (MP3, M4A, AAC, WAV, OGG, Opus, FLAC) on this computer, 100 MB at most) or url (an https link) with type (video|audio), name?} e.g. {"path": "/Users/me/Movies/demo.mp4"}',
-  'app: {html} (an interactive card: your own page, HTML with inline <style> and <script>, 200 KB at most: a calculator, a timer, a small game, a slider that redraws a chart, a form that works something out. It runs sandboxed, with no access to the app, other cards, storage or forms, and no network unless you list origins in network) e.g. {"html": "<input type=range id=r value=40><b id=o>40</b><script>r.oninput=()=>o.textContent=r.value</script>"}',
-].join('; ');
+const DATA_HELP = Object.entries(DASHBOARD_DATA_HELP).map(([kind, help]) => `${kind}: ${help}`).join('; ');
 
 const GUIDANCE = [
   `The Dashboard is a grid ${DASHBOARD_COLUMNS} columns wide on its own page of the app; cards keep the board's order and take 1 to ${DASHBOARD_COLUMNS} columns and 1 to ${DASHBOARD_ROWS_MAX} rows.`,
@@ -34,6 +17,9 @@ const GUIDANCE = [
   'A refresh fits data a command or a URL can fetch on its own, such as the processor load or a web API read through curl and jq; when the data needs your judgment each time, a scheduled routine fits better.',
   'Add or remove cards only when the user asks for it.',
 ].join(' ');
+
+/** the board tool's words, the same for a bot on a computer and one the cloud runs: they go with every turn, so what is in a ready board is only told once one is up */
+export const BOARD_WORDS = 'Several Dashboard cards in one call. When the user asks for a dashboard and a ready board fits, start here, before asking anything: `template` puts a whole good-looking board up at once, its empty cards saying what they wait for, and the answer tells what goes in each and from which connected app. Then fill them in one more call with `cards`: [{id, data}, …]. Leave out cards that don\'t suit what they said, and add your own. With neither, lists the ready boards. The user\'s own cards stay.';
 
 export const DASHBOARD_TOOLS = {
   dashboard_list_cards: {
@@ -59,6 +45,14 @@ export const DASHBOARD_TOOLS = {
         pick: z.string().optional().describe('A dot path into the JSON answer, e.g. "data.total" or "items.0"'),
       }).nullable().optional().describe('Keep the card up to date on its own (url or command); null takes the refresh away; left out keeps the card\'s'),
       network: z.array(z.string()).max(10).nullable().optional().describe('An interactive card\'s https origins on the internet, e.g. ["https://api.coingecko.com"] (public hosts only, the user allows them); null takes them away; left out keeps the card\'s'),
+    }),
+  },
+  dashboard_set_board: {
+    description: BOARD_WORDS,
+    input: z.object({
+      template: z.enum(DASHBOARD_TEMPLATE_IDS).optional(),
+      leave_out: z.array(z.string()).optional().describe('Cards of the template to leave out, by id'),
+      cards: z.array(z.record(z.string(), z.unknown())).optional().describe('Cards to add or change, each as in dashboard_set_card'),
     }),
   },
   dashboard_remove_card: {
@@ -96,6 +90,9 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     }) as { text: string };
     return text(r.text);
   });
+  add('dashboard_set_board', async (a) => text(((await call('agent.dashboard.board', {
+    ...(a.template !== undefined ? { template: a.template } : {}), ...(a.leave_out !== undefined ? { leaveOut: a.leave_out } : {}), ...(a.cards !== undefined ? { cards: a.cards } : {}),
+  })) as { text: string }).text));
   add('dashboard_remove_card', async (a) => text(((await call('agent.dashboard.remove', { id: a.id })) as { text: string }).text));
   return names;
 }

@@ -8,21 +8,36 @@ import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
 import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
-import { COMPUTER_USE } from './platform';
+import { isNarrow } from './narrowWidth';
+import { COMPUTER_USE, IS_WEB } from './platform';
+import { changeSaid, say, unsay, useSaid, type Place } from './said';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
+export const SIDEBAR_MIN = 240;
+export const SIDEBAR_MAX = 380;
+/** the web app keeps it on this device; the desktop app starts at its own each time */
+const LIST_WIDTH_KEY = 'appubot:listWidth';
+function loadListWidth(): number {
+  let kept = 0;
+  try { kept = IS_WEB ? Number(localStorage.getItem(LIST_WIDTH_KEY)) : 0; } catch { /* storage off */ }
+  return kept ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, kept)) : SIDEBAR_WIDTH;
+}
+export function setListWidth(sidebarWidth: number): void {
+  setState({ sidebarWidth });
+  if (IS_WEB) try { localStorage.setItem(LIST_WIDTH_KEY, String(sidebarWidth)); } catch { /* storage off: it just isn't kept */ }
+}
 /** The rail at the window's left edge, left of the sidebar (components/layout/Rail.tsx): a column of 36px buttons. */
 export const RAIL_WIDTH = 52;
 /** Settings' pages, in the order of its nav: one row each */
-export const SETTINGS_PAGE_IDS = ['account', 'general', 'appearance', 'notifications', 'bots', 'voice', 'computer', 'connections', 'data', 'about'] as const;
+export const SETTINGS_PAGE_IDS = ['general', 'account', 'usage', 'billing', 'appearance', 'notifications', 'bots', 'voice', 'computer', 'workDevices', 'connections', 'data', 'about'] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGE_IDS)[number];
 /** a section of a page that links, `ui.openSettings` and the search name by an id of its own: it opens its page there (`SETTINGS_PART_PAGE`) */
 export type SettingsPartId = 'keyboard' | 'team' | 'global' | 'instructions' | 'providers' | 'permissions' | 'heyAppu' | 'apps' | 'vault' | 'channels' | 'devices' | 'api' | 'storage' | 'backups' | 'import' | 'transfer' | 'whats-new';
-/** everything `ui.openSettings` takes: a page, a section of one, Billing (a popup of its own: `ui.openBilling`) and Usage (a page of the app) */
-export type SettingsSection = SettingsPageId | SettingsPartId | 'billing' | 'usage';
+/** everything `ui.openSettings` takes: a page, or a section of one */
+export type SettingsSection = SettingsPageId | SettingsPartId;
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 
@@ -39,14 +54,32 @@ export const SETTINGS_PART_PAGE: Record<Exclude<SettingsPartId, 'permissions'>, 
 
 const isPart = (section: string): section is keyof typeof SETTINGS_PART_PAGE => Object.hasOwn(SETTINGS_PART_PAGE, section);
 
+/** whether Devices is a page of its own now (features/devices/devicesPage.ts), else it is a section of Connections */
+let devicesPage = (): boolean => false;
+export function setDevicesPage(is: () => boolean): void { devicesPage = is; }
+
+/** whether the computer on screen makes backups (features/devices/devicesPage.ts): a cloud whose bots have no computer of their own has none */
+let backupsHere = (): boolean => true;
+export function setBackupsHere(is: () => boolean): void { backupsHere = is; }
+export const settingsBackups = (): boolean => backupsHere();
+
+/** whether Data has "Download your data" (features/devices/devicesPage.ts): where there are no backups, for whoever may take it all */
+let dataDownloadHere = (): boolean => true;
+export function setDataDownloadHere(is: () => boolean): void { dataDownloadHere = is; }
+export const settingsDataDownload = (): boolean => dataDownloadHere();
+
+/** whether Computer use has Live view (features/devices/devicesPage.ts): a cloud that makes a computer as a bot needs it shows its screen another way */
+let liveViewHere = (): boolean => true;
+export function setLiveViewHere(is: () => boolean): void { liveViewHere = is; }
+export const settingsLiveView = (): boolean => liveViewHere();
+
 /**
- * The page an id opens: its own, or the one its section is on. Billing and Usage open from Account; Permissions' grants
- * are on Computer use where it exists, else its one row is on Notifications. An id no page has (a link from a newer
- * version) opens General.
+ * The page an id opens: its own, or the one its section is on. Permissions' grants are on Computer use where it exists,
+ * else its one row is on Notifications. An id no page has (a link from a newer version) opens General.
  */
 export function settingsPageOf(section: SettingsSection): SettingsPageId {
-  if (section === 'billing' || section === 'usage') return 'account';
   if (section === 'permissions') return COMPUTER_USE ? 'computer' : 'notifications';
+  if (section === 'devices' && devicesPage()) return 'workDevices';
   if (isPart(section)) return SETTINGS_PART_PAGE[section];
   return (SETTINGS_PAGE_IDS as readonly string[]).includes(section) ? section : 'general';
 }
@@ -59,7 +92,11 @@ export function settingsPartAnchor(section: SettingsSection): string | null {
  * Which plans the full-window Plans screen shows (features/billing/Plans.tsx): `auto` the person's own (their plan's to change, else a
  * first one to buy; `team` prefers a team they run when they have no plan of their own), or one more computer's of theirs, or a team's.
  */
-export type PlansTarget = { kind: 'auto'; prefer?: 'team' } | { kind: 'own' } | { kind: 'computer'; id: string } | { kind: 'team'; team: string };
+export type PlansTarget = { kind: 'auto'; prefer?: 'team'; /** Billing was asked for: it opens once a plan is bought */ billing?: true } | { kind: 'own' } | { kind: 'computer'; id: string } | { kind: 'team'; team: string };
+
+/** the plans Billing opens instead of its page, where it has nothing else (features/billing/billingRoute.ts) */
+let billingPlans = (_target?: string): PlansTarget | null => null;
+export function setBillingPlans(of: typeof billingPlans): void { billingPlans = of; }
 export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
@@ -246,6 +283,8 @@ export interface AppState {
   selectedGroupId: string | null;
   /** a page in place of the chat (Today, Search); null: the chat or room selected */
   mainPage: MainPage | null;
+  /** the workflow the Workflows page shows (or showed last) where the open tabs hold it (components/layout/chatTabState.ts); null: its own pick */
+  workflowId: string | null;
   /** what Search asks for when it opens (the palette's All results) */
   searchQuery: string;
   /** the thread on screen: the bot's pick (`threadPick`), else its current thread; null before its first message */
@@ -257,22 +296,26 @@ export interface AppState {
    * the chat's "NEW" line goes (`true` from before 2026-11-27, or a reply with no id: unread, no line)
    */
   unread: Record<string, Unread>;
+  /** the web app in a window as narrow as a phone's: the list or the open chat, never both (lib/narrow.ts) */
+  narrow: boolean;
+  /** in a narrow window, the chat (or room) picked is on screen, in place of the list */
+  chatOpen: boolean;
   rightOpen: boolean;
   rightTab: RightTab;
   rightWidth: number;
   sidebarWidth: number;
   /** the settings page replacing the chat (null: settings closed) */
   settingsSection: SettingsPageId | null;
-  /** the Billing popup (the plan cards, the plan and its payments), over whatever is on screen, Settings too */
-  billingOpen: boolean;
-  /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
-  billingTarget: string | null;
-  /** the full-window Plans screen, over everything (Billing too) until it closes (null: closed) */
+  /** the full-window Plans screen, over everything (Settings too) until it closes (null: closed) */
   plans: PlansTarget | null;
   /** a setting row, group or section anchor to scroll to once the page shows (a search result, a link to a section); Settings › Usage opens the Usage page, which scrolls to it there */
   settingsTarget: string | null;
   /** counts each time Settings is asked for a page, so asking again for the place it is already at goes there again */
   settingsVisit: number;
+  /** Settings opened with no page asked for: a narrow window shows its list of pages, not one of them */
+  settingsList: boolean;
+  /** closes what a Settings page has opened in its own place (one device), while it is open: a narrow window's Back goes there first */
+  settingsInner: (() => void) | null;
   /** an agent whose sign-in starts once Settings › Bots shows its row (a failed turn's Sign in: `ui.signInToAgent`) */
   agentSignIn: string | null;
   modal: Modal | null;
@@ -280,7 +323,7 @@ export interface AppState {
   quitPrompt: { id: number; working: number } | null;
   toasts: Toast[];
   nativeDark: boolean;
-  /** the support chat widget is open (features/support: its bubble at the bottom right expands into Chatwoot's chat) */
+  /** the support chat widget is open (features/support) */
   supportOpen: boolean;
   /** replies waiting in the collapsed support chat (main counts them from Chatwoot's page) */
   supportUnread: number;
@@ -292,7 +335,8 @@ export interface AppState {
 }
 
 /** The pages that take the chat's place: every chat searched, and the Dashboard. */
-export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace' | 'usage';
+/** (`start`: a new tab with nothing opened in it yet) */
+export type MainPage = 'start' | 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -353,24 +397,37 @@ export function groupThreadOf(s: Pick<AppState, 'threads'>, threadId: string): {
   return t?.source === 'group' && t.groupId ? { groupId: t.groupId, chatId: t.groupChatId ?? t.groupId } : undefined;
 }
 
+/** A thread waits on the person: a question in it, or a step it may not take yet. */
+export function threadWaits(s: Pick<AppState, 'pendingPermissions'>, t: Pick<Thread, 'id' | 'status'>): boolean {
+  return t.status === 'waiting' || s.pendingPermissions.some((p) => !p.resolvedAt && p.threadId === t.id);
+}
+/** A bot of the group waits on the person in its room. */
+export function groupWaits(s: Pick<AppState, 'threads' | 'pendingPermissions'>, groupId: string): boolean {
+  return s.threads.some((t) => t.source === 'group' && t.groupId === groupId && threadWaits(s, t));
+}
+
 /** Whether a group's room is on screen showing that thread. */
-export function roomOnScreen(s: Pick<AppState, 'groups' | 'selectedGroupId' | 'settingsSection'>, groupId: string, chatId: string): boolean {
-  if (s.selectedGroupId !== groupId || s.settingsSection !== null) return false;
+export function roomOnScreen(s: Pick<AppState, 'groups' | 'selectedGroupId' | 'settingsSection'> & NarrowScreen, groupId: string, chatId: string): boolean {
+  if (s.selectedGroupId !== groupId || s.settingsSection !== null || listInFront(s)) return false;
   const g = s.groups.find((x) => x.id === groupId);
   return !g || currentGroupChat(g).id === chatId;
 }
 
 type ScreenFields = 'threads' | 'groups' | 'selectedBotId' | 'selectedThreadId' | 'selectedGroupId' | 'settingsSection' | 'mainPage';
+type Screen = Pick<AppState, ScreenFields> & NarrowScreen;
+type NarrowScreen = Partial<Pick<AppState, 'narrow' | 'chatOpen'>>;
+/** Whether a narrow window shows the list, so the chat picked isn't on screen. */
+export const listInFront = (s: NarrowScreen): boolean => !!s.narrow && !s.chatOpen;
 /** Whether a thread is the one on screen (settings, a group's room or a page aren't covering the chat). */
-export function threadOnScreen(s: Pick<AppState, ScreenFields>, threadId: string): boolean {
-  return s.selectedThreadId === threadId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage;
+export function threadOnScreen(s: Screen, threadId: string): boolean {
+  return s.selectedThreadId === threadId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage && !listInFront(s);
 }
 
 /**
  * The chat the person is reading: the thread on screen while the window has focus. The bots at the top of the screen
  * leave out what it says (glanceNews.ts); with the window hidden, behind another app or on another chat, it is none.
  */
-export function chatInFront(s: Pick<AppState, ScreenFields>, focused: boolean): string | null {
+export function chatInFront(s: Screen, focused: boolean): string | null {
   return focused && s.selectedThreadId && threadOnScreen(s, s.selectedThreadId) ? s.selectedThreadId : null;
 }
 /** One of a group's threads as `readingInFront` names it. */
@@ -379,9 +436,9 @@ export const roomKey = (groupId: string, chatId: string): string => `room:${grou
  * `chatInFront`, or else the group's room on screen (`roomKey`): what the bots at the top of the screen leave out,
  * a room's asks included, since the room shows them.
  */
-export function readingInFront(s: Pick<AppState, ScreenFields>, focused: boolean): string | null {
+export function readingInFront(s: Screen, focused: boolean): string | null {
   const chat = chatInFront(s, focused);
-  if (chat || !focused || !s.selectedGroupId || s.settingsSection !== null || s.mainPage) return chat;
+  if (chat || !focused || !s.selectedGroupId || s.settingsSection !== null || s.mainPage || listInFront(s)) return chat;
   const g = s.groups.find((x) => x.id === s.selectedGroupId);
   return g ? roomKey(g.id, currentGroupChat(g).id) : null;
 }
@@ -395,13 +452,13 @@ export function saveChatInFront(threadId: string | null): void {
 }
 
 /** On screen for toasts: the thread itself, or a Telegram chat of the bot on screen (its approvals dock there). */
-export function seenOnScreen(s: Pick<AppState, ScreenFields>, threadId: string): boolean {
+export function seenOnScreen(s: Screen, threadId: string): boolean {
   if (threadOnScreen(s, threadId)) return true;
   // a member's group thread: what it asks shows in the room
   const room = groupThreadOf(s, threadId);
   if (room) return roomOnScreen(s, room.groupId, room.chatId);
   const t = s.threads.find((x) => x.id === threadId);
-  return !!t && t.source === 'channel' && t.botId === s.selectedBotId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage;
+  return !!t && t.source === 'channel' && t.botId === s.selectedBotId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage && !listInFront(s);
 }
 
 /**
@@ -433,9 +490,11 @@ const initial: AppState = {
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], filesBot: null, apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, person: null, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
-  rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, settingsVisit: 0, agentSignIn: null, billingOpen: false, billingTarget: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  selectedBotId: null, selectedGroupId: null, mainPage: null, workflowId: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
+  // right from the start: what this browser keeps is drawn before MainLayout follows the width
+  narrow: isNarrow(), chatOpen: false,
+  rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: loadListWidth(),
+  settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -475,7 +534,7 @@ export function upsertThread(t: Thread): void {
 }
 
 /* ---------- hydrate from hello snapshot ---------- */
-type OpeningPick = (lists: { bots: readonly Bot[]; groups: readonly Group[] }) => { botId: string | null; groupId: string | null } | undefined;
+type OpeningPick = (lists: { bots: readonly Bot[]; groups: readonly Group[] }) => { botId: string | null; groupId: string | null; threadId?: string | null; page?: MainPage; workflowId?: string | null } | undefined;
 let openingPick: OpeningPick | null = null;
 /** Who picks the chat a computer's hello opens on when none is on screen (the chat's tabs); unset, its first bot. */
 export function setOpeningPick(pick: OpeningPick | null): void { openingPick = pick; }
@@ -492,7 +551,8 @@ export function hydrate(snap: Snapshot): void {
     const pick = keptBot || keptGroup ? undefined : openingPick?.({ bots, groups: snap.groups ?? [] });
     const selectedBotId = keptBot ?? (pick ? pick.botId : (snap.bots[0]?.id ?? null));
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
+    const picked = pick?.threadId ? threads.find((t) => t.id === pick.threadId && t.botId === selectedBotId) : undefined;
+    const selectedThreadId = picked?.id ?? threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
     const selectedGroupId = keptGroup ?? pick?.groupId ?? null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
@@ -510,6 +570,8 @@ export function hydrate(snap: Snapshot): void {
       limits: snap.limits ?? [], limitsSupported: snap.limits !== undefined,
       person: snap.person ?? null,
       selectedBotId, selectedThreadId,
+      ...(picked ? { threadPick: { ...s.threadPick, [picked.botId]: picked.id } } : {}),
+      ...(pick?.page && !s.mainPage ? { mainPage: pick.page, workflowId: pick.workflowId ?? null } : {}),
     };
   });
 }
@@ -788,7 +850,13 @@ function upsertThreadsRaw(list: Thread[]): void {
 
 /* ---------- toasts ---------- */
 let toastSeq = 0;
-export function pushToast(t: Omit<Toast, 'id' | 'ts'> & { id?: string }): string {
+/**
+ * A notice in the desktop app's corner. The web app has none: there it is said where the press was (lib/said.ts; `from`
+ * is that place, for work that goes on a while, `at` one it always goes to). What the person only did is `pushDone`, and
+ * what happened without them `pushNews` (lib/done.ts).
+ */
+export function pushToast({ from, at, ...t }: Omit<Toast, 'id' | 'ts'> & { id?: string; from?: Place; at?: string }): string {
+  if (IS_WEB) return say({ id: t.id, title: t.title, body: t.body, level: t.level, busy: t.busy, actions: t.actions, life: t.life, sticky: t.sticky, onClose: t.onClose, from, at });
   const id = t.id ?? `t${Date.now().toString(36)}${(toastSeq++).toString(36)}`;
   // a notice about a chat keeps the computer it was raised for: the one on screen now, unless it says another
   const computer = t.computer ?? ((t.threadId || t.groupId) && toastComputer ? toastComputer() : undefined);
@@ -801,14 +869,20 @@ export function setToastComputer(fn: (() => string) | null): void { toastCompute
 /** The computer on screen's key (cloudClient's screenComputerKey, set with setToastComputer): this Mac's until it's set. */
 export const computerOnScreen = (): string => toastComputer?.() ?? 'local';
 export function dismissToast(id: string): void {
+  if (IS_WEB) { unsay(id); return; }
   setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 }
 /** Change a notice where it is (no new card, no reordering); false when it's gone. */
 export function updateToast(id: string, patch: Partial<Omit<Toast, 'id' | 'ts'>>): boolean {
+  if (IS_WEB) {
+    const { title, body, level, busy, actions, life, onClose } = patch;
+    return changeSaid(id, Object.fromEntries(Object.entries({ title, body, level, busy, actions, life, onClose }).filter(([k]) => k in patch)));
+  }
   let found = false;
   setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? ((found = true), { ...t, ...patch }) : t)) }));
   return found;
 }
+export const toastIsUp = (id: string): boolean => (IS_WEB ? useSaid.getState().list : getState().toasts).some((x) => x.id === id);
 
 /* ---------- ui actions ---------- */
 /**
@@ -819,19 +893,25 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
   return botId === s.selectedBotId && groupId === s.selectedGroupId ? {} : { rightOpen: false };
 }
 
+const showSettings = (section: SettingsSection, target?: string, list = false): void => setState((s) => ({
+  settingsSection: settingsPageOf(section), settingsTarget: target ?? settingsPartAnchor(section), settingsVisit: s.settingsVisit + 1, settingsList: list, plans: null,
+}));
+
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), chatOpen: botId !== null, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
-    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, chatOpen: true, settingsSection: null, settingsTarget: null, plans: null }));
   },
   /** Show Today or Search in place of the chat (Search asking for `query`). */
-  openPage(page: MainPage, query?: string): void {
-    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, billingOpen: false, plans: null }));
+  openPage(page: MainPage, query?: string, workflowId?: string | null): void {
+    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, ...(workflowId !== undefined ? { workflowId } : {}), rightOpen: false, settingsSection: null, settingsTarget: null, plans: null }));
   },
+  /** In a narrow window: the list, in place of the chat or the page on screen. */
+  showList(): void { setState({ chatOpen: false, mainPage: null, rightOpen: false }); },
   /** Close the page shown in the chat's place, back to the chat. */
   closePage(): void {
     setState({ mainPage: null });
@@ -843,8 +923,8 @@ export const ui = {
       if (!t) return {};
       return {
         ...panelFor(s, t.botId, null),
-        selectedBotId: t.botId, selectedGroupId: null, mainPage: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id },
-        settingsSection: null, settingsTarget: null, billingOpen: false, plans: null,
+        selectedBotId: t.botId, selectedGroupId: null, mainPage: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id }, chatOpen: true,
+        settingsSection: null, settingsTarget: null, plans: null,
       };
     });
   },
@@ -874,21 +954,25 @@ export const ui = {
     });
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
-  /** The Billing popup, over Settings when it is open (its nav row, its search), scrolled to `target` if given. */
-  openBilling(target?: string): void { setState({ billingOpen: true, billingTarget: target ?? null }); },
-  closeBilling(): void { setState({ billingOpen: false, billingTarget: null }); },
-  /** The Plans screen, full-window over whatever is on screen (Billing, Settings); closing it goes back there. */
+  /** Settings › Billing, scrolled to `target` if given; the Plans screen over what is on screen where Billing has nothing else. */
+  openBilling(target?: string): void {
+    const plans = billingPlans(target);
+    if (plans) ui.openPlans(plans); else showSettings('billing', target);
+  },
+  /** The Plans screen, full-window over whatever is on screen (Settings too); closing it goes back there. */
   openPlans(target: PlansTarget = { kind: 'auto' }): void { setState({ plans: target }); },
   closePlans(): void { setState({ plans: null }); },
-  /** A Settings page, or the page a section is on, scrolled to that section (or to `target`); Billing (and the old Cloud page main still names) opens the Billing popup instead, Settings staying as it is, and Usage its own page. */
-  openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
+  /** A Settings page, or the page a section is on, scrolled to that section (or to `target`); Billing (and the old Cloud page main still names) by `openBilling`. */
+  openSettings(asked?: SettingsSection | LegacySettingsSection, target?: string): void {
+    const section = asked ?? 'general';
     if (section === 'billing' || section === 'cloud') { ui.openBilling(target); return; }
-    if (section === 'usage') { setState({ mainPage: 'usage', rightOpen: false, settingsSection: null, settingsTarget: target ?? null, billingOpen: false, plans: null }); return; }
-    setState((s) => ({ settingsSection: settingsPageOf(section), settingsTarget: target ?? settingsPartAnchor(section), settingsVisit: s.settingsVisit + 1, billingOpen: false, billingTarget: null, plans: null }));
+    showSettings(section, target, !asked);
   },
-  closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },
+  closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, settingsList: false, agentSignIn: null }); },
+  /** Settings' list of pages, where a narrow window shows it or a page, never both. */
+  listSettings(): void { setState({ settingsList: true, settingsTarget: null }); },
   /** Settings › Bots on `providerId`'s row among the agents, with its sign-in started there (`takeAgentSignIn`). */
-  signInToAgent(providerId: string): void { setState((s) => ({ settingsSection: settingsPageOf('providers'), settingsTarget: agentRowId(providerId), settingsVisit: s.settingsVisit + 1, agentSignIn: providerId, billingOpen: false, plans: null })); },
+  signInToAgent(providerId: string): void { setState((s) => ({ settingsSection: settingsPageOf('providers'), settingsTarget: agentRowId(providerId), settingsVisit: s.settingsVisit + 1, settingsList: false, agentSignIn: providerId, plans: null })); },
   /** Whether `providerId`'s sign-in was asked for (`signInToAgent`); it is started once, by whoever takes it. */
   takeAgentSignIn(providerId: string): boolean {
     if (getState().agentSignIn !== providerId) return false;

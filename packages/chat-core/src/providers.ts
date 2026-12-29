@@ -5,7 +5,8 @@
  * Marks: Claude's starburst keeps Anthropic's clay; the others are monochrome and drawn in the text colour, so they
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
-import { FREE_MODELS_ACCOUNT, LEVEL_MODE_ID, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, approvalLevel, providerBase, type ApprovalLevel, type Provider } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, LEVEL_MODE_ID, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, approvalLevel, isFreeAgent, providerBase, type ApprovalLevel, type Provider } from '@appubot/protocol';
+import { APP_MARK } from './appMark';
 import { en, t, type MessageKey } from './i18n';
 
 export interface ProviderMarkPath {
@@ -40,6 +41,22 @@ const GROK_B =
 
 const COPILOT =
   'M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z';
+
+/** the new cloud's own agent, AppuBot AI */
+export const CLOUD_AI_ID = 'appubot-ai';
+
+/** AppuBot AI's mark: the app icon drawn flat, its orange tile and two white eyes (the bolder ones of a small size) */
+const APPUBOT: ProviderMark = (() => {
+  const { size, eyeSmall: e, tileRadius: r, tileColor, eyeColor } = APP_MARK;
+  const eye = (x: number): string => `M${x} ${e.cy - e.h / 2 + e.w / 2}a${e.w / 2} ${e.w / 2} 0 0 1 ${e.w} 0v${e.h - e.w}a${e.w / 2} ${e.w / 2} 0 0 1-${e.w} 0z`;
+  return {
+    viewBox: `0 0 ${size} ${size}`,
+    paths: [
+      { d: `M${r} 0h${size - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${size - 2 * r}a${r} ${r} 0 0 1-${r} ${r}h-${size - 2 * r}a${r} ${r} 0 0 1-${r}-${r}v-${size - 2 * r}a${r} ${r} 0 0 1 ${r}-${r}z`, color: tileColor },
+      ...[-1, 1].map((side) => ({ d: eye(size / 2 + side * e.dx - e.w / 2), color: eyeColor })),
+    ],
+  };
+})();
 
 /** Brand marks by provider id (built-ins only; custom agents get their initials). */
 export const PROVIDER_MARKS: Readonly<Record<string, ProviderMark>> = {
@@ -105,6 +122,7 @@ export function connectionMark(id: string): ProviderMark | undefined {
 }
 
 export function providerMark(id: string): ProviderMark | undefined {
+  if (id === CLOUD_AI_ID) return APPUBOT;
   return PROVIDER_MARKS[providerBase(id)] ?? REGISTRY_MARKS[providerBase(id)] ?? MODEL_MARKS[id];
 }
 
@@ -163,6 +181,43 @@ export function providerLogin(p: LoginFields): ProviderLoginView {
   if (state === 'logged_out' || (!state && p.authStatus === 'needs_auth')) return { kind: 'logged_out', label: t('shared.provider.loggedOut'), tone: 'warning', login: 'primary', ...(p.auth?.account ? { detail: p.auth.account } : {}) };
   if (!state && p.authStatus === 'error') return { kind: 'error', label: t('shared.provider.error'), tone: 'danger', login: 'secondary' };
   return { kind: 'unknown', label: t('shared.provider.installed'), tone: 'neutral', login: 'secondary', ...(state === 'unknown' ? { detail: t('shared.provider.checkFailed') } : {}) };
+}
+
+/* ---------- what a picker lists ---------- */
+
+type ListedFields = LoginFields & Pick<Provider, 'id' | 'enabled' | 'keysSaved' | 'locked' | 'profile'>;
+
+/**
+ * Whether the new cloud offers this agent at all: not AppuBot AI's credit profile of Claude Code (AppuBot AI is an agent
+ * of its own there), and the free agent only with a key saved for it (Settings' Add still has it, to save one).
+ */
+export function offeredInCloud(p: Pick<Provider, 'id' | 'keysSaved' | 'profile'>): boolean {
+  return p.profile?.source !== 'credit' && (!isFreeAgent(p.id) || p.keysSaved.length > 0);
+}
+
+/**
+ * Whether an agent of the new cloud can answer this person now: signed in (a plan of theirs, a key, a model server), or
+ * one whose sign-in nobody has read yet that has a key saved.
+ */
+export function answersInCloud(p: ListedFields): boolean {
+  if (!p.installed || !p.enabled) return false;
+  const { kind } = providerLogin(p);
+  return kind === 'logged_in' || (kind === 'unknown' && p.keysSaved.length > 0);
+}
+
+/**
+ * The agents a picker lists, with the one in use (`current`) always among them, and the ones the account's plan doesn't
+ * have (`locked`: they open the plans). A computer's are those installed and on, signed out ones too: they say so and a
+ * pick signs them in. The new cloud (`cloud`) names every agent it can run, so only those it offers this person
+ * (`offeredInCloud`) that can answer are listed.
+ */
+export function pickerAgents<P extends ListedFields>(providers: readonly P[], o: { current?: string; cloud?: boolean } = {}): P[] {
+  return providers.filter((p) => p.id === o.current || (o.cloud ? offeredInCloud(p) && (p.locked || answersInCloud(p)) : p.locked || (p.installed && p.enabled)));
+}
+
+/** Whether the new cloud has an AI plan left to connect: an agent that runs there, on, that the person isn't signed in to. */
+export function plansToConnect(providers: readonly ListedFields[]): boolean {
+  return providers.some((p) => !p.locked && !p.profile && p.installed && p.enabled && !isFreeAgent(p.id) && !answersInCloud(p));
 }
 
 /** One line for pickers: "Logged in · s***@example.com", "Not logged in", "Not installed". */

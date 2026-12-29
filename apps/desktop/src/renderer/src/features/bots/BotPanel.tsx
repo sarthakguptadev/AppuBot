@@ -1,17 +1,19 @@
 /**
- * The side panel's Details tab: everything a bot is set up with, changed here (there is no editor dialog; the avatar,
- * name and job are in the panel's top, features/bots/BotHero.tsx, and its threads are the tab before this one). One
+ * The side panel's Configuration page: everything a bot is set up with, changed here (there is no editor dialog; the
+ * avatar, name and job are in the panel's top, features/bots/BotHero.tsx). One
  * card of one-line rows, the name at the left and its value or control at the end: the model with its effort, the
  * permission mode, computer use (and the way to allow it on a Mac that hasn't), chief, whose logins it uses on a team's
- * computer, the voice it reads replies in, its apps, its instructions (a row with a right arrow: it opens their editor in the tab, which saves by
- * itself), its backup models (the same, onto their list: BackupModels.tsx) and how full the chat's context is. A model or mode picked here is the chat's at once and becomes the bot's
+ * computer, the voice it reads replies in, its apps, its backup models (a page of their own: BackupModels.tsx), how full
+ * the chat's context is, and its instructions (a page too: their editor, which saves by itself). A model or mode picked here is the chat's at once and becomes the bot's
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, LEVEL_MODE_ID, findVoiceModel, offersFastMode, withModelOption, type BackupModel, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { asksFirst, botLoginsText, canShare, type BotVisibility } from '@appubot/chat-core';
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, SettingsSegmented, Switch, cn, type MenuItem } from '../../components/ui';
+import { AlertCircle, Check, ChevronDown, ChevronRight } from '../../components/ui/icons';
+import { EmptyState, Icon, MarkdownEditor, Menu, ROW_DIVIDERS, Select, SettingsSegmented, Switch, cn, type MenuItem } from '../../components/ui';
+import { PanelPage } from '../../components/layout/PanelPage';
+import { PageFoot, PanelCard, PanelScroll } from '../../components/layout/PanelRows';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -31,12 +33,11 @@ import { useCloudVoices } from '../voice/cloudVoices';
 import { VoiceWithMark } from '../voice/voiceServiceLogos';
 import { usePasswordManagers } from '../vault/PasswordManagers';
 import { PasswordManagerMark } from '../settings/brandLogos';
-import { openUsage } from '../usage/usageFocus';
 import { openMarketApps } from '../marketplace/marketplaceStore';
 
 /** no default backups (a stable empty list for the store's selector) */
 const NO_BACKUPS: readonly BackupModel[] = [];
-const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
+const ROW = 'flex min-h-12 items-center gap-3 ps-4 pe-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
 /** a picker at a row's end: its value in the row's own type, its chevron on the row's right edge, a long name cut short */
 export const ROW_PICKER = '-me-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
@@ -247,11 +248,10 @@ function VaultsRow({ bot }: { bot: Bot }) {
 }
 
 /**
- * How the bot should work, in its own words: the view behind Details' Instructions row. The code view's card fills the
- * tab under a way back; edits save by themselves a moment after typing stops (`useAutoSave`; ⌘S and going back save
- * now), so there is no Save button.
+ * How the bot should work, in its own words: the page behind the Instructions row, the text alone in a card. Edits save
+ * by themselves a moment after typing stops (`useAutoSave`; ⌘S and going back save now), so there is no Save button.
  */
-function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
+function Instructions({ bot }: { bot: Bot }) {
   const t = useT();
   const saved = bot.instructions ?? '';
   const [draft, setDraft] = useState(saved);
@@ -272,19 +272,7 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
     });
   };
   return (
-    <div className="flex h-full flex-col px-3.5 pt-1 pb-24">
-      <div className="mb-2 flex h-8 shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => { flush(); onBack(); }}
-          className="ab-pill squircle -ms-1.5 inline-flex h-8 items-center gap-1 rounded-control-sm pe-3 ps-1.5 text-copy text-fg outline-none hover:bg-fg/5"
-        >
-          <Icon icon={ChevronLeft} size={15} className="shrink-0 text-muted" />
-          {t('bots.instructions')}
-        </button>
-        <span className="flex-1" />
-        {busy ? <span role="status" className="text-note text-muted">{t('bots.instructions.saving')}</span> : null}
-      </div>
+    <div className="flex flex-col px-4 pt-1">
       <MarkdownEditor
         value={draft}
         onChange={edit}
@@ -295,8 +283,9 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
         spellCheck
         placeholder={t('bots.instructions.placeholder')}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key.toLowerCase() === 's')) { e.preventDefault(); flush(); } }}
-        className="min-h-0 flex-1"
+        className="panel-text panel-words min-h-0 flex-1"
       />
+      <PageFoot>{busy ? <span role="status">{t('bots.instructions.saving')}</span> : null}</PageFoot>
     </div>
   );
 }
@@ -323,16 +312,13 @@ export function BotPanel() {
   const ctx = chat?.context;
   const pct = ctx ? Math.round(Math.min(1, ctx.used / ctx.size) * 100) : 0;
   const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: t('bots.saveFailed') });
-  // the Instructions row's own view (keyed by the bot, so another bot on screen starts on the list with its own text)
-  if (instructionsFor === bot.id) return <Instructions key={bot.id} bot={bot} onBack={() => setInstructionsFor(null)} />;
-  if (backupModels && backupsFor === bot.id) return <BackupModels key={bot.id} bot={bot} onBack={() => setBackupsFor(null)} />;
+
+  const instructions = bot.instructions?.trim() ?? '';
 
   return (
-    // room under the last row for the support bubble in the window's corner
-    <div className="flex h-full flex-col gap-3 overflow-y-auto px-3.5 pt-1 pb-24">
-      {/* a container: the model's row drops its effort and context size where the panel is narrow (ModelPicker).
-          shrink-0 on every card: a card clips its content, so in a short window it would shrink instead of the tab scrolling */}
-      <SettingsCard className="@container shrink-0">
+    <PanelScroll>
+      {/* a container: the model's row drops its effort and context size where the panel is narrow (ModelPicker) */}
+      <PanelCard className={cn('@container', ROW_DIVIDERS)}>
         <Row label={t('bots.panel.model')}>
           {chat
             // the chat's at once, and the bot's own from then on
@@ -359,7 +345,7 @@ export function BotPanel() {
               <button
                 type="button"
                 onClick={() => ui.openSettings('computer')}
-                className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-muted outline-none hover:bg-fg/5"
+                className="ab-pill squircle -me-2 inline-flex h-control-sm shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-muted outline-none hover:bg-fg/5"
               >
                 {t('bots.panel.computerUse.off')}
                 <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70" />
@@ -374,7 +360,7 @@ export function BotPanel() {
               type="button"
               onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}
               aria-label={t('bots.panel.macAccess.aria')}
-              className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5"
+              className="ab-pill squircle -me-2 inline-flex h-control-sm shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5"
             >
               <Icon icon={AlertCircle} size={14} className="shrink-0" />
               {t('bots.panel.allow')}
@@ -399,29 +385,11 @@ export function BotPanel() {
           <span className="flex-1" />
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>
-        <button
-          type="button"
-          onClick={() => openUsage(bot.id)}
-          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
-        >
-          <span className={ROW_LABEL}>{t('settings.page.usage')}</span>
-          <span className="flex-1" />
-          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setInstructionsFor(bot.id)}
-          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
-        >
-          <span className={ROW_LABEL}>{t('bots.instructions')}</span>
-          <span className="min-w-0 flex-1 truncate text-end text-ui text-muted">{bot.instructions?.trim() ? '' : t('bots.instructions.none')}</span>
-          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
-        </button>
         {/* a computer from before backup models keeps none */}
         {backupModels ? (
           <button
             type="button"
-            onClick={() => setBackupsFor(bot.id)}
+            onClick={(e) => { e.currentTarget.focus(); setBackupsFor(bot.id); }}
             className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
           >
             <span className={ROW_LABEL}>{t('bots.panel.backups')}</span>
@@ -438,7 +406,24 @@ export function BotPanel() {
             <span className="-me-1.5 inline-flex"><ContextRing thread={chat} bot={bot} /></span>
           </Row>
         ) : null}
-      </SettingsCard>
-    </div>
+        <button
+          type="button"
+          onClick={(e) => { e.currentTarget.focus(); setInstructionsFor(bot.id); }}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+        >
+          <span className={ROW_LABEL}>{t('bots.instructions')}</span>
+          <span dir="auto" className="min-w-0 flex-1 truncate text-end text-ui text-muted">{instructions ? instructions.split('\n')[0] : t('bots.instructions.none')}</span>
+          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+        </button>
+      </PanelCard>
+      <PanelPage open={instructionsFor === bot.id} title={t('bots.instructions')} onBack={() => setInstructionsFor(null)}>
+        <Instructions key={bot.id} bot={bot} />
+      </PanelPage>
+      {backupModels ? (
+        <PanelPage open={backupsFor === bot.id} title={t('bots.panel.backups')} onBack={() => setBackupsFor(null)}>
+          <BackupModels key={bot.id} bot={bot} />
+        </PanelPage>
+      ) : null}
+    </PanelScroll>
   );
 }

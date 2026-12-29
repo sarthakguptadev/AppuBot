@@ -1,9 +1,12 @@
-import { AlarmClock, Blocks, Brain, ChevronRight, Folder, Globe, Maximize2, Monitor, SlidersHorizontal, X, type IconComponent } from '../ui/icons';
+import { AlarmClock, Blocks, Brain, Computer, Folder, Globe, SlidersHorizontal, X, type IconComponent } from '../ui/icons';
 import './panelClose.css';
 import './panelBoxes.css';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Icon, Tooltip } from '../ui';
+import { useEffect, useRef, useState } from 'react';
+import type { Bot } from '@appubot/protocol';
+import { botAccentVars } from '@appubot/theme';
+import { Icon, SaidHere, Tooltip, cn, useSpot } from '../ui';
 import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
+import { BotComputerRow, useBotComputers } from '../../features/bots/BotComputerRows';
 import { BotHero } from '../../features/bots/BotHero';
 import { BotPanel } from '../../features/bots/BotPanel';
 import { SkillsPanel } from '../../features/skills/SkillsPanel';
@@ -13,20 +16,18 @@ import { FilesPanel } from '../../features/files/FilesPanel';
 import { BrainFilesPanel } from '../../features/brain/BrainFiles';
 import { useBrainOnScreen } from '../../features/brain/BrainChatNotice';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
+import { BotComputerDialog, useBotComputerRow, useBotComputerValue } from '../../features/devices/BotComputer';
 import { BrowserPanel } from '../../features/browser/BrowserPanel';
-import { computerOfBot, useBrainComputer, useSandbox } from '../../features/brain/brainSandbox';
-import { openBotComputer } from '../../features/brain/SandboxList';
 import { useCloudLink } from '../../features/cloud/cloudClient';
-import { openCloudDesktop } from '../../features/cloud/DesktopView';
 import { useNoSandbox, useServerLacks } from '../../features/cloud/useCloudLacks';
+import { PanelLayer, PanelPage, usePanelLayer } from './PanelPage';
+import { PanelRow, PanelRows } from './PanelRows';
 import { ResizeHandle } from './ResizeHandle';
 import { closeRightPanel } from './closeRightPanel';
 import { FOLDED_WIDTH, useSidebarFold } from './sidebarFold';
-import { isRailPage } from './railPages';
+import { takesList } from './railPages';
 import { commandLabel } from '../../lib/keys';
-import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
-import { computerStep, computerText } from '@appubot/chat-core';
 
 /** dev: `?screen=<state>` shows the Computer tab in the browser mock (no remote computer there) */
 const MOCK_SCREEN = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('screen');
@@ -52,111 +53,92 @@ function useWindowWidth(): number {
   return w;
 }
 
-function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
-  switch (tab) {
-    case 'overview': return null;
+/** The pages of a bot's panel, in the order of its rows, each in its own colour. */
+const PAGES: readonly { id: Exclude<RightTab, 'overview' | 'computer' | 'browser'>; icon: IconComponent; tone: string; label: string }[] = [
+  { id: 'bot', icon: SlidersHorizontal, tone: '#8b7cf6', label: 'nav.panel.configuration' },
+  { id: 'skills', icon: Blocks, tone: '#f5a524', label: 'nav.panel.skills' },
+  { id: 'memory', icon: Brain, tone: '#ec4899', label: 'nav.panel.memory' },
+  { id: 'routines', icon: AlarmClock, tone: '#22c55e', label: 'nav.panel.routines' },
+  { id: 'files', icon: Folder, tone: '#fb8c3c', label: 'nav.panel.files' },
+];
+
+/** The last row: where the bot's work starts (features/devices/BotComputer.tsx), a dialog and no page. */
+function ComputerRow({ bot }: { bot: Bot }) {
+  const t = useT();
+  const shown = useBotComputerRow(bot);
+  const value = useBotComputerValue(bot);
+  const [open, setOpen] = useState(false);
+  if (!shown) return null;
+  return (
+    <>
+      <PanelRow id="computer" icon={Computer} tone="#4f8cff" label={t('nav.panel.computer')} value={value} onClick={() => setOpen(true)} />
+      {open ? <BotComputerDialog bot={bot} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function PageBody({ id }: { id: RightTab }) {
+  switch (id) {
     case 'bot': return <BotPanel />;
     case 'skills': return <SkillsPanel />;
     case 'memory': return <MemoryPanel />;
     case 'routines': return <RoutinesPanel />;
     case 'files': return <FilesTab />;
-    case 'computer': return <ComputerPanel />;
     case 'browser': return <BrowserPanel />;
+    default: return null;
   }
 }
 
-/** how long a box takes to open or fold shut (panelBoxes.css .panel-box-fold) */
-const FOLD_MS = 260;
-
-/**
- * Brings a box that was just opened up to the panel's top (under the room the × keeps), following it while the box
- * above it folds shut and it moves: the panel's scroll eases toward where the box is in each frame. A wheel or a press
- * on the panel lets go. Returns its stop.
- */
-function glideTo(el: HTMLElement): () => void {
-  const scroller = el.closest<HTMLElement>('.panel-boxes');
-  if (!scroller) return () => {};
-  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-  const from = scroller.scrollTop;
-  const start = performance.now();
-  const span = FOLD_MS + 80;
-  let raf = 0;
-  const stop = () => { cancelAnimationFrame(raf); scroller.removeEventListener('wheel', stop); scroller.removeEventListener('pointerdown', stop); };
-  const step = (now: number) => {
-    const p = Math.min(1, (now - start) / span);
-    const eased = 1 - (1 - p) ** 3;
-    const target = scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - margin;
-    scroller.scrollTop = from + (target - from) * eased;
-    if (p < 1) raf = requestAnimationFrame(step); else stop();
-  };
-  raf = requestAnimationFrame(step);
-  scroller.addEventListener('wheel', stop, { passive: true });
-  scroller.addEventListener('pointerdown', stop);
-  return stop;
-}
-
-/**
- * One of the panel's boxes under the bot, under its section's name: its title and a muted line under it, and a click
- * opens it in place under its head, what it holds at its own height (the panel scrolls); `action`: the head does that
- * instead, with its mark in the tile at the end. One open at a time.
- */
-function PanelBox({ section, icon, tone, label, sub, open, onToggle, action, children }: {
-  section: string; icon: IconComponent; tone: string; label: string; sub?: string; open: boolean; onToggle: (from: DOMRect | undefined) => void; action?: IconComponent; children?: ReactNode;
-}) {
-  const ref = useRef<HTMLButtonElement | null>(null);
-  const group = useRef<HTMLElement | null>(null);
-  // what it holds stays while it folds shut, and goes once the fold ends (panelBoxes.css .panel-box-fold)
-  const [held, setHeld] = useState(open);
-  useEffect(() => {
-    if (open) { setHeld(true); return; }
-    const id = window.setTimeout(() => setHeld(false), FOLD_MS + 60);
-    return () => window.clearTimeout(id);
-  }, [open]);
-  // a box opened by a click comes up to the top of the panel, so what it holds is in view (never the one the panel opens on)
-  const clicked = useRef(false);
-  useEffect(() => {
-    if (!open || action || !clicked.current) return;
-    clicked.current = false;
-    const el = group.current;
-    if (!el) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const id = requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
-      return () => cancelAnimationFrame(id);
-    }
-    return glideTo(el);
-  }, [open, action]);
+/** A bot's panel: the bot itself, always in sight, and under it its rows; a row opens its page over the rows (`page`). */
+function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | null; screen: boolean; browsing: boolean }) {
+  const t = useT();
+  const working = useStore((s) => { const th = selectSelectedThread(s); return !!th && th.botId === bot.id && th.status === 'running'; });
+  const all = useBotComputers(bot);
+  const computers = screen ? all : [];
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const { covered, layer } = usePanelLayer(host);
+  const said = useSpot('row');
+  // the page last open, kept while it slides away
+  const last = useRef(page);
+  if (page) last.current = page;
+  const shown = last.current;
+  const title = shown === 'browser' ? 'nav.panel.browser' : PAGES.find((p) => p.id === shown)?.label;
   return (
-    <section ref={group} className="panel-box-group">
-      <h3 className="panel-box-section">{section}</h3>
-      <div className="panel-box" data-open={open || undefined} style={{ '--box-tone': tone } as CSSProperties}>
-        <button ref={ref} type="button" className="panel-box-head" aria-expanded={action ? undefined : open} onClick={() => { clicked.current = !open; onToggle(ref.current?.getBoundingClientRect()); }}>
-          <span className="min-w-0 flex-1 text-start">
-            <span className="panel-box-title">{label}</span>
-            {sub ? <span className="panel-box-sub">{sub}</span> : null}
-          </span>
-          {/* the box's picture at rest; under the pointer (and open) the way it opens: a chevron pointing on, or the full-screen mark */}
-          <span className="panel-box-end" data-action={action ? '' : undefined}>
-            <span className="panel-box-glyph"><Icon icon={icon} size={18} /></span>
-            <span className="panel-box-arrow" data-rtl-mirror={(action ?? ChevronRight) === ChevronRight ? '' : undefined}><Icon icon={action ?? ChevronRight} size={18} /></span>
-          </span>
-        </button>
-        {(open || held) && !action ? (
-          <div className="panel-box-fold" data-open={open || undefined} inert={!open || undefined}>
-            <div className="panel-box-clip"><div className="panel-box-body">{children}</div></div>
+    <div {...said.here} className="panel-side">
+      <div className="panel-hero"><BotHero bot={bot} working={working} /></div>
+      <SaidHere spot={said} className="shrink-0 px-4 pb-2" />
+      <div ref={setHost} className="panel-stack">
+        <div className="panel-base" data-covered={covered || undefined} inert={covered || undefined}>
+          <div className="panel-boxes panel-home">
+            {computers.length || browsing ? (
+              <PanelRows>
+                {computers.map((c) => <BotComputerRow key={c.key} computer={c} />)}
+                {browsing ? <PanelRow id="browser" icon={Globe} tone="#14b8a6" label={t('nav.panel.browser')} onClick={() => ui.openRight('browser')} /> : null}
+              </PanelRows>
+            ) : null}
+            <PanelRows>
+              {PAGES.map((p) => <PanelRow key={p.id} id={p.id} icon={p.icon} tone={p.tone} label={t(p.label)} onClick={() => ui.openRight(p.id)} />)}
+              <ComputerRow key={bot.id} bot={bot} />
+            </PanelRows>
           </div>
-        ) : null}
+        </div>
+        <PanelLayer value={layer}>
+          <PanelPage open={!!page} title={title ? t(title) : ''} onBack={() => ui.openRight('overview')} returnTo={`[data-panel-row="${shown}"]`}>
+            {shown ? <PageBody id={shown} /> : null}
+          </PanelPage>
+        </PanelLayer>
       </div>
-    </section>
+    </div>
   );
 }
 
 /**
  * The bot's panel beside its chat, opened by the bot in the chat's header (⌥⌘B) and closed by the round × in its top
  * corner, and the one place a bot is set up (there is no editor dialog). No bar: the bot's avatar, name and job, each
- * changed where it stands (features/bots/BotHero.tsx), then its boxes (PanelBox): Computer (on a remote computer its
- * screen full screen; on This Mac it opens Billing), Browser while it browses, Configuration (everything
- * it runs on and its instructions), Skills, Memory, Routines and Files. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare,
- * and the × hides it.
+ * changed where it stands (features/bots/BotHero.tsx), then its rows (PanelRows.tsx): the computer's screen (one made
+ * on demand only while the bot is at work on it), its browser while it browses, then Configuration (everything it runs
+ * on and its instructions), Skills, Memory, Routines and Files, each a page over the rows (PanelPage.tsx) with the bot
+ * still in its place above, and on the web the computer it starts on. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
  */
 export function RightPanel() {
   const t = useT();
@@ -165,35 +147,19 @@ export function RightPanel() {
   const chosen = useStore((s) => s.rightTab);
   const inGroup = useStore((s) => s.selectedGroupId !== null);
   const bot = useStore(selectSelectedBot);
-  const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
-  // the bot's own browser has a tab only while it shows a page
+  // the bot's own browser has a row only while it shows a page
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === s.selectedBotId));
   // one of the person's servers has no screen to show here, nor an account with no computer on demand
   const noServerScreen = useServerLacks().desktop;
   const noSandbox = useNoSandbox() && !MOCK_SCREEN;
   const noScreen = noServerScreen || noSandbox;
-  // the computer on demand of the cloud on screen, where that is its account's brain
-  const demand = useSandbox((st) => st.status);
-  const cloudTeam = useCloudLink((s) => s.team);
-  const brainComputer = useBrainComputer(cloudTeam) && remote;
-  const onDemand = brainComputer ? demand : null;
-  const tab: RightTab = (chosen === 'browser' && !browsing) || (chosen === 'computer' && (noScreen || !remote)) ? 'overview' : chosen;
-  // the box open under the bot: the tab the panel was opened on (the chat's header opens none), until a click closes it
-  const [box, setBox] = useState<RightTab | null>(tab === 'computer' && remote ? null : tab);
-  useEffect(() => { setBox(chosen === 'computer' && remote ? null : chosen); }, [chosen, remote]);
-  const connected = useCloudLink((s) => s.conn === 'connected');
-  const ownScreen = useStore((s) => (s.computer?.screens ? s.selectedBotId ?? undefined : undefined));
-  // an account with several computers on demand: the bot has its own
-  const computers = useSandbox((s) => s.computers);
-  const several = brainComputer ? computers : null;
-  const botComputer = several && bot ? computerOfBot(several, bot.id) : undefined;
-  const now = useNow(30_000);
-  const toggle = (id: RightTab) => { if (box === id) setBox(null); else { setBox(id); ui.openRight(id); } };
+  const page = chosen === 'overview' || chosen === 'computer' || (chosen === 'browser' && !browsing) ? null : chosen;
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
-  const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
+  const open = wantOpen && (!inGroup || (chosen === 'computer' && remote && !noScreen));
   const wanted = useStore((s) => s.rightWidth);
+  const narrow = useStore((s) => s.narrow);
   const folded = useSidebarFold((s) => s.folded);
-  const sidebar = useStore((s) => (isRailPage(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
+  const sidebar = useStore((s) => (takesList(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
@@ -205,39 +171,17 @@ export function RightPanel() {
   return (
     // the chat's frame carried on (chatFrame) with no top bar: the panel's own rounded panel runs to the top, and a round
     // close button sits in its top corner (below Windows' and Linux's window buttons, panelClose.css)
-    <aside style={{ width }} className="app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg">
+    <aside style={{ width, ...(bot && !inGroup ? botAccentVars(bot.color) : {}) }} className={cn('app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg', bot && !inGroup && 'bot-accent')}>
       <div className="page-panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Tooltip label={hideLabel} keys={inGroup ? undefined : commandLabel('panel')} side="bottom">
-          <button type="button" aria-label={hideLabel} aria-expanded data-panel-toggle="" onClick={closeRightPanel} className="panel-close no-drag">
+          <button type="button" aria-label={hideLabel} aria-expanded data-panel-toggle="" onClick={closeRightPanel} className="panel-close panel-round no-drag">
             <Icon icon={X} size={15} />
           </button>
         </Tooltip>
-        {bot && !inGroup ? (
-          <div className="panel-boxes min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-            <div className="flex flex-col items-center px-1 pt-11 pb-4"><BotHero bot={bot} working={working} /></div>
-            <div className="flex flex-col">
-              {!noScreen ? (
-                // on an AppuBot computer the screen opens full screen at once; on This Mac, Billing
-                <PanelBox
-                  section={t('nav.panel.computer')} icon={Monitor} tone="#4f8cff"
-                  label={remote ? t('nav.panel.box.computer', { name: bot.name }) : t('app.thisMac')}
-                  sub={botComputer ? computerText(botComputer, now).detail : several && connected ? t('cloud.view.asleep') : onDemand && connected ? computerStep(onDemand.phase) ?? t(onDemand.phase === 'ready' ? 'shared.server.online' : 'cloud.view.asleep') : remote ? t(connected ? 'shared.server.online' : 'shared.server.offline') : undefined}
-                  open={false}
-                  action={remote ? Maximize2 : ChevronRight}
-                  onToggle={(from) => (several && remote ? void openBotComputer(bot.id, from) : remote ? openCloudDesktop(cloudTeam, { screen: ownScreen, from }) : ui.openBilling())}
-                />
-              ) : null}
-              {browsing ? <PanelBox section={t('nav.panel.browser')} icon={Globe} tone="#14b8a6" label={t('nav.panel.box.browser')} sub={t('nav.panel.box.browserSub')} open={box === 'browser'} onToggle={() => toggle('browser')}><BrowserPanel /></PanelBox> : null}
-              <PanelBox section={t('nav.panel.configuration')} icon={SlidersHorizontal} tone="#8b7cf6" label={t('nav.panel.box.config')} sub={t('nav.panel.box.configSub')} open={box === 'bot'} onToggle={() => toggle('bot')}><BotPanel /></PanelBox>
-              <PanelBox section={t('nav.panel.skills')} icon={Blocks} tone="#f5a524" label={t('nav.panel.box.skills')} sub={t('nav.panel.box.skillsSub')} open={box === 'skills'} onToggle={() => toggle('skills')}><SkillsPanel /></PanelBox>
-              <PanelBox section={t('nav.panel.memory')} icon={Brain} tone="#ec4899" label={t('nav.panel.box.memory')} sub={t('nav.panel.box.memorySub')} open={box === 'memory'} onToggle={() => toggle('memory')}><MemoryPanel /></PanelBox>
-              <PanelBox section={t('nav.panel.routines')} icon={AlarmClock} tone="#22c55e" label={t('nav.panel.box.routines')} sub={t('nav.panel.box.routinesSub')} open={box === 'routines'} onToggle={() => toggle('routines')}><RoutinesPanel /></PanelBox>
-              <PanelBox section={t('nav.panel.files')} icon={Folder} tone="#fb8c3c" label={t('nav.panel.box.files')} sub={t('nav.panel.box.filesSub')} open={box === 'files'} onToggle={() => toggle('files')}><FilesTab /></PanelBox>
-            </div>
-          </div>
-        ) : <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>}
+        {inGroup ? <div className="min-h-0 flex-1"><ComputerPanel /></div>
+          : bot ? <BotSide bot={bot} page={page} screen={!noScreen} browsing={browsing} /> : null}
       </div>
-      <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
+      {narrow ? null : <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />}
     </aside>
   );
 }

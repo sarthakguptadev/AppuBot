@@ -5,7 +5,7 @@
  * own buttons clear, and a change's confirm dialog over it takes Esc first.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, createElement } from 'react';
+import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 const cloudState: { view: unknown; supported: boolean; loading: boolean; loaded: boolean; busy: Record<string, true> } = { view: null, supported: true, loading: false, loaded: true, busy: {} };
@@ -29,7 +29,8 @@ vi.mock('../cloud/cloudAccount', async (orig) => {
 for (const proto of [Element.prototype, HTMLElement.prototype]) delete (proto as { animate?: unknown }).animate;
 
 const { mockCloudView } = await import('../../dev/mockCloud');
-const { BillingHost } = await import('./Plans');
+const { PlansHost } = await import('./Plans');
+const { SettingsModal } = await import('../settings/SettingsView');
 const { getState, ui } = await import('../../lib/store');
 const { addCloudComputer } = await import('../cloud/computers');
 const { BILLING_PLANS_TITLE, settingAnchorId } = await import('../settings/nav');
@@ -43,10 +44,10 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root.render(createElement(BillingHost)));
+  act(() => root.render(createElement(Fragment, null, createElement(SettingsModal), createElement(PlansHost))));
 });
 afterEach(() => {
-  act(() => { ui.closePlans(); ui.closeBilling(); ui.closeSettings(); });
+  act(() => { ui.closePlans(); ui.closeSettings(); });
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = '';
@@ -54,8 +55,8 @@ afterEach(() => {
 });
 
 const screen = () => document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="plans-title"]');
-const billing = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) => d.querySelector('h2')?.textContent === 'Billing') ?? null;
-const press = (key: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+const billing = () => [...document.querySelectorAll<HTMLElement>('.settings-sheet')].find((d) => d.querySelector('h1')?.textContent === 'Billing') ?? null;
+const press = (key: string, on: EventTarget = window) => act(() => { on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
 const click = (el: Element | null | undefined) => act(() => { (el as HTMLElement).click(); });
 const button = (name: RegExp, within: ParentNode = document) => [...within.querySelectorAll('button')].find((b) => name.test(b.getAttribute('aria-label') ?? b.textContent ?? ''));
 const gone = () => vi.waitFor(() => expect(screen()).toBeNull(), { timeout: 3000 });
@@ -94,7 +95,7 @@ describe('the Plans screen', () => {
       expect(billing()).toBeNull();
       press('Escape');
       await gone();
-      expect([getState().plans, getState().billingOpen, getState().settingsSection]).toEqual([null, false, 'voice']);
+      expect([getState().plans, getState().settingsSection]).toEqual([null, 'voice']);
     });
 
     it(`${name}: opens it, × closes it`, async () => {
@@ -103,7 +104,7 @@ describe('the Plans screen', () => {
       await shown();
       click(button(/^Close$/, screen()!));
       await gone();
-      expect([getState().plans, getState().billingOpen]).toEqual([null, false]);
+      expect([getState().plans, getState().settingsSection]).toEqual([null, null]);
     });
   }
 
@@ -119,7 +120,7 @@ describe('the Plans screen', () => {
     expect(screen()!.querySelector('#plans-title')?.textContent).toBe('Choose a plan');
     press('Escape');
     await gone();
-    expect([getState().plans, getState().billingOpen]).toEqual([null, false]);
+    expect([getState().plans, getState().settingsSection]).toEqual([null, null]);
     act(() => { r.unmount(); useCloudLink.setState({ computer: 'local' }); });
   });
 
@@ -135,7 +136,7 @@ describe('the Plans screen', () => {
     // Billing beneath stands down: Esc is the screen's
     press('Escape');
     await gone();
-    expect([getState().plans, getState().billingOpen]).toEqual([null, true]);
+    expect([getState().plans, getState().settingsSection]).toEqual([null, 'billing']);
     expect(billing()).not.toBeNull();
     click(button(/^Change plan$/, billing()!));
     await shown();
@@ -169,8 +170,22 @@ describe('the Plans screen', () => {
     act(() => ui.openPlans());
     await vi.waitFor(() => expect(billing()).not.toBeNull());
     expect(screen()).toBeNull();
-    press('Escape');
+    // Settings opens with its search field focused
+    press('Escape', document.activeElement!);
     await vi.waitFor(() => expect(billing()).toBeNull());
-    expect([getState().plans, getState().billingOpen]).toEqual([null, false]);
+    expect([getState().plans, getState().settingsSection]).toEqual([null, null]);
+  });
+
+  it('Billing asked for without a plan: once one is bought on the Plans screen, Billing shows it', async () => {
+    cloudState.view = { ...mockCloudView('no-plan'), teams: [] };
+    act(() => ui.openBilling());
+    await shown();
+    cloudState.view = { ...mockCloudView('running'), teams: [] };
+    // the mocked account doesn't tell its readers: anything the host reads draws it again
+    act(() => { ui.openSettings('voice'); ui.openPlans({ kind: 'auto', billing: true }); });
+    await gone();
+    await vi.waitFor(() => expect(billing()).not.toBeNull());
+    expect([getState().plans, getState().settingsSection]).toEqual([null, 'billing']);
+    expect(billing()!.textContent).toContain('$49 / month');
   });
 });

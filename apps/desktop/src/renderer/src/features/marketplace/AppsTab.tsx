@@ -1,25 +1,23 @@
-// The Marketplace's Apps, where Connect apps goes: the apps directory shipped with the app (`apps.catalog`), as cards.
-// The categories are chips (MarketCard's CategoryChips), the header's search searches it, and the list comes
-// page by page as it scrolls; with neither, the apps recommended for you come first. A card's Add is the app's own
-// connect flow (`startConnect`); a connected app shows Added, with its menu. At the bar's end, how many apps are
+// The Marketplace's Apps, where Connect apps goes: the apps directory shipped with the app (`apps.catalog`), as rows.
+// The categories are chips (MarketRow's CategoryChips), the page's search searches it, and the list comes
+// page by page as it scrolls; with neither, the recommended apps come first. A row's Connect is the app's own
+// connect flow (`startConnect`); a connected app shows Added, with its menu. At the chips' end, how many apps are
 // connected leads to them (ConnectedApps.tsx): the bots that may use each, and each one's accounts.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { connectedSlugs } from '@appubot/chat-core';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
-import { AlertCircle, Plus, RefreshCw, Search } from '../../components/ui/icons';
+import { AlertCircle, Search } from '../../components/ui/icons';
 import { Button, EmptyState, Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AllAppsLink, ConnectedApps, ConnectedLink, Problem, Trouble } from '../apps/ConnectedApps';
-import { AppAction } from '../apps/AppRow';
-import { AppArt } from './CardArt';
-import { RECOMMENDED, clearCatalogCache, loadConnections, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps } from '../apps/appsData';
-import { Card, CategoryChips, Loading } from './MarketCard';
+import { AppAction, AppLogo, ROW_BUTTON } from '../apps/AppRow';
+import { RECOMMENDED, clearCatalogCache, loadConnections, startConnect, useAppsLive, useAppsUi, useCatalog, type CatalogList } from '../apps/appsData';
+import { CategoryChips, ItemRow, Loading, Section } from './MarketRow';
 import { clearMarketSearch, openMarketSheet, setMarketAppsView, useMarketplace } from './marketplaceStore';
 
 const PAGE = 60;
-/** a card's least width and the gap between cards (marketplace.css `.mk-grid`) */
-const CARD_MIN = 232;
-const CARD_GAP = 16;
+const RECOMMENDED_SHOWN = 4;
 
 /** an app's accounts, from the connections read so far */
 export function useAppConns(slug: string): AppConnection[] {
@@ -27,7 +25,7 @@ export function useAppConns(slug: string): AppConnection[] {
   return useMemo(() => (conns ?? []).filter((c) => c.slug === slug), [conns, slug]);
 }
 
-/** Add (or Connect) while nothing is connected: the app's connect flow; otherwise the Apps row's own action */
+/** Connect while nothing is connected: the app's connect flow; otherwise the Apps row's own action */
 export function AppCardAction({ toolkit: t, size = 'xs' }: { toolkit: AppToolkit; size?: 'xs' | 'md' }) {
   const tr = useT();
   const conns = useAppConns(t.slug);
@@ -35,37 +33,43 @@ export function AppCardAction({ toolkit: t, size = 'xs' }: { toolkit: AppToolkit
   const forThis = useAppsUi((s) => s.afterSignIn?.slug === t.slug);
   const signingIn = useStore((s) => !!s.apps?.signingIn) && forThis;
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
-  if (conns.some((c) => c.status === 'ACTIVE') || pending || signingIn || starting || (t.authKind === 'none' && !isDirectApp(t.slug))) return <AppAction toolkit={t} conns={conns} />;
-  const label = conns.length ? tr('apps.row.reconnect') : t.authKind === 'oauth' || isDirectApp(t.slug) ? tr('apps.row.add') : tr('apps.row.connect');
-  return (
-    <Button size={size} variant={size === 'xs' ? 'secondary' : 'primary'} icon={size === 'xs' ? (conns.length ? RefreshCw : Plus) : undefined} onClick={() => void startConnect(t)} aria-label={`${label} ${t.name}`}>
-      {label}
-    </Button>
-  );
+  if (conns.some((c) => c.status === 'ACTIVE') || pending || signingIn || starting || (t.authKind === 'none' && !isDirectApp(t.slug))) return <AppAction toolkit={t} conns={conns} pill={size === 'xs'} />;
+  const label = conns.length ? tr('apps.row.reconnect') : tr('apps.row.connect');
+  const connect = { onClick: () => void startConnect(t), 'aria-label': `${label} ${t.name}` };
+  return size === 'xs' ? <button type="button" className={ROW_BUTTON} {...connect}>{label}</button> : <Button size="md" variant="primary" {...connect}>{label}</Button>;
 }
 
-export function AppsTab({ query, category }: { query: string; category: string }) {
-  const t = useT();
+/** the apps' status and connections kept current, and the directory asked for again on another account (it has other connections) */
+export function useAppsHere(): void {
   useAppsLive();
-  const view = useMarketplace((s) => s.appsView);
   const account = useStore((s) => s.apps?.account);
-  const connsError = useAppsUi((s) => s.connectionsError);
-  // another account has other connections: the directory is asked for again
   const was = useRef(account);
   useEffect(() => {
     if (was.current === account) return;
     was.current = account;
     clearCatalogCache();
   }, [account]);
+}
+
+/** the search once typing pauses */
+export function useSettled(query: string): string {
   const [q, setQ] = useState(query.trim());
   useEffect(() => {
     const id = setTimeout(() => setQ(query.trim()), 250);
     return () => clearTimeout(id);
   }, [query]);
-  // the whole directory's size and categories, for the chips
-  const all = useCatalog({ limit: 1 });
-  const list = useCatalog({ ...(q ? { search: q } : {}), ...(category ? { category } : {}), limit: PAGE });
-  const names = useMemo(() => new Map(all.categories.map((c) => [c.id, c.name])), [all.categories]);
+  return q;
+}
+
+export const useAppsList = (q: string, category: string): CatalogList => useCatalog({ ...(q ? { search: q } : {}), ...(category ? { category } : {}), limit: PAGE });
+
+export function AppsTab({ query, category }: { query: string; category: string }) {
+  const t = useT();
+  useAppsHere();
+  const view = useMarketplace((s) => s.appsView);
+  const connsError = useAppsUi((s) => s.connectionsError);
+  const q = useSettled(query);
+  const list = useAppsList(q, category);
   const connected = view === 'connected';
 
   let body;
@@ -80,16 +84,17 @@ export function AppsTab({ query, category }: { query: string; category: string }
   } else {
     const grid = (
       <div className="mk-grid">
-        {list.toolkits.map((a) => <AppCard key={a.slug} toolkit={a} category={names.get(a.categories[0] ?? '') ?? ''} />)}
+        {list.toolkits.map((a) => <AppItem key={a.slug} toolkit={a} />)}
       </div>
     );
     body = (
       <>
         {q || category ? grid : (
           <>
-            <Recommended names={names} />
-            <h3 className="mk-heading">{t('apps.view.allApps')}</h3>
-            {grid}
+            <Recommended />
+            <Section title={t('apps.view.allApps')}>
+              {grid}
+            </Section>
           </>
         )}
         {list.hasMore ? <More loading={list.loading} onMore={list.loadMore} /> : null}
@@ -99,52 +104,61 @@ export function AppsTab({ query, category }: { query: string; category: string }
 
   return (
     <>
-      {connected || all.categories.length ? (
-        <div className="mk-bar mk-apps-bar">
-          {connected ? <AllAppsLink onClick={() => setMarketAppsView('browse')} /> : <CategoryChips categories={all.categories} total={all.total} value={category} />}
-          {connected ? null : <ConnectedLink onClick={() => setMarketAppsView('connected')} />}
-        </div>
-      ) : null}
       <div className="mk-notes"><Trouble />{connsError ? <Problem text={t('apps.view.connsError', { error: connsError })} onRetry={() => void loadConnections()} /> : null}</div>
       {body}
     </>
   );
 }
 
-/** the popular apps not connected yet, one row of them (as many as fit across) before the whole list */
-function Recommended({ names }: { names: Map<string, string> }) {
+/** what follows the kinds' chips on Apps: the categories, and the way to the connected apps (or back from them) */
+export function AppCategories({ value }: { value: string }) {
+  const connected = useMarketplace((s) => s.appsView === 'connected');
+  const narrow = useStore((s) => s.narrow);
+  const { categories } = useCatalog({ limit: 1 });
+  if (connected) return <AllAppsLink onClick={() => setMarketAppsView('browse')} />;
+  const chips = <CategoryChips categories={categories} value={value} />;
+  const link = <ConnectedLink onClick={() => setMarketAppsView('connected')} />;
+  // on a phone the chips run on sideways, so the link comes before them, in sight
+  return narrow ? <>{link}{chips}</> : <>{chips}{link}</>;
+}
+
+/** the popular apps not connected yet, the first few */
+export function useRecommended(): { picks: AppToolkit[]; loading: boolean } {
+  const { toolkits, loading } = useCatalog({ slugs: RECOMMENDED });
+  const conns = useAppsUi((s) => s.connections);
+  const picks = useMemo(() => {
+    const on = connectedSlugs(conns);
+    return toolkits.filter((a) => !on.includes(a.slug)).slice(0, RECOMMENDED_SHOWN);
+  }, [toolkits, conns]);
+  return { picks, loading };
+}
+
+export function Recommended({ onAll }: { onAll?: () => void }) {
   const t = useT();
-  const picks = useCatalog({ slugs: RECOMMENDED });
-  const { slugs, loading } = useConnectedApps();
-  const ref = useRef<HTMLDivElement>(null);
-  const [across, setAcross] = useState(4);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setAcross(Math.max(1, Math.floor((el.clientWidth + CARD_GAP) / (CARD_MIN + CARD_GAP)))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [picks.loading, loading]);
-  if (picks.loading || loading) return null;
-  const shown = picks.toolkits.filter((a) => !slugs.includes(a.slug)).slice(0, across);
-  if (!shown.length) return null;
+  const { picks, loading } = useRecommended();
+  if (!loading && !picks.length) return null;
   return (
-    <>
-      <h3 className="mk-heading">{t('apps.view.recommended')}</h3>
-      <div ref={ref} className="mk-grid">
-        {shown.map((a) => <AppCard key={a.slug} toolkit={a} category={names.get(a.categories[0] ?? '') ?? ''} />)}
-      </div>
-    </>
+    <Section title={t('marketplace.recommended')} onAll={onAll}>
+      {loading ? <Loading rows={RECOMMENDED_SHOWN} /> : <div className="mk-grid">{picks.map((a) => <AppItem key={a.slug} toolkit={a} />)}</div>}
+    </Section>
   );
 }
 
-function AppCard({ toolkit: a, category }: { toolkit: AppToolkit; category: string }) {
+/** what a bot can do in the app, for those with a line of our own (`marketplace.does.*`); the rest show their description, as every app's sheet does */
+function useAppLine(a: AppToolkit): string {
+  const t = useT();
+  const key = `marketplace.does.${a.slug}`;
+  const own = t(key);
+  return own === key ? a.description || a.slug : own;
+}
+
+export function AppItem({ toolkit: a }: { toolkit: AppToolkit }) {
+  const line = useAppLine(a);
   return (
-    <Card
+    <ItemRow
       name={a.name}
-      line={a.description || a.slug}
-      meta={category}
-      thumb={<AppArt toolkit={a} />}
+      line={line}
+      tile={<AppLogo toolkit={a} size={40} square />}
       onOpen={() => openMarketSheet({ kind: 'app', slug: a.slug })}
       action={<AppCardAction toolkit={a} />}
     />

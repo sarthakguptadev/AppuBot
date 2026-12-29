@@ -18,6 +18,9 @@ export const CHECK_EVERY_MS = 10 * 60_000;
 export const WIRE_FETCH_MAX = 64 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 const RETRY_MS = 60_000;
+/** the file of everything is made while the app waits */
+const EXPORT_PATH = '/export';
+const EXPORT_TIMEOUT_MS = 11 * 60_000;
 
 export interface BrainWireDeps {
   baseUrl: string;
@@ -37,7 +40,7 @@ export function wirePathOk(path: string, method: 'GET' | 'POST'): boolean {
   const safe = safeGatewayPath(path);
   if (!safe) return false;
   const bare = safe.replace(/[?#].*$/, '');
-  if (method === 'POST') return bare === '/api/files';
+  if (method === 'POST') return bare === '/api/files' || bare === EXPORT_PATH;
   return /^\/(files|pages|dashboard-pages)\/[^/]+$/.test(bare) || bare === '/api/health';
 }
 
@@ -127,7 +130,7 @@ export class BrainWire {
     if (o.range && /^bytes=\d*-\d*$/.test(o.range)) headers.range = o.range;
     let r: Response;
     try {
-      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${brainPathFor(path, o.account)}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(method === 'POST' ? 5 * 60_000 : 60_000) });
+      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${brainPathFor(path, o.account)}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(path === EXPORT_PATH ? EXPORT_TIMEOUT_MS : method === 'POST' ? 5 * 60_000 : 60_000) });
     } catch (e) {
       throw new RpcError('unreachable', errMsg(e));
     }

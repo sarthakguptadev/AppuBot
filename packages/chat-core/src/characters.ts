@@ -639,6 +639,21 @@ export function bodySpan(body: string, y: number, x = 50): [number, number] | nu
   return spans.find(([a, b]) => a <= x && x <= b) ?? spans.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? null;
 }
 
+/** The lowest point of an outline between the columns `x0` and `x1`; null where it has none there. */
+export function lowestBetween(d: string, x0: number, x1: number): number | null {
+  const r = parsePathData(d, CHARACTER_STORED_LIMITS);
+  let low: number | null = null;
+  for (const poly of r.ok ? flatten(r.segs) : []) {
+    for (let i = 0; i < poly.length; i++) {
+      const [a, b] = [poly[i]!, poly[(i + 1) % poly.length]!].sort((p, q) => p[0] - q[0]) as [Pt, Pt];
+      if (b[0] < x0 || a[0] > x1) continue;
+      const at = (x: number) => (b[0] === a[0] ? Math.max(a[1], b[1]) : a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]));
+      low = Math.max(low ?? -Infinity, at(Math.max(x0, a[0])), at(Math.min(x1, b[0])));
+    }
+  }
+  return low;
+}
+
 /** Where a line from (`cx`, `cy`) inside the body leaves it, going `deg` round (0 to the right, -90 straight up). */
 export function bodyEdge(body: string, cx: number, cy: number, deg: number): Pt {
   const polys = outlines(body);

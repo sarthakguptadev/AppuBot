@@ -1,23 +1,30 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
+// The app has a top bar for the steps and the views; the web has one row over the calendar for them and the range.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
+import { leavePage } from '../../components/layout/chatNav';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
+import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
-import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { byId, dismissToast, pushToast, setState, toastIsUp, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
+import { IS_WEB } from '../../lib/platform';
 import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
-import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
+import { ClockBand, PlanError, PlanSkeleton, PlanStart, clockChangeIn } from './PlanningStates';
 import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from './plan';
+import { NOWHERE } from '../../lib/said';
 
 type View = 'day' | 'week' | 'month';
 /** runs a day shows before "+N more" */
@@ -77,13 +84,16 @@ function useZoneMove(routines: readonly Routine[], loaded: boolean): void {
       )));
       const moved = done.filter(Boolean).length;
       const failed = done.length - moved;
-      pushToast(failed === 0 ? { title: t('planning.tz.moved', { count: moved }), level: 'success' }
-        : moved ? { title: t('planning.tz.partly', { moved, failed }), level: 'warning' }
+      if (!failed) pushDone({ title: t('planning.tz.moved', { count: moved }), level: 'success' });
+      else {
+        pushToast(moved ? { title: t('planning.tz.partly', { moved, failed }), level: 'warning' }
           : { title: t('planning.tz.failed'), level: 'error' });
+      }
     };
-    if (getState().toasts.some((x) => x.id === id)) return;
+    if (toastIsUp(id)) return;
     pushToast({
       id,
+      from: NOWHERE,
       title: t('planning.tz.title', { zone: name(zone) }),
       body: t('planning.tz.body', { from: name(stale[0]!.timeZone!) }),
       level: 'info',
@@ -138,6 +148,7 @@ export function PlanningView() {
   }, [connected, tries]);
   useZoneMove(routines, answer === 'ok');
   const loading = !readBefore && answer !== 'ok' && answer !== 'failed';
+  useStartRead('planning', !loading);
   const failed = !readBefore && answer === 'failed';
   const empty = !loading && !failed && routines.length === 0;
   const clockDay = clockChangeIn(view === 'month' ? shown.filter((d) => new Date(d).getMonth() === month) : shown);
@@ -148,7 +159,7 @@ export function PlanningView() {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     focusTitle();
-    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
+    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); leavePage(); } };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
@@ -177,11 +188,36 @@ export function PlanningView() {
       ? new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(new Date(days[0]!), new Date(days[6]!))
       : longDay(anchor);
   const unit = t(view === 'day' ? 'planning.day' : view === 'week' ? 'planning.week' : 'planning.month');
+  const previous = (
+    <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
+      <button type="button" aria-label={`${t('planning.previous')} · ${unit}`} onClick={() => step(-1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronLeft} size={17} /></button>
+    </Tooltip>
+  );
+  const following = (
+    <Tooltip label={`${t('planning.next')} · ${unit}`} side="bottom">
+      <button type="button" aria-label={`${t('planning.next')} · ${unit}`} onClick={() => step(1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronRight} size={17} /></button>
+    </Tooltip>
+  );
+  const toToday = <button type="button" disabled={showsToday} onClick={goToday} className="page-top-btn">{t('planning.today')}</button>;
+  const views: { value: View; label: string }[] = [{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }];
+  const heading = <h2 className="plan-range" aria-live="polite">{range}</h2>;
+  // on the web one row over the calendar holds it all: the range, then the steps with Today between them, and the views
+  const row = !IS_WEB ? null : empty ? {} : {
+    tabs: zone ? <Tooltip label={t('planning.timesIn', { zone })} side="bottom">{heading}</Tooltip> : heading,
+    actions: (
+      <>
+        <div className="plan-steps">{previous}{toToday}{following}</div>
+        <ViewSegments label={t('planning.title')} value={view} onChange={setView} options={views} />
+      </>
+    ),
+  };
 
   return (
     <PageFrame
       title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
+      titleHidden={IS_WEB}
+      bare={IS_WEB}
       className="planning-page"
       computer
       lead={(
@@ -189,37 +225,33 @@ export function PlanningView() {
           <PageHistoryNav />
           {empty ? null : (
             <div className="page-top-nav no-drag">
-              <Tooltip label={`${t('planning.previous')} · ${unit}`} side="bottom">
-                <button type="button" aria-label={`${t('planning.previous')} · ${unit}`} onClick={() => step(-1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronLeft} size={17} /></button>
-              </Tooltip>
-              <Tooltip label={`${t('planning.next')} · ${unit}`} side="bottom">
-                <button type="button" aria-label={`${t('planning.next')} · ${unit}`} onClick={() => step(1)} className="page-top-icon" data-rtl-mirror><Icon icon={ChevronRight} size={17} /></button>
-              </Tooltip>
+              {previous}
+              {following}
             </div>
           )}
         </>
       )}
-      tabs={empty ? undefined : (
+      tabs={row ? row.tabs : empty ? undefined : (
         <ViewTabs
           label={t('planning.title')}
           value={view}
           onChange={setView}
-          options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
+          options={views}
         />
       )}
-      actions={(
+      actions={row ? row.actions : (
         <>
           {narrow && host && !empty ? <p className="plan-zone">{host}</p> : null}
           {zone ? <p className="plan-zone">{t('planning.timesIn', { zone })}</p> : null}
           {zone && !empty ? <span className="plan-top-sep" /> : null}
-          {empty ? null : <button type="button" disabled={showsToday} onClick={goToday} className="page-top-btn">{t('planning.today')}</button>}
+          {empty ? null : toToday}
         </>
       )}
     >
+      {empty ? <PlanStart bots={bots} /> : (
       <div className="plan-body @container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
-        {empty ? <PlanHero bots={bots} now={now} /> : (
-        <div className="flex flex-col gap-4 px-6 pt-5 pb-6">
-          <h2 className="plan-range" aria-live="polite">{range}</h2>
+        <div className={cn('flex flex-col gap-4 px-6 pb-6', row ? 'pt-2' : 'pt-5')}>
+          {row ? null : heading}
           {clockDay !== undefined && !failed ? <ClockBand day={clockDay} /> : null}
           {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
           <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_288px]">
@@ -228,13 +260,13 @@ export function PlanningView() {
             ) : (
               <div className="flex min-w-0 flex-col gap-1.5">
                 {view === 'month' ? (
-                  <div className="grid grid-cols-7 gap-1.5 @max-[920px]:hidden" aria-hidden>
+                  <div className="grid grid-cols-7 gap-1.5 plan-list:hidden" aria-hidden>
                     {shown.slice(0, 7).map((d) => (
                       <span key={d} className="plan-weekday">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
                     ))}
                   </div>
                 ) : null}
-                <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
+                <div className="grid grid-cols-7 gap-1.5 plan-list:grid-cols-1">
                   {shown.map((d) => {
                     const outside = view === 'month' && new Date(d).getMonth() !== month;
                     return (
@@ -260,8 +292,8 @@ export function PlanningView() {
           </div>
           )}
         </div>
-        )}
       </div>
+      )}
       {creating ? <CreateCard key={`${creating.day}:${creating.hour}:${creating.x}:${creating.y}`} at={creating} bots={bots} now={now} onClose={() => setCreating(null)} /> : null}
     </PageFrame>
   );
@@ -328,6 +360,31 @@ function ViewTabs({ value, onChange, options, label }: { value: View; onChange: 
   );
 }
 
+/** Day, Week or Month as a pill of segments, for the page's own row (the web); arrows move between them */
+function ViewSegments({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const onKey = (e: ReactKeyboardEvent) => {
+    const next = radioTarget(e.key, options.findIndex((o) => o.value === value), options.length);
+    if (next === null) return;
+    e.preventDefault();
+    onChange(options[next]!.value);
+    box.current?.querySelectorAll('button')[next]?.focus();
+  };
+  return (
+    <div ref={box} role="tablist" aria-label={label} className={SEGMENT_TRACK} onKeyDown={onKey}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button key={o.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onChange(o.value)} className={cn(SEGMENT, SEGMENT_SIZE.sm, on ? 'text-fg' : 'text-muted hover:text-fg')}>
+            {on ? <SegmentChip /> : null}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreate, creating }: {
   day: number; runs: PlanRun[]; botOf: Map<string, Bot>; view: 'week' | 'month'; today: boolean; past: boolean; outside: boolean; onOpen: () => void;
   /** set on a day that can take a new routine: a click on its empty space, a right-click or its + opens the card */
@@ -351,9 +408,9 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         'plan-day group/day relative flex min-w-0 flex-col gap-1',
         onCreate && 'plan-day-open cursor-pointer',
         view === 'week' ? 'min-h-48' : 'min-h-28',
-        '@max-[920px]:min-h-0',
-        '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
-        outside && '@max-[920px]:hidden',
+        'plan-list:min-h-0',
+        'plan-list:grid plan-list:grid-cols-[80px_minmax(0,1fr)] plan-list:items-start plan-list:gap-1',
+        outside && 'plan-list:hidden',
       )}
     >
       <button
@@ -362,7 +419,7 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         aria-label={t('planning.showDay', { day: longDay(day) })}
         className={cn('plan-day-head', ROW)}
       >
-        <span className={cn('plan-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+        <span className={cn('plan-muted', view === 'month' && 'hidden plan-list:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
         <span className="plan-day-number">{date.getDate()}</span>
       </button>
       {onCreate ? (

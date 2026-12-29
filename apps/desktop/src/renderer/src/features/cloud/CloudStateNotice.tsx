@@ -5,7 +5,7 @@ import { NoticeCard } from '../chat/NoticeCard';
 import { ui, useStore } from '../../lib/store';
 import { openBilling, useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { cloudPhase } from './cloudView';
+import { brainOwnView, cloudPhase } from './cloudView';
 import { useT } from '../../lib/i18n';
 import { exportOnlyText, onHoldText } from './names';
 
@@ -42,17 +42,18 @@ export function CloudStateNotice() {
   const busy = useCloud((s) => s.busy);
   const paused = useCloud((s) => !!planPaused(s.view));
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
+  const itself = useCloud((s) => brainOwnView(s.view));
   switch (kind) {
     case null: return null;
     case 'on-hold':
       return (
-        <NoticeCard tone="danger" icon={CreditCard} title={t('cloud.stateNotice.onHold')} detail={onHoldText(keptUntil)}>
+        <NoticeCard tone="danger" icon={CreditCard} title={t('cloud.stateNotice.onHold')} detail={onHoldText(keptUntil, undefined, itself)}>
           <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t(paused ? 'billing.updateCard' : 'billing.manage')}</Button>
         </NoticeCard>
       );
     case 'past-due':
       return (
-        <NoticeCard tone="attention" icon={CreditCard} title={t('cloud.stateNotice.pastDue')} detail={t('cloud.stateNotice.pastDue.detail')}>
+        <NoticeCard tone="attention" icon={CreditCard} title={t('cloud.stateNotice.pastDue')} detail={t(itself ? 'cloud.itself.pastDue.detail' : 'cloud.stateNotice.pastDue.detail')}>
           <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.manage')}</Button>
         </NoticeCard>
       );

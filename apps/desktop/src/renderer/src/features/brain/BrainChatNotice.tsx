@@ -17,6 +17,7 @@ import { brainCall, onBrainNotice, useBrain, useBrainOn } from './brainStore';
 import { useBrainWireOn } from './brainWire';
 import { useCredits } from './credits';
 import { useWebBrainStatus } from './webBrainStatus';
+import { pushNews } from '../../lib/done';
 
 /**
  * The account's cloud brain is the computer on screen through its own frames (`brainGateway.ts`). Over its gateway
@@ -51,7 +52,7 @@ export function useBrainTask(chatId: string | undefined): BrainTask | null {
 /** "Working · 12 steps · 4m" */
 export function taskLine(task: BrainTask, now = Date.now()): string {
   if (task.state === 'waiting') return task.waitingFor?.trim() || t('brain.task.waiting');
-  const parts = [t(`brain.task.${task.state}`)];
+  const parts = [t(`brain.task.${task.state === 'restoring' ? 'starting' : task.state}`)];
   if (task.steps > 0) parts.push(tn('workflows.steps', task.steps));
   if (task.startedAt && task.state !== 'queued') parts.push(formatClockDuration(now - task.startedAt));
   return parts.join(' · ');
@@ -83,9 +84,8 @@ export function useBrainOffer(): BrainOffer | null {
   const status = useBrain((s) => s.view?.status ?? null) ?? web;
   const error = useBrain((s) => s.view?.error);
   const notice = useBrain((s) => s.notice);
-  const credits = useCredits();
   const now = useNow(60_000);
-  return brainOffer({ status, error, notice, credits }, now);
+  return brainOffer({ status, error, notice }, now);
 }
 
 /** The prompt to choose a plan while the brain is on screen over its gateway, or null. */
@@ -116,12 +116,12 @@ export function BrainOfferNotice({ offer }: { offer: BrainOffer }) {
 /** the cloud brain's own AI (AppuBot AI, Claude), which Usage Credits pay for */
 const BRAIN_AI_ID = 'appubot-ai';
 
-/** The chat's agent runs on Usage Credits, and none are left. */
+/** The chat's agent runs on Usage Credits, and none are left. Not on Free (no month of its own): its replies say to join a plan. */
 export function useCreditsOut(providerId: string | undefined): boolean {
   const shared = useSharedBrain();
   const onCloud = useCloudLink((s) => s.computer === 'cloud' && !s.team) || !!shared;
   const credits = useCredits(shared);
-  return onCloud && providerId === BRAIN_AI_ID && credits?.level === 'empty';
+  return onCloud && providerId === BRAIN_AI_ID && credits?.level === 'empty' && (!!shared || !!credits.month);
 }
 
 export function CreditsOutNotice() {
@@ -163,7 +163,7 @@ export function watchBrainToasts(): () => void {
     const task = view?.tasks.find((k) => k.id === n.taskId);
     const kind = n.code === 'needs_you' ? 'needs-you' : task && (task.state === 'failed' || task.state === 'cancelled') ? 'failed' : 'done';
     const chatId = n.chatId;
-    pushToast({
+    pushNews({
       title: cloudNoticeTitle(kind, bot?.name ?? 'AppuBot'), ...(task ? { body: task.title } : {}),
       level: kind === 'failed' ? 'error' : kind === 'needs-you' ? 'warning' : 'success',
       actions: [{ label: t('brain.open'), primary: true, onClick: () => void (async () => { if (!onBrain) await switchComputer('cloud'); ui.openThread(chatId); })() }],

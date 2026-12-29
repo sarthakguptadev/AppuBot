@@ -228,6 +228,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'cloudAccount.pageGet': () => null,
     'credits.get': () => { throw new GatewayError('unknown_method', 'Unknown method credits.get'); },
     'credits.history': () => { throw new GatewayError('unknown_method', 'Unknown method credits.history'); },
+    'workDevices.list': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.list'); },
+    'workDevices.make': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.make'); },
+    'workDevices.update': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.update'); },
+    'workDevices.delete': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.delete'); },
+    'workDevices.wake': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.wake'); },
+    'workDevices.sleep': () => { throw new GatewayError('unknown_method', 'Unknown method workDevices.sleep'); },
     'cloudAccount.pageSet': () => { throw new Error('Pages aren’t kept in the mock.'); },
 
     /* ---------- bots ---------- */
@@ -1198,6 +1204,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.mac.fetch': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.put': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.desktop.control': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.devices.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.devices.use': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'macLink.setControl': (p) => {
       const rest = mockControl.bots.filter((b) => !(b.linkId === p.linkId && b.botId === p.botId));
       mockControl = { ...mockControl, bots: [...rest, { linkId: p.linkId, botId: p.botId, name: p.name, level: p.level }] };

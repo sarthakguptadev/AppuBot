@@ -1,5 +1,5 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { Icon, Tooltip, cn } from '../ui';
+import { Icon, SaidHere, Tooltip, cn, useSpot } from '../ui';
 import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
 import { useT } from '../../lib/i18n';
 import { goHistory, useHistoryCan } from './chatNav';
@@ -20,30 +20,34 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
   computer?: boolean;
   /**
    * no top bar: the page's panel runs to the window's top and what the bar held comes down into it as a slim row at its
-   * top (the title only when it is the page's own control, `titleHidden` leaves it to screen readers; the computer picker
-   * and the actions at its end), the room between them dragging the window (pageBare.css).
+   * top (the title only when it is the page's own control, `titleHidden` leaves it to screen readers; the page's `tabs`
+   * at its start, the computer picker and the actions at its end), the room between them dragging the window (pageBare.css).
    */
   bare?: boolean;
   className?: string; panelClassName?: string; children: ReactNode;
 }) {
   const id = useId();
+  const said = useSpot('page');
   const acts = computer ? <><ComputerPicker variant="page" />{actions}</> : actions;
   if (bare) {
     return (
-      <section aria-labelledby={id} className={cn('page-frame page-frame-bare flex min-w-0 flex-1 flex-col text-fg', className)}>
+      <section {...said.here} aria-labelledby={id} className={cn('page-frame page-frame-bare flex min-w-0 flex-1 flex-col text-fg', className)}>
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="page-bare-row drag">
             {titleHidden ? <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1> : <h1 id={id} ref={titleRef} tabIndex={-1} className="page-bare-title no-drag">{title}</h1>}
+            {tabs ? <div className="page-bare-tabs no-drag">{tabs}</div> : null}
             {acts ? <div className="page-bare-actions no-drag">{acts}</div> : null}
           </div>
+          <SaidHere spot={said} look="strip" />
           <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
         </div>
       </section>
     );
   }
   return (
-    <section aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
+    <section {...said.here} aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
       <PageTop id={id} title={title} titleRef={titleRef} titleHidden={titleHidden} icon={icon} lead={lead} tabs={tabs} actions={acts} />
+      <SaidHere spot={said} look="strip" />
       <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
     </section>
   );
@@ -94,7 +98,7 @@ export function PageHistoryNav({ back }: { back?: () => void }) {
 export function PageNav({ canBack, canForward, onBack, onForward }: { canBack: boolean; canForward: boolean; onBack: () => void; onForward: () => void }) {
   const t = useT();
   return (
-    <div className="page-top-nav no-drag">
+    <div className="page-history page-top-nav no-drag">
       <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canBack} onClick={onBack} className="page-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
       <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canForward} onClick={onForward} className="page-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
     </div>

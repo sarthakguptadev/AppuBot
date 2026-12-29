@@ -16,6 +16,7 @@ import { useThisComputer } from '../../cloud/thisComputer';
 import { useStore } from '../../../lib/store';
 import { native } from '../../../lib/native';
 import { KEEP_FILES_TITLE, KEEP_LOGS_TITLE, STORAGE_TITLE } from '../nav';
+import { useSettingsShown } from '../shown';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsError, SettingsGroup, showInFolderLabel, updateSettings } from './shared';
 import { StorageList } from './StorageList';
 
@@ -29,12 +30,12 @@ interface Part { id: PartId; bytes: number; count?: number; path?: string }
  * both card surfaces; names and amounts sit beside every colour, so none is read by colour alone. Words as keys, read
  * where they're drawn.
  */
-const PARTS: Record<PartId, { title: string; description: string; icon: IconComponent; fill: string }> = {
-  files: { title: 'prefs.storage.files', description: 'prefs.storage.files.desc', icon: Paperclip, fill: 'bg-[#2a78d6] dark:bg-[#3987e5]' },
-  logs: { title: 'prefs.storage.logs', description: 'prefs.storage.logs.desc', icon: ScrollText, fill: 'bg-[#eb6834] dark:bg-[#d95926]' },
-  voice: { title: 'prefs.storage.voice', description: 'prefs.storage.voice.desc', icon: Mic, fill: 'bg-[#1baf7a] dark:bg-[#199e70]' },
-  agents: { title: 'prefs.storage.agents', description: 'prefs.storage.agents.desc', icon: Bot, fill: 'bg-[#eda100] dark:bg-[#c98500]' },
-  cloud: { title: 'prefs.storage.cloud', description: 'prefs.storage.cloud.desc', icon: Cloud, fill: 'bg-[#e87ba4] dark:bg-[#d55181]' },
+const PARTS: Record<PartId, { title: string; icon: IconComponent; fill: string }> = {
+  files: { title: 'prefs.storage.files', icon: Paperclip, fill: 'bg-[#2a78d6] dark:bg-[#3987e5]' },
+  logs: { title: 'prefs.storage.logs', icon: ScrollText, fill: 'bg-[#eb6834] dark:bg-[#d95926]' },
+  voice: { title: 'prefs.storage.voice', icon: Mic, fill: 'bg-[#1baf7a] dark:bg-[#199e70]' },
+  agents: { title: 'prefs.storage.agents', icon: Bot, fill: 'bg-[#eda100] dark:bg-[#c98500]' },
+  cloud: { title: 'prefs.storage.cloud', icon: Cloud, fill: 'bg-[#e87ba4] dark:bg-[#d55181]' },
 };
 
 const FILE_DAYS = [0, 30, 90, 180, 365];
@@ -79,9 +80,9 @@ function SpaceHead({ parts, total, where, cleanedAt, freedBytes, hot, onHot }: {
       <div className="flex items-end justify-between gap-6">
         <div className="min-w-0">
           {/* the figure rolls when a clean-up changes it; its unit stands beside it (rolled as one text the space between went) */}
-          <div className="flex items-baseline gap-1.5 text-heading leading-none font-semibold tracking-ui text-fg tabular-nums">
+          <div className="flex items-baseline gap-1.5 text-heading leading-none font-medium tracking-ui text-fg tabular-nums">
             <RollingText text={amount} />
-            {unit ? <span className="text-title font-medium text-fg-2">{unit}</span> : null}
+            {unit ? <span className="text-lead font-medium text-fg-2">{unit}</span> : null}
           </div>
           <p className="mt-1.5 text-ui text-muted">{t('prefs.storage.where', { where })}</p>
         </div>
@@ -115,8 +116,8 @@ function PartRow({ part, total, hot, onHot, open, listId, onToggle }: {
   // a remote computer's folders can't be shown in this Mac's Finder
   const { remote } = useThisComputer();
   const t = useT();
-  const { title, description, icon, fill } = PARTS[part.id];
-  const second = [countText(part), shareText(part.bytes, total)].filter(Boolean).join(' · ');
+  const { title, icon, fill } = PARTS[part.id];
+  const line = [countText(part), shareText(part.bytes, total)].filter(Boolean).join(' · ');
   const body = (
     <>
       {/* the part's colour as a tile behind its icon: the same colour as its stretch of the bar */}
@@ -125,12 +126,9 @@ function PartRow({ part, total, hot, onHot, open, listId, onToggle }: {
       </span>
       <div className="min-w-0 flex-1 space-y-0.5">
         <h3 className={SETTINGS_ROW_TITLE}>{t(title)}</h3>
-        <p className={SETTINGS_ROW_DESCRIPTION}>{t(description)}</p>
+        {line ? <p className={cn(SETTINGS_ROW_DESCRIPTION, 'tabular-nums')}>{line}</p> : null}
       </div>
-      <div className="flex shrink-0 flex-col items-end">
-        <span className="text-copy font-medium text-fg tabular-nums">{bytes(part.bytes) || '0 B'}</span>
-        {second ? <span className="text-note text-muted tabular-nums">{second}</span> : null}
-      </div>
+      <span className="shrink-0 text-copy text-fg tabular-nums">{bytes(part.bytes) || '0 B'}</span>
       {onToggle ? <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} /> : null}
     </>
   );
@@ -193,6 +191,8 @@ export function StorageSection() {
   };
 
   const computer = useThisComputer();
+  // where nothing is backed up, files stay until they are deleted and there are no logs: nothing to choose
+  const keeps = useSettingsShown()('backups');
   if (!summary && failed) return <SettingsError onRetry={() => void load()}>{t('prefs.storage.measureFailed')}</SettingsError>;
   if (!summary || !storage) return <SectionLoading />;
   // every part, the biggest first: the bar and the rows under it in one order
@@ -215,7 +215,7 @@ export function StorageSection() {
           </Fragment>
         ))}
       </SettingsGroup>
-      <SettingsGroup title={t('prefs.storage.keep')}>
+      {keeps ? <SettingsGroup>
         <SettingRow
           title={KEEP_FILES_TITLE}
           description={t('prefs.storage.keepFiles.desc')}
@@ -224,7 +224,7 @@ export function StorageSection() {
             {FILE_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
         </SettingRow>
-        <SettingRow title={KEEP_LOGS_TITLE} description={t('prefs.storage.keepLogs.desc')}>
+        <SettingRow title={KEEP_LOGS_TITLE}>
           <Select aria-label={KEEP_LOGS_TITLE} fit value={storage.logsDays} onChange={(e) => set({ logsDays: Number(e.target.value) })}>
             {LOG_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
@@ -240,7 +240,7 @@ export function StorageSection() {
             </Select>
           </SettingRow>
         ) : null}
-      </SettingsGroup>
+      </SettingsGroup> : null}
     </div>
   );
 }

@@ -10,7 +10,8 @@ import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
 import { Icon, contextMenu } from '../../components/ui';
 import { sentMenuItems } from './chatMenus';
-import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
+import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core';
+import { useBotFill } from '../../lib/botFill';
 import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -18,15 +19,17 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { ChatMarkdown } from './Markdown';
 import { copyText } from './copyImage';
-import { MessageActions } from './MessageActions';
+import { BESIDE, MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
+import { useDeletedParts } from './deletedParts';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
 import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
 import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage';
+import { cloudWords } from '../cloud/cloudWords';
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -48,7 +51,7 @@ function waitingText(q: QueuedSend): string {
   }
   if (q.state === 'sending') return t('chat.send.sending');
   if (isLocalId(q.threadId)) return t('chat.send.starting');
-  return q.key === MAC_KEY ? t('chat.send.waitingApp') : t('chat.send.waitingCloud');
+  return q.key === MAC_KEY ? t('chat.send.waitingApp') : cloudWords('chat.send.waitingCloud');
 }
 
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */
@@ -64,13 +67,13 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
+      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-tiny text-muted" role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-danger" role="alert" title={q.error}>
       <Icon icon={AlertCircle} size={12} />{t('chat.send.notSent')}
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{t('chat.failure.retry')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{t('chat.send.edit')}</button>
@@ -99,7 +102,7 @@ function WaitsForBot({ msg, botName }: { msg: Message; botName?: string }) {
   const unsend = canUnsend();
   const act = (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); void fn().finally(() => setBusy(false)); };
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName ? t('chat.send.botReadsLater', { name: botName }) : t('chat.send.yourBotReadsLater')}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{t('chat.send.stopAndRead')}</button>
       {unsend && editable(msg) ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => editWaiting(msg))}>{t('chat.send.edit')}</button> : null}
@@ -113,7 +116,7 @@ function NotRead({ msg }: { msg: Message }) {
   useT();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={EyeOff} size={11} />{t('chat.send.notRead')}</span>
       <button type="button" disabled={busy} className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => { setBusy(true); void sendAgain(msg).finally(() => setBusy(false)); }}>{t('chat.send.sendAgain')}</button>
     </div>
@@ -122,7 +125,7 @@ function NotRead({ msg }: { msg: Message }) {
 
 /**
  * Your bubble: round all over, a text message's padding and type (a group room's are the same:
- * features/groups/GroupView.tsx); the fill and ink come from `sentBubble`, set as `backgroundColor` so the sheen over it
+ * features/groups/GroupView.tsx); the fill and ink come from `useBotFill`, set as `backgroundColor` so the sheen over it
  * (index.css `.chat-bubble-sent`) stays.
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
@@ -143,15 +146,17 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   useCloudFiles((s) => s.rev);
   useT();
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
-  const bubble = sentBubble(botColor ?? '#8e8e93');
+  const bubble = useBotFill(botColor);
   const raw = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
   const { body: words, paths } = splitFileLines(raw);
   // @Name of one of the bots (a task handed to it: chat-core handoff.ts) as that bot's chip, as in a group room
   const bots = useStore((s) => s.bots);
   const body = useMemo(() => linkMentions(words, bots), [words, bots]);
-  const images = msg.parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
-  const files = msg.parts.filter((p): p is Extract<Part, { type: 'file' }> => p.type === 'file');
-  const voices = msg.parts.filter((p): p is VoicePart => p.type === 'voice');
+  const deleted = useDeletedParts(msg);
+  const parts = deleted.size ? msg.parts.filter((_, i) => !deleted.has(i)) : msg.parts;
+  const images = parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
+  const files = parts.filter((p): p is Extract<Part, { type: 'file' }> => p.type === 'file');
+  const voices = parts.filter((p): p is VoicePart => p.type === 'voice');
   const pending = useOutbox((s) => (isLocalId(msg.id) ? s.sends[msg.id] : undefined));
   const look = useSendLook(pending);
   const pictures: Picture[] = [
@@ -170,6 +175,18 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   const reacted = msg.reactions?.some((r) => r.by === 'bot');
   const marked = msg.via === 'routine' || (msg.via === 'bot' && !!msg.from);
   const remove = canDeleteMessages() && deletable(msg, { waiting }) ? () => deleteChatMessage(msg) : undefined;
+  const worded = !!body || !!paths.length;
+  const carried = (
+    <>
+      {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
+      {pictures.length ? <div className="mb-1 max-w-full"><ImageBox pictures={pictures} /></div> : null}
+      {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1 max-w-full"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
+      {/* a spoken message: its recording over the words that were heard */}
+      {voices.map((v) => (
+        <VoiceNote key={v.file.id} part={v} color={themed ? botColor : bubble.fill} className="mb-1" />
+      ))}
+    </>
+  );
 
   return (
     // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
@@ -189,14 +206,14 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
       }))}
     >
       <div className="group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px">
-        {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
-        {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
-        {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
-        {/* a spoken message: its recording over the words that were heard */}
-        {voices.map((v) => (
-          <VoiceNote key={v.file.id} part={v} color={botColor} className="mb-1" />
-        ))}
-        {body || paths.length ? (
+        {/* with no words, its ⋯ stands by what it carries (BESIDE) */}
+        {BESIDE && !worded ? (
+          <div className="relative flex max-w-full min-w-0 flex-col items-end gap-px">
+            {carried}
+            <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} className="absolute end-full bottom-2 me-1.5 mb-0" />
+          </div>
+        ) : carried}
+        {worded ? (
           <div className="flex max-w-full min-w-0 items-center gap-1.5">
             <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />
             {themed ? (
@@ -210,12 +227,12 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
               </div>
             )}
           </div>
-        ) : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />}
+        ) : BESIDE ? null : <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" onDelete={remove} />}
         {/* under the bubble, always shown: the bot's reaction, and "Routine" on a prompt a routine sent (you didn't type
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-tiny text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
             {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{t('chat.message.routine')}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}

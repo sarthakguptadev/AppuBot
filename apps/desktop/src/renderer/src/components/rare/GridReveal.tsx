@@ -602,7 +602,7 @@ export function GridReveal({
             <motion.span
               key={caption}
               layout="position"
-              className={cn('block whitespace-nowrap text-[11px] font-medium leading-6', reduce ? 'text-white/75' : 'bg-clip-text text-transparent')}
+              className={cn('block whitespace-nowrap text-tiny font-medium', reduce ? 'text-white/75' : 'bg-clip-text text-transparent')}
               style={reduce ? undefined : SHIMMER}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, ...(reduce || finished ? {} : { backgroundPosition: ['105% 0%', '-5% 0%'] }) }}

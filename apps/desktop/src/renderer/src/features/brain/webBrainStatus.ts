@@ -18,8 +18,15 @@ export function setWebBrainStatusSource(fn: () => Promise<BrainStatus>): void { 
 export const webBrainShown = (isWeb: boolean, v: CloudAccountView | null | undefined): boolean => isWeb && v?.brain === true && v.brainWire === true;
 export function useWebBrainShown(): boolean { return useCloud((s) => webBrainShown(IS_WEB, s.view)); }
 
-/** Reads the plan and usage again (a failure keeps what was read). */
-export async function loadWebBrainStatus(): Promise<void> {
-  if (!source) return;
-  try { useWebBrainStatus.setState({ status: await source() }); } catch { /* kept */ }
+/** a read this lately stands for a page that opens */
+const FRESH_MS = 30_000;
+let readAt = 0;
+let reading: Promise<void> = Promise.resolve();
+
+/** Reads the plan and usage again (a failure keeps what was read). `opening`: a page that shows them opens, so a read made moments ago stands. */
+export function loadWebBrainStatus({ opening = false }: { opening?: boolean } = {}): Promise<void> {
+  if (!source || (opening && Date.now() - readAt < FRESH_MS)) return reading;
+  const at = readAt = Date.now();
+  reading = source().then((status) => useWebBrainStatus.setState({ status }), () => { if (readAt === at) readAt = 0; });
+  return reading;
 }

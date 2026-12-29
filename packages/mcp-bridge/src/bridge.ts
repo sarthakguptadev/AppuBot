@@ -19,6 +19,7 @@ import { addConnectorTools } from './connectorTools';
 import { addDashboardTools } from './dashboardTools';
 import { addWorkflowTools } from './workflowTools';
 import { addLibraryTools } from './libraryTools';
+import { addDeviceTools } from './deviceTools';
 import { runFloorHook } from './floorHook';
 
 // Claude Code's pre-tool hook (floorHook.ts), not the MCP server
@@ -34,6 +35,8 @@ const apps = process.env.APPUBOT_APPS === '1';
 const connectors = process.env.APPUBOT_CONNECTORS === '1';
 /** one of the user's own computers lends this one its files: its name */
 const macFiles = (process.env.APPUBOT_MAC_FILES ?? '').trim();
+/** the user's own devices are offered: a file sent is told with its id, which brings it to one of them */
+let devices = false;
 const log = (...a: unknown[]) => process.stderr.write(`[appubot-mcp] ${a.map(String).join(' ')}\n`);
 
 const client = new GatewayClient({
@@ -88,7 +91,7 @@ if (computerUse) {
 
 const U = userTools;
 server.registerTool('send_file', { description: U.send_file.description, inputSchema: U.send_file.input.shape }, async (a) => {
-  try { await waitConnected(); const f = await client.call('agent.sendFile', { path: a.path, caption: a.caption }); return text(`Sent ${f.name} (${f.size} bytes) to the user.`); } catch (e) { return err(e); }
+  try { await waitConnected(); const f = await client.call('agent.sendFile', { path: a.path, caption: a.caption }); return text(`Sent ${f.name} (${f.size} bytes) to the user.${devices ? ` Its id is ${f.id}.` : ''}`); } catch (e) { return err(e); }
 });
 server.registerTool('show_page', { description: U.show_page.description, inputSchema: U.show_page.input.shape }, async (a) => {
   try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).`); } catch (e) { return err(e); }
@@ -547,6 +550,15 @@ async function main() {
       addConnectorTools(server, tools, async (name, args) => { await waitConnected(); return client.call('agent.connectors.call', { name, arguments: args }); });
       log('connector tools', tools.length);
     } catch (e) { log('connector tools unavailable', e instanceof Error ? e.message : String(e)); }
+  }
+  // the user's own devices, where the cloud says this bot may have them
+  if (process.env.APPUBOT_CLOUD === '1') {
+    try {
+      await waitConnected();
+      const { text: known } = await client.call('agent.devices.list', {}, { timeoutMs: 5_000 });
+      addDeviceTools(server, known, { list: async () => { await waitConnected(); return client.call('agent.devices.list', {}); }, use: async (p) => { await waitConnected(); return client.call('agent.devices.use', p); } });
+      devices = true;
+    } catch (e) { log('no devices here', e instanceof Error ? e.message : String(e)); }
   }
   const transport = new StdioServerTransport();
   await server.connect(transport);

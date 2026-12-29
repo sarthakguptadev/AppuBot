@@ -11,6 +11,8 @@ import { getState, setState, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
 
 let lastAsk = 0;
+/** the read of every agent's catalog still on its way */
+let asking: Promise<void> | null = null;
 /** a stale read is asked at most this often from the window (the computer keeps its own five minutes) */
 const STALE_ASK_MS = 30_000;
 
@@ -19,12 +21,14 @@ function noteCatalogs(list: readonly AgentCatalog[]): void {
   setState((s) => ({ catalogs: { ...s.catalogs, ...Object.fromEntries(list.map((c) => [c.providerId, c])) } }));
 }
 
-/** Ask for the catalogs (every agent's, or these); `stale` reads again what's over five minutes old, `force` all of them. */
+/** Ask for the catalogs (every agent's, or these); `stale` reads again what's over five minutes old, `force` all of them. Done once the answer is in the store. */
 export function refreshCatalog(mode: 'stale' | 'force' = 'stale', ids?: string[]): Promise<void> {
-  if (mode === 'stale' && !ids && Date.now() - lastAsk < STALE_ASK_MS) return Promise.resolve();
+  if (mode === 'stale' && !ids && Date.now() - lastAsk < STALE_ASK_MS) return asking ?? Promise.resolve();
   if (!ids) lastAsk = Date.now();
-  return call('providers.catalog', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 30_000, ...(mode === 'force' ? { errorTitle: t('agents.model.readFailed') } : {}) })
+  const read = call('providers.catalog', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 30_000, ...(mode === 'force' ? { errorTitle: t('agents.model.readFailed') } : {}) })
     .then((res) => { if (res) noteCatalogs(res.catalogs); });
+  if (!ids) asking = read.finally(() => { asking = null; });
+  return read;
 }
 
 /** An agent's catalog as the store has it (asked for once when none is there yet). */

@@ -10,7 +10,7 @@ import { ui, useStore } from '../../lib/store';
 import { readings, wholePercent, type MachineReading, type MachineTone } from './machineModel';
 
 /*
- * The Usage page header's machine meter: the processor's and memory's share in use, each as a small ring and a
+ * Usage's machine meter: the processor's and memory's share in use, each as a small ring and a
  * percentage, read every 5 seconds while the page is open; a click shows both with sizes, and the disk, which
  * opens Settings › Storage. Hidden on a computer that can't say.
  */
@@ -93,7 +93,7 @@ export function MachineMeter() {
   const r = readings(load, levels);
   const used = (x: { used: number; total: number }) => t('prefs.usage.machine.usedOf', { used: bytes(x.used), total: bytes(x.total) });
   return (
-    <span ref={anchor} className="inline-flex" data-page-drop>
+    <span ref={anchor} className="inline-flex">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -107,7 +107,7 @@ export function MachineMeter() {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} align="end" label={computer.cap} className="w-[280px] p-0">
         <div className="flex flex-col">
-          <div className="px-4 pt-3.5 pb-1 text-copy font-semibold text-fg">{computer.cap}</div>
+          <div className="px-4 pt-3.5 pb-1 text-copy font-medium text-fg">{computer.cap}</div>
           <div className="flex flex-col gap-4 px-4 py-3">
             <Row icon={Cpu} name={t('prefs.usage.machine.cpu')} reading={r.cpu} detail={tn('prefs.usage.machine.cores', load.cores)} />
             <Row icon={MemoryStick} name={t('prefs.usage.machine.memory')} reading={r.memory} detail={used(load.memory)} />

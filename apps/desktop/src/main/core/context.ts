@@ -362,6 +362,8 @@ export interface CoreDeps {
   computerBackends?: (screen?: string) => ComputerBackend[];
   /** your AppuBot computer: a display of its own per bot (`services/botScreens.ts`); absent: the bots share one screen */
   botScreens?: BotScreenHost;
+  /** your AppuBot computer where it is one bot's alone: its one screen is that bot's, so its chats take no turns on it */
+  oneBot?: boolean;
   /**
    * Live view's pictures where there is no native helper (the AppuBot Cloud computer's screen through its own VNC
    * display, `ScreenSource`); input then goes through the computer-use backend's desktop scope. Made on the first

@@ -29,6 +29,8 @@ export function codeMenuItems(on: { copy: Act }): MenuItems {
 export interface PictureMenu {
   /** it can show in the image viewer (its bytes are here) */
   view: boolean;
+  /** its bytes can't be read, so there is no picture to copy (another website's, in a browser: its Copy link stays) */
+  sealed?: boolean;
   /** a file: Open in its app */
   open: boolean;
   /** where it is saved: this computer's file (Show in Finder), another computer's (Download), or neither */
@@ -41,7 +43,7 @@ export function pictureMenuItems(p: PictureMenu): MenuItems {
   return tidy([
     ...(p.view ? [{ label: t('chat.media.openImage'), icon: Eye, onSelect: p.on.view }] : []),
     ...(p.open ? [{ label: t('files.viewer.openInApp'), icon: ExternalLink, onSelect: p.on.open }] : []),
-    ...(p.view ? [{ label: t('ctx.copyImage'), icon: Image, onSelect: p.on.copy }] : []),
+    ...(p.view && !p.sealed ? [{ label: t('ctx.copyImage'), icon: Image, onSelect: p.on.copy }] : []),
     sep,
     ...(p.save === 'reveal' ? [{ label: SHOW_IN_FOLDER, icon: FolderOpen, onSelect: p.on.reveal }] : []),
     ...(p.save === 'download' ? [{ label: t('chat.media.download'), icon: Download, onSelect: p.on.download }] : []),
