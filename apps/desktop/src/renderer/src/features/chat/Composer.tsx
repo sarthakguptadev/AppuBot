@@ -25,6 +25,7 @@ import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, pickBrowserFiles, withFileLines, type PendingImage } from './attachments';
 import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
+import { prepareUploads } from '../../lib/gateway';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterCommands } from './SlashMenu';
@@ -522,7 +523,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     const big = tooBig(picked);
     if (big) pushToast({ title: t('chat.composer.tooBig', { name: big.name }), body: cloudWords('chat.composer.tooBigBody'), level: 'error' });
     const ok = picked.filter((f) => f !== big);
-    if (ok.length) setFiles((cur) => [...cur, ...ok]);
+    if (ok.length) { setFiles((cur) => [...cur, ...ok]); prepareUploads(ok); }
   }, []);
 
   /**

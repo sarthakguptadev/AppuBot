@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blobUrl, bytesAt, dropBlobUrl } from './blobUrl';
+import { blobUrl, bytesAt, dropBlobUrl, isSmall } from './blobUrl';
 
 describe('the bytes behind an address', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -27,4 +27,13 @@ describe('the bytes behind an address', () => {
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 404 }));
     await expect(bytesAt('http://127.0.0.1/files/f')).rejects.toThrow('404');
   });
+});
+
+it('a small copy’s address gives the whole picture’s bytes', async () => {
+  const whole = new Blob(['whole']);
+  const url = blobUrl(new Blob(['small']), async () => whole);
+  expect(isSmall(url)).toBe(true);
+  expect(await bytesAt(url)).toBe(whole);
+  dropBlobUrl(url);
+  expect(isSmall(url)).toBe(false);
 });

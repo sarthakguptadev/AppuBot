@@ -9,7 +9,8 @@
  * A main older than this window (a dev reload) has no cache: the bytes stay here and Open/Download let the browser
  * engine save them.
  */
-import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
+import { blobUrl, dropBlobUrl, isSmall } from '../../lib/blobUrl';
+import { IS_WEB } from '../../lib/platform';
 import { create } from 'zustand';
 import { useEffect, useMemo, useState } from 'react';
 import { GatewayClient, cloudDirectUrl, directSession, relaySession } from '@appubot/client';
@@ -19,7 +20,7 @@ import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
-import { brainTransport } from '../brain/brainWire';
+import { brainTransport, onPictureSent } from '../brain/brainWire';
 import { cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
 import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
@@ -27,6 +28,7 @@ import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, 
 import { forgetShown } from '../../lib/imageCache';
 import { markDeleted, saysDeleted, useDeletedFiles } from '../../lib/deletedFiles';
 import { cloudWords } from './cloudWords';
+import { smallPicture } from './pictures';
 
 export { progressLabel } from './remoteFileCore';
 
@@ -84,6 +86,9 @@ const onScreen = (ref: RemoteRef): boolean => {
   return l.computer === 'cloud' && computerKey(l.team) === ref.computer;
 };
 
+/** small copies are made one at a time */
+let making: Promise<void> = Promise.resolve();
+
 const deps: Omit<RemoteFileDeps, 'disk'> = {
   connected: () => cloudGateway()?.state === 'connected',
   wake: async () => {
@@ -118,6 +123,28 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     if (res.status !== 200) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
     return res.body;
   },
+  // only the account's brain keeps small copies, and only a browser has no disk of its own for them
+  ...(IS_WEB ? {
+    fetchShown: async (ref) => {
+      const team = teamOf(ref);
+      if (mock() || !onBrain(useCloud.getState().view, team)) return null;
+      const res = await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}?small=1`);
+      if (await saysDeleted(res)) markDeleted(ref.computer, [ref.id]);
+      if (res.status === 404) throw new Error(t('cloud.files.gone'));
+      if (!res.ok) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
+      const kind = res.headers.get('x-appubot-small');
+      const mimeType = res.headers.get('content-type') ?? undefined;
+      return { bytes: new Uint8Array(await res.arrayBuffer()), ...(mimeType ? { mimeType } : {}), small: kind === 'yes', none: kind === 'none' };
+    },
+    giveSmall: (ref, bytes, mimeType) => {
+      const team = teamOf(ref);
+      making = making.then(async () => {
+        if (!onBrain(useCloud.getState().view, team)) return;
+        const small = await smallPicture(bytes, mimeType);
+        if (small) await brainTransport(team).fetch(`/files/${encodeURIComponent(ref.id)}/small`, { method: 'POST', body: small, headers: { 'content-type': small.type } });
+      }).catch((e: unknown) => console.warn('[cloud] small copy', ref.id, errorMessage(e)));
+    },
+  } satisfies Partial<RemoteFileDeps> : {}),
   onProgress: (key, p) => useRemoteFiles.setState((s) => {
     const progress = { ...s.progress };
     if (p) progress[key] = p; else delete progress[key];
@@ -165,6 +192,11 @@ async function makeThumb(bytes: Uint8Array, mimeType: string): Promise<Uint8Arra
 }
 
 const loader = new RemoteFileLoader({ ...deps, makeThumb, get disk() { return disk(); } });
+onPictureSent((account, id, bytes, mimeType) => {
+  const computer = computerKey(account);
+  teams.set(computer, account);
+  loader.sent({ computer, id, name: id }, bytes, mimeType);
+});
 
 /* ---------- thumbnails and players ---------- */
 
@@ -173,8 +205,8 @@ const SRCS_MAX = 300;
 const previewing = new Set<string>();
 const RETRY_MS = [5_000, 30_000, 120_000, 600_000];
 
-function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
-  const url = blobUrl(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+function showBytes(key: string, bytes: Uint8Array, mimeType: string, whole?: () => Promise<Blob>): void {
+  const url = blobUrl(new Blob([new Uint8Array(bytes)], { type: mimeType }), whole);
   useRemoteFiles.setState((s) => {
     const srcs = { ...s.srcs, [key]: url };
     const keys = Object.keys(srcs);
@@ -189,12 +221,19 @@ function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
   });
 }
 
+/** the picture a small copy stands for */
+async function wholeOf(ref: RemoteRef, mimeType: string): Promise<Blob> {
+  const got = await bring(ref);
+  if (!got.bytes) throw new Error(t('cloud.files.downloadFailedName', { name: ref.name }));
+  return new Blob([new Uint8Array(got.bytes)], { type: mimeType });
+}
+
 function loadPreview(ref: RemoteRef, mimeType: string): void {
   const key = refKey(ref);
   if (previewing.has(key) || useRemoteFiles.getState().srcs[key]) return;
   previewing.add(key);
   void loader.show(ref, mimeType)
-    .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType); })
+    .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType, p.thumb && !disk() ? () => wholeOf(ref, mimeType) : undefined); })
     .catch((e: unknown) => {
       useRemoteFiles.setState((s) => ({ failed: { ...s.failed, [key]: { n: (s.failed[key]?.n ?? 0) + 1, at: Date.now() } } }));
       console.warn('[cloud] preview', ref.id, errorMessage(e));
@@ -241,7 +280,8 @@ export function useOpenedFile(file: FileAttachment, o: { on: boolean; bytes: boo
   const shown = useFileSrc(file);
   const computer = useRemoteComputer();
   const [opened, setOpened] = useState(NOT_HERE);
-  const bringing = o.on && !!computer && !mock() && (o.bytes || !shown);
+  // one the chat shows from its small copy is brought whole
+  const bringing = o.on && !!computer && !mock() && (o.bytes || !shown || isSmall(shown));
   useEffect(() => {
     if (!bringing) return;
     let alive = true;

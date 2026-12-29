@@ -14,13 +14,14 @@
  * chats as before.
  */
 import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
-import type { DeviceBrowser, DeviceIdentity, FileAttachment } from '@appubot/protocol';
+import type { DeviceBrowser, DeviceIdentity, FileAttachment, MethodParams } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
 import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { macName } from '../../lib/macName';
 import { IS_WEB } from '../../lib/platform';
 import { useCloud } from '../cloud/cloudAccount';
+import { packFile, packPicture, packedName } from '../cloud/pictures';
 
 /** the backend's word for a ticket it won't give: the person has to act (sign in, choose a plan), so no retry */
 const REFUSALS = new Set(['unauthorized', 'signed_out', 'brain_off', 'free_ended', 'forbidden']);
@@ -157,6 +158,35 @@ const CARD_PAGE = /^\/(?:dashboard-)?pages\/[\w-]+\?[\w.=&%-]+$/;
 export const cardPageUrl = (base: string, path: string, dark: boolean): string | null =>
   (CARD_PAGE.test(path) ? `${brainGatewayBase(base)}${path}&theme=${dark ? 'dark' : 'light'}` : null);
 
+function fromBase64(data: string): Uint8Array {
+  const bin = atob(data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** a picture that went up from here, by its file: whoever shows it needn't fetch it (features/cloud/remoteFiles.ts) */
+type PictureSent = (account: string | undefined, id: string, bytes: Uint8Array, mimeType: string) => void;
+let pictureSent: PictureSent | null = null;
+export function onPictureSent(fn: PictureSent): void { pictureSent = fn; }
+
+/** a message's pictures packed one by one, so large photos aren't all open at once */
+async function packed(images: MethodParams<'chat.send'>['images']): Promise<{ mimeType: string; data: string; bytes: Uint8Array }[]> {
+  const out: { mimeType: string; data: string; bytes: Uint8Array }[] = [];
+  for (const x of images ?? []) {
+    const bytes = fromBase64(x.data);
+    const webp = await packPicture(bytes, x.mimeType);
+    const now = webp && new Uint8Array(await webp.arrayBuffer());
+    out.push(now ? { mimeType: 'image/webp', data: toBase64(now), bytes: now } : { mimeType: x.mimeType, data: x.data, bytes });
+  }
+  return out;
+}
+
 /** how long the brain may take to say hello: it is always up, but a cold object and a ticket come first */
 const CONNECT_TIMEOUT_MS = 20_000;
 
@@ -164,7 +194,7 @@ const CONNECT_TIMEOUT_MS = 20_000;
  * The brain's client: the computer's gateway client over the plain socket, with `fetch` for its files (the
  * window's blobs, cloudClient.ts) and `upload` through `/api/files` as a computer takes one.
  */
-export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[] } = {}): GatewayLike & { wireFetch: typeof fetch } & Pick<GatewayClient, 'retell'> {
+export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { appVersion?: string; features?: readonly string[]; account?: string } = {}): GatewayLike & { wireFetch: typeof fetch } & Pick<GatewayClient, 'retell'> {
   const device: DeviceIdentity = {
     id: IS_WEB ? t.deviceId() : 'pending',
     name: IS_WEB ? 'AppuBot on the web' : macName(),
@@ -193,17 +223,38 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
     }),
     log: (...args: unknown[]) => console.warn('[brain]', ...args),
   });
+  const call = client.call.bind(client) as GatewayLike['call'];
+  const sent = (id: string, bytes: Uint8Array, mimeType: string) => { if (mimeType.startsWith('image/')) pictureSent?.(o.account, id, bytes, mimeType); };
   return Object.assign(client, {
     wireFetch: t.fetch,
+    // in a browser a message's pictures are packed on their way out
+    ...(IS_WEB ? {
+      call: (async (method, params, opts) => {
+        const p = params as MethodParams<'chat.send'> | undefined;
+        if (method !== 'chat.send' || !p?.images?.length) return call(method, params, opts);
+        const images = await packed(p.images);
+        const r = await call('chat.send', { ...p, images: images.map(({ mimeType, data }) => ({ mimeType, data })) }, opts);
+        const ids = r.userMessage.parts.flatMap((x) => (x.type === 'image' ? [/^\/files\/([^/?#]+)/.exec(x.url ?? '')?.[1]] : []));
+        if (ids.length === images.length) ids.forEach((id, i) => { if (id) sent(id, images[i]!.bytes, images[i]!.mimeType); });
+        return r;
+      }) as GatewayLike['call'],
+      prepare: (file: Blob) => { if (file.type.startsWith('image/')) void packFile(file); },
+    } : {}),
     // the web's gateway has an address a frame can load; the desktop's is reached through main only
     ...(t.base.startsWith('http') ? { pageUrl: (path: string, dark: boolean) => cardPageUrl(t.base, path, dark) } : {}),
-    upload: async (file: Blob, name: string): Promise<FileAttachment> => {
+    upload: async (given: Blob, givenName: string): Promise<FileAttachment> => {
+      const picture = IS_WEB && given.type.startsWith('image/');
+      const webp = picture ? await packFile(given) : null;
+      const file = webp ?? given;
+      const name = webp ? packedName(givenName, webp.type) : givenName;
       const form = new FormData();
       form.append('file', file, name);
       const req = new Request('https://brain.invalid/api/files', { method: 'POST', body: form });
       const r = await t.fetch('/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
       if (!r.ok) throw new Error(`Upload failed (${r.status})`);
-      return (await r.json()) as FileAttachment;
+      const kept = (await r.json()) as FileAttachment;
+      if (picture) sent(kept.id, new Uint8Array(await file.arrayBuffer()), file.type);
+      return kept;
     },
   });
 }
