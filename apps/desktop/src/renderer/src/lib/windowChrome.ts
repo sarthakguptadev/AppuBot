@@ -74,7 +74,7 @@ function watchButtonTint(): () => void {
   };
   const soon = (): void => { if (!frame) frame = requestAnimationFrame(check); };
   const seen = new MutationObserver(soon);
-  seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'data-state', 'open'] });
+  seen.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'data-state', 'open', 'data-in', 'hidden'] });
   addEventListener('resize', soon);
   // main puts the theme's own colour back when the system theme changes: say it again after
   const off = api.onNativeTheme(() => { sent = ''; soon(); });

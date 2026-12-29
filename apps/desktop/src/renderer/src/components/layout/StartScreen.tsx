@@ -1,4 +1,4 @@
-// The web app's loading screen as React sees it (web.html's `#start`, web/startScreen.ts): when the logo leaves, and what
+// The loading screen as React sees it (the page's `#start`, web/startScreen.ts): when the logo leaves, and what
 // is said under it.
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../lib/i18n';
@@ -21,7 +21,7 @@ export function chatIsRead(s: AppState): boolean {
   return !s.selectedThreadId || !!convo?.failed || ((!!convo?.loaded || !!convo?.ids.length) && !askComing(s));
 }
 
-/** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it (off the web, nothing). */
+/** What opens is drawn (`page`: a page in the chat's place): put beside it, the logo leaves it. */
 export function StartDone({ page }: { page?: string | null }): null {
   const chat = useStore(chatIsRead);
   useLayoutEffect(() => endStart(page, chat), [page, chat]);

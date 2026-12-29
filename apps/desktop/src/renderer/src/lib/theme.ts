@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { applyPalette, takeOldBackground } from './appearance';
 import { native } from './native';
+import { IS_WEB } from './platform';
 import { macSettingsOf, setState, useStore } from './store';
 import { updateMacSettings } from './thisMac';
 
-/** what the web app's page started in (web/scheme-v1.js), which holds until the settings are known */
+/** what the page started in (web/scheme-v1.js, the desktop's web/start.js), which holds until the settings are known */
 const STARTED = typeof document === 'undefined' ? undefined : document.documentElement.dataset.scheme as 'light' | 'dark' | undefined;
 
 /** The colour scheme is this app's own: this Mac's setting, also with an AppuBot computer on screen (lib/thisMac.ts). */
@@ -39,6 +40,10 @@ export function useThemeSync(): void {
   }, [dark]);
 
   const loaded = useStore((s) => !!macSettingsOf(s));
+  // what the desktop window's page starts in next time (web/start.js)
+  useEffect(() => {
+    if (loaded && !IS_WEB) try { localStorage.setItem('appubot:scheme', pref); } catch { /* storage off: it starts in the system's */ }
+  }, [loaded, pref]);
   const palette = useStore((s) => macSettingsOf(s)?.palette);
   const custom = useStore((s) => macSettingsOf(s)?.customThemes);
   useEffect(() => {

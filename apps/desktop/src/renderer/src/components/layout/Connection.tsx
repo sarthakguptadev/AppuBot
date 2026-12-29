@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCw, WifiOff } from '../ui/icons';
 import { Button, Icon, Logo, Spinner } from '../ui';
-import './splash.css';
 import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
@@ -67,8 +66,8 @@ export function ConnectionOverlay() {
 }
 
 /**
- * The loading screen. On the web the page's own logo is up already (web.html, web/startScreen.ts), so it only adds words
- * under it when it takes long or fails; elsewhere one flat colour edge to edge, the chat's own, with the icon.
+ * The loading screen. The page's own logo is up already (web/startScreen.ts), so it only adds words under it when it
+ * takes long or fails; where the page has none (the Dashboard's window), one flat colour, the chat's own.
  */
 export function Splash({ error }: { error?: string }) {
   const t = useT();
@@ -80,20 +79,15 @@ export function Splash({ error }: { error?: string }) {
       </StartWords>
     ) : <div className="h-full"><StartSlow /></div>;
   }
-  // the web, once the app was in: the same logo again
+  // once the app was in: the same logo again
   const logo = error ? '' : startLogo();
-  if (logo) return <div role="status" aria-label={t('ui.loading')} className="relative h-full bg-content"><div aria-hidden className="appu" dangerouslySetInnerHTML={{ __html: logo }} /></div>;
+  if (logo) return <div role="status" aria-label={t('ui.loading')} className="drag relative h-full bg-content"><div aria-hidden className="appu" dangerouslySetInnerHTML={{ __html: logo }} /></div>;
   return (
     <div className="drag relative bg-content flex h-full items-center justify-center overflow-hidden">
       <div className="no-drag relative flex flex-col items-center gap-4 text-center">
-        {error ? <Logo size={48} /> : (
-          // starting: the icon comes alive instead of a spinner (splash.css)
-          <div role="status" aria-label={t('ui.loading')} className="splash-appu" style={{ '--s': '64px' } as React.CSSProperties}>
-            <div className="splash-appu-eyes"><span className="splash-appu-eye" /><span className="splash-appu-eye" /></div>
-          </div>
-        )}
         {error ? (
           <>
+            <Logo size={48} />
             <p className="max-w-[360px] text-copy text-muted">{t('nav.conn.gatewayError', { error })}</p>
             <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{t('nav.conn.relaunch')}</Button>
           </>
