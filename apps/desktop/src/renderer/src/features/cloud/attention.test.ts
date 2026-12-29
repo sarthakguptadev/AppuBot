@@ -4,7 +4,7 @@
  * computer), cleared when the computer comes on screen.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CloudAccountView, CloudNotice } from '@appubot/protocol';
+import type { CloudAccountView, CloudNotice, CloudSaid } from '@appubot/protocol';
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -32,6 +32,7 @@ vi.mock('./cloudAccount', async (orig) => ({
 const { NO_MAC_WAITING, macLeft, macNeeds, macWaitingAfter, noticeSources, openNoticesAfter, useAttention, watchAttention } = await import('./attention');
 const { useCloud } = await import('./cloudAccount');
 const { useCloudLink } = await import('./cloudClient');
+const { getState, setState } = await import('../../lib/store');
 
 /** a fresh mock account (the mock keeps its team between calls) */
 const mockCloudView = async (state: Parameters<typeof import('../../dev/mockCloud').mockCloudView>[0]): Promise<CloudAccountView> => {
@@ -234,5 +235,62 @@ describe('watchAttention', () => {
     await settle();
     expect(noticeCalls).toEqual([]);
     expect(useAttention.getState().needs).toEqual({});
+  });
+
+  describe('a cloud the core is connected to', () => {
+    const view = { signedIn: true, paired: false, brain: true, brainWire: true, teams: [{ team: { id: 'acc_sam', name: 'Sam' }, computer: { state: 'stopped', noticeSeq: 0 }, paired: false, brain: true }] } as unknown as CloudAccountView;
+    const said = (over: Partial<CloudSaid> = {}): CloudSaid => ({ computer: 'cloud', id: 'ntf_1', title: 'Scout', body: 'Which one?', level: 'warning', kind: 'question', threadId: 'thr_1', hidden: false, ...over });
+    beforeEach(() => { setState({ toasts: [] }); useCloud.setState({ view }); });
+
+    it('its notice shows while another computer is on screen, and opens that chat there', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      expect(getState().toasts).toMatchObject([{ id: 'ntf_1', title: 'Scout', body: 'Which one?', level: 'warning', threadId: 'thr_1', computer: 'cloud' }]);
+      mac('cloudAccount.notice', said({ id: 'ntf_2', computer: 'cloud:acc_sam', groupId: 'g_1', threadId: undefined }));
+      expect(getState().toasts.at(-1)).toMatchObject({ id: 'ntf_2', groupId: 'g_1', computer: 'cloud:acc_sam' });
+      expect(useAttention.getState().needs).toEqual({ cloud: true, 'cloud:acc_sam': true });
+    });
+
+    it('one asking marks it until that chat says something else', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      mac('cloudAccount.notice', said({ id: 'ntf_2', kind: undefined, level: 'success', threadId: 'thr_2' }));
+      expect(useAttention.getState().needs).toEqual({ cloud: true });
+      mac('cloudAccount.notice', said({ id: 'ntf_3', kind: undefined, level: 'success' }));
+      expect(useAttention.getState().needs).toEqual({});
+    });
+
+    it('a notice about no chat marks nothing', () => {
+      start();
+      mac('cloudAccount.notice', said({ kind: undefined, threadId: undefined, title: 'AppuBot' }));
+      expect(useAttention.getState().needs).toEqual({});
+      expect(getState().toasts).toHaveLength(1);
+    });
+
+    it('with the window hidden the OS has it: only the mark', () => {
+      start();
+      mac('cloudAccount.notice', said({ hidden: true }));
+      expect(getState().toasts).toEqual([]);
+      expect(useAttention.getState().needs).toEqual({ cloud: true });
+    });
+
+    it('the cloud on screen says its own, and coming on screen clears its mark', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      show('cloud');
+      expect(useAttention.getState().needs).toEqual({});
+      setState({ toasts: [] });
+      mac('cloudAccount.notice', said({ id: 'ntf_2' }));
+      expect(getState().toasts).toEqual([]);
+      show('local');
+      expect(useAttention.getState().needs).toEqual({});
+    });
+
+    it('signed out, nothing waits there', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      useCloud.setState({ view: { signedIn: false, paired: false } as never });
+      expect(useAttention.getState().needs).toEqual({});
+    });
   });
 });
