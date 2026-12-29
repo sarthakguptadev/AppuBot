@@ -1,4 +1,4 @@
-// The window's top row, over every page (TAB_ROW): AppuBot's mark over the rail; fold the list, back and forward beside the first tab; then what is open as
+// The window's top row, over every page (TAB_ROW): AppuBot's mark over the rail, in the box and corners of the rail's own buttons; fold the list, back and forward beside the first tab; then what is open as
 // tabs (chatTabState.ts keeps them) and + for a new one. The tabs start where the page does beside the list, so they
 // stand in one place whatever page shows and move only with the list's fold. A click shows a tab; its ×, a middle click,
 // Delete or its menu closes it, except the last one, which stays; it's dragged along the row (or moved with ⌥⇧← →). The
@@ -232,7 +232,7 @@ export function TabRow() {
 
   return (
     <header className="tab-row">
-      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={26} /></span>
+      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={36} className="rounded-control" /></span>
       <RowStart />
       <div ref={list} role="tablist" aria-label={t('tabs.open')} className="tab-row-list">
         {tabs.map(({ id, at }) => <PlaceTab key={id} at={at} {...shell(id)} />)}
