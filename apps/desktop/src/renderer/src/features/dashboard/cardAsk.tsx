@@ -89,14 +89,14 @@ export function NetworkAsk({ card, onDone }: { card: DashboardCard; onDone?: () 
   );
 }
 
-/** what the person didn't allow, at the card's foot */
+/** what the person didn't allow, at the card's foot: Ask again goes under the line where the two don't fit side by side */
 export function Refused({ card, onAskAgain }: { card: DashboardCard; onAskAgain: () => void }) {
   const t = useT();
   const line = t(card.refused ? 'dashboard.refreshRefused' : 'dashboard.networkRefused');
   return (
-    <div className="flex h-6 shrink-0 items-center">
-      <span title={line} className="min-w-0 flex-1 truncate text-note text-[var(--page-muted)]">{line}</span>
-      <Button size="xs" variant="ghost" className="-me-2 shrink-0 px-2" onClick={onAskAgain}>{t('dashboard.askAgain')}</Button>
+    <div className="-mb-1 flex shrink-0 flex-wrap items-center">
+      <span className="flex-auto text-note leading-[14px] text-[var(--page-muted)]">{line}</span>
+      <Button size="xs" variant="ghost" className="-my-1 ms-auto -me-2 px-2" onClick={onAskAgain}>{t('dashboard.askAgain')}</Button>
     </div>
   );
 }

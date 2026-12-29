@@ -103,7 +103,7 @@ export class TelegramRunner {
     const c = this.stored();
     if (!c.enabled || !c.token || resting(this.ctx, this.ctx.s.bots.get(c.botId ?? ''))) return;
     // tests give the core a fetch of their own (`deps.fetch`): Telegram's API goes through it too
-    const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch as ApiClientOptions['fetch'] } : {}) } });
+    const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch as unknown as ApiClientOptions['fetch'] } : {}) } });
     try {
       const me = await this.getMe(bot);
       bot.botInfo = me; // so grammY's own start doesn't ask again

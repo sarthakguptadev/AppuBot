@@ -375,7 +375,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
           />
         </header>
         <div className="relative min-h-0 flex-1">
-          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', askingSource && 'invisible')}>
+          {/* over a refusal's line a number's caption is left out where it has no room: it wraps into a column out of sight */}
+          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', askingSource && 'invisible', refused && card.kind === 'number' && 'overflow-hidden *:h-full *:flex-wrap')}>
             <CardBody card={card} />
           </div>
           {askingSource ? <SourceAsk card={card} onDone={answered} /> : null}
