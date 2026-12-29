@@ -295,7 +295,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     const kept = draftExtras(draftKey);
     setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
     recall.current = null;
-    if (autoFocus) ta.current?.focus();
+    // (Settings can bring this chat up behind itself: the keyboard stays in Settings)
+    if (autoFocus && getState().settingsSection === null) ta.current?.focus();
     return () => keepDraftExtras(draftKey, extras.current);
   }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
