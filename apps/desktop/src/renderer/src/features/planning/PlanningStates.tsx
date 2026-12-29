@@ -2,13 +2,12 @@
 // clocks change in the days on screen, and a drawing with a button when there are no routines at all.
 import type { CSSProperties } from 'react';
 import type { Bot } from '@appubot/protocol';
-import { intlLocale } from '@appubot/chat-core';
+import { intlLocale, nextDay } from '@appubot/chat-core';
 import { ArtCard, ArtFace, EmptyPage } from '../../components/layout/EmptyPage';
 import { BotAvatar, Button, Menu, cn } from '../../components/ui';
 import { CHECK_PATH, Plus } from '../../components/ui/icons';
 import { ui } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { nextDay } from './plan';
 import './planning.css';
 
 /** the first day on screen whose clock changes (its offset at its start differs from the next day's), if any */

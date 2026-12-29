@@ -284,6 +284,9 @@ importers:
       '@appubot/protocol':
         specifier: workspace:*
         version: link:../protocol
+      croner:
+        specifier: ^10.0.0
+        version: 10.0.1
     devDependencies:
       typescript:
         specifier: ^5.9.0

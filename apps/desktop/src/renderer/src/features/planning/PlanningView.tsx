@@ -1,10 +1,10 @@
-// Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
+// Planning: every bot's routines on a calendar, a day, a week or a month at a time (chat-core's planning.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
 // The app has a top bar for the steps and the views; the web has one row over the calendar for them and the range.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
-import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
+import { clockTime, intlLocale, routineScheduleText, byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
@@ -23,7 +23,6 @@ import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
 import { ClockBand, PlanError, PlanSkeleton, PlanStart, clockChangeIn } from './PlanningStates';
-import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from './plan';
 import { NOWHERE } from '../../lib/said';
 
 type View = 'day' | 'week' | 'month';

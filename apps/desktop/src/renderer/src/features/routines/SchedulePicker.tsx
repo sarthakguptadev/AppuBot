@@ -1,15 +1,13 @@
 // A routine's schedule as one line that reads as a sentence (Weekly on Sat at 4:00 PM): each part a chip with its
-// choices, then one line below with the next run, a hint or what is wrong. The state behind it is scheduleSentence.ts.
+// choices, then one line below with the next run, a hint or what is wrong. The state behind it is chat-core's scheduleSentence.ts.
 // The older fields below (SchedState) are the workflow trigger's.
-import { Cron } from 'croner';
-import { clockTime, cronToSpec, intlLocale, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { clockTime, cronToSpec, intlLocale, parseTimeValue, specToCron, timeValue, type ScheduleSpec, CRON_MAX, SCHED_KINDS, dateValue, firstRun, hintOf, hourlyMinute, problemOf, switchKind, type ScheduleSentence } from '@appubot/chat-core';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import './schedule.css';
 import { FIELD_HINT, Icon, Menu, cn, type MenuItems } from '../../components/ui';
 import { AlarmClock } from '../../components/ui/icons';
 import { CHIP, DateChip, DayChip, DaysChip, HoursChip, TimeChip, YEARLY_YEAR } from './scheduleParts';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, SCHED_KINDS, cronOfSentence, hourlyMinute, dateValue, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -76,9 +74,9 @@ function fits(row: HTMLElement): boolean {
 }
 
 /** How often and when, as one sentence; `onChange` gets the whole schedule. */
-export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChange: (s: Sentence) => void }) {
+export function SchedulePicker({ value: s, onChange }: { value: ScheduleSentence; onChange: (s: ScheduleSentence) => void }) {
   const t = useT();
-  const set = (p: Partial<Sentence>) => onChange({ ...s, ...p });
+  const set = (p: Partial<ScheduleSentence>) => onChange({ ...s, ...p });
   const row = useRef<HTMLDivElement>(null);
   // the sentence is measured after each change and as its row resizes, and takes the roomiest step that fits
   useLayoutEffect(() => {
@@ -105,16 +103,10 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
   const dayChip = (max: number) => <Chip scroll label={t('routines.dialog.dayOfMonth')} text={String(s.day)} items={range(1, max).map((d) => ({ label: String(d), checked: d === s.day, current: d === s.day, onSelect: () => set({ day: d }) }))} />;
   const kindText = s.kind === 'hourly' && s.every > 1 ? t('planning.sched.everyShort', { hours: s.every }) : t('planning.sched.' + s.kind);
 
-  const cron = cronOfSentence(s);
   const problem = problemOf(s);
   const hint = hintOf(s);
-  let next = '';
-  if (cron) {
-    try {
-      const at = s.kind === 'once' ? new Date(onceAt(s)!) : new Cron(cron, { paused: true }).nextRun();
-      if (at) next = t('planning.sched.nextRun', { date: at.toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' }), time: clockTime(at.getTime()) });
-    } catch { /* a cron the clock can't read: no next run to show */ }
-  }
+  const at = firstRun(s);
+  const next = at === null ? '' : t('planning.sched.nextRun', { date: new Date(at).toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' }), time: clockTime(at) });
   const line = problem
     ? { text: problem === 'pickDay' ? t('routines.dialog.pickDay') : problem === 'cronBad' ? t('planning.sched.hint.cronFields') : t('planning.sched.problem.' + problem), bad: true }
     : hint ? { text: t('planning.sched.hint.' + hint, { day: s.day }), bad: false }

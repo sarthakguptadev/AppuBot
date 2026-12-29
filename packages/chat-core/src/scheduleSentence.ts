@@ -1,7 +1,7 @@
 // A routine's schedule as one sentence (Weekly on Sat at 4:00 PM): its kind, and the parts that kind reads, kept as the
 // person switches kinds. Every repeating kind is a cron the computer runs; one this can't read back stays Custom. Once
 // is a date and a time (the routine's `once`).
-import { parseTimeValue, timeValue } from '@appubot/chat-core';
+import { parseTimeValue, timeValue } from './schedule';
 
 export type SchedKind = 'once' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 export const SCHED_KINDS: SchedKind[] = ['once', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'custom'];
@@ -15,7 +15,7 @@ export const CRON_MAX = 255;
 
 export interface HoursWindow { start: string; end: string }
 
-export interface Sentence {
+export interface ScheduleSentence {
   kind: SchedKind;
   /** HH:MM, for once, daily, weekly, monthly and yearly */
   time: string;
@@ -41,7 +41,7 @@ export interface Sentence {
 /** a day as YYYY-MM-DD, here */
 export const dateValue = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, window: { start: '09:00', end: '18:00' }, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
+export const DEFAULT_SENTENCE: ScheduleSentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, window: { start: '09:00', end: '18:00' }, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
 
 const num = (s: string, min: number, max: number): number | null => (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max ? Number(s) : null);
 
@@ -75,9 +75,9 @@ function dayField(days: number[]): string {
 export const daysIn = (month: number): number => new Date(2024, month, 0).getDate();
 
 /** A cron read back as a sentence; a shape this can't show is Custom, with its cron kept. */
-export function sentenceFrom(cron: string): Sentence {
-  const base: Sentence = { ...DEFAULT_SENTENCE, cron: cron.trim() };
-  const custom: Sentence = { ...base, kind: 'custom' };
+export function sentenceFrom(cron: string): ScheduleSentence {
+  const base: ScheduleSentence = { ...DEFAULT_SENTENCE, cron: cron.trim() };
+  const custom: ScheduleSentence = { ...base, kind: 'custom' };
   const f = cron.trim().split(/\s+/);
   if (f.length !== 5) return custom;
   const [mi, ho, dom, mon, dow] = f as [string, string, string, string, string];
@@ -115,14 +115,14 @@ export function sentenceFrom(cron: string): Sentence {
 }
 
 /** A routine's schedule as a sentence: a one-off's date and time, else its cron read back. */
-export function sentenceOf(r: { schedule: string; once?: number | null }): Sentence {
+export function sentenceOf(r: { schedule: string; once?: number | null }): ScheduleSentence {
   if (r.once == null) return sentenceFrom(r.schedule);
   const d = new Date(r.once);
   return { ...DEFAULT_SENTENCE, kind: 'once', date: dateValue(r.once), time: timeValue(d.getHours(), d.getMinutes()), cron: r.schedule };
 }
 
 /** a one-off's time, here (null for a date that doesn't exist) */
-export function onceAt(s: Pick<Sentence, 'date' | 'time'>): number | null {
+export function onceAt(s: Pick<ScheduleSentence, 'date' | 'time'>): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date);
   const t = parseTimeValue(s.time);
   if (!m || !t) return null;
@@ -133,7 +133,7 @@ export function onceAt(s: Pick<Sentence, 'date' | 'time'>): number | null {
 export type SchedProblem = 'pickDay' | 'noDate' | 'past' | 'cronMissing' | 'cronLong' | 'cronBad';
 
 /** what keeps a sentence from being a schedule, if anything */
-export function problemOf(s: Sentence, now = Date.now()): SchedProblem | null {
+export function problemOf(s: ScheduleSentence, now = Date.now()): SchedProblem | null {
   if (s.kind === 'once') {
     const at = onceAt(s);
     return at === null ? 'noDate' : at <= now ? 'past' : null;
@@ -151,7 +151,7 @@ export function problemOf(s: Sentence, now = Date.now()): SchedProblem | null {
 }
 
 /** a line worth knowing about a schedule that works: a monthly day some months lack, or the fields of a cron */
-export function hintOf(s: Sentence): 'monthSkips' | 'leapDay' | 'cronFields' | null {
+export function hintOf(s: ScheduleSentence): 'monthSkips' | 'leapDay' | 'cronFields' | null {
   if (s.kind === 'monthly' && s.day > 28) return 'monthSkips';
   if (s.kind === 'yearly' && s.month === 2 && s.day === 29) return 'leapDay';
   if (s.kind === 'custom') return 'cronFields';
@@ -163,10 +163,10 @@ const minutesOf = (v: string) => { const t = parseTimeValue(v) ?? { hour: 0, min
 const windowEnd = (w: HoursWindow) => { const end = minutesOf(w.end); return end < minutesOf(w.start) ? end + 1440 : end; };
 
 /** the minute past the hour an hourly sentence runs at: its window's start's, else its own */
-export const hourlyMinute = (s: Pick<Sentence, 'window' | 'minute'>): number => (s.window ? minutesOf(s.window.start) % 60 : s.minute);
+export const hourlyMinute = (s: Pick<ScheduleSentence, 'window' | 'minute'>): number => (s.window ? minutesOf(s.window.start) % 60 : s.minute);
 
 /** how many times a day an hourly sentence runs */
-export function runsPerDay(s: Pick<Sentence, 'window' | 'every'>): number {
+export function runsPerDay(s: Pick<ScheduleSentence, 'window' | 'every'>): number {
   const step = Math.max(1, s.every) * 60;
   return s.window ? Math.floor((windowEnd(s.window) - minutesOf(s.window.start)) / step) + 1 : Math.floor(1439 / step) + 1;
 }
@@ -175,7 +175,7 @@ export function runsPerDay(s: Pick<Sentence, 'window' | 'every'>): number {
  * An hourly sentence as cron: every `every` hours all day, or from its window's first hour to the last whole step
  * before its end. A window past midnight is two ranges, the morning one keeping the same step (every step divides 24).
  */
-function hourlyCron(s: Sentence): string {
+function hourlyCron(s: ScheduleSentence): string {
   const minute = hourlyMinute(s);
   const step = s.every > 1 ? `/${s.every}` : '';
   let hours = `*${step}`;
@@ -191,7 +191,7 @@ function hourlyCron(s: Sentence): string {
 }
 
 /** The cron for a sentence (a one-off's: its minute on its day), or null while it has a problem. */
-export function cronOfSentence(s: Sentence, now = Date.now()): string | null {
+export function cronOfSentence(s: ScheduleSentence, now = Date.now()): string | null {
   if (problemOf(s, now)) return null;
   if (s.kind === 'custom') return s.cron.trim();
   if (s.kind === 'once') { const d = new Date(onceAt(s)!); return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *`; }
@@ -209,7 +209,7 @@ export function cronOfSentence(s: Sentence, now = Date.now()): string | null {
  * What a routine is sent: its cron and, for a one-off, its time. `was`: the routine as it was, whose one-off is
  * cleared (null) when it now repeats. Null while the sentence has a problem.
  */
-export function scheduleFields(s: Sentence, was?: { once?: number | null }, now = Date.now()): { schedule: string; once?: number | null } | null {
+export function scheduleFields(s: ScheduleSentence, was?: { once?: number | null }, now = Date.now()): { schedule: string; once?: number | null } | null {
   const schedule = cronOfSentence(s, now);
   if (!schedule) return null;
   if (s.kind === 'once') return { schedule, once: onceAt(s)! };
@@ -225,7 +225,7 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
  * once that time has passed); the days so far (a weekly routine's one day), else every day; a monthly or yearly day.
  * Custom starts from the cron so far.
  */
-export function switchKind(s: Sentence, kind: SchedKind, now = Date.now()): Sentence {
+export function switchKind(s: ScheduleSentence, kind: SchedKind, now = Date.now()): ScheduleSentence {
   if (kind === s.kind) return s;
   const today = new Date(now);
   const days = s.kind === 'daily' || s.kind === 'hourly' ? [...s.days].sort((a, b) => a - b) : s.kind === 'weekly' ? [s.weekday] : null;

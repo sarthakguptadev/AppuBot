@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE, cronOfSentence, runsPerDay, hintOf, problemOf, scheduleFields, sentenceFrom, sentenceOf, switchKind, type Sentence } from './scheduleSentence';
+import { DEFAULT_SENTENCE, cronOfSentence, runsPerDay, hintOf, problemOf, scheduleFields, sentenceFrom, sentenceOf, switchKind, type ScheduleSentence } from './scheduleSentence';
 
-const s = (p: Partial<Sentence>): Sentence => ({ ...DEFAULT_SENTENCE, ...p });
+const s = (p: Partial<ScheduleSentence>): ScheduleSentence => ({ ...DEFAULT_SENTENCE, ...p });
 const round = (cron: string) => cronOfSentence(sentenceFrom(cron));
 
 describe('schedule as a sentence', () => {
@@ -64,7 +64,7 @@ describe('schedule as a sentence', () => {
 });
 
 describe('hourly windows', () => {
-  const h = (p: Partial<Sentence>) => s({ kind: 'hourly', days: [0, 1, 2, 3, 4, 5, 6], ...p });
+  const h = (p: Partial<ScheduleSentence>) => s({ kind: 'hourly', days: [0, 1, 2, 3, 4, 5, 6], ...p });
   it('runs all day, or from its window\'s start to the last step before its end', () => {
     expect(cronOfSentence(h({ window: null, every: 1, minute: 20 }))).toBe('20 * * * *');
     expect(cronOfSentence(h({ window: null, every: 3, minute: 0 }))).toBe('0 */3 * * *');

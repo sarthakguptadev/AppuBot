@@ -4,7 +4,8 @@
 // still to come from the schedule; a routine that is switched off shows where it would run, once a day.
 import { Cron } from 'croner';
 import type { Routine, RoutineRun } from '@appubot/protocol';
-import { timeValue } from '@appubot/chat-core';
+import { timeValue } from './schedule';
+import { cronOfSentence, onceAt, type ScheduleSentence } from './scheduleSentence';
 
 /** what a run shows: still to come, a switched-off routine's place, or (from the history) going, done or failed */
 export type RunStatus = 'scheduled' | 'paused' | 'running' | 'completed' | 'failed';
@@ -219,4 +220,13 @@ export function startTime(day: number, now: number, hour?: number): string {
   }
   if (day === today) return timeValue(Math.min(23, new Date(now).getHours() + 1), 0);
   return timeValue(9, 0);
+}
+
+/** When a schedule being picked would first run, on this device's clock; null while it has a problem or never runs. */
+export function firstRun(s: ScheduleSentence, now = Date.now()): number | null {
+  const cron = cronOfSentence(s, now);
+  if (!cron) return null;
+  if (s.kind === 'once') return onceAt(s);
+  try { return new Cron(cron, { paused: true }).nextRun(new Date(now))?.getTime() ?? null; }
+  catch { return null; }
 }
