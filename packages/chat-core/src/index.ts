@@ -87,6 +87,7 @@ export * from './i18n';
 export * from './turnFailure';
 export * from './stepFailure';
 export * from './backups';
+export * from './storagePick';
 export * from './fileKinds';
 export * from './model';
 export * from './dither';

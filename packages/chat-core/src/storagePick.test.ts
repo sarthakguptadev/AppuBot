@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StorageEntry } from '@appubot/protocol';
-import { firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick } from './storagePick';
+import { firstStorageOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick } from './storagePick';
 
 const e = (id: string, bytes: number, at: number, more: Partial<StorageEntry> = {}): StorageEntry => ({ id, name: `${id}.pdf`, bytes, at, ...more });
 const list = [e('a', 10, 3), e('b', 30, 1), e('c', 20, 2, { chat: 'Trip to Goa', botId: 'bot_ada' })];
@@ -9,8 +9,8 @@ describe('storage pick', () => {
   it('orders newest first or largest first', () => {
     expect(orderEntries(list, 'newest').map((x) => x.id)).toEqual(['a', 'c', 'b']);
     expect(orderEntries(list, 'largest').map((x) => x.id)).toEqual(['b', 'c', 'a']);
-    expect(firstOrder('files')).toBe('newest');
-    expect(firstOrder('voice')).toBe('largest');
+    expect(firstStorageOrder('files')).toBe('newest');
+    expect(firstStorageOrder('voice')).toBe('largest');
   });
 
   it('finds by name, chat title or bot name, every word', () => {

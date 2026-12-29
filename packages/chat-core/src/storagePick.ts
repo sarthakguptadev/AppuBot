@@ -1,14 +1,13 @@
 // Settings › Storage, a part's own list: what is picked, what a search shows, and what deleting the picked would take.
-// Pure, so the section only draws it.
 import type { StorageEntry, StoragePartId } from '@appubot/protocol';
 
 /** files can be seen newest first or largest first; the other parts are always largest first */
 export type StorageOrder = 'newest' | 'largest';
 
 /** a list this long gets a search (files) */
-export const SEARCH_FROM = 8;
+export const STORAGE_SEARCH_FROM = 8;
 /** how many entries show before "Show more", and how many more each press adds */
-export const PAGE = 50;
+export const STORAGE_PAGE = 50;
 
 /** the entries in the order they show */
 export function orderEntries(entries: readonly StorageEntry[], order: StorageOrder): StorageEntry[] {
@@ -52,7 +51,7 @@ export function keepPicked(picked: ReadonlySet<string>, entries: readonly Storag
   return new Set([...picked].filter((id) => ids.has(id)));
 }
 
-export interface Picked {
+export interface PickedEntries {
   entries: StorageEntry[];
   count: number;
   bytes: number;
@@ -63,7 +62,7 @@ export interface Picked {
 }
 
 /** what deleting the picked would take */
-export function pickedOf(entries: readonly StorageEntry[], picked: ReadonlySet<string>): Picked {
+export function pickedOf(entries: readonly StorageEntry[], picked: ReadonlySet<string>): PickedEntries {
   const chosen = entries.filter((e) => picked.has(e.id));
   const inUse = chosen.filter((e) => e.inUse);
   return {
@@ -76,4 +75,4 @@ export function pickedOf(entries: readonly StorageEntry[], picked: ReadonlySet<s
 }
 
 /** the order a part's list starts in */
-export const firstOrder = (part: StoragePartId): StorageOrder => (part === 'files' || part === 'logs' ? 'newest' : 'largest');
+export const firstStorageOrder = (part: StoragePartId): StorageOrder => (part === 'files' || part === 'logs' ? 'newest' : 'largest');
