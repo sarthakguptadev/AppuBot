@@ -26,8 +26,8 @@ export const PUSH_HEADER = { key: 'x-push-key', nonce: 'x-push-nonce', sig: 'x-p
 /** what the relay takes in one request (bigger is refused, longer texts are cut) */
 export const PUSH_LIMITS = { messages: 10, bodyBytes: 32 * 1024, title: 120, text: 400, token: 4096, id: 64 } as const;
 
-/** What a tap needs: the notice, its kind, the phone's own id on that computer (names the pairing), the chat. */
-export interface PushData { nid: string; kind: PushKind; deviceId: string; threadId?: string; botId?: string }
+/** What a tap needs: the notice, its kind, the phone's own id on that computer (names the pairing), the chat, or the workflow it is about. */
+export interface PushData { nid: string; kind: PushKind; deviceId: string; threadId?: string; botId?: string; workflowId?: string }
 
 export interface PushMessage {
   token: string;
