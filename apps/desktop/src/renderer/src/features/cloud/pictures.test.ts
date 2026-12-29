@@ -31,30 +31,32 @@ describe('packing a picture', () => {
     expect(packable(big(), 'image/png')).toBe(true);
     expect(packable(big(['\u0089PNG....IHDR....acTL']), 'image/png')).toBe(false);
     for (const type of ['image/gif', 'image/svg+xml', 'image/webp', 'image/heic', 'application/pdf']) expect(packable(big(), type), type).toBe(false);
-    expect(packable(big().subarray(0, PACK_FROM - 1), 'image/jpeg')).toBe(false);
+    expect(packable(big().subarray(0, PACK_FROM), 'image/jpeg')).toBe(false);
   });
 
   test('keeps the picture’s size, and is taken only when clearly smaller', async () => {
-    const asked = browser({ size: () => PACK_FROM });
+    const asked = browser({ size: () => PACK_FROM + 1 });
     const out = await packPicture(big(), 'image/jpeg');
-    expect(out).toMatchObject({ type: 'image/webp', size: PACK_FROM });
+    expect(out).toMatchObject({ type: 'image/webp', size: PACK_FROM + 1 });
     expect(asked).toEqual([{ type: 'image/webp', quality: 0.85, w: 4032, h: 3024, space: undefined }]);
-    browser({ size: () => PACK_FROM * 3.5 });
-    expect(await packPicture(big(), 'image/jpeg')).toBeNull();
+    for (const size of [PACK_FROM * 3.5, PACK_FROM]) {
+      browser({ size: () => size });
+      expect(await packPicture(big(), 'image/jpeg'), `${size}`).toBeNull();
+    }
   });
 
   test('a drawn picture goes without any loss when that costs little', async () => {
-    browser({ size: (_, q) => (q === 1 ? 1200 : 1000) });
-    expect((await packPicture(big(), 'image/png'))!.size).toBe(1200);
-    browser({ size: (_, q) => (q === 1 ? 5000 : 1000) });
-    expect((await packPicture(big(), 'image/png'))!.size).toBe(1000);
+    browser({ size: (_, q) => (q === 1 ? 240_000 : 200_000) });
+    expect((await packPicture(big(), 'image/png'))!.size).toBe(240_000);
+    browser({ size: (_, q) => (q === 1 ? 400_000 : 200_000) });
+    expect((await packPicture(big(), 'image/png'))!.size).toBe(200_000);
   });
 
   test('a file is packed once, ahead of its send', async () => {
-    const asked = browser({ size: () => 1000 });
+    const asked = browser({ size: () => 200_000 });
     const file = new Blob([big() as BlobPart], { type: 'image/jpeg' });
     const made = packFile(file);
-    expect((await made)!.size).toBe(1000);
+    expect((await made)!.size).toBe(200_000);
     expect(packFile(file)).toBe(made);
     expect(asked).toHaveLength(1);
   });

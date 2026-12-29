@@ -6,8 +6,8 @@
  */
 import { IMAGE_SOURCE_MAX } from '@appubot/chat-core';
 
-/** a picture under this is as small as it needs to be */
-export const PACK_FROM = 64 * 1024;
+/** a picture up to this is as small as it needs to be: an account keeps no small copy of one, and a Word file can't hold it as WebP */
+export const PACK_FROM = 150 * 1024;
 /** a packed picture is kept when it takes this share of the original at most */
 export const PACK_GAIN = 0.8;
 /** WebP goes no further than this on an edge */
@@ -42,7 +42,7 @@ export const isP3 = (b: Uint8Array): boolean => has(b, 'Display P3', 256 * 1024)
 
 /** Whether a picture may be packed: a still PNG, JPEG or BMP worth the work. */
 export const packable = (b: Uint8Array, type: string): boolean =>
-  b.length >= PACK_FROM && b.length <= IMAGE_SOURCE_MAX && (/^image\/(jpe?g|bmp)$/i.test(type) || (/^image\/png$/i.test(type) && !moves(b)));
+  b.length > PACK_FROM && b.length <= IMAGE_SOURCE_MAX && (/^image\/(jpe?g|bmp)$/i.test(type) || (/^image\/png$/i.test(type) && !moves(b)));
 
 /** The size a small copy is drawn at. */
 export function smallSize(width: number, height: number): { width: number; height: number } {
@@ -82,7 +82,7 @@ export async function packPicture(bytes: Uint8Array, type: string): Promise<Blob
       const exact = await make(1);
       if (exact.size <= out.size * LOSSLESS_MORE) out = exact;
     }
-    return out.size <= bytes.length * PACK_GAIN ? out : null;
+    return out.size > PACK_FROM && out.size <= bytes.length * PACK_GAIN ? out : null;
   } catch { return null; } finally { bmp.close(); }
 }
 
@@ -112,11 +112,17 @@ export async function smallPicture(bytes: Uint8Array, type: string): Promise<Blo
   const bmp = await open(bytes, type);
   if (!bmp) return null;
   try {
-    const { width, height } = smallSize(bmp.width, bmp.height);
-    const drawn = draw(bmp, width, height, isP3(bytes));
-    if (!drawn) return null;
-    const png = !/^image\/jpe?g$/i.test(type) && seeThrough(drawn.pen, width, height);
-    const out = await drawn.canvas.convertToBlob(png ? { type: 'image/png' } : { type: 'image/jpeg', quality: 0.82 });
-    return out.size <= SMALL_MAX && out.size < bytes.length ? out : null;
+    const full = smallSize(bmp.width, bmp.height);
+    // a see-through one can weigh more as a PNG than the whole picture does as WebP: it is drawn smaller until it doesn't
+    for (const k of [1, 0.7, 0.5]) {
+      const width = Math.max(1, Math.round(full.width * k));
+      const height = Math.max(1, Math.round(full.height * k));
+      const drawn = draw(bmp, width, height, isP3(bytes));
+      if (!drawn) return null;
+      const png = !/^image\/jpe?g$/i.test(type) && seeThrough(drawn.pen, width, height);
+      const out = await drawn.canvas.convertToBlob(png ? { type: 'image/png' } : { type: 'image/jpeg', quality: 0.82 });
+      if (out.size <= SMALL_MAX && out.size < bytes.length) return out;
+    }
+    return null;
   } catch { return null; } finally { bmp.close(); }
 }
