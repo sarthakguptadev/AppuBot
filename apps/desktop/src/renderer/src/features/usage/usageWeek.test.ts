@@ -51,6 +51,15 @@ beforeEach(() => {
 });
 afterEach(async () => { await close(); vi.useRealTimers(); });
 
+it('the desktop app: a plan bought since the last read shows as Usage opens', async () => {
+  build.web = false;
+  plan.endsAt = Date.now() + 7 * 86_400_000;
+  useBrain.setState({ view: view() as never });
+  Object.assign(plan, { name: 'starter', endsAt: null });
+  await open();
+  expect(weekShown()).toBe(false);
+});
+
 for (const web of [true, false]) {
   const where = web ? 'the web app' : 'the desktop app';
   const begin = () => { build.web = web; if (web) useWebBrainStatus.setState({ status: status() }); else useBrain.setState({ view: view() as never }); };

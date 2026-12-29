@@ -42,6 +42,11 @@ describe('brainOffer', () => {
     expect(brainOffer({ status: free({ endsIn: -1 }) }, NOW)).toEqual({ kind: 'ended' });
     expect(brainOffer({ status: free(), error: 'free_ended' }, NOW)).toEqual({ kind: 'ended' });
   });
+  it('a plan chosen since ends the notice about the week before it', () => {
+    const notice = { v: 1, code: 'free_ended', at: NOW } as never;
+    expect(brainOffer({ status: free(), notice }, NOW)).toEqual({ kind: 'ended' });
+    expect(brainOffer({ status: { ...free(), plan: 'starter' }, notice, error: 'free_ended' }, NOW)).toBeNull();
+  });
   it('a cap used up comes before the week ending', () => {
     expect(brainOffer({ status: free({ storage: 200 * MB, endsIn: DAY }) }, NOW)).toEqual({ kind: 'limit', limit: 'storage' });
     expect(brainOffer({ status: free({ messages: 50 }) }, NOW)).toBeNull();

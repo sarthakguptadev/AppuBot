@@ -79,6 +79,22 @@ describe('the cloud brain on this Mac', () => {
     expect(b.snapshot().on).toBe(false);
   });
 
+  it('reads what the plan allows again once the account is on another plan, and not for the same one', async () => {
+    const b = brain();
+    await opened(b);
+    const reads = () => (b as unknown as { statusAt: number }).statusAt;
+    b.planIs('free');
+    await vi.advanceTimersByTimeAsync(1_000);
+    const at = reads();
+    expect(at).toBeGreaterThan(0);
+    b.planIs('free');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(reads()).toBe(at);
+    b.planIs('starter');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBeGreaterThan(at);
+  });
+
   it('follows the brain once on, and tells the window what it holds', async () => {
     const b = brain();
     const s = await opened(b);

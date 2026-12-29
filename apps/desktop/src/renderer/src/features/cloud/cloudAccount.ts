@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerClaim, CloudServerClaimStatus, CloudServerConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, SandboxAccountMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, CloudWorkspace, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform';
 import { pushToast, ui } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { APP_SPOT, pressedHere, tryingAgain } from '../../lib/said';
@@ -140,6 +141,9 @@ export async function deleteCloudAccount(): Promise<boolean> {
   return true;
 }
 
+/** A page the account answered with, in a browser tab: in the web app from here; the desktop's core has opened it already. */
+const openInTab = async (url: string): Promise<void> => { if (IS_WEB) await native().openExternal(url); };
+
 /**
  * Opens Dodo's checkout for a plan in the browser; the return link (`appubot://cloud/checkout-done`) reads the view
  * again. A Work plan takes the team's size (`members`): the buyer becomes the team's first admin.
@@ -154,7 +158,7 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   const r = await act('checkout', t('cloud.account.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
   if (r) {
     track('checkout_started', { plan, interval: interval === 'yearly' ? 'year' : 'month', source: 'app' });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
   }
 }
 
@@ -182,7 +186,7 @@ export async function addComputer(plan: CloudPlanId, interval: CloudInterval): P
   setBusy('addComputer', true);
   try {
     const r = await cloudCall('cloudAccount.addComputer', { plan, interval });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
     return true;
   } catch (e) {
     if (e instanceof GatewayError && e.code === 'plan_limit') useCloud.setState((s) => ({ addRefusedAt: heldComputers(s.view) }));
@@ -222,7 +226,7 @@ export async function cancelPlanChange(team?: string): Promise<boolean> {
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
   const r = await act(busyKey('portal', team), t('cloud.account.err.billing'), () => cloudCall('cloudAccount.portal', target(team)));
-  if (r) await native().openExternal(r.url);
+  if (r) await openInTab(r.url);
 }
 
 /** puts a computer the backend answered into the view (the person's own, or a team's) */

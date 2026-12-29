@@ -78,6 +78,8 @@ const ERROR_BACKOFF_MS = 30_000;
 const ERROR_BACKOFF_MAX_MS = 5 * 60_000;
 /** after a checkout comes back, the plan and computer usually appear within this long: the timer reads quickly meanwhile */
 const AFTER_CHECKOUT_MS = 3 * 60_000;
+/** a checkout opened from here is waited for this long: until its plan or computer shows, a look at the window reads the account at once */
+const CHECKOUT_OPEN_MS = 60 * 60_000;
 /** the catalog is read with the view at most this often */
 const CATALOG_EVERY_MS = 60 * 60_000;
 /** how long pairing over the channel may take: a sleeping cloud computer is woken by the connection (up to 3 min) */
@@ -120,6 +122,8 @@ export class CloudAccountService {
   private lastTry = 0;
   /** a checkout came back: read quickly until then */
   private expectUntil = 0;
+  /** a checkout opened from here, until when it is waited for, and what the account held as it opened */
+  private buying: { until: number; held: string } | null = null;
   /** backend requests made by reads (tests and the dev log count them) */
   readonly counts = { reads: 0 };
   private api: CloudApi;
@@ -506,6 +510,7 @@ export class CloudAccountService {
     if (!this.ctx.deps.cloud) {
       const on = this.view.signedIn && this.view.brain === true;
       this.brain.follow(on, on && this.view.brainWire === true, this.view.signedIn && !!this.view.teams?.some((t) => t.brain));
+      if ('readAt' in next) this.brain.planIs(JSON.stringify([this.view.account?.plan, this.view.account?.subscription?.status]));
       this.link.follow(on && this.view.brainWire === true);
       // a plan chosen, a sign-in again: a refused ticket may be given now
       this.followShared();
@@ -635,7 +640,36 @@ export class CloudAccountService {
       void this.readIfOlder(VIEW_FRESH_MS).catch(() => undefined);
       return this.publish({});
     }
-    return this.readIfOlder(refresh ? QUICK_FRESH_MS : VIEW_FRESH_MS);
+    // back at the window with a checkout open: it may just have been paid, and its webhook land a little after
+    const buying = this.stillBuying();
+    if (buying) { this.expectUntil = Date.now() + AFTER_CHECKOUT_MS; this.schedule(); }
+    return this.readIfOlder(refresh || buying ? QUICK_FRESH_MS : VIEW_FRESH_MS);
+  }
+
+  /** what a checkout changes on the account: the plan (once its payment is through), the person's other computers, the teams */
+  private held(): string {
+    const v = this.view;
+    const sub = v.account?.subscription;
+    return JSON.stringify([sub && sub.status !== 'pending' ? [sub.plan, sub.status] : null, (v.computers ?? []).map((c) => c.id), (v.teams ?? []).map((x) => [x.team.id, x.team.plan])]);
+  }
+
+  private stillBuying(): boolean {
+    if (this.buying && (Date.now() > this.buying.until || this.held() !== this.buying.held)) this.buying = null;
+    return !!this.buying;
+  }
+
+  /** A checkout from here is open in the browser: the account is read quickly for a while, and at each look at the window until what it bought shows. */
+  private async openCheckout(url: string): Promise<void> {
+    await this.openPage(url);
+    this.buying = { until: Date.now() + CHECKOUT_OPEN_MS, held: this.held() };
+    this.expectUntil = Date.now() + AFTER_CHECKOUT_MS;
+    this.schedule();
+  }
+
+  /** A page of the account in the browser (the fake has none); says so when nothing here opens it. */
+  private async openPage(url: string): Promise<void> {
+    if (this.fake) return;
+    try { await this.ctx.deps.openExternal(url); } catch { throw new RpcError('not_opened', t('app.error.linkNoApp')); }
   }
 
   /** a read unless the view is younger than `maxAge` (or one is running, or the backend is in its error backoff) */
@@ -866,7 +900,7 @@ export class CloudAccountService {
   /** A hosted checkout for a plan at an interval, opened in the browser (the fake's isn't: there is no page). */
   async checkout(req: CloudCheckoutRequest): Promise<{ checkoutUrl: string; sessionId: string }> {
     const r = await this.call(() => this.api.checkout(req));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    await this.openCheckout(r.checkoutUrl);
     return r;
   }
 
@@ -879,7 +913,7 @@ export class CloudAccountService {
     this.signedIn();
     if (!this.view.computers) throw notFound('computer', 'new');
     const r = await this.call(() => this.api.addComputer(req));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    await this.openCheckout(r.checkoutUrl);
     return r;
   }
 
@@ -904,7 +938,7 @@ export class CloudAccountService {
   async accountPage(team?: string): Promise<{ url: string }> {
     this.signedIn();
     const url = team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(url)).catch(() => undefined);
+    await this.openPage(url);
     return { url };
   }
 
@@ -932,7 +966,7 @@ export class CloudAccountService {
   /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
     const r = await this.call(() => this.api.portal(this.on(team)));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.url)).catch(() => undefined);
+    await this.openPage(r.url);
     return r;
   }
 

@@ -109,6 +109,13 @@ export class CloudBrain {
     if (this.client || existsSync(this.file)) this.stop(true);
   }
 
+  /** The account's plan as last read: once it changes, what the brain allows is another thing (its caps, a free week that ended). */
+  planIs(plan: string): void {
+    const before = this.plan;
+    this.plan = plan;
+    if (before !== undefined && before !== plan) void this.readStatus(true);
+  }
+
   /** following only the account's side of the brain (its gateway is the window's) */
   get wired(): boolean { return this.on && this.wire; }
 
@@ -317,6 +324,8 @@ export class CloudBrain {
     if (json !== this.lastSent) { this.lastSent = json; this.deps.emit('brain.updated', v); }
     if (save && this.on) this.saveSoon();
   }
+
+  private plan: string | undefined;
 
   private statusSoon(): void {
     if (this.statusTimer) return;
