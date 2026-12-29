@@ -98,6 +98,8 @@ function follow(s: AppState, prev: AppState | null, switched: boolean): void {
   const at = row.on ? row.tabs[row.on]?.at : undefined;
   // a computer comes on screen on its tab on screen last, whatever chat its lists opened on (a page asked for wins)
   const arrives = arrivedAt !== computerOnScreen();
+  // Settings is up, perhaps what brought the computer here for a moment (allComputers.ts): its tab shows once that closes
+  if (arrives && at && s.settingsSection !== null) { putRow(row); return; }
   if (s.bots.length || s.groups.length || s.mainPage) arrivedAt = computerOnScreen();
   if (arrives && at && (!s.mainPage || placeKey(at) === placeKey(to)) && !(s.narrow && at.page) && tabIsThere(s, at)) { show(row); return; }
   row = land(row, to, newName, settling);
