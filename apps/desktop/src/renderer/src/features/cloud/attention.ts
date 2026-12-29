@@ -12,13 +12,11 @@
  *   read). A "needs you" notice from after the computer was last on screen marks it, until that chat's next notice
  *   says it finished or failed.
  * - a cloud whose bots have no computer of their own: the Mac's core is connected to it and passes its notices on as
- *   they come (`CloudSaid`). One asking for the person marks it, until that chat's next notice. While the window is in
- *   view each is shown as a notice too: its chat is not on screen to say it.
+ *   they come (`CloudSaid`). One asking for the person marks it, until that chat's next notice.
  */
 import { create } from 'zustand';
 import type { CloudAccountView, CloudNotice, CloudSaid } from '@appubot/protocol';
 import { GatewayError, localGateway } from '../../lib/gateway';
-import { pushToast } from '../../lib/store';
 import { cloudCall, useCloud } from './cloudAccount';
 import { screenComputerKey as screenKey, useCloudLink } from './cloudClient';
 import { computerOfSlot, slotTarget } from '@appubot/chat-core';
@@ -214,7 +212,6 @@ export function watchAttention(now: () => number = Date.now): () => void {
     if (n.computer === on) return;
     said.set(n.computer, saidAfter(said.get(n.computer) ?? new Set(), n));
     publish();
-    if (!n.hidden) pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, computer: n.computer, ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.groupId ? { groupId: n.groupId } : {}) });
   };
   const offMac = mine.onAny((event, payload) => {
     if (event === 'cloudAccount.notice') { if ('computer' in (payload as object)) hear(payload as CloudSaid); return; }

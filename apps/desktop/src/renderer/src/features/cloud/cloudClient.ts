@@ -622,7 +622,7 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view'], before?
   if (shared && view.signedIn && view.readAt && !view.error && view.teams && !onBrain(view, shared)) {
     const name = before?.teams?.find((t) => t.team.id === shared)?.team.name;
     const here = activeComputer() === 'cloud';
-    if (here && name && !useCloud.getState().busy[busyKey('leave', shared)]) pushToast({ title: t('cloud.view.lostAccess', { name: computerDisplayName({ team: name }) }), level: 'info', ...(IS_WEB ? { at: APP_SPOT, sticky: true } : {}) });
+    if (here && name && !useCloud.getState().busy[busyKey('leave', shared)]) pushToast({ title: t('cloud.view.lostAccess', { name: computerDisplayName({ team: name }) }), level: 'info', at: APP_SPOT, sticky: true });
     forgetTeamCloud(shared);
     // back to the cloud of their own plan, where they have one (the web build went to it itself)
     if (here && !IS_WEB && ownPlanWorks(view) && (brainWireOn() || workingClouds(view).some((u) => !u.team))) void switchComputer('cloud');

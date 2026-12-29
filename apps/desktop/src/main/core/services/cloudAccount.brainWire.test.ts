@@ -143,7 +143,7 @@ describe('the brain’s gateway on the Mac’s account', () => {
     off();
     expect(raised).toEqual(['Scout']);
     const { ts: _ts, ...kept } = n;
-    expect(heard).toEqual([{ ...kept, computer: 'cloud', hidden: false }, { ...kept, id: 'ntf_2', computer: 'cloud', hidden: true }]);
+    expect(heard).toEqual([{ ...kept, computer: 'cloud' }, { ...kept, id: 'ntf_2', computer: 'cloud' }]);
   });
 
   it('a ticket for the window is the gateway socket’s address, and this Mac’s pairing id is its device', async () => {

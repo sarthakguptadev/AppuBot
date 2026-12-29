@@ -654,13 +654,11 @@ export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
 /**
  * A notice of a cloud the core follows for itself (the account's brain, a shared plan's or team's), as it was said there:
- * `computer` names that cloud (`cloud`, `cloud:<team>`). The window shows it while that cloud is not on screen.
+ * `computer` names that cloud (`cloud`, `cloud:<team>`). The window marks that cloud by it while another is on screen.
  */
 export const CloudSaidSchema = z.object({
   computer: z.string(), id: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']),
   kind: z.enum(['question', 'approval']).optional(), threadId: z.string().optional(), groupId: z.string().optional(),
-  /** the window was hidden: the core raised it as an OS notification */
-  hidden: z.boolean(),
 });
 export type CloudSaid = z.infer<typeof CloudSaidSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */

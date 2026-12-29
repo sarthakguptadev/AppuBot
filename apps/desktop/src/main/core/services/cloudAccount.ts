@@ -205,13 +205,12 @@ export class CloudAccountService {
     const { deps } = this.ctx;
     return new BrainLink({
       wire: this.wire, ...(team ? { account: team } : {}), deviceId: () => this.pairId(), hostName: deps.hostName, version: deps.version, log: this.ctx.log,
-      // the brain's notices: the window shows the cloud's on screen itself, and is told of this one's for while it isn't;
+      // the brain's notices: the window says the cloud's on screen itself, and marks this one by them while it isn't;
       // hidden, they are the OS's, and a click opens that cloud
       onNotice: (n) => {
-        const hidden = deps.windowHidden?.() ?? !deps.isAppFocused?.();
         const computer = team ? `cloud:${team}` : 'cloud';
-        this.ctx.bus.emit('cloudAccount.notice', { computer, id: n.id, title: n.title, body: n.body, level: n.level, hidden, ...(n.kind ? { kind: n.kind } : {}), ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.groupId ? { groupId: n.groupId } : {}) });
-        if (!hidden) return;
+        this.ctx.bus.emit('cloudAccount.notice', { computer, id: n.id, title: n.title, body: n.body, level: n.level, ...(n.kind ? { kind: n.kind } : {}), ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.groupId ? { groupId: n.groupId } : {}) });
+        if (!(deps.windowHidden?.() ?? !deps.isAppFocused?.())) return;
         this.ctx.s.notifications.notify({ title: n.title, body: n.body, level: n.level, computer, ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.kind ? { kind: n.kind, about: n.kind } : {}) });
       },
     });
