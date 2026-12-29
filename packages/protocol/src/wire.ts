@@ -132,6 +132,11 @@ export const WORK_DEVICES_FEATURE = 'work-devices';
  * and takes a pick, only there.
  */
 export const BOT_COMPUTER_FEATURE = 'bot-computer';
+/**
+ * `group-files`: a computer that names it takes files into a group's room (`groups.send` with `attachments`); an app
+ * attaches files there only on such a computer.
+ */
+export const GROUP_FILES_FEATURE = 'group-files';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -882,10 +887,17 @@ export const Methods = {
    * room in their next turns; a member that already answered it keeps what it read in its own thread for the group.
    */
   'groups.deleteMessage': { params: z.object({ id: Id, chatId: Id.optional(), messageId: Id }), result: z.object({ ok: z.literal(true) }) },
-  /** the room's messages, newest last; `before`: older than this moment */
-  'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
-  /** the user posts to the room: @Name picks who answers (else the lead, or every member) */
-  'groups.send': { params: z.object({ id: Id, chatId: Id.optional(), text: z.string().min(1).max(20000), clientId: z.string().max(100).optional() }), result: GroupMessageSchema },
+  /** the room's messages, newest last; `before`: older than this moment; `deletedFiles`: as `threads.history` has it */
+  'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean(), deletedFiles: z.array(Id).optional() }) },
+  /**
+   * the user posts to the room: @Name picks who answers (else the lead, or every member). `attachments`: files sent to
+   * the computer before (`POST /api/files`), with words or alone, where the computer names `GROUP_FILES_FEATURE`.
+   */
+  'groups.send': {
+    params: z.object({ id: Id, chatId: Id.optional(), text: z.string().max(20000), attachments: z.array(FileAttachmentSchema.pick({ id: true })).optional(), clientId: z.string().max(100).optional() })
+      .refine((p) => !!(p.text || p.attachments?.length), { message: 'text or attachments is required' }),
+    result: GroupMessageSchema,
+  },
   /** stop every member's turn on the room and the bots' exchange */
   'groups.stop': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a group thread's goal (none named: the current thread's): pause or resume it, stop it, or clear a finished one away */

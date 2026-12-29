@@ -66,6 +66,8 @@ export interface ComposerProps {
   docked?: boolean;
   /** a group's room: + is a menu of Attach files (by path) and the caller's rows, no dictation mic, no pickers row under the pill; dropped files go in by their path, pictures with none (pasted) are left out with a word */
   plain?: boolean;
+  /** a group's room on a remote computer that takes files there: they go as in a bot's chat */
+  takesFiles?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
   /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this (false: it wasn't, and the words go into the box) */
@@ -261,7 +263,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
+export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, takesFiles = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -437,7 +439,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       .catch(() => false);
     if (mounted.current) setSending(false);
     if (ok) return;
-    if (!mounted.current) { if (!drafts.get(draftKey)) drafts.set(draftKey, draft.text); return; }
+    if (!mounted.current) {
+      if (!drafts.get(draftKey)) { drafts.set(draftKey, draft.text); keepDraftExtras(draftKey, { images: draft.images, paths: draft.paths, files: draft.files, quotes: draft.quotes }); }
+      return;
+    }
     setText((cur) => (cur ? cur : draft.text));
     setImages((cur) => (cur.length ? cur : draft.images));
     setPaths((cur) => (cur.length ? cur : draft.paths));
@@ -539,7 +544,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
    */
   const addFiles = async (files: globalThis.File[]) => {
     // a room's messages are words: a file goes in as its path (as + does), and one with no path here (a pasted
-    // picture, or any file on a remote computer) can't go at all
+    // picture, or any file on a remote computer whose rooms take none) can't go at all
+    if (plain && remote && takesFiles) { keepFiles(files); return; }
     if (plain) {
       const found = remote ? [] : files.map((f) => native().pathForFile(f)).filter(Boolean);
       if (found.length) setPaths((cur) => Array.from(new Set([...cur, ...found])));
@@ -603,8 +609,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
           <div className="flex [grid-area:add]">
             {plain ? (
-              // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
-              <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
+              // a group's room: files by path on this Mac (the bots read them there), as themselves on a remote computer, and the caller's rows
+              <AddButton files={!remote || takesFiles} extra={plainItems} onFiles={attachFiles} onBlobs={remote && takesFiles ? keepFiles : undefined} focus={ta} />
             ) : <AddButton extra={botItems} onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
