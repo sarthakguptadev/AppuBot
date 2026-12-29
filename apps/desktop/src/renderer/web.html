@@ -46,6 +46,8 @@
       /* no place for it in the window (a phone's): it goes where it stands */
       #start[data-in]:not([data-home]) .appu { opacity: 0; transform: scale(.88); }
       html:has(#start[data-home]:not([hidden])) .tab-row-logo > * { visibility: hidden; }
+      /* its corners turn on the way into those of its place (TabRow.tsx: 10 of 36, a rail button's), so nothing changes as it lands */
+      #start[data-home] .appu-body { border-radius: calc(100% * 10 / 36); transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1); }
       /* something went wrong: it stands still beside the words; so it does for whoever asked for less motion, but for a slow blink */
       body:has(#recover, [data-start-failed]) .appu i { animation: none; }
       @media (prefers-reduced-motion: reduce) {

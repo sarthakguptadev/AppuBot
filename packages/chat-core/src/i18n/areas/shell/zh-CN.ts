@@ -906,6 +906,7 @@ export default {
   'agents.model.connectPlan': '连接 AI 套餐',
   'agents.model.fast': '快速模式',
   'agents.model.effort': '强度',
+  'agents.model.effortNote': '强度越高，思考越久，消耗额度越多',
   'agents.model.noLevels': '无强度等级',
   'agents.model.reasoning': '推理',
   'agents.model.standard': '标准',

@@ -1001,6 +1001,7 @@ export default {
   'agents.model.connectPlan': 'ربط خطة ذكاء اصطناعي',
   'agents.model.fast': 'الوضع السريع',
   'agents.model.effort': 'الجهد',
+  'agents.model.effortNote': 'الجهد الأعلى يفكّر أطول ويستهلك أرصدة أكثر',
   'agents.model.noLevels': 'لا مستويات للجهد',
   'agents.model.reasoning': 'التفكير',
   'agents.model.standard': 'عادي',

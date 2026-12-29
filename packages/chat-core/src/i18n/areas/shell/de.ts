@@ -925,6 +925,7 @@ export default {
   'agents.model.connectPlan': 'KI-Abo verbinden',
   'agents.model.fast': 'Schnellmodus',
   'agents.model.effort': 'Aufwand',
+  'agents.model.effortNote': 'Mehr Aufwand denkt länger und braucht mehr Credits',
   'agents.model.noLevels': 'Keine Aufwandsstufen',
   'agents.model.reasoning': 'Denken',
   'agents.model.standard': 'Normal',

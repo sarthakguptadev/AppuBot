@@ -50,6 +50,15 @@ describe('the loading screen', () => {
     expect(PAGE).toContain(`.appu-eye + .appu-eye { left: ${pc(right!.x)};`);
   });
 
+  it('lands in the shape of its place, which is a rail button\'s', () => {
+    const src = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
+    const px = (name: string) => Number(new RegExp(`--${name}:([\\d.]+)px;`).exec(readFileSync(join(import.meta.dirname, '../../../../../../packages/theme/src/tokens.css'), 'utf8'))![1]);
+    const size = Number(/<FlatLogo size=\{(\d+)\} className="rounded-control" \/>/.exec(src('components/layout/TabRow.tsx'))![1]);
+    expect(size).toBe(px('spacing-control-lg'));
+    expect(src('components/layout/Rail.tsx')).toMatch(new RegExp(`const RAIL_BUTTON = '[^']*size-\\[${size}px\\][^']* rounded-control `));
+    expect(PAGE).toContain(`#start[data-home] .appu-body { border-radius: calc(100% * ${px('radius-control')} / ${size});`);
+  });
+
   it('rests where the page\'s moves do', async () => {
     const { BEAT_MS, RESTS, ROUND_MS } = await page();
     const times = (name: string, plain: string) => new Map([...PAGE.split(`@keyframes ${name} {`)[1]!.split('\n')[0]!.matchAll(/([\d.%, ]+) \{ transform: ([^;]+); \}/g)]

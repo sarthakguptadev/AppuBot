@@ -5,7 +5,7 @@
  * greyed and says why; the new cloud lists only the agents that can answer, then a + to connect an AI plan), the models with a search across every agent (⌘1…⌘9 pick the first nine, ☆ keeps one in the
  * favourites, ⌘⇧↑/↓ move between agents, ⟳ reads the agent's models again; an agent's older models fold under "Show
  * more") and the chosen model's options: its effort levels with the default marked, then its other choices and its
- * switches (Thinking); its speed and Ultracode sit in a footer under the three. The options are always the chosen
+ * switches (Thinking); its speed and Ultracode sit in a footer under the three. On AppuBot AI a line there says what a higher level costs. The options are always the chosen
  * model's: pointing at another model or opening another agent changes nothing until a model is picked. Models and
  * options are each agent's own, from its catalog (useChoices.ts); which rows show, their order, the search, what the
  * trigger says and what a change of an option writes are chat-core's `model/`.
@@ -28,7 +28,7 @@ import { createPortal } from 'react-dom';
 import type { AgentCatalog, CatalogModel, Provider, ProviderOptionDescriptor, ProviderOptionSelection, ServerProviderModel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, FAST_MODE_OPTION_IDS, ProviderInstanceId, catalogCapabilities, catalogProviderModels, claudeCatalogHasModel, fastModeSwitch, findProviderModel, modelDisplayName, offeredModels, optionRowId, pickSelections, providerBase, reasoningSelect, rowSelections, startRowId, withModelOption } from '@appubot/protocol';
 import {
-  DEFAULT_MODEL_PICKER_SETTINGS, adjacentModelPickerProvider, agentDisplayName, agentInstanceEntries, buildModelPickerList, columnControls, describeComposerEffort, describeModelPickerSidebarItem,
+  CLOUD_AI_ID, DEFAULT_MODEL_PICKER_SETTINGS, adjacentModelPickerProvider, agentDisplayName, agentInstanceEntries, buildModelPickerList, columnControls, describeComposerEffort, describeModelPickerSidebarItem,
   effortText, getAppModelOptionsForInstance, getDisplayModelName, getTraitsSelection, getTriggerDisplayModelName, giftModelName, resolveModelPickerInitialState,
   selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, agentOutText, resetText, limitsForModel, modelLimitText, modelMarkId, offeredInCloud, plansToConnect, providerInitials, providerLogin, providerMark, formatTokens,
   type MessageResolver, type ModelLimits, type ModelPickerInput, type ModelPickerRow, type ModelPickerTab, type ModelPickerViewState, type TraitsSelectionInput,
@@ -384,7 +384,7 @@ export interface ToDefault { on: boolean; text: string; onPick: () => void }
  * `getTraitsSelection`; `onSelect` and `onToggle` get the picks that apply. Its speed and Ultracode are the
  * footer's (`OptionsFooter`). Last, under a hairline, the way back to Settings › Global's model where there is one.
  */
-export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, reading, toDefault }: {
+export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, reading, toDefault, asEffort }: {
   /** the chosen model's options and what is picked of them; null: no model is chosen (a group's "no pick"), and the column stays empty */
   traits: TraitsSelectionInput | null;
   onSelect: (descriptor: SelectDescriptor, value: string) => void;
@@ -397,6 +397,8 @@ export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, 
   reading?: boolean;
   /** the bot's way back to Global's model */
   toDefault?: ToDefault | undefined;
+  /** the levels are headed "Effort" (AppuBot AI's) */
+  asEffort?: boolean;
 }) {
   const tr = useT();
   const resolve = useMessages();
@@ -407,7 +409,7 @@ export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, 
   // the option's own name ("Reasoning", an agent's own), "Options" over a model that has only other choices
   const heading = !effort ? (others.length ? tr('onboarding.mac.options') : tr('agents.model.effort'))
     : effort.descriptor.id === 'thinking' ? tr('shared.tool.thinking')
-      : effort.descriptor.label === 'Reasoning' ? tr('agents.model.reasoning') : effort.descriptor.label;
+      : effort.descriptor.label === 'Reasoning' ? tr(asEffort ? 'agents.model.effort' : 'agents.model.reasoning') : effort.descriptor.label;
   const pickSelect = (descriptor: SelectDescriptor, value: string) => { if (selection?.changeSelect(descriptor, value)) onSelect(descriptor, value); };
   const pickToggle = (descriptor: BooleanDescriptor, value: boolean) => { if (selection) onToggle(descriptor, value); };
   // the column's one tab stop goes to the effort when there is one, else to the first row under it
@@ -1058,6 +1060,7 @@ export function ModelPicker({
   };
 
   /* the chosen model's options and what is picked of them */
+  const onCloudAi = cloud && providerId === CLOUD_AI_ID;
   const driver = entryOf(providerId)?.driverKind ?? agentInstanceEntries([{ builtin: false, enabled: true, installed: true, authStatus: 'unknown' as const, ...agent }], () => [])[0]!.driverKind;
   /** the options of one of the chosen agent's models as this picker keeps them, with a pick laid over them */
   const traitsOf = (model: ServerProviderModel, pick: { modelId?: string; effort?: string; fast?: boolean | undefined; modelOptions?: readonly ProviderOptionSelection[] | undefined }, running: boolean): TraitsSelectionInput => {
@@ -1102,8 +1105,8 @@ export function ModelPicker({
       keepForChosen({ options: withModelOption(modelOptions, descriptor.id, value) });
       return void onChange({ option: { id: descriptor.id, value } });
     }
-    // the choice that sends no level is none of the model's own
-    const level = value === DEFAULT_VARIANT_CHOICE_ID ? '' : value;
+    // the choice that sends no level is none of the model's own; on AppuBot AI the default is the model's own level, whatever model comes next
+    const level = value === DEFAULT_VARIANT_CHOICE_ID || (onCloudAi && descriptor.options.find((o) => o.id === value)?.isDefault) ? '' : value;
     keepForChosen({ effort: level });
     void onChange({ effort: level });
   };
@@ -1510,6 +1513,7 @@ export function ModelPicker({
           {showOptions ? (
             <OptionsColumn
               traits={traits}
+              asEffort={onCloudAi}
               toDefault={toDefault ? { on: toDefault.on, text: defaultText(), onPick: () => { setOpen(false); toDefault.onPick(); } } : undefined}
               modelName={unset?.on ? '' : modelName}
               reading={!!chosen && chosen.capabilities == null && !!activeCatalog?.refreshing}
@@ -1521,6 +1525,7 @@ export function ModelPicker({
           ) : null}
          </div>
           <OptionsFooter traits={traits} onSelect={pickOption} onToggle={toggleOption} />
+          {onCloudAi && hasColumn(traits) ? <div data-effort-note className="hairline-t shrink-0 truncate bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-3 py-1.5 text-note text-muted">{tr('agents.model.effortNote')}</div> : null}
         </div>
       </Popover>
     </>

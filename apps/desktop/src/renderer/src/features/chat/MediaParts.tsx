@@ -251,12 +251,13 @@ function FileCardBody({ file, sending }: { file: FileAttachment; sending?: strin
     );
   }
   const tile = (
-    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5">
+    // in a narrow window the actions go under the name, which would have no room beside them
+    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5 max-[600px]:flex-wrap max-[600px]:gap-y-1">
       {/* a rounded square, like every row's thumbnail (two-line rows), not a circle */}
       <span className="squircle flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-muted">
         <Icon icon={file.mimeType === 'application/pdf' || file.mimeType.startsWith('text/') ? FileText : media === 'audio' ? Music : media === 'video' ? Video : File} size={18} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex min-w-0 flex-1 flex-col max-[600px]:min-w-24">
         <span className="truncate text-copy font-medium text-fg" title={file.name}>{file.name}</span>
         <span className="truncate text-note text-muted" title={file.caption}>{[bytes(file.size), typeLabel(file), file.caption].filter(Boolean).join(' · ')}</span>
       </span>
@@ -264,7 +265,7 @@ function FileCardBody({ file, sending }: { file: FileAttachment; sending?: strin
         sending ? <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums">{sending}</span> : null
       ) : busy ? (
         <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums"><Spinner size={12} />{busy}</span>
-      ) : actions}
+      ) : <span className="ms-auto flex shrink-0 gap-3">{actions}</span>}
     </div>
   );
   // a remote computer's song or clip is a tile until it's here (a big one only after Open)
