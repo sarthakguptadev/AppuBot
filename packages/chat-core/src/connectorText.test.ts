@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Connector } from '@appubot/protocol';
-import { connectorSummary, joinArgs, splitArgs } from './connectorText';
+import { connectorHostName, connectorSummary, joinArgs, splitArgs } from './connectorText';
 
 describe('a local server’s arguments on one line', () => {
   it('splits at spaces and keeps quoted ones whole', () => {
@@ -10,6 +10,14 @@ describe('a local server’s arguments on one line', () => {
   });
   it('joins them back so they split the same', () => {
     for (const args of [['-y', 'pkg'], ['a b', 'c'], ['say "hi"'], ['']]) expect(splitArgs(joinArgs(args))).toEqual(args);
+  });
+});
+
+describe('a name from an address', () => {
+  it('takes the site’s, without www, mcp or api before it', () => {
+    expect(connectorHostName('https://mcp.linear.app/sse')).toBe('linear');
+    expect(connectorHostName(' https://example.com/mcp ')).toBe('example');
+    expect(connectorHostName('not an address')).toBe('');
   });
 });
 

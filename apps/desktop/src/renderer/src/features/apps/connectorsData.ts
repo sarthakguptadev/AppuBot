@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { Connector, ConnectorBots, ConnectorSave } from '@appubot/protocol';
 import { call, toastCallError } from '../../lib/actions';
 import { t } from '../../lib/i18n';
+import { native } from '../../lib/native';
 import { GatewayError, activeComputer, gateway, onActiveComputer, rpc, type ComputerId } from '../../lib/gateway';
 
 /*
@@ -83,7 +84,13 @@ export const setConnectorTool = async (id: string, tool: string, on: boolean): P
   put(await call('connectors.setTool', { id, tool, on }, { errorTitle: t('apps.connector.error.tool') }));
 export const setConnectorBots = async (id: string, bots: ConnectorBots): Promise<Connector | undefined> =>
   put(await call('connectors.setBots', { id, bots }, { errorTitle: t('apps.connector.error.bots') }));
-export const signInConnector = (id: string) => call('connectors.signIn', { id }, { errorTitle: t('apps.connector.error.signIn'), timeoutMs: 30_000 });
+/** Opens the server's own sign-in page. A computer opens it in its own browser; the cloud computer has none, so it opens here. */
+export async function signInConnector(id: string): Promise<void> {
+  const cloud = activeComputer() === 'cloud';
+  const r = await call('connectors.signIn', { id }, { errorTitle: t('apps.connector.error.signIn'), timeoutMs: 30_000 });
+  if (!r || !cloud) return;
+  try { await native().openExternal(r.redirectUrl); } catch (e) { toastCallError(e, t('apps.connector.error.signIn')); }
+}
 export const signOutConnector = async (id: string): Promise<Connector | undefined> => put(await call('connectors.signOut', { id }, { errorTitle: t('apps.connector.error.signOut') }));
 export async function removeConnector(id: string, name: string): Promise<boolean> {
   const r = await call('connectors.remove', { id }, { errorTitle: t('apps.connector.error.remove', { name }) });

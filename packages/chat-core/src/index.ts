@@ -88,6 +88,7 @@ export * from './turnFailure';
 export * from './stepFailure';
 export * from './backups';
 export * from './storagePick';
+export * from './connectorText';
 export * from './fileKinds';
 export * from './model';
 export * from './dither';

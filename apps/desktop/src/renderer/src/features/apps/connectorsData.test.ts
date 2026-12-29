@@ -10,6 +10,8 @@ const h = vi.hoisted(() => {
     GatewayError,
     active: 'local' as 'local' | 'cloud',
     rpc: vi.fn(),
+    call: vi.fn(),
+    opened: vi.fn(async (_url: string) => undefined),
     toasts: [] as { title: string; body?: string }[],
   };
 });
@@ -22,11 +24,13 @@ vi.mock('../../lib/gateway', () => ({
   rpc: (...a: unknown[]) => h.rpc(...a),
 }));
 vi.mock('../../lib/actions', () => ({
-  call: vi.fn(),
+  call: (...a: unknown[]) => h.call(...a),
   toastCallError: (e: unknown, title?: string) => { h.toasts.push({ title: title ?? '', body: e instanceof Error ? e.message : String(e) }); },
 }));
 
-const { reloadConnectors, useConnectorStore } = await import('./connectorsData');
+vi.mock('../../lib/native', () => ({ native: () => ({ openExternal: h.opened }) }));
+
+const { reloadConnectors, signInConnector, useConnectorStore } = await import('./connectorsData');
 const useConnectorsState = () => useConnectorStore.getState();
 
 const connector = { id: 'c', name: 'X', transport: 'http', args: [], headers: [], env: [], bots: 'all', status: 'connected', tools: [], createdAt: 1 };
@@ -68,5 +72,16 @@ describe('custom connectors on the computer on screen', () => {
     h.rpc.mockRejectedValue(new h.GatewayError('internal', 'disk full'));
     await reloadConnectors();
     expect(h.toasts).toEqual([{ title: 'Could not read your connectors', body: 'disk full' }]);
+  });
+});
+
+describe('a connector’s sign-in', () => {
+  it('opens here for the cloud computer, which has no browser, and is left to a computer that opens its own', async () => {
+    h.call.mockResolvedValue({ redirectUrl: 'https://mcp.example.com/authorize' });
+    await signInConnector('c');
+    expect(h.opened).not.toHaveBeenCalled();
+    h.active = 'cloud';
+    await signInConnector('c');
+    expect(h.opened).toHaveBeenCalledExactlyOnceWith('https://mcp.example.com/authorize');
   });
 });

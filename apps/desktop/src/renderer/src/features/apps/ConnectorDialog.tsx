@@ -1,5 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { connectorHostName, connectorSummary, joinArgs, splitArgs } from '@appubot/chat-core';
 import { parseConnectorImport, type Connector, type ConnectorSave, type ConnectorTransport } from '@appubot/protocol';
 import { ChevronRight, ClipboardPaste, Globe, LogIn, LogOut, Pencil, Plus, RefreshCw, Terminal, Trash2, X, type IconComponent } from '../../components/ui/icons';
 import {
@@ -9,7 +10,6 @@ import {
 import { useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { checkConnector, removeConnector, saveConnector, setConnectorBots, setConnectorTool, signInConnector, signOutConnector, useConnector } from './connectorsData';
-import { connectorSummary, joinArgs, splitArgs } from './connectorText';
 import { tn, useT } from '../../lib/i18n';
 
 /*
@@ -147,7 +147,7 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
   const remote = kind === 'remote';
 
   const submit = async () => {
-    const n = name.trim() || (remote ? hostName(url) : command.trim().split(/[\\/]/).pop() ?? '');
+    const n = name.trim() || (remote ? connectorHostName(url) : command.trim().split(/[\\/]/).pop() ?? '');
     if (!n) return setError(tr('apps.cd.err.name'));
     if (remote && !url.trim()) return setError(tr('apps.cd.err.url'));
     if (!remote && !command.trim()) return setError(tr('apps.cd.err.command'));
@@ -204,10 +204,6 @@ function ConnectorForm({ transport: kind, edit, onSaved, actions }: { transport:
       </FooterActions>
     </form>
   );
-}
-
-function hostName(url: string): string {
-  try { return new URL(url.trim()).hostname.replace(/^(www|mcp|api)\./, '').split('.')[0] ?? ''; } catch { return ''; }
 }
 
 /* -------------------------------------------------------------------- paste */

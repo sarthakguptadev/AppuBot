@@ -1,5 +1,6 @@
+// A custom connector in words, for the desktop's Apps and the phone's: its arguments on one line, a name from its address, its line in the list.
 import type { Connector } from '@appubot/protocol';
-import { t as tr, tn } from '../../lib/i18n';
+import { t as tr, tn } from './i18n';
 
 /** Arguments as typed on one line: split at spaces, a quoted one kept whole (`--dir "My Files"`). */
 export function splitArgs(text: string): string[] {
@@ -20,6 +21,11 @@ export function splitArgs(text: string): string[] {
 /** Arguments back on one line, quoting the ones that need it. */
 export function joinArgs(args: readonly string[]): string {
   return args.map((a) => (a === '' || /[\s"']/.test(a) ? (a.includes('"') ? `'${a}'` : `"${a}"`) : a)).join(' ');
+}
+
+/** A name for a remote one from its address (`https://mcp.linear.app/sse` → `linear`); '' when there is none to take. */
+export function connectorHostName(url: string): string {
+  try { return new URL(url.trim()).hostname.replace(/^(www|mcp|api)\./, '').split('.')[0] ?? ''; } catch { return ''; }
 }
 
 /** A connector's line under its name: how it is doing, its tools and its bots. */
