@@ -364,7 +364,7 @@ export class WebCore implements GatewayLike {
         const first = this.kept || !was;
         this.kept = false;
         const view = this.publish({
-          account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers,
+          account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers, workspace: o.workspace,
           brain: brain ? true : undefined, brainWire: wire === true ? true : undefined, error: undefined, readAt: Date.now(),
         });
         void this.dropGoneServers();
