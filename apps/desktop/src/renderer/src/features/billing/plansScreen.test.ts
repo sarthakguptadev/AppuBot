@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { serverSlot } from '@appubot/chat-core';
 
 const cloudState: { view: unknown; supported: boolean; loading: boolean; loaded: boolean; busy: Record<string, true> } = { view: null, supported: true, loading: false, loaded: true, busy: {} };
 const calls = vi.hoisted(() => ({
@@ -28,7 +29,7 @@ vi.mock('../cloud/cloudAccount', async (orig) => {
 // motion's own frame loop draws the fades here: happy-dom's Web Animations reject when one is stopped midway
 for (const proto of [Element.prototype, HTMLElement.prototype]) delete (proto as { animate?: unknown }).animate;
 
-const { mockCloudView } = await import('../../dev/mockCloud');
+const { mockCloudView, mockServerView } = await import('../../dev/mockCloud');
 const { PlansHost } = await import('./Plans');
 const { SettingsModal } = await import('../settings/SettingsView');
 const { getState, ui } = await import('../../lib/store');
@@ -122,6 +123,26 @@ describe('the Plans screen', () => {
     await gone();
     expect([getState().plans, getState().settingsSection]).toEqual([null, null]);
     act(() => { r.unmount(); useCloudLink.setState({ computer: 'local' }); });
+  });
+
+  it("a paused server's notice asks for the card while a payment is owed, else opens it (Plans)", async () => {
+    const server = mockServerView({ id: 'srv_1', name: 'Shed', hostName: 'shed', state: 'paused', late: false, paired: true, specs: { cpu: 2, memoryMb: 4096, diskGb: 40, os: 'Debian 12' } });
+    const owing = mockCloudView('on-hold');
+    cloudState.view = { ...owing, account: { ...owing.account!, subscription: { ...owing.account!.subscription!, status: 'on_hold' } }, teams: [], computers: [server], servers: { slots: 1, used: 1 } };
+    act(() => useCloudLink.setState({ computer: 'cloud', team: serverSlot('srv_1') }));
+    const notice = document.createElement('div');
+    document.body.appendChild(notice);
+    const r = createRoot(notice);
+    act(() => r.render(createElement(CloudStateNotice)));
+    expect(button(/^Plans$/, notice)).toBeUndefined();
+    click(button(/^Update card$/, notice));
+    expect(calls.openBilling).toHaveBeenCalledTimes(1);
+    cloudState.view = { ...mockCloudView('running'), teams: [], computers: [server], servers: { slots: 1, used: 1 } };
+    act(() => r.render(createElement(CloudStateNotice, { key: 'again' })));
+    expect(button(/^Update card$/, notice)).toBeUndefined();
+    click(button(/^Plans$/, notice));
+    await shown();
+    act(() => { r.unmount(); useCloudLink.setState({ computer: 'local', team: undefined }); });
   });
 
   it("Billing's Change plan opens it over Billing, and closing goes back to Billing", async () => {

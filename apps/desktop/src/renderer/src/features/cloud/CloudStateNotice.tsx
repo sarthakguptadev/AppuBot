@@ -1,4 +1,4 @@
-import { onBrain, planPaused, serverOf, serverOfSlot, serverState } from '@appubot/chat-core';
+import { onBrain, owesPayment, planPaused, serverOf, serverOfSlot, serverState } from '@appubot/chat-core';
 import { CreditCard, Server } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
@@ -41,6 +41,7 @@ export function CloudStateNotice() {
   const kind = useCloudNoticeKind();
   const busy = useCloud((s) => s.busy);
   const paused = useCloud((s) => !!planPaused(s.view));
+  const owes = useCloud((s) => owesPayment(s.view));
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
   const itself = useCloud((s) => cloudItself(s.view));
   switch (kind) {
@@ -60,7 +61,9 @@ export function CloudStateNotice() {
     case 'paused':
       return (
         <NoticeCard tone="attention" icon={Server} title={t('shared.server.paused')}>
-          <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('shared.server.plans')}</Button>
+          {owes
+            ? <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.updateCard')}</Button>
+            : <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('shared.server.plans')}</Button>}
         </NoticeCard>
       );
     case 'offline':
