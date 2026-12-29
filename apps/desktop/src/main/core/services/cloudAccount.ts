@@ -38,7 +38,7 @@ import {
 } from '@appubot/protocol';
 import type { Credits, CreditsHistory, SandboxComputers, SandboxPick, SandboxScreen, SandboxStart, SandboxStatus } from '@appubot/protocol';
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName } from '@appubot/chat-core';
+import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName, owesPayment } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { installIdFor } from './installId';
@@ -963,10 +963,10 @@ export class CloudAccountService {
     return { ok: true };
   }
 
-  /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
+  /** The customer portal (invoices, card, cancel at period end), opened in the browser; a failed payment made good there is waited for as a checkout's is. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
     const r = await this.call(() => this.api.portal(this.on(team)));
-    await this.openPage(r.url);
+    if (!team && owesPayment(this.view)) await this.openCheckout(r.url); else await this.openPage(r.url);
     return r;
   }
 

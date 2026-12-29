@@ -52,6 +52,20 @@ describe('a checkout on the web', () => {
     core.close();
   });
 
+  it('a failed payment made good on the billing page shows the same way', async () => {
+    const { core, now, overview } = await start();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    now.account = { id: 'a', plan: 'starter', subscription: { status: 'on_hold' } };
+    await core.call('cloudAccount.status', { refresh: true });
+    Object.assign((core as unknown as { api: object }).api, { portal: async () => ({ url: 'https://pay.test', expiresAt: 0 }) });
+    await core.call('cloudAccount.portal', {});
+    overview.mockClear();
+    now.account = { id: 'a', plan: 'starter', subscription: { status: 'active' } };
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await core.call('cloudAccount.status', {})).account?.subscription?.status).toBe('active');
+    core.close();
+  });
+
   it('a checkout nobody paid is asked about for a few minutes, and again after the next return', async () => {
     const { core, overview } = await start();
     await vi.advanceTimersByTimeAsync(4 * 60_000);

@@ -15,7 +15,7 @@ import {
   type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudServerConnection, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
-import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ownServers, serverOfSlot, serverSlot, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ownServers, serverOfSlot, serverSlot, teamOfSlot, owesPayment } from '@appubot/chat-core';
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
 import { browserTitle, readBrowser } from './browserInfo';
 import { kvGet, kvSet } from './webNative';
@@ -584,7 +584,8 @@ export class WebCore implements GatewayLike {
     'cloudAccount.checkout': (p) => this.buy(() => this.api.checkout(p)),
     'cloudAccount.addComputer': (p) => this.buy(() => this.api.addComputer(p)),
     'cloudAccount.renameComputer': (p) => this.act(() => this.api.renameComputer(p.computer, p.name), true),
-    'cloudAccount.portal': (p) => this.act(() => this.api.portal(this.on(p.computer ? computerSlot(p.computer) : p.team))),
+    // a failed payment may be made good there: waited for as a checkout's is
+    'cloudAccount.portal': (p) => (!p.computer && !p.team && owesPayment(this.view) ? this.buy(() => this.api.portal()) : this.act(() => this.api.portal(this.on(p.computer ? computerSlot(p.computer) : p.team)))),
     'cloudAccount.accountPage': (p) => ({ url: `${this.origin}${WEB_BASE}/account${p.team ? `/teams/${encodeURIComponent(p.team)}` : ''}` }),
     'cloudAccount.previewPlanChange': (p) => { const { team, computer, ...b } = p; return this.act(() => this.api.previewPlanChange(b, this.on(computer ? computerSlot(computer) : team))); },
     'cloudAccount.changePlan': (p) => { const { team, computer, ...b } = p; return this.act(() => this.api.changePlan(b, this.on(computer ? computerSlot(computer) : team)), true); },
