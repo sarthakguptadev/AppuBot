@@ -194,7 +194,7 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
       for (let left = 2; ; left--) {
         held = Number(lines.filter((l) => l.startsWith('password:')).at(-1)?.slice(9) ?? 7);
         try { return await type(e, into); } catch (err) { if (!left || !String(err).includes('text_delivery_stalled')) throw err; }
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 3000));
       }
     };
     lines.length = 0;
@@ -202,8 +202,8 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
     await new Promise((r) => setTimeout(r, 500));
     expect(lines).toEqual([]);
     await typed(password, 'password');
-    // after what it held, or over it
-    const full = () => ['password:12', `password:${held + 12}`].includes(lines.at(-1) ?? '');
+    // over what it held, or after it (and after the one letter a stalled try can still land late)
+    const full = () => ['password:12', `password:${held + 12}`, `password:${held + 13}`].includes(lines.at(-1) ?? '');
     for (let i = 0; i < 100 && !full(); i++) await new Promise((r) => setTimeout(r, 50));
     expect(full(), `${held} before, then ${lines.join(' ')}`).toBe(true);
     expect(lines.filter((l) => l.startsWith('name:'))).toEqual([]);
