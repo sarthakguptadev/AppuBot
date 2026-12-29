@@ -73,6 +73,12 @@ export function ownCloudPaused(v: CloudAccountView | null | undefined, now = Dat
   return planPaused(v, now) ?? (v?.brain !== true && hasComputer(v) && cloudPhase(v, now) === 'on-hold' ? 'on-hold' : null);
 }
 
+/** The person's own plan waits for a payment that failed: its billing page may be where it is paid. */
+export function owesPayment(v: Pick<CloudAccountView, 'account'> | null | undefined): boolean {
+  const s = v?.account?.subscription?.status;
+  return s === 'past_due' || s === 'on_hold';
+}
+
 /** A plan with no computer behind it (its bots start computers as they need them): what it gives is the plan's to say. */
 export function planAlone(v: CloudAccountView | null | undefined): boolean {
   return !!v?.signedIn && !!v.account?.subscription && (v.brain === true || (v.computer?.state ?? 'none') === 'none');

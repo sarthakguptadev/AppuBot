@@ -3,27 +3,16 @@
 import { ArtCard, EmptyPage } from '../../components/layout/EmptyPage';
 import { Button } from '../../components/ui';
 import { Plus } from '../../components/ui/icons';
-import { openBot } from '../../lib/actions';
 import { native } from '../../lib/native';
-import { getState, isSideView, ui, useStore } from '../../lib/store';
+import { isSideView, ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { drafts } from '../chat/attachments';
+import { draftTo } from '../chat/draftTo';
 import { TemplatePicks } from './TemplatePicks';
 
-/** opens a bot's chat with `text` in the message box after what's already typed there (once, however often it's asked) */
-export function draftTo(botId: string, text: string): void {
-  openBot(botId);
-  const thread = getState().selectedThreadId;
-  const key = thread ? `thread:${thread}` : `bot:${botId}`;
-  const typed = (drafts.get(key) ?? '').trimEnd();
-  if (typed.endsWith(text)) return;
-  drafts.set(key, typed ? `${typed}\n\n${text}` : text);
-}
-
-/** opens the bot's chat with `draft` left in its box; with no bot, New bot. The Dashboard's own window has no chat in it: the main window comes forward with it */
+/** opens the bot's chat with `draft` left in its box; with no bot, New bot. The Dashboard's own window has no chat in it: the main window comes forward with it, on this computer */
 export function askFor(botId: string | undefined, draft: string): void {
   if (!botId) { if (isSideView()) native().openInApp({ newBot: true }); else ui.openModal({ kind: 'new-bot' }); return; }
-  if (isSideView()) native().openInApp({ botId }); else draftTo(botId, draft);
+  if (isSideView()) native().openInApp({ botId, computer: 'local', draft }); else draftTo(botId, draft);
 }
 /** the bot a new board is asked of: the one last open */
 export const useBoardBot = () => useStore((s) => s.bots.find((b) => b.id === s.selectedBotId) ?? s.bots[0]);

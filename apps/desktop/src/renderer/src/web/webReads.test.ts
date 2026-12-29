@@ -63,6 +63,16 @@ describe('what an open tab asks', () => {
     core.close();
   });
 
+  it('the people on the person’s own plan come with the account, and go when the plan takes nobody else', async () => {
+    const people = { id: 'a', name: 'Sam', workspace: true, members: 2 };
+    const { core, overview } = await start({ brain: true, computer: { state: 'none' }, workspace: people });
+    expect((await core.call('cloudAccount.status', {})).workspace).toEqual(people);
+    overview.mockResolvedValue({ account: { id: 'a' }, teams: [], brain: true, computer: { state: 'none' } } as never);
+    await vi.advanceTimersByTimeAsync(M);
+    expect((await core.call('cloudAccount.status', { refresh: true })).workspace).toBeUndefined();
+    core.close();
+  });
+
   it('an hour open reads it a few times, and a failed read is tried again soon', async () => {
     const { core, overview } = await start();
     await vi.advanceTimersByTimeAsync(60 * M);

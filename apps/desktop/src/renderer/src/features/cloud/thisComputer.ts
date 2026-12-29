@@ -6,7 +6,7 @@
  */
 import { computerDisplayName, computerOfSlot, getLocale, serverOfSlot, viewOfSlot } from '@appubot/chat-core';
 import { THIS_MACHINE } from '../../lib/platform';
-import { brainOwnView } from '../brain/brainSandbox';
+import { cloudItself } from './cloudView';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { CLOUD_ITSELF, yourComputer } from './names';
@@ -42,8 +42,8 @@ export function useThisComputer(): ThisComputer {
   const extra = computerOfSlot(team) ?? serverOfSlot(team);
   const named = useCloud((s) => (extra ? s.view?.computers?.find((c) => c.id === extra)?.name : undefined));
   const teamName = useCloud((s) => (team && !extra ? s.view?.teams?.find((t) => t.team.id === team)?.team.name ?? t('cloud.thisComputer.theTeam') : undefined));
-  const cloudItself = useCloud((s) => !team && brainOwnView(s.view));
-  return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, cloudItself);
+  const itself = useCloud((s) => !team && cloudItself(s.view));
+  return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, itself);
 }
 
 /**

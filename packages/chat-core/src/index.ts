@@ -16,6 +16,7 @@ export * from './workflowFolders';
 export * from './workflowFile';
 export * from './workflowTemplates';
 export * from './workflowChat';
+export * from './workflowChatLog';
 export * from './workflowFields';
 export * from './workflowSend';
 export * from './threadList';

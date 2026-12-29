@@ -22,6 +22,7 @@ import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openSettingsHere } from './features/cloud/allComputers';
 import { openOnComputer } from './features/cloud/openOn';
+import { draftTo } from './features/chat/draftTo';
 import { openGroupChat } from './features/groups/groups';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
@@ -48,7 +49,7 @@ export default function App() {
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
   // the menu bar menu's Settings… and bot items open their place here
-  useEffect(() => native().onNavigate(({ to, id, computer, groupId, step }) => {
+  useEffect(() => native().onNavigate(({ to, id, computer, groupId, step, draft }) => {
     // a clicked notification: its chat, on the computer it is on (which comes on screen first)
     if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
@@ -66,6 +67,8 @@ export default function App() {
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     // a room opened from the bots at the top of the screen, on the thread its ask came from
     else if (to === 'group') { if (groupId) { ui.selectGroup(groupId); if (id) void openGroupChat(groupId, id); } }
+    // from the Dashboard's own window: the bot is this computer's, whichever is on screen
+    else if (id && computer) void openOnComputer(computer, { botId: id }).then(() => { if (draft && getState().selectedBotId === id) draftTo(id, draft); });
     else if (id) openBot(id);
   }), []);
   const hydrated = useStore((s) => s.hydrated);

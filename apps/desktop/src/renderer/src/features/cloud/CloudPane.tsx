@@ -7,7 +7,7 @@ import { machineParams, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { openBilling, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
-import { brainOwnView, cloudPhase, phaseWords, viewOfSlot } from './cloudView';
+import { cloudItself, cloudPhase, phaseWords, viewOfSlot } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
@@ -106,7 +106,7 @@ export function PausedCloud() {
   const t = useT();
   const kind = usePausedCloud();
   const until = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
-  const itself = useCloud((s) => brainOwnView(s.view));
+  const itself = useCloud((s) => cloudItself(s.view));
   const opening = useCloud((s) => !!s.busy.portal);
   if (!kind) return null;
   const hold = kind === 'on-hold';

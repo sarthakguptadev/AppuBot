@@ -24,6 +24,10 @@ export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComp
 /** The account's own cloud is its brain, reached as a gateway, with no computer of its own. */
 export const brainOwnView = (v: CloudAccountView | null | undefined): boolean => v?.brain === true && v.brainWire === true && !hasComputer(v);
 
+/** What the person's own cloud is called and said to be: the cloud itself, also while a payment on hold, an ended plan or a suspension stops it (the backend says no `brain` then). */
+export const cloudItself = (v: CloudAccountView | null | undefined): boolean =>
+  brainOwnView(v) || !!planPaused(v) || (cloudPhase(v) === 'suspended' && (v?.computer?.state ?? 'none') === 'none');
+
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 
 /** The badge and one line for a phase ("Asleep" · "It wakes when a message or a routine needs it."). */
@@ -44,7 +48,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       label: t('cloud.view.paymentFailed'), tone: 'warning',
       line: sub?.pastDueEndsAt ? t('cloud.view.pastDue.by', { date: shortDate(sub.pastDueEndsAt, now) }) : t('cloud.view.pastDue'),
     };
-    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now, brainOwnView(v)) };
+    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now, cloudItself(v)) };
     case 'ending': return {
       label: t('cloud.view.ending'), tone: 'warning',
       line: sub ? t('cloud.view.ending.on', { date: shortDate(sub.periodEnd, now), days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }) : t('cloud.view.ending.line', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }),
@@ -53,7 +57,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       const until = c?.exportUntil ?? v?.account?.exportUntil;
       return { label: t('cloud.view.planEnded'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t(brainOwnView(v) ? 'cloud.itself.suspended' : 'cloud.view.suspended.line') };
+    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t(cloudItself(v) ? 'cloud.itself.suspended' : 'cloud.view.suspended.line') };
     case 'failed': return { label: t('cloud.view.slow'), tone: 'warning', line: c?.message ?? t('cloud.view.slow.line') };
     case 'deleted': return { label: t('cloud.view.deleted'), tone: 'neutral', line: t('cloud.view.deleted.line') };
   }
@@ -272,7 +276,7 @@ export interface CloudTarget { team?: string; teamName?: string; name: string; w
  * the person's bots have no computer of their own.
  */
 export function ownComputerName(v: CloudAccountView | null | undefined): string {
-  return brainOwnView(v) ? CLOUD_ITSELF : firstComputerName(v);
+  return cloudItself(v) ? CLOUD_ITSELF : firstComputerName(v);
 }
 
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */

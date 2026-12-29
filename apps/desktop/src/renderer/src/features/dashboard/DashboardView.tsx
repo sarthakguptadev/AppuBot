@@ -21,7 +21,8 @@ import { native } from '../../lib/native';
 import { remember, useRemembered } from '../../lib/remembered';
 import { t as tr, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
-import { DashboardStart, askFor, draftTo, useBoardBot } from './DashboardStart';
+import { draftTo } from '../chat/draftTo';
+import { DashboardStart, askFor, useBoardBot } from './DashboardStart';
 import { TemplateMenu } from './TemplatePicks';
 import { NetworkAsk, SourceAsk } from './cardAsk';
 import { reloadCard } from './cardFrame';
@@ -70,7 +71,7 @@ function askBot(card: DashboardCard, text: string): void {
   if (isSideView()) {
     const name = getState().bots.find((b) => b.id === card.botId)?.name ?? '';
     rpc('chat.send', { botId: card.botId!, text }).then(
-      () => native().openInApp({ botId: card.botId! }),
+      () => native().openInApp({ botId: card.botId!, computer: 'local' }),
       (e: unknown) => pushToast({ title: tr('dashboard.askFailed', { name }), body: errorMessage(e) || tr('dashboard.tryAgain'), level: 'error' }),
     );
     return;
