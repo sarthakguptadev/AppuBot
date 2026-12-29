@@ -102,6 +102,7 @@ export default {
   'app.error.move': '{name} সরানো যায়নি',
   'app.error.unpin': '{name} আনপিন করা যায়নি',
   'app.error.openThread': 'থ্রেড খোলা যায়নি',
+  'app.error.linkNoApp': 'এই কম্পিউটারের কোনো অ্যাপ এই লিংক খোলে না',
   'app.error.newThread': 'নতুন থ্রেড শুরু করা যায়নি',
   'app.error.sendAnswer': 'আপনার উত্তর পাঠানো যায়নি',
   'app.error.createBot': 'বট তৈরি করা যায়নি',

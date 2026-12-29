@@ -101,6 +101,7 @@ export default {
   'app.error.move': 'Tidak dapat memindahkan {name}',
   'app.error.unpin': 'Tidak bisa melepas sematan {name}',
   'app.error.openThread': 'Percakapan tidak bisa dibuka',
+  'app.error.linkNoApp': 'Tidak ada aplikasi di komputer ini yang membuka tautan itu',
   'app.error.newThread': 'Tidak bisa memulai percakapan baru',
   'app.error.sendAnswer': 'Jawaban Anda tidak bisa dikirim',
   'app.error.createBot': 'Bot tidak bisa dibuat',

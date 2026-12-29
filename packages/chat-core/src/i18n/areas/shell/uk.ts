@@ -104,6 +104,7 @@ export default {
   'app.error.move': 'Не вдалося перемістити {name}',
   'app.error.unpin': 'Не вдалося відкріпити {name}',
   'app.error.openThread': 'Не вдалося відкрити розмову',
+  'app.error.linkNoApp': 'На цьому комп’ютері немає застосунку, який відкриває це посилання',
   'app.error.newThread': 'Не вдалося почати нову розмову',
   'app.error.sendAnswer': 'Не вдалося надіслати вашу відповідь',
   'app.error.createBot': 'Не вдалося створити бота',

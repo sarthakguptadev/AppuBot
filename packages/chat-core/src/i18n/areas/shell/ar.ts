@@ -106,6 +106,7 @@ export default {
   'app.error.move': 'تعذّر نقل {name}',
   'app.error.unpin': 'تعذّر إلغاء تثبيت {name}',
   'app.error.openThread': 'تعذّر فتح المحادثة',
+  'app.error.linkNoApp': 'لا يوجد تطبيق على هذا الكمبيوتر يفتح هذا الرابط',
   'app.error.newThread': 'تعذّر بدء محادثة جديدة',
   'app.error.sendAnswer': 'تعذّر إرسال إجابتك',
   'app.error.createBot': 'تعذّر إنشاء الروبوت',

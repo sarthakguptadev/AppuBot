@@ -104,6 +104,7 @@ export default {
   'app.error.move': 'Не удалось переместить {name}',
   'app.error.unpin': 'Не удалось открепить {name}',
   'app.error.openThread': 'Не удалось открыть тред',
+  'app.error.linkNoApp': 'На этом компьютере нет приложения, которое открывает эту ссылку',
   'app.error.newThread': 'Не удалось начать новый тред',
   'app.error.sendAnswer': 'Не удалось отправить ваш ответ',
   'app.error.createBot': 'Не удалось создать бота',

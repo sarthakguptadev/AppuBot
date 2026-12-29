@@ -102,6 +102,7 @@ export default {
   'app.error.move': 'Impossibile spostare {name}',
   'app.error.unpin': 'Impossibile sbloccare {name}',
   'app.error.openThread': 'Impossibile aprire il thread',
+  'app.error.linkNoApp': 'Nessuna app su questo computer apre quel link',
   'app.error.newThread': 'Impossibile avviare un nuovo thread',
   'app.error.sendAnswer': 'Impossibile inviare la tua risposta',
   'app.error.createBot': 'Impossibile creare il bot',

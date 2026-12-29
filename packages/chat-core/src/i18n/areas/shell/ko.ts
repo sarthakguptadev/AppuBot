@@ -101,6 +101,7 @@ export default {
   'app.error.move': '{name}을(를) 옮기지 못했습니다',
   'app.error.unpin': '{name}의 고정을 해제할 수 없습니다',
   'app.error.openThread': '스레드를 열 수 없습니다',
+  'app.error.linkNoApp': '이 컴퓨터에는 그 링크를 여는 앱이 없습니다',
   'app.error.newThread': '새 스레드를 시작할 수 없습니다',
   'app.error.sendAnswer': '답을 보낼 수 없습니다',
   'app.error.createBot': '봇을 만들 수 없습니다',

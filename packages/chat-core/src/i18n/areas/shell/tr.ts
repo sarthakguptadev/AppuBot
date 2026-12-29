@@ -102,6 +102,7 @@ export default {
   'app.error.move': '{name} taşınamadı',
   'app.error.unpin': '{name} sabitlemesi kaldırılamadı',
   'app.error.openThread': 'Konuşma açılamadı',
+  'app.error.linkNoApp': 'Bu bilgisayarda o bağlantıyı açan bir uygulama yok',
   'app.error.newThread': 'Yeni konuşma başlatılamadı',
   'app.error.sendAnswer': 'Yanıtın gönderilemedi',
   'app.error.createBot': 'Bot oluşturulamadı',

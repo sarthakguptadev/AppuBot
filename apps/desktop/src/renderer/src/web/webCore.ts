@@ -123,7 +123,7 @@ function windowOnly(s: Settings): Settings {
 function emptySystem(): Snapshot['system'] {
   return {
     version: '', hostName: '', platform: 'linux', arch: 'x64', homeDir: '', dataDir: '', uptimeSec: 0,
-    tailscale: { installed: false, running: false }, gateway: { port: 0, bind: 'loopback' },
+    tailscale: { installed: false, running: false, ips: [] }, gateway: { port: 0, bind: 'loopback' },
   } as unknown as Snapshot['system'];
 }
 

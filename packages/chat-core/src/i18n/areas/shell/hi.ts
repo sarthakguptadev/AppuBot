@@ -102,6 +102,7 @@ export default {
   'app.error.move': '{name} को खिसकाया नहीं जा सका',
   'app.error.unpin': '{name} का पिन नहीं हटा सके',
   'app.error.openThread': 'थ्रेड नहीं खुल सका',
+  'app.error.linkNoApp': 'इस कंप्यूटर का कोई ऐप यह लिंक नहीं खोलता',
   'app.error.newThread': 'नया थ्रेड शुरू नहीं हो सका',
   'app.error.sendAnswer': 'आपका जवाब नहीं भेजा जा सका',
   'app.error.createBot': 'बॉट नहीं बन सका',

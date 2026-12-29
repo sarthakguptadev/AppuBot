@@ -102,6 +102,7 @@ export default {
   'app.error.move': '{name} konnte nicht verschoben werden',
   'app.error.unpin': '{name} konnte nicht losgelöst werden',
   'app.error.openThread': 'Thread konnte nicht geöffnet werden',
+  'app.error.linkNoApp': 'Keine App auf diesem Computer öffnet diesen Link',
   'app.error.newThread': 'Neuer Thread konnte nicht gestartet werden',
   'app.error.sendAnswer': 'Deine Antwort konnte nicht gesendet werden',
   'app.error.createBot': 'Bot konnte nicht erstellt werden',

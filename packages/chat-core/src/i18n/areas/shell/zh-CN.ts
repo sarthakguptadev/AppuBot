@@ -101,6 +101,7 @@ export default {
   'app.error.move': '无法移动 {name}',
   'app.error.unpin': '无法取消置顶 {name}',
   'app.error.openThread': '无法打开对话',
+  'app.error.linkNoApp': '这台电脑上没有能打开该链接的应用',
   'app.error.newThread': '无法发起新对话',
   'app.error.sendAnswer': '无法发送你的回答',
   'app.error.createBot': '无法创建机器人',
