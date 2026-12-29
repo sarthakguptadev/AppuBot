@@ -101,6 +101,7 @@ export default {
   'app.error.move': 'ย้าย {name} ไม่ได้',
   'app.error.unpin': 'เลิกปักหมุด {name} ไม่ได้',
   'app.error.openThread': 'เปิดบทสนทนาไม่ได้',
+  'app.error.linkNoApp': 'ไม่มีแอปในคอมพิวเตอร์เครื่องนี้ที่เปิดลิงก์นั้นได้',
   'app.error.newThread': 'เริ่มบทสนทนาใหม่ไม่ได้',
   'app.error.sendAnswer': 'ส่งคำตอบของคุณไม่ได้',
   'app.error.createBot': 'สร้างบอทไม่ได้',

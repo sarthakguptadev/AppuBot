@@ -1,5 +1,5 @@
 /**
- * The bots' list on the web: inside the page's card, which starts where the left bar ends on every page.
+ * The bots' list: inside the page's card, which starts where the left bar ends on every page.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,17 +20,16 @@ describe('the list in the page\'s card', () => {
     expect(list).toContain('border-radius: var(--ab-page-r, 14px) 0 0 var(--ab-page-r, 14px);');
     expect(list).toContain('background: var(--ab-content);');
     expect(block(`${CARD} [data-list]`)).toContain('height: calc(100% - 8px);');
-    expect(block(`${CARD} > .app-shell:not([data-lead='rail']) > .app-main`)).toContain('border-top-left-radius: 0; border-bottom-left-radius: 0;');
+    expect(block(`${CARD} > .app-shell > .app-main`)).toContain('border-top-left-radius: 0; border-bottom-left-radius: 0;');
   });
 
   it('is under the list, open or folded, and not in the Messages theme', () => {
     expect(row.match(/^.*\[data-list.*\{/gm)!.every((x) => x.startsWith(CARD))).toBe(true);
     expect(read('Sidebar.tsx').match(/data-list="(open|folded)"/g)).toEqual(['data-list="folded"', 'data-list="open"']);
-    expect(read('MainLayout.tsx')).toContain("data-lead={takesList(mainPage) ? 'rail'");
   });
 
   it('has the list\'s column as far from the card\'s edge as from the line at the list\'s end', () => {
-    expect(read('rail.css')).toContain('html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }');
+    expect(read('rail.css')).toContain('html:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }');
     const sidebar = read('Sidebar.tsx');
     expect(sidebar.match(/rail-beside/g)).toHaveLength(1);
     expect(sidebar).toContain("narrow ? 'min-h-0 w-full flex-1' : 'rail-beside h-full shrink-0'");
@@ -40,6 +39,6 @@ describe('the list in the page\'s card', () => {
   it('is the wide window\'s left bar\'s, not the phone-size bar\'s', () => {
     const rail = read('Rail.tsx');
     expect(rail.match(/rail-edge/g)).toHaveLength(1);
-    expect(rail).toMatch(/<div key="rail" className=\{cn\('rail-edge /);
+    expect(rail).toMatch(/<div key="rail" className="rail-edge /);
   });
 });

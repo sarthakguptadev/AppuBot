@@ -5,6 +5,7 @@ import { IS_WEB } from '../../lib/platform';
 import { paywallStart } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, type CloudTarget } from './cloudView';
+import { CLOUD_ITSELF } from './names';
 
 /**
  * A computer the app can switch to: this Mac, the person's own cloud computer, each more of their own (where the
@@ -123,8 +124,9 @@ export function hidesComputers(view: CloudAccountView | null | undefined, comput
   return IS_WEB && (!view || (onBrain(view) && computers.every((c) => onBrain(view, c.team))));
 }
 
-/** The person's own cloud computer in one word ("Sarthak’s Cloud Computer" → "Cloud": chat-core `computerNameSteps`). */
+/** The person's own cloud in one word ("Sarthak’s Cloud Computer", "AppuBot Cloud" → "Cloud": chat-core `computerNameSteps`). */
 function cloudShortName(name: string): string {
+  if (name === CLOUD_ITSELF) return 'Cloud';
   return computerNameSteps(name).at(-1) ?? name;
 }
 

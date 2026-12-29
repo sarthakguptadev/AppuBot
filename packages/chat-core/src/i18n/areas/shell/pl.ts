@@ -104,6 +104,7 @@ export default {
   'app.error.move': 'Nie udało się przenieść: {name}',
   'app.error.unpin': 'Nie udało się odpiąć: {name}',
   'app.error.openThread': 'Nie udało się otworzyć wątku',
+  'app.error.linkNoApp': 'Żadna aplikacja na tym komputerze nie otwiera tego linku',
   'app.error.newThread': 'Nie udało się rozpocząć nowego wątku',
   'app.error.sendAnswer': 'Nie udało się wysłać odpowiedzi',
   'app.error.createBot': 'Nie udało się utworzyć bota',

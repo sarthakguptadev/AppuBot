@@ -32,7 +32,7 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
-import { chatFrame } from '../../components/layout/PageHeader';
+import { CHAT_FRAME } from '../../components/layout/PageHeader';
 import '../chat/chatIdentity.css';
 import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
@@ -397,7 +397,6 @@ export function GroupView() {
   const { animatedBackground, chatBackground } = useAppearancePrefs();
   const overPicture = chatBackground !== 'none';
   const wallpaper = useMessagesTheme() || overPicture;
-  const panelOpen = useStore((s) => s.rightOpen);
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
   const more = useStore((s) => (chatId ? !!s.groupMore[chatId] : false));
@@ -494,7 +493,7 @@ export function GroupView() {
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div {...said.here} className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div {...said.here} className={cn(CHAT_FRAME, 'chat-float chat-identity-frame')}>
     <GroupHeader group={group} chat={chat} members={members} />
     <div className={cn('page-panel chat-wallpaper room-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />

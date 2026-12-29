@@ -1,4 +1,4 @@
-// macOS's traffic lights over the top bar (main's electron/window.ts `windowButtonsAt`). They sit in screen points and
+// macOS's traffic lights over the row of tabs (main's electron/window.ts `windowButtonsAt`). They sit in screen points and
 // the page in its own zoomed pixels, so the page keeps its zoom in `--ab-zoom` (page.css turns the lights' room into
 // its own pixels from it) and asks main to put them back on the bar's centre line whenever the zoom changes (a zoom
 // changes the page's size, so it comes with a resize). In full screen they are hidden: `data-fullscreen` on the root.
@@ -48,7 +48,7 @@ function colourAt(hit: Element, paint: CanvasRenderingContext2D): string | null 
 
 /**
  * Windows and Linux: the system draws the window buttons over the page's top corner, on a colour of their own. The
- * page tells main the colour of the strip under them (the top bar's chrome on every page and the chat)
+ * page tells main the colour of the strip under them (the row of tabs, or the Dashboard window's top bar)
  * whenever the page, its theme or a dialog over it changes.
  */
 function watchButtonTint(): () => void {
@@ -65,8 +65,8 @@ function watchButtonTint(): () => void {
     const hit = document.elementFromPoint(x, 4);
     const color = hit && colourAt(hit, paint);
     if (!color) return;
-    // the top bar is shorter than the buttons' own height: they stay inside it, off the page under it
-    const strip = hit.closest('.page-top');
+    // that strip can be shorter than the buttons' own height: they stay inside it, off the page under it
+    const strip = hit.closest('.tab-row, .page-top');
     const height = strip ? Math.round(strip.getBoundingClientRect().bottom * api.zoom.get()) : 0;
     if (color + height === sent) return;
     sent = color + height;

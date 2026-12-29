@@ -4,7 +4,6 @@
 import { create } from 'zustand';
 import { WORKFLOW_CHAT_RUN, type Thread, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { getState, dismissToast, ui, type AppState } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 import { t } from '../../lib/i18n';
 import { workflowNamed } from './openWorkflows';
 import { pushNews } from '../../lib/done';
@@ -73,7 +72,7 @@ export function boardSpotOf(threadId: string, threads: readonly Pick<Thread, 'id
 export function openWorkflow(id: string, step?: string): void {
   useWanted.setState({ id, step: step ? { workflowId: id, id: step } : null });
   // (one the list doesn't have yet opens once it does)
-  ui.openPage('workflows', undefined, TAB_ROW && workflowNamed(getState(), id) !== undefined ? id : undefined);
+  ui.openPage('workflows', undefined, workflowNamed(getState(), id) !== undefined ? id : undefined);
 }
 
 export function tellMade(w: Workflow): void {

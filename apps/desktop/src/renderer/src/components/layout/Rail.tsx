@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, type ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
 import { AppWindow, MoreHorizontal, PinOff, Plus, Search, User, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
-import { IS_WEB } from '../../lib/platform';
 import { commandLabel } from '../../lib/keys';
 import { anyWorkflowWaits } from '../../features/workflows/openWorkflows';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
@@ -61,7 +60,7 @@ function RailIcon({ of, icon }: { of: RailTab | RailPage; icon: LucideIcon }) {
 /** where the square goes to sit on a rail button, from the middles of both: a press shrinks the button round its own */
 function placeOn(bar: HTMLElement, el: HTMLElement, square: HTMLElement): [number, number] {
   const b = bar.getBoundingClientRect(), r = el.getBoundingClientRect();
-  // on the web, Interface size zooms the page: boxes are measured with it on, transforms are written without
+  // Interface size zooms the page: boxes are measured with it on, transforms are written without
   const zoom = b.width / bar.offsetWidth || 1;
   return [(r.x + r.width / 2 - b.x) / zoom - square.offsetWidth / 2, (r.y + r.height / 2 - b.y) / zoom - square.offsetHeight / 2];
 }
@@ -128,7 +127,7 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
 /** A page under the tabs (railPages.ts): a 36px rounded square, filled while the page is open; a right-click unpins it. */
 export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
   const t = useT();
-  const waits = useStore((s) => IS_WEB && item.page === 'workflows' && anyWorkflowWaits(s));
+  const waits = useStore((s) => item.page === 'workflows' && anyWorkflowWaits(s));
   const label = waits ? `${t(item.label)} · ${t('sidebar.needsYou')}` : t(item.label);
   const openWindow = useWindowEntry();
   return (
@@ -243,7 +242,7 @@ function AccountButton() {
 
 /**
  * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
- * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights; on the web, which has none, level with the sidebar's round buttons), the one picked filled, the pages
+ * Bots, for now; the first level with the sidebar's round buttons), the one picked filled, the pages
  * pinned below them (railPages.ts) and the ⋯ with every page; at the foot, who is signed in (Settings, Support and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window. A narrow window (lib/narrow.ts) has it as a bar along the foot of the list and the pages, with the first few
@@ -272,7 +271,7 @@ export function Rail() {
     );
   }
   return (
-    <div key="rail" className={cn('rail-edge drag relative isolate flex h-full shrink-0 flex-col items-center pb-2', IS_WEB ? 'pt-2' : 'pt-[72px]')} style={{ width: RAIL_WIDTH }}>
+    <div key="rail" className="rail-edge drag relative isolate flex h-full shrink-0 flex-col items-center pt-2 pb-2" style={{ width: RAIL_WIDTH }}>
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {tabs}
       </div>

@@ -1,24 +1,22 @@
-// The open tabs. Where they show as a row (TAB_ROW: TabRow.tsx) each holds a place, a chat or any page, and its own way
-// back and forward: opening something changes the tab on screen, or picks the tab it is open in already, and + makes a
-// new one. In the desktop app, which has no row yet, every chat opened (the sidebar, Search, a notice, a link, back and
-// forward) has one, for the keys that step through and close them. Closing the one on screen shows its neighbour, and
+// The open tabs, a row over every page (TabRow.tsx): each holds a place, a chat or any page, and its own way
+// back and forward. Opening something changes the tab on screen, or picks the tab it is open in already, and + makes a
+// new one. Closing the one on screen shows its neighbour, and
 // the last one open can't be closed. Kept on this device for each computer; a deleted or moved bot's tab, or a deleted
 // room's, leaves.
 import { create } from 'zustand';
 import { NARROW_PX } from '../../lib/narrowWidth';
-import { TAB_ROW } from '../../lib/tabRow';
-import { computerOnScreen, getState, listInFront, setOpeningPick, setState, ui, useStore, type AppState } from '../../lib/store';
+import { computerOnScreen, getState, listInFront, setOpeningPick, setState, useStore, type AppState } from '../../lib/store';
 import { useFileViewer } from '../../features/files/openedFile';
 import { blankWorkflows, workflowIsThere } from '../../features/workflows/openWorkflows';
 import type { History, Place } from './chatHistory';
-import { EMPTY_ROW, closeTab, closeTabsWhere, cycleTab, dropGone, land, localCopy, moveTab, openPlace, openTab, openingPlace, openingTab, placeKey, readRow, readSaved, renameWorkflow, screenTab, shownTabs, stepRow, tabExists, tabOn, tabTarget, without, writeRow, writeSaved, type Row, type Saved, type Tab, type TabId } from './chatTabsModel';
+import { EMPTY_ROW, closeTab, closeTabsWhere, cycleTab, dropGone, land, moveTab, openPlace, openingPlace, openingTab, placeKey, readRow, readSaved, renameWorkflow, stepRow, tabOn, without, writeRow, type Row, type Tab, type TabId } from './chatTabsModel';
 import { placeOf, showPlace } from './places';
 
 export { botTab, groupTab, tabTarget, type TabId } from './chatTabsModel';
 
 const storage = (): Pick<Storage, 'getItem' | 'setItem'> | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
-/** `tabs`: each tab's place and history, in the row */
-interface TabsState extends Saved { computer: string; tabs?: Row['tabs'] }
+/** `tabs`: each tab's place and history */
+interface TabsState { computer: string; ids: readonly TabId[]; on: TabId | null; tabs?: Row['tabs'] }
 export const useChatTabs = create<TabsState>()(() => ({ computer: '', ids: [], on: null }));
 
 const NO_TABS: Row['tabs'] = {};
@@ -37,9 +35,7 @@ export const placeExists = (s: Pick<AppState, 'bots' | 'groups' | 'threads'>) =>
 const tabIsThere = (s: Pick<AppState, 'bots' | 'groups' | 'threads'>, p: Place): boolean => placeExists(s)(p.page || p.groupId ? p : { ...p, threadId: null });
 
 const stateOf = (computer: string, row: Row): TabsState => ({ computer, ids: [...row.ids], on: row.on, tabs: row.tabs });
-const loadFor = (computer: string): TabsState => (TAB_ROW
-  ? stateOf(computer, readRow(storage(), computer) ?? EMPTY_ROW)
-  : { computer, ...(readSaved(storage(), computer) ?? { ids: [], on: null }) });
+const loadFor = (computer: string): TabsState => stateOf(computer, readRow(storage(), computer) ?? EMPTY_ROW);
 /** another computer's tabs as last read, before any are put */
 let read: TabsState | null = null;
 function put(next: TabsState): void {
@@ -47,7 +43,7 @@ function put(next: TabsState): void {
   const cur = useChatTabs.getState();
   if (cur.computer === next.computer && cur.on === next.on && cur.tabs === next.tabs && cur.ids.join('\n') === next.ids.join('\n')) return;
   useChatTabs.setState(next, true);
-  if (TAB_ROW) writeRow(storage(), next.computer, rowOf(next), kept); else writeSaved(storage(), next.computer, next);
+  writeRow(storage(), next.computer, rowOf(next), kept);
 }
 /** the tabs of the computer on screen (read from this device the first time it's asked for) */
 function current(): TabsState {
@@ -64,7 +60,8 @@ const putRow = (row: Row): void => put(stateOf(computerOnScreen(), row));
 // its list, never in a page
 setOpeningPick((lists) => {
   const computer = computerOnScreen();
-  const row = TAB_ROW ? readRow(storage(), computer) : null;
+  const row = readRow(storage(), computer);
+  // (none yet: the chat on screen last in a version from before the row)
   if (!row) return openingTab(readSaved(storage(), computer), lists);
   return openingPlace(row, lists, (p) => (p.groupId ? lists.groups.some((g) => g.id === p.groupId) : lists.bots.some((b) => b.id === p.botId)), window.innerWidth <= NARROW_PX);
 });
@@ -131,17 +128,11 @@ export function watchChatTabs(): () => void {
     const now = computerOnScreen();
     const switched = now !== computer;
     computer = now;
-    if (TAB_ROW) { follow(s, prev, switched); return; }
-    let st = current();
-    if (prev && !switched) st = { ...st, ids: dropGone(st.ids, prev, s) };
-    const on = screenTab(s);
-    if (on && (tabExists(s, on) || localCopy(on))) st = { ...st, ids: localCopy(on) ? st.ids : openTab(st.ids, on), on };
-    else if (!s.mainPage && !s.selectedBotId && !s.selectedGroupId && s.hydrated) st = { ...st, on: null };
-    put(st);
+    follow(s, prev, switched);
   };
   const soon = () => { if (!due) { due = true; queueMicrotask(look); } };
   const offStore = useStore.subscribe((_s, prev) => { before ??= prev; soon(); });
-  const offFile = TAB_ROW ? useFileViewer.subscribe(soon) : () => undefined;
+  const offFile = useFileViewer.subscribe(soon);
   look();
   watching = () => { offStore(); offFile(); watching = null; arrivedAt = null; };
   return watching;
@@ -149,39 +140,28 @@ export function watchChatTabs(): () => void {
 
 /** the tabs as drawn now, and the one on screen */
 export function tabsNow(s: AppState = getState()): { ids: TabId[]; on: TabId | null } {
-  if (TAB_ROW) { const row = rowOf(current()); return { ids: drawn(row, s), on: row.on }; }
-  const on = screenTab(s);
-  return { ids: shownTabs(current().ids, s, on), on };
+  const row = rowOf(current());
+  return { ids: drawn(row, s), on: row.on };
 }
 /** the row's tabs whose chat or workflow still exists, and always the one on screen */
 const drawn = (row: Row, s: AppState): TabId[] => row.ids.filter((id) => id === row.on || tabIsThere(s, row.tabs[id]!.at));
 
 /** the tab a bot or room (`botTab`, `groupTab`) is open in */
-export const tabShowing = (chat: TabId): TabId | undefined => (TAB_ROW ? tabOn(rowOf(current()), chat) : chat);
+export const tabShowing = (chat: TabId): TabId | undefined => tabOn(rowOf(current()), chat);
 
-/** Shows a tab (`null`: no chat open). */
-export function showTab(id: TabId | null): void {
-  if (TAB_ROW) { const row = rowOf(current()); if (id && row.tabs[id]) show({ ...row, on: id }); return; }
-  const to = id ? tabTarget(id) : null;
-  if (!to) { setState({ selectedBotId: null, selectedGroupId: null, selectedThreadId: null, rightOpen: false }); return; }
-  if ('botId' in to) ui.selectBot(to.botId);
-  else ui.selectGroup(to.groupId);
+/** Shows a tab. */
+export function showTab(id: TabId): void {
+  const row = rowOf(current());
+  if (row.tabs[id]) show({ ...row, on: id });
 }
 
 function settle(r: { ids: TabId[]; next?: TabId | null }): void {
-  const st = current();
-  if (TAB_ROW) {
-    const row = rowOf(st);
-    // (tabs of what isn't there now aren't drawn, and stay where they are)
-    const s = getState();
-    const gone = drawn(row, s).filter((id) => !r.ids.includes(id));
-    const left = without(row, gone);
-    const next = { ...left, ids: [...r.ids, ...left.ids.filter((id) => !r.ids.includes(id))], on: r.next === undefined ? left.on : r.next };
-    if (r.next) show(next); else putRow(next);
-    return;
-  }
-  put({ ...st, ids: r.ids.filter((x) => !localCopy(x)) });
-  if (r.next !== undefined) showTab(r.next);
+  const row = rowOf(current());
+  // (tabs of what isn't there now aren't drawn, and stay where they are)
+  const gone = drawn(row, getState()).filter((id) => !r.ids.includes(id));
+  const left = without(row, gone);
+  const next = { ...left, ids: [...r.ids, ...left.ids.filter((id) => !r.ids.includes(id))], on: r.next === undefined ? left.on : r.next };
+  if (r.next) show(next); else putRow(next);
 }
 
 export function closeChatTab(id: TabId): void {
@@ -222,7 +202,6 @@ export function stepTab(dir: 'back' | 'forward'): void {
 
 /** a blank workflow was saved under a new id */
 export function workflowSaved(from: string, to: string): void {
-  if (!TAB_ROW) return;
   putRow(renameWorkflow(rowOf(current()), from, to));
   if (getState().workflowId === from) setState({ workflowId: to });
 }

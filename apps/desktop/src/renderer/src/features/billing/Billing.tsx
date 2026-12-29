@@ -5,6 +5,7 @@ import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Plus,
 import { Badge, Button, Dialog, Icon, Menu, SettingsCard, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { machineParams, t, useT } from '../../lib/i18n';
+import { IS_WEB } from '../../lib/platform';
 import { ui, type PlansTarget } from '../../lib/store';
 import { busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { CloudSignIn } from '../cloud/CloudSignIn';
@@ -13,11 +14,10 @@ import { InviteCard, SeatsDialog } from '../cloud/CloudTeams';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, ServerTile, TeamTile, type Fact } from '../cloud/PlanParts';
 import { RemoveServerDialog } from '../cloud/RemoveServer';
 import {
-  brainOwnView, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
+  brainOwnView, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase,
 } from '../cloud/cloudView';
-import { exportOnlyText, onHoldText, teamComputerLong, yourComputerCap } from '../cloud/names';
-import { ownCloudName } from '../cloud/thisComputer';
+import { CLOUD_ITSELF, exportOnlyText, onHoldText, teamComputerLong, yourComputerCap } from '../cloud/names';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, planCardTarget, settingAnchorId } from '../settings/nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup, SettingsPart, SettingsParts } from '../settings/sections/shared';
@@ -109,7 +109,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
       id={planCardTarget()}
       band={band}
       tile={<CloudTile size={44} />}
-      title={ownCloudName(view)}
+      title={ownComputerName(view)}
       badges={<>
         <Badge>{name}</Badge>
         {sub.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(sub.interval)}</Badge> : null}
@@ -182,14 +182,18 @@ function ExtraPlanCard({ view, entry, onChange, onYearly }: { view: CloudAccount
   );
 }
 
-function FreePlanCard() {
+/** `itself`: Free where the person's bots run in the cloud itself, beside those on this computer (a browser is none) */
+function FreePlanCard({ itself }: { itself: boolean }) {
   const t = useT();
   return (
     <PlanCardBox
-      tile={<MacTile size={44} />}
+      tile={itself && IS_WEB ? <CloudTile size={44} /> : <MacTile size={44} />}
       title={t('billing.free')}
-      badges={<Badge>{t('billing.free.badge', machineParams())}</Badge>}
-      line={t('billing.free.line', machineParams())}
+      badges={<>
+        {itself && IS_WEB ? null : <Badge>{t('billing.free.badge', machineParams())}</Badge>}
+        {itself ? <Badge>{CLOUD_ITSELF}</Badge> : null}
+      </>}
+      line={itself ? undefined : t('billing.free.line', machineParams())}
     />
   );
 }
@@ -317,7 +321,7 @@ export function BillingView() {
       bare
     >
       <div className="flex flex-col gap-3">
-        {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard />}
+        {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard itself={brainOwnView(view)} />}
         {extras.map((x) => (
           <ExtraPlanCard key={x.id} view={view} entry={x} onChange={() => open({ kind: 'computer', id: x.id })} onYearly={() => void (x.subscription ? yearly({ slot: computerSlot(x.id), plan: x.subscription.plan }) : undefined)} />
         ))}
@@ -332,7 +336,7 @@ export function BillingView() {
   // the person's own servers, where the account offers them: the places their plans include, each server in one
   const places = serverPlaces(view);
   const servers = ownServers(view);
-  const serversGroup = places.show ? (
+  const serversGroup = places.show && (places.slots || servers.length) ? (
     <SettingsGroup
       title={t('shared.server.servers')}
       action={<span className="text-ui text-muted tabular-nums">{t('shared.server.places', { used: places.used, slots: places.slots })}</span>}
@@ -363,7 +367,7 @@ export function BillingView() {
     <SettingsGroup id={settingAnchorId(BILLING_PLANS_TITLE)}>
       <LinkRow
         lead={<CloudTile size={32} />}
-        title={personal ? t('billing.startAgain') : t('billing.ownComputer')}
+        title={personal ? t('billing.startAgain') : brainOwnView(view) ? CLOUD_ITSELF : t('billing.ownComputer')}
         description={cheapest ? `${t('billing.ownComputer.desc')} ${t('billing.fromMonthly', { price: cheapest.display })}` : t('billing.ownComputer.desc')}
         action={<Button size="sm" variant="outline" onClick={() => open({ kind: 'auto' })}>{t('billing.seePlans')}</Button>}
       />

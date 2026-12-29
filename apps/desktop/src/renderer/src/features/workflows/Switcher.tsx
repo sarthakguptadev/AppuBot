@@ -9,7 +9,6 @@ import { Check, ChevronDown, Copy, Download, FlaskConical, Folder, FolderInput, 
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
 import { dismissToast, pushToast } from '../../lib/store';
 import { pushDone } from '../../lib/done';
-import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { runTime } from './Hud';
@@ -82,8 +81,8 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   const mark = (on: boolean) => <span className="grid size-4 shrink-0 place-items-center">{on ? <Icon icon={Check} size={14} /> : null}</span>;
   const meta = (text: string) => <span className="ms-4 shrink-0 text-note text-muted">{text}</span>;
   const inFolder = (id: string | null) => list.filter((x) => folderOf(folders, x.id) === id);
-  // with no tab to show it (the web), the list says which workflow is running
-  const running = (x: Workflow) => { const last = runs[x.id]?.[0] ?? x.lastRun; return IS_WEB && !!last && isLiveRun(last); };
+  // the list says which workflow is running
+  const running = (x: Workflow) => { const last = runs[x.id]?.[0] ?? x.lastRun; return !!last && isLiveRun(last); };
   const row = (x: Workflow): Omit<MenuItem, 'items' | 'more'> => ({
     label: x.name,
     current: x.id === w.id,
@@ -165,7 +164,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
           )}
         />
       )}
-      {IS_WEB && edit?.kind !== 'workflow' ? (
+      {edit?.kind !== 'workflow' ? (
         <button type="button" disabled={readOnly} title={w.name} onClick={() => setEdit({ kind: 'workflow', value: w.name })} className="wf-corner-name">
           <span className="truncate">{w.name}</span>
         </button>

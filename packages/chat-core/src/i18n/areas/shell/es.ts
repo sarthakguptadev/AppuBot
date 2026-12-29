@@ -102,6 +102,7 @@ export default {
   'app.error.move': 'No se pudo mover {name}',
   'app.error.unpin': 'No se pudo desfijar {name}',
   'app.error.openThread': 'No se pudo abrir el hilo',
+  'app.error.linkNoApp': 'Ninguna app de este ordenador abre ese enlace',
   'app.error.newThread': 'No se pudo empezar un hilo nuevo',
   'app.error.sendAnswer': 'No se pudo enviar tu respuesta',
   'app.error.createBot': 'No se pudo crear el bot',

@@ -1,6 +1,6 @@
 /* The rail pages' shared look (Workflows, Planning, Library, Dashboard, Usage): one scale and one set of colours, on
    :root so a page's menus and popovers outside it have them too, then the frame every rail page sits in (PageFrame):
-   its top bar, the picked tab joined to the page under it, the buttons in the bar, and the frosted bars over a page. */
+   its panel, the buttons in its top row, and the frosted bars over a page. */
 :root {
   --page-r-card: 16px;
   --page-r-row: 10px;
@@ -124,41 +124,15 @@
   box-shadow: 0 0 0 1px var(--page-edge);
 }
 .app-header { box-shadow: none; }
-/* the top bar stays one line, so the picked tab always meets the page under it (the tabs give way first) */
+/* a narrow window's top bar over a chat (PageTop) */
 .page-top { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-height: 38px; flex-shrink: 0; padding-block: 2px 0; padding-inline: 8px 12px; }
 .page-top-nav { display: flex; flex: none; align-items: center; }
 /* macOS: the traffic lights reach 68pt in from the window's left edge, in screen points whatever the page's zoom
-   (--ab-zoom, lib/windowChrome.ts), and share the bar's centre line, its tabs' words 21px down. The bar's first control
-   keeps 14px clear of them where its frame starts near them (data-lead on .app-shell: a rail page right after the 52px
-   rail, or after the folded sidebar's 64px strip), and its controls sit on that line too. In full screen they are
-   hidden and the bar starts as on the other systems. */
+   (--ab-zoom, lib/windowChrome.ts). In full screen they are hidden. */
 html[data-platform='darwin'] { --page-lights-end: calc(68px / var(--ab-zoom, 1)); }
-html[data-platform='darwin'] .page-top { padding-top: 4px; }
-/* Windows and Linux: the actions keep clear of the window buttons at the bar's end (--wco-right, index.css) */
-html:is([data-platform='win32'], [data-platform='linux']) .page-top { padding-inline-end: calc(12px + var(--wco-right)); }
-/* the chat, a group room and Search (chatFrame) sit beside the chat list in the same frame: the panel and its joined tab
-   in the chat's own colour, and the bar keeps clear of Windows' and Linux's window buttons when it meets the window's
-   edge (the side panel shut) */
+/* the chat, a group room and Search (CHAT_FRAME) are in the chat's own colour */
 .chat-frame { --page-canvas: var(--ab-content); }
-html:is([data-platform='win32'], [data-platform='linux']) .chat-frame > .page-top { padding-inline-end: 12px; }
-html:is([data-platform='win32'], [data-platform='linux']) .chat-frame-edge > .page-top { padding-inline-end: calc(12px + var(--wco-right)); }
-html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='rail'] .page-top { padding-left: max(8px, calc(var(--page-lights-end) + 14px - 52px)); }
-html[data-platform='darwin']:not([data-fullscreen]) .app-shell[data-lead='folded'] .page-top { padding-left: max(8px, calc(var(--page-lights-end) + 14px - 116px)); }
-.page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
-/* the actions centre on the whole bar, as much room above them as below, not under the top padding that puts the lead
-   and the tabs on the traffic lights' line */
-.page-top > .page-top-actions { align-self: stretch; margin-top: -2px; }
-html[data-platform='darwin'] .page-top > .page-top-actions { margin-top: -4px; }
-/* a page whose name sits in the joined tab: the name keeps its room (its full name, up to 280px, then an ellipsis) and
-   the actions give way first. They take the rest of the bar from the end (the room before them still drags the
-   window), shrink, and past that hide what a page marks data-page-drop. Pages can drop more with
-   @container page-actions queries too. */
-.page-top[data-title] > .page-tab-row { flex-shrink: 0; }
-.page-top[data-title] .page-tab[data-joined] { flex: none; max-width: 280px; }
-.page-top[data-title] > .page-top-actions { flex: 1 1 0; min-width: 0; justify-content: flex-end; container: page-actions / inline-size; }
-.page-top[data-title] > .page-top-actions > * { -webkit-app-region: no-drag; }
-@container page-actions (max-width: 320px) { [data-page-drop] { display: none !important; } }
-/* a button in the top bar: words (History), an icon (back, forward, +), and the page's one main action (Run) */
+/* a button in the top row: words (History), an icon (back, forward, +), and the page's one main action (Run) */
 .page-top-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--spacing-control-sm); padding: 0 8px; border-radius: 8px; font-size: var(--text-copy); color: var(--page-fg); white-space: nowrap; }
 .page-top-btn:hover { background: var(--page-hover); }
 .page-top-btn[aria-expanded='true'], .page-top-btn:active { background: var(--page-pressed); }
@@ -170,25 +144,6 @@ html[data-platform='darwin'] .page-top > .page-top-actions { margin-top: -4px; }
 .page-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--spacing-control-sm); padding: 0 10px; border-radius: 8px; background: var(--page-cta); color: var(--page-cta-fg); font-size: var(--text-copy); font-weight: 500; white-space: nowrap; }
 .page-cta:hover { background: var(--page-cta-hover); }
 .page-cta:disabled { opacity: 0.4; pointer-events: none; }
-
-/* the top bar's tabs: the picked one (or the page's name, when the page has no tabs) has no fill of its own; the shape
-   under it (the page's colour, a hairline round its top and a curved foot each side) joins it to the page */
-.page-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: -4px; }
-/* with nothing before it, the row keeps the room back and forward take (28 + 28 + the 8px gap), so a page's name sits
-   where every rail page's does */
-.page-tab-row[data-alone] { margin-inline-start: 72px; }
-.page-tabs { position: relative; display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.page-tabs::-webkit-scrollbar { display: none; }
-.page-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: var(--spacing-control-sm); margin-bottom: 4px; padding: 0 8px; border-radius: 8px; font-size: var(--text-copy); color: var(--page-muted); white-space: nowrap; outline: none; }
-.page-tab:not([aria-selected='true'], [data-joined]):is(:hover, [aria-expanded='true']) { background: var(--page-hover); color: var(--page-fg); }
-.page-tab:is([aria-selected='true'], [data-joined]) { height: 34px; margin-bottom: 0; padding: 0 12px; border-radius: 10px 10px 0 0; color: var(--page-fg); }
-.page-tab-icon { display: grid; flex: none; place-items: center; width: 20px; height: 20px; opacity: 0.7; }
-.page-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; color: inherit; outline: none; }
-.page-tab-shape { --page-shape-curve: 10px; --page-shape-line: var(--page-edge); position: absolute; inset: 0; z-index: -1; display: none; border: 1px solid var(--page-shape-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--page-canvas); pointer-events: none; }
-.page-tab:is([aria-selected='true'], [data-joined]) > .page-tab-shape { display: block; }
-.page-tab-shape::before, .page-tab-shape::after { content: ''; position: absolute; bottom: 0; width: calc(var(--page-shape-curve) + 1px); height: calc(var(--page-shape-curve) + 1px); }
-.page-tab-shape::before { left: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
-.page-tab-shape::after { right: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
 
 /* frosted bars floating over a page (rounded rectangles), the icon tools in them and a hairline between groups; the
    clearer capsule for a small bar over what's picked */

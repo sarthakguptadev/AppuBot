@@ -47,6 +47,15 @@ describe('account pages', async () => {
     });
   }
 
+  it('on Free with bots in the cloud itself: Billing and Account name it, and nothing says its bots stop with this computer', () => {
+    Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), brain: true, brainWire: true, computer: undefined, teams: [] }, supported: true, busy: {} });
+    const page = (p: unknown) => words(renderToStaticMarkup(createElement(p as never)));
+    const billing = page(BillingSection);
+    expect(billing).toMatch(/Free\s+This (Mac|PC|computer)\s+AppuBot Cloud/);
+    expect(billing).not.toMatch(/is awake|Your own AppuBot computer/);
+    expect(page(AccountSection)).toMatch(/AppuBot Cloud\s+Free/);
+  });
+
   it('Billing: no plan opens the Plans screen, with the site-style cards, Free first, Pro highlighted, Max no longer offered', () => {
     // the mock keeps one team for the whole run: no plan and no team here
     Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), teams: [] }, supported: true, busy: {} });

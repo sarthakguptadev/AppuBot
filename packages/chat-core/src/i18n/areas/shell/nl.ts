@@ -102,6 +102,7 @@ export default {
   'app.error.move': '{name} kon niet worden verplaatst',
   'app.error.unpin': '{name} kon niet worden losgemaakt',
   'app.error.openThread': 'Gesprek kon niet worden geopend',
+  'app.error.linkNoApp': 'Geen app op deze computer opent die link',
   'app.error.newThread': 'Kon geen nieuw gesprek starten',
   'app.error.sendAnswer': 'Je antwoord kon niet worden verstuurd',
   'app.error.createBot': 'Bot kon niet worden gemaakt',

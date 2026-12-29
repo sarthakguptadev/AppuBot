@@ -1,4 +1,4 @@
-// The window's top row, over every page (TAB_ROW): AppuBot's mark over the rail, in the box and corners of the rail's own buttons; fold the list, back and forward beside the first tab; then what is open as
+// The window's top row, over every page: AppuBot's mark over the rail, in the box and corners of the rail's own buttons; fold the list, back and forward beside the first tab; then what is open as
 // tabs (chatTabState.ts keeps them) and + for a new one. The tabs start where the page does beside the list, so they
 // stand in one place whatever page shows and move only with the list's fold. A click shows a tab; its ×, a middle click,
 // Delete or its menu closes it, except the last one, which stays; it's dragged along the row (or moved with ⌥⇧← →). The
@@ -14,11 +14,12 @@ import { goHistory, useHistoryCan } from './chatNav';
 import { RAIL_PAGES } from './railPages';
 import { FOLDED_WIDTH, toggleSidebar, useSidebarFold } from './sidebarFold';
 import type { Place } from './chatHistory';
+import { useWindowEntry } from '../../features/dashboard/windowEntry';
 import { typeGlyph } from '../../features/library/glyph';
 import { workflowNamed, workflowRunStatus, workflowWaits } from '../../features/workflows/openWorkflows';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { chordLabel, commandLabel } from '../../lib/keys';
-import { IS_MAC, IS_WEB } from '../../lib/platform';
+import { IS_MAC } from '../../lib/platform';
 import { RAIL_WIDTH, groupWaits, ui, useStore, type MainPage } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import './tabRow.css';
@@ -231,7 +232,7 @@ export function TabRow() {
   });
 
   return (
-    <header className="tab-row">
+    <header className="tab-row drag">
       <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={36} className="rounded-control" /></span>
       <RowStart />
       <div ref={list} role="tablist" aria-label={t('tabs.open')} className="tab-row-list">
@@ -307,11 +308,14 @@ const fileIcon = (f: FileAttachment): IconComponent => {
   return typeGlyph({ kind: kind ?? 'file', name: f.name, mimeType: f.mimeType });
 };
 
+/** a page; the Dashboard's menu opens it in a window of its own too */
 function PageTab({ page, ...shell }: ShellProps & { page: MainPage }) {
   const t = useT();
   const item = RAIL_PAGES.find((x) => x.page === page);
   const [icon, name] = item ? [item.icon, t(item.label)] : page === 'search' ? [Search, t('common.search')] : [AppWindow, t('tabs.new')];
-  return <TabShell {...shell} face={<Icon icon={icon} size={16} />} title={name} />;
+  const openWindow = useWindowEntry();
+  const own = page === 'dashboard' && openWindow ? () => [{ label: t('dashboard.openWindow'), icon: AppWindow, onSelect: openWindow }] : undefined;
+  return <TabShell {...shell} face={<Icon icon={icon} size={16} />} title={name} own={own} />;
 }
 
 /** a workflow: its name (a blank one's until it is saved), and a dot while it runs, or waits on you */
@@ -319,7 +323,7 @@ function WorkflowTab({ workflowId, ...shell }: ShellProps & { workflowId: string
   const t = useT();
   const name = useStore((s) => workflowNamed(s, workflowId)) ?? t('workflows.new');
   const running = useStore((s) => workflowRunStatus(s, workflowId) === 'running');
-  const waits = useStore((s) => IS_WEB && workflowWaits(s, workflowId));
+  const waits = useStore((s) => workflowWaits(s, workflowId));
   return <TabShell {...shell} face={<Icon icon={Waypoints} size={16} />} title={name} state={waits && t('shared.roster.needsYou')} after={waits ? dot(t('sidebar.needsYou'), 'bg-attention') : running ? dot(t('workflows.tabs.running'), 'bg-[var(--page-success)]') : null} />;
 }
 
@@ -350,7 +354,7 @@ function GroupTab({ groupId, ...shell }: ShellProps & { groupId: string }) {
   const t = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === groupId));
   const bots = useStore((s) => s.bots);
-  const needsYou = useStore((s) => IS_WEB && groupWaits(s, groupId));
+  const needsYou = useStore((s) => groupWaits(s, groupId));
   if (!group) return null;
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   return (

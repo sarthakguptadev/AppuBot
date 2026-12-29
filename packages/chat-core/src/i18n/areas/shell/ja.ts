@@ -101,6 +101,7 @@ export default {
   'app.error.move': '{name}を移動できませんでした',
   'app.error.unpin': '{name}のピン留めを解除できませんでした',
   'app.error.openThread': 'スレッドを開けませんでした',
+  'app.error.linkNoApp': 'このコンピュータにはそのリンクを開けるアプリがありません',
   'app.error.newThread': '新しいスレッドを開始できませんでした',
   'app.error.sendAnswer': '回答を送信できませんでした',
   'app.error.createBot': 'ボットを作成できませんでした',

@@ -102,6 +102,7 @@ export default {
   'app.error.move': 'Impossible de déplacer {name}',
   'app.error.unpin': 'Impossible de désépingler {name}',
   'app.error.openThread': 'Impossible d’ouvrir le fil',
+  'app.error.linkNoApp': 'Aucune app de cet ordinateur n’ouvre ce lien',
   'app.error.newThread': 'Impossible de démarrer un nouveau fil',
   'app.error.sendAnswer': 'Impossible d’envoyer votre réponse',
   'app.error.createBot': 'Impossible de créer le bot',

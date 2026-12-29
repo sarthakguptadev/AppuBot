@@ -6,25 +6,11 @@
 /* the header: previous and next, the Day, Week and Month tabs, then the time zone and Today at the end (the frame's
    own controls, with a ring for the keyboard) */
 .planning-page :is(.page-top-btn, .page-top-icon) { outline: none; }
-.plan-top-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--page-line); }
-.plan-zone { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-ui); color: var(--page-muted); }
-.plan-tabs { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; gap: 4px; flex: none; }
-.plan-tab { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 72px; height: 34px; padding: 0 14px; border-radius: 10px 10px 0 0; font-size: var(--text-copy); color: var(--page-muted); white-space: nowrap; cursor: default; outline: none; }
-.plan-tab:not([aria-selected='true']) { height: var(--spacing-control-sm); margin-bottom: 4px; border-radius: 8px; }
-.plan-tab:not([aria-selected='true']):hover { background: var(--page-hover); color: var(--page-fg); }
-.plan-tab:not([aria-selected='true']):active { background: var(--page-pressed); }
-.plan-tab[aria-selected='true'] { color: var(--page-fg); }
-.plan-tab-shape { --plan-curve: 10px; --plan-shape-line: var(--page-edge); position: absolute; z-index: -1; display: block; border: 1px solid var(--plan-shape-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--page-canvas); pointer-events: none; transition: left var(--page-slow) var(--page-ease) var(--plan-shape-start-delay, 0ms), right var(--page-slow) var(--page-ease) var(--plan-shape-end-delay, 0ms); }
-.plan-tab-shape:is([data-hidden], [data-instant]) { transition: none; }
-.plan-tab-shape[data-hidden] { visibility: hidden; }
-.plan-tab-shape::before, .plan-tab-shape::after { content: ''; position: absolute; bottom: 0; width: calc(var(--plan-curve) + 1px); height: calc(var(--plan-curve) + 1px); }
-.plan-tab-shape::before { left: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
-.plan-tab-shape::after { right: calc(-1 * var(--plan-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--plan-shape-line) var(--plan-curve), var(--plan-shape-line) calc(var(--plan-curve) + 1px), transparent calc(var(--plan-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--plan-curve), var(--page-canvas) var(--plan-curve)); }
 
-/* the web's one row: the range over the calendar's start, the steps and the views over its end, each
+/* the page's one row: the range over the calendar's start, the steps and the views over its end, each
    keeping a scrollbar's room so their ends meet whether the calendar scrolls or not */
 .planning-page .page-bare-row { padding-inline: 24px; }
-html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-body) { overflow: hidden scroll; }
+.planning-page :is(.page-bare-row:has(button), .plan-body) { overflow: hidden scroll; }
 .planning-page .page-bare-actions { flex: none; gap: 12px; }
 .plan-steps { display: flex; align-items: center; gap: 2px; }
 
@@ -39,18 +25,16 @@ html[data-platform='web'] .planning-page :is(.page-bare-row:has(button), .plan-b
 .plan-row { outline: none; }
 .plan-row:hover, .plan-row:focus-visible { background: var(--page-hover); }
 .plan-row:active { background: var(--page-pressed); }
-/* the cards' edges are the page card's own hairline, inside their padding; on the Mac's glass, where a day without a
-   fill shows the desktop, they keep the page's solid line */
+/* the cards' edges are the page card's own hairline, inside their padding */
 .plan-card, .plan-day, .plan-ghost { --plan-edge: var(--ab-hairline); padding: calc(var(--page-s-4) - var(--ab-hair)); border: var(--ab-hair) solid var(--plan-edge); border-radius: var(--page-r-card); }
-html[data-glass="on"]:not([data-platform="web"]) :is(.plan-card, .plan-day, .plan-ghost) { --plan-edge: var(--page-line); }
 .plan-card { background: var(--page-card) padding-box; }
 .plan-card-label { display: flex; align-items: center; height: var(--spacing-control-sm); padding: 0 8px; font-size: var(--text-ui); font-weight: 500; color: var(--page-label); }
 .plan-empty { padding: 6px 8px; font-size: var(--text-ui); color: var(--page-muted); }
 .plan-day { background: var(--page-card) padding-box; transition: border-color var(--page-fast) var(--page-ease); }
 .plan-day:is([data-past], [data-outside]) { background: transparent; }
 .plan-day[data-outside] { border-color: color-mix(in srgb, var(--plan-edge) 55%, transparent); }
-/* in light a white day barely stands off the page, so a past one is tinted; the Mac's glass and the Messages theme part them already */
-html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="web"])) .plan-day[data-past] { background: color-mix(in srgb, var(--page-fg) 4%, transparent) padding-box; }
+/* in light a white day barely stands off the page, so a past one is tinted; the Messages theme parts them already */
+html:not(.dark, [data-theme="messages"]) .plan-day[data-past] { background: color-mix(in srgb, var(--page-fg) 4%, transparent) padding-box; }
 .plan-day[data-today] { border-color: color-mix(in srgb, var(--plan-accent) 60%, transparent); }
 .plan-day.plan-day-open:hover { border-color: color-mix(in srgb, var(--page-fg) 18%, transparent); }
 .plan-day[data-creating] { border-color: color-mix(in srgb, var(--page-fg) 40%, transparent); }
@@ -118,6 +102,6 @@ html:not(.dark, [data-theme="messages"], [data-glass="on"]:not([data-platform="w
 @media (prefers-reduced-motion: reduce) {
   .plan-pulse { animation: none; }
   .plan-art-check, .plan-art-hand { animation: none; }
-  .plan-tab-shape, .plan-day, .plan-day-add, .plan-run { transition: none; }
+  .plan-day, .plan-day-add, .plan-run { transition: none; }
   .plan-set, .plan-set * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 0ms !important; transition-delay: 0ms !important; }
 }

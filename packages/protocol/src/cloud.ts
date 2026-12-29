@@ -652,6 +652,15 @@ export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you']);
 export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional(), owners: z.array(z.string()).optional().catch(undefined) });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
+/**
+ * A notice of a cloud the core follows for itself (the account's brain, a shared plan's or team's), as it was said there:
+ * `computer` names that cloud (`cloud`, `cloud:<team>`). The window marks that cloud by it while another is on screen.
+ */
+export const CloudSaidSchema = z.object({
+  computer: z.string(), id: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']),
+  kind: z.enum(['question', 'approval']).optional(), threadId: z.string().optional(), groupId: z.string().optional(),
+});
+export type CloudSaid = z.infer<typeof CloudSaidSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */
 export const CloudNoticesSchema = z.object({ seq: z.number().int().nonnegative(), items: z.array(CloudNoticeSchema) });
 export type CloudNotices = z.infer<typeof CloudNoticesSchema>;
@@ -1314,8 +1323,8 @@ export const CloudGatewayMethods = {
 export const CloudGatewayEvents = {
   /** the view changed (a poll, a sign-in, a checkout landing) */
   'cloudAccount.updated': CloudAccountViewSchema,
-  /** a cloud notice while the window is hidden (§5.8 item 8): the Mac raises an OS notification */
-  'cloudAccount.notice': CloudNoticeSchema,
+  /** a cloud notice (§5.8 item 8): the Mac raises an OS notification while the window is hidden */
+  'cloudAccount.notice': z.union([CloudSaidSchema, CloudNoticeSchema]),
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------

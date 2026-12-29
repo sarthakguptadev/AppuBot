@@ -101,6 +101,7 @@ export default {
   'app.error.move': 'Không thể di chuyển {name}',
   'app.error.unpin': 'Không bỏ ghim được {name}',
   'app.error.openThread': 'Không mở được cuộc trò chuyện',
+  'app.error.linkNoApp': 'Không có ứng dụng nào trên máy tính này mở được liên kết đó',
   'app.error.newThread': 'Không bắt đầu được cuộc trò chuyện mới',
   'app.error.sendAnswer': 'Không gửi được câu trả lời của bạn',
   'app.error.createBot': 'Không tạo được bot',

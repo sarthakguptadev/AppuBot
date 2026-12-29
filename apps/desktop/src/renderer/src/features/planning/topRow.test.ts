@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-/** Planning on the web: one row over the calendar holds the range, the steps with Today and the views, with no bar. */
+/** Planning: one row over the calendar holds the range, the steps with Today and the views, with no bar. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-vi.mock('../../lib/platform', async (real) => ({ ...(await real<object>()), IS_WEB: true }));
 vi.mock('../../lib/gateway', async (real) => ({ ...(await real<object>()), activeComputer: () => 'cloud', rpc: vi.fn(async () => []) }));
 const { setState } = await import('../../lib/store');
 const { PlanningView } = await import('./PlanningView');

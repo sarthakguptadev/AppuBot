@@ -6,11 +6,9 @@
  */
 import { computerDisplayName, computerOfSlot, getLocale, viewOfSlot } from '@appubot/chat-core';
 import { THIS_MACHINE } from '../../lib/platform';
-import type { CloudAccountView } from '@appubot/protocol';
 import { brainOwnView } from '../brain/brainSandbox';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { ownComputerName } from './cloudView';
 import { CLOUD_ITSELF, yourComputer } from './names';
 import { t } from '../../lib/i18n';
 
@@ -46,9 +44,6 @@ export function useThisComputer(): ThisComputer {
   const cloudItself = useCloud((s) => !team && brainOwnView(s.view));
   return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, cloudItself);
 }
-
-/** What Account and Billing call the person's own cloud: "AppuBot Cloud" where it has no computer, else its computer's name. */
-export const ownCloudName = (v: CloudAccountView | null | undefined): string => (brainOwnView(v) ? CLOUD_ITSELF : ownComputerName(v));
 
 /**
  * Whether the remote computer on screen is on the newest version (`CloudComputer.fix.upToDate`); undefined on this

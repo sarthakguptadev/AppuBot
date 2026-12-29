@@ -102,6 +102,7 @@ export default {
   'app.error.move': 'Não foi possível mover {name}',
   'app.error.unpin': 'Não foi possível desafixar {name}',
   'app.error.openThread': 'Não foi possível abrir a conversa',
+  'app.error.linkNoApp': 'Nenhum app neste computador abre esse link',
   'app.error.newThread': 'Não foi possível iniciar uma nova conversa',
   'app.error.sendAnswer': 'Não foi possível enviar sua resposta',
   'app.error.createBot': 'Não foi possível criar o bot',

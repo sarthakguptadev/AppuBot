@@ -11,9 +11,11 @@
  *   (`noticeSeq`); when that count passes what was read, the new ones are read once (`cloudAccount.notices`, a backend
  *   read). A "needs you" notice from after the computer was last on screen marks it, until that chat's next notice
  *   says it finished or failed.
+ * - a cloud whose bots have no computer of their own: the Mac's core is connected to it and passes its notices on as
+ *   they come (`CloudSaid`). One asking for the person marks it, until that chat's next notice.
  */
 import { create } from 'zustand';
-import type { CloudAccountView, CloudNotice } from '@appubot/protocol';
+import type { CloudAccountView, CloudNotice, CloudSaid } from '@appubot/protocol';
 import { GatewayError, localGateway } from '../../lib/gateway';
 import { cloudCall, useCloud } from './cloudAccount';
 import { screenComputerKey as screenKey, useCloudLink } from './cloudClient';
@@ -86,6 +88,17 @@ export function openNoticesAfter(open: OpenNotices, items: readonly CloudNotice[
   return next;
 }
 
+/** The chats waiting on a cloud after one more of its notices (`CloudSaid`): a question, an approval or a warning about a chat opens it, anything later from that chat closes it. */
+export function saidAfter(open: ReadonlySet<string>, n: CloudSaid): ReadonlySet<string> {
+  const chat = n.threadId ?? n.groupId;
+  if (!chat) return open;
+  const waits = !!n.kind || n.level === 'warning';
+  if (waits === open.has(chat)) return open;
+  const next = new Set(open);
+  if (waits) next.add(chat); else next.delete(chat);
+  return next;
+}
+
 /** A cloud computer the rail lists, with its notice count as this Mac last read the account. */
 export interface NoticeSource { key: string; team?: string; noticeSeq: number }
 
@@ -131,6 +144,8 @@ export function watchAttention(now: () => number = Date.now): () => void {
   const seen = readSeen();
   /** per cloud computer this run: how far its notices were read, the chats they left waiting, a read under way */
   const clouds = new Map<string, { read: number; open: OpenNotices; reading: boolean }>();
+  /** per cloud the core follows (`CloudSaid`): the chats waiting there since it was last on screen */
+  const said = new Map<string, ReadonlySet<string>>();
   /** this Mac's core predates the call: nothing to read this run */
   let unreadable = false;
 
@@ -138,6 +153,7 @@ export function watchAttention(now: () => number = Date.now): () => void {
     const needs: Record<string, true> = {};
     if (on !== 'local' && macNeeds(mac)) needs.local = true;
     for (const [key, c] of clouds) if (key !== on && Object.keys(c.open).length) needs[key] = true;
+    for (const [key, open] of said) if (key !== on && open.size) needs[key] = true;
     const was = useAttention.getState().needs;
     if (Object.keys(was).length !== Object.keys(needs).length || Object.keys(needs).some((k) => !was[k])) useAttention.setState({ needs });
   };
@@ -160,7 +176,11 @@ export function watchAttention(now: () => number = Date.now): () => void {
   };
 
   const sync = (): void => {
-    const sources = noticeSources(useCloud.getState().view);
+    const view = useCloud.getState().view;
+    const sources = noticeSources(view);
+    // signed out, or off a shared plan: nothing waits there for the person
+    const there = new Set(view?.signedIn ? cloudTargets(view).map((t) => (t.team ? `cloud:${t.team}` : 'cloud')) : []);
+    for (const key of [...said.keys()]) if (!there.has(key)) said.delete(key);
     let wrote = false;
     for (const src of sources) {
       const mark = seen[src.key];
@@ -187,7 +207,14 @@ export function watchAttention(now: () => number = Date.now): () => void {
   if (mine.snapshot) mac = macWaitingAfter(mac, 'hello', mine.snapshot);
   // mounted with another computer on screen (a launch that opens on the cloud): what waited here before counts as seen
   if (on !== 'local') mac = macLeft(mac);
+  const hear = (n: CloudSaid): void => {
+    // the cloud on screen tells the window itself
+    if (n.computer === on) return;
+    said.set(n.computer, saidAfter(said.get(n.computer) ?? new Set(), n));
+    publish();
+  };
   const offMac = mine.onAny((event, payload) => {
+    if (event === 'cloudAccount.notice') { if ('computer' in (payload as object)) hear(payload as CloudSaid); return; }
     const next = macWaitingAfter(mac, event as string, payload);
     if (next === mac) return;
     mac = next;
@@ -200,6 +227,7 @@ export function watchAttention(now: () => number = Date.now): () => void {
     if (on === 'local') mac = macLeft(mac);
     else { const mark = seen[on]; if (mark) { seen[on] = { seq: mark.seq, at: now() }; writeSeen(seen); } }
     on = next;
+    said.delete(on);
     sync();
   });
   const offView = useCloud.subscribe((s, before) => { if (s.view !== before.view) sync(); });

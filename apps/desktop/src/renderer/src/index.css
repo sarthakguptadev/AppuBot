@@ -5,10 +5,9 @@
 @import "./components/layout/page.css"; /* the rail pages' scale, colours, frame and top bar (PageFrame) */
 @import "./themes/messages.css"; /* the Messages theme (html[data-theme="messages"]; lib/appearance.ts) */
 @custom-variant dark (&:where(.dark, .dark *));
-/* Planning's days one under the other, in a page too narrow for a week across: narrower on the web, where the bots' list stands beside it */
+/* Planning's days one under the other, in a page too narrow for a week across */
 @custom-variant plan-list {
   @container (max-width: 800px) { @slot; }
-  @container (max-width: 920px) { html:not([data-platform='web']) & { @slot; } }
 }
 
 /* Fontsource registers "<Family> Variable" for variable fonts. One face for the whole app, headings included: Geist
@@ -143,7 +142,7 @@
 @keyframes skeleton-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Windows and Linux: the system's window buttons sit over the window's top-right corner (titleBarOverlay in
-   electron/window.ts); --wco-right is their width, which the header under them keeps clear. 0 on macOS, whose
+   electron/window.ts); --wco-right is their width, which the row under them keeps clear. 0 on macOS, whose
    traffic lights are at the top left. Outside Electron (browser preview) the fallback is Windows' 3 × 46px. */
 :root { --wco-right: 0px; }
 html[data-platform="win32"], html[data-platform="linux"] {
@@ -281,29 +280,29 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
   }
 }
 
-/* ---------- the glass frame (macOS, html[data-glass="on"]: Settings › Appearance › Translucent sidebar; the web app) ---------- */
-/* The rail and the sidebar show the desktop through the window's glass (the coat, tokens.css); the chat and every page
+/* ---------- the glass frame (html[data-glass="on"]; html[data-flat] unless macOS's Translucent sidebar is on, Settings › Appearance) ---------- */
+/* The rail and the sidebar are the theme's own frame tone, or show the desktop through macOS's glass (the coat, tokens.css); the chat and every page
    fill the window beside them, solid, up to its edges, with a hairline where they start. The window's frame stays left
    to right in Arabic too, so the hairline is on the left. It is one pixel of the screen (`--ab-hair`), drawn as a border:
    browsers round a border to whole pixels and never to none, wherever a dragged sidebar leaves it. */
 :root { --ab-hair: 1px; }
 @media (min-resolution: 1.5dppx) { :root { --ab-hair: .5px; } }
-/* the corner of the page's card in a browser tab (tabRow.css). A card inside it takes its own from this one, less how
+/* the corner of the page's card (tabRow.css). A card inside it takes its own from this one, less how
    far in it stands, so the gap between the two is as wide round the corner as along the sides */
 :root { --ab-page-r: 14px; }
 html[data-glass="on"] .app-main { padding: 0; }
-/* A browser tab has no desktop behind it: the rail and the sidebar are the theme's own frame tone, flat. The Messages
+/* Flat: the rail and the sidebar are the theme's own frame tone. The Messages
    theme lights its ground softly from two corners, under the coat. */
-html[data-platform="web"][data-glass="on"] { background: var(--ab-coat-solid); }
-html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) body { background: none; }
-html[data-platform="web"][data-glass="on"][data-theme="messages"] {
+html[data-flat][data-glass="on"] { background: var(--ab-coat-solid); }
+html[data-flat][data-glass="on"]:not([data-theme="messages"]) body { background: none; }
+html[data-flat][data-glass="on"][data-theme="messages"] {
   background:
     radial-gradient(90% 80% at 0% 0%, var(--ground-cool), transparent 70%),
     radial-gradient(90% 80% at 100% 100%, var(--ground-warm), transparent 70%),
     var(--ground);
   --ground: var(--ab-coat-solid); --ground-cool: color-mix(in srgb, #7f9ff5 11%, transparent); --ground-warm: color-mix(in srgb, #f3a16f 12%, transparent);
 }
-html[data-platform="web"][data-glass="on"][data-theme="messages"].dark { --ground: color-mix(in srgb, #ffffff 3%, var(--ab-coat-solid)); --ground-cool: color-mix(in srgb, #8aa6ff 7%, transparent); --ground-warm: color-mix(in srgb, #ff9a66 5%, transparent); }
+html[data-flat][data-glass="on"][data-theme="messages"].dark { --ground: color-mix(in srgb, #ffffff 3%, var(--ab-coat-solid)); --ground-cool: color-mix(in srgb, #8aa6ff 7%, transparent); --ground-warm: color-mix(in srgb, #ff9a66 5%, transparent); }
 html[data-glass="on"] .content-card::before { content: ''; position: absolute; inset-block: 0; left: 0; z-index: 45; border-left: var(--ab-hair) solid var(--ab-hairline); pointer-events: none; }
 /* Over the chat (ThreadView's .chat-float) its top bar and its composer float as glass: a faint tint over a blur of
    the messages scrolling on under them, a half-pixel edge, a brighter top edge and a soft shadow. Only these few
@@ -315,9 +314,9 @@ html[data-glass="on"] {
   --float-top-gap: 8px; --float-bar-h: 40px; --chat-top-room: calc(var(--float-top-gap) + var(--float-bar-h) + 8px);
 }
 html[data-glass="on"].dark { --float-tint: rgba(255, 255, 255, .07); --float-edge: rgba(255, 255, 255, .1); --float-top: rgba(255, 255, 255, .12); --float-shadow: 0 8px 24px -10px rgba(0, 0, 0, .6); }
-/* a tab's composer is solid, as the bot's name over the chat is */
-html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) { --float-tint: var(--ab-surface); --float-blur: none; }
-html[data-glass="on"][data-inactive] { --float-tint: var(--ab-tone-raised); --float-blur: none; }
+/* a flat window's composer is solid, as the bot's name over the chat is */
+html[data-flat][data-glass="on"]:not([data-theme="messages"]) { --float-tint: var(--ab-surface); --float-blur: none; }
+html[data-glass="on"][data-inactive]:not([data-flat]) { --float-tint: var(--ab-tone-raised); --float-blur: none; }
 html[data-glass="on"] .chat-float { position: relative; background: var(--ab-content); }
 html[data-glass="on"] .chat-float > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
 html[data-glass="on"] .chat-float > .page-top {
@@ -330,13 +329,7 @@ html[data-glass="on"] .chat-float .chat-composer-surface {
   background: var(--float-tint); -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur);
   border: .5px solid var(--float-edge); box-shadow: inset 0 .5px 0 var(--float-top), var(--float-shadow);
 }
-/* in the floating bar: one line on its centre, the tabs and buttons round inside it (the picked tab a filled pill,
-   no longer joined to a panel under it) */
-html[data-glass="on"] .chat-float > .page-top > .page-top-actions { align-self: center; margin-top: 0; }
-html[data-glass="on"] .chat-float > .page-top :is(.page-tab-row, .chat-tabs, .chat-tabs-list) { align-self: center; align-items: center; height: auto; }
-html[data-glass="on"] .chat-float > .page-top .page-tab { height: var(--spacing-control-sm); margin-bottom: 0; border-radius: 9999px; }
-html[data-glass="on"] .chat-float > .page-top .page-tab[aria-selected='true'] { background: var(--page-pressed); }
-html[data-glass="on"] .chat-float > .page-top .page-tab-shape { display: none; }
+/* in the floating bar, round buttons */
 html[data-glass="on"] .chat-float > .page-top :is(.page-top-icon, .page-top-btn) { height: var(--spacing-control-sm); border-radius: 9999px; }
 html[data-glass="on"] .chat-float > .page-top .page-top-icon { width: var(--spacing-control-sm); }
 /* the messages run from under the bar to under the composer (--chat-dock-h, features/chat/dockHeight.ts), resting clear of both */

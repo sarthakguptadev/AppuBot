@@ -19,7 +19,7 @@ vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call,
 const { setState } = await import('../../lib/store');
 const { WORKFLOWS_KEY, useRuns } = await import('./workflowsClient');
 const { WorkflowsView, forgetWorkflowSession } = await import('./WorkflowsView');
-const { tabsKey, lastKey } = await import('./tabsModel');
+const { lastKey } = await import('./lastWorkflow');
 
 const trig = (id: string, trigger: Record<string, unknown> = { type: 'manual' }) => ({ id, kind: 'trigger', x: 0, y: 0, trigger });
 const wf = (id: string, name: string, at: number, trigger?: Record<string, unknown>, enabled = true) => ({ id, name, enabled, nodes: [trig(`${id}_t`, trigger)], edges: [], createdAt: at, updatedAt: at });
@@ -31,14 +31,18 @@ const openSwitcher = async () => { await act(async () => { document.querySelecto
 const stage = () => document.querySelector<HTMLElement>('.wf-stage')!;
 const ctrlEnter = async (repeat = false) => { await act(async () => { stage().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat, bubbles: true, cancelable: true })); }); await settle(); };
 const calls = (m: string) => call.mock.calls.filter(([x]) => x === m);
-const tab = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((x) => x.textContent === name)!;
+const pick = async (name: string) => {
+  await act(async () => { document.querySelector<HTMLElement>('[aria-label="Switch workflow"]')!.click(); });
+  await settle();
+  await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')].find((x) => x.textContent?.includes(name))!.click(); });
+  await settle(20);
+};
 
 let root: Root;
 let host: HTMLDivElement;
 const mount = async (list: unknown[], open = 'wfl_a') => {
-  localStorage.setItem(tabsKey('mac'), list.map((x) => (x as { id: string }).id).join('\n'));
   localStorage.setItem(lastKey('mac'), open);
-  setState({ toasts: [], remembered: { [WORKFLOWS_KEY]: { at: 1, value: list } } } as never);
+  setState({ toasts: [], workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: list } } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -100,9 +104,9 @@ describe('A blank workflow', () => {
     await mount([]);
     const box = document.querySelector('.wf-box') as HTMLElement & { mark?: boolean };
     box.mark = true;
-    await act(async () => { tab('New workflow').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    await act(async () => { document.querySelector<HTMLElement>('.wf-corner-name')!.click(); });
     await settle();
-    const field = document.querySelector<HTMLInputElement>('.wf-tab-rename')!;
+    const field = document.querySelector<HTMLInputElement>('.wf-switch-name')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Morning');
       field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -115,7 +119,7 @@ describe('A blank workflow', () => {
 });
 
 describe('The chat', () => {
-  it('keeps a request typed but not sent when another tab is opened and back', async () => {
+  it('keeps a request typed but not sent when another workflow is opened and back', async () => {
     await mount([wf('wfl_a', 'Alpha', 1), wf('wfl_b', 'Beta', 2)]);
     if (document.querySelector('.wf-chat[data-minimized]')) await act(async () => { document.querySelector<HTMLElement>('.wf-chat-chevron')!.click(); });
     await settle();
@@ -124,10 +128,8 @@ describe('The chat', () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'add a summary step');
       box.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => { tab('Beta').click(); });
-    await settle();
-    await act(async () => { tab('Alpha').click(); });
-    await settle();
+    await pick('Beta');
+    await pick('Alpha');
     expect(document.querySelector<HTMLTextAreaElement>('.wf-chat textarea')?.value).toBe('add a summary step');
   });
 });

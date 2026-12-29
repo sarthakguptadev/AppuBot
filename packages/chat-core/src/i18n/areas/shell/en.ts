@@ -118,6 +118,7 @@ export const en = {
   'app.error.move': 'Could not move {name}',
   'app.error.unpin': 'Could not unpin {name}',
   'app.error.openThread': 'Could not open the thread',
+  'app.error.linkNoApp': 'No app on this computer opens that link',
   'app.error.newThread': 'Could not start a new thread',
   'app.error.sendAnswer': 'Could not send your answer',
   'app.error.createBot': 'Could not create bot',
