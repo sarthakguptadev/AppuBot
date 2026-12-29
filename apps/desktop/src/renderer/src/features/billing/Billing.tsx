@@ -336,7 +336,7 @@ export function BillingView() {
   // the person's own servers, where the account offers them: the places their plans include, each server in one
   const places = serverPlaces(view);
   const servers = ownServers(view);
-  const serversGroup = places.show ? (
+  const serversGroup = places.show && (places.slots || servers.length) ? (
     <SettingsGroup
       title={t('shared.server.servers')}
       action={<span className="text-ui text-muted tabular-nums">{t('shared.server.places', { used: places.used, slots: places.slots })}</span>}

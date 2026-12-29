@@ -147,6 +147,11 @@ describe('screens', async () => {
     expect(html).toMatch(/Hetzner box Included/);
   });
 
+  it('Billing has no Servers section on a plan with no place for one, and none there', async () => {
+    const { BillingView } = await import('../billing/Billing');
+    expect(words(draw({ ...(await withServers('no-plan', [], { slots: 0 })), teams: [] }, BillingView))).not.toContain('Servers');
+  });
+
   it('Settings › Account lists each server with Online, Offline or Paused and its machine', async () => {
     const { AccountSection } = await import('../settings/sections/Account');
     const html = words(draw(await withServers('running', [{ name: 'Hetzner box' }, { name: 'Home server', state: 'paused' }, { name: 'Attic', state: 'offline' }]), AccountSection));
