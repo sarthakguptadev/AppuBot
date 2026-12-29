@@ -174,8 +174,9 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
 
-/* the board's own window: no rail and no row of tabs, so a strip at its top is the window's drag area, with the window
-   buttons in it */
+/* the board's own window, on the colour its page has in the main window: no rail and no row of tabs, so a strip at its
+   top is the window's drag area, with the window buttons in it */
+.dash-window { background: var(--ab-content); }
 :root .dash-window .page-frame .page-bare-row.drag { height: 38px; }
 .dash-window .page-frame > .page-panel { margin: 0 4px 4px; }
 /* a ```chart block in a note: a chart 220px tall in the note's flow */

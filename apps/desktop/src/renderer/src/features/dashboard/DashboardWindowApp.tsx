@@ -1,6 +1,6 @@
 // The Dashboard in a window of its own (`?view=dashboard`, main's electron/dashboardWindow.ts): this computer's board
 // and nothing else, its header at the window's edge (clear of macOS's traffic lights and the other systems' window
-// buttons), on the main window's glass or solid background. It talks to this computer only.
+// buttons), on the colour of the main window's pages. It talks to this computer only.
 import { MotionConfig } from 'motion/react';
 import { Splash } from '../../components/layout/Connection';
 import { watchPresses } from '../../lib/said';
