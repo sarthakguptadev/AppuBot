@@ -5,7 +5,8 @@
  * a grant with `verifyPairGrant` against that key and then issues a device token as any pairing does. Pinned: with
  * no `servers` in the account read nothing about a server is asked of anyone; with them, this Mac pairs with a server
  * through the relay by a grant, keeps the token under `servers[<id>]` beside what was saved before, reaches the
- * server with it, and forgets it when the server is removed.
+ * server with it, and forgets it when the server is removed. The server is on a relay the backend names, not on the
+ * one this Mac uses itself.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -88,7 +89,7 @@ const backend: typeof fetch = async (input, init) => {
     if (mine.status === 'on_hold') return refuse(409, 'on_hold', 'Paused.');
     const b = body as { identity: string; role?: 'owner' | 'full' };
     const grant = makePairGrant(st.secret, { computer: mine.id, owner: 'acc_fake', room, device: b.identity, role: b.role ?? 'full', issuedAt: Date.now() });
-    return json(200, { grant, room, key: server.services.connect.key(), hostName: 'hetzner-box', role: b.role ?? 'full', expiresAt: Date.now() + 300_000 });
+    return json(200, { grant, room, relay: relay.url, key: server.services.connect.key(), hostName: 'hetzner-box', role: b.role ?? 'full', expiresAt: Date.now() + 300_000 });
   }
   const n = /^\/computers\/([^/]+)\/notices$/.exec(path);
   if (n) return json(200, { seq: 0, items: [] });
@@ -138,7 +139,7 @@ beforeAll(async () => {
   await devices.startPairing(600, { role: 'full' });
   await until(() => relay.hosts.has(room));
   fake = new CloudFakeBackend({ state: 'running', pairing: async () => { throw new Error('no cloud computer here'); }, publicUrl: () => 'http://127.0.0.1:1' });
-  mac = createCore(base(join(root, 'mac'), { cloudBackendUrl: 'https://cloud.test/', cloudFetch: backend, connect: { relayUrl: relay.url, spreadMs: 0 }, windowHidden: () => true }));
+  mac = createCore(base(join(root, 'mac'), { cloudBackendUrl: 'https://cloud.test/', cloudFetch: backend, connect: { relayUrl: 'ws://127.0.0.1:9', spreadMs: 0 }, windowHidden: () => true }));
   await mac.start();
   const acc = mac.services.cloudAccount;
   const { state } = await acc.startSignIn();
@@ -219,6 +220,16 @@ describe('the person’s own servers on the cloud account', () => {
     expect(asked.map((a) => `${a.method} ${a.path}`)).toEqual([`GET /computers/${SERVER_ID}/notices`]);
   });
 
+  it('a server confirmed a moment ago that isn’t on the relay yet is tried again until it is', async () => {
+    const h = buildHandlers(mac.ctx);
+    const host = relay.hosts.get(room)!;
+    relay.hosts.delete(room);
+    const back = setTimeout(() => relay.hosts.set(room, host), 1_000);
+    try {
+      expect((await h['cloudAccount.pair']({ computer: SERVER_ID }, OWNER)).paired).toBe(true);
+    } finally { clearTimeout(back); relay.hosts.set(room, host); }
+  }, 20_000);
+
   it('pairs this Mac by a grant through the relay, keeps the token under servers[<id>], and reaches the server with it', async () => {
     const acc = mac.services.cloudAccount;
     const h = buildHandlers(mac.ctx);
@@ -238,7 +249,7 @@ describe('the person’s own servers on the cloud account', () => {
     expect(now.servers?.[SERVER_ID]?.server).toMatchObject({ computer: SERVER_ID, room, key: server.services.connect.key(), hostName: 'hetzner-box' });
     expect(ownServers(await acc.status()).find((c) => c.id === SERVER_ID)?.paired).toBe(true);
     const c = await h['cloudAccount.serverConnection']({ computer: SERVER_ID }, OWNER);
-    expect(c).toMatchObject({ computer: SERVER_ID, room, key: server.services.connect.key(), deviceId: r.deviceId });
+    expect(c).toMatchObject({ computer: SERVER_ID, room, relay: relay.url, key: server.services.connect.key(), deviceId: r.deviceId });
     // the token is good on the server, through its room
     const session = relaySession({ connectId: c!.room, macKey: fromBase64Url(c!.key)!, WebSocketImpl: WS as never, relayUrl: relay.url, idleMs: 2000 });
     try {

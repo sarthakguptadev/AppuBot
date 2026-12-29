@@ -37,7 +37,7 @@ import {
   type CloudCreditSettings, type CloudPromo, type CloudSupportIdentity, type HeyAppuCloudToken, type CloudAccountView, type CloudBackupList, type CloudOverview, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
 import type { Credits, CreditsHistory, SandboxComputers, SandboxPick, SandboxScreen, SandboxStart, SandboxStatus } from '@appubot/protocol';
-import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
+import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
 import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
@@ -91,6 +91,9 @@ type StoredCloud = Omit<CloudConnection, 'token'> & { token: string; sealed: boo
 type StoredServer = Omit<CloudServerConnection, 'token'> & { token: string; sealed: boolean };
 /** how long pairing with a server may take: it is never asleep, but the relay and its channel come first */
 const SERVER_PAIR_TIMEOUT_MS = 60_000;
+/** a server confirmed from here gets onto the relay a little after: opening it tries again this long, this often */
+const SERVER_CONFIRMED_MS = 75_000;
+const SERVER_AGAIN_MS = 2_000;
 
 /** The session file: the token sealed (`secretBox`) or plain where there is no keychain, the pairing, the notice mark. */
 interface StoredAccount {
@@ -124,6 +127,8 @@ export class CloudAccountService {
   private expectUntil = 0;
   /** a checkout opened from here, until when it is waited for, and what the account held as it opened */
   private buying: { until: number; held: string } | null = null;
+  /** the server confirmed from here last, and until when it may still be on its way onto the relay */
+  private confirmed: { id: string; until: number } | null = null;
   /** backend requests made by reads (tests and the dev log count them) */
   readonly counts = { reads: 0 };
   private api: CloudApi;
@@ -1193,6 +1198,7 @@ export class CloudAccountService {
   async serverClaimConfirm(id: string, name: string): Promise<CloudWorkspace> {
     this.serversOffered();
     const w = await this.call(() => this.api.serverClaimConfirm(id, name));
+    this.confirmed = { id: w.id, until: Date.now() + SERVER_CONFIRMED_MS };
     const list = this.view.computers ?? [];
     if (w.kind === 'server') this.publish({ computers: list.some((c) => c.id === w.id) ? list.map((c) => (c.id === w.id ? { ...c, ...w } : c)) : [...list, { ...w, paired: !!this.serverPairing(w.id) }] });
     await this.refresh().catch(() => undefined);
@@ -1229,7 +1235,7 @@ export class CloudAccountService {
     if (!c) return null;
     const token = this.open(c.token, c.sealed);
     if (!token) return null;
-    return { computer: id, room: c.room, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
+    return { computer: id, room: c.room, ...(c.relay ? { relay: c.relay } : {}), key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
   }
 
   /**
@@ -1244,27 +1250,33 @@ export class CloudAccountService {
     const g = await this.call(() => this.api.serverGrant(id, this.device(), deviceId, 'owner'));
     const key = fromBase64Url(g.key);
     if (!key || key.length !== 32 || !ROOM_ID_RE.test(g.room)) throw new RpcError('cloud_error', t('main.cloudAccount.badKey'));
-    const relayUrl = this.ctx.deps.connect?.relayUrl ?? process.env.APPUBOT_CONNECT_URL;
-    const session = relaySession({ connectId: g.room, macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(relayUrl ? { relayUrl } : {}), log: (...a) => this.ctx.log.debug('server pair', a.map(String).join(' ')) });
+    const relayUrl = g.relay ?? this.ctx.deps.connect?.relayUrl ?? process.env.APPUBOT_CONNECT_URL;
+    const session = () => relaySession({ connectId: g.room, macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(relayUrl ? { relayUrl } : {}), log: (...a) => this.ctx.log.debug('server pair', a.map(String).join(' ')) });
     const name = listed.name || g.hostName;
     let res: PairResponse;
-    try {
-      const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ grant: g.grant, device: { id: deviceId, name: this.device().name, platform: 'desktop', appVersion: this.ctx.deps.version } }),
-      });
-      const body = (await res_json(r)) as PairResponse | { error?: string };
-      if (!r.ok || !('token' in body)) throw new RpcError('pair_failed', ('error' in body && body.error) || t('main.cloudAccount.yoursAnswered', { status: r.status }));
-      res = body;
-    } catch (e) {
-      if (e instanceof RpcError) throw e;
-      throw new RpcError('cloud_unreachable', t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) }));
-    } finally {
-      session.close();
+    for (;;) {
+      const channel = session();
+      try {
+        const r = await relayFetch(channel)(`connect://${g.room}/api/pair`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ grant: g.grant, device: { id: deviceId, name: this.device().name, platform: 'desktop', appVersion: this.ctx.deps.version } }),
+        });
+        const body = (await res_json(r)) as PairResponse | { error?: string };
+        if (!r.ok || !('token' in body)) throw new RpcError('pair_failed', ('error' in body && body.error) || t('main.cloudAccount.yoursAnswered', { status: r.status }));
+        res = body;
+        break;
+      } catch (e) {
+        if (e instanceof RpcError) throw e;
+        if (this.confirmed?.id !== id || Date.now() > this.confirmed.until) throw new RpcError('cloud_unreachable', t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) }));
+      } finally {
+        channel.close();
+      }
+      await new Promise((ok) => setTimeout(ok, SERVER_AGAIN_MS));
+      retryRelaySoon(g.room);
     }
     const sealed = this.seal(res.token);
     if (this.account) this.save({ ...this.account, deviceId });
-    this.setServerPairing(id, { computer: id, room: g.room, key: g.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now() });
+    this.setServerPairing(id, { computer: id, room: g.room, ...(g.relay ? { relay: g.relay } : {}), key: g.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now() });
     this.ctx.log.info(`cloud: paired with the server ${name} as ${res.role}`);
     this.publish({});
     return { paired: true, deviceId: res.deviceId };
