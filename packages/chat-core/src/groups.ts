@@ -163,9 +163,9 @@ export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot
 }
 
 /** Several room messages taken in one turn, as the bot's own group thread stores them: each with its author. */
-export function joinGroupMessages(msgs: readonly Pick<GroupMessage, 'from' | 'text'>[]): string {
+export function joinGroupMessages(msgs: readonly Pick<GroupMessage, 'from' | 'text' | 'files'>[]): string {
   if (msgs.length === 1) return msgs[0]!.text;
-  return msgs.map((m) => `${groupAuthorName(m.from, 'You')}: ${m.text}`).join('\n\n');
+  return msgs.map((m) => `${groupAuthorName(m.from, 'You')}: ${m.text || groupMessageLine(m)}`).join('\n\n');
 }
 
 /** What a bot is told with a direct message from another bot (`message_bot`), before the message itself. */

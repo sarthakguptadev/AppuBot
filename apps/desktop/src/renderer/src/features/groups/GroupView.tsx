@@ -489,6 +489,15 @@ export function GroupView() {
     void older();
   };
   const transcript = useRef<HTMLDivElement>(null);
+  // a picture takes its own shape once it is here: the end stays in view for whoever is at it
+  const drawn = rows.length > 0 || working.length > 0;
+  useEffect(() => {
+    const el = transcript.current;
+    if (!el || !stuck) return;
+    const grown = new ResizeObserver(() => { const s = scroller.current; if (s) s.scrollTop = s.scrollHeight; });
+    grown.observe(el);
+    return () => grown.disconnect();
+  }, [stuck, chatId, drawn]);
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;

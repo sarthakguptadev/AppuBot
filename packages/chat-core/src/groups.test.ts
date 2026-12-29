@@ -63,6 +63,7 @@ describe('groups', () => {
     const file = (n: number) => ({ id: `file_${n}`, name: `Q${n}.pdf`, mimeType: 'application/pdf', size: 1, url: `/files/file_${n}` });
     expect(groupPreview({ from: { kind: 'user' }, text: ' ', files: [file(1), file(2)] })).toBe('You: Q1.pdf, Q2.pdf');
     expect(groupPreview({ from: { kind: 'user' }, text: 'Look', files: [file(1)] })).toBe('You: Look');
+    expect(joinGroupMessages([{ from: { kind: 'user' }, text: '', files: [file(1)] }, { from: { kind: 'user' }, text: 'Read it' }])).toBe('You: Q1.pdf\n\nYou: Read it');
     const p = renderGroupPrompt({
       group: { name: 'Launch' }, you: bo, members, message: { from: { kind: 'user' }, text: '', hop: 0, files: [file(3)] },
       recent: [{ from: { kind: 'user' }, text: 'Read these', files: Array.from({ length: 12 }, (_, i) => file(i + 1)) }],
