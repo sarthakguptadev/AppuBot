@@ -75,6 +75,7 @@ class FakeSocket {
 }
 (globalThis as { WebSocket?: unknown }).WebSocket = FakeSocket;
 
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
 import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
@@ -279,14 +280,14 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     await tick();
     const off = watchCloudCopies();
     loads.length = 0;
-    setState({ toasts: [] });
+    resetSaid();
     FakeSocket.all.at(-1)!.onmessage?.({ data: JSON.stringify({ type: 'hello', ok: false, code: 'revoked', error: 'You’re no longer on this account.' }) });
     await tick();
     expect(loads).toEqual([true]);
     useCloud.setState({ view: { signedIn: true, paired: false, readAt: 2, teams: [] } as never });
     await tick();
     expect(activeComputer()).toBe('local');
-    expect(getState().toasts.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
+    expect(useSaid.getState().list.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
     // its plan ended (still listed, its bots no longer in the cloud): the same
     useCloud.setState({ view: shared as never });
     await switchComputer('cloud', 'acc_sam');

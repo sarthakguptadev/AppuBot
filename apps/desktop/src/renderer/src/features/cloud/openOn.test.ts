@@ -31,7 +31,7 @@ vi.mock('./cloudClient', async () => {
 
 const { openOnComputer } = await import('./openOn');
 const { useCloudLink } = await import('./cloudClient');
-const { getState, pushToast, setState, setToastComputer } = await import('../../lib/store');
+const { getState, setState } = await import('../../lib/store');
 
 const hello = () => helloFns.forEach((f) => f('hello'));
 const thread = (id: string) => ({ id, botId: 'b1' }) as never;
@@ -42,7 +42,7 @@ describe('openOnComputer', () => {
     helloFns = [];
     switches = true;
     useCloudLink.setState({ computer: 'local', team: undefined, ready: false });
-    setState({ threads: [], groups: [], toasts: [] });
+    setState({ threads: [], groups: [] });
   });
 
   it('opens a chat of the computer on screen in place', async () => {
@@ -98,17 +98,5 @@ describe('openOnComputer', () => {
   it('only switches for a notification that names no chat', async () => {
     await openOnComputer('cloud:team_acme', {});
     expect(log).toEqual(['switch cloud team_acme']);
-  });
-});
-
-describe('a notice about a chat', () => {
-  it('keeps the computer it was raised for, so a click after a switch goes back there', () => {
-    setToastComputer(() => 'cloud:team_acme');
-    setState({ toasts: [] });
-    pushToast({ title: 'Ada finished', level: 'success', threadId: 't1' });
-    pushToast({ title: 'Saved', level: 'info' });
-    pushToast({ title: 'Scout needs you', level: 'warning', threadId: 't2', computer: 'local' });
-    expect(getState().toasts.map((t) => t.computer)).toEqual(['cloud:team_acme', undefined, 'local']);
-    setToastComputer(null);
   });
 });

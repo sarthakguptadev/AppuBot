@@ -42,7 +42,7 @@ let root: Root;
 let host: HTMLDivElement;
 const mount = async (list: unknown[], open = 'wfl_a') => {
   localStorage.setItem(lastKey('mac'), open);
-  setState({ toasts: [], workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: list } } } as never);
+  setState({ workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: list } } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

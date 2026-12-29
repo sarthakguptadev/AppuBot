@@ -1,5 +1,5 @@
 /**
- * Agent updates in the app: one notice per agent with a newer version to install (chat-core `agentUpdates.ts` says
+ * Agent updates in the app: the strip over the page for an agent with a newer version to install, one agent at a time (chat-core `agentUpdates.ts` says
  * which and when), and the update itself, shared with Settings › Agents' Update button. The notice stays until acted on
  * or closed and carries the whole update in place: Update → Updating… → up to date (then it goes) or Couldn't update
  * with Try again. Closing it puts that version off for a few days. Only for this Mac: a computer in the cloud keeps its
@@ -13,9 +13,12 @@ import {
 } from '@appubot/chat-core';
 import { activeComputer, errorMessage, onActiveComputer, rpc } from '../../lib/gateway';
 import { dismissToast, pushToast, ui, updateToast, useStore } from '../../lib/store';
+import { APP_SPOT } from '../../lib/said';
 import { t } from '../../lib/i18n';
 
 const SNOOZE_KEY = 'appubot.agentUpdateSnoozed';
+/** how long an update that went well stays said */
+const DONE_MS = 4000;
 const toastId = (agentId: string) => `agent-update:${agentId}`;
 
 function readSnoozes(): AgentUpdateSnoozes {
@@ -58,7 +61,7 @@ function showOffer(offer: AgentUpdateOffer): void {
   stage.set(offer.id, 'offer');
   seen.set(offer.id, offer.to);
   pushToast({
-    id: toastId(offer.id), ...agentUpdateNotice(offer, 'offer'), level: 'info', agentId: offer.id, sticky: true,
+    id: toastId(offer.id), ...agentUpdateNotice(offer, 'offer'), level: 'info', sticky: true, at: APP_SPOT,
     actions: [{ label: t('agents.update.action'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('agents.update.notNow'), onClick: () => closeOffer(offer) }],
     onClose: () => closeOffer(offer, false),
   });
@@ -74,8 +77,8 @@ async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
   const id = toastId(offer.id);
   stage.set(offer.id, 'updating');
   // it may have been closed meanwhile: the outcome still shows
-  const busy = { ...agentUpdateNotice(offer, 'updating'), level: 'info' as const, agentId: offer.id, sticky: true, busy: true, actions: [], onClose: undefined };
-  if (!updateToast(id, busy)) pushToast({ id, ...busy });
+  const busy = { ...agentUpdateNotice(offer, 'updating'), level: 'info' as const, busy: true, actions: [], onClose: undefined };
+  if (!updateToast(id, busy)) pushToast({ id, at: APP_SPOT, ...busy });
   let r: AgentUpdateResult;
   try {
     r = await updateAgent(offer);
@@ -83,15 +86,15 @@ async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
     r = { ok: false, output: '', message: errorMessage(e) };
   }
   const outcome = r.ok
-    ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success' as const, sticky: false, busy: false, actions: [] }
+    ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success' as const, busy: false, actions: [], life: DONE_MS }
     : {
-        ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning' as const, sticky: true, busy: false,
+        ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning' as const, busy: false, life: undefined,
         actions: [{ label: t('agents.update.retry'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('agents.update.settings'), onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
         onClose: () => { stage.delete(offer.id); },
       };
   if (r.ok) stage.delete(offer.id);
   else stage.set(offer.id, 'failed');
-  if (!updateToast(id, outcome)) pushToast({ id, agentId: offer.id, ...outcome });
+  if (!updateToast(id, outcome)) pushToast({ id, at: APP_SPOT, ...outcome });
 }
 
 /** Take down offers that no longer stand (installed elsewhere, the agent turned off, another computer on screen). */
@@ -126,7 +129,9 @@ export function useAgentUpdateNotices(): void {
     const raise = () => {
       if (activeComputer() !== 'local') return;
       const fresh = agentUpdateOffers(useStore.getState().providers, useStore.getState().bots, useStore.getState().settings);
-      for (const o of agentUpdatesToAnnounce(fresh, seen, readSnoozes(), Date.now())) showOffer(o);
+      // one at a time over the page: another waits for the list's next change after this one is done with
+      const next = stage.size ? undefined : agentUpdatesToAnnounce(fresh, seen, readSnoozes(), Date.now())[0];
+      if (next) showOffer(next);
     };
     // the first look waits a moment, so the launch's own notices and the window settle first
     if (!firstLookDone) {

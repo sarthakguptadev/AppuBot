@@ -169,8 +169,10 @@ describe('screens', async () => {
       const off = { ...(await withServers(state, [{ name: 'Hetzner box' }], { off: true })) };
       const none = { ...off, computers: off.computers?.filter((c) => c.kind !== 'server') };
       for (const page of [cards, BillingView, AccountSection]) {
-        const a = draw(off, page);
-        expect(a, `${state} ${page.name}`).toBe(draw(none, page));
+        // each drawing names its places afresh (lib/said.ts)
+        const drawn = (v: typeof off) => draw(v, page).replace(/ data-said="[^"]*"/g, '');
+        const a = drawn(off);
+        expect(a, `${state} ${page.name}`).toBe(drawn(none));
         expect(words(a)).not.toMatch(/Hetzner box|Your own server|Servers|Set up/);
       }
     }

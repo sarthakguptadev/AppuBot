@@ -1,12 +1,13 @@
 /**
  * An update ready while the sidebar (and its update card) isn't on screen, on a rail page or with the sidebar folded:
- * a toast says so, with Restart, once per version. It goes when the sidebar shows again (the card is there) and
+ * the strip over the page says so, with Restart, once per version. It goes when the sidebar shows again (the card is there) and
  * doesn't come back for that version; Settings › About still has it.
  */
 import { useEffect } from 'react';
 import type { SystemInfo } from '@appubot/protocol';
 import { dismissToast, pushToast } from '../../lib/store';
 import { useAppUpdate } from '../../lib/thisMac';
+import { APP_SPOT } from '../../lib/said';
 import { t } from '../../lib/i18n';
 import { restartToUpdate } from './restartToUpdate';
 
@@ -33,6 +34,7 @@ export function useUpdateToast(sidebarShown: boolean): void {
       ...(version ? { body: t('update.version', { version }) } : {}),
       level: 'info',
       sticky: true,
+      at: APP_SPOT,
       actions: [{ label: t('update.restart'), primary: true, onClick: () => { dismissToast(TOAST); void restartToUpdate(version); } }],
     });
   }, [ready, version, sidebarShown]); // eslint-disable-line react-hooks/exhaustive-deps

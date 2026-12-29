@@ -10,7 +10,7 @@ import { activeComputer, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 import { isNarrow } from './narrowWidth';
 import { COMPUTER_USE, IS_WEB } from './platform';
-import { changeSaid, say, unsay, useSaid, type Place } from './said';
+import { changeSaid, say, unsay, useSaid, type ToSay } from './said';
 
 /** `overview`: the bot and its boxes, none open; `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
 export type RightTab = 'overview' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
@@ -123,38 +123,6 @@ export type Modal =
   /** `onSave` answers false when a folder of that name is there already */
   | { kind: 'folder'; name?: string; onSave: (name: string) => Promise<boolean | void> }
   | { kind: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> };
-
-export interface Toast {
-  id: string;
-  title: string;
-  body?: string;
-  level: 'info' | 'success' | 'warning' | 'error';
-  threadId?: string;
-  /** a group's room to open on click (features/groups), and which of its threads */
-  groupId?: string;
-  groupChatId?: string;
-  /** a workflow to open on click instead (one of its own threads asked), at this step: its node id, or its chat */
-  workflowId?: string;
-  workflowStep?: string;
-  /**
-   * The computer that chat or room is on (`local`, `cloud`, `cloud:<team>`): a click switches to it first when
-   * another one is on screen by then (features/cloud/openOn.ts). Set for every notice about a chat.
-   */
-  computer?: string;
-  ts: number;
-  /** stays until acted on or closed (no timer) */
-  sticky?: boolean;
-  /** how long it stays, when not its level's time */
-  life?: number;
-  /** an agent's notice (its update): its logo leads instead of the level's icon */
-  agentId?: string;
-  /** something is running for it: a spinner in place of its buttons */
-  busy?: boolean;
-  /** buttons under the words; the primary one filled */
-  actions?: { label: string; onClick: () => void; primary?: boolean }[];
-  /** the user closed it (✕ or a swipe), as opposed to it timing out or being replaced */
-  onClose?: () => void;
-}
 
 /**
  * One thread's messages as far as they are loaded: the newest page first (`threads.history`), older pages as you
@@ -321,7 +289,6 @@ export interface AppState {
   modal: Modal | null;
   /** main's "Quit AppuBot?" (its own dialog, so it stacks over an open editor instead of replacing it) */
   quitPrompt: { id: number; working: number } | null;
-  toasts: Toast[];
   nativeDark: boolean;
   /** the support chat widget is open (features/support) */
   supportOpen: boolean;
@@ -451,27 +418,6 @@ export function saveChatInFront(threadId: string | null): void {
   } catch { /* storage unavailable */ }
 }
 
-/** On screen for toasts: the thread itself, or a Telegram chat of the bot on screen (its approvals dock there). */
-export function seenOnScreen(s: Screen, threadId: string): boolean {
-  if (threadOnScreen(s, threadId)) return true;
-  // a member's group thread: what it asks shows in the room
-  const room = groupThreadOf(s, threadId);
-  if (room) return roomOnScreen(s, room.groupId, room.chatId);
-  const t = s.threads.find((x) => x.id === threadId);
-  return !!t && t.source === 'channel' && t.botId === s.selectedBotId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage && !listInFront(s);
-}
-
-/**
- * Whether a notice is a toast here: the app is in front of the user, or the OS notification can't go out instead
- * (AppuBot's switch is off, or the OS hides them). Otherwise it is only an OS notification, sent by main
- * (`NotificationsService.notify`, the same rule).
- */
-export function toastHere(s: Pick<AppState, 'settings' | 'macSettings' | 'notificationAccess'>): boolean {
-  if (document.visibilityState === 'visible' && document.hasFocus()) return true;
-  // main decides by this Mac's own switch and OS access, also for a cloud computer's notices
-  return !macSettingsOf(s)?.notifications.desktop || s.notificationAccess === 'off';
-}
-
 /**
  * This Mac's own settings: the store's while this Mac is on screen (they carry what was just picked), else what its
  * own gateway last said. Null until either is known.
@@ -494,7 +440,7 @@ const initial: AppState = {
   // right from the start: what this browser keeps is drawn before MainLayout follows the width
   narrow: isNarrow(), chatOpen: false,
   rightOpen: false, rightTab: 'overview', rightWidth: 380, sidebarWidth: loadListWidth(),
-  settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, settingsVisit: 0, settingsList: false, settingsInner: null, agentSignIn: null, plans: null, modal: null, quitPrompt: null, nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -848,41 +794,22 @@ function upsertThreadsRaw(list: Thread[]): void {
   });
 }
 
-/* ---------- toasts ---------- */
-let toastSeq = 0;
+/* ---------- what the app says ---------- */
 /**
- * A notice in the desktop app's corner. The web app has none: there it is said where the press was (lib/said.ts; `from`
- * is that place, for work that goes on a while, `at` one it always goes to). What the person only did is `pushDone`, and
- * what happened without them `pushNews` (lib/done.ts).
+ * Says something where the press was (lib/said.ts; `from` is that place, for work that goes on a while, `at` one it
+ * always goes to). What the person only did is `pushDone` (lib/done.ts).
  */
-export function pushToast({ from, at, ...t }: Omit<Toast, 'id' | 'ts'> & { id?: string; from?: Place; at?: string }): string {
-  if (IS_WEB) return say({ id: t.id, title: t.title, body: t.body, level: t.level, busy: t.busy, actions: t.actions, life: t.life, sticky: t.sticky, onClose: t.onClose, from, at });
-  const id = t.id ?? `t${Date.now().toString(36)}${(toastSeq++).toString(36)}`;
-  // a notice about a chat keeps the computer it was raised for: the one on screen now, unless it says another
-  const computer = t.computer ?? ((t.threadId || t.groupId) && toastComputer ? toastComputer() : undefined);
-  setState((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== id), { ...t, ...(computer ? { computer } : {}), id, ts: Date.now() }].slice(-5) }));
-  return id;
-}
+export const pushToast = (x: ToSay): string => say(x);
+export const dismissToast = (id: string): void => unsay(id);
+/** Change what was said where it is; false when it's gone. */
+export const updateToast = changeSaid;
+export const toastIsUp = (id: string): boolean => useSaid.getState().list.some((x) => x.id === id);
+
 /** the computer on screen, by the rail's key (features/cloud/cloudClient.ts tells: it knows which team's) */
-let toastComputer: (() => string) | null = null;
-export function setToastComputer(fn: (() => string) | null): void { toastComputer = fn; }
-/** The computer on screen's key (cloudClient's screenComputerKey, set with setToastComputer): this Mac's until it's set. */
-export const computerOnScreen = (): string => toastComputer?.() ?? 'local';
-export function dismissToast(id: string): void {
-  if (IS_WEB) { unsay(id); return; }
-  setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-}
-/** Change a notice where it is (no new card, no reordering); false when it's gone. */
-export function updateToast(id: string, patch: Partial<Omit<Toast, 'id' | 'ts'>>): boolean {
-  if (IS_WEB) {
-    const { title, body, level, busy, actions, life, onClose } = patch;
-    return changeSaid(id, Object.fromEntries(Object.entries({ title, body, level, busy, actions, life, onClose }).filter(([k]) => k in patch)));
-  }
-  let found = false;
-  setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? ((found = true), { ...t, ...patch }) : t)) }));
-  return found;
-}
-export const toastIsUp = (id: string): boolean => (IS_WEB ? useSaid.getState().list : getState().toasts).some((x) => x.id === id);
+let screenComputer: (() => string) | null = null;
+export function setComputerOnScreen(fn: (() => string) | null): void { screenComputer = fn; }
+/** The computer on screen's key (cloudClient's screenComputerKey): this Mac's until it's set. */
+export const computerOnScreen = (): string => screenComputer?.() ?? 'local';
 
 /* ---------- ui actions ---------- */
 /**

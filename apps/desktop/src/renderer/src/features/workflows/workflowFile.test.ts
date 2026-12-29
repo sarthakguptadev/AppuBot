@@ -7,14 +7,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
 
+MotionGlobalConfig.skipAnimations = true;
 const call = vi.hoisted(() => vi.fn(async (m: string, p: Record<string, unknown>) => (m === 'workflows.create' ? { id: 'wfl_new', groups: [], edges: [], ...p, createdAt: 9, updatedAt: 9 } : { ok: true })));
 const save = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/gateway', async (real) => ({ ...(await real<object>()), activeComputer: () => 'mac', rpc: vi.fn(async () => undefined) }));
 vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call, confirm: vi.fn(), openThread: vi.fn() }));
 vi.mock('../cloud/remoteFiles', async (real) => ({ ...(await real<object>()), browserSave: save }));
 
-const { setState, getState } = await import('../../lib/store');
+const { setState } = await import('../../lib/store');
+const { useSaid } = await import('../../lib/said');
 const { WORKFLOWS_KEY } = await import('./workflowsClient');
 const { WorkflowsView } = await import('./WorkflowsView');
 const { lastKey } = await import('./lastWorkflow');
@@ -29,7 +32,7 @@ const choose = async (text: string) => {
   await act(async () => { rowNamed(text)!.click(); });
   await settle(20);
 };
-const toasts = () => (getState() as unknown as { toasts: { title: string }[] }).toasts.map((x) => x.title);
+const toasts = () => useSaid.getState().list.map((x) => x.title);
 let picked: string | null = null;
 const realClick = HTMLInputElement.prototype.click;
 
@@ -56,7 +59,7 @@ beforeEach(async () => {
   };
   localStorage.clear();
   localStorage.setItem(lastKey('mac'), 'wfl_a');
-  setState({ toasts: [], workflowId: null, bots: [{ id: 'bot_ada', name: 'Ada' }], remembered: {
+  setState({ workflowId: null, bots: [{ id: 'bot_ada', name: 'Ada' }], remembered: {
     [WORKFLOWS_KEY]: { at: 1, value: [wf('wfl_a', 'Morning', 'Sum up the news'), wf('wfl_s', 'Leaky', 'password: hunter22hunter')] },
   } } as never);
   host = document.createElement('div');

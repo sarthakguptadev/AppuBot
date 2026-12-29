@@ -28,7 +28,7 @@ import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
 import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
 import { IS_WEB } from '../../lib/platform';
-import { dismissToast, getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
+import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase } from './cloudView';
@@ -106,7 +106,7 @@ export function screenComputerKey(): string {
   const l = useCloudLink.getState();
   return placeKey(l.computer, l.team);
 }
-setToastComputer(screenComputerKey);
+setComputerOnScreen(screenComputerKey);
 
 /** the slices that belong to one computer: emptied on a switch, refilled by its hello */
 const EMPTY_COMPUTER: Partial<AppState> = {

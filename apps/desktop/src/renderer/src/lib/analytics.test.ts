@@ -7,9 +7,9 @@ vi.mock('./native', () => ({ native: () => ({ analytics: { error: (e: { message:
 const heard = new Map<string, (e: unknown) => void>();
 vi.stubGlobal('window', Object.assign(globalThis.window ?? {}, { addEventListener: (n: string, f: (e: unknown) => void) => { heard.set(n, f); }, removeEventListener: (n: string) => { heard.delete(n); } }));
 const { watchErrors } = await import('./analytics');
-const { getState, setState } = await import('./store');
+const { resetSaid, useSaid } = await import('./said');
 
-afterEach(() => { sent.length = 0; setState({ toasts: [] }); });
+afterEach(() => { sent.length = 0; resetSaid(); });
 
 it('reports what went wrong, not a size that settles in the next frame', () => {
   const off = watchErrors();
@@ -27,5 +27,5 @@ it('says once that no app opens a link, and reports nothing', () => {
   heard.get('unhandledrejection')!({ reason: refused });
   off();
   expect(sent).toEqual([]);
-  expect(getState().toasts.map((x) => x.title)).toEqual(['No app on this computer opens that link']);
+  expect(useSaid.getState().list.map((x) => x.title)).toEqual(['No app on this computer opens that link']);
 });

@@ -1,7 +1,7 @@
 /**
- * Where the web app says that something failed (lib/said.ts): in the row, the dialog, the page or the chat it was
+ * Where the app says that something failed (lib/said.ts): in the row, the dialog, the page or the chat it was
  * pressed in, in the look that place already has for it. `line`: the words alone, as under a form's fields. `strip`: the
- * slim line at a page's top (ReconnectBanner's). `bar`: the notice over the message box. The desktop app draws none.
+ * slim line at a page's top (ReconnectBanner's). `bar`: the notice over the message box.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -11,17 +11,16 @@ import { Icon } from './Icon';
 import { Spinner } from './Spinner';
 import { cn } from './cn';
 import { t } from '../../lib/i18n';
-import { IS_WEB } from '../../lib/platform';
 import { closeSaid, spotShown, useSaid, type Said, type SpotKind } from '../../lib/said';
 
 let made = 0;
-export interface Spot { id: string; kind: SpotKind; /** for the element a press inside of counts here */ here: { 'data-said'?: string } }
+export interface Spot { id: string; kind: SpotKind; /** for the element a press inside of counts here */ here: { 'data-said': string } }
 
 /** A place of its own. `name`: what it is about, where another takes its place (a chat's id). */
 export function useSpot(kind: SpotKind, name?: string): Spot {
   const [own] = useState(() => String(++made));
   const id = `${kind}:${name ?? own}`;
-  return { id, kind, here: IS_WEB ? { 'data-said': id } : {} };
+  return { id, kind, here: { 'data-said': id } };
 }
 
 const TONE: Record<Said['level'], string> = { error: 'text-danger', warning: 'text-warning', info: 'text-fg-2', success: 'text-fg-2' };
@@ -95,9 +94,9 @@ const none: Said[] = [];
 /** Draws what was said at `spot`, and lets it be said there while this is on screen. */
 export function SaidHere({ spot, look = 'line', className }: { spot: Spot; look?: Look; className?: string }) {
   const { id, kind } = spot;
-  useLayoutEffect(() => (IS_WEB ? spotShown(id, kind) : undefined), [id, kind]);
+  useLayoutEffect(() => spotShown(id, kind), [id, kind]);
   const list = useSaid((s) => s.list);
-  const mine = IS_WEB && list.some((x) => x.at === id) ? list.filter((x) => x.at === id).slice(-3) : none;
+  const mine = list.some((x) => x.at === id) ? list.filter((x) => x.at === id).slice(-3) : none;
   if (look !== 'line') return <AnimatePresence initial={false}>{mine.map((x) => <Note key={x.id} said={x} look={look} />)}</AnimatePresence>;
   if (!mine.length) return null;
   return <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>{mine.map((x) => <Note key={x.id} said={x} look="line" />)}</div>;

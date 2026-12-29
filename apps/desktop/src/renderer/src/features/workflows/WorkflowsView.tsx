@@ -13,7 +13,6 @@ import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
 import { goHistory, useHistoryCan, workflowBehind } from '../../components/layout/chatNav';
 import { closeWorkflowTab, workflowSaved } from '../../components/layout/chatTabState';
-import { IS_WEB } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, setState, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -29,7 +28,7 @@ import { VersionBar } from './Versions';
 import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
-import { setWorkflowOnScreen, takeStep, takeWanted, useWanted } from './madeToast';
+import { takeStep, takeWanted, useWanted } from './openWorkflow';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { blankWorkflows as blanks } from './openWorkflows';
 import { cameraOn } from './runTone';
@@ -131,7 +130,6 @@ export function WorkflowsView() {
     if (current) writeLast(store(), computer, current.id);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setWorkflowOnScreen(shownId || null); return () => setWorkflowOnScreen(null); }, [shownId]);
   const wanted = useWanted((s) => s.id);
   useEffect(() => {
     const id = takeWanted((x) => known.has(x));
@@ -232,8 +230,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   // a workflow that can't be changed here says why, once each time it opens
   useEffect(() => {
     if (!lock) return undefined;
-    const id = pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info', from: NOWHERE, sticky: IS_WEB });
-    return IS_WEB ? () => dismissToast(id) : undefined;
+    const id = pushToast({ id: `workflow-lock:${w.id}`, title: t(lock === 'newer' ? 'workflows.lock.newer' : 'workflows.lock.viewOnly'), level: 'info', from: NOWHERE, sticky: true });
+    return () => dismissToast(id);
   }, [w.id, lock]); // eslint-disable-line react-hooks/exhaustive-deps
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
@@ -378,19 +376,16 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
     const putBack = () => { setDeleting(false); if (hold) void saveWorkflow(id, { enabled: true }); };
     let settled = false;
     let toast = '';
-    let off = () => {};
     const settle = (undo: boolean) => {
       if (settled) return;
       settled = true;
       settleDelete.current = null;
-      off();
       dismissToast(toast);
       if (undo) { putBack(); return; }
       // the workflow leaves its tab once the computer has deleted it; if it can't, it's back on the board
       void deleteWorkflow(id).then((ok) => { if (ok) onDeleted(id); else putBack(); });
     };
     toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, from: NOWHERE, onClose: () => settle(false), actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
-    if (!IS_WEB) off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
     settleDelete.current = () => settle(false);
   };
   useEffect(() => () => settleDelete.current?.(), []);

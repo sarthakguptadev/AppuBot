@@ -16,7 +16,6 @@ import { pushToast } from '../../lib/store';
 import { errorMessage, gateway } from '../../lib/gateway';
 import { saveVaultItems, type VaultSave } from './vaultCarry';
 import { useT } from '../../lib/i18n';
-import { IS_WEB } from '../../lib/platform';
 
 /** a file bigger than any passwords export isn't one */
 const FILE_MAX = 8 * 1024 * 1024;
@@ -77,7 +76,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
     setBusy({ done: 0, total: saves.length });
     try {
       await saveVaultItems(gateway(), saves, (done, total) => setBusy({ done, total }));
-      pushToast({ title: tr('vault.import.added', { logins: loginsCount(saves.length) }), body: tr('vault.import.deleteFile'), level: 'success', ...(IS_WEB ? { sticky: true } : {}) });
+      pushToast({ title: tr('vault.import.added', { logins: loginsCount(saves.length) }), body: tr('vault.import.deleteFile'), level: 'success', sticky: true });
       onDone();
     } catch (e) {
       setError(tr('vault.import.addFailed', { error: errorMessage(e) }));

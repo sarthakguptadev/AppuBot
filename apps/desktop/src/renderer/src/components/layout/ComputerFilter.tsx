@@ -38,6 +38,17 @@ function ServerHint({ c, state }: { c: ComputerEntry; state: string | null }) {
   );
 }
 
+/** a row's end while its computer has a bot waiting: the button's own dot, after its state */
+function NeedsHint({ state }: { state: string | null }) {
+  const t = useT();
+  return (
+    <span className="ms-3 flex shrink-0 items-center gap-2 text-note text-muted">
+      {state}
+      <span role="img" aria-label={t('sidebar.needsYou')} title={t('sidebar.needsYou')} className="ab-dot size-[7px] rounded-full bg-attention" />
+    </span>
+  );
+}
+
 /** the Add row's icon: a plus in a tile's outline (the computer switcher's, before the rail) */
 function AddComputerIcon() {
   return (
@@ -74,7 +85,7 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
     return {
       label: c.name,
       leading: <span className="grid size-4 shrink-0 place-items-center text-fg-2"><ComputerIcon c={c} size={16} busy={!!checking && c.key === `server:${checking}`} /></span>,
-      ...(c.server ? { hint: <ServerHint c={c} state={state} /> } : state ? { hint: <span className="shrink-0 text-note text-muted">{state}</span> } : {}),
+      ...(c.server ? { hint: <ServerHint c={c} state={state} /> } : c.needs ? { hint: <NeedsHint state={state} /> } : state ? { hint: <span className="shrink-0 text-note text-muted">{state}</span> } : {}),
       checked: on,
       current: on,
       disabled: c.pending,

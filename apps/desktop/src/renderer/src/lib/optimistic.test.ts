@@ -11,6 +11,7 @@ import { renameThread, setPinned, startThread } from './actions';
 import { MAC_KEY, enqueueSend, resetOutbox, setMacOutboxLink, setOutboxLink } from './outbox';
 import { applyEvent } from './events';
 import { optimisticCall, resetOverlay } from './optimistic';
+import { useSaid } from './said';
 import { getState, mergeConversation, setState } from './store';
 
 const thread: Thread = {
@@ -32,7 +33,7 @@ const title = () => getState().threads.find((t) => t.id === 't1')?.title;
 beforeEach(() => {
   rpcMock.mockReset();
   resetOverlay();
-  setState({ threads: [thread], bots: [bot], toasts: [], convo: {}, pendingPermissions: [], selectedBotId: 'b1', selectedThreadId: 't1', threadPick: {} });
+  setState({ threads: [thread], bots: [bot], convo: {}, pendingPermissions: [], selectedBotId: 'b1', selectedThreadId: 't1', threadPick: {} });
 });
 
 describe('optimistic actions', () => {
@@ -54,7 +55,7 @@ describe('optimistic actions', () => {
     rpcMock.mockRejectedValueOnce(new GatewayError('not_found', 'No such thread'));
     expect(await renameThread('t1', 'New')).toBe(false);
     expect(title()).toBe('Old');
-    expect(getState().toasts.at(-1)).toMatchObject({ title: 'Could not rename the thread', level: 'error' });
+    expect(useSaid.getState().list.at(-1)).toMatchObject({ title: 'Could not rename the thread', level: 'error' });
   });
 
   it('unpins back when refused', async () => {

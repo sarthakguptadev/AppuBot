@@ -5,7 +5,6 @@ import { StartDone } from './components/layout/StartScreen';
 import { UpdateRequired } from './components/layout/UpdateRequired';
 import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
-import { Toaster } from './features/notifications/Toaster';
 import { ContextMenuHost } from './components/ui/ContextMenu';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
@@ -19,7 +18,6 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
-import { IS_WEB } from './lib/platform';
 import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openSettingsHere } from './features/cloud/allComputers';
@@ -28,7 +26,7 @@ import { openGroupChat } from './features/groups/groups';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
 import { endVoice } from './features/voice/useVoiceConversation';
-import { openWorkflow } from './features/workflows/madeToast';
+import { openWorkflow } from './features/workflows/openWorkflow';
 import { openMarketApps, openMarketItem } from './features/marketplace/marketplaceStore';
 import { followHeld, followWhenReady } from './lib/heldLink';
 import { watchAnalytics } from './lib/analyticsWatch';
@@ -39,7 +37,7 @@ const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));
 
-if (IS_WEB) watchPresses();
+watchPresses();
 
 export default function App() {
   const { error } = useGatewayBoot();
@@ -120,7 +118,6 @@ export default function App() {
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
-      <Toaster />
       <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>

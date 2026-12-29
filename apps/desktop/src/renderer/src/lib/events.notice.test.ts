@@ -1,11 +1,10 @@
-// What the computer tells of on the web: its chat has it, or the strip over the page, never a popup.
+// What the computer tells of: its chat has it, or the strip over the page, never a popup.
 import { beforeEach, expect, it, vi } from 'vitest';
 
 (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, location: { search: '' } };
-vi.mock('./platform', async (orig) => ({ ...(await orig<typeof import('./platform')>()), IS_WEB: true }));
 
 const { applyEvent } = await import('./events');
-const { getState, setState } = await import('./store');
+const { setState } = await import('./store');
 const { APP_SPOT, resetSaid, spotShown, useSaid } = await import('./said');
 
 const said = () => useSaid.getState().list.map((x) => [x.title, x.at]);
@@ -13,13 +12,12 @@ const told = (more: object) => applyEvent('notification', { id: `n${Math.random(
 
 beforeEach(() => {
   vi.stubGlobal('document', { visibilityState: 'visible', hasFocus: () => true, querySelector: () => null });
-  resetSaid(); spotShown(APP_SPOT, 'app'); setState({ toasts: [], selectedBotId: null, selectedThreadId: null });
+  resetSaid(); spotShown(APP_SPOT, 'app'); setState({ selectedBotId: null, selectedThreadId: null });
 });
 
 it('leaves what a chat, a group or a workflow has to it, and good news unsaid', () => {
   told({ threadId: 't1' }); told({ groupId: 'g1' }); told({ workflowId: 'w1', level: 'error' }); told({ level: 'success' }); told({ level: 'info' });
   expect(said()).toEqual([]);
-  expect(getState().toasts).toEqual([]);
 });
 
 it('says a warning that belongs to none of them over the page', () => {

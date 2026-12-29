@@ -1040,7 +1040,6 @@ export const en = {
   'brain.unsupported': 'Not on the cloud yet.',
   'brain.textOnly': 'Only text goes to the cloud for now.',
   'brain.chatGone': 'This chat is gone.',
-  'brain.open': 'Open',
   'brain.task.queued': 'Waiting for the computer',
   'brain.task.starting': 'Starting a computer',
   'brain.computer.starting': 'Starting',
@@ -1113,7 +1112,6 @@ export const en = {
   'brain.plan.expired': 'The code expired',
   'brain.plan.failed': 'Sign-in failed',
   'brain.plan.connected': '{name} connected',
-  'brain.plan.needsSignIn': '{name} needs a new sign-in',
   'brain.plan.disconnected': '{name} disconnected',
   // a cloud whose bots run in the cloud itself, with no computer of the person's own; {reason} and {error} are its own words
   'cloud.itself.unreachable': 'Can’t reach AppuBot Cloud',

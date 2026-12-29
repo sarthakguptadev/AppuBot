@@ -14,8 +14,8 @@ import { AlertCircle, Check, Code, Copy, Download, ExternalLink, FolderSearch, M
 import { Button, Dialog, EmptyState, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
-import { IS_WEB, SHOW_IN_FOLDER } from '../../lib/platform';
-import { dismissToast, pushToast } from '../../lib/store';
+import { SHOW_IN_FOLDER } from '../../lib/platform';
+import { pushToast } from '../../lib/store';
 import { ChatMarkdown } from '../chat/Markdown';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
@@ -107,12 +107,7 @@ export function useViewer(file: FileAttachment | null) {
   const id = file?.id;
   useEffect(() => { setRaw(false); setText(null); setAttempt(0); setFailed(false); }, [id]);
   const retry = useCallback(() => { setFailed(false); setAttempt((n) => n + 1); }, []);
-  const onFailed = useCallback(() => {
-    if (!file) return;
-    if (IS_WEB) { setFailed(true); return; }
-    const toast = `viewer-failed-${file.id}`;
-    pushToast({ id: toast, level: 'error', title: tr('files.viewer.openFailed', { name: fileTitle(file) }), actions: [{ label: tr('files.viewer.retry'), primary: true, onClick: () => { dismissToast(toast); setAttempt((n) => n + 1); } }] });
-  }, [file]);
+  const onFailed = useCallback(() => setFailed(true), []);
   return { raw, setRaw, wrap, setWrap, text, setText, attempt, failed, retry, onFailed };
 }
 export type ViewerState = ReturnType<typeof useViewer>;
@@ -160,9 +155,7 @@ export function ViewerBody({ f, kind, v, box }: { f: FileAttachment; kind: Viewe
   useEffect(() => { if (broken) onFailed(); }, [broken, onFailed]);
   const plain = (s: string) => <pre className={cn('selectable overflow-auto px-5 py-4 font-mono text-ui text-fg', v.wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre', box)}>{s}</pre>;
   if (kind === 'page' && !v.raw) return <PageViewerBody file={f} title={fileTitle(f)} />;
-  if (IS_WEB && (broken || v.failed)) return <EmptyState icon={AlertCircle} title={t('files.viewer.openFailed', { name: fileTitle(f) })} action={<Button size="sm" onClick={v.retry}>{t('files.viewer.retry')}</Button>} className={cn('min-h-60', box)} />;
-  // the toast says so, with Try again
-  if (broken) return <div className={cn('flex-1', box)} />;
+  if (broken || v.failed) return <EmptyState icon={AlertCircle} title={t('files.viewer.openFailed', { name: fileTitle(f) })} action={<Button size="sm" onClick={v.retry}>{t('files.viewer.retry')}</Button>} className={cn('min-h-60', box)} />;
   // a remote computer's file on its way
   if (!src || (words && text === null) || (kind === 'pdf' && pdf === null)) {
     return <div className="flex h-60 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>;

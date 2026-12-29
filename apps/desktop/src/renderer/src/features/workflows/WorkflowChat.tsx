@@ -25,7 +25,7 @@ import type { BoardHandle } from './Board';
 import { ChatCursors, BuilderMark } from './ChatCursors';
 import { panelMorph, toolsPlacement, type Placement } from './chatLayout';
 import { AskApprovals, AskCard } from './steps/StepAsks';
-import { takeStep, useWanted } from './madeToast';
+import { takeStep, useWanted } from './openWorkflow';
 import './workflowChat.css';
 
 /** the composer stacks once its words run past one row this tall */

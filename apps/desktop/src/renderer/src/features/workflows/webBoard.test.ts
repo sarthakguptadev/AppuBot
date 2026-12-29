@@ -28,7 +28,7 @@ const name = () => document.querySelector<HTMLButtonElement>('.wf-corner-name')!
 let root: Root;
 let host: HTMLDivElement;
 const mount = async (workflows: unknown[]) => {
-  setState({ toasts: [], workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: workflows } } } as never);
+  setState({ workflowId: null, remembered: { [WORKFLOWS_KEY]: { at: 1, value: workflows } } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

@@ -2,7 +2,7 @@ import { appearanceNow } from './appearance';
 
 /*
  * The app's interface sounds, off unless turned on (Settings › Appearance › Sounds): a soft tick when a choice is made
- * (a card's size or a menu item on the Dashboard) and a low two-note fall when an error toast shows. Both are made
+ * (a card's size or a menu item on the Dashboard) and a low two-note fall when something failed (lib/said.ts). Both are made
  * here with Web Audio, quiet and short, with nothing to load.
  */
 export type Sound = 'select' | 'error';

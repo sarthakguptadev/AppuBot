@@ -61,7 +61,7 @@ function useShortcuts(): void {
     const m = getState().modal;
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
-  // on the web, ⌘Z takes back what a notice's Undo would (lib/done.ts); a field being typed in keeps its own undo
+  // ⌘Z takes back the last thing done on this page that can be (lib/done.ts); a field being typed in keeps its own undo
   useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'z'
     && !isEditable(e.target) && !isEditable(document.activeElement) && !isDialogOpen() && canUndoHere(), undoHere);
   useHotkey((e) => is(e, 'settings'), () => openSettingsHere());
