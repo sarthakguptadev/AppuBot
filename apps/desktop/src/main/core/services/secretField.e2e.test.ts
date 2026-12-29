@@ -132,6 +132,9 @@ describe.runIf(process.platform === 'linux' && !!browser)('a saved item on real 
       await sleep(200);
     }
     expect(at.windowId).toBeGreaterThan(0);
+    // (a browser that has just started lists its page's fields only some seconds after the page is up)
+    const listed = async () => JSON.stringify(await cua('get_window_state', { pid: at.pid, window_id: at.windowId, include_screenshot: false }));
+    for (let i = 0; i < 100 && !/password text/i.test(await listed()); i++) await sleep(200);
   }, 90_000);
 
   afterAll(async () => {
