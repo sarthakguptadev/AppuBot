@@ -120,6 +120,7 @@ export default {
   'chat.message.more': 'Ещё',
   'chat.message.sentAt': 'Отправлено: {time}',
   'chat.message.repliedAt': 'Ответ: {time}',
+  'chat.message.reply': 'Ответить',
   'chat.message.copyReply': 'Копировать ответ',
   'chat.message.copyMessage': 'Копировать сообщение',
   'chat.media.openImage': 'Открыть изображение',

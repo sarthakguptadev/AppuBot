@@ -1,4 +1,4 @@
-// On the web under a mouse (`BESIDE`): react (bot replies only) and ⋯, outside the bubble level with its last line, right of
+// On the web under a mouse (`BESIDE`): react and reply (bot replies only; reply quotes that bubble) and ⋯, outside the bubble level with its last line, right of
 // a reply and left of your own message; the message's details, Copy and Delete are ⋯'s. Everywhere else, as below.
 // The hover actions beside a message bubble: react (bot replies only), copy and the time it was sent, with more under ⋯ (a
 // reply) or (i) (your own message: where it was sent from, the exact time and what it carried, `messageInfo.ts`; the
@@ -8,11 +8,12 @@
 import type { ReactNode } from 'react';
 import { clockHours, intlLocale } from '@appubot/chat-core';
 import { stripMarkdown, type Message } from '@appubot/protocol';
-import { Clock, Copy, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
+import { Clock, Copy, Info, Mic, MoreHorizontal, Paperclip, Repeat, Reply, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { IS_WEB, MACHINE } from '../../lib/platform';
 import { copyText } from './copyImage';
 import { CopyButton } from './Markdown';
+import { messageQuote, sendQuote } from './QuoteSelection';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
 import { useT } from '../../lib/i18n';
@@ -99,7 +100,14 @@ export function MessageActions({ text, msg, sent, at, side, replied, onDelete, c
     ? <DetailsMenu label={t(BESIDE ? 'chat.message.more' : 'chat.message.info')} icon={BESIDE ? MoreHorizontal : Info} rows={sentRows(sent)} side={side} copy={copyRow} onDelete={onDelete} />
     : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} copy={copyRow} onDelete={onDelete} />;
   const react = msg ? <ReactionButton msg={msg} /> : null;
-  if (BESIDE) return <div className={cn('msg-actions chat-hover-actions flex shrink-0 items-center gap-0.5', LAST_LINE[side], side === 'left' && 'justify-end', HOVER_ACTIONS, className)}>{side === 'right' ? <>{react}{more}</> : <>{more}{react}</>}</div>;
+  const reply = msg && words ? (
+    <Tooltip label={t('chat.message.reply')}>
+      <button type="button" aria-label={t('chat.message.reply')} onClick={() => sendQuote(msg.threadId, messageQuote(words))} className={ACTION_BUTTON}>
+        <Icon icon={Reply} size={14} />
+      </button>
+    </Tooltip>
+  ) : null;
+  if (BESIDE) return <div className={cn('msg-actions chat-hover-actions flex shrink-0 items-center gap-0.5', LAST_LINE[side], side === 'left' && 'justify-end', HOVER_ACTIONS, className)}>{side === 'right' ? <>{react}{reply}{more}</> : <>{more}{reply}{react}</>}</div>;
   const copy = words ? <CopyButton text={words} label={copyLabel} iconOnly className="hover:bg-fg/5" /> : null;
   // when it was sent, at the row's far end: after a reply's buttons, before your message's
   const time = <time dateTime={new Date(at).toISOString()} className={cn('px-1 text-ui text-muted tabular-nums', side === 'right' ? 'ms-0.5' : 'me-0.5')}>{hoverTime(at)}</time>;

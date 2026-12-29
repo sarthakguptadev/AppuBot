@@ -117,6 +117,7 @@ export const en = {
   'chat.message.more': 'More',
   'chat.message.sentAt': 'Sent {time}',
   'chat.message.repliedAt': 'Replied {time}',
+  'chat.message.reply': 'Reply',
   'chat.message.copyReply': 'Copy reply',
   'chat.message.copyMessage': 'Copy message',
   'chat.media.openImage': 'Open image',

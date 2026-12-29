@@ -114,6 +114,7 @@ export default {
   'chat.message.more': 'その他',
   'chat.message.sentAt': '送信: {time}',
   'chat.message.repliedAt': '返信: {time}',
+  'chat.message.reply': '返信',
   'chat.message.copyReply': '返信をコピー',
   'chat.message.copyMessage': 'メッセージをコピー',
   'chat.media.openImage': '画像を開く',

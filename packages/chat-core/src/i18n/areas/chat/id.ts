@@ -114,6 +114,7 @@ export default {
   'chat.message.more': 'Lainnya',
   'chat.message.sentAt': 'Dikirim: {time}',
   'chat.message.repliedAt': 'Dibalas: {time}',
+  'chat.message.reply': 'Balas',
   'chat.message.copyReply': 'Salin balasan',
   'chat.message.copyMessage': 'Salin pesan',
   'chat.media.openImage': 'Buka gambar',

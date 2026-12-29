@@ -116,6 +116,7 @@ export default {
   'chat.message.more': 'Daha fazla',
   'chat.message.sentAt': 'Gönderildi: {time}',
   'chat.message.repliedAt': 'Yanıtlandı: {time}',
+  'chat.message.reply': 'Yanıtla',
   'chat.message.copyReply': 'Yanıtı kopyala',
   'chat.message.copyMessage': 'Mesajı kopyala',
   'chat.media.openImage': 'Görseli aç',

@@ -124,6 +124,7 @@ export default {
   'chat.message.more': 'المزيد',
   'chat.message.sentAt': 'أُرسلت: {time}',
   'chat.message.repliedAt': 'رُدّ عليها: {time}',
+  'chat.message.reply': 'رد',
   'chat.message.copyReply': 'نسخ الرد',
   'chat.message.copyMessage': 'نسخ الرسالة',
   'chat.media.openImage': 'فتح الصورة',

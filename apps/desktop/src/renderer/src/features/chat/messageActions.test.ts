@@ -20,9 +20,11 @@ const labels = async (props: object) => {
 describe('the icons beside a message', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('on the web under a mouse: react and more on a reply, more on your own', async () => {
+  it('on the web under a mouse: react, reply and more on a reply, more on your own', async () => {
     build.web = true;
-    expect(await labels({ msg, replied: true })).toEqual({ names: ['React', 'More'], time: false });
+    expect(await labels({ msg, replied: true })).toEqual({ names: ['React', 'Reply', 'More'], time: false });
+    // no words, nothing to quote
+    expect(await labels({ msg, text: '', replied: true })).toEqual({ names: ['React', 'More'], time: false });
     expect(await labels({ sent: msg, side: 'left' })).toEqual({ names: ['More'], time: false });
   }, 30_000);
 

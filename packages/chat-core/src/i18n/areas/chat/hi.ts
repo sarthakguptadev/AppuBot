@@ -116,6 +116,7 @@ export default {
   'chat.message.more': 'और',
   'chat.message.sentAt': 'भेजा गया: {time}',
   'chat.message.repliedAt': 'जवाब दिया: {time}',
+  'chat.message.reply': 'जवाब दें',
   'chat.message.copyReply': 'जवाब कॉपी करें',
   'chat.message.copyMessage': 'मैसेज कॉपी करें',
   'chat.media.openImage': 'इमेज खोलें',

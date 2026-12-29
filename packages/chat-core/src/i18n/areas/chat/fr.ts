@@ -116,6 +116,7 @@ export default {
   'chat.message.more': 'Plus',
   'chat.message.sentAt': 'Envoyé : {time}',
   'chat.message.repliedAt': 'Répondu : {time}',
+  'chat.message.reply': 'Répondre',
   'chat.message.copyReply': 'Copier la réponse',
   'chat.message.copyMessage': 'Copier le message',
   'chat.media.openImage': 'Ouvrir l’image',

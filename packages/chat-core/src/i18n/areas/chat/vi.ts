@@ -114,6 +114,7 @@ export default {
   'chat.message.more': 'Thêm',
   'chat.message.sentAt': 'Đã gửi: {time}',
   'chat.message.repliedAt': 'Đã trả lời: {time}',
+  'chat.message.reply': 'Trả lời',
   'chat.message.copyReply': 'Sao chép câu trả lời',
   'chat.message.copyMessage': 'Sao chép tin nhắn',
   'chat.media.openImage': 'Mở ảnh',

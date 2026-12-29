@@ -114,6 +114,7 @@ export default {
   'chat.message.more': 'เพิ่มเติม',
   'chat.message.sentAt': 'ส่งเมื่อ: {time}',
   'chat.message.repliedAt': 'ตอบเมื่อ: {time}',
+  'chat.message.reply': 'ตอบกลับ',
   'chat.message.copyReply': 'คัดลอกคำตอบ',
   'chat.message.copyMessage': 'คัดลอกข้อความ',
   'chat.media.openImage': 'เปิดรูป',

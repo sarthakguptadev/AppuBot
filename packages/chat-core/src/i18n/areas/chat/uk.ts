@@ -120,6 +120,7 @@ export default {
   'chat.message.more': 'Ще',
   'chat.message.sentAt': 'Надіслано: {time}',
   'chat.message.repliedAt': 'Відповідь: {time}',
+  'chat.message.reply': 'Відповісти',
   'chat.message.copyReply': 'Копіювати відповідь',
   'chat.message.copyMessage': 'Копіювати повідомлення',
   'chat.media.openImage': 'Відкрити зображення',
