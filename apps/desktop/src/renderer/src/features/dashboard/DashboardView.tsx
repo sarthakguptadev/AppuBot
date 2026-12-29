@@ -24,7 +24,7 @@ import { CardBody } from './cardBodies';
 import { draftTo } from '../chat/draftTo';
 import { DashboardStart, askFor, useBoardBot } from './DashboardStart';
 import { TemplateMenu } from './TemplatePicks';
-import { NetworkAsk, SourceAsk } from './cardAsk';
+import { NetworkAsk, Refused, SourceAsk } from './cardAsk';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -323,7 +323,11 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
 }) {
   const t = useT();
   const bot = useStore((s) => (card.botId ? s.bots.find((b) => b.id === card.botId) : undefined));
-  const asking = !!card.source && !card.source.allowed;
+  const [again, setAgain] = useState(false);
+  const askingSource = card.source ? !card.source.allowed : again && !!card.refused;
+  const askingNetwork = card.network ? !card.network.allowed : again && !!card.refusedNetwork;
+  const refused = !again && !!(card.refused ?? card.refusedNetwork);
+  const answered = again ? () => setAgain(false) : undefined;
   const from = bot && card.request ? `${bot.name} · “${card.request}”` : bot ? bot.name : card.request ?? null;
   const options = t('dashboard.options', { title: card.title });
   const chosen = (act: () => void) => () => { playSound('select'); act(); };
@@ -332,7 +336,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
       label: t(`dashboard.size.${p.id}`), radio: true, checked: card.w === p.w && card.h === p.h, onSelect: chosen(() => onSize({ w: p.w, h: p.h })),
     })),
     'separator',
-    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title, id: card.id }))) }] : []),
+    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title }))) }] : []),
     ...(card.kind === 'app' ? [{ label: t('dashboard.reload'), icon: RotateCw, onSelect: chosen(() => reloadCard(card.id)) }] : []),
     { label: t('dashboard.remove'), icon: Trash2, onSelect: chosen(onRemove) },
   ];
@@ -371,12 +375,13 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
           />
         </header>
         <div className="relative min-h-0 flex-1">
-          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', asking && 'invisible')}>
+          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', askingSource && 'invisible')}>
             <CardBody card={card} />
           </div>
-          {asking ? <SourceAsk card={card} /> : null}
-          {card.network && !card.network.allowed ? <NetworkAsk card={card} /> : null}
+          {askingSource ? <SourceAsk card={card} onDone={answered} /> : null}
+          {askingNetwork ? <NetworkAsk card={card} onDone={answered} /> : null}
         </div>
+        {refused ? <Refused card={card} onAskAgain={() => setAgain(true)} /> : null}
         <button type="button" className="dash-corner" aria-label={t('dashboard.resizeCard', { title: card.title })} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" onPointerDown={onResize} onKeyDown={onResizeKey} />
       </article>
     </div>

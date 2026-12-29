@@ -16,7 +16,7 @@ vi.mock('../../lib/gateway', async (real) => ({
   cardFrameUrl: (path: string, dark: boolean) => cardPageUrl('https://site.test/app', path, dark),
 }));
 const { cardPageUrl } = await import('../brain/brainWire');
-const { SourceAsk, canAllowHere } = await import('./cardAsk');
+const { Refused, SourceAsk, canAllowHere } = await import('./cardAsk');
 const { FramedBody } = await import('./cardFrame');
 
 const TARGET = 'https://api.example.com/v1/forecast?latitude=18.52&longitude=73.86';
@@ -79,6 +79,28 @@ describe('what a card asks for', () => {
     await press('Review');
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Allow it in AppuBot on');
     expect(buttons()).not.toContain('Allow');
+  });
+
+  it('is asked again after a refusal with the same request, and a second no changes nothing', async () => {
+    tall = 40;
+    const { source, ...rest } = card as DashboardCard & { source: { allowed: boolean } };
+    const { allowed: _a, ...asked } = source;
+    const refused = { ...rest, refused: { ...asked, everyS: 3600 } } as unknown as DashboardCard;
+    const again = vi.fn();
+    await show(createElement(Refused, { card: refused, onAskAgain: again }));
+    expect(host.textContent).toContain('Refresh not allowed');
+    await press('Ask again');
+    expect(again).toHaveBeenCalledOnce();
+
+    const done = vi.fn();
+    await show(createElement(SourceAsk, { card: refused, onDone: done }));
+    expect(host.textContent).toContain(TARGET);
+    expect(host.textContent).toContain('1 hr');
+    await press('Don\'t allow');
+    expect(on.rpc).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledOnce();
+    await press('Allow');
+    expect(on.rpc).toHaveBeenCalledWith('dashboard.allow', { id: 'w', target: TARGET });
   });
 
   it('is allowed at the computer itself, or on the web for a cloud computer that takes it', () => {

@@ -2,6 +2,7 @@
 // or reach sites on the internet (an interactive card, a linked picture or video). The panel shows the exact request, and
 // Allow is there only while all of it can be read: a card too small for it has Review instead, which opens the request
 // in a dialog. Who may allow is the computer's word (`canAllowHere` only leaves out a button that would be refused).
+// What the person didn't allow leaves a line at the card's foot, with Ask again: the same request, to answer anew.
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Dashboard, DashboardCard } from '@appubot/protocol';
 import { serverOfSlot } from '@appubot/chat-core';
@@ -17,7 +18,7 @@ import { remember } from '../../lib/remembered';
 import { useLocale, useT } from '../../lib/i18n';
 
 /** an answer: the board as the computer has it now */
-const keep = (p: Promise<Dashboard>): void => { void p.then((d) => remember('dashboard', d), (e: unknown) => toastCallError(e)); };
+const keep = (p: Promise<Dashboard>): Promise<void> => p.then((d) => remember('dashboard', d), (e: unknown) => toastCallError(e));
 
 /**
  * Whether a request can be allowed from here. On a computer, in that computer's own window. On the web, for a cloud
@@ -62,29 +63,41 @@ function useEvery(seconds: number): string {
   return new Intl.NumberFormat(locale, { style: 'unit', unit: hours ? 'hour' : 'minute', unitDisplay: 'short' }).format(hours ? seconds / 3600 : Math.round(seconds / 60));
 }
 
-/** a card's refresh: the URL or the command, over the card's data */
-export function SourceAsk({ card }: { card: DashboardCard }) {
+/** a card's refresh: the URL or the command, over the card's data. `onDone`: it was refused and is asked again, answered now */
+export function SourceAsk({ card, onDone }: { card: DashboardCard; onDone?: () => void }) {
   const t = useT();
-  const s = card.source!;
+  const s = (card.source ?? card.refused)!;
   const every = useEvery(s.everyS);
   return (
     <Ask
       title={card.title} command={s.kind === 'command'} what={s.target} note={t('dashboard.every', { time: every })} className="inset-0"
-      onAllow={() => keep(rpc('dashboard.allow', { id: card.id, target: s.target }))}
-      onDeny={() => keep(rpc('dashboard.deny', { id: card.id }))}
+      onAllow={() => void keep(rpc('dashboard.allow', { id: card.id, target: s.target })).then(onDone)}
+      onDeny={onDone ?? (() => void keep(rpc('dashboard.deny', { id: card.id })))}
     />
   );
 }
 
 /** the sites a card asks to reach, over the foot of its body: the card works meanwhile, with no network; the list is allowed exactly as shown */
-export function NetworkAsk({ card }: { card: DashboardCard }) {
-  const origins = card.network!.origins;
+export function NetworkAsk({ card, onDone }: { card: DashboardCard; onDone?: () => void }) {
+  const origins = (card.network?.origins ?? card.refusedNetwork)!;
   return (
     <Ask
       title={card.title} what={origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')} className="inset-x-0 bottom-0 max-h-full"
-      onAllow={() => keep(rpc('dashboard.allowNetwork', { id: card.id, origins }))}
-      onDeny={() => keep(rpc('dashboard.denyNetwork', { id: card.id }))}
+      onAllow={() => void keep(rpc('dashboard.allowNetwork', { id: card.id, origins })).then(onDone)}
+      onDeny={onDone ?? (() => void keep(rpc('dashboard.denyNetwork', { id: card.id })))}
     />
+  );
+}
+
+/** what the person didn't allow, at the card's foot */
+export function Refused({ card, onAskAgain }: { card: DashboardCard; onAskAgain: () => void }) {
+  const t = useT();
+  const line = t(card.refused ? 'dashboard.refreshRefused' : 'dashboard.networkRefused');
+  return (
+    <div className="flex h-6 shrink-0 items-center">
+      <span title={line} className="min-w-0 flex-1 truncate text-note text-[var(--page-muted)]">{line}</span>
+      <Button size="xs" variant="ghost" className="-me-2 shrink-0 px-2" onClick={onAskAgain}>{t('dashboard.askAgain')}</Button>
+    </div>
   );
 }
 
