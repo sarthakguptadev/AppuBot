@@ -14,7 +14,7 @@ import { InviteCard, SeatsDialog } from '../cloud/CloudTeams';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, ServerTile, TeamTile, type Fact } from '../cloud/PlanParts';
 import { RemoveServerDialog } from '../cloud/RemoveServer';
 import {
-  brainOwnView, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
+  brainOwnView, cloudItself, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase,
 } from '../cloud/cloudView';
 import { CLOUD_ITSELF, exportOnlyText, onHoldText, teamComputerLong, yourComputerCap } from '../cloud/names';
@@ -92,7 +92,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const trialPrice = trialPriceOf(view.catalog);
   const status = planStatus(phase, !!sub.trialEndsAt, trialPrice);
   const { band, fact } = phaseParts(phase, {
-    plan: name, itself: brainOwnView(view), periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
+    plan: name, itself: cloudItself(view), periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
   }, now);
   const facts: Fact[] = ended ? [] : [

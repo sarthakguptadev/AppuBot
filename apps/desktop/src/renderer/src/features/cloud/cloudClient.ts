@@ -31,7 +31,7 @@ import { IS_WEB } from '../../lib/platform';
 import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
-import { canWork, cloudPhase } from './cloudView';
+import { canWork, cloudItself, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
 import { cloudCacheKey, computerDisplayName, computerOfSlot, extraComputers, hasComputer, launchCloud, lostCloudCaches, onBrain, ownCloudPaused, ownCloudState, ownPlanWorks, ownServers, planPaused, savedCloudComputer, serverOf, serverOfSlot, serverState, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
@@ -679,7 +679,8 @@ export function watchCloudCopies(): () => void {
 setCloudItself((team) => {
   const on = useCloudLink.getState();
   const slot = team === undefined ? (on.computer === 'cloud' ? on.team : undefined) : team ?? undefined;
-  return brainComputerView(useCloud.getState().view, slot);
+  const { view } = useCloud.getState();
+  return slot ? brainComputerView(view, slot) : cloudItself(view);
 });
 
 setOutboxLink({
