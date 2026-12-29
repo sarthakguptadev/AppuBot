@@ -16,7 +16,7 @@ import {
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
-import { exportOnlyText, onHoldText, soldOutText } from './names';
+import { CLOUD_ITSELF, exportOnlyText, onHoldText, soldOutText } from './names';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudPhase.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
@@ -268,10 +268,11 @@ export interface CloudTarget { team?: string; teamName?: string; name: string; w
 
 /**
  * The person's own computer's label: "Sarthak’s Cloud Computer" from their account's name, else "My Cloud Computer";
- * the name it was given where the account lists more computers (chat-core `firstComputerName`).
+ * the name it was given where the account lists more computers (chat-core `firstComputerName`). "AppuBot Cloud" where
+ * the person's bots have no computer of their own.
  */
 export function ownComputerName(v: CloudAccountView | null | undefined): string {
-  return firstComputerName(v);
+  return brainOwnView(v) ? CLOUD_ITSELF : firstComputerName(v);
 }
 
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */

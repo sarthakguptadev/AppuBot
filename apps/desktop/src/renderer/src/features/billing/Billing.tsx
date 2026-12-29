@@ -13,11 +13,10 @@ import { InviteCard, SeatsDialog } from '../cloud/CloudTeams';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, ServerTile, TeamTile, type Fact } from '../cloud/PlanParts';
 import { RemoveServerDialog } from '../cloud/RemoveServer';
 import {
-  brainOwnView, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
+  brainOwnView, cloudPhase, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, perText, phaseWords, planCard, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase,
 } from '../cloud/cloudView';
 import { exportOnlyText, onHoldText, teamComputerLong, yourComputerCap } from '../cloud/names';
-import { ownCloudName } from '../cloud/thisComputer';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, planCardTarget, settingAnchorId } from '../settings/nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup, SettingsPart, SettingsParts } from '../settings/sections/shared';
@@ -109,7 +108,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
       id={planCardTarget()}
       band={band}
       tile={<CloudTile size={44} />}
-      title={ownCloudName(view)}
+      title={ownComputerName(view)}
       badges={<>
         <Badge>{name}</Badge>
         {sub.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(sub.interval)}</Badge> : null}

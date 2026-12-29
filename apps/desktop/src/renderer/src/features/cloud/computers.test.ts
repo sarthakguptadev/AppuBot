@@ -70,6 +70,12 @@ describe('computerList', () => {
     expect(computerList({ ...base, view: await mockCloudView('provisioning'), computer: 'local' }).computers.find((c) => c.pending)?.short).toBe('Cloud');
   });
 
+  it('the person’s own cloud, where their bots have no computer of their own, is AppuBot Cloud, or Cloud where there is little room', () => {
+    const view = { signedIn: true, paired: false, brain: true, brainWire: true } as never;
+    const { computers } = computerList({ ...base, view, computer: 'local' });
+    expect(computers.map((c) => [c.key, c.name, c.short])).toEqual([['local', 'Test Mac', 'Test Mac'], ['cloud', 'AppuBot Cloud', 'Cloud']]);
+  });
+
   it('marks the computers off screen that have a bot waiting, never the one on screen or one being set up', async () => {
     const view = await mockCloudView('personal-team');
     const needs = { local: true, cloud: true, 'cloud:team_acme': true } as const;
