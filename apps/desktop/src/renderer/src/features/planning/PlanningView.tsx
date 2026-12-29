@@ -4,7 +4,7 @@
 // The app has a top bar for the steps and the views; the web has one row over the calendar for them and the range.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
-import { clockTime, intlLocale, routineScheduleText, byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from '@appubot/chat-core';
+import { clockTime, intlLocale, routineScheduleText, byHour, canCreateOn, clockChangeIn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
@@ -22,7 +22,7 @@ import { IS_WEB } from '../../lib/platform';
 import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
-import { ClockBand, PlanError, PlanSkeleton, PlanStart, clockChangeIn } from './PlanningStates';
+import { ClockBand, PlanError, PlanSkeleton, PlanStart } from './PlanningStates';
 import { NOWHERE } from '../../lib/said';
 
 type View = 'day' | 'week' | 'month';

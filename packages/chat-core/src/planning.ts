@@ -44,6 +44,11 @@ export function nextDay(day: number, by = 1): number {
   return d.getTime();
 }
 
+/** the first of these days whose clock changes (its offset at its start differs from the next day's), if any */
+export function clockChangeIn(days: readonly number[]): number | undefined {
+  return days.find((d) => new Date(d).getTimezoneOffset() !== new Date(nextDay(d)).getTimezoneOffset());
+}
+
 /** A zone's offset from UTC at a time, in minutes east (Asia/Kolkata: 330); null for a zone this engine doesn't know. */
 export function zoneOffset(timeZone: string, at: number): number | null {
   try {
@@ -100,9 +105,10 @@ function cronsOf(r: Routine, computerZone: string | undefined): (at: number) => 
 
 /**
  * Each day's runs, in time order, for the days that start at `days` (the last entry is where the last day ends): an
- * on routine's every run from `now` on, a switched-off one's first place each day from `now` on.
+ * on routine's every run from `now` on, a switched-off one's first place each day from `now` on. `perDay`: stop at this
+ * many of a routine's runs in a day (a month of dots needs only the first).
  */
-export function planDays(routines: readonly Routine[], days: readonly number[], o: { now: number; timeZone?: string; history?: readonly RoutineRun[] }): Map<number, PlanRun[]> {
+export function planDays(routines: readonly Routine[], days: readonly number[], o: { now: number; timeZone?: string; history?: readonly RoutineRun[]; perDay?: number }): Map<number, PlanRun[]> {
   const out = new Map<number, PlanRun[]>();
   // what already ran, on the day it ran (a routine since deleted is left out)
   if (o.history?.length) {
@@ -134,7 +140,7 @@ export function planDays(routines: readonly Routine[], days: readonly number[], 
       const list = out.get(days[i]!) ?? [];
       let at = cron.nextRun(new Date(start - 1));
       let n = 0;
-      while (at && at.getTime() < end && n < (r.enabled ? DAY_CAP : 1)) {
+      while (at && at.getTime() < end && n < (r.enabled ? Math.min(DAY_CAP, o.perDay ?? DAY_CAP) : 1)) {
         list.push({ routine: r, at: at.getTime(), status: r.enabled ? 'scheduled' : 'paused' });
         n++;
         at = cron.nextRun(at);

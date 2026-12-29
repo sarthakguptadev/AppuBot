@@ -136,6 +136,14 @@ describe('planning', () => {
   });
 });
 
+it('stops at the runs a day asked for', () => {
+  const day = new Date(2026, 11, 14).getTime();
+  const busy = { id: 'r1', botId: 'b1', name: 'Busy', prompt: 'p', schedule: '*/5 * * * *', enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0 } as Routine;
+  const days = [day, nextDay(day), nextDay(day, 2)];
+  expect([...planDays([busy], days, { now: day, perDay: 1 }).values()].map((l) => l.length)).toEqual([1, 1]);
+  expect([...planDays([busy], days, { now: day }).values()].map((l) => l.length)).toEqual([DAY_CAP, DAY_CAP]);
+});
+
 describe('firstRun', () => {
   // a Monday, 10:30 here
   const now = new Date(2026, 11, 14, 10, 30).getTime();
