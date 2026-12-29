@@ -211,7 +211,7 @@ export class CloudAccountService {
         const computer = team ? `cloud:${team}` : 'cloud';
         this.ctx.bus.emit('cloudAccount.notice', { computer, id: n.id, title: n.title, body: n.body, level: n.level, ...(n.kind ? { kind: n.kind } : {}), ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.groupId ? { groupId: n.groupId } : {}) });
         if (!(deps.windowHidden?.() ?? !deps.isAppFocused?.())) return;
-        this.ctx.s.notifications.notify({ title: n.title, body: n.body, level: n.level, computer, ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.kind ? { kind: n.kind, about: n.kind } : {}) });
+        this.ctx.s.notifications.notify({ title: n.title, body: n.body, level: n.level, computer, ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.kind ? { kind: n.kind } : {}), about: n.about ?? n.kind });
       },
     });
   }

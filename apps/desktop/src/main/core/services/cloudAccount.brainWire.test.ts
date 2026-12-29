@@ -146,6 +146,21 @@ describe('the brain’s gateway on the Mac’s account', () => {
     expect(heard).toEqual([{ ...kept, computer: 'cloud' }, { ...kept, id: 'ntf_2', computer: 'cloud' }]);
   });
 
+  it('a kind switched off here stays away: by what the cloud says it is about, else by its question or approval', async () => {
+    const s = mac.services.settings;
+    const before = s.get().notifications;
+    s.update({ notifications: { ...before, off: ['routine', 'question'] } });
+    raised.length = 0;
+    const say = (mac.services.cloudAccount.link as unknown as { deps: { onNotice(n: unknown): void } }).deps.onNotice;
+    const n = { id: 'ntf_1', body: 'x', level: 'success', threadId: 'thr_1', ts: 1 };
+    say({ ...n, title: 'A routine', about: 'routine' });
+    say({ ...n, title: 'A question', kind: 'question' });
+    say({ ...n, title: 'A reply', about: 'done' });
+    say({ ...n, title: 'From before' });
+    s.update({ notifications: before });
+    expect(raised).toEqual(['A reply', 'From before']);
+  });
+
   it('a ticket for the window is the gateway socket’s address, and this Mac’s pairing id is its device', async () => {
     const t = await mac.services.cloudAccount.brainWireTicket();
     expect(t.url).toBe('wss://cloud.test/v1/brain/gw/ws?ticket=bt1.x.y');
