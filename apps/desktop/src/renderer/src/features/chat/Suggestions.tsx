@@ -23,6 +23,7 @@ import { IS_WEB, TEACH } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
 import { loadAppsStatus, loadConnections, useAppsUi } from '../apps/appsData';
 import { useCloudOfferEligible } from '../cloud/cloudOffer';
+import { useCloudLink } from '../cloud/cloudClient';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
@@ -91,6 +92,7 @@ function useFacts(bot: Bot): SuggestionFacts {
   const conn = useStore((s) => s.conn);
   const connections = useAppsUi((s) => s.connections);
   const lacks = useCloudLacks();
+  const remote = useCloudLink((s) => s.computer === 'cloud');
   const voice = useVoiceRoute().hear !== null;
   const cloudOffer = useCloudOfferEligible();
   // the apps' state is read once where no view has read it yet (Apps, Settings)
@@ -108,7 +110,7 @@ function useFacts(bot: Bot): SuggestionFacts {
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,
     computerUse: bot.computerUse && computerOn,
-    ownFiles: !IS_WEB,
+    ownFiles: !IS_WEB && !remote,
     voice,
     teach: TEACH && !lacks.teach,
     cloudOffer,
