@@ -458,7 +458,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
         // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
         // inset so its glyph lines up with the text
         <div className="msg-foot group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
-          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied onDelete={remove} className="group-hover/turn:opacity-100" />
+          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied onDelete={remove} className="mb-0 self-center group-hover/turn:opacity-100" />
         </div>
       ) : null}
     </div>

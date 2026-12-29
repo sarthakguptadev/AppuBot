@@ -104,6 +104,8 @@ html[data-platform='web'] .chat-identity-bot .chat-identity-chev { position: abs
 html[data-platform='web'] .chat-identity-bot:focus-visible .chat-identity-chev { opacity: 1; }
 @media (hover: hover) {
   html[data-platform='web'] .chat-identity-btn:hover .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 5%, var(--name-fill)); }
+}
+@media (hover: hover) and (pointer: fine) {
   html[data-platform='web'] .chat-identity-bot:hover .chat-identity-chev { opacity: 1; }
 }
 html[data-platform='web'] .chat-identity-btn:active .chat-identity-name { background: color-mix(in srgb, var(--ab-fg) 9%, var(--name-fill)); }

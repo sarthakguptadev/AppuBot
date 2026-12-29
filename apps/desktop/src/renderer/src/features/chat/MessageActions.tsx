@@ -1,3 +1,5 @@
+// On the web under a mouse (`BESIDE`): react (bot replies only) and ⋯, outside the bubble level with its last line, right of
+// a reply and left of your own message; the message's details, Copy and Delete are ⋯'s. Everywhere else, as below.
 // The hover actions beside a message bubble: react (bot replies only), copy and the time it was sent, with more under ⋯ (a
 // reply) or (i) (your own message: where it was sent from, the exact time and what it carried, `messageInfo.ts`; the
 // chat shows no "from your phone" line under the bubble). ⋯ and (i) open the same menu (`DetailsMenu`), so both read
@@ -6,9 +8,10 @@
 import type { ReactNode } from 'react';
 import { clockHours, intlLocale } from '@appubot/chat-core';
 import { stripMarkdown, type Message } from '@appubot/protocol';
-import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
+import { Clock, Copy, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { IS_WEB, MACHINE } from '../../lib/platform';
+import { copyText } from './copyImage';
 import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
@@ -16,6 +19,11 @@ import { useT } from '../../lib/i18n';
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100';
+
+/** the web under a mouse; a touch screen keeps the row a tap brings out (lib/narrow.ts, narrow.css) */
+export const BESIDE = IS_WEB && !(typeof window !== 'undefined' && window.matchMedia?.('(hover: none), (pointer: coarse)').matches);
+/** level with the bubble's last line: a reply's (right) and your own (left) */
+export const LAST_LINE = { right: 'self-end mb-1.5', left: 'self-end mb-[5px]' };
 
 const fullTime = (t: number) =>
   new Date(t).toLocaleString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });
@@ -34,14 +42,15 @@ const ROW_ICONS: Record<string, IconComponent> = { Sent: Clock, Spoken: Mic, Att
 
 interface DetailRow { label: string; icon: IconComponent; hint?: ReactNode }
 
-/** ⋯ / (i): a message's details as rows of a menu that only reads (Esc, a click outside or the button again closes it), then Delete */
-function DetailsMenu({ label, icon, rows, side, onDelete }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; onDelete?: () => void }) {
+/** ⋯ / (i): a message's details as rows of a menu that only reads (Esc, a click outside or the button again closes it), then Copy (where no button beside it has it) and Delete */
+function DetailsMenu({ label, icon, rows, side, copy, onDelete }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; copy?: { label: string; onSelect: () => void }; onDelete?: () => void }) {
   const t = useT();
   return (
     <Menu
       align={side === 'right' ? 'start' : 'end'}
       items={[
         ...rows.map((r) => ({ ...r, disabled: true, onSelect: () => undefined })),
+        ...(copy ? ['separator' as const, { ...copy, icon: Copy }] : []),
         ...(onDelete ? ['separator' as const, { label: t('common.delete'), icon: Trash2, danger: true, onSelect: onDelete }] : []),
       ]}
       trigger={(p) => (
@@ -83,11 +92,15 @@ export function MessageActions({ text, msg, sent, at, side, replied, onDelete, c
   className?: string;
 }) {
   const t = useT();
+  const words = text?.trim() ? (msg ? stripMarkdown(text) : text) : null;
+  const copyLabel = msg ? t('chat.message.copyReply') : t('chat.message.copyMessage');
+  const copyRow = BESIDE && words ? { label: copyLabel, onSelect: () => copyText(words) } : undefined;
   const more = sent
-    ? <DetailsMenu label={t('chat.message.info')} icon={Info} rows={sentRows(sent)} side={side} onDelete={onDelete} />
-    : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} onDelete={onDelete} />;
-  const copy = text?.trim() ? <CopyButton text={msg ? stripMarkdown(text) : text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
+    ? <DetailsMenu label={t(BESIDE ? 'chat.message.more' : 'chat.message.info')} icon={BESIDE ? MoreHorizontal : Info} rows={sentRows(sent)} side={side} copy={copyRow} onDelete={onDelete} />
+    : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} copy={copyRow} onDelete={onDelete} />;
   const react = msg ? <ReactionButton msg={msg} /> : null;
+  if (BESIDE) return <div className={cn('msg-actions chat-hover-actions flex shrink-0 items-center gap-0.5', LAST_LINE[side], side === 'left' && 'justify-end', HOVER_ACTIONS, className)}>{side === 'right' ? <>{react}{more}</> : <>{more}{react}</>}</div>;
+  const copy = words ? <CopyButton text={words} label={copyLabel} iconOnly className="hover:bg-fg/5" /> : null;
   // when it was sent, at the row's far end: after a reply's buttons, before your message's
   const time = <time dateTime={new Date(at).toISOString()} className={cn('px-1 text-ui text-muted tabular-nums', side === 'right' ? 'ms-0.5' : 'me-0.5')}>{hoverTime(at)}</time>;
   return (
