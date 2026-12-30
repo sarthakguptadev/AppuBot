@@ -6,9 +6,11 @@
  * sign in to a site by hand.
  */
 import type { Bot, SandboxComputer, SandboxStatus } from '@appubot/protocol';
+import { create } from 'zustand';
 import { computerState, numberedName } from '@appubot/chat-core';
 import { Maximize2, Monitor } from '../../components/ui/icons';
 import { PanelRow } from '../../components/layout/PanelRows';
+import { CONNECT_QUIET_MS } from '../../lib/connectionQuiet';
 import { t, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { useBrainComputer, useSandbox } from '../brain/brainSandbox';
@@ -32,12 +34,21 @@ type ComputerRow = { key: string; name: string; state?: { text: string; failed: 
 /** One made on demand: `live` while it is on and the app hears from it, so its word can be trusted. */
 export type DemandComputer = ComputerRow & { state: { text: string; failed: boolean }; live: boolean };
 
+/** The connection has been down for as long as the app keeps quiet about one (lib/connectionQuiet.ts): timed once for every place that asks. */
+const useLostTouch = create<{ lost: boolean }>()(() => ({ lost: false }));
+let losing: ReturnType<typeof setTimeout> | undefined;
+useCloudLink.subscribe(({ conn }) => {
+  if (conn === 'connected') { clearTimeout(losing); losing = undefined; useLostTouch.setState({ lost: false }); return; }
+  losing ??= setTimeout(() => useLostTouch.setState({ lost: true }), CONNECT_QUIET_MS);
+});
+
 /** The computers made on demand that these bots have now, each saying that it is on, that it starts, or that the app lost touch. */
 export function useDemandComputers(bots: readonly Bot[]): DemandComputer[] {
   const t = useT();
   const cloud = useCloudLink((s) => s.computer === 'cloud');
   const conn = useCloudLink((s) => s.conn);
   const error = useCloudLink((s) => s.error);
+  const quiet = useLostTouch((s) => !s.lost);
   const demand = useBrainComputer(useCloudLink((s) => s.team));
   const one = useSandbox((s) => s.status);
   const list = useSandbox((s) => s.computers);
@@ -46,7 +57,7 @@ export function useDemandComputers(bots: readonly Bot[]): DemandComputer[] {
   const ownScreen = useStore((s) => !!s.computer?.screens);
   if (!cloud || !demand) return [];
   const row = (bot: Bot, c: SandboxStatus, o: Pick<ComputerRow, 'key' | 'open'>, number?: number): DemandComputer => {
-    const lost = linkFailed(conn, error) ? { text: t('shared.server.offline'), failed: true } : conn !== 'connected' ? { text: t('common.reconnecting'), failed: false } : undefined;
+    const lost = linkFailed(conn, error) ? { text: t('shared.server.offline'), failed: true } : !quiet ? { text: t('common.reconnecting'), failed: false } : undefined;
     const state = lost ?? computerState(c) ?? { text: t('devices.state.on'), failed: false };
     return { ...o, name: t('nav.panel.box.computer', { name: numberedName(bot.name, number) }), state, live: !lost && c.phase === 'ready' };
   };

@@ -54,7 +54,7 @@ html.dark { --raised-shade: .4; }
 .chat-identity-mini:active { scale: .94; }
 @media (prefers-reduced-motion: reduce) { .chat-identity-mini:active { scale: none; } }
 /* what runs there: a dot at a round button's top end */
-.chat-mini-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 6px; height: 6px; border-radius: 9999px; background: var(--ab-accent); }
+.chat-mini-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 6px; height: 6px; border-radius: 9999px; background: var(--ab-accent); box-shadow: 0 0 0 1.5px var(--ab-surface); }
 /* the bot's computer: its icon breathes, faint, while it starts, and the dot comes once it is on */
 .chat-computer > svg { transition: opacity 200ms ease; }
 .chat-computer:not([data-live]) > svg { opacity: .5; }
