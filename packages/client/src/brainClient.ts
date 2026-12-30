@@ -141,13 +141,13 @@ export class BrainClient {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (e) {
-      throw new BrainApiError('network', e instanceof Error ? e.message : String(e), 0);
+      throw new BrainApiError('network', 'Couldn’t reach AppuBot. Check your connection and try again.', 0);
     }
     if (res.ok) return res;
     const text = await res.text().catch(() => '');
     let err: { code?: string; message?: string } | undefined;
     try { err = (JSON.parse(text) as { error?: { code?: string; message?: string } }).error; } catch { err = undefined; }
-    throw new BrainApiError(err?.code ?? `http_${res.status}`, err?.message ?? `answered ${res.status}`, res.status);
+    throw new BrainApiError(err?.code ?? `http_${res.status}`, err?.message ?? 'AppuBot isn’t answering right now. Try again in a moment.', res.status);
   }
 
   private async call<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
@@ -156,7 +156,7 @@ export class BrainClient {
     let json: unknown = null;
     try { json = text ? JSON.parse(text) : null; } catch { json = null; }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new BrainApiError('bad_answer', parsed.error.issues[0]?.message ?? 'unexpected answer', res.status);
+    if (!parsed.success) throw new BrainApiError('bad_answer', 'This app couldn’t read AppuBot’s answer. Update AppuBot and try again.', res.status);
     return parsed.data;
   }
 

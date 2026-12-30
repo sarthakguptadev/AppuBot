@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': '再次打开页面',
   'cloud.agents.useCode': '改用代码',
   'cloud.agents.pasteAddress': '改为粘贴地址',
-  'cloud.agents.copied': '已复制',
-  'cloud.agents.copyCode': '复制代码',
   'cloud.agents.openLink': '打开链接',
   'cloud.agents.codeField': '页面上的代码',
   'cloud.agents.addressField': '页面最后停留的地址',

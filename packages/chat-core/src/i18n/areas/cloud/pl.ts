@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'Otwórz stronę ponownie',
   'cloud.agents.useCode': 'Użyj kodu',
   'cloud.agents.pasteAddress': 'Wklej adres',
-  'cloud.agents.copied': 'Skopiowano',
-  'cloud.agents.copyCode': 'Kopiuj kod',
   'cloud.agents.openLink': 'Otwórz link',
   'cloud.agents.codeField': 'Kod ze strony',
   'cloud.agents.addressField': 'Adres, na którym skończyła się strona',

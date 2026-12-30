@@ -45,7 +45,7 @@ export function StaysDialog({ title, first, onClose, onAdded }: { title: string;
   }, [stays]);
   return (
     <Dialog
-      open onClose={onClose} size="md" title={stays ? t('devices.stays') : title}
+      open onClose={onClose} size="md" title={stays ? t('devices.stays') : title} step={stays ? 'stays' : 'pick'}
       {...(stays ? { onBack: () => setStep('pick'), footer: <div ref={setFooter} className="contents" /> } : { bodyClassName: 'pb-6' })}
     >
       <div ref={body}>

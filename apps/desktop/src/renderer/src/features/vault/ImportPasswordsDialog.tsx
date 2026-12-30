@@ -89,6 +89,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
       open
       onClose={busy ? () => undefined : onClose}
       size="lg"
+      step={file ? 'file' : 'choose'}
       title={(
         <span className="flex items-center gap-3">
           <span className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft text-accent-strong"><Icon icon={LockKeyhole} size={18} /></span>

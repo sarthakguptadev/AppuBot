@@ -49,17 +49,17 @@ export class PlansClient {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (e) {
-      throw new PlansApiError('network', e instanceof Error ? e.message : String(e), 0);
+      throw new PlansApiError('network', 'Couldn’t reach AppuBot. Check your connection and try again.', 0);
     }
     const text = await res.text().catch(() => '');
     let json: unknown = null;
     try { json = text ? JSON.parse(text) : null; } catch { json = null; }
     if (!res.ok) {
       const err = (json as { error?: { code?: string; message?: string } } | null)?.error;
-      throw new PlansApiError(err?.code ?? (res.status === 404 ? 'not_found' : `http_${res.status}`), err?.message ?? `answered ${res.status}`, res.status);
+      throw new PlansApiError(err?.code ?? (res.status === 404 ? 'not_found' : `http_${res.status}`), err?.message ?? 'AppuBot isn’t answering right now. Try again in a moment.', res.status);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new PlansApiError('bad_answer', parsed.error.issues[0]?.message ?? 'unexpected answer', res.status);
+    if (!parsed.success) throw new PlansApiError('bad_answer', 'This app couldn’t read AppuBot’s answer. Update AppuBot and try again.', res.status);
     return parsed.data;
   }
 

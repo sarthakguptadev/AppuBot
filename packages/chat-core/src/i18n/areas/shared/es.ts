@@ -1055,6 +1055,7 @@ export default {
   'shared.server.found': 'Servidor encontrado',
   'shared.server.checkNumber': 'Comprueba que tu servidor muestra este número.',
   'shared.server.notMine': 'No es mío',
+  'shared.server.noCommand': 'No se pudo obtener un comando. Inténtalo de nuevo en un momento.',
   'shared.server.expired': 'Código caducado',
   'shared.server.expiredHow': 'Este comando ya no funciona. Consigue uno nuevo.',
   'shared.server.newCode': 'Nuevo código',

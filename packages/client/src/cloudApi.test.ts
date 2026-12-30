@@ -166,6 +166,12 @@ describe('CloudApi: a person’s own servers', () => {
     await expect(recorder({ status: 409, code: 'conflict' }).api.serverClaimConfirm('clm_1', 'Rack')).rejects.toMatchObject({ code: 'conflict' });
   });
 
+  it('without words of its own a failure is said plainly: no status number, nothing of the browser’s', async () => {
+    const api = (fetch: () => Promise<Response>) => new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch: fetch as typeof globalThis.fetch });
+    await expect(api(async () => new Response('<h1>Bad gateway</h1>', { status: 503 })).serverClaim()).rejects.toMatchObject({ code: 'bad_answer', status: 503, message: 'AppuBot isn’t answering right now. Try again in a moment.' });
+    await expect(api(async () => { throw new TypeError('Failed to fetch'); }).serverClaim()).rejects.toMatchObject({ code: 'network', status: 0, message: 'Couldn’t reach AppuBot. Check your connection and try again.' });
+  });
+
   it('an answer in another shape is a bad answer, not a server', async () => {
     const fetch = (async () => new Response(JSON.stringify({ state: 'somewhere' }), { status: 200 })) as typeof globalThis.fetch;
     const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch });

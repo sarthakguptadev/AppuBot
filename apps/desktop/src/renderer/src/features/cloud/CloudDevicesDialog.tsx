@@ -68,21 +68,24 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
       size="md"
       title={t('cloud.devices.title', { thisMachine })}
       description={list ? devicesFullLine(list.devices.length, list.max, computer, thisMachine) : undefined}
-      footer={<Button variant="ghost" onClick={ui.closeModal}>{t('cloud.devices.notNow')}</Button>}
+      step={failed ? 'failed' : !list ? 'reading' : rows.length ? 'list' : 'none'}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={ui.closeModal}>{t('cloud.devices.notNow')}</Button>
+          {failed ? <Button variant="primary" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
+            : list && !rows.length ? <Button variant="primary" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button> : null}
+        </>
+      )}
     >
       {failed ? (
-        <div className="space-y-3">
+        <div className="space-y-1">
           <p className="text-copy text-fg-2">{m?.message}</p>
-          <p className="text-ui text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
-          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
+          <p role="alert" className="text-ui text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
         </div>
       ) : !list ? (
         <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> {t('cloud.devices.reading')}</div>
       ) : rows.length === 0 ? (
-        <div className="space-y-3">
-          <p className="text-copy text-fg-2">{t('cloud.devices.none')}</p>
-          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button>
-        </div>
+        <p className="text-copy text-fg-2">{t('cloud.devices.none')}</p>
       ) : (
         <SettingsCard>
           {rows.map((d) => (

@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': '페이지 다시 열기',
   'cloud.agents.useCode': '대신 코드 사용',
   'cloud.agents.pasteAddress': '대신 주소 붙여 넣기',
-  'cloud.agents.copied': '복사됨',
-  'cloud.agents.copyCode': '코드 복사',
   'cloud.agents.openLink': '링크 열기',
   'cloud.agents.codeField': '페이지의 코드',
   'cloud.agents.addressField': '마지막 페이지의 주소',

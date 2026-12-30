@@ -988,6 +988,7 @@ export default {
   'shared.server.found': 'サーバーが見つかりました',
   'shared.server.checkNumber': 'サーバーに同じ番号が表示されていることを確認してください。',
   'shared.server.notMine': '自分のではない',
+  'shared.server.noCommand': 'コマンドを取得できませんでした。少ししてからもう一度お試しください。',
   'shared.server.expired': 'コードの期限切れ',
   'shared.server.expiredHow': 'このコマンドはもう使えません。新しいコードを取得してください。',
   'shared.server.newCode': '新しいコード',

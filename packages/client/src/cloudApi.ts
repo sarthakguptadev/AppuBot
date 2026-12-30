@@ -25,8 +25,8 @@ const AnyRefusalSchema = z.object({ error: CloudErrorSchema.shape.error.extend({
 export const CLOUD_PAIR_WAIT_MS = 240_000;
 
 export class CloudApiError extends Error {
-  constructor(public code: CloudErrorCode | 'network' | 'bad_answer' | (string & {}), message: string, public status: number, public retryAfter?: number) {
-    super(message);
+  constructor(public code: CloudErrorCode | 'network' | 'bad_answer' | (string & {}), message: string, public status: number, public retryAfter?: number, cause?: unknown) {
+    super(message, { cause });
     this.name = 'CloudApiError';
   }
   /** the backend refused because of the computer's state: the apps explain instead of retrying */
@@ -94,7 +94,7 @@ export class CloudApi {
     try {
       res = await this.fetchFn(`${this.baseUrl}${CLOUD_API_PREFIX}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
     } catch (e) {
-      throw new CloudApiError('network', `Couldn’t reach AppuBot’s account service: ${(e as Error).message}`, 0);
+      throw new CloudApiError('network', 'Couldn’t reach AppuBot. Check your connection and try again.', 0, undefined, e);
     } finally { clearTimeout(timer); }
     const text = await res.text();
     let json: unknown = null;
@@ -103,10 +103,10 @@ export class CloudApi {
       const err = AnyRefusalSchema.safeParse(json);
       if (res.status === 401) this.onUnauthorized?.();
       if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
-      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `AppuBot’s account service answered ${res.status}`, res.status);
+      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'bad_answer', 'AppuBot isn’t answering right now. Try again in a moment.', res.status);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new CloudApiError('bad_answer', `AppuBot’s account service answered in a shape this app doesn’t know (update AppuBot?): ${parsed.error.issues[0]?.message ?? ''}`, res.status);
+    if (!parsed.success) throw new CloudApiError('bad_answer', 'This app couldn’t read AppuBot’s answer. Update AppuBot and try again.', res.status, undefined, parsed.error);
     return parsed.data;
   }
 

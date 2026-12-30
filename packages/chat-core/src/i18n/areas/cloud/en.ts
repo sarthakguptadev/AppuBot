@@ -106,8 +106,6 @@ export const en = {
   'cloud.agents.openAgain': 'Open the page again',
   'cloud.agents.useCode': 'Use a code instead',
   'cloud.agents.pasteAddress': 'Paste the address instead',
-  'cloud.agents.copied': 'Copied',
-  'cloud.agents.copyCode': 'Copy code',
   'cloud.agents.openLink': 'Open the link',
   'cloud.agents.codeField': 'Code from the page',
   'cloud.agents.addressField': 'Address the page ended on',

@@ -988,6 +988,7 @@ export default {
   'shared.server.found': 'Server ditemukan',
   'shared.server.checkNumber': 'Pastikan server Anda menampilkan nomor ini.',
   'shared.server.notMine': 'Bukan milik saya',
+  'shared.server.noCommand': 'Tidak bisa mendapatkan perintah. Coba lagi sebentar lagi.',
   'shared.server.expired': 'Kode kedaluwarsa',
   'shared.server.expiredHow': 'Perintah ini tidak berlaku lagi. Ambil yang baru.',
   'shared.server.newCode': 'Kode baru',

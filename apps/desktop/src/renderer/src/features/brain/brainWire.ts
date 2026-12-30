@@ -121,7 +121,7 @@ export function webTransport(o: { origin: string; base: string; header: string; 
       const body = (await r.json().catch(() => null)) as { ticket?: unknown; error?: { code?: unknown; message?: unknown } } | null;
       if (r.ok && typeof body?.ticket === 'string') return brainGatewaySocketUrl(backend, body.ticket);
       const code = typeof body?.error?.code === 'string' ? body.error.code : r.status === 401 ? 'unauthorized' : 'unreachable';
-      const message = typeof body?.error?.message === 'string' ? body.error.message : `The cloud answered ${r.status}.`;
+      const message = typeof body?.error?.message === 'string' ? body.error.message : 'The cloud isn’t answering right now. Try again in a moment.';
       if (r.status === 401 || r.status === 403) throw new TicketRefused(code, message);
       throw new Error(message);
     },
