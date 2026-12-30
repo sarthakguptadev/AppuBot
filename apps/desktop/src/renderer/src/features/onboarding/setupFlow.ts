@@ -69,7 +69,7 @@ export type CloudStage =
   | { kind: 'making'; line: string }
   /**
    * a computer to open: the person's own first, else another; `computers` when the account has more than one to choose
-   * from. `free`: the account's cloud brain on no plan, its free week (which starts at its first message) to try
+   * from. `free`: the account's cloud brain on no plan, its free week (which starts when the app is first open there) to try
    */
   | { kind: 'ready'; team?: string; name: string; computers?: SetupComputer[]; free?: true }
   /** theirs, but it can't be opened (payment on hold, a review, a plan that ended): what to do is in Billing */
