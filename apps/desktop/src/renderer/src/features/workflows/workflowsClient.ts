@@ -129,6 +129,8 @@ export function putBack(id: string, on?: Promise<unknown>): void {
   if (raw !== undefined) remember(WORKFLOWS_KEY, [...keptList().filter((x) => idOf(x) !== id), asKept(id, raw)]);
   if (on) void on.finally(() => stillOn.delete(id)); else stillOn.delete(id);
 }
+/** for tests */
+export function forgetTakenOut(): void { takenOut.clear(); stillOn.clear(); }
 const goneFns = new Set<(id: string) => void>();
 /** `fn` hears of each workflow the computer says is deleted */
 export function onWorkflowGone(fn: (id: string) => void): void { goneFns.add(fn); }

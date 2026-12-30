@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * All workflows: each folder opens to the workflows in it (an empty one says so), rows show a step count, Move to folder
- * files the workflow on screen, and Delete workflow empties the board with an Undo notice: Undo brings it back, and
- * once the notice goes the workflow is deleted and the next tab opens.
+ * files the workflow on screen, and Delete workflow opens the next one at once with an Undo notice: Undo brings it back,
+ * and once the notice goes the computer is told (deletedWorkflows.test.ts has the rest).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
@@ -19,6 +19,7 @@ const { setState } = await import('../../lib/store');
 const { closeSaid, resetSaid, useSaid } = await import('../../lib/said');
 const { WORKFLOWS_KEY, FOLDERS_KEY } = await import('./workflowsClient');
 const { WorkflowsView } = await import('./WorkflowsView');
+const { forgetDeletedWorkflows } = await import('./deletedWorkflows');
 const { lastKey } = await import('./lastWorkflow');
 
 const trig = (id: string) => ({ id, kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } });
@@ -35,6 +36,7 @@ beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   call.mockClear();
   rpc.mockClear();
+  forgetDeletedWorkflows();
   localStorage.clear();
   localStorage.setItem(lastKey('mac'), 'wfl_b');
   resetSaid();
@@ -72,27 +74,29 @@ describe('All workflows', () => {
     expect(rpc).toHaveBeenCalledWith('workflows.folder', { type: 'place', workflowIds: ['wfl_b'], folderId: 'fld_a' });
   });
 
-  it('Delete workflow empties the board and offers Undo, which brings it back without deleting', async () => {
+  it('Delete workflow opens the next one at once and offers Undo, which brings it back without deleting', async () => {
     await openSwitcher();
     await act(async () => { rowNamed('Delete workflow')!.click(); });
     await settle();
-    expect(document.querySelector('.wf-box')?.hasAttribute('data-deleted')).toBe(true);
+    expect(picked()).toBe('Gamma');
+    expect(document.querySelector('.wf-switch')?.textContent).toBe('All workflows2');
     const toast = useSaid.getState().list.at(-1)!;
     expect(toast.title).toBe('Beta deleted');
     await act(async () => { toast.actions![0]!.onClick(); });
     await settle();
-    expect(document.querySelector('.wf-box')?.hasAttribute('data-deleted')).toBe(false);
+    expect(picked()).toBe('Beta');
+    expect(document.querySelector('.wf-switch')?.textContent).toBe('All workflows3');
     expect(useSaid.getState().list).toHaveLength(0);
-    expect(call.mock.calls.some(([m]) => m === 'workflows.delete')).toBe(false);
+    expect(rpc.mock.calls.some(([m]) => m === 'workflows.delete')).toBe(false);
   });
 
-  it('once the notice goes, deletes it and the next one in the list opens', async () => {
+  it('once the notice goes, deletes it and the next one in the list stays open', async () => {
     await openSwitcher();
     await act(async () => { rowNamed('Delete workflow')!.click(); });
     await settle();
     await act(async () => { closeSaid(useSaid.getState().list.at(-1)!); });
     await settle();
-    expect(call).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_b' }, expect.objectContaining({ errorTitle: expect.any(String) }));
+    expect(rpc).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_b' });
     expect(picked()).toBe('Gamma');
   });
 });

@@ -10,7 +10,7 @@ vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('..
 import { GatewayError } from '../../lib/gateway';
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
-import { loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
+import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
 
 const msg = (id: string, createdAt: number, extra: Partial<GroupMessage> = {}): GroupMessage =>
   ({ id, groupId: 'g1', from: { kind: 'bot', botId: 'b1', name: 'Ada' }, text: id, mentions: [], hop: 0, createdAt, ...extra }) as GroupMessage;
@@ -108,5 +108,31 @@ describe('a member’s working time', () => {
     trackGroupWork([group([])], 2000);
     trackGroupWork([group(['b2'])], 3000);
     expect(memberWorkingSince('g9', 'b2')).toBe(3000);
+  });
+});
+
+describe('deleting a group', () => {
+  const g = (id: string) => ({ id, name: id, botIds: [], working: [], createdAt: 1, updatedAt: 1 }) as unknown as Group;
+  const press = () => { deleteGroup(g('g1')); (getState().modal as unknown as { onConfirm: () => void }).onConfirm(); };
+  const ids = () => getState().groups.map((x) => x.id);
+  beforeEach(() => setState({ groups: [g('g1'), g('g2')], selectedGroupId: 'g1', mainPage: null, narrow: false }));
+
+  it('takes it and its room off the screen before the computer answers', async () => {
+    let answer = (_: unknown): void => undefined;
+    rpcMock.mockImplementation(() => new Promise((r) => { answer = r; }));
+    press();
+    expect([ids(), getState().selectedGroupId]).toEqual([['g2'], null]);
+    expect(rpcMock).toHaveBeenCalledWith('groups.delete', { id: 'g1' });
+    answer({ ok: true });
+    await new Promise((r) => setTimeout(r));
+    expect(ids()).toEqual(['g2']);
+  });
+
+  it('puts it back in its place, saying why, when the computer refuses', async () => {
+    rpcMock.mockRejectedValue(new GatewayError('denied', 'no'));
+    press();
+    await new Promise((r) => setTimeout(r));
+    expect(ids()).toEqual(['g1', 'g2']);
+    expect(useSaid.getState().list.at(-1)?.body).toBe('no');
   });
 });

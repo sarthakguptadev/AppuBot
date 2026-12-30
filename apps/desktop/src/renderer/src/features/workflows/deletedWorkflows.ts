@@ -7,7 +7,7 @@ import { NOWHERE, useSaid } from '../../lib/said';
 import { t } from '../../lib/i18n';
 import { dropWorkflowTab, tabShowing } from '../../components/layout/chatTabState';
 import { goHistory, workflowBehind } from '../../components/layout/chatNav';
-import { deleteWorkflow, onWorkflowGone, putBack, refreshWorkflows, saveWorkflow, takeOut } from './workflowsClient';
+import { deleteWorkflow, forgetTakenOut, onWorkflowGone, putBack, refreshWorkflows, saveWorkflow, takeOut } from './workflowsClient';
 
 /** how long a deleted workflow can be brought back */
 const DELETE_UNDO_MS = 8000;
@@ -39,7 +39,7 @@ const whenOnline = (computer: string): Promise<void> => new Promise((resolve) =>
 
 /** on screen again: in the tab it had, or a step back in the one that moved on from it */
 function open(id: string): void {
-  if (!tabShowing(`w:${id}`) && workflowBehind() === id) goHistory('back');
+  if (getState().mainPage === 'workflows' && !tabShowing(`w:${id}`) && workflowBehind() === id) goHistory('back');
   else setState({ workflowId: id });
 }
 
@@ -62,8 +62,7 @@ async function send(x: Leaving): Promise<void> {
     // refused: it is back, and on screen again if the person is still where the delete left them
     if (x.left) { await refreshWorkflows(x.id); return; }
     bringBack(x);
-    const s = getState();
-    if (s.mainPage === 'workflows' && x.movedTo && s.workflowId === x.movedTo) open(x.id);
+    if (x.movedTo && getState().workflowId === x.movedTo) open(x.id);
     return;
   }
 }
@@ -133,4 +132,4 @@ if (typeof window !== 'undefined') {
 }
 
 /** for tests: nothing on its way out */
-export function forgetDeletedWorkflows(): void { leaving.clear(); }
+export function forgetDeletedWorkflows(): void { leaving.clear(); forgetTakenOut(); }
