@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { CloudServerClaim, CloudServerClaimStatus } from '@appubot/protocol';
 import { clockTime, serverSlot, serverSpecsText } from '@appubot/chat-core';
-import { Check, Copy } from '../../components/ui/icons';
-import { Button, Field, Input, Spinner } from '../../components/ui';
+import { AlertCircle } from '../../components/ui/icons';
+import { Button, CopyButton, Field, Icon, Input, Spinner, cn, type Copying } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { cancelServerClaim, claimServer, confirmServer, loadCloud, serverClaimStatus, useCloud } from './cloudAccount';
 import { switchComputer } from './cloudClient';
@@ -38,16 +38,19 @@ export function nextServerStep(claim: CloudServerClaim, status: CloudServerClaim
  * stops the code. A code that ran out offers a new one. The claim's state is asked every CLAIM_POLL_MS.
  */
 export function useServerSetup(onDone: () => void): {
-  step: ServerStep; title: string; restart: () => void; open: (name: string) => Promise<void>; notMine: () => void; leave: () => void;
+  step: ServerStep; title: string; description?: string; command: string; restart: () => void; open: (name: string) => Promise<void>; notMine: () => void; leave: () => void;
 } {
   const t = useT();
   const [step, setStep] = useState<ServerStep>({ kind: 'loading' });
   const live = useRef<string | null>(null);
+  /** the last command given, which an expired code leaves on screen */
+  const [command, setCommand] = useState('');
   const start = async () => {
     setStep({ kind: 'loading' });
     const r = await claimServer();
     if ('error' in r) { live.current = null; setStep({ kind: 'error', message: r.error }); return; }
     live.current = r.ok.id;
+    setCommand(r.ok.command);
     setStep({ kind: 'waiting', claim: r.ok });
   };
   useEffect(() => { void start(); }, []);
@@ -80,39 +83,46 @@ export function useServerSetup(onDone: () => void): {
     onDone();
     void switchComputer('cloud', serverSlot(r.ok.id));
   };
-  const title = step.kind === 'found' ? t('shared.server.found') : step.kind === 'expired' ? t('shared.server.expired') : step.kind === 'error' ? t('shared.server.own') : t('shared.server.run');
-  return { step, title, restart: () => { leave(); void start(); }, open, notMine: () => { leave(); onDone(); }, leave };
+  const title = step.kind === 'found' ? t('shared.server.found') : step.kind === 'expired' ? t('shared.server.expired') : t('shared.server.add');
+  const description = step.kind === 'found' ? t('shared.server.checkNumber') : step.kind === 'expired' ? t('shared.server.expiredHow') : step.kind === 'error' ? undefined : t('shared.server.addHow');
+  return { step, title, description, command, restart: () => { leave(); void start(); }, open, notMine: () => { leave(); onDone(); }, leave };
 }
 
+/** The block each step holds its one thing in: the command, the server found, what went wrong. */
+// (as high as the command: two lines, three in a window as narrow as a phone's)
+const BLOCK = 'squircle flex min-h-[68px] max-sm:min-h-[88px] items-center rounded-form px-4 py-3.5';
+
 /** The dialog's body for a step. */
-export function ServerSetupBody({ step, name, setName, onSubmit }: { step: ServerStep; name: string; setName: (n: string) => void; onSubmit: () => void }) {
+export function ServerSetupBody({ step, command, copying, name, setName, onSubmit }: { step: ServerStep; command: string; copying: Copying; name: string; setName: (n: string) => void; onSubmit: () => void }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  if (step.kind === 'loading') return <div className="flex justify-center py-6"><Spinner size={16} className="text-muted" /></div>;
-  if (step.kind === 'error') return <p className="selectable text-ui text-danger">{step.message}</p>;
-  if (step.kind === 'expired') return null;
-  if (step.kind === 'waiting') {
-    const copy = () => { void navigator.clipboard.writeText(step.claim.command); setCopied(true); };
+  if (step.kind === 'loading') {
     return (
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-2">
-          <code className="selectable squircle min-w-0 flex-1 rounded-form bg-surface-2 px-3 py-2 font-mono text-ui break-words text-fg">{step.claim.command}</code>
-          <Button size="sm" variant="outline" icon={copied ? Check : Copy} onClick={copy}>{copied ? t('chat.markdown.copied') : t('chat.markdown.copy')}</Button>
+      <div role="status" aria-busy="true" aria-label={t('ui.loading')} className={cn(BLOCK, 'bg-surface-2')}>
+        <div className="ab-skeleton flex w-full flex-col gap-2.5">
+          {['w-4/5', 'w-2/5'].map((w) => <span key={w} className={cn('h-2.5 rounded-full bg-surface-3', w)} />)}
         </div>
-        <Waiting key={step.claim.id} expiresAt={step.claim.expiresAt} />
       </div>
     );
   }
+  if (step.kind === 'error') {
+    return (
+      <div role="alert" className={cn(BLOCK, 'gap-2.5 bg-surface-2')}>
+        <Icon icon={AlertCircle} size={16} className="shrink-0 text-danger" />
+        <p className="selectable min-w-0 text-ui text-fg [overflow-wrap:anywhere]">{step.message}</p>
+      </div>
+    );
+  }
+  if (step.kind === 'expired') return <Command text={command} off />;
+  if (step.kind === 'waiting') return <Command text={command} onCopy={copying.copy} />;
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <div className="flex items-center justify-between gap-4">
+      <div className={cn(BLOCK, 'justify-between gap-4 bg-surface-2')}>
         <div className="min-w-0">
-          <p className="selectable truncate text-copy font-medium text-fg">{step.server.hostName}</p>
+          <p className="selectable truncate text-copy font-medium text-fg" title={step.server.hostName}>{step.server.hostName}</p>
           <p className="text-ui text-muted">{serverSpecsText(step.server.specs)}</p>
         </div>
-        <div className="selectable ab-pill shrink-0 rounded-control-lg bg-surface-2 px-5 py-3 font-mono text-heading tracking-[0.12em] text-fg">{step.server.check}</div>
+        <p className="selectable shrink-0 font-mono text-heading tracking-[0.12em] text-fg">{step.server.check}</p>
       </div>
-      <p className="text-ui text-fg-2">{t('shared.server.checkNumber')}</p>
       <Field label={t('bots.name')}>
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
@@ -120,22 +130,66 @@ export function ServerSetupBody({ step, name, setName, onSubmit }: { step: Serve
   );
 }
 
-/** The wait, when its code runs out, and after a while what to do if nothing happens. */
-function Waiting({ expiresAt }: { expiresAt: number }) {
-  const t = useT();
-  const [long, setLong] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setLong(true), NOTHING_YET_MS); return () => clearTimeout(id); }, []);
+/** Where a command may go on in the next line: before its address and before its pipe, never inside one of its words. */
+const commandParts = (text: string): string[] => text.split(/ (?=https?:\/\/|\| )/);
+
+/**
+ * The line to run. Each part keeps to one line, so an address, an option or the code never breaks; where the dialog is
+ * too narrow for the longest the block scrolls sideways under a soft end. A click copies it, unless it ends a selection.
+ */
+function Command({ text, onCopy, off }: { text: string; onCopy?: () => void; off?: boolean }) {
+  const scroller = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  const look = () => { const el = scroller.current; if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1); };
+  useLayoutEffect(() => {
+    look();
+    const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
+    if (scroller.current) seen?.observe(scroller.current);
+    return () => seen?.disconnect();
+  }, [text]);
   return (
-    <div className="flex flex-col gap-2 text-note text-muted">
-      <p className="flex items-center gap-2"><Spinner size={12} /> {t('shared.server.waiting')}</p>
-      <p>{t('shared.server.codeUntil', { time: clockTime(expiresAt) })}</p>
-      {long ? <p role="status">{t('shared.server.nothingYet')}</p> : null}
+    <div
+      className={cn(BLOCK, 'bg-surface-2', off ? 'opacity-50' : 'cursor-pointer hover:bg-surface-3')}
+      onClick={() => { if (!getSelection()?.toString()) onCopy?.(); }}
+    >
+      <code
+        ref={scroller}
+        dir="ltr"
+        onScroll={look}
+        className={cn(
+          'min-w-0 flex-1 overflow-x-auto font-mono text-note leading-5 text-fg [font-variant-ligatures:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          more && '[mask-image:linear-gradient(to_left,transparent,#000_28px)]',
+          !off && 'selectable cursor-pointer',
+        )}
+      >
+        {commandParts(text).flatMap((part, i): ReactNode[] => [i ? ' ' : '', <span key={part} className="whitespace-nowrap">{part}</span>])}
+      </code>
     </div>
   );
 }
 
-/** The dialog's buttons for a step. */
-export function ServerSetupFooter({ step, onOpen, onNotMine, onNewCode }: { step: ServerStep; onOpen: () => void; onNotMine: () => void; onNewCode: () => void }) {
+/** The wait: what for, and until when the code works; after a while, in that line's place, what to do if nothing happens. */
+function Waiting({ expiresAt, hidden }: { expiresAt: number; hidden?: boolean }) {
+  const t = useT();
+  const [long, setLong] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setLong(true), NOTHING_YET_MS); return () => clearTimeout(id); }, []);
+  return (
+    <div className={cn('flex min-w-0 flex-1 gap-2.5', hidden && 'invisible')}>
+      <Spinner size={14} className="mt-0.5 text-muted" />
+      <div className="min-w-0 flex-1">
+        <p className="text-ui text-fg">{t('shared.server.waiting')}</p>
+        {/* both keep their room from the start, so nothing moves as one gives way to the other */}
+        <div className="grid text-note text-muted">
+          <p aria-hidden={long} className="ab-swap col-start-1 row-start-1">{t('shared.server.codeUntil', { time: clockTime(expiresAt) })}</p>
+          <p role="status" aria-hidden={!long} className="ab-swap col-start-1 row-start-1">{t('shared.server.stuck')}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The dialog's last row for a step: the wait at its start, the step's one main action at its end. */
+export function ServerSetupFooter({ step, copying, onOpen, onNotMine, onNewCode }: { step: ServerStep; copying: Copying; onOpen: () => void; onNotMine: () => void; onNewCode: () => void }) {
   const t = useT();
   const confirming = useCloud((s) => !!s.busy.serverConfirm);
   if (step.kind === 'found') {
@@ -146,6 +200,12 @@ export function ServerSetupFooter({ step, onOpen, onNotMine, onNewCode }: { step
       </>
     );
   }
-  if (step.kind === 'expired' || step.kind === 'error') return <Button variant="primary" onClick={onNewCode}>{t('shared.server.newCode')}</Button>;
-  return null;
+  if (step.kind === 'expired') return <Button variant="primary" onClick={onNewCode}>{t('shared.server.newCode')}</Button>;
+  if (step.kind === 'error') return <Button variant="primary" onClick={onNewCode}>{t('cloud.tryAgain')}</Button>;
+  return (
+    <div className="flex w-full items-center gap-4 max-sm:flex-col max-sm:items-stretch">
+      {step.kind === 'waiting' ? <Waiting key={step.claim.id} expiresAt={step.claim.expiresAt} /> : <Waiting expiresAt={0} hidden />}
+      <CopyButton variant="primary" copying={copying} label={t('shared.server.copyCommand')} disabled={step.kind === 'loading'} />
+    </div>
+  );
 }

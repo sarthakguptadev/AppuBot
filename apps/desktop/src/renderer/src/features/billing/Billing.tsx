@@ -333,32 +333,25 @@ export function BillingView() {
     </SettingsGroup>
   );
 
-  // the person's own servers, where the account offers them: the places their plans include, each server in one
-  const places = serverPlaces(view);
+  // the person's own servers, where the account offers them
   const servers = ownServers(view);
-  const serversGroup = places.show && (places.slots || servers.length) ? (
-    <SettingsGroup
-      title={t('shared.server.servers')}
-      action={<span className="text-ui text-muted tabular-nums">{t('shared.server.places', { used: places.used, slots: places.slots })}</span>}
-      bare
-    >
-      {servers.length ? (
-        <SettingsCard>
-          {servers.map((x) => (
-            <LinkRow
-              key={x.id}
-              lead={<ServerTile size={32} />}
-              title={x.name}
-              action={(
-                <>
-                  <span className="text-ui text-muted">{t('shared.server.included')}</span>
-                  <MoreMenu items={[{ label: t('prefs.providers.remove'), icon: Trash2, danger: true, onSelect: () => setRemovingServer({ id: x.id, name: x.name }) }]} label={t('billing.moreFor', { name: x.name })} />
-                </>
-              )}
-            />
-          ))}
-        </SettingsCard>
-      ) : null}
+  const serversGroup = serverPlaces(view).show && servers.length ? (
+    <SettingsGroup title={t('shared.server.servers')} bare>
+      <SettingsCard>
+        {servers.map((x) => (
+          <LinkRow
+            key={x.id}
+            lead={<ServerTile size={32} />}
+            title={x.name}
+            action={(
+              <>
+                <span className="text-ui text-muted">{t('shared.server.included')}</span>
+                <MoreMenu items={[{ label: t('prefs.providers.remove'), icon: Trash2, danger: true, onSelect: () => setRemovingServer({ id: x.id, name: x.name }) }]} label={t('billing.moreFor', { name: x.name })} />
+              </>
+            )}
+          />
+        ))}
+      </SettingsCard>
     </SettingsGroup>
   ) : null;
 

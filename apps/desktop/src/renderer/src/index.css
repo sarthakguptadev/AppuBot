@@ -73,7 +73,7 @@
                 growing from its trigger (an inline transform-origin, Menu.tsx and Popover.tsx)
    .ab-tip      a tooltip: a quick fade
    .ab-scrim    a dialog's backdrop: a fade
-   .ab-sheet    a dialog: rises a little as it fades in over the backdrop
+   .ab-sheet    a dialog: grows a little from its centre as it fades in over the backdrop
    .ab-chip     a suggestion chip: rises in, each --ab-i × 40 ms after the one before
    .ab-dot      an unread or attention dot: pops in from half its size, a little past it
    .ab-round-in the composer's round button as it changes (send as you start typing, the mic once it's sent): pops in
@@ -81,7 +81,7 @@
    .chat-reply  a reply arriving, and each new bubble of one: springs in from its side */
 @keyframes ab-pop-in { from { opacity: 0; transform: translateY(var(--ab-pop-from, -4px)) scale(.97); } }
 @keyframes ab-fade-in { from { opacity: 0; } }
-@keyframes ab-sheet-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+@keyframes ab-sheet-in { from { opacity: 0; transform: scale(.96); } }
 @keyframes ab-chip-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
 @keyframes ab-dot-in { from { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.2); } to { transform: none; } }
 @keyframes ab-sent-in { from { transform: translateY(14px) scale(.92); } }
@@ -194,6 +194,8 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
   .ab-dialog-body { overflow-y: auto; scrollbar-gutter: stable; }
   @supports selector(::-webkit-scrollbar) { .ab-dialog-body { overflow-y: scroll; } }
 }
+/* a sheet on its way to its next step's height (Dialog.tsx): what doesn't fit yet is no reason for a scrollbar */
+[data-resizing] > .ab-dialog-body::-webkit-scrollbar-thumb { background-color: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 /* short bars: the track keeps clear of each end, so the thumb runs a shorter way and stays small */
 ::-webkit-scrollbar-track:vertical { margin-block: 32px; }
@@ -204,6 +206,19 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, .18); }
 .dark ::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, .07); }
 .dark ::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .14); }
+
+/* On a dialog's sheet (Dialog.tsx): the sheet is the raised tone, so what a page draws in its own colour (a ring round a
+   dot, a soft end) takes the sheet's, and in dark a card stands one step above it, as #282828 does on #1f1f1f. */
+.ab-on-sheet {
+  --ab-content: var(--ab-sheet); --ab-bg: var(--ab-sheet); --ab-coat-solid: var(--ab-sheet);
+  --color-content: var(--ab-content); --color-bg: var(--ab-bg);
+}
+.dark .ab-on-sheet { --ab-surface: color-mix(in srgb, var(--ab-fg) 4.5%, var(--ab-sheet)); --color-surface: var(--ab-surface); }
+
+/* two labels in one place (CopyButton.tsx): the one that isn't said now keeps its room */
+.ab-swap { transition: opacity 160ms ease, transform 160ms var(--ease-out-quint), filter 160ms ease; }
+.ab-swap[aria-hidden='true'] { opacity: 0; transform: scale(.96); filter: blur(2px); }
+@media (prefers-reduced-motion: reduce) { .ab-swap { transition: opacity 160ms ease; } .ab-swap[aria-hidden='true'] { transform: none; filter: none; } }
 
 /* ---------- press ---------- */
 /* What a control does under the pointer: its colours change in the frame the pointer arrives (no fade), and pressed it

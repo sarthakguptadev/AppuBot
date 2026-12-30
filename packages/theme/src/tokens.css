@@ -164,6 +164,9 @@ html[data-shape="squircle"] { --radius-form: 12px; }
   /* menus, popovers and the composer (dialogs are solid --ab-content): Settings › Appearance's glass opacity moves them (--ab-solid-boost, -1…1) */
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(60%, calc(94% + var(--ab-solid-boost, 0) * 34%), 100%), transparent);
   --ab-hairline: color-mix(in srgb, #1c1c1c 12%, transparent);
+  /* a dialog: its sheet stands on the raised tone, over a page darkened behind it (index.css `.ab-on-sheet`) */
+  --ab-sheet: var(--ab-surface);
+  --ab-scrim: rgba(0,0,0,.26);
 
   --ab-bg: var(--ab-tone-page); --ab-surface: var(--ab-tone-raised); --ab-surface-2:rgba(28,28,28,.05); --ab-surface-3:rgba(28,28,28,.09);
   --ab-fg:#1c1c1c; --ab-fg-2:rgba(28,28,28,.76); --ab-muted:rgba(28,28,28,.64); --ab-inverse:#fdfdfd;
@@ -208,6 +211,7 @@ html[data-shape="squircle"] { --radius-form: 12px; }
   --ab-tone-raised: var(--ab-bg-raised-dark, #1f1f1f);
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
   --ab-hairline: color-mix(in srgb, #ffffff 9%, transparent);
+  --ab-scrim: rgba(0,0,0,.6);
 
   --ab-surface-2:rgba(252,252,252,.056); --ab-surface-3:rgba(252,252,252,.1);
   --ab-fg:#fcfcfc; --ab-fg-2:rgba(252,252,252,.78); --ab-muted:rgba(252,252,252,.58); --ab-inverse:#0d0d0d;

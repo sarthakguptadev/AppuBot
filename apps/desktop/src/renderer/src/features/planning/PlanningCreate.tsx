@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
 import { Check, ChevronDown, X } from '../../components/ui/icons';
-import { BotAvatar, Button, FIELD_CLASS, FIELD_HINT, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, MODAL_SURFACE, Popover, SaidHere, Textarea, Tooltip, cn, useSpot } from '../../components/ui';
+import { BotAvatar, Button, FIELD_CLASS, FIELD_HINT, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, DIALOG_SURFACE, Popover, SaidHere, Textarea, Tooltip, cn, useSpot } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -241,7 +241,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
         style={pos ? { top: pos.top, left: pos.left, width: WIDTH } : { top: -9999, left: -9999, width: WIDTH }}
-        className={cn(MODAL_SURFACE, 'plan-set ab-pop no-drag fixed z-[59] flex flex-col ab-dialog-body max-h-[calc(100vh-32px)] gap-5 py-5 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))]')}
+        className={cn(DIALOG_SURFACE, 'plan-set ab-pop no-drag fixed z-[59] flex flex-col ab-dialog-body max-h-[calc(100vh-32px)] gap-5 py-5 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))]')}
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-title font-semibold tracking-ui text-fg">{t('routines.new')}</h2>

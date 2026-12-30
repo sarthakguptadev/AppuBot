@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cloudText, serverPlaces } from '@appubot/chat-core';
-import { Dialog } from '../../components/ui';
+import { Dialog, useCopy } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { addComputer, paywallStart, useCloud } from '../cloud/cloudAccount';
@@ -80,18 +80,19 @@ export function ServerSetupDialog({ open, onClose }: { open: boolean; onClose: (
   const step = setup.step;
   // the Name field starts as the server's host name
   if (step.kind === 'found' && !named) { setName(step.server.hostName); setNamed(true); }
+  const copying = useCopy(setup.command);
   const leave = () => { setup.leave(); onClose(); };
   return (
     <Dialog
       open={open}
       onClose={leave}
-      size="md"
+      className="w-[560px]"
       title={setup.title}
-      footer={step.kind === 'found' || step.kind === 'expired' || step.kind === 'error' ? (
-        <ServerSetupFooter step={step} onOpen={() => void setup.open(name)} onNotMine={setup.notMine} onNewCode={() => { setNamed(false); setup.restart(); }} />
-      ) : undefined}
+      description={setup.description}
+      step={step.kind === 'loading' ? 'waiting' : step.kind}
+      footer={<ServerSetupFooter step={step} copying={copying} onOpen={() => void setup.open(name)} onNotMine={setup.notMine} onNewCode={() => { setNamed(false); setup.restart(); }} />}
     >
-      <ServerSetupBody step={step} name={name} setName={setName} onSubmit={() => void setup.open(name)} />
+      <ServerSetupBody step={step} command={setup.command} copying={copying} name={name} setName={setName} onSubmit={() => void setup.open(name)} />
     </Dialog>
   );
 }

@@ -4,20 +4,21 @@
 // bots, memory, routines and skills as JSON, and that file (or the answer pasted) is read back here (`parseImport`)
 // and made into bots on the computer on screen with its ordinary calls. What arrives is another model's writing:
 // text only, nothing that grants power is read, and routines come switched off.
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   IMPORT_SOURCES, IMPORT_TEXT_MAX, ImportError, importMemoryText, importName, importPrompt, importSource, importSummary, parseImport,
   type ImportBot, type ImportFile,
 } from '@appubot/chat-core';
 import { BOT_COLORS, BOT_SHAPES_V1, LEVEL_MODE_ID, type Bot } from '@appubot/protocol';
 import { BotAvatar, Button, Checkbox, Icon, Spinner, cn } from '../../../components/ui';
-import { AlertTriangle, ClipboardPaste, RotateCw, Upload } from '../../../components/ui/icons';
+import { AlertTriangle, RotateCw } from '../../../components/ui/icons';
 import { CodeFrame } from '../../../components/rare/CodeBlock';
 import { TaskCheck } from '../../../components/rare/TaskCheck';
 import { openBot } from '../../../lib/actions';
 import { rpc } from '../../../lib/gateway';
 import { ui, useStore } from '../../../lib/store';
 import { ImportLogo } from '../importLogos';
+import { ImportAnswer } from './ImportAnswer';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
 import { t, tn, useT } from '../../../lib/i18n';
 import { trackBotMade } from '../../../lib/actions';
@@ -42,7 +43,7 @@ function SourceChip({ id, name, on, onPick }: { id: string; name: string; on: bo
       onClick={onPick}
       className={cn(
         'ab-press ab-pill squircle flex h-12 min-w-0 items-center gap-2.5 rounded-control-lg px-2.5 text-start outline-none',
-        on ? 'bg-[color-mix(in_srgb,var(--ab-accent)_10%,var(--ab-surface-2))] shadow-[inset_0_0_0_2px_var(--ab-accent)]' : 'bg-surface-2 hover:bg-surface-3',
+        on ? 'bg-surface-3 shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_55%,transparent)]' : 'bg-surface-2 hover:bg-surface-3',
       )}
     >
       <ImportLogo id={id} name={name} />
@@ -55,7 +56,7 @@ function SourceChip({ id, name, on, onPick }: { id: string; name: string; on: bo
 function PromptBlock({ label, text }: { label: string; text: string }) {
   const lines = text.split('\n');
   return (
-    <CodeFrame code={text} label={label} wrap showLineNumbers={false} className="max-h-[320px]">
+    <CodeFrame code={text} label={label} wrap showLineNumbers={false} className="max-h-[236px]">
       <pre className="shiki"><code>{lines.map((l, i) => <span key={i}><span className="line">{l}</span>{i < lines.length - 1 ? '\n' : null}</span>)}</code></pre>
     </CodeFrame>
   );
@@ -76,9 +77,9 @@ export function ImportSection() {
   const [picked, setPicked] = useState<boolean[]>([]);
   const [rows, setRows] = useState<RowState[]>([]);
   const [running, setRunning] = useState(false);
-  const chooser = useRef<HTMLInputElement>(null);
 
-  const take = (text: string, name: string) => {
+  /** Reads an answer: whether it could. `quiet`: it isn't whole yet, so nothing is said if not. */
+  const take = (text: string, name: string, quiet?: boolean): boolean => {
     try {
       const f = parseImport(text);
       setFile(f);
@@ -86,24 +87,28 @@ export function ImportSection() {
       setProblem('');
       setPicked(f.bots.map(() => true));
       setRows(f.bots.map(() => ({ status: 'idle' })));
+      return true;
     } catch (e) {
       setFile(null);
-      setProblem(e instanceof ImportError ? e.message : t('prefs.import.unreadable'));
+      setProblem(quiet ? '' : e instanceof ImportError ? e.message : t('prefs.import.unreadable'));
+      return false;
     }
   };
-  const onChosen = async (f: File | undefined) => {
-    if (!f) return;
-    if (f.size > IMPORT_TEXT_MAX) { setFile(null); setProblem(t('prefs.import.tooLarge')); return; }
-    take(await f.text(), f.name);
+  const onChosen = async (f: File | undefined): Promise<boolean> => {
+    if (!f) return false;
+    if (f.size > IMPORT_TEXT_MAX) { setFile(null); setProblem(t('prefs.import.tooLarge')); return false; }
+    return take(await f.text(), f.name);
   };
-  const paste = async () => {
+  /** The clipboard's text; null with the reason said when there is none to be had. */
+  const paste = async (): Promise<string | null> => {
     try {
       const text = await navigator.clipboard.readText();
-      if (!text.trim()) { setProblem(t('prefs.import.clipboardEmpty')); return; }
-      take(text, t('prefs.import.pasted'));
+      if (text.trim()) return text;
+      setProblem(t('prefs.import.clipboardEmpty'));
     } catch {
       setProblem(t('prefs.import.clipboardFailed'));
     }
+    return null;
   };
 
   const setRow = (i: number, state: RowState) => setRows((r) => r.map((x, k) => (k === i ? state : x)));
@@ -169,20 +174,16 @@ export function ImportSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('prefs.import.step2')} bare>
-        <SettingsCard>
-          <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center gap-2')}>
-            <input ref={chooser} type="file" accept=".json,.txt,.md,application/json,text/plain" className="hidden" onChange={(e) => { void onChosen(e.target.files?.[0]); e.target.value = ''; }} />
-            <Button variant="primary" icon={Upload} disabled={running} onClick={() => chooser.current?.click()}>{t('prefs.import.choose')}</Button>
-            <Button variant="secondary" icon={ClipboardPaste} disabled={running} onClick={() => void paste()}>{t('prefs.import.paste')}</Button>
-            {file ? <span className="min-w-0 truncate text-note text-muted">{file.from ? t('prefs.import.readFrom', { file: fileName, from: file.from }) : t('prefs.import.read', { file: fileName })}</span> : null}
-          </div>
-          {problem ? (
-            <div role="alert" className={cn(SETTINGS_ROW, 'flex items-start gap-2 text-ui text-danger')}>
-              <Icon icon={AlertTriangle} size={15} className="mt-0.5 shrink-0" />
-              <span>{problem}</span>
-            </div>
-          ) : null}
-        </SettingsCard>
+        <ImportAnswer
+          who={who}
+          read={file ? (file.from ? t('prefs.import.readFrom', { file: fileName, from: file.from }) : t('prefs.import.read', { file: fileName })) : null}
+          problem={problem}
+          disabled={running}
+          onText={(text, quiet) => take(text, t('prefs.import.pasted'), quiet)}
+          onFile={onChosen}
+          onPaste={paste}
+          onReplace={() => setFile(null)}
+        />
       </SettingsGroup>
 
       {file ? (
@@ -219,17 +220,17 @@ export function ImportSection() {
             })}
           </SettingsCard>
           {file.notes.length ? (
-            <ul className="space-y-1 px-1 text-note text-muted">
+            <ul className="mt-1 space-y-1 px-[var(--st-inset)] text-note text-muted">
               {file.notes.map((n, i) => <li key={i} className="flex items-start gap-1.5"><Icon icon={AlertTriangle} size={12} className="mt-[3px] shrink-0 text-warning" />{n}</li>)}
             </ul>
           ) : null}
-          <div className="flex items-center gap-2">
+          <div className="mt-1.5 flex items-center justify-end gap-2">
             {toBring || running || !firstDone ? (
               <Button variant="primary" loading={running} disabled={!toBring} onClick={() => void run()} icon={rows.some((r) => r.status === 'failed') ? RotateCw : undefined}>
                 {rows.some((r) => r.status === 'failed') ? t('prefs.import.tryAgain') : tn('prefs.import.button', toBring)}
               </Button>
             ) : null}
-            {firstDone && !running && !toBring ? <span className="text-ui text-muted">{t('prefs.import.done')}</span> : null}
+            {firstDone && !running && !toBring ? <span className="me-auto ps-[var(--st-inset)] text-ui text-muted">{t('prefs.import.done')}</span> : null}
           </div>
         </SettingsGroup>
       ) : null}

@@ -112,17 +112,24 @@ describe('setting one up', async () => {
     expect(nextServerStep(claim, null, 10_001)).toEqual({ kind: 'expired' });
   });
 
-  it('draws the line to run with Copy and the wait, then the server: host name, machine, check number and its Name', async () => {
-    const { ServerSetupBody } = await import('./AddServer');
-    const body = (step: Parameters<typeof ServerSetupBody>[0]['step']) => renderToStaticMarkup(createElement(ServerSetupBody, { step, name: 'hetzner-cx32', setName: () => {}, onSubmit: () => {} }));
+  it('draws the line to run, unbroken but at its spaces, with the wait and Copy under it, then the server: host name, machine, check number and its Name', async () => {
+    const { ServerSetupBody, ServerSetupFooter } = await import('./AddServer');
+    const copying = { copied: false, copy: () => {} };
+    type Step = Parameters<typeof ServerSetupBody>[0]['step'];
+    const body = (step: Step) => renderToStaticMarkup(createElement(ServerSetupBody, { step, command: claim.command, copying, name: 'hetzner-cx32', setName: () => {}, onSubmit: () => {} }));
+    const footer = (step: Step) => renderToStaticMarkup(createElement(ServerSetupFooter, { step, copying, onOpen: () => {}, onNotMine: () => {}, onNewCode: () => {} }));
     const waiting = body({ kind: 'waiting', claim });
-    expect(waiting).toContain(claim.command.replace(/&/g, '&amp;'));
-    expect(waiting).toContain('Copy');
-    expect(waiting).toContain('Waiting for your server');
+    expect(waiting.replace(/<[^>]+>/g, '')).toBe(claim.command);
+    expect([...waiting.matchAll(/<span class="whitespace-nowrap">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['curl -fsSL', 'https://account.appubot.com/server', '| sh -s -- K7QM-9TDW-X2PH']);
+    const wait = footer({ kind: 'waiting', claim });
+    expect(wait).toContain('Copy command');
+    expect(wait).toContain('Waiting for your server');
+    expect(wait).toMatch(/<p aria-hidden="false"[^>]*>The code works until/);
+    // it keeps its room from the start, and isn't said yet
+    expect(wait).toMatch(/<p role="status" aria-hidden="true"[^>]*>Nothing yet\?/);
     const found = body({ kind: 'found', claim, server });
-    for (const w of ['hetzner-cx32', '8 GB RAM · 4 vCPU · 80 GB disk', '4821', 'Check that your server shows this number.', 'Name']) expect(found).toContain(w);
-    expect(waiting).toContain('The code works until');
-    expect(waiting).not.toContain('Nothing yet?');
+    for (const w of ['hetzner-cx32', '8 GB RAM · 4 vCPU · 80 GB disk', '4821', 'Name']) expect(found).toContain(w);
+    expect(footer({ kind: 'found', claim, server }).replace(/<[^>]+>/g, ' ')).toMatch(/Not mine\s+Open/);
   });
 });
 
@@ -144,15 +151,16 @@ describe('screens', async () => {
     expect(full).toMatch(/Your own server Included Upgrade/);
   });
 
-  it('Billing has a Servers section: used of included, each server Included with Remove behind its ⋯', async () => {
+  it('Billing has a Servers section with each server, Included, Remove behind its ⋯, and no count', async () => {
     const { BillingView } = await import('../billing/Billing');
     const html = words(draw({ ...(await withServers('running', [{ name: 'Hetzner box' }], { slots: 2 })), teams: [] }, BillingView));
-    expect(html).toMatch(/Servers 1 of 2/);
-    expect(html).toMatch(/Hetzner box Included/);
+    expect(html).toMatch(/Servers Hetzner box Included/);
+    expect(html).not.toContain('1 of 2');
   });
 
-  it('Billing has no Servers section on a plan with no place for one, and none there', async () => {
+  it('Billing has no Servers section without a server, places for one or not', async () => {
     const { BillingView } = await import('../billing/Billing');
+    expect(words(draw({ ...(await withServers('running', [], { slots: 2 })), teams: [] }, BillingView))).not.toContain('Servers');
     expect(words(draw({ ...(await withServers('no-plan', [], { slots: 0 })), teams: [] }, BillingView))).not.toContain('Servers');
   });
 
