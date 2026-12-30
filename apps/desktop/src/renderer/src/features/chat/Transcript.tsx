@@ -25,7 +25,8 @@ import { UserMessage } from './UserMessage';
 import type { BubbleSpot } from './Bubble';
 import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
-import { clearOfToasts, repliesFrom, unreadPlace } from './unreadAbove';
+import { SponsoredCard } from './SponsoredCard';
+import { repliesFrom, unreadPlace } from './unreadAbove';
 import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
@@ -179,10 +180,12 @@ const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export function Transcript({ threadId, botName, cwd, footer }: {
+export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
   threadId: string; botName: string; cwd?: string;
   /** a row of pills under the latest message (what the system still has to allow: ThreadView's `SetupPill`) */
   footer?: ReactNode;
+  /** the newest reply gets a sponsored card under it (SponsoredCard.tsx) */
+  sponsored?: { id: string; question: string } | null;
 }) {
   useT();
   const ids = useStore((s) => s.convo[threadId]?.ids ?? EMPTY);
@@ -503,12 +506,19 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     }
   });
 
+  /** a sponsored card is taking its room: what is being read stays where it is, the card comes in under it */
+  const cardComing = useRef(false);
+  const onCardRoom = useCallback(() => { cardComing.current = true; }, []);
   // growth (deltas, new rows, images) keeps the end in view while following
   useEffect(() => {
     const el = content.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
+      const card = cardComing.current;
+      cardComing.current = false;
       if (!follow.current) return;
+      const at = scroller.current;
+      if (card && at && !nearEnd(at)) { follow.current = false; setEdges((e) => ({ ...e, bottom: true })); return; }
       const smooth = riseNext.current;
       riseNext.current = false;
       toBottom(smooth);
@@ -795,6 +805,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
             )))}
             {/* 8px under the last bubble: a turn leaves 14px under itself (`pb-3.5`), so the row is pulled up into it */}
             {footer ? <div className="-mt-1.5 px-1">{footer}</div> : null}
+            {/* last, so nothing already on screen moves when it comes */}
+            {sponsored ? <SponsoredCard key={sponsored.id} id={sponsored.id} question={sponsored.question} threadId={threadId} gap={footer ? 12 : 0} onRoom={onCardRoom} /> : null}
             {/* room under the last turn: the resting gap (the list's bottom inset less the 20px the transcript
                 tucks under the floating composer) */}
             <div aria-hidden className="chat-end-room h-11 shrink-0" />
@@ -850,36 +862,14 @@ export function JumpButton({ show, fresh, onJump }: { show: boolean; fresh: numb
 }
 
 /**
- * Unread replies above the view: under the header, centred on the chat's column like the arrow at the bottom, and
- * under the toasts when one is up where it would sit (they keep the window's top right).
+ * Unread replies above the view: under the header, centred on the chat's column like the arrow at the bottom.
  */
 function UnreadPill({ count, onShow, onRead }: { count: number; onShow: () => void; onRead: () => void }) {
   useT();
-  const pill = useRef<HTMLDivElement>(null);
-  const [drop, setDrop] = useState(0);
-  useLayoutEffect(() => {
-    const el = pill.current;
-    if (!el) return;
-    const stack = document.querySelector<HTMLElement>('[data-toast-stack]');
-    const place = () => {
-      // where it sits on its own: its row's top (the pill itself may be on its way down)
-      const r = el.getBoundingClientRect();
-      const top = el.parentElement!.getBoundingClientRect().top;
-      setDrop(clearOfToasts({ left: r.left, right: r.right, top, bottom: top + r.height }, stack ? stack.getBoundingClientRect() : null));
-    };
-    place();
-    const watch = new ResizeObserver(place);
-    if (stack) watch.observe(stack);
-    watch.observe(el);
-    window.addEventListener('resize', place);
-    return () => { watch.disconnect(); window.removeEventListener('resize', place); };
-  }, []);
   return (
     <div className="chat-unread pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-3 pe-5.5">
       <div
-        ref={pill}
-        style={drop ? { transform: `translateY(${drop}px)` } : undefined}
-        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-ui text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-ui text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)]"
       >
         <button type="button" onClick={onShow} className="ab-pill squircle flex h-control-sm min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
           <Icon icon={ArrowUp} size={14} className="size-3.5 shrink-0" />

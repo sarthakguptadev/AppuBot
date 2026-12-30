@@ -59,6 +59,12 @@ describe('options column', async () => {
     expect(html).not.toContain('No effort levels');
   });
 
+  it('heads them "Effort" on AppuBot AI', () => {
+    const html = renderToStaticMarkup(createElement(OptionsColumn, { traits: traits(model('claude-sonnet-5-5')), onSelect: () => undefined, onToggle: () => undefined, asEffort: true }));
+    expect(heading(html)).toBe('Effort');
+    expect(html).toContain('role="radiogroup" aria-label="Effort"');
+  });
+
   it('gives each model its own levels and its own default', () => {
     expect(checked(render(traits(model('claude-opus-5-5'))))).toEqual(['Medium']);
     expect(checked(render(traits(model('claude-sonnet-5-5'))))).toEqual(['High']);

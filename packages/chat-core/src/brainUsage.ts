@@ -62,7 +62,9 @@ export type BrainOffer =
 
 export function brainOffer(o: { status: BrainStatus | null | undefined; error?: string | undefined; notice?: BrainNotice | null }, now = Date.now()): BrainOffer | null {
   const { status } = o;
-  if (o.error === 'free_ended' || o.notice?.code === 'free_ended') return { kind: 'ended' };
+  // (a plan chosen since: the notice the app still holds is about the week before it)
+  const paid = !!status && status.plan !== 'free';
+  if (!paid && (o.error === 'free_ended' || o.notice?.code === 'free_ended')) return { kind: 'ended' };
   const days = brainDaysLeft(status, now);
   if (days === 0) return { kind: 'ended' };
   const meters = brainMeters(status, now);

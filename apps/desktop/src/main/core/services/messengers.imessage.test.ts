@@ -71,6 +71,7 @@ describe('handles and return addresses', () => {
 
   it('accepts only its own return addresses from a device', () => {
     expect(isImessageReturn(IMESSAGE_SIGNED_IN_LINK)).toBe(true);
+    expect(isImessageReturn('appubot-dev://imessage/signed-in')).toBe(true);
     expect(isImessageReturn('https://appu.bot/app/imessage/signed-in')).toBe(true);
     expect(isImessageReturn('http://localhost:5199/app/imessage/signed-in')).toBe(true);
     for (const bad of ['http://evil.example/imessage/signed-in', 'https://appu.bot/app/apps/signed-in', 'appubot://apps/signed-in', 'https://appu.bot/app/imessage/signed-in?x=1', 'javascript:alert(1)']) expect(isImessageReturn(bad), bad).toBe(false);

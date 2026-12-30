@@ -5,11 +5,14 @@
 import { PLAN_REQUIRED } from '@appubot/protocol';
 import { Button, Icon, cn, type ButtonProps } from '../../components/ui';
 import { Lock } from '../../components/ui/icons';
-import { ui } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 
 export function LockedButton({ className, ...rest }: Omit<ButtonProps, 'icon' | 'iconRight' | 'loading' | 'disabled' | 'onClick'>) {
   return <Button {...rest} icon={Lock} aria-disabled onClick={() => ui.openPlans()} className={cn('opacity-40', className)} />;
 }
+
+/** Whether the account's plan has no AI of the person's own (their keys, model servers and agents): its agents come locked. */
+export const useOwnAiLocked = (): boolean => useStore((s) => s.providers.some((p) => p.locked));
 
 /** beside a locked row's name */
 export const LockedMark = ({ size = 13 }: { size?: number }) => <Icon icon={Lock} size={size} className="shrink-0 text-muted" />;

@@ -6,6 +6,8 @@
  */
 import type { AnalyticsEvent, AnalyticsFeature, EventProps, ProfileTraits } from '@appubot/chat-core/analytics';
 import { native } from './native';
+import { t } from './i18n';
+import { pushToast } from './store';
 
 /** the events the window sends; the computer counts the rest itself */
 export type WindowEvent = Extract<AnalyticsEvent, 'bot_created' | 'onboarding_completed' | 'channel_connected' | 'app_connected' | 'checkout_started'>;
@@ -35,10 +37,18 @@ export function reportError(e: unknown): void {
   try { native().analytics?.error({ name: err.name, message: err.message, stack: err.stack ?? '' }); } catch { /* never in the way */ }
 }
 
+/** the browser's own word that a size settles in the next frame: nothing broke */
+export const harmless = (message: string): boolean => /^ResizeObserver loop /.test(message);
+/** a link the OS has no app for, refused to someone who only opened it (`native().openExternal`) */
+export const noAppForLink = (e: unknown): boolean => e instanceof Error && /'appubot:openExternal': Error: Failed to open/.test(e.message);
+
 /** the window's uncaught errors and rejections, from now on */
 export function watchErrors(): () => void {
-  const onError = (e: ErrorEvent) => reportError(e.error ?? e.message);
-  const onRejection = (e: PromiseRejectionEvent) => reportError(e.reason);
+  const onError = (e: ErrorEvent) => { if (!harmless(e.message)) reportError(e.error ?? e.message); };
+  const onRejection = (e: PromiseRejectionEvent) => {
+    if (noAppForLink(e.reason)) { pushToast({ id: 'link-no-app', title: t('app.error.linkNoApp'), level: 'error' }); return; }
+    reportError(e.reason);
+  };
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
   return () => { window.removeEventListener('error', onError); window.removeEventListener('unhandledrejection', onRejection); };

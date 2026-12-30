@@ -58,6 +58,21 @@ describe('groups', () => {
     expect(groupPreview({ from: { kind: 'bot', name: 'Ada' }, text: 'On\n it' })).toBe('Ada: On it');
     expect(groupPreview({ from: { kind: 'user' }, text: 'Hi' })).toBe('You: Hi');
   });
+
+  it('names the files a message carries: for the list when it says nothing else, for a bot with the id that opens each', () => {
+    const file = (n: number) => ({ id: `file_${n}`, name: `Q${n}.pdf`, mimeType: 'application/pdf', size: 1, url: `/files/file_${n}` });
+    expect(groupPreview({ from: { kind: 'user' }, text: ' ', files: [file(1), file(2)] })).toBe('You: Q1.pdf, Q2.pdf');
+    expect(groupPreview({ from: { kind: 'user' }, text: 'Look', files: [file(1)] })).toBe('You: Look');
+    expect(joinGroupMessages([{ from: { kind: 'user' }, text: '', files: [file(1)] }, { from: { kind: 'user' }, text: 'Read it' }])).toBe('You: Q1.pdf\n\nYou: Read it');
+    const p = renderGroupPrompt({
+      group: { name: 'Launch' }, you: bo, members, message: { from: { kind: 'user' }, text: '', hop: 0, files: [file(3)] },
+      recent: [{ from: { kind: 'user' }, text: 'Read these', files: Array.from({ length: 12 }, (_, i) => file(i + 1)) }],
+    });
+    expect(p).toContain('- The user: Read these [Attached files: Q1.pdf, id file_1; Q2.pdf, id file_2;');
+    expect(p).toContain('Q10.pdf, id file_10; and 2 more]');
+    expect(p).not.toContain('Q11.pdf');
+    expect(p).toContain('The user wrote:\n[Attached file: Q3.pdf, id file_3]');
+  });
 });
 
 describe('linkMentions', () => {

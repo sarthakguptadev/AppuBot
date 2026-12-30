@@ -5,8 +5,7 @@
  */
 import type { CloudAccountView, CloudComputerState, CloudServerSpecs, CloudSubscription, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { computerOfSlot, computerSlot, serverOfSlot, serverSlot } from './cloudCache';
-import { computerDisplayName } from './cloud';
-import { t } from './i18n';
+import { computerDisplayName, shapeText } from './cloud';
 
 export type CloudPhase =
   /** this Mac's AppuBot predates the cloud (`unknown_method`), or its status hasn't been read yet */
@@ -72,6 +71,12 @@ export function planPaused(v: Pick<CloudAccountView, 'signedIn' | 'paired' | 'ac
  */
 export function ownCloudPaused(v: CloudAccountView | null | undefined, now = Date.now()): 'on-hold' | 'export-only' | null {
   return planPaused(v, now) ?? (v?.brain !== true && hasComputer(v) && cloudPhase(v, now) === 'on-hold' ? 'on-hold' : null);
+}
+
+/** The person's own plan waits for a payment that failed: its billing page may be where it is paid. */
+export function owesPayment(v: Pick<CloudAccountView, 'account'> | null | undefined): boolean {
+  const s = v?.account?.subscription?.status;
+  return s === 'past_due' || s === 'on_hold';
 }
 
 /** A plan with no computer behind it (its bots start computers as they need them): what it gives is the plan's to say. */
@@ -165,9 +170,9 @@ export function serverPlaces(v: CloudAccountView | null | undefined): { show: bo
   return { show: true, free: p.used < p.slots, slots: p.slots, used: p.used };
 }
 
-/** A server's machine in one line: "4 vCPU · 8 GB · 80 GB" (memory in whole GB). */
+/** A server's machine in one line, as every computer's: "8 GB RAM · 4 vCPU · 80 GB disk" (memory in whole GB). */
 export function serverSpecsText(s: CloudServerSpecs): string {
-  return t('shared.server.specs', { cpu: s.cpu, memory: Math.max(1, Math.round(s.memoryMb / 1024)), disk: s.diskGb });
+  return shapeText({ cpu: s.cpu, memory: Math.max(1, Math.round(s.memoryMb / 1024)), disk: s.diskGb });
 }
 
 /** How many computers a person may hold beside their first. The backend's own count decides; the apps only stop offering one it would refuse. */

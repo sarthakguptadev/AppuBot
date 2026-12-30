@@ -33,13 +33,19 @@ export interface ReasoningPart { type: 'reasoning'; text: string }
 export type Message =
   | { role: 'user'; content: string | (TextPart | ImagePart)[] }
   | { role: 'assistant'; content: string | (TextPart | ToolCallPart | ReasoningPart)[] }
-  | { role: 'tool'; toolCallId: string; content: string | (TextPart | ImagePart)[] };
+  /** `opens`: late tools the model may call from here on (`ToolDefinition.late`); Anthropic's API is given them in place of `content` */
+  | { role: 'tool'; toolCallId: string; content: string | (TextPart | ImagePart)[]; opens?: string[] };
 
 export interface ToolDefinition {
   name: string;
   description?: string;
   /** JSON Schema of the arguments */
   parameters: Record<string, unknown>;
+  /**
+   * kept out of the prompt until a tool's answer opens it, so it costs nothing before and what was cached stays cached.
+   * For Anthropic's own API (Claude 4.5 and later); the other shapes send it like any tool
+   */
+  late?: boolean;
 }
 
 export interface ModelRequest {

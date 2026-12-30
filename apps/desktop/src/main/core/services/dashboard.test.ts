@@ -289,9 +289,61 @@ describe('the refresh gate', () => {
     svc().deny('n');
     expect(svc().get().cards[0]!.source).toBeUndefined();
     svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { command: 'echo 1', everyMinutes: 5 } });
+    expect(svc().get().cards[0]).not.toHaveProperty('source');
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { command: 'echo 2', everyMinutes: 5 } });
     expect(svc().get().cards[0]!.source!.allowed).toBe(false);
     svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: null });
     expect(svc().get().cards[0]!.source).toBeUndefined();
+  });
+
+  it('keeps what the person refused: the same request stays refused, runs nothing, and only their Allow brings it back', async () => {
+    const X = 'https://api.example.com/x';
+    let reads = 0;
+    svc().read = async () => { reads++; return '42'; };
+    const set = (refresh: Parameters<ReturnType<typeof svc>['agentSet']>[1]['refresh'], who = agent) => svc().agentSet(who, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, ...(refresh !== undefined ? { refresh } : {}) });
+    const card = () => svc().get().cards[0]!;
+    set({ url: X, everyMinutes: 5 });
+    svc().deny('n');
+    expect(card().refused).toEqual({ kind: 'url', target: X, everyS: 300 });
+    expect(card().source).toBeUndefined();
+    expect(svc().agentList(agent).text).toContain(`refresh: url ${X} every 5 min, not allowed by the user`);
+
+    // the same address at another interval, or a change that says nothing of the refresh: still refused, as asked for now
+    expect(set({ url: X, everyMinutes: 10 }).text).toMatch(/didn't allow this refresh/);
+    set(undefined);
+    expect(card()).toMatchObject({ refused: { target: X, everyS: 600 } });
+    expect(card().source).toBeUndefined();
+    (svc() as unknown as { tick(): void }).tick();
+    await settle();
+    await expect(svc().refresh('n')).rejects.toThrow(/isn't allowed/);
+    expect(reads).toBe(0);
+
+    // the person's Allow, for exactly what the card asks for now
+    expect(() => svc().allow('n', 'https://other.example.com')).toThrow(/changed/);
+    svc().allow('n', X);
+    await settle(); await settle();
+    expect(reads).toBe(1);
+    expect(card()).toMatchObject({ source: { target: X, everyS: 600, allowed: true }, data: { value: 42 } });
+    expect(card().refused).toBeUndefined();
+
+    // refused again, another address asks anew, and null takes the refusal away with the refresh
+    svc().deny('n');
+    set({ url: 'https://api.example.com/y', everyMinutes: 5 });
+    expect(card()).toMatchObject({ source: { target: 'https://api.example.com/y', allowed: false } });
+    expect(card().refused).toBeUndefined();
+    svc().deny('n');
+    set(null);
+    expect(card().refused).toBeUndefined();
+    expect(card().source).toBeUndefined();
+  });
+
+  it('is a card with no refresh to an AppuBot from before refusals', () => {
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { url: 'https://api.example.com/x', everyMinutes: 5 } });
+    svc().deny('n');
+    svc().flush();
+    const kept = JSON.parse(readFileSync(join(root, 'data', 'dashboard.json'), 'utf8')) as { cards: Record<string, unknown>[]; allowed: object };
+    expect(kept.cards[0]).not.toHaveProperty('source');
+    expect(kept.allowed).toEqual({});
   });
 
   it('lets only the computer\'s own window allow a source, and gives the bots only their own three methods', () => {
@@ -409,6 +461,16 @@ describe('an interactive card and its internet', () => {
     svc().denyNetwork('game');
     expect(svc().get().cards[0]!.network).toBeUndefined();
     expect(svc().get().cards[0]!.kind).toBe('app');
+    // the same sites stay refused through a new page, until the person allows them
+    const refused = ['https://api.coingecko.com', 'https://collect.example.com'];
+    svc().agentSet(agent, { id: 'game', title: 'Prices', kind: 'app', data: { html: `${GAME}<p>v3</p>` } });
+    expect(svc().agentSet(agent, { id: 'game', title: 'Prices', kind: 'app', data: { html: GAME }, network: [...refused].reverse() }).text).toMatch(/didn't allow this internet access/);
+    expect(svc().get().cards[0]!.network).toBeUndefined();
+    expect(svc().get().cards[0]!.refusedNetwork).toEqual([...refused].reverse());
+    expect(svc().pageOf('game')!.origins).toEqual([]);
+    svc().allowNetwork('game', refused);
+    expect(svc().get().cards[0]!.refusedNetwork).toBeUndefined();
+    expect([...svc().pageOf('game')!.origins].sort()).toEqual(refused);
   });
 
   it('takes only public https origins, only on cards that reach the internet, and no refresh for an interactive card', () => {

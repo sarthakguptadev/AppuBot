@@ -3,7 +3,8 @@
  * `JsonFile`), and their refreshes. A card's source (a URL read, or a command run in its bot's folder) runs on its
  * interval with no model asked, but only while the person's Allow for that exact URL or command stands: the Allow is
  * kept apart from the card (`allowed`: card id → the source's key), only `dashboard.allow` writes it (the computer's
- * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. A
+ * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. One the
+ * person didn't allow is kept as `refused`, out of the schedule's reach, and only their Allow brings it back. A
  * command gets a bare environment (the login PATH and the few variables a shell needs), never AppuBot's own. Refreshes
  * are at least DASHBOARD_REFRESH_MIN_S apart, and one that fails waits twice as long each time, up to
  * DASHBOARD_BACKOFF_MAX_S. A card's origins on the internet (an interactive card's, a linked picture's or video's) wait for
@@ -19,7 +20,7 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, appsOn, boardText, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, planBoard, sizeFits, templatesText,
+  DASHBOARD_ORIGINS_MAX, appsOn, asAsked, boardText, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, planBoard, sizeFits, templatesText, withRefusals,
   type Dashboard, type DashboardBoardParams, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
@@ -395,31 +396,37 @@ export class DashboardService {
   /** the person's Allow for the source they were shown (`target`): refused when the card's source is another by now */
   allow(id: string, target: string): Dashboard {
     const c = this.card(id);
-    if (!c.source || c.source.target !== target) throw new RpcError('conflict', 'This card\'s refresh changed. Look at it again.');
-    const key = dashboardSourceKey(c.source);
+    const { source } = asAsked(c);
+    if (!source || source.target !== target) throw new RpcError('conflict', 'This card\'s refresh changed. Look at it again.');
     this.due.set(id, { at: this.now(), failures: 0 });
-    const board = this.save((f) => ({ ...f, allowed: { ...f.allowed, [id]: key } }));
+    const board = this.save((f) => ({
+      ...f, allowed: { ...f.allowed, [id]: dashboardSourceKey(source) },
+      cards: f.cards.map((x) => { if (x.id !== id) return x; const { refused: _r, ...rest } = x; return { ...rest, source } as StoredCard; }),
+    }));
     queueMicrotask(() => this.tick());
     return board;
   }
 
-  /** the person's Don't allow: the card keeps its data, and its source goes */
+  /** the person's Don't allow: the card keeps its data, and its source is refused */
   deny(id: string): Dashboard {
     this.card(id);
     this.due.delete(id);
     return this.save((f) => {
       const allowed = { ...f.allowed };
       delete allowed[id];
-      return { ...f, allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; return rest; }) };
+      return { ...f, allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; const { source } = asAsked(c); return (source ? { ...rest, refused: source } : rest) as StoredCard; }) };
     });
   }
 
   /** the person's Allow for the origins they were shown: refused when the card's are another list by now */
   allowNetwork(id: string, origins: string[]): Dashboard {
     const c = this.card(id);
-    if (!c.network?.length || dashboardNetworkKey(c.network) !== dashboardNetworkKey(origins)) throw new RpcError('conflict', 'This card\'s internet access changed. Look at it again.');
-    const key = dashboardNetworkKey(c.network);
-    return this.save((f) => ({ ...f, allowedNetwork: { ...f.allowedNetwork, [id]: key } }));
+    const { network } = asAsked(c);
+    if (!network?.length || dashboardNetworkKey(network) !== dashboardNetworkKey(origins)) throw new RpcError('conflict', 'This card\'s internet access changed. Look at it again.');
+    return this.save((f) => ({
+      ...f, allowedNetwork: { ...f.allowedNetwork, [id]: dashboardNetworkKey(network) },
+      cards: f.cards.map((x) => { if (x.id !== id) return x; const { refusedNetwork: _r, ...rest } = x; return { ...rest, network } as StoredCard; }),
+    }));
   }
 
   /** the person's Don't allow: the card stays, with no network (a linked picture or video then shows nothing) */
@@ -428,7 +435,7 @@ export class DashboardService {
     return this.save((f) => {
       const allowedNetwork = { ...f.allowedNetwork };
       delete allowedNetwork[id];
-      return { ...f, allowedNetwork, cards: f.cards.map((c) => { if (c.id !== id) return c; const { network: _n, ...rest } = c; return rest; }) };
+      return { ...f, allowedNetwork, cards: f.cards.map((c) => { if (c.id !== id) return c; const { network: _n, ...rest } = c; const { network } = asAsked(c); return (network ? { ...rest, refusedNetwork: network } : rest) as StoredCard; }) };
     });
   }
 
@@ -506,9 +513,10 @@ export class DashboardService {
     const cards = this.cards().filter((c) => this.botSees(a, c));
     const line = (c: StoredCard, whole: boolean) => {
       const where = `${c.w}×${c.h}, number ${cards.indexOf(c) + 1}`;
-      const target = c.source && (c.source.kind === 'url' || c.botId === a.botId) ? ` ${c.source.target}` : '';
-      const refresh = c.source ? `; refresh: ${c.source.kind}${target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
-      const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
+      const { source, network } = asAsked(c);
+      const target = source && (source.kind === 'url' || c.botId === a.botId) ? ` ${source.target}` : '';
+      const refresh = source ? `; refresh: ${source.kind}${target} every ${minutes(source.everyS)}, ${c.refused ? 'not allowed by the user' : this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
+      const net = network?.length ? `; internet: ${network.join(', ')}, ${c.refusedNetwork ? 'not allowed by the user' : this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
       const changed = `; changed ${new Date(Math.max(c.updatedAt, c.refreshedAt ?? 0)).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
       const asked = c.request ? `; asked: "${c.request}"` : '';
       const json = JSON.stringify(c.data);
@@ -556,13 +564,15 @@ export class DashboardService {
     if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
     if (!p.title.trim()) throw new RpcError('invalid_params', 'A card needs a title.');
     const data = this.contentOf(p, old);
-    const source = this.sourceOf(p, old);
-    if (old?.botId && old.botId !== a.botId && p.refresh !== undefined && (old.source ? dashboardSourceKey(old.source) : '') !== (source ? dashboardSourceKey(source) : '')) {
+    const was = old && asAsked(old);
+    const wanted = this.sourceOf(p, was);
+    if (was?.botId && was.botId !== a.botId && p.refresh !== undefined && (was.source ? dashboardSourceKey(was.source) : '') !== (wanted ? dashboardSourceKey(wanted) : '')) {
       throw new RpcError('forbidden', 'Only the bot that made this card changes its refresh. Leave refresh out to keep it.');
     }
-    const network = this.networkOf(p, old, data);
+    const asks = withRefusals(old, wanted, this.networkOf(p, was, data));
+    const { source, network } = asks;
     const changedNetwork = !!network && (!old?.network || dashboardNetworkKey(old.network) !== dashboardNetworkKey(network));
-    const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
+    const clamped = !!p.refresh && !!wanted && Math.round(p.refresh.everyMinutes * 60) !== wanted.everyS;
     const size = this.sizeOf(p, old, data);
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
@@ -572,7 +582,7 @@ export class DashboardService {
     const board = this.save((f) => {
       const base = { id, title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
-      const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
+      const card = { ...base, ...keep, kind: p.kind, data, ...asks } as StoredCard;
       const listed = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
       const byId = new Map(listed.map((c) => [c.id, c]));
       const cards = anchor ? moveInOrder(listed.map((c) => c.id), id, anchor.id).map((x) => byId.get(x)!) : listed;
@@ -595,6 +605,8 @@ export class DashboardService {
         : ` Its refresh (${what}) waits for the user's Allow on the card; until then it shows the data you gave. Tell the user to allow it on the Dashboard.`;
       if (clamped) text += ` (The interval is between ${minutes(DASHBOARD_REFRESH_MIN_S)} and ${minutes(DASHBOARD_REFRESH_MAX_S)}.)`;
     }
+    if (card.refused) text += ' The user didn\'t allow this refresh, so the card only shows the data you give. They can change that with Ask again on the card.';
+    if (card.refusedNetwork) text += ' The user didn\'t allow this internet access, so the card has no network. They can change that with Ask again on the card.';
     if (card.network) {
       text += card.network.allowed
         ? ` It may reach ${card.network.origins.join(', ')}.`

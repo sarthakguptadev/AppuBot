@@ -15,6 +15,7 @@ import { useBrainComputer } from '../brain/brainSandbox';
 import { cloudClientIfAny, useCloudLink } from './cloudClient';
 import { openBotComputer } from '../brain/SandboxList';
 import { cloudWords } from './cloudWords';
+import { pressedHere } from '../../lib/said';
 
 /*
  * Signing agents in on the cloud computer (plan §5.9: the user's own accounts, as on the Mac), with nothing to do on
@@ -403,13 +404,14 @@ export function CloudConnectButton({ providerId, label, size = 'sm' }: { provide
   const press = async () => {
     if (v.kind === 'not_installed') {
       setPhase('installing');
+      const from = pressedHere();
       try {
         const r = await rpc('providers.install', { id: p.id }, { timeoutMs: 15 * 60_000 });
         const list = await rpc('providers.refresh', { ids: [p.id] }).catch(() => null);
         if (list) setState({ providers: list });
-        if (!r.ok) { pushToast({ title: t('cloud.agents.didntInstall', { name: p.name }), body: r.output.slice(-240), level: 'warning' }); return; }
+        if (!r.ok) { pushToast({ title: t('cloud.agents.didntInstall', { name: p.name }), body: r.output.slice(-240), level: 'warning', from }); return; }
       } catch (e) {
-        pushToast({ title: t('cloud.agents.couldntInstall', { name: p.name }), body: errorMessage(e), level: 'error' });
+        pushToast({ title: t('cloud.agents.couldntInstall', { name: p.name }), body: errorMessage(e), level: 'error', from });
         return;
       } finally {
         setPhase('idle');

@@ -86,6 +86,8 @@ export const WorkDevicesSchema = z.object({
   max: z.number().int().nonnegative(),
   /** why a make would be refused now (`WORK_DEVICE_REFUSALS`); absent: it wouldn't be */
   refused: z.string().optional(),
+  /** why a laptop can't be added now; absent: it can */
+  laptops: z.literal('plan').optional(),
 });
 export type WorkDevices = z.infer<typeof WorkDevicesSchema>;
 

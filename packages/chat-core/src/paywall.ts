@@ -513,7 +513,7 @@ export const FREE_CARD = {
   ] as PlanGroup[],
 } as const;
 
-/** `FREE_CARD` in the interface's language (the constant stays English), with the free days in the cloud where the catalog has them */
+/** `FREE_CARD` in the interface's language (the constant stays English), with the free days in the cloud where the catalog has them: a plan of one's own is for one's own computer there */
 export function freeCard(catalog?: Pick<CloudCatalog, 'freeCloud'> | null): typeof FREE_CARD {
   const cloud = catalog?.freeCloud;
   return {
@@ -524,10 +524,18 @@ export function freeCard(catalog?: Pick<CloudCatalog, 'freeCloud'> | null): type
     groups: [
       {
         title: t('shared.plan.free.group'),
-        rows: (['unlimited', 'computerUse', 'telegram', 'routines', 'apps'] as const).map((k) => ({ icon: 'check' as const, text: t(`shared.plan.free.${k}`) })),
+        rows: [
+          ...(['unlimited', 'computerUse', 'telegram', 'routines', 'apps'] as const).map((k) => ({ icon: 'check' as const, text: t(`shared.plan.free.${k}`) })),
+          ...(cloud ? [{ icon: 'check', text: ownPlansUseLine() }] : []),
+        ],
       },
-      ...(cloud ? [{ title: 'AppuBot Cloud', rows: [{ icon: 'cloud', text: tn('shared.plan.free.cloudDays', cloud.days) }, { icon: 'chip', text: tn('shared.plan.free.credits', cloud.credits) }] }] : []),
-      { title: t('shared.plan.group.ai'), rows: [{ icon: 'key', text: ownPlansUseLine() }] },
+      cloud
+        ? { title: 'AppuBot Cloud', rows: [
+          { icon: 'cloud', text: tn('shared.plan.free.cloudDays', cloud.days) },
+          ...(cloud.aiCredits ? [{ icon: 'sparkle', text: tn('shared.plan.free.aiCredits', cloud.aiCredits) }] : []),
+          { icon: 'chip', text: tn('shared.plan.free.credits', cloud.credits) },
+        ] }
+        : { title: t('shared.plan.group.ai'), rows: [{ icon: 'key', text: ownPlansUseLine() }] },
     ],
   } as typeof FREE_CARD;
 }

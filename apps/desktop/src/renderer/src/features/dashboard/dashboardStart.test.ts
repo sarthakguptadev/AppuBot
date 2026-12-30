@@ -16,6 +16,7 @@ const { getState, setState } = await import('../../lib/store');
 const { drafts } = await import('../chat/drafts');
 const { Composer } = await import('../chat/Composer');
 const { DashboardView } = await import('./DashboardView');
+const { draftTo } = await import('../chat/draftTo');
 
 const DRAFT = 'Help me set up my Dashboard. Ask me what I want to see on it, then add the cards.';
 const bot = (id: string, name: string) => BotSchema.parse({ id, slug: id, name, providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 });
@@ -87,5 +88,14 @@ describe('the message box behind a page', () => {
     await act(async () => { root.render(box('visible')); });
     expect(host.querySelector('textarea')!.value).toBe(DRAFT);
     expect(drafts.get('bot:b1')).toBe(DRAFT);
+  });
+
+  it('shows a request that comes while it is open, after the words in it', async () => {
+    setState({ bots: [bot('b1', 'Appu')], threads: [], selectedThreadId: null } as never);
+    drafts.set('bot:b1', 'Hello');
+    await act(async () => { root.render(createElement(Composer, { bot: bot('b1', 'Appu'), draftKey: 'bot:b1', onSend: async () => true } as never)); });
+    await act(async () => { draftTo('b1', DRAFT); });
+    expect(host.querySelector('textarea')!.value).toBe(`Hello\n\n${DRAFT}`);
+    expect(rpc.mock.calls.some(([m]) => m === 'chat.send')).toBe(false);
   });
 });

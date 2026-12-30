@@ -4,6 +4,9 @@
  */
 export * from './format';
 export * from './schedule';
+export * from './scheduleSentence';
+export * from './scheduleWords';
+export * from './planning';
 export * from './groups';
 export * from './handoff';
 export * from './botNames';
@@ -13,6 +16,7 @@ export * from './workflowFolders';
 export * from './workflowFile';
 export * from './workflowTemplates';
 export * from './workflowChat';
+export * from './workflowChatLog';
 export * from './workflowFields';
 export * from './workflowSend';
 export * from './threadList';
@@ -83,6 +87,8 @@ export * from './i18n';
 export * from './turnFailure';
 export * from './stepFailure';
 export * from './backups';
+export * from './storagePick';
+export * from './connectorText';
 export * from './fileKinds';
 export * from './model';
 export * from './dither';

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PROVIDER_PRESETS } from '@appubot/connections';
 import type { PlanOption, Provider } from '@appubot/protocol';
 import { MOCK_REGISTRY, MOCK_UNAVAILABLE } from '../../dev/mockRegistry';
-import { buildAddCatalog, isAdded, isLocked, isUnavailable, planItem, searchAdd } from './addCatalog';
+import { buildAddCatalog, isAdded, isLocked, isUnavailable, isWayLocked, planItem, searchAdd } from './addCatalog';
 
 const builtin = (id: string, name: string): Provider => ({ id, name, builtin: true, enabled: id !== 'grok' } as Provider);
 const PROVIDERS = [builtin('claude-code', 'Claude Code'), builtin('codex', 'Codex'), builtin('grok', 'Grok'), builtin('copilot', 'GitHub Copilot'), builtin('cursor', 'Cursor'), builtin('opencode', 'OpenCode')];
@@ -81,6 +81,16 @@ describe('what the account’s plan doesn’t have', () => {
     expect(isLocked(at([{ ...builtin('claude-code', 'Claude Code'), locked: true }], 'claude'), [plan({ plan: 'claude', locked: true })])).toBe(false);
     expect(isLocked(at([], 'copilot'), [plan({ locked: true, connection: { plan: 'copilot', state: 'connected', account: null, tier: null, connectedAt: 1, lastUsedAt: null } })])).toBe(false);
     expect(isLocked(at([{ ...cursor, locked: true, auth: { state: 'logged_in', checkedAt: 1 } }], 'cursor'))).toBe(false);
+  });
+
+  it('locks every key, server and agent of the person’s own on a plan without them, what can’t run here aside', () => {
+    const list = buildAddCatalog({ providers: [{ ...cursor, locked: true }], agents: MOCK_REGISTRY, unavailable: MOCK_UNAVAILABLE });
+    expect(list.filter((i) => !isLocked(i, [], true)).every(isUnavailable)).toBe(true);
+    for (const key of ['openrouter', 'opencode', 'lmstudio', 'server', 'command']) expect(isLocked(list.find((i) => i.key === key)!, [], true), key).toBe(true);
+    // one still signed in opens for it, its key way locked
+    const claude = at([{ ...builtin('claude-code', 'Claude Code'), locked: true, auth: { state: 'logged_in', checkedAt: 1 } }], 'claude');
+    expect(isLocked(claude, [], true)).toBe(false);
+    expect(claude.ways.map((w) => isWayLocked(w, [], true))).toEqual([false, true, false]);
   });
 
   it('never reads as added for an agent the plan doesn’t have, only for the person’s own key', () => {

@@ -37,7 +37,7 @@ beforeEach(async () => {
   call.mockImplementation(async (m: string) => (m === 'workflows.version' ? old : m === 'workflows.restore' ? { ...live, nodes: old.nodes, updatedAt: 9 } : undefined));
   rpc.mockImplementation(async (m: string) => (m === 'workflows.versions' ? [{ id: 'wfv_1', workflowId: 'wfl_a', kind: 'auto', at: 1_000 }] : undefined));
   localStorage.clear();
-  setState({ toasts: [], remembered: { [WORKFLOWS_KEY]: { at: 1, value: [live] } } } as never);
+  setState({ remembered: { [WORKFLOWS_KEY]: { at: 1, value: [live] } } } as never);
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);

@@ -18,6 +18,8 @@ import { CloudFakeBackend } from './cloudFake';
 let mac: Core;
 let root: string;
 let fake: CloudFakeBackend;
+let hidden = true;
+const raised: string[] = [];
 const st = { brain: false, wire: 404 as 200 | 404 | 403, ticket: 200 as 200 | 403, sandbox: 'none' as 'none' | 'starting' | 'ready', sandboxError: '', credits: false, shared: false };
 const asked: string[] = [];
 const ticketsFor: unknown[] = [];
@@ -77,7 +79,7 @@ const until = async (test: () => boolean, ms = 5_000): Promise<void> => {
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'appubot-brain-wire-'));
   fake = new CloudFakeBackend({ state: 'no-plan', pairing: async () => { throw new Error('no computer'); }, publicUrl: () => 'http://127.0.0.1:1' });
-  mac = createCore(base(join(root, 'mac'), { cloudBackendUrl: 'https://cloud.test/', cloudFetch: backend, windowHidden: () => true }));
+  mac = createCore(base(join(root, 'mac'), { cloudBackendUrl: 'https://cloud.test/', cloudFetch: backend, windowHidden: () => hidden, nativeNotify: (title) => { raised.push(title); return undefined; } }));
   await mac.start();
   const acc = mac.services.cloudAccount;
   const { state } = await acc.startSignIn();
@@ -126,6 +128,37 @@ describe('the brain’s gateway on the Mac’s account', () => {
     expect(mac.services.cloudAccount.brain.wired).toBe(true);
     // this core's own link to the gateway (the menu bar's and Hey Appu's cloud bots) is held too
     expect(mac.services.cloudAccount.link.on).toBe(true);
+  });
+
+  it('its notices go to the window as they come, with the cloud they are from; hidden, the OS raises them too', async () => {
+    const heard: unknown[] = [];
+    const off = mac.ctx.bus.on((e) => { if (e.event === 'cloudAccount.notice') heard.push(e.payload); });
+    const say = (mac.services.cloudAccount.link as unknown as { deps: { onNotice(n: unknown): void } }).deps.onNotice;
+    const n = { id: 'ntf_1', title: 'Scout', body: 'Which one?', level: 'warning', kind: 'question', threadId: 'thr_1', ts: 1 };
+    hidden = false;
+    say(n);
+    expect(raised).toEqual([]);
+    hidden = true;
+    say({ ...n, id: 'ntf_2' });
+    off();
+    expect(raised).toEqual(['Scout']);
+    const { ts: _ts, ...kept } = n;
+    expect(heard).toEqual([{ ...kept, computer: 'cloud' }, { ...kept, id: 'ntf_2', computer: 'cloud' }]);
+  });
+
+  it('a kind switched off here stays away: by what the cloud says it is about, else by its question or approval', async () => {
+    const s = mac.services.settings;
+    const before = s.get().notifications;
+    s.update({ notifications: { ...before, off: ['routine', 'question'] } });
+    raised.length = 0;
+    const say = (mac.services.cloudAccount.link as unknown as { deps: { onNotice(n: unknown): void } }).deps.onNotice;
+    const n = { id: 'ntf_1', body: 'x', level: 'success', threadId: 'thr_1', ts: 1 };
+    say({ ...n, title: 'A routine', about: 'routine' });
+    say({ ...n, title: 'A question', kind: 'question' });
+    say({ ...n, title: 'A reply', about: 'done' });
+    say({ ...n, title: 'From before' });
+    s.update({ notifications: before });
+    expect(raised).toEqual(['A reply', 'From before']);
   });
 
   it('a ticket for the window is the gateway socket’s address, and this Mac’s pairing id is its device', async () => {

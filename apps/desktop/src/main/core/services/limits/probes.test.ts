@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadSqlite } from '../usageSqlite';
 import {
-  CURSOR_API_ENDPOINT, KIMI_CODE_BASE_URL, OPENCODE_GO_USAGE_URL, cursorAuthFile, cursorUsage, kimiManagedProvider, kimiUsage, kimiUsageUrl, openCodeConsoleKey, openCodeGoUsage, openCodeKeys,
+  CURSOR_API_ENDPOINT, KIMI_CODE_BASE_URL, OPENCODE_GO_USAGE_URL, codexRateLimits, cursorAuthFile, cursorUsage, kimiManagedProvider, kimiUsage, kimiUsageUrl, openCodeConsoleKey, openCodeGoUsage, openCodeKeys,
 } from './probes';
 
 /** a fetch that answers by URL and notes what it was asked, never the network */
@@ -25,6 +25,18 @@ let root: string;
 beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'appubot-probes-')); });
 afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const home = (name: string): string => { const h = join(root, name); mkdirSync(h, { recursive: true }); return h; };
+
+describe('an agent that ends before it reads', () => {
+  it.skipIf(process.platform === 'win32')('is refused with its exit, and throws nothing by itself', async () => {
+    const cli = join(home('quits'), 'codex');
+    writeFileSync(cli, '#!/bin/sh\nexec 0<&-\nsleep 0.2\necho gone >&2\nexit 3\n', { mode: 0o755 });
+    const loose: unknown[] = [];
+    const hear = (e: unknown) => { loose.push(e); };
+    process.on('uncaughtException', hear);
+    try { await expect(codexRateLimits({ cli, env: { PATH: process.env.PATH }, cwd: root } as never)).rejects.toThrow('gone'); } finally { process.off('uncaughtException', hear); }
+    expect(loose).toEqual([]);
+  });
+});
 
 describe('Cursor', () => {
   it('keeps its sign-in where the CLI does on each OS', () => {

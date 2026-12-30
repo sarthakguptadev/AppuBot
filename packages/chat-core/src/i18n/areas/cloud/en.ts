@@ -214,7 +214,6 @@ export const en = {
   'cloud.teams.takeBackAsk': 'Take back the invite to {email}?',
   'cloud.teams.removeAsk': 'Remove {email}?',
   'cloud.teams.linkStops': 'Its link stops working.',
-  'cloud.teams.theyLose': 'They lose {team} at once on every device. What they made stays with the team.',
   'cloud.teams.takeBack': 'Take back',
   'cloud.teams.remove': 'Remove',
   'cloud.teams.dropSeat': 'Also drop their seat',
@@ -263,14 +262,12 @@ export const en = {
   'cloud.teams.logins.shared': 'Shared for the team',
   'cloud.teams.danger': 'Danger zone',
   'cloud.teams.leave': 'Leave {team}',
-  'cloud.teams.leave.desc': 'Your devices lose {computer} at once. What you made stays with the team.',
   'cloud.teams.leaveButton': 'Leave team',
   'cloud.teams.close': 'Close {team}',
   // {days} is a number of days in words, like “30 days”
   'cloud.teams.close.desc': 'Cancel the team’s plan in the billing page; it ends at the renewal, and the team’s computer is kept {days} after that, then deleted.',
   'cloud.teams.cancelPlan': 'Cancel team plan',
   'cloud.teams.leaveAsk': 'Leave {team}?',
-  'cloud.teams.leaveAsk.desc': 'Your devices lose {computer} at once. The bots, files and routines you made there stay with the team. An admin can invite you again.',
   // a team computer whose team name isn’t known yet
   'cloud.thisComputer.theTeam': 'the team',
   // Settings › Billing: a plan card’s band, badge and facts
@@ -1040,7 +1037,6 @@ export const en = {
   'brain.unsupported': 'Not on the cloud yet.',
   'brain.textOnly': 'Only text goes to the cloud for now.',
   'brain.chatGone': 'This chat is gone.',
-  'brain.open': 'Open',
   'brain.task.queued': 'Waiting for the computer',
   'brain.task.starting': 'Starting a computer',
   'brain.computer.starting': 'Starting',
@@ -1113,7 +1109,6 @@ export const en = {
   'brain.plan.expired': 'The code expired',
   'brain.plan.failed': 'Sign-in failed',
   'brain.plan.connected': '{name} connected',
-  'brain.plan.needsSignIn': '{name} needs a new sign-in',
   'brain.plan.disconnected': '{name} disconnected',
   // a cloud whose bots run in the cloud itself, with no computer of the person's own; {reason} and {error} are its own words
   'cloud.itself.unreachable': 'Can’t reach AppuBot Cloud',

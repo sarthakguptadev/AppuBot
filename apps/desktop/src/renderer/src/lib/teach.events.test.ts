@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Snapshot, TeachSession } from '@appubot/protocol';
 
 vi.mock('./native', () => ({ native: () => ({ version: '1' }) }));
-vi.mock('./platform', () => ({ MACHINE: 'Mac' }));
+vi.mock('./platform', () => ({ MACHINE: 'Mac', IS_WEB: false }));
 const status = vi.fn<() => Promise<TeachSession | null>>();
 vi.mock('./gateway', async (orig) => ({
   ...(await orig<typeof import('./gateway')>()),
@@ -22,7 +22,7 @@ const snapshot = { bots: [], threads: [], providers: [], pendingPermissions: [],
 const session = (s: TeachSession['status']): TeachSession => ({ id: 'teach_1', botId: 'bot_a', name: 'File invoices', goal: '', status: s, startedAt: 1, stepCount: 3, threadId: 'thr_t' });
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
-beforeEach(() => { status.mockReset(); setState({ teach: null, toasts: [], selectedThreadId: 'thr_open' }); });
+beforeEach(() => { status.mockReset(); setState({ teach: null, selectedThreadId: 'thr_open' }); });
 
 describe('teach sessions across a hello', () => {
   it('a recording still running shows again', async () => {
@@ -50,11 +50,10 @@ describe('teach sessions across a hello', () => {
 });
 
 describe('a skill learned', () => {
-  it('is said, without opening its chat, and the banner stays until dismissed', async () => {
+  it('opens nothing, and the banner that says so stays until dismissed', async () => {
     vi.useFakeTimers();
     setState({ teach: session('summarizing') });
     applyEvent('teach.updated', { ...session('done'), skillName: 'file-invoices' });
-    expect(getState().toasts.some((t) => t.level === 'success')).toBe(true);
     expect(getState().selectedThreadId).toBe('thr_open');
     vi.advanceTimersByTime(10_000);
     expect(getState().teach?.status).toBe('done');

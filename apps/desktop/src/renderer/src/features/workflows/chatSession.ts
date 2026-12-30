@@ -1,19 +1,11 @@
-// A workflow chat's own bookkeeping, apart from the screen: what each turn changed (a card of the steps it touched, its
-// board before and after, undone or not, kept while the app runs), the lines saying the model changed, how they sit
-// among the messages, and whether a card can still be undone.
+// A workflow chat's own bookkeeping, apart from the screen: its cards, model lines, unread count and draft, kept while
+// the app runs. How they sit among the messages and what can be undone is chat-core's (`workflowChatLog.ts`).
 import type { FileAttachment, Message, WorkflowNode } from '@appubot/protocol';
-import { stepLabel as toolStepLabel, t as tr, touchedIds, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
+import { t as tr, workflowWorkingOn, type WorkflowChangeItem, type WorkflowChatCard, type WorkflowChatNote } from '@appubot/chat-core';
 
-export interface ChatCard {
-  id: string;
-  /** the reply it follows (null: before any) */
-  anchorId: string | null;
-  items: WorkflowChangeItem[];
-  undone: boolean;
-  before: WorkflowBoard;
-  after: WorkflowBoard;
-}
-export interface ChatNote { id: string; anchorId: string | null; model: string }
+export { withWorkflowChatNote as withNote, workflowChatEntries as chatEntries, workflowMessageShown as shownMessage, workflowMessageText as messageText, workflowUndoBlocked as undoBlocked } from '@appubot/chat-core';
+export type ChatCard = WorkflowChatCard;
+export type ChatNote = WorkflowChatNote;
 
 /** what the cursors play: the bot at work (on the steps the message was about, and its edits so far), its change landed, or nothing */
 export interface CursorRun {
@@ -44,50 +36,8 @@ export function moveKept(from: string, to: string): void {
   kept.delete(from);
 }
 
-/** A card can't be undone (or redone) while a later card still in place touched one of its steps or connections. */
-export function undoBlocked(cards: readonly ChatCard[], id: string): boolean {
-  const i = cards.findIndex((c) => c.id === id);
-  if (i < 0) return true;
-  const mine = touchedIds(cards[i]!.before, cards[i]!.after);
-  return cards.slice(i + 1).some((c) => !c.undone && [...touchedIds(c.before, c.after)].some((x) => mine.has(x)));
-}
-
-/** A model-changed line: after the last reply, taking the place of one already there. Nothing before the first message. */
-export function withNote(notes: readonly ChatNote[], note: ChatNote, hasMessages: boolean): ChatNote[] {
-  if (!hasMessages) return [...notes];
-  const last = notes.at(-1);
-  return last && last.anchorId === note.anchorId ? [...notes.slice(0, -1), note] : [...notes, note];
-}
-
-export type ChatEntry =
-  | { key: string; message: Message }
-  | { key: string; card: ChatCard }
-  | { key: string; note: ChatNote };
-
-/** The log in order: each message, then the cards and lines that follow it; those whose message is gone (or none) last. */
-export function chatEntries(messages: readonly Message[], cards: readonly ChatCard[], notes: readonly ChatNote[]): ChatEntry[] {
-  const known = new Set(messages.map((m) => m.id));
-  const after = (anchor: string | null): ChatEntry[] => {
-    const here = (a: string | null) => a === anchor || (anchor === null && a !== null && !known.has(a));
-    return [...cards.filter((c) => here(c.anchorId)).map((card) => ({ key: card.id, card })), ...notes.filter((n) => here(n.anchorId)).map((note) => ({ key: note.id, note }))];
-  };
-  return [...messages.flatMap((m) => [{ key: m.id, message: m }, ...after(m.id)]), ...after(null)];
-}
-
-/** a message's words as the chat shows them */
-export const messageText = (m: Pick<Message, 'parts'>): string => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n').trim();
-
-/** A message has something to show: words or files (a reply still at work with nothing said yet shows in the header). */
-export const shownMessage = (m: Message): boolean => !!messageText(m) || m.parts.some((p) => p.type === 'file' || p.type === 'image' || (p.type === 'question' && m.role === 'agent')) || (m.role === 'agent' && m.status === 'error');
-
-/**
- * What the bot is doing, for the header and the cursor while it works: its latest tool in the words the chat's working
- * row uses ("Reading a workflow", "Adding a step"), else "Working on the workflow"; never a tool's own name.
- */
-export function workingOn(m: Message | undefined): string | undefined {
-  const last = m?.parts.at(-1);
-  return last?.type === 'tool_call' ? toolStepLabel(last) ?? tr('workflows.chat.working') : undefined;
-}
+/** What the bot is doing, for the header and the cursor while it works, else "Working on the workflow" */
+export const workingOn = (m: Message | undefined): string | undefined => workflowWorkingOn(m, tr('workflows.chat.working'));
 
 /** a step's name as the chat shows it */
 export const stepLabel = (n: Pick<WorkflowNode, 'name' | 'kind'>, kindName: (k: WorkflowNode['kind']) => string): string => n.name?.trim() || kindName(n.kind);

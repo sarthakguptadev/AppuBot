@@ -76,7 +76,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
     setBusy({ done: 0, total: saves.length });
     try {
       await saveVaultItems(gateway(), saves, (done, total) => setBusy({ done, total }));
-      pushToast({ title: tr('vault.import.added', { logins: loginsCount(saves.length) }), body: tr('vault.import.deleteFile'), level: 'success' });
+      pushToast({ title: tr('vault.import.added', { logins: loginsCount(saves.length) }), body: tr('vault.import.deleteFile'), level: 'success', sticky: true });
       onDone();
     } catch (e) {
       setError(tr('vault.import.addFailed', { error: errorMessage(e) }));

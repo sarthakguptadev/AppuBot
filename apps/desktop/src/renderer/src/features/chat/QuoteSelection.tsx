@@ -52,6 +52,16 @@ export function selectedQuote(threadId: string): string {
   return inReply ? sel!.toString().trim().slice(0, QUOTE_MAX) : '';
 }
 
+/** A whole message as a quote: one longer than a quote may be ends at a word, with "…". */
+export function messageQuote(text: string): string {
+  const words = text.trim();
+  if (words.length <= QUOTE_MAX) return words;
+  const cut = words.slice(0, QUOTE_MAX - 1);
+  const end = cut.search(/\s\S*$/);
+  // no space near the end (a long link, a language written without them): cut there, never through an emoji
+  return `${(end > QUOTE_MAX * 0.8 ? cut.slice(0, end) : cut.replace(/[\uD800-\uDBFF]$/, '')).trimEnd()}…`;
+}
+
 /** Hands `text` to the composer as a quote above the next message. */
 export function sendQuote(threadId: string, text: string): void {
   window.dispatchEvent(new CustomEvent<QuoteRequest>(QUOTE_EVENT, { detail: { threadId, text } }));

@@ -4,15 +4,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { CloudAccountView, CloudInterval } from '@appubot/protocol';
 import { computerDisplayName, computerSlot, peopleText } from '@appubot/chat-core';
 import { X } from '../../components/ui/icons';
-import { Button, Dialog, useModalPresence } from '../../components/ui';
+import { Button, Dialog, SaidHere, useModalPresence, useSpot } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { buyCloud, changePlan, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
-import { cloudPhase, extraComputers, hasPersonalPlan, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
+import { cloudPhase, extraComputers, hasPersonalPlan, ownComputerName, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
-import { ownCloudName } from '../cloud/thisComputer';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
 import { changeWords, type Pending } from './Billing';
 import { plansFor, plansToBilling, type PlansShown } from './billingRoute';
@@ -46,6 +45,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null; open: boolean; onClose: () => void }) {
   const t = useT();
   const isTop = useModalPresence(open, onClose);
+  const said = useSpot('layer');
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef({ isTop, onClose });
   keys.current = { isTop, onClose };
@@ -77,6 +77,7 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
         <motion.div
           key="plans"
           ref={root}
+          {...said.here}
           role="dialog"
           aria-modal="true"
           aria-labelledby="plans-title"
@@ -92,6 +93,7 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
               <Button variant="ghost" size="icon" icon={X} className="no-drag" aria-label={t('common.close')} onClick={onClose} />
             </div>
           </div>
+          <SaidHere spot={said} look="strip" />
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 sm:px-10">
             <PlansBody shown={shown} onDone={onClose} />
           </div>
@@ -165,7 +167,7 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
   const [asking, setAsking] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const title = shown.kind === 'own' ? t('billing.chooser.own') : extra ? t('billing.chooser.team', { team: extra.name }) : entry ? t('billing.chooser.team', { team: entry.team.name }) : t('billing.chooser.theTeam');
-  const line = shown.kind === 'own' ? ownCloudName(view) : extra ? extra.name : entry ? computerDisplayName({ team: entry.team.name }) : undefined;
+  const line = shown.kind === 'own' ? ownComputerName(view) : extra ? extra.name : entry ? computerDisplayName({ team: entry.team.name }) : undefined;
   const used = entry?.team.used ?? 0;
   const blocked = entry && choice.members < used ? t('billing.chooser.blocked', { people: peopleText(used), team: entry.team.name }) : undefined;
 

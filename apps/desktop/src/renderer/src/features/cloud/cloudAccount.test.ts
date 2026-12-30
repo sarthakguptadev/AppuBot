@@ -14,6 +14,9 @@ let failSignOut = false;
 let failDelete = false;
 const openedLinks: string[] = [];
 
+/** the page runs in a browser (the desktop's core opens the pages itself) */
+const where = vi.hoisted(() => ({ web: true }));
+vi.mock('../../lib/platform', async (orig) => ({ ...(await orig<typeof import('../../lib/platform')>()), get IS_WEB() { return where.web; } }));
 vi.mock('../../lib/native', () => ({ native: () => ({ openExternal: async (url: string) => { openedLinks.push(url); } }) }));
 vi.mock('../../lib/gateway', async (orig) => {
   const real = await orig<typeof import('../../lib/gateway')>();
@@ -41,6 +44,16 @@ const signedIn = { signedIn: true } as CloudAccountView;
 beforeEach(() => {
   calls.length = 0;
   useCloud.setState({ view: signedIn, busy: {} });
+});
+
+describe('a page of the account', () => {
+  it('opens once: from the page in the web app, by the core in the desktop app', async () => {
+    const open = async () => { openedLinks.length = 0; await buyCloud('pro', 'monthly'); await addComputer('pro', 'monthly'); await openBilling(); return [...openedLinks]; };
+    refuseAdd = null;
+    expect((await open()).slice(0, 2)).toEqual(['https://checkout.test/x', 'https://checkout.test/more']);
+    where.web = false;
+    try { expect(await open()).toEqual([]); } finally { where.web = true; }
+  });
 });
 
 describe('buyCloud', () => {

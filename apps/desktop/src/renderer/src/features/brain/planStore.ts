@@ -172,12 +172,7 @@ export function watchPlanNotices(): () => void {
   });
   const offNotices = onBrainNotice((n) => {
     if (n.code !== 'plan_reconnect' || !n.plan) return;
-    const plan = n.plan;
     void loadPlans();
-    pushToast({
-      title: t('brain.plan.needsSignIn', { name: PLAN_NAMES[plan] }), level: 'warning',
-      actions: [{ label: t('brain.plan.reconnect'), primary: true, onClick: () => openPlan(plan) }],
-    });
   });
   return () => { offBrain(); offNotices(); };
 }

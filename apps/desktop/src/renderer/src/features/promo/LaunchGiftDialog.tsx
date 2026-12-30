@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { LAUNCH_URL, launchGift, GIFT_STEPS, giftCardOpensNow, giftEndsText, giftProgressText, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
 import { APPUBOT_AI_PROVIDER_ID, type Bot, type BotShape, type PromoStatus } from '@appubot/protocol';
-import { BotAvatar, Button, Dialog, Logo, Switch, cn, useDialogOpen, useModalPresence } from '../../components/ui';
+import { BotAvatar, Button, Dialog, Logo, SaidHere, Switch, cn, useDialogOpen, useModalPresence, useSpot } from '../../components/ui';
 import { ArrowRight, Check, ExternalLink, LogIn, Sparkles, X } from '../../components/ui/icons';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { errorMessage, rpc } from '../../lib/gateway';
@@ -119,6 +119,7 @@ export function LaunchGiftDialog() {
 function GiftScreen({ open, promo, onClose, onStarted }: { open: boolean; promo: PromoStatus | null; onClose: () => void; onStarted: () => void }) {
   const busy = promo?.state === 'starting';
   useModalPresence(open, busy ? undefined : onClose);
+  const said = useSpot('layer');
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !busy) { e.preventDefault(); onClose(); } };
@@ -134,12 +135,13 @@ function GiftScreen({ open, promo, onClose, onStarted }: { open: boolean; promo:
     <AnimatePresence>
       {open && shown ? (
         <motion.div
-          key="launch-gift" role="dialog" aria-modal="true" aria-label={launchGift().eyebrow}
+          key="launch-gift" {...said.here} role="dialog" aria-modal="true" aria-label={launchGift().eyebrow}
           className="drag fixed inset-0 z-[72] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
           <Backdrop />
           <TopBar promo={shown} onClose={busy ? undefined : onClose} />
+          <SaidHere spot={said} look="strip" />
           {shown.state === 'on'
             ? <GiftOn promo={shown} onClose={onClose} />
             : <GiftSteps promo={shown} onStarted={onStarted} />}

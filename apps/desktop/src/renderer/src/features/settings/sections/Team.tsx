@@ -4,6 +4,7 @@ import type { CloudAccountView, CloudTeamView } from '@appubot/protocol';
 import { SettingsSegmented } from '../../../components/ui';
 import { loadTeam, useCloud } from '../../cloud/cloudAccount';
 import { DangerGroup, InviteDialog, LoginsGroup, PeopleGroup, SeatsDialog, TeamHeader } from '../../cloud/CloudTeams';
+import { brainOwnView, ownComputerName } from '../../cloud/cloudView';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { SectionLoading, SettingsEmptyState } from './shared';
 import { useStore } from '../../../lib/store';
@@ -20,7 +21,7 @@ import { useT } from '../../../lib/i18n';
  */
 /** a team's computer by name, or the person's own ("Sarthak’s Cloud Computer") */
 export const ownName = (view: CloudAccountView, x: CloudTeamView): string =>
-  (x.team.workspace && x.team.id === view.account?.id && view.account.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: x.team.name }));
+  (x.team.workspace && x.team.id === view.account?.id && brainOwnView(view) ? ownComputerName(view) : x.team.workspace && x.team.id === view.account?.id && view.account.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: x.team.name }));
 
 export function TeamSection() {
   const tr = useT();

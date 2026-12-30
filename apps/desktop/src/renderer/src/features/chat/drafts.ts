@@ -63,6 +63,9 @@ export class DraftStore {
 export const drafts = new DraftStore(() => (typeof localStorage === 'undefined' ? null : localStorage));
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => drafts.flush());
 
+/** words were added to a chat's draft from elsewhere (`detail`: its key): a composer open on it shows them */
+export const DRAFT_EVENT = 'appubot:draft';
+
 /** what else a draft holds: kept per chat while the app runs */
 export interface DraftExtras { images: PendingImage[]; paths: string[]; files: File[]; quotes: string[] }
 const extras = new Map<string, DraftExtras>();

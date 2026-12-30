@@ -21,7 +21,6 @@ import { BotAvatar, Button, Checkbox, Icon, SettingsSegmented, Spinner, Switch, 
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { useMacName } from '../../lib/macName';
 import { native } from '../../lib/native';
-import { pushToast } from '../../lib/store';
 import { cloudClientReady, useCloudLink } from '../cloud/cloudClient';
 import { useCloudUpToDate, useThisComputer } from '../cloud/thisComputer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -31,6 +30,7 @@ import { TRANSFER_CONTROL_TITLE, TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANS
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
 import { t, tn, useT } from '../../lib/i18n';
+import { pushDone } from '../../lib/done';
 
 const isOld = (e: unknown): boolean => /unknown[_ ]method/i.test(errorMessage(e));
 const needsUpdateHere = (): string => t('transfer.needsRestart');
@@ -185,7 +185,7 @@ export function GitCarryGroup() {
       const token = mac.hasToken ? (await localGateway().call('github.localToken', {})).token : undefined;
       const g = await there();
       setDst(await g.call('github.setup', { ...(mac.name ? { name: mac.name } : {}), ...(mac.email ? { email: mac.email } : {}), ...(token ? { token } : {}) }, { timeoutMs: 60_000 }));
-      pushToast({ title: token ? tr('transfer.git.setUpGh') : tr('transfer.git.setUp'), level: 'success' });
+      pushDone({ title: token ? tr('transfer.git.setUpGh') : tr('transfer.git.setUp'), level: 'success' });
     } catch (e) {
       setError(tr('transfer.git.setupFailed', { error: errorMessage(e) }));
     } finally {
@@ -205,7 +205,7 @@ export function GitCarryGroup() {
   };
   const copyKey = async () => {
     if (!dst?.sshKey) return;
-    try { await navigator.clipboard.writeText(dst.sshKey); pushToast({ title: tr('transfer.git.copied'), level: 'success' }); } catch { /* the key is on screen to copy by hand */ }
+    try { await navigator.clipboard.writeText(dst.sshKey); pushDone({ title: tr('transfer.git.copied'), level: 'success' }); } catch { /* the key is on screen to copy by hand */ }
   };
 
   const who = (g: { name?: string; email?: string } | null) => (g?.name || g?.email ? [g.name, g.email && `<${g.email}>`].filter(Boolean).join(' ') : tr('transfer.git.notSet'));

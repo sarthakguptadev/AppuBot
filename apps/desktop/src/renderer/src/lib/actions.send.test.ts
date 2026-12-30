@@ -18,6 +18,7 @@ vi.mock('./gateway', async (orig) => {
 });
 
 import { GatewayError } from './gateway';
+import { resetSaid, useSaid } from './said';
 import { getState, mergeConversation, setState, touchConversation } from './store';
 import { answerQuestion, call, loadConversation, questionWaitingIn, sendMessage, usePendingAnswers } from './actions';
 
@@ -82,10 +83,11 @@ describe('a chat whose history can\'t be had', () => {
 
 describe('a refusal of what the plan doesn’t have', () => {
   it('opens the plans, with no error toast', async () => {
-    setState({ plans: null, toasts: [] });
+    resetSaid();
+    setState({ plans: null });
     answer = async () => { throw new GatewayError('plan_required', 'AI plans come with a paid plan.'); };
     expect(await call('providers.authenticate', { id: 'codex' })).toBeUndefined();
     expect(getState().plans).toEqual({ kind: 'auto' });
-    expect(getState().toasts).toEqual([]);
+    expect(useSaid.getState().list).toEqual([]);
   });
 });

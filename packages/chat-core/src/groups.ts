@@ -119,10 +119,24 @@ export function groupAuthorName(from: GroupAuthor, you = t('shared.group.you')):
   return from.name ?? t('shared.group.aBot');
 }
 
+/** What a room message says in one line: its words, else the names of the files it carries. */
+export function groupMessageLine(msg: Pick<GroupMessage, 'text' | 'files'>): string {
+  return msg.text.replace(/\s+/g, ' ').trim() || (msg.files ?? []).map((f) => f.name).join(', ');
+}
+
 /** The room's last line for lists ("Ada: On it."). */
-export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text'>): string {
+export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text' | 'files'>): string {
   const who = msg.from.kind === 'user' ? t('shared.group.you') : groupAuthorName(msg.from);
-  return t('shared.group.preview', { who, text: msg.text.replace(/\s+/g, ' ').trim() }).slice(0, 200);
+  return t('shared.group.preview', { who, text: groupMessageLine(msg) }).slice(0, 200);
+}
+
+/** how many of a message's files a bot is told by name */
+const FILES_NAMED = 10;
+/** The files a room message carries, as a bot reads of them: each by its name and the id that opens it, never what is in it. */
+function filesWords(files: GroupMessage['files']): string {
+  if (!files?.length) return '';
+  const named = files.slice(0, FILES_NAMED).map((f) => `${f.name.replace(/\s+/g, ' ').slice(0, 120)}, id ${f.id}`).join('; ');
+  return `[Attached ${files.length > 1 ? 'files' : 'file'}: ${named}${files.length > FILES_NAMED ? `; and ${files.length - FILES_NAMED} more` : ''}]`;
 }
 
 /**
@@ -130,12 +144,12 @@ export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text'>): string {
  * where it is, who is in the room, who speaks and the rules (its reply is posted; @Name to address; NO_REPLY to keep
  * quiet; keep it short; no loops).
  */
-export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot; members: readonly GroupBot[]; lead?: GroupBot; message: Pick<GroupMessage, 'from' | 'text' | 'hop'>; /** more room messages for the same bot, taken in one turn (two members reporting back) */ also?: readonly Pick<GroupMessage, 'from' | 'text' | 'hop'>[]; recent?: readonly Pick<GroupMessage, 'from' | 'text'>[]; /** the goal the group works toward on its own, when one is on */ goal?: { objective: string; turns: number; maxTurns: number } }): string {
+export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot; members: readonly GroupBot[]; lead?: GroupBot; message: Pick<GroupMessage, 'from' | 'text' | 'hop' | 'files'>; /** more room messages for the same bot, taken in one turn (two members reporting back) */ also?: readonly Pick<GroupMessage, 'from' | 'text' | 'hop' | 'files'>[]; recent?: readonly Pick<GroupMessage, 'from' | 'text' | 'files'>[]; /** the goal the group works toward on its own, when one is on */ goal?: { objective: string; turns: number; maxTurns: number } }): string {
   const others = o.members.filter((b) => b.id !== o.you.id).map((b) => `${b.name}${o.lead?.id === b.id ? ' (lead)' : ''}`);
   const role = o.lead?.id === o.you.id ? 'You lead this group: the user\'s messages come to you first; hand each part to the one member it needs with @Name (members answer one at a time, so name only who is needed; @everyone is for the rare notice all must hear), then report to the user in plain words when it is done (a message of yours with no @Name goes to the user alone).'
     : o.lead ? `${o.lead.name} leads this group: a message of yours with no @Name goes to ${o.lead.name}.` : 'Nobody leads this group: a message of yours with no @Name goes to the user only.';
   const who = (m: Pick<GroupMessage, 'from'>) => (m.from.kind === 'user' ? 'The user' : m.from.kind === 'system' ? 'AppuBot' : `The bot ${m.from.name ?? ''}`.trim());
-  const recent = o.recent?.length ? `\nEarlier in the room:\n${o.recent.map((m) => `- ${groupAuthorName(m.from, 'The user')}: ${m.text.replace(/\s+/g, ' ').trim().slice(0, 300)}`).join('\n')}\n` : '';
+  const recent = o.recent?.length ? `\nEarlier in the room:\n${o.recent.map((m) => `- ${groupAuthorName(m.from, 'The user')}: ${[m.text.replace(/\s+/g, ' ').trim().slice(0, 300), filesWords(m.files)].filter(Boolean).join(' ')}`).join('\n')}\n` : '';
   const all = [o.message, ...(o.also ?? [])];
   return [
     `[Group "${o.group.name}": you (${o.you.name}) work here with ${others.length ? others.join(', ') : 'nobody else yet'}; the user reads everything. ${role}`,
@@ -144,14 +158,14 @@ export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot
       : `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise. Don't ask a bot to ask you back: after ${GROUP_HOPS_MAX} messages between bots AppuBot pauses the room until the user writes.]`,
     recent,
     ...(all.length > 1 ? [`${all.length} messages came for you; answer them in one reply:`] : []),
-    ...all.map((m) => `${who(m)} wrote:\n${m.text}`),
+    ...all.map((m) => `${who(m)} wrote:\n${[m.text, filesWords(m.files)].filter(Boolean).join('\n')}`),
   ].join('\n');
 }
 
 /** Several room messages taken in one turn, as the bot's own group thread stores them: each with its author. */
-export function joinGroupMessages(msgs: readonly Pick<GroupMessage, 'from' | 'text'>[]): string {
+export function joinGroupMessages(msgs: readonly Pick<GroupMessage, 'from' | 'text' | 'files'>[]): string {
   if (msgs.length === 1) return msgs[0]!.text;
-  return msgs.map((m) => `${groupAuthorName(m.from, 'You')}: ${m.text}`).join('\n\n');
+  return msgs.map((m) => `${groupAuthorName(m.from, 'You')}: ${m.text || groupMessageLine(m)}`).join('\n\n');
 }
 
 /** What a bot is told with a direct message from another bot (`message_bot`), before the message itself. */

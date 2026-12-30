@@ -11,7 +11,6 @@ import { call as callOn, toastCallError } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { getState } from '../../lib/store';
 import { remember } from '../../lib/remembered';
-import { tellMade } from './madeToast';
 import { featureUsed } from '../../lib/analytics';
 import type { BoardDoc } from './boardOps';
 import type { BoardSaved } from './boardSync';
@@ -132,9 +131,7 @@ function putRun(raw: WorkflowRun): void {
 export function workflowUpdated(raw: Workflow): void {
   const w = asWorkflow(raw);
   if (!w) return;
-  const seen = keptList().some((x) => idOf(x) === w.id);
   putWorkflow(w, raw);
-  if (!seen) tellMade(w);
 }
 export function workflowDeleted(id: string): void {
   remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));

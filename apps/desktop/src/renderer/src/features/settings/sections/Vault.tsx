@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { VAULT_SECRETS, cardBrand, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
+import { VAULT_SECRETS, cardBrand, isAiKeyName, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
 import { ChevronDown, Contact, CreditCard, Eye, EyeOff, KeyRound, LockKeyhole, Unlock, type LucideIcon } from '../../../components/ui/icons';
 import { Button, Dialog, Field, Icon, Input, Menu, Textarea, cn } from '../../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../../components/ui/Tabs';
 import { call } from '../../../lib/actions';
+import { ui } from '../../../lib/store';
 import { useCloudUpToDate, useThisComputer } from '../../cloud/thisComputer';
 import { VAULT_TITLE } from '../nav';
+import { LockedButton, LockedMark, useOwnAiLocked } from '../../billing/Locked';
 import { t, useT } from '../../../lib/i18n';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
@@ -42,9 +44,10 @@ function itemLine(i: VaultItem): string {
 
 function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => void; onRemove: () => void }) {
   const t = useT();
+  const locked = useOwnAiLocked() && item.kind === 'apiKey' && isAiKeyName(item.envName);
   return (
     <div className={cn(SETTINGS_ROW, 'group flex items-center gap-3')}>
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none">
+      <button type="button" onClick={onOpen} className={cn('flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none', locked && 'opacity-55')}>
         <span className="ab-pill squircle flex size-control shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
           <Icon icon={kindOf(item.kind).icon} size={16} />
         </span>
@@ -53,6 +56,7 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
           <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{itemLine(item)}</span>
         </span>
       </button>
+      {locked ? <LockedMark size={14} /> : null}
       <Button size="xs" variant="ghost" onClick={onOpen}>{t('prefs.vault.edit')}</Button>
       <DeleteButton label={t('prefs.vault.remove', { name: item.name })} onConfirm={onRemove} />
     </div>
@@ -210,8 +214,11 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
   const [busy, setBusy] = useState(false);
   const setSecret = (f: VaultSecretField) => (v: string) => setSecrets((s) => ({ ...s, [f]: v }));
   const brand = secrets.number ? cardBrand(secrets.number) : item?.brand;
+  const ownAiLocked = useOwnAiLocked();
+  const locked = ownAiLocked && kind === 'apiKey' && isAiKeyName(envName);
 
   const save = async () => {
+    if (locked) return ui.openPlans();
     if (!name.trim()) return setError(t('prefs.vault.needName'));
     const missing = VAULT_SECRETS[kind].filter((f) => f !== 'cvc' && !item?.secrets.includes(f) && !secrets[f]?.trim());
     if (missing.length) return setError(kind === 'login' ? t('prefs.vault.needPassword') : kind === 'card' ? t('prefs.vault.needNumber') : t('prefs.vault.needKey'));
@@ -245,7 +252,8 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? t('prefs.common.save') : t('prefs.common.add')}</Button>
+          {locked ? <LockedButton variant="primary">{item ? t('prefs.common.save') : t('prefs.common.add')}</LockedButton>
+            : <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? t('prefs.common.save') : t('prefs.common.add')}</Button>}
         </>
       )}
     >
@@ -287,7 +295,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         {kind === 'apiKey' ? (
           <>
             <Field label={t('prefs.vault.envName')} hint={t('prefs.vault.envName.hint')}>
-              <Input value={envName} onChange={(e) => setEnvName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} placeholder="OPENAI_API_KEY" spellCheck={false} className="font-mono text-copy" />
+              <Input value={envName} onChange={(e) => setEnvName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} placeholder={ownAiLocked ? 'GITHUB_TOKEN' : 'OPENAI_API_KEY'} spellCheck={false} className="font-mono text-copy" />
             </Field>
             <Field label={t('prefs.vault.key')}><SecretInput item={item} field="key" value={secrets.key} onChange={setSecret('key')} placeholder="sk-…" /></Field>
           </>

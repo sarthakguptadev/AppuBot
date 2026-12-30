@@ -86,6 +86,16 @@ describe('request bodies', () => {
     expect(JSON.stringify(anthropicBody(REQ))).not.toContain('cache_control');
   });
 
+  it('keeps a late tool out of a Messages prompt until an answer opens it', () => {
+    const mark = { cache_control: { type: 'ephemeral' } };
+    const req: ModelRequest = { ...REQ, cache: true, messages: [...REQ.messages.slice(0, 2), { role: 'tool', toolCallId: 't1', content: 'dig is open', opens: ['dig'] }], tools: [...REQ.tools!, { name: 'dig', parameters: { type: 'object' }, late: true }] };
+    const body = anthropicBody(req);
+    expect(body.tools).toEqual([{ name: 'look', description: 'Looks', input_schema: REQ.tools![0]!.parameters, ...mark }, { name: 'dig', input_schema: { type: 'object' }, defer_loading: true }]);
+    expect((body.messages as { content: unknown[] }[]).at(-1)!.content).toEqual([{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'tool_reference', tool_name: 'dig' }], ...mark }]);
+    // the other shapes have no such thing: the tool is there from the start, and the answer is its words
+    for (const b of [chatBody(req), responsesBody(req)]) { expect(JSON.stringify(b.tools)).toContain('dig'); expect(JSON.stringify(b)).toContain('dig is open'); expect(JSON.stringify(b)).not.toMatch(/late|defer_loading|opens/); }
+  });
+
   it('gives a tool’s picture to the model in each shape', () => {
     const req: ModelRequest = { model: 'm', messages: [
       { role: 'user', content: 'Look' }, { role: 'assistant', content: [{ type: 'tool-call', id: 't1', name: 'shot', input: {} }, { type: 'tool-call', id: 't2', name: 'shot', input: {} }] },

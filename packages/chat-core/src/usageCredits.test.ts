@@ -10,8 +10,8 @@ const pro = (o: Partial<Credits> = {}): Credits => ({ left: 312.48, level: 'ok',
 const free = (left: number): Credits => ({ left, level: left ? 'ok' : 'empty', month: null, bought: 0, restricted: [{ left, total: 1, kinds: ['computer'] }] });
 
 describe('credits as numbers', () => {
-  it('whole from 10 up, to two decimals under it, never rounded up', () => {
-    expect([1000, 312.99, 10, 9.99, 0.62, 0.29, 0.009, 0].map((n) => creditsNumber(n, 'en'))).toEqual(['1,000', '312', '10', '9.99', '0.62', '0.29', '0', '0']);
+  it('to two decimals, never rounded up, so that one short reply shows', () => {
+    expect([1000, 499.97, 312.999, 10, 9.99, 0.62, 0.29, 0.009, 0].map((n) => creditsNumber(n, 'en'))).toEqual(['1,000', '499.97', '312.99', '10', '9.99', '0.62', '0.29', '0', '0']);
   });
   it('a change has its sign, and two decimals', () => {
     expect([500, -1.42, -12.5, 0].map((n) => creditsChange(n, 'en'))).toEqual(['+500', '-1.42', '-12.5', '0']);
@@ -23,7 +23,7 @@ describe('the balance', () => {
     const [m] = creditMeters(pro());
     expect(m).toMatchObject({ id: 'month', tone: 'ok' });
     expect(Math.round(m!.percent)).toBe(62);
-    expect(creditsLeftOf(m!)).toBe('312 of 500 left');
+    expect(creditsLeftOf(m!)).toBe('312.48 of 500 left');
     expect(creditsRenewal(pro(), NOW)).toBe(`Renews ${on}`);
     expect(creditsRenewal(pro({ month: { left: 1, total: 500, endsAt: ENDS, next: null } }), NOW)).toBe(`Ends ${on}`);
   });

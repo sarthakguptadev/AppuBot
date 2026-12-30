@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BackupModelSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  BackupModelSchema, NotifyAboutSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, RegistryUnavailableAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DeviceBrowserSchema, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
@@ -132,6 +132,11 @@ export const WORK_DEVICES_FEATURE = 'work-devices';
  * and takes a pick, only there.
  */
 export const BOT_COMPUTER_FEATURE = 'bot-computer';
+/**
+ * `group-files`: a computer that names it takes files into a group's room (`groups.send` with `attachments`); an app
+ * attaches files there only on such a computer.
+ */
+export const GROUP_FILES_FEATURE = 'group-files';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -882,10 +887,17 @@ export const Methods = {
    * room in their next turns; a member that already answered it keeps what it read in its own thread for the group.
    */
   'groups.deleteMessage': { params: z.object({ id: Id, chatId: Id.optional(), messageId: Id }), result: z.object({ ok: z.literal(true) }) },
-  /** the room's messages, newest last; `before`: older than this moment */
-  'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
-  /** the user posts to the room: @Name picks who answers (else the lead, or every member) */
-  'groups.send': { params: z.object({ id: Id, chatId: Id.optional(), text: z.string().min(1).max(20000), clientId: z.string().max(100).optional() }), result: GroupMessageSchema },
+  /** the room's messages, newest last; `before`: older than this moment; `deletedFiles`: as `threads.history` has it */
+  'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean(), deletedFiles: z.array(Id).optional() }) },
+  /**
+   * the user posts to the room: @Name picks who answers (else the lead, or every member). `attachments`: files sent to
+   * the computer before (`POST /api/files`), with words or alone, where the computer names `GROUP_FILES_FEATURE`.
+   */
+  'groups.send': {
+    params: z.object({ id: Id, chatId: Id.optional(), text: z.string().max(20000), attachments: z.array(FileAttachmentSchema.pick({ id: true })).optional(), clientId: z.string().max(100).optional() })
+      .refine((p) => !!(p.text || p.attachments?.length), { message: 'text or attachments is required' }),
+    result: GroupMessageSchema,
+  },
   /** stop every member's turn on the room and the bots' exchange */
   'groups.stop': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a group thread's goal (none named: the current thread's): pause or resume it, stop it, or clear a finished one away */
@@ -1528,7 +1540,8 @@ export const Events = {
    * `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an
    * approval). `botIds`: the bots it is about besides its chat's or group's (a workflow run's, a messenger's).
    */
-  'notification': z.object({ id: Id, title: z.string(), body: z.string(), person: z.string().optional(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), workflowStep: z.string().max(80).optional(), botIds: z.array(Id).optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  /** `about`: what a bot's notice is about, where the computer says it (each app leaves out the kinds switched off in it) */
+  'notification': z.object({ id: Id, title: z.string(), body: z.string(), person: z.string().optional(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), workflowStep: z.string().max(80).optional(), botIds: z.array(Id).optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), about: NotifyAboutSchema.optional().catch(undefined), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
   ...BrainGatewayEvents,

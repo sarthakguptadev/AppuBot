@@ -66,7 +66,9 @@ describe('rail', async () => {
   const { Sidebar } = await import('./Sidebar');
   const { useStore } = await import('../../lib/store');
   const rail = () => renderToStaticMarkup(createElement(Rail));
+  const { TabRow } = await import('./TabRow');
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
+  const topRow = () => renderToStaticMarkup(createElement(TabRow));
   const { computerFilterItems } = await import('./ComputerFilter');
   const { useComputers } = await import('../../features/cloud/ComputerMenu');
   const { useCloud } = await import('../../features/cloud/cloudAccount');
@@ -438,19 +440,19 @@ describe('rail', async () => {
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
   });
 
-  it('folds the sidebar to a strip of avatars with the button to open it again, and opens it again', async () => {
-    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
+  it('folds the sidebar to a strip of avatars, the window\'s top row having the button to open it again', async () => {
     fold.folded = true;
     try {
       const html = sidebar();
-      expect(html).toContain('aria-label="Expand sidebar"');
+      expect(html).not.toContain('aria-label="Expand sidebar"');
+      expect(topRow()).toContain('aria-label="Expand sidebar"');
       expect(html).not.toContain('Connect apps');
       expect(html).not.toContain('aria-label="Search"');
       expect(html).toMatch(/style="width:64px"/);
     } finally {
       fold.folded = false;
     }
-    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
+    expect(topRow()).not.toContain('aria-label="Expand sidebar"');
     expect(sidebar()).toContain('aria-label="Search"');
   });
 });

@@ -4,17 +4,16 @@ import { currentChat, ownThread, type PermissionRequest } from '@appubot/protoco
 import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, SaidHere, cn, useSpot } from '../../components/ui';
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 import { ApprovalBar } from './ApprovalBar';
 import { HeldBar } from './HeldBar';
 import { LimitNotice, useLimitNotice } from './LimitNotice';
 import { GoalBar } from './GoalBar';
 import { ChatHeader } from './ChatHeader';
-import { PageTop, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
+import { PageTop, PageHistoryNav, CHAT_FRAME } from '../../components/layout/PageHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
@@ -27,6 +26,7 @@ import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
 import { VoiceDownloadNotice, useVoiceDownload } from '../voice/DownloadNotice';
 import { Transcript } from './Transcript';
+import { useSponsored } from './SponsoredCard';
 import { useDockHeight } from './dockHeight';
 import { SetupPill, SuggestionPills } from './Suggestions';
 import { ThreadSearch } from './ThreadSearch';
@@ -94,10 +94,10 @@ function NotificationsPill({ onDismiss, chip, index }: { onDismiss: () => void; 
   return <SetupPill chip={chip} index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
 }
 
-/** the top of the card with no chat in it: back and forward, unless the window's row of tabs has them (TabRow.tsx) */
+/** the top of the card with no chat in it: back and forward, in a narrow window; else the window's row of tabs has them (TabRow.tsx) */
 function EmptyTop({ title }: { title: string }) {
   const narrow = useStore((s) => s.narrow);
-  return TAB_ROW && !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} titleHidden lead={<PageHistoryNav />} />;
+  return !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} lead={<PageHistoryNav />} />;
 }
 
 /**
@@ -109,7 +109,6 @@ export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const overPicture = useChatBackgroundOn();
-  const panelOpen = useStore((s) => s.rightOpen);
   // every chat's tab closed while bots or rooms remain: none is open, rather than the first bot's welcome
   const anyChat = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
   const thread = useStore(selectSelectedThread);
@@ -237,11 +236,13 @@ export function ThreadView() {
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
   const dock = useDockHeight();
+  const said = useSpot('chat', threadId ?? `bot:${botId ?? ''}`);
+  const sponsored = useSponsored(thread, bot);
 
   // no chat open on a cloud its plan has paused: that, not an empty page or a first bot to make
   if (!bot && cloudPaused) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t(pausedTitle(cloudPaused))} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden"><PausedCloud /></div>
       </div>
@@ -249,7 +250,7 @@ export function ThreadView() {
   }
   if (!bot && anyChat) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t('chat.tabs.none')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <EmptyState className="flex-1 pb-20" title={t('chat.tabs.none')} />
@@ -259,7 +260,7 @@ export function ThreadView() {
   }
   if (!bot) {
     return (
-      <div className={chatFrame(panelOpen)}>
+      <div className={CHAT_FRAME}>
         <EmptyTop title={t('chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <FirstBot />
@@ -300,7 +301,7 @@ export function ThreadView() {
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the bot's header
     // `chat-identity-frame`: no bar over the chat, only the bot floating at its top (ChatHeader, chatIdentity.css)
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    <div {...said.here} className={cn(CHAT_FRAME, 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
     <ChatHeader bot={bot} thread={thread} />
     <div className={cn('page-panel chat-wallpaper relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
@@ -331,7 +332,7 @@ export function ThreadView() {
               <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : openProblem} />
             ) : (
               <>
-                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
+                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} sponsored={quiet ? sponsored : null} />
                 <ThreadSearch threadId={thread.id} />
                 <QuoteSelection threadId={thread.id} onAsk={ask} />
               </>
@@ -359,6 +360,7 @@ export function ThreadView() {
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} from={dockedFrom} keys={dockedFrom === undefined} /> : null}
                   {thread?.held && !docked.length ? <HeldBar key={`held-${thread.held.messageId}`} thread={thread} held={thread.held} bot={bot} /> : null}
                 </AnimatePresence>
+                <SaidHere spot={said} look="bar" />
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
               </div>
             </div>

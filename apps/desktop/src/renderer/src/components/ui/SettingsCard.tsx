@@ -2,6 +2,7 @@ import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from
 import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
+import { SaidHere, useSpot } from './Said';
 import { radioTarget } from './menuKeys';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
 
@@ -36,7 +37,13 @@ export const SETTINGS_ROW_BUTTON =
 
 /** Card shell for groups that draw their own rows. */
 export function SettingsCard({ children, className, divided = true }: { children: ReactNode; className?: string; divided?: boolean }) {
-  return <div className={cn(SETTINGS_CARD, divided && ROW_DIVIDERS, className)}>{children}</div>;
+  const said = useSpot('row');
+  return (
+    <div {...said.here} className={cn(SETTINGS_CARD, divided && ROW_DIVIDERS, className)}>
+      {children}
+      <SaidHere spot={said} className={SETTINGS_ROW} />
+    </div>
+  );
 }
 
 /**
@@ -46,12 +53,14 @@ export function SettingsCard({ children, className, divided = true }: { children
 export function CardRow({ icon, title, description, children, className, id }: {
   icon?: IconComponent; title: ReactNode; description?: ReactNode; children?: ReactNode; className?: string; id?: string;
 }) {
+  const said = useSpot('row');
   return (
-    <div id={id} className={cn(SETTINGS_ROW, 'flex items-center gap-3', className)}>
+    <div id={id} {...said.here} className={cn(SETTINGS_ROW, 'flex items-center gap-3', className)}>
       {icon ? <Icon icon={icon} size={16} className="shrink-0 self-start mt-0.5 text-muted" /> : null}
       <div className="min-w-0 flex-1 space-y-1">
         <div className={cn(SETTINGS_ROW_TITLE, 'flex min-h-5 items-center gap-1.5')}>{title}</div>
         {description ? <div className={SETTINGS_ROW_DESCRIPTION}>{description}</div> : null}
+        <SaidHere spot={said} />
       </div>
       {children ? <div className="flex shrink-0 items-center justify-end gap-2">{children}</div> : null}
     </div>

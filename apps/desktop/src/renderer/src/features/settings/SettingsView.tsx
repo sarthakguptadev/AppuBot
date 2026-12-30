@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
 import { ChevronLeft, Search, X } from '../../components/ui/icons';
 import './settings.css';
-import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, SettingsSize, cn, isDialogOpen } from '../../components/ui';
+import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, SaidHere, SettingsSize, cn, isDialogOpen, useSpot, type Spot } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { getState, settingsPartAnchor, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
 import { SETTINGS_PAGES, invitedTeam, settingsPage } from './nav';
@@ -188,7 +188,7 @@ function SettingsResults({ results, at, setAt, onPick }: {
 }
 
 /** The page: its title (✕ sits at the overlay's top right), then its sections scrolling below it. */
-function SettingsContent() {
+function SettingsContent({ said }: { said: Spot }) {
   const t = useT();
   const section = useStore((s) => s.settingsSection) ?? 'general';
   const target = useStore((s) => s.settingsTarget);
@@ -227,10 +227,11 @@ function SettingsContent() {
           {/* the title alone (what is on the page stays its tooltip and the search's) */}
           {inner ? null : <h1 title={page.description} className={cn(SETTINGS_PAGE_TITLE, 'truncate')}>{page.label}</h1>}
           <div ref={setHead} className="settings-inner-head -my-1 flex [--tile-on:var(--ab-content)] min-w-0 flex-1 items-center gap-3.5 empty:hidden" />
-          {/* every computer's bots showing: which computer a computer's page is, and where its changes go */}
-          {settingsPageIsComputers(section) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
+          {/* every computer's bots showing: which computer a computer's page is, and where its changes go; on a phone a view inside the page has the width for its own name */}
+          {settingsPageIsComputers(section) && !(narrow && inner) ? <ComputerPicker className="-my-0.5 shrink-0" /> : null}
         </header>
       </div>
+      <SaidHere spot={said} className="mx-auto w-full max-w-4xl shrink-0 px-8 pt-2" />
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
       <div ref={scroller} data-settings-scroller="" tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-scroll outline-none">
         <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[26px] pe-4 pb-9 ps-8">
@@ -253,6 +254,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 export function SettingsModal() {
   const t = useT();
   const open = useStore((s) => s.settingsSection !== null);
+  const said = useSpot('layer');
   const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = useSettingsShown();
@@ -280,6 +282,12 @@ export function SettingsModal() {
   // (on a phone that would bring the keyboard up over the list)
   const narrow = useStore((s) => s.narrow);
   const listed = useStore((s) => s.settingsList);
+  // closed, it goes back to where it was (a chat's message box), unless something has taken it since
+  useEffect(() => {
+    if (!open || narrow) return;
+    const was = document.activeElement;
+    return () => { if (was instanceof HTMLElement && was.isConnected && document.activeElement === document.body) was.focus({ preventScroll: true }); };
+  }, [open]);
   useEffect(() => { if (!open) setQuery(''); else if (!narrow) input.current?.focus({ preventScroll: true }); }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -337,6 +345,7 @@ export function SettingsModal() {
       <div aria-hidden data-leave="scrim" className={cn('ab-scrim absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
       <div
         ref={popup}
+        {...said.here}
         role="dialog"
         aria-modal="true"
         aria-label={t('common.settings')}
@@ -347,7 +356,8 @@ export function SettingsModal() {
       >
         {/* a narrow window has room for one of them: the list (with the search and what it finds), or the page picked */}
         {!narrow || listed ? <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} /> : null}
-        {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : !narrow || !listed ? <SettingsContent /> : null}
+        {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : !narrow || !listed ? <SettingsContent said={said} /> : null}
+        {searching || (narrow && listed) ? <div className="absolute inset-x-0 bottom-0"><SaidHere spot={said} look="strip" /></div> : null}
         <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={ui.closeSettings} className="settings-close absolute top-2.5 end-2.5" />
       </div>
       <LeaveCopy />

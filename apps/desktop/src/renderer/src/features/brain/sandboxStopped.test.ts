@@ -25,7 +25,7 @@ vi.mock('../../lib/gateway', async (orig) => ({
   }),
 }));
 
-const { getState } = await import('../../lib/store');
+const { useSaid } = await import('../../lib/said');
 const { useCloud } = await import('../cloud/cloudAccount');
 const { releaseScreen, retryScreen, useScreen, wantScreen } = await import('../cloud/screenSession');
 const { useSandbox } = await import('./brainSandbox');
@@ -40,7 +40,7 @@ describe('Open desktop on a computer on demand that can’t start', () => {
     refusal = new Error(words);
     wantScreen('viewer', { full: true });
     await vi.waitFor(() => expect(useScreen.getState()).toMatchObject({ phase: 'failed', why: words }));
-    expect(getState().toasts).toEqual([]);
+    expect(useSaid.getState().list).toEqual([]);
     expect(calls).toEqual(['cloudAccount.desktopLink', 'cloudAccount.sandbox', 'cloudAccount.sandboxComputers']);
 
     // the error is over, and the link fails for a reason of its own
@@ -50,7 +50,7 @@ describe('Open desktop on a computer on demand that can’t start', () => {
     expect(useScreen.getState().phase).toBe('linking');
     await vi.waitFor(() => expect(useScreen.getState().phase).toBe('failed'));
     expect(useScreen.getState().why).not.toBe(words);
-    expect(getState().toasts.map((t) => t.body)).toEqual(['The cloud is busy.']);
+    expect(useSaid.getState().list.map((t) => t.body)).toEqual(['The cloud is busy.']);
     expect(calls.filter((c) => c === 'cloudAccount.desktopLink')).toHaveLength(2);
     expect(useSandbox.getState().status?.phase).toBe('ready');
   });

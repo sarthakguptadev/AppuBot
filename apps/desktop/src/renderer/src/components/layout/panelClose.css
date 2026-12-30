@@ -1,7 +1,6 @@
 /* The side panel's round buttons (RightPanel.tsx, PanelPage.tsx): × in its top corner, over its content, and a page's way
-   back at the start of its top, on the same line. On Windows and Linux they sit below the window's own buttons. */
+   back at the start of its top, on the same line. */
 .app-panel { --panel-top: 10px; --panel-round: 28px; }
-html:is([data-platform='win32'], [data-platform='linux']) .app-panel { --panel-top: 40px; }
 html[data-narrow] .app-panel { --panel-top: 8px; --panel-round: 44px; }
 .panel-round {
   flex-shrink: 0; width: var(--panel-round); height: var(--panel-round); border-radius: 9999px; display: grid; place-items: center;

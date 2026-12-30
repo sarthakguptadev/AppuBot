@@ -325,6 +325,7 @@ export class ThreadStore {
   private dir: string;
   private debounceMs: number;
   private streamingSaveMs: number;
+  private readonly openedAt = Date.now();
   private o: Required<Omit<ThreadStoreOptions, 'debounceMs' | 'streamingSaveMs'>>;
 
   constructor(dataDir: string, private log: Logger = silentLogger, opts: ThreadStoreOptions = {}) {
@@ -382,14 +383,19 @@ export class ThreadStore {
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
       const messages = parseMessages(tf.messages);
-      const kept = withoutCitations(withoutMemoryLines(messages));
-      // memory lines and citation marks older versions left: the file is written without them
+      const kept = withoutCitations(withoutMemoryLines(messages)).map((m) => this.closed(m));
+      // memory lines and citation marks older versions left, a reply cut off: the file is written without them
       if (kept.length !== messages.length || kept.some((m, i) => m !== messages[i])) this.scheduleSave(id);
       return kept;
     } catch (e) {
       this.log.warn(`store: could not read thread ${id}`, String(e));
       return [];
     }
+  }
+
+  /** A reply still being written when AppuBot last stopped (a crash, a forced quit): nothing writes it any more. */
+  private closed(m: Message): Message {
+    return m.status === 'streaming' && m.updatedAt < this.openedAt ? { ...m, status: 'cancelled', stopReason: 'restarted' } : m;
   }
 
   private archiveDir(id: string): string { return join(this.dir, `${id}.archive`); }

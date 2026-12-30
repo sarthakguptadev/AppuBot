@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { LogIn } from '../../components/ui/icons';
 import { PRIVACY_URL, TERMS_URL } from '../../lib/links';
+import { SaidHere, useSpot } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { BotCrew } from '../onboarding/art';
@@ -23,6 +24,7 @@ function LinkText({ title, url }: { title: string; url: string }) {
  */
 export function SignInGate() {
   const t = useT();
+  const said = useSpot('page');
   const busy = useCloud((s) => !!s.busy.signIn);
   const error = useCloud((s) => s.view?.error);
   const [clicked, setClicked] = useState(false);
@@ -37,7 +39,8 @@ export function SignInGate() {
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-content">
-      <div className="drag absolute inset-x-0 top-0 h-12" />
+      <div className="drag h-12 shrink-0" />
+      <SaidHere spot={said} look="strip" />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-10 text-center">
         <motion.div {...rise(0, 12)} className="mb-8 [@media(max-height:640px)]:mb-5"><BotCrew /></motion.div>
         <motion.div {...rise(0.08, 8)}>

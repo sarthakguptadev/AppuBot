@@ -32,7 +32,7 @@ export function validHandle(typed: string): string | null {
 
 /** a device's own return address: the desktop app's link, Expo's while developing, or a web app's page */
 export function isImessageReturn(uri: string): boolean {
-  if (uri === IMESSAGE_SIGNED_IN_LINK || /^exps?:\/\/[^\s<>"']+$/i.test(uri)) return true;
+  if (uri.replace(/^appubot-dev:/, 'appubot:') === IMESSAGE_SIGNED_IN_LINK || /^exps?:\/\/[^\s<>"']+$/i.test(uri)) return true;
   let u: URL;
   try { u = new URL(uri); } catch { return false; }
   if (u.username || u.password || u.hash || u.search || !u.pathname.endsWith(IMESSAGE_SIGNED_IN_PATH)) return false;

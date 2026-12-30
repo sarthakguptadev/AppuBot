@@ -11,6 +11,7 @@ import type { EventName, Message, MethodName, MethodParams, MethodResult, Snapsh
 import { EntityOverlay, applyRestore, applySettled } from '@appubot/chat-core';
 import { toastCallError } from './actions';
 import { onActiveComputer, rpc } from './gateway';
+import { pressedHere } from './said';
 import { getState, setAfterServerWrite, setState, ui, type AppState } from './store';
 
 /** The store's lists an action can change. */
@@ -162,6 +163,7 @@ export async function optimistic<R>(
   changes: Change[], send: () => Promise<R>,
   opts: { errorTitle: string; answered?: (r: R) => { coll: Coll; entity: Entity } | undefined },
 ): Promise<R | undefined> {
+  const from = pressedHere();
   const seq = showChanges(changes);
   try {
     const r = await send();
@@ -169,7 +171,7 @@ export async function optimistic<R>(
     return r;
   } catch (e) {
     settleChange(seq, false);
-    toastCallError(e, opts.errorTitle);
+    toastCallError(e, opts.errorTitle, undefined, from);
     return undefined;
   }
 }

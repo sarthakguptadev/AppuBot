@@ -6,7 +6,7 @@
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, isDialogOpen } from '../ui';
+import { Icon, SaidHere, isDialogOpen, useSpot } from '../ui';
 import { ChevronLeft } from '../ui/icons';
 import { useHotkey } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -57,6 +57,7 @@ function Page({ open, still, title, onBack, returnTo, under, children }: {
   open: boolean; still: boolean; title: string; onBack: () => void; returnTo?: string; under: Layer; children: ReactNode;
 }) {
   const t = useT();
+  const said = useSpot('row');
   const ref = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   /** what had focus in the panel when the page opened */
@@ -86,13 +87,14 @@ function Page({ open, still, title, onBack, returnTo, under, children }: {
   useHotkey((e) => e.key === 'Escape' && !e.isComposing && !isDialogOpen() && !!ref.current?.contains(document.activeElement), onBack, open && !covered);
 
   return (
-    <section ref={ref} className="panel-page" data-open={open || undefined} data-still={still || undefined} data-covered={covered || undefined} aria-label={title} inert={!open || covered || undefined}>
+    <section ref={ref} {...said.here} className="panel-page" data-open={open || undefined} data-still={still || undefined} data-covered={covered || undefined} aria-label={title} inert={!open || covered || undefined}>
       <header className="panel-page-top">
         <button ref={back} type="button" aria-label={t('common.back')} onClick={onBack} className="panel-round no-drag" data-rtl-mirror>
           <Icon icon={ChevronLeft} size={18} />
         </button>
         <h2 className="panel-page-title">{title}</h2>
       </header>
+      <SaidHere spot={said} className="shrink-0 px-4 pb-2" />
       <div className="panel-page-body"><PanelLayer value={layer}>{children}</PanelLayer></div>
     </section>
   );

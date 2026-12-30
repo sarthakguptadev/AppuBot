@@ -667,7 +667,7 @@ export const en = {
   'prefs.import.clipboardEmpty': 'The clipboard is empty. Copy the assistant’s whole answer first.',
   // what was read, when it was pasted rather than a file: “Read the pasted answer”
   'prefs.import.pasted': 'the pasted answer',
-  'prefs.import.clipboardFailed': 'AppuBot couldn’t read the clipboard. Save the answer as a file and choose it instead.',
+  'prefs.import.clipboardFailed': 'AppuBot couldn’t read the clipboard. Click in the box and paste there.',
   'prefs.import.step.bot': 'Making the bot…',
   'prefs.import.step.memory': 'Its memory…',
   'prefs.import.step.routine': 'Routine: {name}',
@@ -681,7 +681,8 @@ export const en = {
   'prefs.import.messageFor': 'Message for {who}',
   'prefs.import.step2': '2. Bring its answer here',
   'prefs.import.choose': 'Choose file…',
-  'prefs.import.paste': 'Paste its answer',
+  'prefs.import.answerFrom': 'Answer from {who}',
+  'prefs.import.placeholder': 'Paste its answer here, or drop the file.',
   'prefs.import.read': 'Read {file}',
   'prefs.import.readFrom': 'Read {file} · from {from}',
   'prefs.import.step3_one': '3. Your bot',

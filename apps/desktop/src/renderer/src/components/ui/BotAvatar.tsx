@@ -26,8 +26,7 @@
  * sad, proud, love, nod, wave, appear) and reacts when clicked. A cat's ears, a robot's antenna, a flower's petals and
  * a star's points move on their own. All of it only on screen (data-seen), and none with Reduce motion.
  *
- * On the web a working bot in a small place (compact) moves its whole body (botBusy.ts) instead of wearing a spinner on
- * its corner; with Reduce motion it stands leaning with three still dots beside it (botAvatar.css, data-busy).
+ * A working bot in a small place (compact) moves its whole body (botBusy.ts); with Reduce motion it stands leaning with three still dots beside it (botAvatar.css, data-busy).
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Bot, BotAccessory, BotShape, Character } from '@appubot/protocol';
@@ -35,7 +34,6 @@ import {
   BOT_ACTS, BOT_BLINK_MS, BOT_CLICK_ACTS, BOT_GAZE, BOT_GLANCE_BEATS, BOT_IDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botBusy, botFace, botFaceDraw, botFaceGeo, botFilterDefs, botFinish, botHandoff, botMood, botPose, botShown, botTicker, busyMs, busyReach,
   characterKey, chiefBadgeSvg, motionSeed, type BotAct, type BotBusy, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood, type BotWork,
 } from '@appubot/chat-core';
-import { IS_WEB } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { isAway } from '../../lib/away';
 import { LATE_ACT_MS, useBotActs } from '../../lib/botActs';
@@ -44,7 +42,6 @@ import { fitBusy, startBusy, stopBusy } from './botBusy';
 import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from './botAvatarMotion';
 import { botSolidHtml, faceNodes } from './botSolid';
 import { cn } from './cn';
-import { Spinner } from './Spinner';
 
 // the motion's keyframes, once per document
 if (typeof document !== 'undefined' && !document.getElementById('ab-bot-motion')) {
@@ -397,7 +394,7 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   happy?: boolean;
   /** px */
   size?: number;
-  /** the corner badge (on the web only `needs-you` has one: a working bot moves); also sets the mood unless mood is given */
+  /** the corner badge (only `needs-you` has one: a working bot moves); also sets the mood unless mood is given */
   presence?: BotPresence;
   /** what it is doing (chat-core BotMood; a live turn's: botWorkMood) */
   mood?: BotMood;
@@ -434,16 +431,16 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   const clip = 'ab-bot-clip' + uid.replace(/[^\w-]/g, '');
   const look = useMemo(() => botAvatarLook(drawn, color, accessory), [key]);
   const middle = photoId ? 50 : look.middle;
-  // the room its box leaves under its lowest point: what stands it on something (the web's chat header)
+  // the room its box leaves under its lowest point: what stands it on something (the chat header)
   const under = Math.round(size * (50 + middle - (photoId ? 94 : look.base))) / 100;
   const corner = { x: look.visor.x + look.visor.w, y: look.visor.y - 5 + 50 - middle };
   const finish = botFinish(size);
   const html = useMemo(() => botSolidHtml({ look, middle, id: clip, pose: botPose('rest', happy), photo, finish }), [look, middle, clip, happy, photo, finish]);
-  const { shown, cheering, growing } = useShownMood(moodProp ?? botMood(presence), cheer && !still, cheerKey, IS_WEB && !!compact);
+  const { shown, cheering, growing } = useShownMood(moodProp ?? botMood(presence), cheer && !still, cheerKey, !!compact);
   const calmed = !!className?.split(/\s+/).includes('ab-bot-calm');
   const moving = !still && !photo && !calm?.matches && size >= 12;
   const working = shown === 'tool' ? work : undefined;
-  const busy = IS_WEB && compact && !still ? botBusy(shown, work) : undefined;
+  const busy = compact && !still ? botBusy(shown, work) : undefined;
   const busyMoves = busy && !calm?.matches && size >= 12 ? busy : undefined;
   useFace(ref, html, look, shown, !!compact, !!happy, moving, motionSeed(uid), working, !!busyMoves);
   useLookAt(ref, moving && !calmed && shown === 'rest' && size >= 16);
@@ -474,15 +471,12 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
         <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 start-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
       ) : null}
       {busy ? <span aria-hidden className="ab-bot-busy"><i /><i /><i /></span> : null}
-      {presence && !(IS_WEB && presence === 'working') ? (
+      {presence && presence !== 'working' ? (
         <span
           aria-hidden
-          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-[var(--ab-coat-solid,var(--ab-bg))]' : 'bg-attention', 'ab-dot')}
+          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', 'bg-attention ab-dot')}
           style={{ width: dot, height: dot }}
-        >
-          {/* working: a quiet grey spinner, not a coloured orb (the owner's call, 2026-12-17) */}
-          {presence === 'working' ? <Spinner size={dot} className="block text-muted" /> : null}
-        </span>
+        />
       ) : null}
       {children ? <span className="absolute" style={{ left: `${corner.x}%`, top: `${corner.y}%` }}>{children}</span> : null}
     </span>

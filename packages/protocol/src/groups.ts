@@ -8,7 +8,7 @@
  * before AppuBot pauses them.
  */
 import { z } from 'zod';
-import { FOLDER_NAME_MAX, GoalSchema, Id, Timestamp } from './entities';
+import { FOLDER_NAME_MAX, FileAttachmentSchema, GoalSchema, Id, Timestamp } from './entities';
 
 /**
  * One of a group's threads: the room starts a new conversation (`groups.newChat`) the way a bot starts a new thread,
@@ -79,6 +79,8 @@ export const GroupMessageSchema = z.object({
   groupId: Id,
   from: GroupAuthorSchema,
   text: z.string(),
+  /** the files it carries (`groups.send` with `attachments`); `text` may be empty then */
+  files: z.array(FileAttachmentSchema).optional(),
   /** its thread in the group (absent: the group's first thread, whose id is the group's) */
   chatId: Id.optional(),
   /** the members it names (@Name), who answer it */

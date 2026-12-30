@@ -7,7 +7,7 @@
 // its data with Allow and Don't allow (cardAsk.tsx).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, AppWindow, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
+import { AlertTriangle, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
@@ -18,13 +18,13 @@ import { dismissToast, getState, isSideView, pushToast, useStore } from '../../l
 import { pushDone } from '../../lib/done';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
-import { useWindowEntry } from './windowEntry';
 import { remember, useRemembered } from '../../lib/remembered';
 import { t as tr, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
-import { DashboardStart, askFor, draftTo, useBoardBot } from './DashboardStart';
+import { draftTo } from '../chat/draftTo';
+import { DashboardStart, askFor, useBoardBot } from './DashboardStart';
 import { TemplateMenu } from './TemplatePicks';
-import { NetworkAsk, SourceAsk } from './cardAsk';
+import { NetworkAsk, Refused, SourceAsk } from './cardAsk';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -71,7 +71,7 @@ function askBot(card: DashboardCard, text: string): void {
   if (isSideView()) {
     const name = getState().bots.find((b) => b.id === card.botId)?.name ?? '';
     rpc('chat.send', { botId: card.botId!, text }).then(
-      () => native().openInApp({ botId: card.botId! }),
+      () => native().openInApp({ botId: card.botId!, computer: 'local' }),
       (e: unknown) => pushToast({ title: tr('dashboard.askFailed', { name }), body: errorMessage(e) || tr('dashboard.tryAgain'), level: 'error' }),
     );
     return;
@@ -91,7 +91,7 @@ export function DashboardView() {
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
-    <PageFrame bare titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()} actions={<WindowButton />}>
+    <PageFrame titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
@@ -99,18 +99,6 @@ export function DashboardView() {
         {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
-  );
-}
-
-function WindowButton() {
-  const t = useT();
-  const open = useWindowEntry();
-  if (!open) return null;
-  const label = t('dashboard.openWindow');
-  return (
-    <Tooltip label={label} side="bottom">
-      <button type="button" aria-label={label} onClick={open} className="page-top-icon"><Icon icon={AppWindow} size={17} /></button>
-    </Tooltip>
   );
 }
 
@@ -335,7 +323,11 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
 }) {
   const t = useT();
   const bot = useStore((s) => (card.botId ? s.bots.find((b) => b.id === card.botId) : undefined));
-  const asking = !!card.source && !card.source.allowed;
+  const [again, setAgain] = useState(false);
+  const askingSource = card.source ? !card.source.allowed : again && !!card.refused;
+  const askingNetwork = card.network ? !card.network.allowed : again && !!card.refusedNetwork;
+  const refused = !again && !!(card.refused ?? card.refusedNetwork);
+  const answered = again ? () => setAgain(false) : undefined;
   const from = bot && card.request ? `${bot.name} · “${card.request}”` : bot ? bot.name : card.request ?? null;
   const options = t('dashboard.options', { title: card.title });
   const chosen = (act: () => void) => () => { playSound('select'); act(); };
@@ -344,7 +336,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
       label: t(`dashboard.size.${p.id}`), radio: true, checked: card.w === p.w && card.h === p.h, onSelect: chosen(() => onSize({ w: p.w, h: p.h })),
     })),
     'separator',
-    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title, id: card.id }))) }] : []),
+    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title }))) }] : []),
     ...(card.kind === 'app' ? [{ label: t('dashboard.reload'), icon: RotateCw, onSelect: chosen(() => reloadCard(card.id)) }] : []),
     { label: t('dashboard.remove'), icon: Trash2, onSelect: chosen(onRemove) },
   ];
@@ -383,12 +375,14 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
           />
         </header>
         <div className="relative min-h-0 flex-1">
-          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', asking && 'invisible')}>
+          {/* over a refusal's line a number's caption is left out where it has no room: it wraps into a column out of sight */}
+          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', askingSource && 'invisible', refused && card.kind === 'number' && 'overflow-hidden *:h-full *:flex-wrap')}>
             <CardBody card={card} />
           </div>
-          {asking ? <SourceAsk card={card} /> : null}
-          {card.network && !card.network.allowed ? <NetworkAsk card={card} /> : null}
+          {askingSource ? <SourceAsk card={card} onDone={answered} /> : null}
+          {askingNetwork ? <NetworkAsk card={card} onDone={answered} /> : null}
         </div>
+        {refused ? <Refused card={card} onAskAgain={() => setAgain(true)} /> : null}
         <button type="button" className="dash-corner" aria-label={t('dashboard.resizeCard', { title: card.title })} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" onPointerDown={onResize} onKeyDown={onResizeKey} />
       </article>
     </div>

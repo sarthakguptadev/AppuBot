@@ -1,7 +1,7 @@
 import { Activity, useEffect, useLayoutEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
-import { cn, isDialogOpen } from '../ui';
+import { SaidHere, cn, isDialogOpen, useSpot } from '../ui';
 import { useChatIsIn } from '../../lib/chatIsIn';
 import { useHotkey } from '../../lib/hooks';
 import { canUndoHere, undoHere } from '../../lib/done';
@@ -26,12 +26,12 @@ import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 import { TabRow } from './TabRow';
 import { StartPage } from './StartPage';
-import { isRailPage, takesList, type RailPage } from './railPages';
+import { isRailPage, type RailPage } from './railPages';
 import { toggleSidebar, useSidebarFold, watchListRoom } from './sidebarFold';
 import { useUpdateToast } from '../../features/update/updateToast';
-import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
+import { chatStepKey, goHistory, historyButton, historyKey, stepChat } from './chatNav';
 import { IS_MAC } from '../../lib/platform';
-import { TAB_ROW } from '../../lib/tabRow';
+import { useRemembered } from '../../lib/remembered';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
@@ -46,6 +46,7 @@ import { useWindowGlass } from '../../lib/windowGlass';
 import { watchNarrow } from '../../lib/narrow';
 import { watchBackSwipe } from './backSwipe';
 import { useRosters } from '../../features/cloud/rosters';
+import { WORKFLOWS_KEY, loadWorkflows } from '../../features/workflows/workflowsClient';
 import './narrow.css';
 
 /** the composer of the chat on screen: the last one in the window that can take the keys */
@@ -60,7 +61,7 @@ function useShortcuts(): void {
     const m = getState().modal;
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
-  // on the web, ⌘Z takes back what a notice's Undo would (lib/done.ts); a field being typed in keeps its own undo
+  // ⌘Z takes back the last thing done on this page that can be (lib/done.ts); a field being typed in keeps its own undo
   useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'z'
     && !isEditable(e.target) && !isEditable(document.activeElement) && !isDialogOpen() && canUndoHere(), undoHere);
   useHotkey((e) => is(e, 'settings'), () => openSettingsHere());
@@ -88,7 +89,6 @@ function useShortcuts(): void {
   });
   // back and forward through the chats opened (⌘[ ⌘] on a Mac, Alt+← Alt+→ elsewhere, and the mouse's side buttons);
   // ⌥⇧↑ ⌥⇧↓ the chat above or below in the list; ⌘⇧E a new bot. None of them while a dialog or a menu has the keys
-  useEffect(watchChatHistory, []);
   useHotkey((e) => !!historyKey(e, IS_MAC, document.documentElement.dir === 'rtl') && free(), (e) => goHistory(historyKey(e, IS_MAC, document.documentElement.dir === 'rtl')!));
   useEffect(() => {
     const on = (e: MouseEvent) => {
@@ -110,8 +110,8 @@ const free = (): boolean => !isDialogOpen() && !document.querySelector('[role=me
 /** a bot's chat or a room is on screen: no page in its place, Settings shut */
 const chatOnScreen = (): boolean => { const s = getState(); return !s.mainPage && s.settingsSection === null; };
 
-/** what is on screen has a tab: a chat, or in the row any page */
-const tabOnScreen = (): boolean => (TAB_ROW ? getState().settingsSection === null : chatOnScreen());
+/** what is on screen has a tab: a chat or any page */
+const tabOnScreen = (): boolean => getState().settingsSection === null;
 
 /** a text field or editor that has something typed in it */
 function typedIn(target: EventTarget | null): boolean {
@@ -197,6 +197,12 @@ function SettingsHost() {
   return wanted ? <SettingsModal /> : null;
 }
 
+/** The workflows, read once after launch: the mark on their button and tabs says one waits on you (features/workflows/openWorkflows.ts). */
+function WorkflowsKnown() {
+  useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  return null;
+}
+
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
@@ -213,7 +219,7 @@ export function MainLayout() {
   useAskNudge();
   // an update ready shows on the sidebar's card; with the sidebar off screen, as a toast
   const sidebarFolded = useSidebarFold((s) => s.folded);
-  useUpdateToast(!takesList(mainPage) && !sidebarFolded);
+  useUpdateToast(!sidebarFolded);
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame
@@ -268,18 +274,21 @@ export function MainLayout() {
   const anyAway = useRosters((s) => Object.values(s.lists).some((l) => l.bots.length > 0));
   const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
 
+  const said = useSpot('app', 'window');
+
   const shell = (
-    <div className={cn('app-shell flex', TAB_ROW ? 'min-h-0 flex-1' : 'h-full', narrow && 'flex-col-reverse')} data-view={view} data-lead={takesList(mainPage) ? 'rail' : sidebarFolded ? 'folded' : undefined}>
+    <div className={cn('app-shell flex min-h-0 flex-1', narrow && 'flex-col-reverse')} data-view={view}>
       {view === 'chat' ? null : <Rail />}
-      {/* beside every page under the row of tabs, one and the same; without it a rail page fills the window from the rail to its edge and the list steps aside */}
-      <Activity mode={(narrow ? view !== 'list' : takesList(mainPage)) ? 'hidden' : 'visible'}>
+      {/* beside every page, one and the same */}
+      <Activity mode={narrow && view !== 'list' ? 'hidden' : 'visible'}>
         <Sidebar />
       </Activity>
-      {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /></div> : null}
+      {view === 'list' ? <div className="shrink-0"><ReconnectBanner /><CloudSyncStrip /><SaidHere spot={said} look="strip" /></div> : null}
       <main className={cn('app-main flex min-w-0 flex-1 py-[3px] pr-[3px]', narrow && 'min-h-0', view === 'list' && 'hidden')}>
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden" data-page={mainPage && !cloudWaiting ? mainPage : undefined}>
           <ReconnectBanner />
           <CloudSyncStrip />
+          {view === 'list' ? null : <SaidHere spot={said} look="strip" />}
           <TeachBanner />
           {cloudWaiting ? <CloudPane /> : <StartDone page={mainPage} />}
           {pages.map((page) => (
@@ -289,7 +298,7 @@ export function MainLayout() {
               </div>
             </Activity>
           ))}
-          {(TAB_ROW ? searched : mainPage === 'search' && !cloudWaiting) ? (
+          {searched ? (
             <Activity mode={shown(mainPage === 'search')}>
               <div className="flex min-h-0 flex-1">
                 <SearchView key={screen} />
@@ -310,8 +319,9 @@ export function MainLayout() {
       <BrowserViewer />
       <MoveBotDialog />
       <SupportWidget />
+      {later ? <WorkflowsKnown key={screen} /> : null}
     </div>
   );
   // the open tabs over all of it (never in a narrow window, which has one thing on screen at a time)
-  return TAB_ROW ? <div className={cn('flex h-full flex-col', !narrow && 'app-tabbed')}>{narrow ? null : <TabRow />}{shell}</div> : shell;
+  return <div className={cn('flex h-full flex-col', !narrow && 'app-tabbed')}>{narrow ? null : <TabRow />}{shell}</div>;
 }

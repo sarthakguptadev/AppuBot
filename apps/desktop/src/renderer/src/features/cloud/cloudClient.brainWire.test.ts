@@ -75,6 +75,7 @@ class FakeSocket {
 }
 (globalThis as { WebSocket?: unknown }).WebSocket = FakeSocket;
 
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
 import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
@@ -201,6 +202,46 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
 
   const shared = { signedIn: true, paired: false, readAt: 1, teams: [{ team: { id: 'acc_sam', name: 'Sam' }, computer: { state: 'stopped', noticeSeq: 0 }, paired: true, brain: true }] };
 
+  describe('the first time it is on screen here', () => {
+    const own = { signedIn: true, paired: false, brain: true, brainWire: true };
+    const kept = new Map<string, string>();
+    const before = (globalThis as { localStorage?: unknown }).localStorage;
+    beforeEach(() => {
+      kept.clear();
+      (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } };
+      setState({ modal: null });
+    });
+    afterEach(() => { (globalThis as { localStorage?: unknown }).localStorage = before; setState({ modal: null }); });
+
+    it('it is welcomed, and never again', async () => {
+      useCloud.setState({ view: own as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+      setState({ modal: null });
+      await switchComputer('local');
+      await switchComputer('cloud');
+      expect(getState().modal).toBeNull();
+    });
+
+    it('a shared plan’s is welcomed by its name, on its own', async () => {
+      useCloud.setState({ view: { ...shared, ...own } as never, supported: true });
+      await switchComputer('cloud');
+      setState({ modal: null });
+      await switchComputer('cloud', 'acc_sam');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome', teamName: 'Sam' });
+    });
+
+    it('one stopped by its payment waits until it works', async () => {
+      useCloud.setState({ view: { ...own, account: { id: 'acc', email: 'a@b.c', status: 'on_hold', subscription: { status: 'on_hold', plan: 'pro' } }, computer: { state: 'none', noticeSeq: 0 } } as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toBeNull();
+      await switchComputer('local');
+      useCloud.setState({ view: own as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+    });
+  });
+
   it('a shared plan’s cloud: a ticket and files naming its account, no pairing, kept under its own copy', async () => {
     useCloud.setState({ view: shared as never, supported: true });
     await switchComputer('cloud', 'acc_sam');
@@ -239,14 +280,14 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     await tick();
     const off = watchCloudCopies();
     loads.length = 0;
-    setState({ toasts: [] });
+    resetSaid();
     FakeSocket.all.at(-1)!.onmessage?.({ data: JSON.stringify({ type: 'hello', ok: false, code: 'revoked', error: 'You’re no longer on this account.' }) });
     await tick();
     expect(loads).toEqual([true]);
     useCloud.setState({ view: { signedIn: true, paired: false, readAt: 2, teams: [] } as never });
     await tick();
     expect(activeComputer()).toBe('local');
-    expect(getState().toasts.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
+    expect(useSaid.getState().list.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
     // its plan ended (still listed, its bots no longer in the cloud): the same
     useCloud.setState({ view: shared as never });
     await switchComputer('cloud', 'acc_sam');

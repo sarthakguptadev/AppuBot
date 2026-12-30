@@ -47,6 +47,23 @@ describe('account pages', async () => {
     });
   }
 
+  it('on Free with bots in the cloud itself: Billing and Account name it, and nothing says its bots stop with this computer', () => {
+    Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), brain: true, brainWire: true, computer: undefined, teams: [] }, supported: true, busy: {} });
+    const page = (p: unknown) => words(renderToStaticMarkup(createElement(p as never)));
+    const billing = page(BillingSection);
+    expect(billing).toMatch(/Free\s+This (Mac|PC|computer)\s+AppuBot Cloud/);
+    expect(billing).not.toMatch(/is awake|Your own AppuBot computer/);
+    expect(page(AccountSection)).toMatch(/AppuBot Cloud\s+Free/);
+  });
+
+  it('the people on a plan whose bots run in the cloud itself: under that cloud’s name', () => {
+    const view = mockCloudView('team-admin') as { account: { id: string }; teams: { team: object }[] };
+    const mine = { ...view.teams[0]!, team: { ...view.teams[0]!.team, id: view.account.id, name: 'Sam', workspace: true } };
+    const at = (v: object) => { Object.assign(cloudState, { view: { ...view, teams: [mine], ...v }, supported: true, busy: {} }); return words(renderToStaticMarkup(createElement(TeamSection))); };
+    expect(at({ brain: true, brainWire: true, computer: undefined })).toContain('AppuBot Cloud');
+    expect(at({})).toMatch(/Cloud Computer/);
+  });
+
   it('Billing: no plan opens the Plans screen, with the site-style cards, Free first, Pro highlighted, Max no longer offered', () => {
     // the mock keeps one team for the whole run: no plan and no team here
     Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), teams: [] }, supported: true, busy: {} });

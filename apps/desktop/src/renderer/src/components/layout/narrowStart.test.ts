@@ -2,7 +2,6 @@
 /** A phone's web app starts on the bots' list, also when what the browser kept is there before the window is measured. */
 import { expect, it, vi } from 'vitest';
 
-vi.mock('../../lib/tabRow', () => ({ TAB_ROW: true }));
 
 it('starts on the list with the last chat’s tab kept', async () => {
   vi.stubEnv('VITE_APPUBOT_MOCK', '1');

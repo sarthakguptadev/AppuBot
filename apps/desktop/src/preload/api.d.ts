@@ -28,6 +28,8 @@ export interface AppuBotDesktopApi {
   getGateway(): Promise<{ url: string; token: string; deviceId: string }>;
   platform: 'darwin' | 'win32' | 'linux';
   version: string;
+  /** the scheme of the links that open this build: `appubot`, a dev build's `appubot-dev` */
+  linkScheme: string;
   openExternal(url: string): Promise<void>;
   /**
    * An agent's sign-in run on another computer that comes back to a port there (`DeviceLogin.relay`): listens on that
@@ -182,8 +184,8 @@ export interface AppuBotDesktopApi {
   floatIgnore(ignore: boolean): void;
   /** That window has something to show, or nothing (it hides, taking no clicks). */
   floatShow(show: boolean): void;
-  /** Opens a bot, a group's room (`chatId`: which of its threads) or the new bot dialog in the main window, in front of the app in use. */
-  openInApp(to: { botId: string } | { groupId: string; chatId?: string } | { newBot: true } | { chatId: string; computer: 'cloud' }): void;
+  /** Opens a bot, a group's room (`chatId`: which of its threads) or the new bot dialog in the main window, in front of the app in use. `computer`: the bot is this computer's, put on screen first; `draft`: words for the chat's message box, not sent. */
+  openInApp(to: { botId: string; computer?: 'local'; draft?: string } | { groupId: string; chatId?: string } | { newBot: true } | { chatId: string; computer: 'cloud' }): void;
   /** the main window only: the Dashboard in a window of its own (electron/dashboardWindow.ts), or the open one brought forward */
   openDashboardWindow(): void;
   /** The push-to-talk panel is done (sent, cancelled, or left): it hides until the shortcut comes again. */
@@ -228,7 +230,7 @@ export interface AppuBotDesktopApi {
    * on one app (`apps`: `id` its slug). The bots at the top of the screen open a bot or a group's room (`group`:
    * `groupId`, and `id` which of its threads) on the computer on screen.
    */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'group' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'group' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string; draft?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

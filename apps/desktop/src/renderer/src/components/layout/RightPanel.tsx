@@ -4,7 +4,7 @@ import './panelBoxes.css';
 import { useEffect, useRef, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { botAccentVars } from '@appubot/theme';
-import { Icon, Tooltip, cn } from '../ui';
+import { Icon, SaidHere, Tooltip, cn, useSpot } from '../ui';
 import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotComputerRow, useBotComputers } from '../../features/bots/BotComputerRows';
 import { BotHero } from '../../features/bots/BotHero';
@@ -25,7 +25,6 @@ import { PanelRow, PanelRows } from './PanelRows';
 import { ResizeHandle } from './ResizeHandle';
 import { closeRightPanel } from './closeRightPanel';
 import { FOLDED_WIDTH, useSidebarFold } from './sidebarFold';
-import { takesList } from './railPages';
 import { commandLabel } from '../../lib/keys';
 import { useT } from '../../lib/i18n';
 
@@ -97,14 +96,16 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
   const computers = screen ? all : [];
   const [host, setHost] = useState<HTMLElement | null>(null);
   const { covered, layer } = usePanelLayer(host);
+  const said = useSpot('row');
   // the page last open, kept while it slides away
   const last = useRef(page);
   if (page) last.current = page;
   const shown = last.current;
   const title = shown === 'browser' ? 'nav.panel.browser' : PAGES.find((p) => p.id === shown)?.label;
   return (
-    <div className="panel-side">
+    <div {...said.here} className="panel-side">
       <div className="panel-hero"><BotHero bot={bot} working={working} /></div>
+      <SaidHere spot={said} className="shrink-0 px-4 pb-2" />
       <div ref={setHost} className="panel-stack">
         <div className="panel-base" data-covered={covered || undefined} inert={covered || undefined}>
           <div className="panel-boxes panel-home">
@@ -157,7 +158,7 @@ export function RightPanel() {
   const wanted = useStore((s) => s.rightWidth);
   const narrow = useStore((s) => s.narrow);
   const folded = useSidebarFold((s) => s.folded);
-  const sidebar = useStore((s) => (takesList(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
+  const sidebar = useStore((s) => (folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
@@ -169,7 +170,7 @@ export function RightPanel() {
   return (
     // the chat's frame carried on (chatFrame) with no top bar: the panel's own rounded panel runs to the top, and a round
     // close button sits in its top corner (below Windows' and Linux's window buttons, panelClose.css)
-    <aside style={{ width, ...(bot && !inGroup ? botAccentVars(bot.color) : {}) }} className={cn('app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg', bot && !inGroup && 'bot-accent')}>
+    <aside style={{ width, ...(bot && !inGroup ? botAccentVars(bot.color) : {}) }} className={cn('app-panel page-frame chat-frame relative flex h-full shrink-0 flex-col text-fg', bot && !inGroup && 'bot-accent')}>
       <div className="page-panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Tooltip label={hideLabel} keys={inGroup ? undefined : commandLabel('panel')} side="bottom">
           <button type="button" aria-label={hideLabel} aria-expanded data-panel-toggle="" onClick={closeRightPanel} className="panel-close panel-round no-drag">

@@ -13,21 +13,21 @@ import { SERVER_CHECK_TIMEOUT_MS, type ServerCheck } from '@appubot/chat-core';
 /** by server id: the last check's answer, and the one being checked now (`busy`) */
 export const useServerChecks = create<{ checks: Record<string, ServerCheck>; busy: string | null }>()(() => ({ checks: {}, busy: null }));
 
-type Check = (info: Pick<CloudServerConnection, 'room' | 'key'>) => Promise<{ ok: boolean; ms?: number }>;
+type Check = (info: Pick<CloudServerConnection, 'room' | 'key' | 'relay'>) => Promise<{ ok: boolean; ms?: number }>;
 
 /** through the relay to the server's room, the key pinned at pairing (the person asked: no waiting out a cooldown) */
 const realCheck: Check = async (info) => {
   const macKey = fromBase64Url(info.key);
   if (!macKey || macKey.length !== 32) return { ok: false };
   retryRelaySoon(info.room);
-  return relayCheck(relaySession({ connectId: info.room, macKey }), { timeoutMs: SERVER_CHECK_TIMEOUT_MS });
+  return relayCheck(relaySession({ connectId: info.room, macKey, ...(info.relay ? { relayUrl: info.relay } : {}) }), { timeoutMs: SERVER_CHECK_TIMEOUT_MS });
 };
 let check: Check = realCheck;
 /** the dev mock's stand-in (null: the real check again) */
 export function setServerCheck(fn: Check | null): void { check = fn ?? realCheck; }
 
 /** Checks server `id`; true when it answered. Its answer is kept for its dot either way. */
-export async function checkServer(id: string, info: Pick<CloudServerConnection, 'room' | 'key'>, now: () => number = Date.now): Promise<boolean> {
+export async function checkServer(id: string, info: Pick<CloudServerConnection, 'room' | 'key' | 'relay'>, now: () => number = Date.now): Promise<boolean> {
   useServerChecks.setState({ busy: id });
   const r = await check(info).catch(() => ({ ok: false }));
   useServerChecks.setState((s) => ({

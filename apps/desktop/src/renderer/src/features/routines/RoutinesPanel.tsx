@@ -17,7 +17,7 @@ export async function runRoutineNow(r: Routine): Promise<void> {
   const thread = await call('routines.runNow', { id: r.id }, { errorTitle: t('routines.error.run') });
   if (!thread) return;
   setState((s) => ({ threads: upsertBy(s.threads, thread, byId) }));
-  pushDone({ title: t('routines.running', { name: r.name }), level: 'info', threadId: thread.id });
+  pushDone({ title: t('routines.running', { name: r.name }), level: 'info' });
   await openThread(thread.id);
 }
 

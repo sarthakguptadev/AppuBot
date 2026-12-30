@@ -214,6 +214,7 @@ pnpm install
 
 ```bash
 pnpm -C packages/mcp-bridge build                   # the tools bridge the bots use
+pnpm -C apps/desktop exec install-electron          # Electron itself, which pnpm install leaves out
 
 # Mac only: the Swift helper for screenshots, input and notifications
 cd native/appubot-helper
@@ -229,6 +230,12 @@ pnpm dev:desktop
 ```
 
 On a Mac, a development build runs as Electron, so macOS asks again for Accessibility, Screen Recording and the Microphone, and the switches you need are under Electron or your terminal app rather than AppuBot.
+
+To keep it apart from an AppuBot you have installed, give it its own data, bots folder and port. Links and sign-ins come back to it as `appubot-dev://`, so the installed app keeps its own:
+
+```bash
+APPUBOT_DATA_DIR=~/appubot-dev/data APPUBOT_BOTS_ROOT=~/appubot-dev/bots APPUBOT_PORT=7891 pnpm dev:desktop
+```
 
 #### 5. Check your changes
 
@@ -279,6 +286,7 @@ The companies that build and back AppuBot.
 <a href="https://hoody.com/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/hoody-dark.png"><img src="assets/readme/partners/hoody-light.png" alt="Computers by Hoody" height="64"></picture></a>
 <a href="https://www.databuddy.cc/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/databuddy-dark.png"><img src="assets/readme/partners/databuddy-light.png" alt="Analytics by Databuddy" height="64"></picture></a>
 <a href="https://www.chatwoot.com/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/chatwoot-dark.png"><img src="assets/readme/partners/chatwoot-light.png" alt="Customer support by Chatwoot" height="64"></picture></a>
+<a href="https://instabox.sh/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/instabox-dark.png"><img src="assets/readme/partners/instabox-light.png" alt="Cloud machines by InstaBox" height="64"></picture></a>
 </p>
 
 | Partner | What it does for AppuBot |
@@ -290,6 +298,7 @@ The companies that build and back AppuBot.
 | [Hoody](https://hoody.com/?ref=appubot) | Sponsors AppuBot with servers: full Linux computers for your AI, each reachable at a link, with Hoody AI built in. |
 | [Databuddy](https://www.databuddy.cc/?ref=appubot) | Analytics partner: cookieless analytics for visitors, events, funnels and retention, with error tracking and alerts. |
 | [Chatwoot](https://www.chatwoot.com/?ref=appubot) | Runs AppuBot's customer support: the open-source customer support platform with a shared inbox, live chat and a help center. |
+| [InstaBox](https://instabox.sh/?ref=appubot) | Cloud partner: AppuBot is built and tested on InstaBox, which gives every AI agent a full Linux machine of its own in the cloud. |
 
 **Want your product here?** Partners and sponsors get a post on X, a badge here and on [appu.bot/partners](https://appu.bot/partners), and a place in our ads. [Become a partner](mailto:sarthak@appubot.com?subject=Partnering%20with%20AppuBot).
 

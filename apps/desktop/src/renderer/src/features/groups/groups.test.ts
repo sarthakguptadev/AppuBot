@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Group, GroupMessage } from '@appubot/protocol';
 
 const rpcMock = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock }));
+const uploadMock = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock, gateway: () => ({ call: rpcMock }), uploadTo: uploadMock }));
 
 import { GatewayError } from '../../lib/gateway';
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
 
@@ -16,7 +18,9 @@ const room = () => getState().groupMessages.g1 ?? [];
 
 beforeEach(() => {
   rpcMock.mockReset();
-  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {}, toasts: [] });
+  uploadMock.mockReset();
+  resetSaid();
+  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {} });
 });
 
 describe('posting to a room', () => {
@@ -32,12 +36,31 @@ describe('posting to a room', () => {
     rpcMock.mockRejectedValue(new GatewayError('denied', 'no'));
     expect(await sendGroupMessage('g1', 'g1', 'hello')).toBe(false);
     expect(room()).toEqual([]);
-    expect(getState().toasts.length).toBe(1);
+    expect(useSaid.getState().list.length).toBe(1);
   });
 
   it('sends nothing for an empty draft', async () => {
     expect(await sendGroupMessage('g1', 'g1', '   ')).toBe(false);
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('sends its files up first, then the post with them, which needs no words', async () => {
+    const files = [new File(['a'], 'a.txt', { type: 'text/plain' }), new File(['b'], 'b.pdf')];
+    uploadMock.mockImplementation(async (_c: unknown, _f: File, name: string) => ({ id: `file_${name}` }));
+    rpcMock.mockImplementation(async (_m: string, p: { clientId: string }) => msg('m1', 5, { from: { kind: 'user' }, clientId: p.clientId, text: '' }));
+    const sent = sendGroupMessage('g1', 'c2', '', files);
+    expect((getState().groupMessages.c2 ?? [])[0]?.files?.map((f) => f.name)).toEqual(['a.txt', 'b.pdf']);
+    expect(await sent).toBe(true);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(rpcMock).toHaveBeenCalledWith('groups.send', { id: 'g1', chatId: 'c2', text: '', attachments: [{ id: 'file_a.txt' }, { id: 'file_b.pdf' }], clientId: expect.any(String) });
+  });
+
+  it('posts nothing when a file can’t go up', async () => {
+    uploadMock.mockRejectedValue(new Error('Upload failed (413)'));
+    expect(await sendGroupMessage('g1', 'g1', 'look', [new File(['a'], 'a.txt')])).toBe(false);
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(room()).toEqual([]);
+    expect(useSaid.getState().list.length).toBe(1);
   });
 });
 

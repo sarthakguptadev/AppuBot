@@ -108,8 +108,6 @@ html[data-narrow] .app-main { padding: 0; }
 html[data-narrow] .page-top { min-height: 48px; }
 /* (back and forward are the browser's own there) */
 html[data-narrow] .page-history { display: none; }
-html[data-narrow] :is(.plan-zone, .plan-top-sep) { display: none; }
-html[data-narrow] .plan-tab { min-width: 0; padding-inline: 10px; }
 html[data-narrow] .page-top-icon { width: 40px; height: 40px; }
 html[data-narrow] .page-bare-row { min-height: 48px; padding-inline: 12px; }
 html[data-narrow] .page-bare-actions > button { min-width: 40px; height: 40px; }
@@ -161,9 +159,11 @@ html[data-narrow] .plan-facts > :not(:first-child) { border-inline-start: 0; bor
 /* a message's buttons: under it once it is tapped (narrow.ts), big enough for a finger. (Safari on an iPhone sends a
    tap's click only where the pointer says it can be pressed) */
 html[data-narrow] .group\/msg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-html[data-narrow] .msg-actions { display: none; }
-html[data-narrow] [data-tapped] .msg-actions { display: flex; width: 100%; opacity: 1; }
-html[data-narrow] [data-tapped]:has(> .msg-actions), html[data-narrow] [data-tapped] :has(> .msg-actions) { flex-wrap: wrap; }
-html[data-narrow] .msg-foot { height: 40px; }
-html[data-narrow] .msg-foot .msg-actions { display: flex; opacity: 1; }
-html[data-narrow] .msg-actions button { width: 40px; height: 40px; }
+@media (hover: none), (pointer: coarse) {
+  html[data-narrow] .msg-actions { display: none; }
+  html[data-narrow] [data-tapped] .msg-actions { display: flex; width: 100%; opacity: 1; }
+  html[data-narrow] [data-tapped]:has(> .msg-actions), html[data-narrow] [data-tapped] :has(> .msg-actions) { flex-wrap: wrap; }
+  html[data-narrow] .msg-foot { height: 40px; }
+  html[data-narrow] .msg-foot .msg-actions { display: flex; opacity: 1; }
+  html[data-narrow] .msg-actions button { width: 40px; height: 40px; }
+}

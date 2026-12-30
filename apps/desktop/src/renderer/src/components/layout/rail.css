@@ -13,9 +13,9 @@
 .rail-solid { color: var(--ab-fg); opacity: 0; }
 [data-rail-on] .rail-solid { opacity: 1; }
 [data-rail-on] .rail-solid ~ svg { opacity: 0; }
-/* On the web the bots' list is inside the page's card (tabRow.css): what stands in it keeps as far from the card's edge as
+/* The bots' list is inside the page's card (tabRow.css): what stands in it keeps as far from the card's edge as
    from the line at the list's end (8px, Sidebar.tsx). */
-html[data-platform="web"][data-glass="on"]:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }
+html:not([data-theme="messages"]) .rail-beside { padding-inline-start: calc(8px + var(--ab-hair)); }
 @media (prefers-reduced-motion: reduce) {
   .rail-square, .rail-icon > svg { transition: none; }
 }

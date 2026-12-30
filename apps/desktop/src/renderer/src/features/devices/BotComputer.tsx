@@ -11,18 +11,17 @@ import { Icon, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETT
 import { updateBot } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
-import { IS_WEB } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { StaysChoice, StaysDialog } from './AddDevice';
 import { DeviceTile } from './WorkDevices';
 import { useDevicesPage } from './devicesPage';
 import { loadWorkDevices, useWorkDevices } from './deviceStore';
 
-/** Whether the bot's panel has the row: on the web, where its person has Devices, on a bot of their own (a device is its person's alone). */
+/** Whether the bot's panel has the row: where its person has Devices, on a bot of their own (a device is its person's alone). */
 export function useBotComputerRow(bot: Bot): boolean {
   const page = useDevicesPage();
   const mine = useStore((s) => (bot.memberId ?? '') === (s.person ?? ''));
-  const shown = IS_WEB && page && mine;
+  const shown = page && mine;
   const unread = useWorkDevices((s) => !s.list && !s.failed);
   useEffect(() => { if (shown && unread) void loadWorkDevices(); }, [shown, unread]);
   return shown;

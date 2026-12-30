@@ -37,8 +37,8 @@ import {
   type CloudCreditSettings, type CloudPromo, type CloudSupportIdentity, type HeyAppuCloudToken, type CloudAccountView, type CloudBackupList, type CloudOverview, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
 import type { Credits, CreditsHistory, SandboxComputers, SandboxPick, SandboxScreen, SandboxStart, SandboxStatus } from '@appubot/protocol';
-import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName } from '@appubot/chat-core';
+import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
+import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName, owesPayment } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { installIdFor } from './installId';
@@ -78,6 +78,8 @@ const ERROR_BACKOFF_MS = 30_000;
 const ERROR_BACKOFF_MAX_MS = 5 * 60_000;
 /** after a checkout comes back, the plan and computer usually appear within this long: the timer reads quickly meanwhile */
 const AFTER_CHECKOUT_MS = 3 * 60_000;
+/** a checkout opened from here is waited for this long: until its plan or computer shows, a look at the window reads the account at once */
+const CHECKOUT_OPEN_MS = 60 * 60_000;
 /** the catalog is read with the view at most this often */
 const CATALOG_EVERY_MS = 60 * 60_000;
 /** how long pairing over the channel may take: a sleeping cloud computer is woken by the connection (up to 3 min) */
@@ -89,6 +91,9 @@ type StoredCloud = Omit<CloudConnection, 'token'> & { token: string; sealed: boo
 type StoredServer = Omit<CloudServerConnection, 'token'> & { token: string; sealed: boolean };
 /** how long pairing with a server may take: it is never asleep, but the relay and its channel come first */
 const SERVER_PAIR_TIMEOUT_MS = 60_000;
+/** a server confirmed from here gets onto the relay a little after: opening it tries again this long, this often */
+const SERVER_CONFIRMED_MS = 75_000;
+const SERVER_AGAIN_MS = 2_000;
 
 /** The session file: the token sealed (`secretBox`) or plain where there is no keychain, the pairing, the notice mark. */
 interface StoredAccount {
@@ -120,6 +125,10 @@ export class CloudAccountService {
   private lastTry = 0;
   /** a checkout came back: read quickly until then */
   private expectUntil = 0;
+  /** a checkout opened from here, until when it is waited for, and what the account held as it opened */
+  private buying: { until: number; held: string } | null = null;
+  /** the server confirmed from here last, and until when it may still be on its way onto the relay */
+  private confirmed: { id: string; until: number } | null = null;
   /** backend requests made by reads (tests and the dev log count them) */
   readonly counts = { reads: 0 };
   private api: CloudApi;
@@ -205,10 +214,13 @@ export class CloudAccountService {
     const { deps } = this.ctx;
     return new BrainLink({
       wire: this.wire, ...(team ? { account: team } : {}), deviceId: () => this.pairId(), hostName: deps.hostName, version: deps.version, log: this.ctx.log,
-      // the brain's notices while the window is hidden (the window shows its own while it's open); a click opens that cloud
+      // the brain's notices: the window says the cloud's on screen itself, and marks this one by them while it isn't;
+      // hidden, they are the OS's, and a click opens that cloud
       onNotice: (n) => {
+        const computer = team ? `cloud:${team}` : 'cloud';
+        this.ctx.bus.emit('cloudAccount.notice', { computer, id: n.id, title: n.title, body: n.body, level: n.level, ...(n.kind ? { kind: n.kind } : {}), ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.groupId ? { groupId: n.groupId } : {}) });
         if (!(deps.windowHidden?.() ?? !deps.isAppFocused?.())) return;
-        this.ctx.s.notifications.notify({ title: n.title, body: n.body, level: n.level, computer: team ? `cloud:${team}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.kind ? { kind: n.kind, about: n.kind } : {}) });
+        this.ctx.s.notifications.notify({ title: n.title, body: n.body, level: n.level, computer, ...(n.threadId ? { threadId: n.threadId } : {}), ...(n.kind ? { kind: n.kind } : {}), about: n.about ?? n.kind });
       },
     });
   }
@@ -503,6 +515,7 @@ export class CloudAccountService {
     if (!this.ctx.deps.cloud) {
       const on = this.view.signedIn && this.view.brain === true;
       this.brain.follow(on, on && this.view.brainWire === true, this.view.signedIn && !!this.view.teams?.some((t) => t.brain));
+      if ('readAt' in next) this.brain.planIs(JSON.stringify([this.view.account?.plan, this.view.account?.subscription?.status]));
       this.link.follow(on && this.view.brainWire === true);
       // a plan chosen, a sign-in again: a refused ticket may be given now
       this.followShared();
@@ -632,7 +645,36 @@ export class CloudAccountService {
       void this.readIfOlder(VIEW_FRESH_MS).catch(() => undefined);
       return this.publish({});
     }
-    return this.readIfOlder(refresh ? QUICK_FRESH_MS : VIEW_FRESH_MS);
+    // back at the window with a checkout open: it may just have been paid, and its webhook land a little after
+    const buying = this.stillBuying();
+    if (buying) { this.expectUntil = Date.now() + AFTER_CHECKOUT_MS; this.schedule(); }
+    return this.readIfOlder(refresh || buying ? QUICK_FRESH_MS : VIEW_FRESH_MS);
+  }
+
+  /** what a checkout changes on the account: the plan (once its payment is through), the person's other computers, the teams */
+  private held(): string {
+    const v = this.view;
+    const sub = v.account?.subscription;
+    return JSON.stringify([sub && sub.status !== 'pending' ? [sub.plan, sub.status] : null, (v.computers ?? []).map((c) => c.id), (v.teams ?? []).map((x) => [x.team.id, x.team.plan])]);
+  }
+
+  private stillBuying(): boolean {
+    if (this.buying && (Date.now() > this.buying.until || this.held() !== this.buying.held)) this.buying = null;
+    return !!this.buying;
+  }
+
+  /** A checkout from here is open in the browser: the account is read quickly for a while, and at each look at the window until what it bought shows. */
+  private async openCheckout(url: string): Promise<void> {
+    await this.openPage(url);
+    this.buying = { until: Date.now() + CHECKOUT_OPEN_MS, held: this.held() };
+    this.expectUntil = Date.now() + AFTER_CHECKOUT_MS;
+    this.schedule();
+  }
+
+  /** A page of the account in the browser (the fake has none); says so when nothing here opens it. */
+  private async openPage(url: string): Promise<void> {
+    if (this.fake) return;
+    try { await this.ctx.deps.openExternal(url); } catch { throw new RpcError('not_opened', t('app.error.linkNoApp')); }
   }
 
   /** a read unless the view is younger than `maxAge` (or one is running, or the backend is in its error backoff) */
@@ -768,7 +810,7 @@ export class CloudAccountService {
   /** `signup`: the page opens on Create account (`mode=signup`) rather than Sign in. */
   async startSignIn(p: { signup?: boolean } = {}): Promise<{ url: string; state: string }> {
     this.notCloud();
-    const pk = await startPkce(this.backendUrl, CLOUD_SIGNED_IN_LINK);
+    const pk = await startPkce(this.backendUrl, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
     if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
     this.publish({});
@@ -863,7 +905,7 @@ export class CloudAccountService {
   /** A hosted checkout for a plan at an interval, opened in the browser (the fake's isn't: there is no page). */
   async checkout(req: CloudCheckoutRequest): Promise<{ checkoutUrl: string; sessionId: string }> {
     const r = await this.call(() => this.api.checkout(req));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    await this.openCheckout(r.checkoutUrl);
     return r;
   }
 
@@ -876,7 +918,7 @@ export class CloudAccountService {
     this.signedIn();
     if (!this.view.computers) throw notFound('computer', 'new');
     const r = await this.call(() => this.api.addComputer(req));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    await this.openCheckout(r.checkoutUrl);
     return r;
   }
 
@@ -901,7 +943,7 @@ export class CloudAccountService {
   async accountPage(team?: string): Promise<{ url: string }> {
     this.signedIn();
     const url = team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(url)).catch(() => undefined);
+    await this.openPage(url);
     return { url };
   }
 
@@ -926,10 +968,10 @@ export class CloudAccountService {
     return { ok: true };
   }
 
-  /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
+  /** The customer portal (invoices, card, cancel at period end), opened in the browser; a failed payment made good there is waited for as a checkout's is. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
     const r = await this.call(() => this.api.portal(this.on(team)));
-    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.url)).catch(() => undefined);
+    if (!team && owesPayment(this.view)) await this.openCheckout(r.url); else await this.openPage(r.url);
     return r;
   }
 
@@ -1156,6 +1198,7 @@ export class CloudAccountService {
   async serverClaimConfirm(id: string, name: string): Promise<CloudWorkspace> {
     this.serversOffered();
     const w = await this.call(() => this.api.serverClaimConfirm(id, name));
+    this.confirmed = { id: w.id, until: Date.now() + SERVER_CONFIRMED_MS };
     const list = this.view.computers ?? [];
     if (w.kind === 'server') this.publish({ computers: list.some((c) => c.id === w.id) ? list.map((c) => (c.id === w.id ? { ...c, ...w } : c)) : [...list, { ...w, paired: !!this.serverPairing(w.id) }] });
     await this.refresh().catch(() => undefined);
@@ -1192,7 +1235,7 @@ export class CloudAccountService {
     if (!c) return null;
     const token = this.open(c.token, c.sealed);
     if (!token) return null;
-    return { computer: id, room: c.room, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
+    return { computer: id, room: c.room, ...(c.relay ? { relay: c.relay } : {}), key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
   }
 
   /**
@@ -1207,27 +1250,33 @@ export class CloudAccountService {
     const g = await this.call(() => this.api.serverGrant(id, this.device(), deviceId, 'owner'));
     const key = fromBase64Url(g.key);
     if (!key || key.length !== 32 || !ROOM_ID_RE.test(g.room)) throw new RpcError('cloud_error', t('main.cloudAccount.badKey'));
-    const relayUrl = this.ctx.deps.connect?.relayUrl ?? process.env.APPUBOT_CONNECT_URL;
-    const session = relaySession({ connectId: g.room, macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(relayUrl ? { relayUrl } : {}), log: (...a) => this.ctx.log.debug('server pair', a.map(String).join(' ')) });
+    const relayUrl = g.relay ?? this.ctx.deps.connect?.relayUrl ?? process.env.APPUBOT_CONNECT_URL;
+    const session = () => relaySession({ connectId: g.room, macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(relayUrl ? { relayUrl } : {}), log: (...a) => this.ctx.log.debug('server pair', a.map(String).join(' ')) });
     const name = listed.name || g.hostName;
     let res: PairResponse;
-    try {
-      const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ grant: g.grant, device: { id: deviceId, name: this.device().name, platform: 'desktop', appVersion: this.ctx.deps.version } }),
-      });
-      const body = (await res_json(r)) as PairResponse | { error?: string };
-      if (!r.ok || !('token' in body)) throw new RpcError('pair_failed', ('error' in body && body.error) || t('main.cloudAccount.yoursAnswered', { status: r.status }));
-      res = body;
-    } catch (e) {
-      if (e instanceof RpcError) throw e;
-      throw new RpcError('cloud_unreachable', t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) }));
-    } finally {
-      session.close();
+    for (;;) {
+      const channel = session();
+      try {
+        const r = await relayFetch(channel)(`connect://${g.room}/api/pair`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ grant: g.grant, device: { id: deviceId, name: this.device().name, platform: 'desktop', appVersion: this.ctx.deps.version } }),
+        });
+        const body = (await res_json(r)) as PairResponse | { error?: string };
+        if (!r.ok || !('token' in body)) throw new RpcError('pair_failed', ('error' in body && body.error) || t('main.cloudAccount.yoursAnswered', { status: r.status }));
+        res = body;
+        break;
+      } catch (e) {
+        if (e instanceof RpcError) throw e;
+        if (this.confirmed?.id !== id || Date.now() > this.confirmed.until) throw new RpcError('cloud_unreachable', t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) }));
+      } finally {
+        channel.close();
+      }
+      await new Promise((ok) => setTimeout(ok, SERVER_AGAIN_MS));
+      retryRelaySoon(g.room);
     }
     const sealed = this.seal(res.token);
     if (this.account) this.save({ ...this.account, deviceId });
-    this.setServerPairing(id, { computer: id, room: g.room, key: g.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now() });
+    this.setServerPairing(id, { computer: id, room: g.room, ...(g.relay ? { relay: g.relay } : {}), key: g.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now() });
     this.ctx.log.info(`cloud: paired with the server ${name} as ${res.role}`);
     this.publish({});
     return { paired: true, deviceId: res.deviceId };

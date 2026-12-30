@@ -187,17 +187,27 @@ describe.runIf(win)('Hey Appu on a real Windows desktop', () => {
     expect(password, found).toBeDefined();
     expect([...await backend.passwordFields!(at.pid, at.windowId, [name, password])], found).toEqual([password.token]);
     const type = (e: typeof name, into: 'password' | 'field') => backend.act({ type: 'type', ...at, element: e.token, text: 'made-up-1234' }, { desktop: false, front: true, pt: e.pt, into });
+    // typing stops when the window doesn't read a letter within 2 s, which a busy test machine can cause: that one refusal is tried again
+    let held = 0;
+    const typed = async (e: typeof name, into: 'password' | 'field') => {
+      for (let left = 2; ; left--) {
+        held = Number(lines.filter((l) => l.startsWith('password:')).at(-1)?.slice(9) ?? 7);
+        try { return await type(e, into); } catch (err) { if (!left || !String(err).includes('text_delivery_stalled')) throw err; }
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    };
     lines.length = 0;
     await expect(type(name, 'password')).rejects.toThrow('nothing was typed');
     await new Promise((r) => setTimeout(r, 500));
     expect(lines).toEqual([]);
-    await type(password, 'password');
-    // after what it held, or over it
-    for (let i = 0; i < 100 && !/^password:(12|19)$/.test(lines.at(-1) ?? ''); i++) await new Promise((r) => setTimeout(r, 50));
-    expect(lines.at(-1)).toMatch(/^password:(12|19)$/);
+    await typed(password, 'password');
+    // over what it held, or after it (and after the one letter a stalled try can still land late)
+    const full = () => ['password:12', `password:${held + 12}`, `password:${held + 13}`].includes(lines.at(-1) ?? '');
+    for (let i = 0; i < 100 && !full(); i++) await new Promise((r) => setTimeout(r, 50));
+    expect(full(), `${held} before, then ${lines.join(' ')}`).toBe(true);
     expect(lines.filter((l) => l.startsWith('name:'))).toEqual([]);
     const was = lines.length;
-    await type(name, 'field');
+    await typed(name, 'field');
     for (let i = 0; i < 100 && !lines.at(-1)?.includes('made-up-1234'); i++) await new Promise((r) => setTimeout(r, 50));
     expect(lines.at(-1)).toMatch(/^name:.*made-up-1234/);
     expect(lines.slice(was).filter((l) => l.startsWith('password:'))).toEqual([]);

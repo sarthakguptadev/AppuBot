@@ -260,7 +260,6 @@
  "src/renderer/src/features/onboarding/offer.test.ts": 0,
  "src/renderer/src/features/onboarding/playPhysics.test.ts": 0.1,
  "src/renderer/src/features/onboarding/setupFlow.test.ts": 0,
- "src/renderer/src/features/planning/plan.test.ts": 0,
  "src/renderer/src/features/providers/effortRow.test.ts": 0.1,
  "src/renderer/src/features/providers/modelPicks.test.ts": 0,
  "src/renderer/src/features/settings/nav.test.ts": 0.1,

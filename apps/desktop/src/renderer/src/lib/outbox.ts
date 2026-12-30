@@ -18,6 +18,7 @@ import { LOCAL_PREFIX, TRANSIENT_CODES, isLocalId, localMessages, localTime, new
 import type { Message } from '@appubot/protocol';
 import { GatewayError, errorMessage, uploadTo, type GatewayLike } from './gateway';
 import { t } from './i18n';
+import { tryingAgain } from './said';
 
 export { LOCAL_PREFIX, isLocalId, newLocalId };
 
@@ -163,6 +164,7 @@ export interface SendInput {
 export function enqueueSend(input: SendInput, now = Date.now()): QueuedSend | null {
   const at = onScreen();
   if (!at) return null;
+  tryingAgain();
   const { blobs, attachments, ...rest } = input;
   const q: QueuedSend = {
     localId: newLocalId(now), key: at.key, ...rest, sentAt: now, state: 'queued',

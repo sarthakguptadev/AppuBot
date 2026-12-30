@@ -1,10 +1,9 @@
 /**
- * The sidebar folded to a strip of the bots' avatars beside the rail (⌘B / Ctrl+B; the strip's foot button opens it again). This window
+ * The sidebar folded to a strip of the bots' avatars beside the rail (⌘B / Ctrl+B; the row of tabs' first button opens it again). This window
  * remembers it across restarts.
  */
 import { create } from 'zustand';
 import { RAIL_WIDTH, getState } from '../../lib/store';
-import { TAB_ROW } from '../../lib/tabRow';
 
 /** a page keeps at least this much beside the open list: with less room the list folds by itself, and is as it was once there is room again */
 const PAGE_MIN = 600;
@@ -31,9 +30,8 @@ export function setSidebarFolded(folded: boolean): void {
 
 export const toggleSidebar = (): void => setSidebarFolded(!useSidebarFold.getState().folded);
 
-/** Under the row of tabs, where the list stands beside every page: folds it while the window is too small for both. */
+/** The list stands beside every page: folds it while the window is too small for both. */
 export function watchListRoom(): () => void {
-  if (!TAB_ROW) return () => undefined;
   const fit = () => {
     const now = window.innerWidth - RAIL_WIDTH - getState().sidebarWidth < PAGE_MIN;
     if (now === tight) return;

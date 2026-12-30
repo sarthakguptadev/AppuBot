@@ -7,6 +7,7 @@ import { t } from '../../lib/i18n';
 import { fadeStyle, useScrollEdges } from './scrollEdges';
 import { leaveFrom } from './leave';
 import { useSettingsSize } from './settingsSize';
+import { SaidHere, useSpot } from './Said';
 
 const stack: { id: string; close?: () => void }[] = [];
 const drop = (id: string) => { const i = stack.findIndex((d) => d.id === id); if (i !== -1) stack.splice(i, 1); };
@@ -54,15 +55,44 @@ export function useModalPresence(open: boolean, onClose?: () => void): () => boo
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The Settings window's look, shared by every dialog: the page dimmed toward the content colour, with no blur, behind a
- * solid content surface with a hairline edge, 2xl corners and a deep shadow. A dialog rises in over the fading backdrop
- * and, closed, is gone at once while a still copy of it fades out (leave.ts).
+ * The Settings window's look: the page dimmed toward the content colour, with no blur, behind a solid content surface
+ * with a hairline edge, 2xl corners and a deep shadow.
  */
 export const MODAL_BACKDROP = 'bg-[color-mix(in_srgb,var(--ab-content)_64%,transparent)]';
 export const MODAL_SURFACE =
   'squircle rounded-sheet bg-[var(--ab-content)] text-fg shadow-[0_0_0_var(--ab-hair)_var(--ab-hairline),0_25px_50px_-12px_rgba(0,0,0,.4)]';
+/**
+ * Every other dialog, one step above the page and above Settings: the raised tone over a page darkened behind it (not
+ * tinted toward the sheet's own colour). It grows in from its centre over the fading backdrop and, closed, is gone at
+ * once while a still copy of it fades out (leave.ts).
+ */
+export const DIALOG_BACKDROP = 'bg-[var(--ab-scrim)]';
+export const DIALOG_SURFACE = `${MODAL_SURFACE} ab-on-sheet`;
 
 const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
+
+type Size = { w: number; h: number };
+const RESIZE_MS = 220;
+const STEP_FADE_MS = 180;
+const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+/** a dialog this much wider or narrower than the one it follows is a new sheet, not the same one resized */
+const SAME_SHEET = 160;
+
+/** The dialog that goes in this commit, for one that takes its place in the same: the backdrop stays, and so does the sheet. */
+let going: { root: HTMLElement; size: Size; stay: () => void } | null = null;
+
+/** From the size it was drawn at to the one it has now, its parts fading in. Reduce motion keeps the fade alone. */
+function nextStep(sheet: HTMLElement, from: Size): void {
+  if (typeof sheet.animate !== 'function') return;
+  for (const part of sheet.querySelectorAll('[data-step-part]')) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: STEP_FADE_MS, easing: 'ease-out' });
+  const to = { w: sheet.offsetWidth, h: sheet.offsetHeight };
+  if ((to.w === from.w && to.h === from.h) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const px = (s: Size) => ({ width: `${s.w}px`, height: `${s.h}px` });
+  const run = sheet.animate([px(from), px(to)], { duration: RESIZE_MS, easing: EASE });
+  sheet.toggleAttribute('data-resizing', true);
+  const done = () => { if (!sheet.getAnimations().some((a) => a !== run && a.playState === 'running')) sheet.removeAttribute('data-resizing'); };
+  run.finished.then(done, done);
+}
 
 export interface DialogProps {
   open: boolean;
@@ -83,10 +113,16 @@ export interface DialogProps {
   label?: string;
   /** on screen in the frame it opens, with no entrance: what a shortcut opens many times a day (the command palette) */
   instant?: boolean;
+  /**
+   * the step a dialog of several shows, by any name: as it changes the sheet moves to the new one's size and what it
+   * holds fades in, in place of a jump
+   */
+  step?: string;
 }
 
-function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant }: Omit<DialogProps, 'open'>) {
+function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant, step }: Omit<DialogProps, 'open'>) {
   const id = useId();
+  const said = useSpot('layer');
   const settingsSize = useSettingsSize();
   const ref = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -95,10 +131,42 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; });
 
+  /** its size as last drawn, and the step that was */
+  const drawn = useRef<Size | null>(null);
+  const shown = useRef(step);
   useLayoutEffect(() => {
     const el = root.current;
-    return () => { if (!instant) leaveFrom(el); };
+    const sheet = ref.current;
+    if (!el || !sheet || instant) return;
+    const before = going?.root === el ? null : going;
+    going = null;
+    if (before) {
+      before.stay();
+      el.querySelector<HTMLElement>('[data-leave="scrim"]')!.style.animation = 'none';
+      if (Math.abs(before.size.w - sheet.offsetWidth) <= SAME_SHEET) { sheet.style.animation = 'none'; nextStep(sheet, before.size); }
+    }
+    return () => {
+      const size = drawn.current ?? { w: sheet.offsetWidth, h: sheet.offsetHeight };
+      const mine = { root: el, size, stay: leaveFrom(el) };
+      going = mine;
+      queueMicrotask(() => { if (going === mine) going = null; });
+    };
   }, [instant]);
+  useLayoutEffect(() => {
+    const sheet = ref.current;
+    if (!sheet || typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(() => { drawn.current = { w: sheet.offsetWidth, h: sheet.offsetHeight }; });
+    seen.observe(sheet);
+    return () => seen.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const sheet = ref.current;
+    if (shown.current === step || !sheet) return;
+    shown.current = step;
+    if (drawn.current) nextStep(sheet, drawn.current);
+    // what was pressed went with its step: the focus stays in the dialog
+    if (document.activeElement === document.body) sheet.focus();
+  }, [step]);
 
   useEffect(() => {
     stack.push({ id, close: () => close.current() });
@@ -136,9 +204,10 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
 
   return (
     <div ref={root} className={cn('fixed inset-0 z-50 flex items-center justify-center p-6', settingsSize)}>
-      <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', MODAL_BACKDROP)} onMouseDown={onClose} />
+      <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', DIALOG_BACKDROP)} onMouseDown={onClose} />
       <div
         ref={ref}
+        {...said.here}
         role="dialog"
         aria-modal="true"
         data-leave="sheet"
@@ -147,7 +216,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
         aria-label={title ? undefined : label}
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
-        className={cn(MODAL_SURFACE, !instant && 'ab-sheet', 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
+        className={cn(DIALOG_SURFACE, !instant && 'ab-sheet', 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
           // Settings' page header, a step down: Back, the title and Close on one line, the arrow and the cross drawn on the
@@ -155,15 +224,16 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
           <div className="px-6 pt-5 pb-1">
             <div className="flex min-h-6 items-center gap-3">
               {onBack ? <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('common.back')} data-rtl-mirror onClick={onBack} className="-my-1.5 -ms-3.5 -me-3" /> : null}
-              <div className="min-w-0 flex-1">{title ? <h2 id={`${id}-title`} className="text-title font-semibold tracking-ui text-fg">{title}</h2> : null}</div>
+              <div data-step-part="" className="min-w-0 flex-1">{title ? <h2 id={`${id}-title`} className="text-title font-semibold tracking-ui text-fg">{title}</h2> : null}</div>
               {headerAction ? <div className="-my-1.5 shrink-0">{headerAction}</div> : null}
               {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={onClose} className="-my-1.5 -me-3" /> : null}
             </div>
-            {description ? <p id={`${id}-description`} className="mt-1 text-copy text-muted">{description}</p> : null}
+            {description ? <p id={`${id}-description`} data-step-part="" className="mt-1 text-copy text-muted">{description}</p> : null}
           </div>
         ) : null}
-        <div ref={scroller} style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4', bodyClassName)}>{children}</div>
-        {footer ? <div className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
+        <div ref={scroller} data-step-part="" style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4', bodyClassName)}>{children}</div>
+        <SaidHere spot={said} className="shrink-0 px-6 pt-1 pb-4" />
+        {footer ? <div data-step-part="" className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
       </div>
     </div>
   );
