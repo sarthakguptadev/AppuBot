@@ -34,5 +34,6 @@ export { SettingsSize, useSettingsSize } from './settingsSize';
 export { RevealImg } from './RevealImg';
 export { DatePicker, TimePicker } from './TimeDate';
 export { Checkbox } from './Checkbox';
+export { CopyBlock, STEP_BLOCK } from './CopyBlock';
 export { CopyButton, useCopy, type Copying } from './CopyButton';
 export { MarkdownEditor } from './MarkdownEditor';

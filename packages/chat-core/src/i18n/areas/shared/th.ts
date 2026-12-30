@@ -988,6 +988,7 @@ export default {
   'shared.server.found': 'พบเซิร์ฟเวอร์แล้ว',
   'shared.server.checkNumber': 'ตรวจสอบว่าเซิร์ฟเวอร์ของคุณแสดงหมายเลขนี้',
   'shared.server.notMine': 'ไม่ใช่ของฉัน',
+  'shared.server.noCommand': 'รับคำสั่งไม่ได้ ลองอีกครั้งในอีกสักครู่',
   'shared.server.expired': 'รหัสหมดอายุ',
   'shared.server.expiredHow': 'คำสั่งนี้ใช้ไม่ได้แล้ว ขอรหัสใหม่',
   'shared.server.newCode': 'รหัสใหม่',

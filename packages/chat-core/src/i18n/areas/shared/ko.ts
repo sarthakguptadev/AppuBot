@@ -988,6 +988,7 @@ export default {
   'shared.server.found': '서버를 찾았습니다',
   'shared.server.checkNumber': '서버에 이 번호가 보이는지 확인하세요.',
   'shared.server.notMine': '내 것이 아님',
+  'shared.server.noCommand': '명령을 받지 못했습니다. 잠시 후 다시 시도하세요.',
   'shared.server.expired': '코드 만료',
   'shared.server.expiredHow': '이 명령은 더 이상 쓸 수 없습니다. 새 코드를 받으세요.',
   'shared.server.newCode': '새 코드',

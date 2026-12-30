@@ -1055,6 +1055,7 @@ export default {
   'shared.server.found': 'सर्वर मिल गया',
   'shared.server.checkNumber': 'देख लें कि आपका सर्वर यही नंबर दिखा रहा है।',
   'shared.server.notMine': 'मेरा नहीं',
+  'shared.server.noCommand': 'कमांड नहीं मिल सका। थोड़ी देर में फिर कोशिश करें।',
   'shared.server.expired': 'कोड की अवधि समाप्त',
   'shared.server.expiredHow': 'यह कमांड अब काम नहीं करता। नया लें।',
   'shared.server.newCode': 'नया कोड',

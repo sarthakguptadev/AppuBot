@@ -988,6 +988,7 @@ export default {
   'shared.server.found': 'Đã tìm thấy máy chủ',
   'shared.server.checkNumber': 'Kiểm tra xem máy chủ của bạn có hiện số này không.',
   'shared.server.notMine': 'Không phải của tôi',
+  'shared.server.noCommand': 'Không lấy được lệnh. Hãy thử lại sau giây lát.',
   'shared.server.expired': 'Mã đã hết hạn',
   'shared.server.expiredHow': 'Lệnh này không còn dùng được. Hãy lấy lệnh mới.',
   'shared.server.newCode': 'Mã mới',

@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'Sayfayı yeniden aç',
   'cloud.agents.useCode': 'Bunun yerine kod kullan',
   'cloud.agents.pasteAddress': 'Bunun yerine adresi yapıştır',
-  'cloud.agents.copied': 'Kopyalandı',
-  'cloud.agents.copyCode': 'Kodu kopyala',
   'cloud.agents.openLink': 'Bağlantıyı aç',
   'cloud.agents.codeField': 'Sayfadaki kod',
   'cloud.agents.addressField': 'Sayfanın son adresi',

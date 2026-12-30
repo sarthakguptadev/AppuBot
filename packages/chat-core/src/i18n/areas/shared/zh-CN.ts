@@ -988,6 +988,7 @@ export default {
   'shared.server.found': '已找到服务器',
   'shared.server.checkNumber': '请确认你的服务器显示的是这个号码。',
   'shared.server.notMine': '不是我的',
+  'shared.server.noCommand': '无法获取命令，请稍后重试。',
   'shared.server.expired': '代码已过期',
   'shared.server.expiredHow': '这条命令已失效，请获取新的。',
   'shared.server.newCode': '新代码',

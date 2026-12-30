@@ -231,7 +231,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
             {description ? <p id={`${id}-description`} data-step-part="" className="mt-1 text-copy text-muted">{description}</p> : null}
           </div>
         ) : null}
-        <div ref={scroller} data-step-part="" style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4', bodyClassName)}>{children}</div>
+        <div ref={scroller} data-step-part="" style={fadeStyle(edges)} className={cn('ab-dialog-body min-h-0 flex-1 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))] py-4 empty:py-1.5', bodyClassName)}>{children}</div>
         <SaidHere spot={said} className="shrink-0 px-6 pt-1 pb-4" />
         {footer ? <div data-step-part="" className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
       </div>

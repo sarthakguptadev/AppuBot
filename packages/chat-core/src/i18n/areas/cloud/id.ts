@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'Buka halamannya lagi',
   'cloud.agents.useCode': 'Pakai kode saja',
   'cloud.agents.pasteAddress': 'Tempel alamatnya saja',
-  'cloud.agents.copied': 'Tersalin',
-  'cloud.agents.copyCode': 'Salin kode',
   'cloud.agents.openLink': 'Buka tautan',
   'cloud.agents.codeField': 'Kode dari halaman',
   'cloud.agents.addressField': 'Alamat terakhir halaman',

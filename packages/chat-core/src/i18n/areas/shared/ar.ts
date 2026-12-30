@@ -1323,6 +1323,7 @@ export default {
   'shared.server.found': 'تم العثور على الخادم',
   'shared.server.checkNumber': 'تأكد من أن خادمك يعرض هذا الرقم.',
   'shared.server.notMine': 'ليس لي',
+  'shared.server.noCommand': 'تعذّر الحصول على أمر. حاول مرة أخرى بعد قليل.',
   'shared.server.expired': 'انتهت صلاحية الرمز',
   'shared.server.expiredHow': 'لم يعد هذا الأمر يعمل. احصل على أمر جديد.',
   'shared.server.newCode': 'رمز جديد',

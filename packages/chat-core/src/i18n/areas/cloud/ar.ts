@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'افتح الصفحة مجددًا',
   'cloud.agents.useCode': 'استخدم رمزًا بدلًا من ذلك',
   'cloud.agents.pasteAddress': 'الصق العنوان بدلًا من ذلك',
-  'cloud.agents.copied': 'تم النسخ',
-  'cloud.agents.copyCode': 'نسخ الرمز',
   'cloud.agents.openLink': 'فتح الرابط',
   'cloud.agents.codeField': 'الرمز من الصفحة',
   'cloud.agents.addressField': 'العنوان الذي انتهت إليه الصفحة',
