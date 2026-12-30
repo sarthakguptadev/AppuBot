@@ -114,7 +114,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = nu
   const msg = useMemo((): Message | undefined => {
     if (since === undefined) return kept;
     if (!kept) return { id, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: since, updatedAt: since };
-    return kept.status === 'streaming' && kept.createdAt > since ? { ...kept, createdAt: since } : kept;
+    return kept.status === 'streaming' ? { ...kept, createdAt: since } : kept;
   }, [kept, since, id, threadId]);
   const [enter] = useState(arriving);
   // a reply's bubbles that come after its row is first drawn spring in as they come (AgentTurn.tsx ReplyBubble)
