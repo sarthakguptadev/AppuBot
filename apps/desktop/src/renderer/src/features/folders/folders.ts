@@ -74,8 +74,8 @@ export async function renameFolder(from: string, to: string, rows: readonly File
 
 /** Removes a folder: what was in it goes back to the list, and its name is dropped. */
 export async function removeFolder(name: string, rows: readonly FiledRow[]): Promise<void> {
-  await Promise.all(rows.filter((r) => inFolder(r, name)).map((r) => fileRow(r, '')));
-  await keep(keptHere().filter((n) => !sameFolder(n, name)));
+  // together: its heading doesn't wait for the computers its rows are on
+  await Promise.all([...rows.filter((r) => inFolder(r, name)).map((r) => fileRow(r, '')), keep(keptHere().filter((n) => !sameFolder(n, name)))]);
 }
 
 /** Puts the folders in this order (the sidebar's drag). */
