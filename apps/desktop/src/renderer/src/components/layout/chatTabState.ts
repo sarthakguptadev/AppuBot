@@ -207,17 +207,23 @@ export function workflowSaved(from: string, to: string): void {
   putRow(renameWorkflow(rowOf(current()), from, to));
   if (getState().workflowId === from) setState({ workflowId: to });
 }
-/** Workflow `id` was deleted: its tab closes and the one beside it shows; false when its tab is the only one. */
-export function closeWorkflowTab(id: string): boolean {
-  const tab = tabOn(rowOf(current()), `w:${id}`);
-  if (!tab || tabsNow().ids.length < 2) return false;
-  closeChatTab(tab);
+/**
+ * Shows the workflow in the tab beside workflow `id`'s, which is being deleted; false with no other workflow's tab. Its own
+ * tab stays in the row, out of sight while the workflow isn't listed, so it is back in its place if the workflow is.
+ */
+export function showBesideWorkflow(id: string): boolean {
+  const row = rowOf(current());
+  const tab = tabOn(row, `w:${id}`);
+  const ids = tabsNow().ids.filter((x) => row.tabs[x]!.at.workflowId);
+  const next = tab && row.on === tab ? closeTab(ids, tab, tab).next : null;
+  if (!next) return false;
+  showTab(next);
   return true;
 }
-/** Drops the tabs behind the one on screen whose workflow is gone, once the list says so. */
-export function dropGoneWorkflows(): void {
+/** Workflow `id` is deleted for good: the tab it had leaves the row. */
+export function dropWorkflowTab(id: string): void {
   const row = rowOf(current());
-  const gone = row.ids.filter((id) => { const w = row.tabs[id]!.at.workflowId; return id !== row.on && !!w && !workflowIsThere(w); });
+  const gone = row.ids.filter((x) => x !== row.on && row.tabs[x]!.at.workflowId === id);
   if (gone.length) putRow(without(row, gone));
 }
 
