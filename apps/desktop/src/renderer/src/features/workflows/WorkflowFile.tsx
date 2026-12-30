@@ -116,7 +116,7 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
         </>
       )}
     >
-      <div className="flex flex-col gap-4">
+      {refs.length || uploads.length || error ? <div className="flex flex-col gap-4">
         {refs.length ? (
           <section className="flex flex-col gap-2">
             <h3 className={FIELD_LABEL}>{t('workflows.file.bots')}</h3>
@@ -138,7 +138,7 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
         ) : null}
         {uploads.length ? <p className="text-note text-muted">{storable ? t('workflows.file.files', { n: uploads.length }) : t('workflows.file.noFiles')}</p> : null}
         {error ? <p role="alert" className="text-note text-danger">{error}</p> : null}
-      </div>
+      </div> : null}
     </Dialog>
   );
 }
