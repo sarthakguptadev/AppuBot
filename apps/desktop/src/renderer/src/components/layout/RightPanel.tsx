@@ -89,11 +89,10 @@ function PageBody({ id }: { id: RightTab }) {
 }
 
 /** A bot's panel: the bot itself, always in sight, and under it its rows; a row opens its page over the rows (`page`). */
-function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | null; screen: boolean; browsing: boolean }) {
+function BotSide({ bot, page, browsing }: { bot: Bot; page: RightTab | null; browsing: boolean }) {
   const t = useT();
   const working = useStore((s) => { const th = selectSelectedThread(s); return !!th && th.botId === bot.id && th.status === 'running'; });
-  const all = useBotComputers(bot);
-  const computers = screen ? all : [];
+  const computers = useBotComputers(bot);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const { covered, layer } = usePanelLayer(host);
   const said = useSpot('row');
@@ -135,7 +134,7 @@ function BotSide({ bot, page, screen, browsing }: { bot: Bot; page: RightTab | n
  * The bot's panel beside its chat, opened by the bot in the chat's header (⌥⌘B) and closed by the round × in its top
  * corner, and the one place a bot is set up (there is no editor dialog). No bar: the bot's avatar, name and job, each
  * changed where it stands (features/bots/BotHero.tsx), then its rows (PanelRows.tsx): the computer's screen (one made
- * on demand only while the bot is at work on it), its browser while it browses, then Configuration (everything it runs
+ * on demand while it is on or starting), its browser while it browses, then Configuration (everything it runs
  * on and its instructions), Skills, Memory, Routines and Files, each a page over the rows (PanelPage.tsx) with the bot
  * still in its place above, and on the web the computer it starts on. A group's room has no bot of its own, so only the computer's screen (a remote computer) shows beside it, bare, and the × hides it.
  */
@@ -178,7 +177,7 @@ export function RightPanel() {
           </button>
         </Tooltip>
         {inGroup ? <div className="min-h-0 flex-1"><ComputerPanel /></div>
-          : bot ? <BotSide bot={bot} page={page} screen={!noScreen} browsing={browsing} /> : null}
+          : bot ? <BotSide bot={bot} page={page} browsing={browsing} /> : null}
       </div>
       {narrow ? null : <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />}
     </aside>

@@ -1,5 +1,5 @@
 // The bot chat's header: no bar, only the bot itself at the top centre of the chat, its live face standing on its name's
-// pill (chatIdentity.css). Pressing it opens or closes the bot's side panel (⌥⌘B, Settings › Keyboard). The bot's live browser sits at the end. The strip it sits in drags the window. A right click on the bot opens its menu (Bot
+// pill (chatIdentity.css). Pressing it opens or closes the bot's side panel (⌥⌘B, Settings › Keyboard). The bot's computer sits at the end while it is on, or its live browser. The strip it sits in drags the window. A right click on the bot opens its menu (Bot
 // settings, Rename, Pin, Find in chat, Copy bot ID), and a dot on it marks a reply unread in another thread.
 import { useEffect, type MouseEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
@@ -16,6 +16,8 @@ import { playBotAct } from '../../lib/botActs';
 import { useT } from '../../lib/i18n';
 import { headerMenuItems } from './chatMenus';
 import { openFind } from './ThreadSearch';
+import { useDemandComputers } from '../bots/BotComputerRows';
+import { BotComputerButton } from '../bots/BotComputerButton';
 
 /** The side panel's button and its keys: the bot on screen's panel opens, or closes. */
 export function toggleBotPanel(): void {
@@ -36,6 +38,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   useEffect(() => { if (threadId) playBotAct(bot.id, 'wave'); }, [threadId]);
   // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
+  const computers = useDemandComputers([bot]);
   const open = () => { playBotAct(bot.id, 'wave'); toggleBotPanel(); };
   const menu = (e: MouseEvent) => {
     claimContextMenu(e);
@@ -72,11 +75,13 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         </button>
       </Tooltip>
       <div className="chat-identity-side end no-drag">
-        {browsing ? (
+        <BotComputerButton computers={computers} />
+        {/* on a computer of its own the browser is a window of that screen, so the one button opens both */}
+        {browsing && !computers.length ? (
           <Tooltip label={t('nav.panel.browser')} side="bottom">
             <button type="button" aria-label={t('nav.panel.browser')} className="chat-identity-mini relative" onClick={() => ui.openRight('browser')}>
               <Icon icon={GlobeSimple} size={16} />
-              <span aria-hidden className="absolute end-1 top-1 size-1.5 rounded-full bg-accent" />
+              <span aria-hidden className="chat-mini-dot" />
             </button>
           </Tooltip>
         ) : null}
