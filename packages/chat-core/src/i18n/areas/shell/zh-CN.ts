@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': '正在发送到另一台电脑…',
   'bots.move.step.unpacking': '正在那边解包…',
   'bots.move.step.removing': '正在从这里移除…',
-  'bots.move.downloadFailed': '下载失败（{status}）。',
+  'bots.move.downloadFailed': '下载失败，请重试。',
   'bots.move.noUploads': '此处无法上传',
   'bots.move.tooBig.fromHere': '{name} 有 {size}，超过 {computer} 一次可接收的上限（{limit}）。请改为通过“设置 › 迁移”复制它，并把聊天记录或文件留在这里；之后如有需要，再从这里删除它。',
   'bots.move.tooBig': '{name} 有 {size}，超过 {computer} 一次可接收的上限（{limit}）。没有发送任何内容，它仍留在原处。',

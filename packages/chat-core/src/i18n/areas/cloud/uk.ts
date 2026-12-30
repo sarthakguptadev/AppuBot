@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'Відкрити сторінку знову',
   'cloud.agents.useCode': 'Використати код',
   'cloud.agents.pasteAddress': 'Вставити адресу',
-  'cloud.agents.copied': 'Скопійовано',
-  'cloud.agents.copyCode': 'Копіювати код',
   'cloud.agents.openLink': 'Відкрити посилання',
   'cloud.agents.codeField': 'Код зі сторінки',
   'cloud.agents.addressField': 'Адреса останньої сторінки',

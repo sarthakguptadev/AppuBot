@@ -160,6 +160,7 @@ export function SeatsDialog({ view, t: entry, open, onClose }: { view: CloudAcco
       open={open}
       onClose={onClose}
       size="md"
+      step={preview ? 'review' : 'seats'}
       title={preview ? tn(more ? 'cloud.teams.addSeatsAsk' : 'cloud.teams.removeSeatsAsk', Math.abs(seats - seatsNow)) : t('cloud.teams.seatsOn', { team: team.name })}
       description={preview
         ? (preview.when === 'immediate'

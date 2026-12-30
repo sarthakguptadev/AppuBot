@@ -1055,6 +1055,7 @@ export default {
   'shared.server.found': 'Server gevonden',
   'shared.server.checkNumber': 'Controleer of je server dit nummer toont.',
   'shared.server.notMine': 'Niet van mij',
+  'shared.server.noCommand': 'Het is niet gelukt een opdracht op te halen. Probeer het zo opnieuw.',
   'shared.server.expired': 'Code verlopen',
   'shared.server.expiredHow': 'Deze opdracht werkt niet meer. Haal een nieuwe op.',
   'shared.server.newCode': 'Nieuwe code',

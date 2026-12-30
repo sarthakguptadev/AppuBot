@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Envoi vers l’autre ordinateur…',
   'bots.move.step.unpacking': 'Déballage là-bas…',
   'bots.move.step.removing': 'Suppression ici…',
-  'bots.move.downloadFailed': 'Le téléchargement a échoué ({status}).',
+  'bots.move.downloadFailed': 'Le téléchargement a échoué. Réessayez.',
   'bots.move.noUploads': 'Les envois de fichiers ne sont pas disponibles ici',
   'bots.move.tooBig.fromHere': '{name} pèse {size}, plus que ce que {computer} accepte en une fois ({limit}). Copiez-le plutôt via Réglages › Transfert en laissant ici son historique ou ses fichiers, puis supprimez-le ici si vous le souhaitez.',
   'bots.move.tooBig': '{name} pèse {size}, plus que ce que {computer} accepte en une fois ({limit}). Rien n’a été envoyé, et il reste où il est.',

@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Naar de andere computer sturen…',
   'bots.move.step.unpacking': 'Daar uitpakken…',
   'bots.move.step.removing': 'Hier verwijderen…',
-  'bots.move.downloadFailed': 'Het downloaden is mislukt ({status}).',
+  'bots.move.downloadFailed': 'Het downloaden is mislukt. Probeer het opnieuw.',
   'bots.move.noUploads': 'Uploaden is hier niet beschikbaar',
   'bots.move.tooBig.fromHere': '{name} is {size}, meer dan {computer} in één keer aanneemt ({limit}). Kopieer hem in plaats daarvan via Instellingen › Overzetten en laat zijn chatgeschiedenis of bestanden hier; verwijder hem daarna hier als je wilt.',
   'bots.move.tooBig': '{name} is {size}, meer dan {computer} in één keer aanneemt ({limit}). Er is niets verstuurd en hij blijft waar hij is.',

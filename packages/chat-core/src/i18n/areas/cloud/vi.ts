@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'Mở lại trang',
   'cloud.agents.useCode': 'Dùng mã thay thế',
   'cloud.agents.pasteAddress': 'Dán địa chỉ thay thế',
-  'cloud.agents.copied': 'Đã sao chép',
-  'cloud.agents.copyCode': 'Sao chép mã',
   'cloud.agents.openLink': 'Mở liên kết',
   'cloud.agents.codeField': 'Mã trên trang',
   'cloud.agents.addressField': 'Địa chỉ trang cuối cùng',

@@ -418,7 +418,7 @@ export const en = {
   'bots.move.step.uploading': 'Sending it to the other computer…',
   'bots.move.step.unpacking': 'Unpacking it there…',
   'bots.move.step.removing': 'Removing it here…',
-  'bots.move.downloadFailed': 'The download failed ({status}).',
+  'bots.move.downloadFailed': 'The download failed. Try again.',
   'bots.move.noUploads': 'Uploads are not available here',
   'bots.move.tooBig.fromHere': '{name} comes to {size}, more than {computer} takes at once ({limit}). Copy it with Settings › Transfer instead, leaving its chat history or files here, then delete it here if you like.',
   'bots.move.tooBig': '{name} comes to {size}, more than {computer} takes at once ({limit}). Nothing was sent, and it stays where it is.',

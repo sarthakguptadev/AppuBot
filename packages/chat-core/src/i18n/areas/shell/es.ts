@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Enviándolo al otro ordenador…',
   'bots.move.step.unpacking': 'Desempaquetándolo allí…',
   'bots.move.step.removing': 'Quitándolo de aquí…',
-  'bots.move.downloadFailed': 'La descarga falló ({status}).',
+  'bots.move.downloadFailed': 'La descarga falló. Inténtalo de nuevo.',
   'bots.move.noUploads': 'Aquí no se pueden subir archivos',
   'bots.move.tooBig.fromHere': '{name} ocupa {size}, más de lo que {computer} acepta de una vez ({limit}). Cópialo desde Ajustes › Transferir, dejando aquí su historial de chat o sus archivos, y luego elimínalo de aquí si quieres.',
   'bots.move.tooBig': '{name} ocupa {size}, más de lo que {computer} acepta de una vez ({limit}). No se envió nada y se queda donde está.',

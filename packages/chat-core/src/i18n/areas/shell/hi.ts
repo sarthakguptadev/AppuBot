@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'दूसरे कंप्यूटर पर भेज रहे हैं…',
   'bots.move.step.unpacking': 'वहाँ अनपैक कर रहे हैं…',
   'bots.move.step.removing': 'यहाँ से हटा रहे हैं…',
-  'bots.move.downloadFailed': 'डाउनलोड विफल रहा ({status})।',
+  'bots.move.downloadFailed': 'डाउनलोड विफल रहा। फिर से कोशिश करें।',
   'bots.move.noUploads': 'यहाँ अपलोड उपलब्ध नहीं हैं',
   'bots.move.tooBig.fromHere': '{name} का आकार {size} है, जबकि {computer} एक बार में {limit} तक ही लेता है। इसके बजाय सेटिंग्स › ट्रांसफ़र से कॉपी करें, चैट इतिहास या फ़ाइलें यहीं छोड़कर, फिर चाहें तो इसे यहाँ से हटा दें।',
   'bots.move.tooBig': '{name} का आकार {size} है, जबकि {computer} एक बार में {limit} तक ही लेता है। कुछ नहीं भेजा गया, और यह जहाँ है वहीं रहता है।',

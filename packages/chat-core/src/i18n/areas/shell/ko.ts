@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': '다른 컴퓨터로 보내는 중…',
   'bots.move.step.unpacking': '그곳에서 푸는 중…',
   'bots.move.step.removing': '여기서 제거하는 중…',
-  'bots.move.downloadFailed': '다운로드에 실패했습니다({status}).',
+  'bots.move.downloadFailed': '다운로드에 실패했습니다. 다시 시도하세요.',
   'bots.move.noUploads': '여기서는 업로드할 수 없습니다',
   'bots.move.tooBig.fromHere': '{name}의 크기는 {size}로, {computer}이(가) 한 번에 받을 수 있는 양({limit})보다 큽니다. 대신 설정 › 옮기기로 채팅 기록이나 파일은 여기 두고 복사한 뒤, 원하면 여기서 삭제하세요.',
   'bots.move.tooBig': '{name}의 크기는 {size}로, {computer}이(가) 한 번에 받을 수 있는 양({limit})보다 큽니다. 아무것도 보내지 않았고 봇은 그대로 있습니다.',

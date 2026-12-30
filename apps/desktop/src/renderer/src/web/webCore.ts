@@ -52,6 +52,8 @@ const PAYING_MS = 3 * 60_000;
 const PAYING_EVERY_MS = 5_000;
 /** a checkout opened longer ago than this is waited for no more */
 const PAYING_FOR_MS = 60 * 60_000;
+/** the account gave no reason of its own: it couldn't be reached, or said something this page can't read */
+const NO_ANSWER = new Set<string>(['network', 'bad_answer']);
 const SETTINGS_KEY = 'appubot:web:settings';
 const DEVICE_KEY = 'appubot:web:deviceId';
 const SIGN_IN_AT_KEY = 'appubot:web:signInAt';
@@ -431,7 +433,7 @@ export class WebCore implements GatewayLike {
     } catch (e) {
       // a plan's refusal keeps its code: `plan_required` opens the plans (features/billing/Locked.tsx)
       if (e instanceof PlansApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code, e.message);
-      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code === 'not_ready' ? e.code : 'cloud_error', e.message);
+      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code === 'not_ready' ? e.code : NO_ANSWER.has(e.code) ? 'cloud_unreachable' : 'cloud_error', e.message);
       throw e;
     }
   }
@@ -483,7 +485,7 @@ export class WebCore implements GatewayLike {
         body: JSON.stringify({ code: p.code, device: { id: deviceId, name: this.device().name, platform: 'web', appVersion: import.meta.env.VITE_APPUBOT_VERSION ?? '' } }),
       });
       const body = (await r.json().catch(() => ({}))) as { token?: string; deviceId?: string; hostName?: string; role?: string; error?: string };
-      if (!r.ok || !body.token || !body.deviceId) throw new GatewayError(r.status === 409 ? 'device_limit' : 'pair_failed', body.error || `The computer answered ${r.status}.`);
+      if (!r.ok || !body.token || !body.deviceId) throw new GatewayError(r.status === 409 ? 'device_limit' : 'pair_failed', body.error || 'The computer isn’t answering right now. Try again in a moment.');
       res = { token: body.token, deviceId: body.deviceId, ...(body.hostName ? { hostName: body.hostName } : {}), ...(body.role ? { role: body.role } : {}) };
     } catch (e) {
       if (e instanceof GatewayError) throw e;
@@ -517,7 +519,7 @@ export class WebCore implements GatewayLike {
           body: JSON.stringify({ grant: g.grant, device: { id: identity, name: this.device().name, platform: 'web', appVersion: import.meta.env.VITE_APPUBOT_VERSION ?? '' } }),
         });
         res = (await r.json().catch(() => ({}))) as typeof res;
-        if (!r.ok || !res.token || !res.deviceId) throw new GatewayError('pair_failed', res.error || `The server answered ${r.status}.`);
+        if (!r.ok || !res.token || !res.deviceId) throw new GatewayError('pair_failed', res.error || 'The server isn’t answering right now. Try again in a moment.');
         break;
       } catch (e) {
         if (e instanceof GatewayError && e.code === 'pair_failed') throw e;

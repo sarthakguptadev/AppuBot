@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': 'もう一方のコンピューターに送信しています…',
   'bots.move.step.unpacking': '移動先で展開しています…',
   'bots.move.step.removing': 'こちらから削除しています…',
-  'bots.move.downloadFailed': 'ダウンロードに失敗しました（{status}）。',
+  'bots.move.downloadFailed': 'ダウンロードに失敗しました。もう一度お試しください。',
   'bots.move.noUploads': 'ここではアップロードを利用できません',
   'bots.move.tooBig.fromHere': '{name}は{size}あり、{computer}が一度に受け取れる量（{limit}）を超えています。代わりに設定 › 転送からコピーし、チャット履歴やファイルはここに残してください。その後、必要ならここから削除できます。',
   'bots.move.tooBig': '{name}は{size}あり、{computer}が一度に受け取れる量（{limit}）を超えています。何も送信されておらず、ボットは元の場所に残っています。',

@@ -1188,6 +1188,7 @@ export default {
   'shared.server.found': 'Znaleziono serwer',
   'shared.server.checkNumber': 'Sprawdź, czy Twój serwer pokazuje ten numer.',
   'shared.server.notMine': 'Nie mój',
+  'shared.server.noCommand': 'Nie udało się pobrać polecenia. Spróbuj ponownie za chwilę.',
   'shared.server.expired': 'Kod wygasł',
   'shared.server.expiredHow': 'To polecenie już nie działa. Pobierz nowe.',
   'shared.server.newCode': 'Nowy kod',

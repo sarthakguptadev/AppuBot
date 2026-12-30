@@ -1238,6 +1238,7 @@ export const en = {
   'shared.server.found': 'Server found',
   'shared.server.checkNumber': 'Check that your server shows this number.',
   'shared.server.notMine': 'Not mine',
+  'shared.server.noCommand': 'Couldn’t get a command. Try again in a moment.',
   'shared.server.expired': 'Code expired',
   'shared.server.expiredHow': 'This command no longer works. Get a new one.',
   'shared.server.newCode': 'New code',

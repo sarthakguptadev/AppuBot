@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CloudServerClaim, CloudServerClaimStatus } from '@appubot/protocol';
 import { clockTime, serverSlot, serverSpecsText } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
-import { Button, CopyButton, Field, Icon, Input, Spinner, cn, type Copying } from '../../components/ui';
+import { Button, CopyBlock, CopyButton, Field, Icon, Input, STEP_BLOCK, Spinner, cn, type Copying } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { cancelServerClaim, claimServer, confirmServer, loadCloud, serverClaimStatus, useCloud } from './cloudAccount';
 import { switchComputer } from './cloudClient';
@@ -11,6 +11,9 @@ import { switchComputer } from './cloudClient';
 export const CLAIM_POLL_MS = 2000;
 /** how long the dialog waits before it says what to do if nothing happens */
 export const NOTHING_YET_MS = 90_000;
+
+/** the account couldn't be asked, or gave no reason of its own */
+const NO_ANSWER = new Set(['cloud_unreachable', 'bad_answer']);
 
 export type ServerStep =
   | { kind: 'loading' }
@@ -48,7 +51,7 @@ export function useServerSetup(onDone: () => void): {
   const start = async () => {
     setStep({ kind: 'loading' });
     const r = await claimServer();
-    if ('error' in r) { live.current = null; setStep({ kind: 'error', message: r.error }); return; }
+    if ('error' in r) { live.current = null; setStep({ kind: 'error', message: r.code && NO_ANSWER.has(r.code) ? t('shared.server.noCommand') : r.error }); return; }
     live.current = r.ok.id;
     setCommand(r.ok.command);
     setStep({ kind: 'waiting', claim: r.ok });
@@ -88,16 +91,15 @@ export function useServerSetup(onDone: () => void): {
   return { step, title, description, command, restart: () => { leave(); void start(); }, open, notMine: () => { leave(); onDone(); }, leave };
 }
 
-/** The block each step holds its one thing in: the command, the server found, what went wrong. */
-// (as high as the command: two lines, three in a window as narrow as a phone's)
-const BLOCK = 'squircle flex min-h-[68px] max-sm:min-h-[88px] items-center rounded-form px-4 py-3.5';
+/** Where the command may go on in the next line: before its address and before its pipe, never inside one of its words. */
+const commandParts = (text: string): string[] => text.split(/ (?=https?:\/\/|\| )/);
 
 /** The dialog's body for a step. */
 export function ServerSetupBody({ step, command, copying, name, setName, onSubmit }: { step: ServerStep; command: string; copying: Copying; name: string; setName: (n: string) => void; onSubmit: () => void }) {
   const t = useT();
   if (step.kind === 'loading') {
     return (
-      <div role="status" aria-busy="true" aria-label={t('ui.loading')} className={cn(BLOCK, 'bg-surface-2')}>
+      <div role="status" aria-busy="true" aria-label={t('ui.loading')} className={cn(STEP_BLOCK, 'bg-surface-2')}>
         <div className="ab-skeleton flex w-full flex-col gap-2.5">
           {['w-4/5', 'w-2/5'].map((w) => <span key={w} className={cn('h-2.5 rounded-full bg-surface-3', w)} />)}
         </div>
@@ -106,17 +108,17 @@ export function ServerSetupBody({ step, command, copying, name, setName, onSubmi
   }
   if (step.kind === 'error') {
     return (
-      <div role="alert" className={cn(BLOCK, 'gap-2.5 bg-surface-2')}>
+      <div role="alert" className={cn(STEP_BLOCK, 'gap-2.5 bg-surface-2')}>
         <Icon icon={AlertCircle} size={16} className="shrink-0 text-danger" />
         <p className="selectable min-w-0 text-ui text-fg [overflow-wrap:anywhere]">{step.message}</p>
       </div>
     );
   }
-  if (step.kind === 'expired') return <Command text={command} off />;
-  if (step.kind === 'waiting') return <Command text={command} onCopy={copying.copy} />;
+  if (step.kind === 'expired') return <CopyBlock text={command} parts={commandParts(command)} off />;
+  if (step.kind === 'waiting') return <CopyBlock text={command} parts={commandParts(command)} onCopy={copying.copy} />;
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
-      <div className={cn(BLOCK, 'justify-between gap-4 bg-surface-2')}>
+      <div className={cn(STEP_BLOCK, 'justify-between gap-4 bg-surface-2')}>
         <div className="min-w-0">
           <p className="selectable truncate text-copy font-medium text-fg" title={step.server.hostName}>{step.server.hostName}</p>
           <p className="text-ui text-muted">{serverSpecsText(step.server.specs)}</p>
@@ -127,44 +129,6 @@ export function ServerSetupBody({ step, command, copying, name, setName, onSubmi
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="off" spellCheck={false} className="w-full" />
       </Field>
     </form>
-  );
-}
-
-/** Where a command may go on in the next line: before its address and before its pipe, never inside one of its words. */
-const commandParts = (text: string): string[] => text.split(/ (?=https?:\/\/|\| )/);
-
-/**
- * The line to run. Each part keeps to one line, so an address, an option or the code never breaks; where the dialog is
- * too narrow for the longest the block scrolls sideways under a soft end. A click copies it, unless it ends a selection.
- */
-function Command({ text, onCopy, off }: { text: string; onCopy?: () => void; off?: boolean }) {
-  const scroller = useRef<HTMLElement>(null);
-  const [more, setMore] = useState(false);
-  const look = () => { const el = scroller.current; if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1); };
-  useLayoutEffect(() => {
-    look();
-    const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
-    if (scroller.current) seen?.observe(scroller.current);
-    return () => seen?.disconnect();
-  }, [text]);
-  return (
-    <div
-      className={cn(BLOCK, 'bg-surface-2', off ? 'opacity-50' : 'cursor-pointer hover:bg-surface-3')}
-      onClick={() => { if (!getSelection()?.toString()) onCopy?.(); }}
-    >
-      <code
-        ref={scroller}
-        dir="ltr"
-        onScroll={look}
-        className={cn(
-          'min-w-0 flex-1 overflow-x-auto font-mono text-note leading-5 text-fg [font-variant-ligatures:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          more && '[mask-image:linear-gradient(to_left,transparent,#000_28px)]',
-          !off && 'selectable cursor-pointer',
-        )}
-      >
-        {commandParts(text).flatMap((part, i): ReactNode[] => [i ? ' ' : '', <span key={part} className="whitespace-nowrap">{part}</span>])}
-      </code>
-    </div>
   );
 }
 

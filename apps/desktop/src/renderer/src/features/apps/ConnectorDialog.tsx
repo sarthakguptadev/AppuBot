@@ -370,6 +370,7 @@ export function ConnectorDialog({ start, onClose }: { start: ConnectorStep; onCl
       open
       onClose={onClose}
       size={step.kind === 'view' ? 'lg' : 'md'}
+      step={step.kind}
       title={step.kind === 'view' ? (viewed ? <span className="flex items-center gap-3"><ConnectorIcon connector={viewed} size={32} />{viewed.name}</span> : text.title) : text.title}
       onBack={back ? () => setStep(back) : undefined}
       description={text.description}

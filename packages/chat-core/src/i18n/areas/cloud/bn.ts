@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'পেজটি আবার খুলুন',
   'cloud.agents.useCode': 'বরং কোড ব্যবহার করুন',
   'cloud.agents.pasteAddress': 'বরং ঠিকানা পেস্ট করুন',
-  'cloud.agents.copied': 'কপি হয়েছে',
-  'cloud.agents.copyCode': 'কোড কপি করুন',
   'cloud.agents.openLink': 'লিংক খুলুন',
   'cloud.agents.codeField': 'পেজের কোড',
   'cloud.agents.addressField': 'পেজের শেষ ঠিকানা',

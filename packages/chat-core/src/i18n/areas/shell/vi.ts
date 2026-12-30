@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': 'Đang gửi sang máy tính kia…',
   'bots.move.step.unpacking': 'Đang giải nén ở đó…',
   'bots.move.step.removing': 'Đang xóa ở đây…',
-  'bots.move.downloadFailed': 'Tải xuống thất bại ({status}).',
+  'bots.move.downloadFailed': 'Tải xuống thất bại. Hãy thử lại.',
   'bots.move.noUploads': 'Không thể tải lên ở đây',
   'bots.move.tooBig.fromHere': '{name} có dung lượng {size}, nhiều hơn mức {computer} nhận được một lần ({limit}). Hãy sao chép bằng Cài đặt › Chuyển, để lại lịch sử trò chuyện hoặc tệp ở đây, rồi xóa ở đây nếu muốn.',
   'bots.move.tooBig': '{name} có dung lượng {size}, nhiều hơn mức {computer} nhận được một lần ({limit}). Chưa gửi gì cả, và bot vẫn ở chỗ cũ.',

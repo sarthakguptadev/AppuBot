@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'অন্য কম্পিউটারে পাঠানো হচ্ছে…',
   'bots.move.step.unpacking': 'সেখানে আনপ্যাক করা হচ্ছে…',
   'bots.move.step.removing': 'এখান থেকে সরানো হচ্ছে…',
-  'bots.move.downloadFailed': 'ডাউনলোড ব্যর্থ হয়েছে ({status})।',
+  'bots.move.downloadFailed': 'ডাউনলোড ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
   'bots.move.noUploads': 'এখানে আপলোড করা যায় না',
   'bots.move.tooBig.fromHere': '{name}-এর আকার {size}, যা {computer} একবারে নিতে পারে তার চেয়ে বেশি ({limit})। এর বদলে সেটিংস › স্থানান্তর দিয়ে কপি করুন, চ্যাটের ইতিহাস বা ফাইল এখানে রেখে, তারপর চাইলে এখান থেকে মুছে দিন।',
   'bots.move.tooBig': '{name}-এর আকার {size}, যা {computer} একবারে নিতে পারে তার চেয়ে বেশি ({limit})। কিছুই পাঠানো হয়নি, এটি যেখানে আছে সেখানেই থাকবে।',

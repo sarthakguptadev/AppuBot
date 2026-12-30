@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': 'กำลังส่งไปยังคอมพิวเตอร์อีกเครื่อง…',
   'bots.move.step.unpacking': 'กำลังแตกไฟล์ที่นั่น…',
   'bots.move.step.removing': 'กำลังลบออกจากที่นี่…',
-  'bots.move.downloadFailed': 'ดาวน์โหลดไม่สำเร็จ ({status})',
+  'bots.move.downloadFailed': 'ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง',
   'bots.move.noUploads': 'อัปโหลดที่นี่ไม่ได้',
   'bots.move.tooBig.fromHere': '{name} มีขนาด {size} เกินกว่าที่ {computer} รับได้ในครั้งเดียว ({limit}) ให้คัดลอกด้วยการตั้งค่า › ย้าย แทน โดยเก็บประวัติแชทหรือไฟล์ไว้ที่นี่ แล้วค่อยลบที่นี่ถ้าต้องการ',
   'bots.move.tooBig': '{name} มีขนาด {size} เกินกว่าที่ {computer} รับได้ในครั้งเดียว ({limit}) ไม่มีอะไรถูกส่งไป และบอทยังอยู่ที่เดิม',

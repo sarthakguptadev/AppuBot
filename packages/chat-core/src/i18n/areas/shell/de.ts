@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Wird an den anderen Computer gesendet…',
   'bots.move.step.unpacking': 'Wird dort entpackt…',
   'bots.move.step.removing': 'Wird hier entfernt…',
-  'bots.move.downloadFailed': 'Der Download ist fehlgeschlagen ({status}).',
+  'bots.move.downloadFailed': 'Der Download ist fehlgeschlagen. Versuch es noch einmal.',
   'bots.move.noUploads': 'Hochladen ist hier nicht verfügbar',
   'bots.move.tooBig.fromHere': '{name} ist {size} groß, mehr als {computer} auf einmal annimmt ({limit}). Kopiere ihn stattdessen über Einstellungen › Übertragen und lass seinen Chatverlauf oder seine Dateien hier; lösche ihn danach hier, wenn du willst.',
   'bots.move.tooBig': '{name} ist {size} groß, mehr als {computer} auf einmal annimmt ({limit}). Es wurde nichts gesendet, und er bleibt, wo er ist.',

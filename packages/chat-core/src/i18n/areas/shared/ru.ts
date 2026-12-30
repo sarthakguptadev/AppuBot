@@ -1188,6 +1188,7 @@ export default {
   'shared.server.found': 'Сервер найден',
   'shared.server.checkNumber': 'Проверьте, что ваш сервер показывает это число.',
   'shared.server.notMine': 'Не мой',
+  'shared.server.noCommand': 'Не удалось получить команду. Попробуйте ещё раз чуть позже.',
   'shared.server.expired': 'Код истёк',
   'shared.server.expiredHow': 'Эта команда больше не работает. Получите новую.',
   'shared.server.newCode': 'Новый код',

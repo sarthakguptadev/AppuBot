@@ -394,7 +394,7 @@ export default {
   'bots.move.step.uploading': 'Надсилання на інший комп\'ютер…',
   'bots.move.step.unpacking': 'Розпакування там…',
   'bots.move.step.removing': 'Видалення тут…',
-  'bots.move.downloadFailed': 'Завантаження не вдалося ({status}).',
+  'bots.move.downloadFailed': 'Завантаження не вдалося. Спробуйте ще раз.',
   'bots.move.noUploads': 'Завантаження файлів тут недоступне',
   'bots.move.tooBig.fromHere': '{name} займає {size} — більше, ніж {computer} приймає за раз ({limit}). Скопіюйте його через Налаштування › Перенесення, залишивши історію чатів або файли тут; потім, якщо хочете, видаліть його тут.',
   'bots.move.tooBig': '{name} займає {size} — більше, ніж {computer} приймає за раз ({limit}). Нічого не надіслано, бот залишається на місці.',

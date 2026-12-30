@@ -400,7 +400,7 @@ export default {
   'bots.move.step.uploading': 'جارٍ الإرسال إلى الحاسوب الآخر…',
   'bots.move.step.unpacking': 'جارٍ فك الحزمة هناك…',
   'bots.move.step.removing': 'جارٍ الإزالة من هنا…',
-  'bots.move.downloadFailed': 'فشل التنزيل ({status}).',
+  'bots.move.downloadFailed': 'فشل التنزيل. حاول مرة أخرى.',
   'bots.move.noUploads': 'الرفع غير متاح هنا',
   'bots.move.tooBig.fromHere': 'حجم {name} هو {size}، وهو أكثر مما يقبله {computer} دفعة واحدة ({limit}). انسخه بدلًا من ذلك عبر الإعدادات › النقل واترك سجل محادثاته أو ملفاته هنا، ثم احذفه من هنا إن أردت.',
   'bots.move.tooBig': 'حجم {name} هو {size}، وهو أكثر مما يقبله {computer} دفعة واحدة ({limit}). لم يُرسل شيء، ويبقى حيث هو.',

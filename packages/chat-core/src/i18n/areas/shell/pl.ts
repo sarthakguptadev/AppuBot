@@ -394,7 +394,7 @@ export default {
   'bots.move.step.uploading': 'Wysyłanie na drugi komputer…',
   'bots.move.step.unpacking': 'Rozpakowywanie tam…',
   'bots.move.step.removing': 'Usuwanie stąd…',
-  'bots.move.downloadFailed': 'Pobieranie nie powiodło się ({status}).',
+  'bots.move.downloadFailed': 'Pobieranie nie powiodło się. Spróbuj ponownie.',
   'bots.move.noUploads': 'Przesyłanie nie jest tu dostępne',
   'bots.move.tooBig.fromHere': '{name} ma {size}, więcej niż {computer} przyjmuje naraz ({limit}). Skopiuj go zamiast tego przez Ustawienia › Przenoszenie i zostaw tutaj historię czatów lub pliki; potem usuń go stąd, jeśli chcesz.',
   'bots.move.tooBig': '{name} ma {size}, więcej niż {computer} przyjmuje naraz ({limit}). Nic nie zostało wysłane i zostaje tam, gdzie jest.',

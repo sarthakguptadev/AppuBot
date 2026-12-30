@@ -2,8 +2,8 @@
 // revoked), the MCP mode's switch and the config an MCP client takes, and whether keys count over Tailscale too.
 import { useEffect, useState } from 'react';
 import type { ApiStatus, Bot } from '@appubot/protocol';
-import { BotAvatar, Button, Dialog, Switch, cn, type ButtonProps, type ButtonVariant } from '../../../components/ui';
-import { Check, Copy, ExternalLink, KeyRound } from '../../../components/ui/icons';
+import { BotAvatar, Button, CopyBlock, CopyButton, Dialog, Switch, cn, useCopy } from '../../../components/ui';
+import { ExternalLink, KeyRound } from '../../../components/ui/icons';
 import { call, confirm } from '../../../lib/actions';
 import { rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
@@ -12,20 +12,10 @@ import { useT } from '../../../lib/i18n';
 import { API_DOCS_URL, API_KEYS_TITLE, API_MCP_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, InfoRow, SectionLoading, SettingRow, SettingsError, SettingsGroup } from './shared';
 
-/** A button that copies `text`, and says so for a moment. */
-function CopyButton({ text, label, size = 'sm', variant = 'outline' }: { text: string; label: string; size?: ButtonProps['size']; variant?: ButtonVariant }) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const id = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(id);
-  }, [copied]);
-  return (
-    <Button size={size} variant={variant} icon={copied ? Check : Copy} onClick={() => { void navigator.clipboard.writeText(text); setCopied(true); }}>
-      {copied ? t('chat.markdown.copied') : label}
-    </Button>
-  );
+/** The MCP config's Copy, on its row. */
+function CopyConfig({ text }: { text: string }) {
+  const copying = useCopy(text);
+  return <CopyButton size="sm" variant="outline" copying={copying} />;
 }
 
 /** One bot: its key's last characters and Revoke, or Create key. */
@@ -56,6 +46,7 @@ export function ApiSection() {
   const [busy, setBusy] = useState(false);
   /** a key just made: shown once, here */
   const [made, setMade] = useState<{ bot: Bot; key: string } | null>(null);
+  const copyingKey = useCopy(made?.key ?? '');
 
   useEffect(() => {
     let live = true;
@@ -107,7 +98,7 @@ export function ApiSection() {
         </SettingRow>
         {status.mcp && status.mcpConfig ? (
           <SettingRow title={t('prefs.api.config')}>
-            <CopyButton text={status.mcpConfig} label={t('chat.markdown.copy')} />
+            <CopyConfig text={status.mcpConfig} />
           </SettingRow>
         ) : null}
       </SettingsGroup>
@@ -117,10 +108,9 @@ export function ApiSection() {
         size="md"
         title={made ? <span className="flex items-center gap-3"><BotAvatar bot={made.bot} size={32} still />{t('prefs.api.keyTitle', { name: made.bot.name })}</span> : undefined}
         description={t('prefs.api.shownOnce')}
-        footer={made ? <><CopyButton text={made.key} label={t('chat.markdown.copy')} size="md" variant="secondary" /><Button variant="primary" onClick={() => setMade(null)}>{t('prefs.common.done')}</Button></> : null}
+        footer={<><Button variant="ghost" onClick={() => setMade(null)}>{t('prefs.common.done')}</Button><CopyButton variant="primary" copying={copyingKey} data-autofocus /></>}
       >
-        {/* the dialog opens with the key in focus, not its close button: no ring on anything */}
-        {made ? <code data-autofocus tabIndex={-1} className="selectable ab-pill block rounded-control bg-surface-2 px-3 py-2 font-mono text-ui break-all text-fg outline-none">{made.key}</code> : null}
+        {made ? <CopyBlock text={made.key} onCopy={copyingKey.copy} /> : null}
       </Dialog>
     </div>
   );

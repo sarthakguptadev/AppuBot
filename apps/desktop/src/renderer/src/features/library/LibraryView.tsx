@@ -527,8 +527,8 @@ function DeleteOne({ item, onClose, onDelete }: { item: LibraryItem | null; onCl
       description={item ? t('library.deleteOne.body', { name: itemName(item) }) : undefined}
       footer={(
         <>
-          <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button size="sm" data-autofocus onClick={() => { if (item) onDelete(item); onClose(); }} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{t('common.delete')}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="danger" data-autofocus onClick={() => { if (item) onDelete(item); onClose(); }}>{t('common.delete')}</Button>
         </>
       )}
     />

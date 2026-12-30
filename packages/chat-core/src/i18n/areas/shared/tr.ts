@@ -1055,6 +1055,7 @@ export default {
   'shared.server.found': 'Sunucu bulundu',
   'shared.server.checkNumber': 'Sunucunun bu numarayı gösterdiğini kontrol et.',
   'shared.server.notMine': 'Benim değil',
+  'shared.server.noCommand': 'Komut alınamadı. Birazdan yeniden dene.',
   'shared.server.expired': 'Kodun süresi doldu',
   'shared.server.expiredHow': 'Bu komut artık çalışmıyor. Yeni bir tane al.',
   'shared.server.newCode': 'Yeni kod',

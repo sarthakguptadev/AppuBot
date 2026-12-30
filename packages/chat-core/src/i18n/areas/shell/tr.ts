@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Diğer bilgisayara gönderiliyor…',
   'bots.move.step.unpacking': 'Orada açılıyor…',
   'bots.move.step.removing': 'Buradan kaldırılıyor…',
-  'bots.move.downloadFailed': 'İndirme başarısız oldu ({status}).',
+  'bots.move.downloadFailed': 'İndirme başarısız oldu. Yeniden dene.',
   'bots.move.noUploads': 'Yükleme burada kullanılamıyor',
   'bots.move.tooBig.fromHere': '{name} {size}; bu, {computer} cihazının tek seferde aldığından ({limit}) fazla. Bunun yerine Ayarlar › Aktarım üzerinden kopyala ve sohbet geçmişini ya da dosyalarını burada bırak; sonra istersen burada sil.',
   'bots.move.tooBig': '{name} {size}; bu, {computer} cihazının tek seferde aldığından ({limit}) fazla. Hiçbir şey gönderilmedi, bot olduğu yerde kalıyor.',

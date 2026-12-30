@@ -385,7 +385,7 @@ export default {
   'bots.move.step.uploading': 'Mengirim ke komputer lain…',
   'bots.move.step.unpacking': 'Membongkarnya di sana…',
   'bots.move.step.removing': 'Menghapusnya di sini…',
-  'bots.move.downloadFailed': 'Unduhan gagal ({status}).',
+  'bots.move.downloadFailed': 'Unduhan gagal. Coba lagi.',
   'bots.move.noUploads': 'Unggahan tidak tersedia di sini',
   'bots.move.tooBig.fromHere': 'Ukuran {name} {size}, lebih dari yang bisa diterima {computer} sekaligus ({limit}). Salin lewat Pengaturan › Transfer saja, dengan riwayat obrolan atau filenya ditinggal di sini, lalu hapus di sini jika mau.',
   'bots.move.tooBig': 'Ukuran {name} {size}, lebih dari yang bisa diterima {computer} sekaligus ({limit}). Tidak ada yang dikirim, dan bot tetap di tempatnya.',

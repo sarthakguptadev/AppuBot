@@ -388,7 +388,7 @@ export default {
   'bots.move.step.uploading': 'Lo invio all’altro computer…',
   'bots.move.step.unpacking': 'Lo spacchetto lì…',
   'bots.move.step.removing': 'Lo rimuovo da qui…',
-  'bots.move.downloadFailed': 'Il download non è riuscito ({status}).',
+  'bots.move.downloadFailed': 'Il download non è riuscito. Riprova.',
   'bots.move.noUploads': 'Qui non è possibile caricare file',
   'bots.move.tooBig.fromHere': '{name} pesa {size}, più di quanto {computer} accetta in una volta ({limit}). Copialo da Impostazioni › Trasferisci, lasciando qui la cronologia chat o i file, poi eliminalo da qui se vuoi.',
   'bots.move.tooBig': '{name} pesa {size}, più di quanto {computer} accetta in una volta ({limit}). Non è stato inviato niente e resta dov’è.',

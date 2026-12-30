@@ -82,8 +82,6 @@ export default {
   'cloud.agents.openAgain': 'पेज फिर से खोलें',
   'cloud.agents.useCode': 'इसके बजाय कोड इस्तेमाल करें',
   'cloud.agents.pasteAddress': 'इसके बजाय पता पेस्ट करें',
-  'cloud.agents.copied': 'कॉपी हो गया',
-  'cloud.agents.copyCode': 'कोड कॉपी करें',
   'cloud.agents.openLink': 'लिंक खोलें',
   'cloud.agents.codeField': 'पेज का कोड',
   'cloud.agents.addressField': 'पेज का आखिरी पता',
