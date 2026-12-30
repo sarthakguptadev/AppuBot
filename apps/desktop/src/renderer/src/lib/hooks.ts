@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** Re-render on an interval (for relative timestamps). */
 export function useNow(intervalMs = 30_000): number {
@@ -8,6 +8,14 @@ export function useNow(intervalMs = 30_000): number {
     return () => clearInterval(t);
   }, [intervalMs]);
   return now;
+}
+
+/** Whether the window or tab can be seen: false in a tab opened behind another, or minimised. */
+export function useVisible(): boolean {
+  return useSyncExternalStore((told) => {
+    document.addEventListener('visibilitychange', told);
+    return () => document.removeEventListener('visibilitychange', told);
+  }, () => document.visibilityState !== 'hidden', () => true);
 }
 
 export function useLatest<T>(value: T): { readonly current: T } {
