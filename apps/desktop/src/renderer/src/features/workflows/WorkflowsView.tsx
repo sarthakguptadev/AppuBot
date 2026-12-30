@@ -12,7 +12,7 @@ import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
 import { goHistory, useHistoryCan, workflowBehind } from '../../components/layout/chatNav';
-import { closeWorkflowTab, workflowSaved } from '../../components/layout/chatTabState';
+import { showBesideWorkflow, workflowSaved } from '../../components/layout/chatTabState';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, setState, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -23,13 +23,14 @@ import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import { textSizeIn } from './annotations';
 import type { Camera } from './geometry';
 import { afterDelete, readLast, writeLast } from './lastWorkflow';
+import { removeWorkflow } from './deletedWorkflows';
 import { Switcher, startsItself } from './Switcher';
 import { VersionBar } from './Versions';
 import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
 import { takeStep, takeWanted, useWanted } from './openWorkflow';
-import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { blankWorkflows as blanks } from './openWorkflows';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
@@ -58,8 +59,6 @@ export { RUN_TONE } from './Switcher';
 const NO_VERSIONS: WorkflowVersionInfo[] = [];
 /** a version on screen is never saved */
 const keepNothing = (): void => {};
-/** how long a deleted workflow can be brought back */
-const DELETE_UNDO_MS = 8000;
 const store = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
 /** a step opened from a notice is kept in the middle this long while its card grows (its run and question coming in) */
@@ -150,15 +149,13 @@ export function WorkflowsView() {
     if (from === spare.id) setSpare(blankWorkflow(t('workflows.new')));
     workflowSaved(from, id);
   };
-  // the workflow on screen was deleted: the tab beside it takes over, else the next in the list, else a blank one
-  const deleted = (id: string) => {
-    if (closeWorkflowTab(id) || id !== shownId) return;
+  // the workflow on screen is being deleted: the one in the tab beside it takes over, else the next in the list, else a
+  // blank one
+  const moveOn = (id: string) => {
+    if (id !== shownId || showBesideWorkflow(id)) return;
     const next = afterDelete(id, list.map((w) => w.id));
     if (next) show(next); else openBlank();
   };
-  // a delete settles seconds after it's asked for (Undo), so it goes through what's current then
-  const deletedRef = useRef(deleted);
-  deletedRef.current = deleted;
   const [actionsAt, setActionsAt] = useState<HTMLDivElement | null>(null);
 
   // a new workflow's start offers the one before it, a step back
@@ -188,7 +185,7 @@ export function WorkflowsView() {
             onPick={show}
             onNew={openBlank}
             onCreated={created}
-            onDeleted={(id) => deletedRef.current(id)}
+            onDelete={moveOn}
             actionsAt={actionsAt}
             refreshing={loading && !!data}
             back={backTo ? { name: backTo.name, onOpen: () => goHistory('back') } : undefined}
@@ -209,9 +206,9 @@ function blankWorkflow(name: string): Workflow {
   return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], annotations: [], strokes: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
-function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, actionsAt, refreshing, back, lock, owner }: {
+function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDelete, actionsAt, refreshing, back, lock, owner }: {
   workflow: Workflow; blank: boolean; list: Workflow[]; onPick: (id: string) => void; onNew: () => void;
-  onCreated: (from: string, id: string) => void; onDeleted: (id: string) => void;
+  onCreated: (from: string, id: string) => void; /** it is being deleted: something else goes on screen */ onDelete: (id: string) => void;
   /** where the run controls go, at the end of the row over the board */
   actionsAt: HTMLElement | null;
   /** the list on screen is the one kept from before, being read again from the computer */
@@ -360,39 +357,16 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   };
   const onCamera = useCallback((c: Camera) => setCam(c), []);
 
-  // Delete workflow: the board empties and a notice offers Undo for 8 seconds (held while the pointer is on it); once
-  // it goes, or the page moves on, the workflow is deleted and the nearest tab opens
-  const [deleting, setDeleting] = useState(false);
   const [importing, setImporting] = useState<WorkflowFile | null>(null);
-  const settleDelete = useRef<(() => void) | null>(null);
   const remove = () => {
-    if (deleting || blank || readOnly) return;
+    if (blank || readOnly) return;
     board.flush();
-    const id = w.id;
-    setDeleting(true);
-    // while Undo is offered, a workflow that starts itself doesn't (it's put back as it was on Undo or a failed delete)
-    const hold = w.enabled && selfStarting;
-    if (hold) void saveWorkflow(id, { enabled: false });
-    const putBack = () => { setDeleting(false); if (hold) void saveWorkflow(id, { enabled: true }); };
-    let settled = false;
-    let toast = '';
-    const settle = (undo: boolean) => {
-      if (settled) return;
-      settled = true;
-      settleDelete.current = null;
-      dismissToast(toast);
-      if (undo) { putBack(); return; }
-      // the workflow leaves its tab once the computer has deleted it; if it can't, it's back on the board
-      void deleteWorkflow(id).then((ok) => { if (ok) onDeleted(id); else putBack(); });
-    };
-    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, from: NOWHERE, onClose: () => settle(false), actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
-    settleDelete.current = () => settle(false);
+    removeWorkflow({ id: w.id, name: w.name, hold: w.enabled && selfStarting, moveOn: () => onDelete(w.id) });
   };
-  useEffect(() => () => settleDelete.current?.(), []);
 
   return (
     <WorkflowAccessContext.Provider value={access}>
-    {actionsAt && !deleting ? createPortal(
+    {actionsAt ? createPortal(
         <RunControls
           runs={runs}
           current={run}
@@ -423,7 +397,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
         if (next && (next === 'select' || next === 'pan' || !(readOnly || viewingPast))) setTool(next);
       }}
     >
-      <div ref={box} className="wf-box" data-deleted={deleting ? '' : undefined} inert={deleting || undefined}>
+      <div ref={box} className="wf-box">
         <BoardCanvas
           ref={handle}
           board={preview ? previewBoard : { ...board, change: tracked }}

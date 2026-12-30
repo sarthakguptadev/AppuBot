@@ -159,7 +159,8 @@ export function say({ at, from = pressedHere(), sticky, ...x }: ToSay): string {
   if (x.level === 'error' && !IS_WEB) playSound('error');
   useSaid.setState((s) => ({
     list: [
-      ...s.list.filter((o) => o.id !== id && !(o.at === place && o.title === x.title && o.body === x.body)),
+      // (one with something waiting on it stays beside another of the same words)
+      ...s.list.filter((o) => o.id !== id && !(o.at === place && o.title === x.title && o.body === x.body && !o.onClose)),
       { ...x, id, at: place, from, ts: Date.now(), ...(life ? { life } : {}) },
     ].slice(-20),
   }));
