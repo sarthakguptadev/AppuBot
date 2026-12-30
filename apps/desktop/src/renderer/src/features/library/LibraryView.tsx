@@ -9,12 +9,14 @@ import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParam
 import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
 import { Button, Dialog, EmptyState, FilterChip, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { MotionConfig } from 'motion/react';
+import { create } from 'zustand';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useStartRead } from '../../components/layout/StartScreen';
 import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { useNow } from '../../lib/hooks';
+import { pressedHere } from '../../lib/said';
 import { remember, useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
@@ -73,11 +75,22 @@ const VIEWS: readonly { view: View; icon: typeof LayoutGrid }[] = [
 
 type Counts = Partial<Record<LibraryType, number>>;
 
+/** files deleted here, by key: off the page from the press on, whatever is read meanwhile, and back if the computer refuses */
+const useDeleting = create<{ keys: ReadonlySet<string> }>(() => ({ keys: new Set() }));
+
 /** the newest files with no filter on, as last read, kept per cloud computer (this Mac's own answers at once): the page opens on them and reads them again behind */
 const FIRST_KEY = 'library:first';
 interface First { items: LibraryItem[]; counts: Counts | null; cursor?: string }
 const isPlain = (f: Filters): boolean => f.place.kind === 'all' && !f.query.trim() && f.from === 'all' && f.when === 'all' && f.type === 'all';
 const firstKept = (f: Filters): First | null => { const v = isPlain(f) ? getState().remembered[FIRST_KEY]?.value as Partial<First> | undefined : undefined; return v && Array.isArray(v.items) ? { items: v.items, counts: v.counts ?? null, cursor: v.cursor } : null; };
+
+/** the types' counts without `items` */
+function lessThe(c: Counts | null, items: readonly LibraryItem[]): Counts | null {
+  if (!c || !items.length) return c;
+  const next = { ...c };
+  for (const i of items) { const k = itemType(i); next[k] = Math.max(0, (next[k] ?? 0) - 1); }
+  return next;
+}
 
 function paramsOf(f: Filters): MethodParams<'files.library'> {
   const since = Math.max(sinceOf(f.when) ?? 0, f.place.kind === 'recent' ? sinceOf('week') ?? 0 : 0) || undefined;
@@ -117,9 +130,12 @@ export function LibraryView() {
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
   const [first] = useState(() => firstKept(f));
-  const [items, setItems] = useState<LibraryItem[] | null>(first?.items ?? null);
+  const [read, setItems] = useState<LibraryItem[] | null>(first?.items ?? null);
+  const deleting = useDeleting((s) => s.keys);
+  const items = useMemo(() => (read?.some((i) => deleting.has(i.key)) ? read.filter((i) => !deleting.has(i.key)) : read), [read, deleting]);
   /** each type's count for the other filters (a computer from before them sends none: no chips) */
-  const [counts, setCounts] = useState<Counts | null>(first?.counts ?? null);
+  const [counted, setCounts] = useState<Counts | null>(first?.counts ?? null);
+  const counts = useMemo(() => lessThe(counted, (read ?? []).filter((i) => deleting.has(i.key))), [counted, read, deleting]);
   const [failed, setFailed] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>(first?.cursor);
   const [more, setMore] = useState(false);
@@ -245,18 +261,17 @@ export function LibraryView() {
 
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
-    const gone = (items ?? []).filter((i) => keys.has(i.key));
+    const gone = (read ?? []).filter((i) => keys.has(i.key));
     const first = firstKept(NONE);
     if (first) remember(FIRST_KEY, { ...first, items: first.items.filter((i) => !keys.has(i.key)) });
     setItems((prev) => prev?.filter((i) => !keys.has(i.key)) ?? prev);
-    setCounts((c) => {
-      if (!c) return c;
-      const next = { ...c };
-      for (const i of gone) { const k = itemType(i); next[k] = Math.max(0, (next[k] ?? 0) - 1); }
-      return next;
-    });
+    setCounts((c) => lessThe(c, gone));
     void places.reload();
   };
+
+  // a delete ends after the page has changed: it goes through what is on it then
+  const forgetRef = useRef(forget);
+  forgetRef.current = forget;
 
   const download = async () => {
     const files = picked.map((i) => i.file!);
@@ -279,30 +294,24 @@ export function LibraryView() {
     else pushDone({ level: 'success', title: tn('library.saved', files.length) });
   };
 
-  const remove = async () => {
-    const all = picked;
+  /** off the page at once, then off the computer; what it refuses is back, with why */
+  const remove = async (all: LibraryItem[]) => {
+    const from = pressedHere();
     const gone = new Set<string>();
-    let done = 0;
-    setBar({ face: 'working', label: t('library.deleting', { done: 1, total: all.length }), done: 0, total: all.length });
+    let why: unknown;
+    useDeleting.setState((s) => ({ keys: new Set([...s.keys, ...all.map((i) => i.key)]) }));
     for (const i of all) {
       try {
         const r = await rpc('files.delete', { ids: [i.file!.id] });
         filesDeleted(r.deleted);
         if (r.deleted.length) gone.add(i.key);
-      } catch { /* counted below */ }
-      done++;
-      setBar({ face: 'working', label: t('library.deleting', { done: Math.min(done + 1, all.length), total: all.length }), done, total: all.length });
+      } catch (e) { why = e; }
     }
-    forget(gone);
-    const failedN = all.length - gone.size;
-    if (failedN) {
-      setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => !gone.has(k))) }));
-      setBar({ face: 'normal' });
-      pushToast({ level: 'error', title: tn('library.deleteFailed', failedN) });
-    } else {
-      endSelect();
-      pushDone({ level: 'success', title: tn('library.deleted', all.length) });
-    }
+    if (gone.size) forgetRef.current(gone);
+    const back = all.filter((i) => !gone.has(i.key));
+    if (!back.length) return;
+    useDeleting.setState((s) => ({ keys: new Set([...s.keys].filter((k) => !back.some((i) => i.key === k))) }));
+    pushToast({ level: 'error', title: tn('library.deleteFailed', back.length), ...(why ? { body: errorMessage(why) } : {}), from });
   };
 
   // Esc: out of the delete question first, then out of select mode, then off the page
@@ -490,13 +499,13 @@ export function LibraryView() {
                 onDownload={() => void download()}
                 onDelete={() => setBar({ face: 'confirm' })}
                 onCancel={() => setBar({ face: 'normal' })}
-                onConfirm={() => void remove()}
+                onConfirm={() => { void remove(picked); endSelect(); }}
               />
             ) : null}
           </div>
         </PageFrame>
       </div>
-      <DeleteOne item={one} onClose={() => setOne(null)} onDeleted={(i) => { forget(new Set([i.key])); setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => k !== i.key)) })); }} />
+      <DeleteOne item={one} onClose={() => setOne(null)} onDelete={(i) => void remove([i])} />
       {drag.chip}
     </DragContext.Provider>
     </FoldersContext.Provider>
@@ -506,43 +515,23 @@ export function LibraryView() {
 
 /** a header button that is a word: Select, Select all, Done */
 
-/** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
-function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {
+/** One file's Delete, asked first: what goes, and that its chat keeps the message. */
+function DeleteOne({ item, onClose, onDelete }: { item: LibraryItem | null; onClose: () => void; onDelete: (i: LibraryItem) => void }) {
   const t = useT();
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setWorking(false); setError(null); }, [item?.key]);
-  const go = async () => {
-    if (!item?.file) return;
-    setWorking(true);
-    setError(null);
-    try {
-      const r = await rpc('files.delete', { ids: [item.file.id] });
-      filesDeleted(r.deleted);
-      if (!r.deleted.length) throw new Error(t('library.deleteOne.failed'));
-      onDeleted(item);
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-      setWorking(false);
-    }
-  };
   return (
     <Dialog
       open={!!item}
-      onClose={() => { if (!working) onClose(); }}
+      onClose={onClose}
       size="sm"
       title={t('library.deleteOne.title')}
       description={item ? t('library.deleteOne.body', { name: itemName(item) }) : undefined}
       footer={(
         <>
-          <Button size="sm" variant="ghost" disabled={working} onClick={onClose}>{t('common.cancel')}</Button>
-          <Button size="sm" data-autofocus disabled={working} onClick={() => void go()} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{working ? t('library.deleteOne.working') : t('common.delete')}</Button>
+          <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button size="sm" data-autofocus onClick={() => { if (item) onDelete(item); onClose(); }} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{t('common.delete')}</Button>
         </>
       )}
-    >
-      {error ? <p role="alert" className="text-ui text-danger">{error}</p> : null}
-    </Dialog>
+    />
   );
 }
 

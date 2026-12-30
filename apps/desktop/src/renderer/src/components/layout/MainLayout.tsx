@@ -47,6 +47,8 @@ import { watchNarrow } from '../../lib/narrow';
 import { watchBackSwipe } from './backSwipe';
 import { useRosters } from '../../features/cloud/rosters';
 import { WORKFLOWS_KEY, loadWorkflows } from '../../features/workflows/workflowsClient';
+// what the last window was still deleting as it closed goes on from here, whichever page is open
+import '../../features/workflows/deletedWorkflows';
 import './narrow.css';
 
 /** the composer of the chat on screen: the last one in the window that can take the keys */

@@ -4,7 +4,9 @@
 import { GROUP_FILES_FEATURE, currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
 import { gateway, rpc, serverHas, uploadTo } from '../../lib/gateway';
 import { filesDeleted } from '../../lib/deletedFiles';
-import { toastCallError } from '../../lib/actions';
+import { confirm, toastCallError } from '../../lib/actions';
+import { optimisticCall } from '../../lib/optimistic';
+import { closeChatTab, groupTab, tabShowing, tabsNow } from '../../components/layout/chatTabState';
 import { featureUsed } from '../../lib/analytics';
 import { byId, getState, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -173,14 +175,23 @@ export async function updateGroup(id: string, patch: MethodParams<'groups.update
   }
 }
 
+/** Group `id`'s room on screen moves on: its tab closes and the one beside it shows, or, its only tab, the bot behind it. */
+function leaveGroup(id: string): void {
+  const s = getState();
+  if (s.selectedGroupId !== id) return;
+  const tab = tabShowing(groupTab(id));
+  if (!s.mainPage && tab && tabsNow(s).ids.some((x) => x !== tab)) closeChatTab(tab);
+  else setState({ selectedGroupId: null });
+  if (s.narrow) ui.showList();
+}
+
+/** Ask, then delete a group: gone at once with its room, back in the list if refused. */
 export function deleteGroup(g: Group): void {
-  ui.openModal({
-    kind: 'confirm', title: t('groups.delete.title', { name: g.name }), body: t('groups.delete.body'), confirmLabel: t('common.delete'), danger: true,
-    onConfirm: async () => {
-      try {
-        await rpc('groups.delete', { id: g.id });
-        setState((s) => ({ groups: s.groups.filter((x) => x.id !== g.id), ...(s.selectedGroupId === g.id ? { selectedGroupId: null } : {}) }));
-      } catch (e) { toastCallError(e, t('groups.error.delete')); }
+  confirm({
+    title: t('groups.delete.title', { name: g.name }), body: t('groups.delete.body'), confirmLabel: t('common.delete'), danger: true,
+    onConfirm: () => {
+      leaveGroup(g.id);
+      void optimisticCall('groups.delete', { id: g.id }, [{ kind: 'remove', coll: 'groups', id: g.id }], { errorTitle: t('groups.error.delete') });
     },
   });
 }
