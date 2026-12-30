@@ -25,13 +25,16 @@ export function PageFrame({ title, titleRef, titleHidden, tabs, actions, compute
   return (
     <section {...said.here} aria-labelledby={id} className={cn('page-frame page-frame-bare flex min-w-0 flex-1 flex-col text-fg', className)}>
       <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="page-bare-row drag">
-          {titleHidden ? <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1> : <h1 id={id} ref={titleRef} tabIndex={-1} className="page-bare-title no-drag">{title}</h1>}
-          {tabs ? <div className="page-bare-tabs no-drag">{tabs}</div> : null}
-          {acts ? <div className="page-bare-actions no-drag">{acts}</div> : null}
-        </div>
         <SaidHere spot={said} look="strip" />
-        <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
+        {/* under what the page says, however high it is: what a page places over its top (Workflows' run controls) counts from here */}
+        <div className="page-bare-body relative flex min-h-0 flex-1 flex-col">
+          <div className="page-bare-row drag">
+            {titleHidden ? <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1> : <h1 id={id} ref={titleRef} tabIndex={-1} className="page-bare-title no-drag">{title}</h1>}
+            {tabs ? <div className="page-bare-tabs no-drag">{tabs}</div> : null}
+            {acts ? <div className="page-bare-actions no-drag">{acts}</div> : null}
+          </div>
+          <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
+        </div>
       </div>
     </section>
   );
