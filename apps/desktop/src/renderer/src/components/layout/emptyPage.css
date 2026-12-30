@@ -1,7 +1,7 @@
 /* A page with nothing on it yet (EmptyPage.tsx), in the middle of the page: `--u` is the drawing's pixel, smaller in a
    narrow or a short window (`--art-h` is the height it may take). It fills the page behind the top row, so the middle is the whole page's own */
 .page-panel:has(.empty-page) { position: relative; }
-.page-panel:has(.empty-page) > .page-bare-row { position: relative; z-index: 1; }
+.page-panel:has(.empty-page) .page-bare-row { position: relative; z-index: 1; }
 .empty-page {
   position: absolute; inset: 0; container-type: size;
   display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px;
