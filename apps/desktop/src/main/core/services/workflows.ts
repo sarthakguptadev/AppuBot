@@ -192,6 +192,8 @@ export class WorkflowsService {
     this.save(w, false);
     if ((patch.nodes || patch.edges || patch.groups || patch.annotations || patch.strokes) && boardKey(w) !== boardKey(prev)) {
       const newest = this.versionsOf(id)[0];
+      // the first change to a board: as it was goes in too, from when it was last saved
+      if (!newest) this.addVersion(prev, 'auto', prev.updatedAt);
       if (!newest || w.updatedAt - newest.at >= WORKFLOW_AUTO_VERSION_MS) this.addVersion(w, 'auto');
     }
     return this.schedule(w, true);
@@ -227,9 +229,9 @@ export class WorkflowsService {
     return v;
   }
 
-  /** Saves the board as it is now as a version (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
-  private addVersion(w: Workflow, kind: WorkflowVersionKind): void {
-    const at = Math.max(Date.now(), (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
+  /** Saves a board as a version of `when` (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
+  private addVersion(w: Workflow, kind: WorkflowVersionKind, when = Date.now()): void {
+    const at = Math.max(when, (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
     const v: WorkflowVersion = { id: newId('wfv'), workflowId: w.id, kind, at, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes };
     const keep = new Set([v, ...this.versionsOf(w.id)].slice(0, WORKFLOW_VERSIONS_KEPT).map((x) => x.id));
     this.versionsFile.update((l) => [...l.filter((x) => x.workflowId !== w.id || keep.has(x.id)), v]);
