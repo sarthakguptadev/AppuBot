@@ -1,4 +1,4 @@
-import { ChartArea, CreditCard, type LucideIcon } from '../../components/ui/icons';
+import { Gauge, CreditCard, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsAbout, SettingsAccount, SettingsAppearance, SettingsBots, SettingsComputerUse, SettingsConnections, SettingsData, SettingsDevices, SettingsGeneral, SettingsNotifications, SettingsVoice,
 } from './settingsIcons';
@@ -56,7 +56,7 @@ const PAGE_HOLDS: Partial<Record<SettingsPageId, readonly SettingsPart['id'][]>>
 };
 
 const ICONS: Record<SettingsPageId, LucideIcon> = {
-  general: SettingsGeneral, usage: ChartArea, billing: CreditCard, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
+  general: SettingsGeneral, usage: Gauge, billing: CreditCard, appearance: SettingsAppearance, account: SettingsAccount, notifications: SettingsNotifications, bots: SettingsBots,
   computer: SettingsComputerUse, voice: SettingsVoice, workDevices: SettingsDevices, connections: SettingsConnections, data: SettingsData, about: SettingsAbout,
 };
 
