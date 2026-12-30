@@ -8,7 +8,7 @@ import { foldRoutineRuns, routineOf, type RosterRow, type TranscriptItem } from 
 import { botAccentVars } from '@appubot/theme';
 import type { Message } from '@appubot/protocol';
 import { ArrowUp, ExternalLink, X } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, ChatSkeleton, Icon, Tooltip, cn } from '../../components/ui';
 import { useBotFill } from '../../lib/botFill';
 import { call, loadConversation, sendMessage } from '../../lib/actions';
 import { isComposingKey, isSendKey } from '../../lib/appearance';
@@ -19,7 +19,6 @@ import { useThemeSync } from '../../lib/theme';
 import { useWorkMood } from '../../lib/workMood';
 import { t, useT } from '../../lib/i18n';
 import { AgentTurn } from '../chat/AgentTurn';
-import { EmptyThread } from '../chat/EmptyThread';
 import { RoutineFoldLine, RoutinePromptLine } from '../chat/RoutineLines';
 import { UserMessage } from '../chat/UserMessage';
 import { DraftStore } from '../chat/drafts';
@@ -157,9 +156,9 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[18px] bg-gradient-to-t from-[var(--ab-content)] to-transparent" />
         </div>
       ) : state === 'empty' ? (
-        <EmptyThread bot={bot} />
+        <div className="flex-1" />
       ) : state === 'loading' ? (
-        <div className="flex flex-1 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>
+        <ChatSkeleton className="min-h-0 flex-1 justify-end overflow-hidden px-3 pb-3" />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="text-ui text-muted">{t('app.error.loadThread')}</span>

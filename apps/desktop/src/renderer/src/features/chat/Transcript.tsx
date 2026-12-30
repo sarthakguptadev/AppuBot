@@ -9,13 +9,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { unreadMark, type Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, isMemoryNotice, isOldThreadLine, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
-import { Button, Icon, Spinner, StatusOrb, cn } from '../../components/ui';
+import { Button, ChatSkeleton, Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { connectionDropped, loadConversation } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { IS_WEB } from '../../lib/platform';
 import { filesDeleted, useDeletedFiles } from '../../lib/deletedFiles';
 import { useChatBackgroundOn, useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { useRemoteComputer } from '../cloud/remoteFiles';
@@ -92,7 +91,11 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false, notRead = false, onRise }: {
+/** the row of a first message the bot is still writing, and that message's own once it lands: one row, so nothing moves or starts over */
+const OPENING_ROW = 'local:opening';
+const OPENING: TranscriptItem[] = [{ kind: 'message', key: OPENING_ROW, id: OPENING_ROW, index: 0 }];
+
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false, notRead = false, onRise, since }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
   /** a reply's bubble landing under the chat's end: the chat springs up to it */
   onRise?: () => void;
@@ -104,8 +107,15 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = nu
   isNew?: boolean;
   /** a message that turned up while the chat is open (not one it opened with or paged in): it eases in (index.css) */
   arriving?: boolean;
+  /** the chat's first message, written by the bot: when it was first shown at work on it, which its time counts from */
+  since?: number;
 }) {
-  const msg = useStore((s) => s.convo[threadId]?.byId[id]);
+  const kept = useStore((s) => s.convo[threadId]?.byId[id]);
+  const msg = useMemo((): Message | undefined => {
+    if (since === undefined) return kept;
+    if (!kept) return { id, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: since, updatedAt: since };
+    return kept.status === 'streaming' ? { ...kept, createdAt: since } : kept;
+  }, [kept, since, id, threadId]);
   const [enter] = useState(arriving);
   // a reply's bubbles that come after its row is first drawn spring in as they come (AgentTurn.tsx ReplyBubble)
   const [turn] = useState(() => ({ mounted: false, shown: new Set<number>(), rise: onRise }));
@@ -180,8 +190,10 @@ const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
+export function Transcript({ threadId, botName, cwd, opening = false, footer, sponsored }: {
   threadId: string; botName: string; cwd?: string;
+  /** nobody has written here and the bot is about to: it shows at work where its first message will land */
+  opening?: boolean;
   /** a row of pills under the latest message (what the system still has to allow: ThreadView's `SetupPill`) */
   footer?: ReactNode;
   /** the newest reply gets a sponsored card under it (SponsoredCard.tsx) */
@@ -190,13 +202,12 @@ export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
   useT();
   const ids = useStore((s) => s.convo[threadId]?.ids ?? EMPTY);
   const loaded = useStore((s) => !!s.convo[threadId]?.loaded);
-  // a spinner only with nothing to show: what's kept (a saved copy, a chat read before) shows while the newest page
-  // comes; with nothing kept it spins from the moment the chat opens, also while the computer is still connecting (a
-  // cloud computer waking), not only once its page is asked for
+  // grey bubbles only with nothing to show: what's kept (a saved copy, a chat read before) shows while the newest page
+  // comes; with nothing kept they come after half a second, also while the computer is still connecting (a cloud
+  // computer waking), not only once its page is asked for. A connection gone for long is said in words (ReconnectBanner)
   const waiting = useStore((s) => !!s.convo[threadId]?.loading || s.conn !== 'connected');
-  const loading = waiting && !loaded && !ids.length;
-  // on the web the first chat comes a moment after the loading screen's logo has left it: no spinner for that moment
-  const spinner = useHeldFor(loading, 500) || (loading && !IS_WEB);
+  const lost = useHeldFor(useStore((s) => s.conn !== 'connected'));
+  const reading = useHeldFor(waiting && !loaded && !ids.length && !opening, 500) && !lost;
   // the newest page couldn't be had and nothing is kept to show: say so, with Try again
   const failed = useStore((s) => !!s.convo[threadId]?.failed) && !waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
@@ -293,6 +304,13 @@ export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
     () => (foldSig ? foldItems(threadId, visible, separators) : visible.map((id, index): TranscriptItem => ({ kind: 'message', key: rowKeyOf(id), id, index }))),
     [foldSig, threadId, visible, separators],
   );
+
+  // since when the bot has shown at work on the chat's first message; none where the person wrote first
+  const openingAt = useRef<number | undefined>(undefined);
+  const first = ids[0];
+  if (opening && !first) openingAt.current ??= Date.now();
+  else if (!first || getState().convo[threadId]?.byId[first]?.role !== 'agent') openingAt.current = undefined;
+  const since = openingAt.current;
 
   /** where the chat's last row showed just before a message landed under it (one you sent, or a reply while the chat
    * follows the end): the chat springs up from there (the rows drawn can slide too, so the scroll alone doesn't say) */
@@ -788,7 +806,6 @@ export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
         {/* the list rising under a new message stays inside this, so its offset never adds to what the chat can scroll */}
         <div className="[overflow-y:clip]">
           <div ref={content} className="chat-column chat-transcript flex flex-col pt-4">
-            {spinner ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
             {failed ? (
               <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
                 <span className="text-ui text-muted">{t('app.error.loadThread')}</span>
@@ -797,8 +814,8 @@ export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
             ) : null}
             <div ref={top} aria-hidden className="h-px shrink-0" />
             {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
-            {items.map((item, n) => (item.kind === 'message' ? (
-              <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} onRise={onRise} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
+            {(since && !first ? OPENING : items).map((item, n) => (item.kind === 'message' ? (
+              <Row key={since && (!first || item.id === first) ? OPENING_ROW : item.key} since={!first || item.id === first ? since : undefined} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={since && !first ? conversationSeparators([{ createdAt: since }])[0]! : separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} onRise={onRise} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
             ) : (
               // a routine's quiet runs leave the chat (it holds bubbles only); its runs with something to say show as replies
               null
@@ -813,6 +830,11 @@ export function Transcript({ threadId, botName, cwd, footer, sponsored }: {
           </div>
         </div>
       </div>
+      {reading ? (
+        <div className="absolute inset-0 overflow-hidden px-5">
+          <div className="chat-column flex h-full flex-col justify-end"><ChatSkeleton /><div aria-hidden className="chat-end-room h-11 shrink-0" /></div>
+        </div>
+      ) : null}
       <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
       {newAbove && newCount ? <UnreadPill count={newCount} onShow={showNew} onRead={readNew} /> : null}
       {wallpaper ? null : (

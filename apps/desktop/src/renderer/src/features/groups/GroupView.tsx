@@ -17,6 +17,8 @@ import { ChatBack } from '../../components/layout/ChatBack';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useNoSandbox } from '../cloud/useCloudLacks';
+import { useDemandComputers } from '../bots/BotComputerRows';
+import { BotComputerButton } from '../bots/BotComputerButton';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
@@ -64,6 +66,7 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
   const noSandbox = useNoSandbox();
   const remote = useCloudLink((s) => s.computer === 'cloud') && !noSandbox;
   const chats = groupChats(group);
+  const computers = useDemandComputers(members);
   return (
     // no bar over the room, as a bot's chat: its members standing on their name's pill (features/chat/
     // chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
@@ -92,7 +95,7 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
           { label: tr('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
         ]}
       />
-      <div className="chat-identity-side end no-drag" />
+      <div className="chat-identity-side end no-drag"><BotComputerButton computers={computers} /></div>
     </header>
   );
 }

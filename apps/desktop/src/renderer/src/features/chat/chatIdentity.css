@@ -53,6 +53,21 @@ html.dark { --raised-shade: .4; }
 }
 .chat-identity-mini:active { scale: .94; }
 @media (prefers-reduced-motion: reduce) { .chat-identity-mini:active { scale: none; } }
+/* what runs there: a dot at a round button's top end */
+.chat-mini-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 6px; height: 6px; border-radius: 9999px; background: var(--ab-accent); box-shadow: 0 0 0 1.5px var(--ab-surface); }
+/* the bot's computer: its icon breathes, faint, while it starts, and the dot comes once it is on */
+.chat-computer > svg { transition: opacity 200ms ease; }
+.chat-computer:not([data-live]) > svg { opacity: .5; }
+.chat-computer:not([data-live]) > .chat-mini-dot { opacity: 0; scale: .5; }
+.chat-computer-in { transition: opacity 150ms var(--ease-out-quint), scale 150ms var(--ease-out-quint); transform-origin: center; }
+@starting-style { .chat-computer-in { opacity: 0; scale: .94; } }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-computer > .chat-mini-dot { transition: opacity 150ms ease, scale 200ms var(--ease-out-quint); }
+  .chat-computer:not([data-live]) > svg { animation: chat-computer-starts 1.8s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { @starting-style { .chat-computer-in { scale: none; } } }
+@keyframes chat-computer-starts { 0%, 100% { opacity: .35; } 50% { opacity: .75; } }
+:root[data-away] .chat-computer > svg { animation-play-state: paused; }
 /* At rest the bot is never still: it floats and sways gently (its face still blinks and looks around).
    Paused while the window is away, off for reduced motion. */
 @keyframes chat-orb-idle {

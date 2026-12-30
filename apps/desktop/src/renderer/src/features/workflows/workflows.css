@@ -126,7 +126,6 @@
 .wf-unsaved { inset-inline-end: auto; }
 .wf-corner-name { display: flex; min-width: 0; max-width: 280px; height: var(--spacing-control); align-items: center; padding: 0 8px; border-radius: 8px; font-size: var(--text-copy); color: var(--wf-fg-2); outline: none; }
 .wf-corner-name:enabled:is(:hover, :focus-visible) { background: var(--wf-hover); color: var(--wf-fg); }
-.wf-box[data-deleted] > * { visibility: hidden; }
 .wf-box { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--wf-canvas); }
 .wf-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--wf-cta); color: var(--wf-cta-fg); font-weight: 500; white-space: nowrap; }
 .wf-cta:hover { background: var(--wf-cta-hover); }

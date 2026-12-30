@@ -7,9 +7,9 @@ import { create } from 'zustand';
 import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowFoldersSchema, WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, WorkflowVersionInfoSchema, WorkflowVersionSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowRun, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
 import { NO_FOLDERS, TRANSIENT_CODES, applyFolderAction } from '@appubot/chat-core';
 import { GatewayError, activeComputer, rpc, type ComputerId } from '../../lib/gateway';
-import { call as callOn, toastCallError } from '../../lib/actions';
+import { call as callOn, connectionDropped, toastCallError } from '../../lib/actions';
 import { t } from '../../lib/i18n';
-import { getState } from '../../lib/store';
+import { getState, pushToast } from '../../lib/store';
 import { remember } from '../../lib/remembered';
 import { featureUsed } from '../../lib/analytics';
 import type { BoardDoc } from './boardOps';
@@ -107,8 +107,41 @@ const idOf = (x: unknown): unknown => (x && typeof x === 'object' ? (x as { id?:
 
 const updatedOf = (x: unknown): number => { const v = x && typeof x === 'object' ? (x as { updatedAt?: unknown }).updatedAt : undefined; return typeof v === 'number' ? v : 0; };
 
+/** the workflows deleted in this window, each as last heard of: out of the list from the press on, whatever still comes
+ * about them (deletedWorkflows.ts) */
+const takenOut = new Map<string, unknown>();
+/** the ones only paused while Undo was offered: shown as they were until they are on again */
+const stillOn = new Set<string>();
+/** nothing asked for before a delete comes later than this after it */
+const LATE_MS = 60_000;
+const asKept = (id: string, raw: unknown): unknown => (stillOn.has(id) && raw && typeof raw === 'object' ? { ...raw, enabled: true } : raw);
+
+/** Workflow `id` leaves the list; `on`: it is only paused for as long as it is out. */
+export function takeOut(id: string, on = false): void {
+  takenOut.set(id, keptList().find((x) => idOf(x) === id));
+  if (on) stillOn.add(id);
+  if (Array.isArray(getState().remembered[WORKFLOWS_KEY]?.value)) remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));
+}
+/** Workflow `id` is back in the list as it was; `on`: once it is on again. */
+export function putBack(id: string, on?: Promise<unknown>): void {
+  const raw = takenOut.get(id);
+  takenOut.delete(id);
+  if (raw !== undefined) remember(WORKFLOWS_KEY, [...keptList().filter((x) => idOf(x) !== id), asKept(id, raw)]);
+  if (on) void on.finally(() => stillOn.delete(id)); else stillOn.delete(id);
+}
+/** for tests */
+export function forgetTakenOut(): void { takenOut.clear(); stillOn.clear(); }
+const goneFns = new Set<(id: string) => void>();
+/** `fn` hears of each workflow the computer says is deleted */
+export function onWorkflowGone(fn: (id: string) => void): void { goneFns.add(fn); }
+
 /** keep `w` (as it came: `raw`) in the list, unless the list has a newer copy (answers and events can cross) */
-function putWorkflow(w: Workflow, raw: unknown = w): void {
+function putWorkflow(w: Workflow, came: unknown = w): void {
+  const raw = asKept(w.id, came);
+  if (takenOut.has(w.id)) {
+    if (updatedOf(takenOut.get(w.id)) <= w.updatedAt) takenOut.set(w.id, raw);
+    return;
+  }
   const list = keptList();
   const had = list.find((x) => idOf(x) === w.id);
   if (had !== undefined && updatedOf(had) > w.updatedAt) return;
@@ -134,12 +167,17 @@ export function workflowUpdated(raw: Workflow): void {
   putWorkflow(w, raw);
 }
 export function workflowDeleted(id: string): void {
+  // a list asked for before the delete can still come with it
+  takenOut.set(id, undefined);
+  setTimeout(() => { if (takenOut.get(id) === undefined) takenOut.delete(id); }, LATE_MS);
+  stillOn.delete(id);
   remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));
   const { [id]: _versions, ...versions } = versionsHere();
   useVersions.setState({ byWorkflow: versions });
   const { [id]: _gone, ...rest } = runsHere();
   const { [id]: _more, ...older } = useRuns.getState().older;
   useRuns.setState({ byWorkflow: rest, older });
+  for (const fn of goneFns) fn(id);
 }
 export function workflowRun(r: WorkflowRun): void { putRun(r); }
 export function workflowVersions(p: { id: string; versions: unknown }): void { useVersions.setState({ byWorkflow: { ...versionsHere(), [p.id]: asVersionInfos(p.versions) } }); }
@@ -150,11 +188,21 @@ export const foldersNow = (): WorkflowFolders => asFolders(getState().remembered
 
 /* ---------------------------------------------------------- the calls */
 
+/** a list as it came, without what was deleted here (its newer copy kept, to put back) */
+const withoutTakenOut = (list: unknown[]): unknown[] => list.flatMap((x) => {
+  const id = idOf(x);
+  if (typeof id !== 'string') return [x];
+  const raw = asKept(id, x);
+  if (!takenOut.has(id)) return [raw];
+  if (takenOut.get(id) !== undefined && updatedOf(takenOut.get(id)) <= updatedOf(x)) takenOut.set(id, raw);
+  return [];
+});
+
 /** the computer's workflows, as they came (read with `asWorkflows`: one from a later version keeps what this can't read) */
 export function loadWorkflows(): Promise<unknown[] | undefined> {
   const from = activeComputer();
   return rpc('workflows.list').then(
-    (x) => { markOld(from, false); return Array.isArray(x) ? x : []; },
+    (x) => { markOld(from, false); return Array.isArray(x) ? withoutTakenOut(x) : []; },
     (e: unknown) => { if (e instanceof GatewayError && e.code === 'unknown_method') markOld(from, true); return undefined; },
   );
 }
@@ -256,11 +304,26 @@ export async function saveBoard(id: string, doc: BoardDoc, base: number): Promis
   }
 }
 
-/** true once the computer has deleted it (a failure says so in one line) */
-export async function deleteWorkflow(id: string): Promise<boolean> {
-  if (!(await call('workflows.delete', { id }))) return false;
+/** how a delete went: a refusal says so in one line (`quiet`: it doesn't); one the connection cut off can go again */
+export async function deleteWorkflow(id: string, quiet = false): Promise<'deleted' | 'refused' | 'offline'> {
+  try { await rpc('workflows.delete', { id }); } catch (e) {
+    if (connectionDropped(e)) return 'offline';
+    if (!(e instanceof GatewayError && e.code === 'not_found')) {
+      if (!quiet) toastCallError(e, t('workflows.failed'));
+      return 'refused';
+    }
+  }
   workflowDeleted(id);
-  return true;
+  return 'deleted';
+}
+/** The list read again after a delete from before the window opened was refused, workflow `id` in it if it is still there. */
+export async function refreshWorkflows(id: string): Promise<void> {
+  putBack(id);
+  const from = activeComputer();
+  const list = await loadWorkflows();
+  if (!list) return;
+  remember(WORKFLOWS_KEY, list, from);
+  if (list.some((x) => idOf(x) === id)) pushToast({ title: t('workflows.failed'), level: 'error' });
 }
 
 /** run it now: the whole board, from one step and what follows it, or (`only`) that step alone; `replay`, from a message trigger, on its last message */

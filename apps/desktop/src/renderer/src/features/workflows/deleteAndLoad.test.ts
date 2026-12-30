@@ -11,9 +11,10 @@ import { MotionGlobalConfig } from 'motion/react';
 
 const refuse = vi.hoisted(() => ({ delete: false, list: false }));
 MotionGlobalConfig.skipAnimations = true;
-const call = vi.hoisted(() => vi.fn(async (method: string, _p: Record<string, unknown>) => (method === 'workflows.delete' && refuse.delete ? undefined : { ok: true })));
+const call = vi.hoisted(() => vi.fn(async (_method: string, _p: Record<string, unknown>) => ({ ok: true })));
 const rpc = vi.hoisted(() => vi.fn(async (m: string, p?: Record<string, unknown>) => {
   if (m === 'workflows.list') { if (refuse.list) throw new Error('down'); return []; }
+  if (m === 'workflows.delete' && refuse.delete) throw new Error('It is running');
   if (m === 'workflows.folder') return { folders: p?.type === 'create' ? [{ id: p.id, name: p.name }] : [], placement: {} };
   return undefined;
 }));
@@ -78,11 +79,11 @@ describe('Delete workflow', () => {
     await openSwitcher();
     await act(async () => { rowNamed('Delete workflow')!.click(); });
     await settle();
-    expect(document.querySelector('.wf-box')?.hasAttribute('data-deleted')).toBe(true);
+    expect(document.querySelector('.wf-corner-name')?.textContent).toBe('Beta');
     await act(async () => { closeSaid(useSaid.getState().list.find((x) => x.title === 'Alpha deleted')!); });
     await settle(20);
-    expect(call).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_a' }, expect.anything());
-    expect(document.querySelector('.wf-box')?.hasAttribute('data-deleted')).toBe(false);
+    expect(rpc).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_a' });
+    expect(lastToast()?.body).toBe('It is running');
     expect(document.querySelector('.wf-corner-name')?.textContent).toBe('Alpha');
   });
 });

@@ -21,6 +21,6 @@ export function workflowWaits(s: Pick<AppState, 'remembered' | 'threads' | 'pend
   return workflowRunStatus(s, id) === 'waiting' || s.threads.some((x) => x.workflow?.id === id && threadWaits(s, x));
 }
 export function anyWorkflowWaits(s: Pick<AppState, 'remembered' | 'threads' | 'pendingPermissions'>): boolean {
-  return !!listed(s)?.some((w) => w.lastRun?.status === 'waiting') || s.threads.some((x) => !!x.workflow && threadWaits(s, x));
+  return !!listed(s)?.some((w) => w.lastRun?.status === 'waiting') || s.threads.some((x) => !!x.workflow && threadWaits(s, x) && workflowIsThere(x.workflow.id, s));
 }
 export function workflowRunStatus(s: Pick<AppState, 'remembered'>, id: string): string | undefined { const v = listed(s)?.find((w) => w.id === id)?.lastRun?.status; return typeof v === 'string' ? v : undefined; }

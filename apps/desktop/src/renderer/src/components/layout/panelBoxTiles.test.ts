@@ -156,7 +156,7 @@ describe('a computer that is always there', () => {
   });
 });
 
-describe('the computer a bot is at work on', () => {
+describe('the computer made for a bot', () => {
   const box = (o: Partial<SandboxComputer>) => ({ id: 'c1', phase: 'ready', size: '2x4', startedAt: 1, credits: 1.42, botId: 'ada', botName: 'Ada', ...o }) as SandboxComputer;
   const has = (...computers: SandboxComputer[]) => act(async () => {
     useCloudLink.setState({ computer: 'cloud', team: undefined, conn: 'connected' } as never);
@@ -164,20 +164,19 @@ describe('the computer a bot is at work on', () => {
     useSandbox.setState({ status: { phase: 'ready' }, computers: { computers, max: 3 } } as never);
   });
 
-  it('is a row only while the bot uses one, never with its time, credits or size', async () => {
-    await has(box({}));
-    expect(rows()[0]).toBe('Configuration');
-    await has(box({ busy: true }), box({ id: 'c2', botId: 'scout', busy: true }));
-    expect(rows().slice(0, 2)).toEqual(['Ada’s computer', 'Configuration']);
+  it('is a row from its start until it is let go, never with its time, credits or size', async () => {
     await has(box({ phase: 'restoring' }));
     expect(rows()[0]).toBe('Ada’s computerStarting');
+    await has(box({ busy: true }), box({ id: 'c2', botId: 'scout', busy: true }));
+    expect(rows().slice(0, 2)).toEqual(['Ada’s computerOn', 'Configuration']);
+    await has(box({ phase: 'saving' }));
+    expect(rows()[0]).toBe('Configuration');
     await has(box({ phase: 'none', error: { code: 'failed', message: 'It didn’t start.' } }));
     expect(rows()[0]).toBe('Configuration');
   });
 
-  it('stays between the steps of a chat at work', async () => {
-    await has(box({}));
-    await act(async () => setState({ threads: [{ id: 't1', botId: 'ada', status: 'running' }] } as never));
-    expect(rows()[0]).toBe('Ada’s computer');
+  it('stays between the bot’s answers, while nothing runs on it', async () => {
+    await has(box({ busy: false }));
+    expect(rows()[0]).toBe('Ada’s computerOn');
   });
 });
