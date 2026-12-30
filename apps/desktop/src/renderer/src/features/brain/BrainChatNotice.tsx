@@ -122,6 +122,20 @@ export function useCreditsOut(providerId: string | undefined): boolean {
   return onCloud && providerId === BRAIN_AI_ID && credits?.level === 'empty' && (!!shared || !!credits.month);
 }
 
+/**
+ * Whether the bot of an empty chat may write the first message there. In the cloud itself an agent's doesn't (it would
+ * start a machine), nor does any once the free week is over or the credits it runs on are used up.
+ */
+export function useFirstWords(providerId: string | undefined): boolean {
+  const cloud = useBrainCloud();
+  const old = useBrainOnScreen();
+  const over = useBrainWireOffer()?.kind === 'ended';
+  const spent = useCredits(useSharedBrain())?.level === 'empty';
+  if (!cloud) return true;
+  if (old || over) return false;
+  return providerId === BRAIN_AI_ID ? !spent : !!providerId?.startsWith('endpoint:');
+}
+
 export function CreditsOutNotice() {
   useT();
   const credits = useCredits(useSharedBrain());
