@@ -196,7 +196,9 @@ export class BotAwayService {
     const taken = this.list().filter((a) => a.account === p.account && a.state === 'coming' && a.name);
     const here = new Map(taken.filter((a) => s.bots.get(a.id)).map((a) => [a.from!, a.id]));
     const out: BotAway[] = [];
-    const note = (from: string, name: string, id: string): void => { const a = this.put({ id, name, state: 'coming', half: true, account: p.account, from, at: Date.now(), routines: [], channels: [] }); out.push(a); this.outOfSight(a); };
+    // when they were packed by the cloud's clock, as its bots say it: this computer's own may be wrong
+    const at = Math.max(0, ...taken.map((a) => a.at)) || Date.now();
+    const note = (from: string, name: string, id: string): void => { const a = this.put({ id, name, state: 'coming', half: true, account: p.account, from, at, routines: [], channels: [] }); out.push(a); this.outOfSight(a); };
     for (const g of read('groups.json', GroupSchema)) {
       const botIds = g.botIds.flatMap((id) => here.get(id) ?? []);
       if (!botIds.length) continue;
