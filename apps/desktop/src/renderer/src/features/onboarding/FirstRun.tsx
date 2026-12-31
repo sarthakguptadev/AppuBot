@@ -1,0 +1,257 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { cloudCacheKey } from '@appubot/chat-core';
+import { analyticsAgent } from '@appubot/chat-core/analytics';
+import { StartDone } from '../../components/layout/StartScreen';
+import { SaidHere, useSpot } from '../../components/ui';
+import { call } from '../../lib/actions';
+import { track } from '../../lib/analytics';
+import { activeComputer, localGateway } from '../../lib/gateway';
+import { machineParams, useT } from '../../lib/i18n';
+import { getState, setState, useStore, type AppState } from '../../lib/store';
+import { flightMoves, whenStarted } from '../../web/startScreen';
+import { loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
+import { switchComputer, useCloudLink } from '../cloud/cloudClient';
+import { markCloudWelcomed } from '../cloud/CloudWelcome';
+import { markWhatsNewSeen } from '../whatsNew/WhatsNew';
+import { AgentsStep } from './AgentsStep';
+import { askHeard, entryOf, saveFirstStep, savedFirstStep, type FirstStep } from './firstRunFlow';
+import { HELLO, type Pose, type WelcomeLook } from './Hello';
+import { useReducedMotion } from './mocks';
+import './firstRun.css';
+
+/** the first screen: another look goes here */
+const WELCOME: WelcomeLook = HELLO;
+
+/** the account not read, or its bots not on screen, this long after a sign-in: it says so */
+const ENTER_WAIT_MS = 10_000;
+/** the app's bots here, their chat is waited for this long */
+const CHAT_WAIT_MS = 2500;
+/** the browser may take a while (a new account verifies its email); after that the first button is back */
+const BROWSER_MS = 5 * 60_000;
+/** the way to his place and the blink as he lands (web/startScreen.ts) */
+const FLIGHT_MS = 840;
+const FADE_MS = 520;
+
+/** the chat on screen has its messages (or none is, or it can't have them) */
+const chatIsIn = (s: AppState): boolean => {
+  const c = s.selectedThreadId ? s.convo[s.selectedThreadId] : undefined;
+  return !s.selectedThreadId || !!c?.loaded || !!c?.failed || !!c?.ids.length;
+};
+
+const MIDDLE: Pose = { x: 0, y: 0, scale: 1 };
+const css = (p: Pose): string => `translate(${p.x}px, ${p.y}px) scale(${p.scale})`;
+
+function useWindowSize(): { w: number; h: number } {
+  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => {
+    const f = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
+  return size;
+}
+
+/**
+ * The first run where the bots live in the cloud (firstRunFlow.ts): the welcome, then the browser's sign-in, then the
+ * person's bots, with nothing in between. Using only this computer is the quiet way: the AI its bots run on, then the
+ * chat. It lies over the app until what opens is there; then the welcome's own page draws in to the chat's place while
+ * Appu goes to his over the rail, and the app under it takes clicks and keys from that moment.
+ */
+export function FirstRun({ leaving, onGone, onSetup }: {
+  /** the app is under it now: go once its chat is there */
+  leaving: boolean;
+  onGone: () => void;
+  /** an account that needs the setup from before (a computer being made, plans to pick) */
+  onSetup: () => void;
+}) {
+  const t = useT();
+  const said = useSpot('page');
+  const { w, h } = useWindowSize();
+  const reduced = useReducedMotion();
+  const view = useCloud((s) => s.view);
+  const busy = useCloud((s) => !!s.busy.signIn);
+  const [step, setStep] = useState<FirstStep>(savedFirstStep);
+  const [started, setStarted] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [going, setGoing] = useState(false);
+  const signedIn = !!view?.signedIn;
+
+  // the launch's Appu hands over to this one in the middle of whatever he is doing
+  useEffect(() => whenStarted(() => {
+    for (const part of ['.appu-breath', '.appu-body', '.appu-look', '.appu-eye']) {
+      const from = document.querySelector(`#start ${part}`)?.getAnimations?.()[0]?.currentTime;
+      if (from != null) logo.current?.querySelectorAll(part).forEach((el) => { for (const a of el.getAnimations()) a.currentTime = from; });
+    }
+    setStarted(true);
+  }), []);
+  // a new install starts on this version's notes: only later updates are announced
+  useEffect(markWhatsNewSeen, []);
+  useEffect(() => { if (!leaving) saveFirstStep(step); }, [step, leaving]);
+  useEffect(() => {
+    if (!asked) return undefined;
+    const timer = setTimeout(() => setAsked(false), BROWSER_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
+  // back online: what couldn't be read is
+  useEffect(() => {
+    const on = () => { if (!useCloud.getState().view?.catalog) void loadCloud(true); };
+    window.addEventListener('online', on);
+    return () => window.removeEventListener('online', on);
+  }, []);
+
+  /* ---------- in: signed in, onto the person's bots ---------- */
+  const signedInAt = useRef(0);
+  if (!signedIn) signedInAt.current = 0;
+  else if (!signedInAt.current) signedInAt.current = Date.now();
+  const entry = view?.signedIn ? entryOf(view, signedInAt.current) : null;
+  const opening = useRef(false);
+  const enter = useCallback(async (team?: string) => {
+    if (opening.current) return;
+    opening.current = true;
+    setFailed(false);
+    // its first bot says hello itself: no page explaining it beside this computer's bots
+    markCloudWelcomed(cloudCacheKey(team));
+    // before the app is under this: its bots list reads it once, as it comes
+    askHeard(true);
+    await switchComputer('cloud', team);
+    opening.current = false;
+    if (activeComputer() !== 'cloud') { askHeard(false); setFailed(true); return; }
+    track('onboarding_completed', { agent: analyticsAgent(getState().settings?.defaultProviderId), skipped_steps: 0 });
+    saveFirstStep(null);
+    void localGateway().call('settings.update', { onboarded: true }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (leaving || failed || !entry) return undefined;
+    if (entry.to === 'open') { void enter(entry.team); return undefined; }
+    if (entry.to === 'setup') { onSetup(); return undefined; }
+    const timer = setTimeout(() => setFailed(true), ENTER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [entry?.to, entry?.to === 'open' ? entry.team : undefined, leaving, failed, enter, onSetup]);
+
+  const start = async () => { if (await signInToCloud({ signup: true })) setAsked(true); };
+  const retry = async () => {
+    setRetrying(true);
+    await loadCloud(true);
+    setRetrying(false);
+    setFailed(false);
+  };
+
+  /* ---------- this computer only ---------- */
+  const finishLocal = async () => {
+    const s = await call('settings.update', { onboarded: true }, { errorTitle: t('onboarding.saveFailed') });
+    if (!s) return;
+    track('onboarding_completed', { agent: analyticsAgent(s.defaultProviderId), skipped_steps: 0 });
+    askHeard(true);
+    saveFirstStep(null);
+    setState({ settings: s });
+  };
+
+  /* ---------- out: the app is under it ---------- */
+  const here = useCloudLink((s) => s.computer === 'local' || s.ready || s.cached);
+  const chat = useStore(chatIsIn);
+  useEffect(() => {
+    if (!leaving || going) return undefined;
+    if (here && chat) { setGoing(true); return undefined; }
+    // the app has its own words for a chat or a cloud that takes long
+    const timer = setTimeout(() => setGoing(true), here ? CHAT_WAIT_MS : ENTER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, going, here, chat]);
+
+  const root = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
+  const logo = useRef<HTMLDivElement>(null);
+  const [home, setHome] = useState<Pose | null>(null);
+  const local = step === 'local' && !signedIn;
+  useLayoutEffect(() => {
+    if (!going) return undefined;
+    const still = reduced || document.hidden;
+    const place = still ? undefined : document.querySelector('.tab-row-logo > *')?.getBoundingClientRect();
+    const card = still ? undefined : document.querySelector('.content-card')?.getBoundingClientRect();
+    if (place?.width) {
+      setHome({ x: place.left + place.width / 2 - window.innerWidth / 2, y: place.top + place.height / 2 - window.innerHeight / 2, scale: place.width / 78 });
+      root.current?.setAttribute('data-home', '');
+      if (logo.current) void flightMoves(logo.current);
+    }
+    if (card?.width && cover.current) {
+      const round = getComputedStyle(document.querySelector('.content-card')!).borderTopLeftRadius;
+      cover.current.style.clipPath = `inset(${card.top}px ${window.innerWidth - card.right}px ${window.innerHeight - card.bottom}px ${card.left}px round ${round})`;
+    }
+    // ready to type, unless something in the app has the keys already
+    const box = [...document.querySelectorAll<HTMLTextAreaElement>('textarea[data-composer]')].filter((e) => !e.disabled && e.offsetParent).at(-1);
+    const on = document.activeElement;
+    if (box && (!on || on === document.body || root.current?.contains(on))) box.focus({ preventScroll: true });
+    const timer = setTimeout(onGone, place?.width ? FLIGHT_MS : FADE_MS);
+    return () => clearTimeout(timer);
+    // once, as it goes
+  }, [going]);
+
+  /* ---------- Appu ---------- */
+  const offline = failed || (!view?.catalog && !signedIn);
+  const inside = leaving || (signedIn && !failed);
+  const words = started && !inside && !local;
+  const pose = home ?? (inside || !started ? MIDDLE : local ? { x: 0, y: -(h / 2 - 34), scale: 0.5 } : WELCOME.pose(w, h));
+  // his eyes follow the pointer, and what has the keys, and he leans after them; the button under it, he perks up (firstRun.css)
+  const gaze = useRef<HTMLElement>(null);
+  const lean = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reduced || going) {
+      for (const el of [gaze.current, lean.current]) if (el) el.style.transform = '';
+      return undefined;
+    }
+    const look = (x: number, y: number) => {
+      const r = logo.current?.getBoundingClientRect();
+      if (!r || !gaze.current || !lean.current) return;
+      const dx = x - (r.left + r.width / 2);
+      const dy = y - (r.top + r.height / 2);
+      const far = Math.min(1, Math.hypot(dx, dy) / 260);
+      const turn = Math.atan2(dy, dx);
+      const [right, down] = [Math.cos(turn) * far, Math.sin(turn) * far];
+      gaze.current.style.transform = `translate(${(right * 13).toFixed(2)}%, ${(down * 12).toFixed(2)}%)`;
+      lean.current.style.transform = `translate(${(right * 2.5).toFixed(2)}px, ${(down * 2).toFixed(2)}px) rotate(${(right * 5).toFixed(2)}deg)`;
+    };
+    const move = (e: PointerEvent) => look(e.clientX, e.clientY);
+    const focus = (e: FocusEvent) => { if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) { const r = e.target.getBoundingClientRect(); look(r.left + r.width / 2, r.top + r.height / 2); } };
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('focusin', focus);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('focusin', focus); };
+  }, [reduced, going]);
+
+  const { Words } = WELCOME;
+  return (
+    <div ref={root} className="fr" data-awake={(started && !going) || undefined} data-going={going || undefined} aria-busy={inside || undefined}>
+      {leaving ? null : <StartDone alone />}
+      <div ref={cover} className="fr-cover" />
+      {going ? null : <div className="drag absolute inset-x-0 top-0 h-12" />}
+      {local ? (
+        <div className={`absolute inset-0 flex flex-col ${started && !leaving ? 'fr-in' : ''}`} inert={leaving}>
+          <div className="fr-word flex min-h-0 flex-1 flex-col">
+            <AgentsStep bare body={t('onboarding.first.localOnly', machineParams())} onNext={() => void finishLocal()} onBack={() => setStep('welcome')} />
+          </div>
+        </div>
+      ) : (
+        <Words
+          shown={words} phase={offline ? 'offline' : asked || view?.signingIn ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
+          onStart={() => void start()} onRetry={() => void retry()}
+          onLocal={view?.catalog?.requireSignIn ? undefined : () => setStep('local')}
+        />
+      )}
+      <div className="fr-pose" style={{ transform: css(pose), ...(going && !home ? { opacity: 0 } : {}) }}>
+        <div ref={lean} className="fr-lean">
+          <div className="fr-perk">
+            <div ref={logo} className="appu" aria-hidden="true">
+              <i className="appu-in"><i className="appu-breath"><i className="appu-body"><i className="appu-look"><i ref={gaze} className="fr-gaze">
+                <i className="fr-eyes"><i className="appu-eye" /><i className="appu-eye" /></i>
+                <svg className="fr-smile" viewBox="0 0 78 78" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"><path d="M25.6 41.5q4.4-8.4 8.8 0M43.6 41.5q4.4-8.4 8.8 0" /></svg>
+              </i></i></i></i></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* a try to open that failed has its own words */}
+      {local || failed ? null : <div className="absolute inset-x-0 top-12"><SaidHere spot={said} look="strip" /></div>}
+      {inside && !going ? <p role="status" className="sr-only">{t('ui.loading')}</p> : null}
+    </div>
+  );
+}

@@ -190,6 +190,9 @@ const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const leftAt = new Map<string, { id: string; top: number; limit: number }>();
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
+/** the working row put under a message as it was sent: on hold at a usage limit (HeldBar.tsx), nothing works on it yet */
+export const waitsForTurn = (m: Message): boolean => m.role === 'agent' && m.status === 'streaming' && !m.parts.length;
+
 export function Transcript({ threadId, botName, cwd, opening = false, footer, sponsored }: {
   threadId: string; botName: string; cwd?: string;
   /** nobody has written here and the bot is about to: it shows at work where its first message will land */
@@ -201,6 +204,7 @@ export function Transcript({ threadId, botName, cwd, opening = false, footer, sp
 }) {
   useT();
   const ids = useStore((s) => s.convo[threadId]?.ids ?? EMPTY);
+  const onHold = useStore((s) => !!s.threads.find((x) => x.id === threadId)?.held);
   const loaded = useStore((s) => !!s.convo[threadId]?.loaded);
   // grey bubbles only with nothing to show: what's kept (a saved copy, a chat read before) shows while the newest page
   // comes; with nothing kept they come after half a second, also while the computer is still connecting (a cloud
@@ -276,7 +280,7 @@ export function Transcript({ threadId, botName, cwd, opening = false, footer, sp
   // the lines that don't show: a side thread's, from before they were removed, and a message whose files were all it had and are deleted
   const hiddenSig = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
-    return byId ? ids.slice(start).filter((id) => { const m = byId[id]; return !!m && ((m.via === 'system' && isOldThreadLine(m)) || emptied(m, deleted, computer, trail)); }).join(' ') : '';
+    return byId ? ids.slice(start).filter((id) => { const m = byId[id]; return !!m && ((m.via === 'system' && isOldThreadLine(m)) || (onHold && waitsForTurn(m)) || emptied(m, deleted, computer, trail)); }).join(' ') : '';
   });
   // a memory line an older computer still adds (memory works quietly now) never shows
   const visible = useMemo(() => {

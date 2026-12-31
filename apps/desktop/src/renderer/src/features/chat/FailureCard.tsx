@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import type { Message, Provider, Thread } from '@appubot/protocol';
 import { agentDisplayName, turnFailure, type FailureFix, type TurnFailure } from '@appubot/chat-core';
-import { AlertTriangle, LogIn, RefreshCw } from '../../components/ui/icons';
+import { AlertTriangle, Cloud, LogIn, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon, contextMenu } from '../../components/ui';
 import { failureMenuItems } from './chatMenus';
 import { sendMessage } from '../../lib/actions';
@@ -17,6 +17,7 @@ import { ThreadModelPicker } from './ComposerBar';
 import { resendOf } from './resend';
 import { useT } from '../../lib/i18n';
 import { copyText } from './copyImage';
+import { useCloudStart } from '../onboarding/cloudStart';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((x) => x.id === msg.threadId));
@@ -68,6 +69,9 @@ export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
   const picks = useStore((s) => !!thread && fixes.includes('model') && (f.kind !== 'plan' || s.providers.some((p) => p.id.startsWith(OWN_MODEL) && !p.locked)));
   const buttons = fixes.filter((x) => x !== 'model');
   const retry = onRetry;
+  // this computer's AI has reached its limit: the cloud's carries on
+  const cloud = useCloudStart();
+  const toCloud = f.kind === 'limit' ? cloud : undefined;
   return (
     <section
       aria-label={f.title}
@@ -94,10 +98,11 @@ export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
             <ThreadModelPicker thread={thread} side="top" align="end" className="min-w-0 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink" />
           </div>
         ) : null}
-        {buttons.length ? (
+        {buttons.length || toCloud ? (
           <div className="flex flex-wrap items-center gap-2">
+            {toCloud ? <Button size="sm" variant="primary" icon={Cloud} onClick={toCloud}>{t('onboarding.first.cloud')}</Button> : null}
             {buttons.map((fix, i) => {
-              const variant = i === 0 ? 'primary' : 'secondary';
+              const variant = i === 0 && !toCloud ? 'primary' : 'secondary';
               if (fix === 'plans') return <Button key={fix} size="sm" variant={variant} onClick={() => ui.openPlans()}>{t('billing.choosePlan')}</Button>;
               if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={retry}>{t('chat.failure.retry')}</Button>;
               // Sign in starts the agent's sign-in on its row in Settings › Agents; Install opens the page

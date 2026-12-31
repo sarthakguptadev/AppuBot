@@ -61,6 +61,7 @@ import {
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
 import { capturedUrl, quirksFor } from './quirks';
+import { freeLimitRefusal, freeLimitWait } from './openCodeLimit';
 import { elicitationFields } from './elicitation';
 import type {
   CreateSessionOptions,
@@ -93,6 +94,8 @@ export interface SpawnSpec {
   runAs?: RunAs;
   /** the agent's terminals start through this launcher too (`RuntimeOptions.apart`) */
   launcher?: string;
+  /** where an OpenCode 1 says what it waits for (`openCodeLimit.ts`) */
+  statusPort?: number;
 }
 
 export interface AgentSessionEvents {
@@ -965,8 +968,18 @@ export class AgentSession {
       );
     });
     exited.catch(() => undefined);
+    const over = new AbortController();
+    let limit: unknown;
     try {
-      const res = await Promise.race([this.conn!.prompt({ sessionId: this.info.id, prompt: toAcpBlocks(blocks) }), exited]);
+      const asked = this.conn!.prompt({ sessionId: this.info.id, prompt: toAcpBlocks(blocks) });
+      const waits = this.spawnSpec.statusPort ? [freeLimitWait(this.spawnSpec.statusPort, this.info.id, over.signal)] : [];
+      const res = await Promise.race([asked, exited, ...waits.map((w) => w.catch(async (e: unknown) => {
+        // it would wait for hours: the prompt ends here (its `cancelled` is not the answer), and the session takes the next one
+        limit = e;
+        await this.cancel();
+        return asked;
+      }))]);
+      if (limit) throw limit;
       const result: PromptResult = { stopReason: res.stopReason };
       if (res.usage) {
         result.usage = { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens, totalTokens: res.usage.totalTokens };
@@ -986,6 +999,8 @@ export class AgentSession {
         if (this.closing) throw new AgentProcessError('Session closed');
       }
       if (this.authUrl) throw this.loginNeeded(err);
+      limit ??= freeLimitRefusal(err);
+      if (limit) throw limit;
       if (this.promptCancelled && !(err instanceof AgentProcessError)) {
         // Some agents reject the prompt instead of resolving with `cancelled`.
         this.hooks.log('debug', `[${this.spec.id}] prompt rejected after cancel: ${errorMessage(err)}`);
@@ -993,6 +1008,7 @@ export class AgentSession {
       }
       throw err;
     } finally {
+      over.abort();
       if (this.info.state === 'prompting') {
         this.info.state = 'ready';
         this.emitState();
