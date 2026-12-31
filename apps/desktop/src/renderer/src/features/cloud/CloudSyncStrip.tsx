@@ -2,10 +2,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Cloud, RotateCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
-import { ownCloudPaused } from '@appubot/chat-core';
-import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
+import { useOwnListed, usePausedCloud } from './CloudPane';
 import { cloudWords } from './cloudWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
@@ -19,8 +18,9 @@ export function CloudSyncStrip() {
   const t = useT();
   const link = useCloudLink();
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
-  // paused by its plan: the chat says why (CloudStateNotice), and trying again can't help
-  const paused = useCloud((s) => !link.team && !!ownCloudPaused(s.view));
+  // paused by its plan, or its free week over: the chat says why (CloudStateNotice, BrainOfferNotice), and trying again can't help
+  const paused = usePausedCloud() !== null;
+  const listed = useOwnListed();
   const view = paused ? null : syncStripView({ ...link, late }, cloudWords);
   return (
     <AnimatePresence initial={false}>
@@ -34,7 +34,7 @@ export function CloudSyncStrip() {
           <Icon icon={Cloud} size={13} className="text-muted" />
           <span className="truncate">{view.text}</span>
           <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button>
-          {IS_WEB ? null : <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
+          {IS_WEB || listed ? null : <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
         </motion.div>
       ) : null}
     </AnimatePresence>

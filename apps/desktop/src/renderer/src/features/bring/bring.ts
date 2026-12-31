@@ -11,8 +11,7 @@ import { bytes, ownPlanWorks } from '@appubot/chat-core';
 import { transferLimit, type BotAway, type BotExportLeft, type Exportable, type ExportableBot, type Group, type MessengerKind, type TransferTakes, type Workflow } from '@appubot/protocol';
 import { activeComputer, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
-import { openBot } from '../../lib/actions';
-import { getState, ui, useStore } from '../../lib/store';
+import { getState, ui } from '../../lib/store';
 import { useBrain } from '../brain/brainStore';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
@@ -22,6 +21,7 @@ import { transferIo } from '../transfer/transferIo';
 import { copyName, initialState, runItem, type GroupPlanItem, type ItemState } from '../transfer/transferPlan';
 import { backRunning, cloudNow, useBack } from './back';
 import { finishBack } from './backRun';
+import { openCame } from './openCame';
 import { finishMoves, isThere, moveBot, sameName, type MovePorts, type Side } from './bringRun';
 
 export type BringStatus = 'waiting' | 'running' | 'done' | 'failed' | 'stays';
@@ -163,21 +163,13 @@ export async function runBring(): Promise<void> {
   void finishBring();
 }
 
-const LISTED_MS = 5_000;
 /** The cloud on screen, on the bot that was open here, or the first that came. */
 async function goThere(): Promise<void> {
   const open = getState().selectedBotId;
   const came = useBring.getState().items.filter((i) => i.kind === 'bot' && i.to);
   const to = (came.find((i) => i.id === open) ?? came[0])?.to;
   await switchComputer('cloud');
-  if (!to || activeComputer() !== 'cloud') return;
-  const listed = (): boolean => getState().bots.some((b) => b.id === to);
-  if (!listed()) await new Promise<void>((done) => {
-    const end = (): void => { off(); clearTimeout(timer); done(); };
-    const off = useStore.subscribe(() => { if (listed()) end(); });
-    const timer = setTimeout(end, LISTED_MS);
-  });
-  if (listed()) openBot(to);
+  if (to && activeComputer() === 'cloud') await openCame(to);
 }
 
 async function notSignedIn(dst: GatewayLike, id: string): Promise<BringItem['agent']> {

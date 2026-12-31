@@ -13,6 +13,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { exportOnlyText, onHoldText } from './names';
 import { cloudWords } from './cloudWords';
+import { oneListOn, useMayBringBack } from './oneList';
 import { useBrainWireOffer } from '../brain/BrainChatNotice';
 import { startShown } from '../../web/startScreen';
 import { StartDone, StartSlow } from '../../components/layout/StartScreen';
@@ -46,6 +47,7 @@ export function CloudPane() {
   const running = !brain && fixOffer(computer, admin).running ? computer?.repair : undefined;
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
   const paused = usePausedCloud();
+  const listed = useOwnListed();
   if (paused) return <div className="flex h-full min-w-0 flex-1 flex-col"><div className="drag h-16 shrink-0" /><PausedCloud /><StartDone /></div>;
   // the app opening on it: the logo has the window until the bots come, or until there is this to say
   if (startShown() && !failed) return <StartSlow />;
@@ -68,7 +70,7 @@ export function CloudPane() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
+          {IS_WEB || listed ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button> : null}
           {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('cloud.pane.accountSettings')}</Button> : null}
         </div>
@@ -85,6 +87,12 @@ export function CloudPane() {
       </div>
     </div>
   );
+}
+
+/** The person's own cloud is on screen as part of the one list: there is no other place to go back to from it. */
+export function useOwnListed(): boolean {
+  const own = useCloudLink((s) => s.computer === 'cloud' && !s.team);
+  return useCloud((s) => own && oneListOn(s.view));
 }
 
 /**
@@ -108,6 +116,8 @@ export function PausedCloud() {
   const until = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
   const itself = useCloud((s) => cloudItself(s.view));
   const opening = useCloud((s) => !!s.busy.portal);
+  const listed = useOwnListed();
+  const back = useMayBringBack();
   if (!kind) return null;
   const hold = kind === 'on-hold';
   const weekOver = kind === 'week-over';
@@ -119,7 +129,8 @@ export function PausedCloud() {
         <p className="text-copy text-muted">{weekOver ? t('brain.offer.endedWhy') : hold ? onHoldText(until, undefined, itself) : exportOnlyText(undefined, until)}</p>
       </div>
       <div className="flex items-center gap-2">
-        {IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
+        {IS_WEB || listed ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
+        {listed && back ? <Button variant="secondary" onClick={() => ui.openModal({ kind: 'bring-back' })}>{t('bring.back.keep', machineParams())}</Button> : null}
         {hold
           ? <Button variant="primary" loading={opening} onClick={() => void openBilling()}>{t('billing.updateCard')}</Button>
           : <Button variant="primary" onClick={() => ui.openPlans()}>{t(weekOver ? 'billing.choosePlan' : 'billing.seePlans')}</Button>}
