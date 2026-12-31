@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
 import type { BrainStatus, CloudAccountView } from '@appubot/protocol';
 
 vi.mock('../../lib/platform', async (real) => Object.defineProperty({ ...(await real<object>()) }, 'IS_WEB', { get: () => true, enumerable: true }));
@@ -15,6 +16,7 @@ import { CloudPane } from './CloudPane';
 import { CloudSyncStrip } from './CloudSyncStrip';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+MotionGlobalConfig.skipAnimations = true;
 
 const DAY = 86_400_000;
 const REFUSED = 'Choose a plan to keep your bots running in the cloud.';
