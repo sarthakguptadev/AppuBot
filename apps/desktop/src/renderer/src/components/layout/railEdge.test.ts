@@ -1,5 +1,6 @@
 /**
- * The bots' list: inside the page's card, which starts where the left bar ends on every page.
+ * The row of tabs over the page, and the bots' list: inside the page's card, which starts where the left bar ends on
+ * every page.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +10,15 @@ const read = (f: string) => readFileSync(join(__dirname, f), 'utf8');
 const row = read('tabRow.css');
 const block = (selector: string) => row.slice(row.indexOf(`${selector} {`)).split('}')[0]!.split('{')[1]!;
 const CARD = "html:not([data-theme='messages']) .app-tabbed";
+
+describe('the row of tabs', () => {
+  it('is as high as the rail is wide, and as the strip the window buttons are centred in', () => {
+    const high = Number(/height: (\d+)px;/.exec(block('.tab-row'))![1]);
+    expect(read('../../lib/store.ts')).toContain(`export const RAIL_WIDTH = ${high};`);
+    expect(read('../../../../main/electron/window.ts')).toContain(`const TOP_STRIP = ${high};`);
+    expect(read('../../web/start.js')).toContain(`inset: 0 0 auto; height: ${high}px; -webkit-app-region: drag;`);
+  });
+});
 
 describe('the list in the page\'s card', () => {
   it('is on the page\'s colour, in the page\'s own edge and corners', () => {
