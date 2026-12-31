@@ -1,15 +1,15 @@
 /**
- * The bot avatar, AppuBot's own: a soft, plush body in the bot's colour (lit from above, deeper at the foot, a frosted
- * inner edge) with two white pill eyes, and something it may wear (protocol `BotAccessory`: a cap, headphones, round
- * glasses, a beret, a bow, daisies). Pure geometry and colours in a 100×100 box, and the markup every SVG drawing of it
+ * The bot avatar, AppuBot's own: a soft, plush body in the bot's colour (deeper at the foot, no light on it) with two
+ * white pill eyes, and something it may wear (protocol `BotAccessory`: a cap, headphones, round glasses, a beret, a
+ * bow, daisies). Pure geometry and colours in a 100×100 box, and the markup every SVG drawing of it
  * shares (botSkinSvg, botWearSvg, BOT_FILTERS); the desktop (components/ui/BotAvatar.tsx), the phone
  * (src/ui/BotAvatar.tsx) and the site only draw it. The bodies are drawn in scripts/bot-shapes.mjs (botShapes.ts). How
  * it moves: botMotion.ts.
  *
  * Three finishes, by how big it is drawn (botFinish): plain under BOT_FINISH.soft px (crisp vector only, so a list of
- * small avatars costs no filter), soft from there (its edge blurred a little, the inner edge glowing), and fuzz from
- * BOT_FINISH.fuzz px where a place asks for it (the desktop and the site: the soft edge broken into fine fuzz, a nap
- * over the body). The phone stays plain or soft. Bump Telegram's `photoKey` when the drawing changes.
+ * small avatars costs no filter), soft from there (its edge blurred a little), and fuzz from BOT_FINISH.fuzz px where
+ * a place asks for it (the desktop and the site: the soft edge broken into fine fuzz, a nap over the body). The
+ * phone stays plain or soft. Bump Telegram's `photoKey` when the drawing changes.
  */
 import type { BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_SHAPES, type BotPart } from './botShapes';
@@ -138,12 +138,10 @@ export interface BotAvatarLook {
   base: number;
   /** where its middle is (viewBox y): it is drawn with this on its place's middle, and turns and shrinks round it */
   middle: number;
-  /** the body's tones down its box: the lit top, its colour (at BOT_SKIN.mid of the way), the deeper foot */
+  /** the body's tones down its box: its colour from the top to BOT_SKIN.mid of the way, then on to the deeper foot */
   fill: readonly [string, string, string];
   /** a very light body's edge, in a deeper tone of it, so it doesn't vanish on a light surface: its colour, width and opacity */
   outline?: { color: string; width: number; opacity: number };
-  /** the soft light on its upper part (cut to the body), white fading out from its middle */
-  gloss: { cx: number; cy: number; rx: number; ry: number; opacity: number };
   /** the patch of the body the face lives on (not drawn): the eyes stay inside it, and it wraps round the body as the head turns (botRig.ts) */
   visor: RoundRect;
   eyes: readonly [RoundRect, RoundRect];
@@ -170,13 +168,9 @@ export type BotFigure = BotShape | CharacterFigure;
  */
 export const BOT_FACE = { visor: { w: 56, h: 32 }, eye: { w: 9, h: 20.5, dx: 9.8 } } as const;
 
-/** How the body is painted: where down its box its own colour sits, the light on it, and the glow just inside its edge. */
+/** How the body is painted: how far down its box its own colour goes, and its edge without a filter. */
 export const BOT_SKIN = {
   mid: 0.42,
-  /** the soft light on the upper part: none, the lit top tone alone lights it */
-  gloss: 0,
-  /** plain finish: the inner edge as white strokes cut to the body, each [width, opacity] (half of a stroke shows) */
-  rim: [[10, 0.1], [5, 0.13]],
   /**
    * a soft edge without a filter (the phone, where blurs can't be relied on): strokes round the outline in the body's
    * own tones, each [width, opacity], widest and faintest first, so the edge fades out over a couple of units
@@ -192,23 +186,18 @@ export function botFinish(px: number, fuzz = true): BotFinish {
   return px >= BOT_FINISH.fuzz && fuzz ? 'fuzz' : px >= BOT_FINISH.soft ? 'soft' : 'plain';
 }
 
-/* the glow just inside a body's edge, from its own outline: white where the outline, blurred wide, has faded, kept inside the body (`b`) */
-const RIM = '<feGaussianBlur in="SourceAlpha" stdDeviation="5" result="a"/>'
-  + '<feFlood flood-color="#fff" flood-opacity="0.8"/><feComposite in2="a" operator="out"/><feComposite in2="b" operator="in" result="rim"/>';
-
 /**
  * The filters the soft and fuzz finishes use, each `<filter>`'s inside (a page defines them once: botFilterDefs).
- * soft: the edge blurred a little and the inner edge glowing. fuzz: the soft edge broken into fine fuzz by noise, the
- * glow, and a nap of the same noise over the body. wear: what it wears, a touch soft with a faint shadow under it.
+ * soft: the edge blurred a little. fuzz: the soft edge broken into fine fuzz by noise, and a nap of the same noise over
+ * the body. wear: what it wears, a touch soft with a faint shadow under it.
  */
 export const BOT_FILTERS: Readonly<Record<'soft' | 'fuzz' | 'wear', string>> = {
-  soft: '<feGaussianBlur in="SourceGraphic" stdDeviation="1.3" result="b"/>' + RIM + '<feMerge><feMergeNode in="b"/><feMergeNode in="rim"/></feMerge>',
+  soft: '<feGaussianBlur in="SourceGraphic" stdDeviation="1.3"/>',
   fuzz: '<feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="s"/>'
     + '<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="7" result="t"/>'
     + '<feDisplacementMap in="s" in2="t" scale="4.6" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.35" result="b"/>'
-    + RIM
     + '<feColorMatrix in="t" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0.9 0 -0.42"/><feComposite in2="b" operator="in" result="nap"/>'
-    + '<feMerge><feMergeNode in="b"/><feMergeNode in="rim"/><feMergeNode in="nap"/></feMerge>',
+    + '<feMerge><feMergeNode in="b"/><feMergeNode in="nap"/></feMerge>',
   wear: '<feGaussianBlur stdDeviation="0.4" result="w"/><feDropShadow in="w" dx="0" dy="1.1" stdDeviation="1.5" flood-color="#000" flood-opacity="0.2"/>',
 };
 
@@ -458,16 +447,13 @@ export function botAvatarLook(figure: BotFigure, color: string, accessory?: BotA
   const eye = (side: number): RoundRect => ({ x: face.x + side * dx - ew / 2, y: face.y - eh / 2, w: ew, h: eh, r: ew / 2 });
   const tones = botTones(color);
   const lum = luminance(tones.base);
-  const bw = box.x1 - box.x0;
-  const bh = box.y1 - box.y0;
   return {
     body,
     box,
     base: box.y1,
     middle: g.middle,
-    fill: [tones.top, tones.base, tones.deep],
+    fill: [tones.base, tones.base, tones.deep],
     ...(lum > LIGHT ? { outline: { color: mixHex(tones.shade, '#000000', 0.1), width: 2.4, opacity: 0.8 } } : {}),
-    gloss: { cx: face.x - 4 * s, cy: box.y0 + 0.2 * bh, rx: 0.38 * bw, ry: 0.24 * bh, opacity: BOT_SKIN.gloss },
     visor: { x: face.x - vw / 2, y: face.y - vh / 2, w: vw, h: vh, r: vh / 2 },
     eyes: [eye(-1), eye(1)],
     eye: '#ffffff',
@@ -506,30 +492,23 @@ export function sentBubble(color: string): { fill: string; ink: string } {
 
 const attr = (v: string) => v.replace(/[&"<>']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** What a body's paint refers to, for an SVG's <defs>: its tones down its box, the light on it, and the cut to its outline (`id`). */
+/** What a body's paint refers to, for an SVG's <defs>: its tones down its box, and the cut to its outline (`id`), which the face keeps to. */
 export function botSkinDefs(look: BotAvatarLook, id: string): string {
   return `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${f(look.box.y0)}" x2="0" y2="${f(look.box.y1)}">`
     + `<stop offset="0" stop-color="${attr(look.fill[0])}"/><stop offset="${BOT_SKIN.mid}" stop-color="${attr(look.fill[1])}"/><stop offset="1" stop-color="${attr(look.fill[2])}"/></linearGradient>`
-    + `<radialGradient id="${id}-l"><stop offset="0" stop-color="#fff" stop-opacity="${look.gloss.opacity}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`
     + `<clipPath id="${id}"><path d="${attr(look.body)}"/></clipPath>`;
 }
 
 /**
- * A body's paint in a finish: the outline `d` (the whole body unless given: a hull, a part) in the body's tones, the
- * light on it and its glowing inner edge, both cut to `clip` (a clipPath of `d`; the body's own unless given). The soft
- * and fuzz finishes take their filters from the page (botFilterDefs with the same `filters` prefix).
+ * A body's paint in a finish: the outline `d` (the whole body unless given: a hull, a part) in the body's tones, its
+ * edge under it on a very light body. The soft and fuzz finishes take their filters from the page (botFilterDefs with
+ * the same `filters` prefix).
  */
-export function botSkinSvg(look: BotAvatarLook, id: string, finish: BotFinish, o: { d?: string; clip?: string; filters?: string } = {}): string {
+export function botSkinSvg(look: BotAvatarLook, id: string, finish: BotFinish, o: { d?: string; filters?: string } = {}): string {
   const d = attr(o.d ?? look.body);
-  const clip = `url(#${o.clip ?? id})`;
-  const g = look.gloss;
   const edge = look.outline;
   const fill = (edge ? `<path d="${d}" fill="none" stroke="${attr(edge.color)}" stroke-width="${edge.width}" stroke-opacity="${edge.opacity}"/>` : '') + `<path d="${d}" fill="url(#${id}-g)"/>`;
-  const light = `<ellipse cx="${f(g.cx)}" cy="${f(g.cy)}" rx="${f(g.rx)}" ry="${f(g.ry)}" fill="url(#${id}-l)"`;
-  if (finish !== 'plain') return `<g filter="url(#${o.filters ?? 'ab-bot-'}${finish})">${fill}${light} clip-path="${clip}"/></g>`;
-  return fill + `<g clip-path="${clip}">`
-    + BOT_SKIN.rim.map(([w, op]) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-opacity="${op}"/>`).join('')
-    + light + '/></g>';
+  return finish === 'plain' ? fill : `<g filter="url(#${o.filters ?? 'ab-bot-'}${finish})">${fill}</g>`;
 }
 
 /** Pieces of what a bot wears (BotWear.back or .front) as markup; `id` names their gradients. */

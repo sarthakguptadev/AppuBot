@@ -26,7 +26,7 @@ describe('bot avatar', () => {
   it('paints the body in tones of its colour, with white eyes', () => {
     const look = botAvatarLook('circle', '#2E8EFF');
     expect(look.fill[1]).toBe('#2E8EFF');
-    expect(look.fill[0]).toBe(mixHex('#2E8EFF', '#ffffff', 0.34));
+    expect(look.fill[0]).toBe('#2E8EFF');
     expect(look.fill[2]).not.toBe(look.fill[1]);
     expect(look.eye).toBe('#ffffff');
     expect(mixHex('#ff0000', '#0000ff', 0.5)).toBe('#800080');
