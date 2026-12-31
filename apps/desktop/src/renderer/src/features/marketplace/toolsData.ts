@@ -41,6 +41,15 @@ async function fetchPage(q: ToolsQuery, cursor?: string): Promise<Page> {
   return page;
 }
 
+/** a tool as some list already read has it, for its sheet while who does it is on the way */
+export function knownTool(slug: string): { tool: PaidTool; category?: string } | undefined {
+  for (const { page } of cache.values()) {
+    const tool = page.tools.find((x) => x.slug === slug);
+    if (tool) return { tool, category: page.categories.find((c) => c.id === tool.category)?.name };
+  }
+  return undefined;
+}
+
 export interface ToolsList {
   tools: PaidTool[];
   categories: Page['categories'];
