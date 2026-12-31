@@ -2,7 +2,7 @@
  * Above a cloud chat's composer while the account's cloud brain is on screen: the chat's task (its state, steps and
  * time, Stop) and the prompt to choose a plan when the free week ends or a plan limit is reached.
  */
-import { brainOffer, brainTaskActive, creditsOutText, formatClockDuration, onBrain, type BrainOffer } from '@appubot/chat-core';
+import { brainOffer, brainTaskActive, creditsOutText, creditsSpent, formatClockDuration, onBrain, type BrainOffer } from '@appubot/chat-core';
 import type { BrainTask } from '@appubot/protocol';
 import { Cloud, CreditCard } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
@@ -130,7 +130,7 @@ export function useFirstWords(providerId: string | undefined): boolean {
   const cloud = useBrainCloud();
   const old = useBrainOnScreen();
   const over = useBrainWireOffer()?.kind === 'ended';
-  const spent = useCredits(useSharedBrain())?.level === 'empty';
+  const spent = creditsSpent(useCredits(useSharedBrain()));
   if (!cloud) return true;
   if (old || over) return false;
   return providerId === BRAIN_AI_ID ? !spent : !!providerId?.startsWith('endpoint:');
