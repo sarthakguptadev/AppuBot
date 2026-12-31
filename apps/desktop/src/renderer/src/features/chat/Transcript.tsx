@@ -91,9 +91,14 @@ export function NewDivider() {
   );
 }
 
-/** the row of a first message the bot is still writing, and that message's own once it lands: one row, so nothing moves or starts over */
+/**
+ * The row of a first message the bot is still writing, and that message's own once it lands: one row, so nothing moves or
+ * starts over. Where a finished hello lands first (the cloud's), the row stays at work under it and is the next reply's.
+ */
 const OPENING_ROW = 'local:opening';
-const OPENING: TranscriptItem[] = [{ kind: 'message', key: OPENING_ROW, id: OPENING_ROW, index: 0 }];
+const OPENING: TranscriptItem = { kind: 'message', key: OPENING_ROW, id: OPENING_ROW, index: 0 };
+/** a hello with nothing after it for this long is all there is */
+const HELLO_ALONE_MS = 400;
 
 const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false, notRead = false, onRise, since }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
@@ -315,6 +320,13 @@ export function Transcript({ threadId, botName, cwd, opening = false, footer, sp
   if (opening && !first) openingAt.current ??= Date.now();
   else if (!first || getState().convo[threadId]?.byId[first]?.role !== 'agent') openingAt.current = undefined;
   const since = openingAt.current;
+  /** the reply that has the opening's row, once it is known which ('': the person wrote before it) */
+  const openingId = useRef<string | undefined>(undefined);
+  const greeted = useStore((s) => !!first && s.convo[threadId]?.byId[first]?.status === 'complete');
+  if (since === undefined) openingId.current = undefined;
+  else if (first) openingId.current ??= !greeted ? first : ids[1] && getState().convo[threadId]?.byId[ids[1]]?.role === 'user' ? '' : ids[1];
+  const alone = useHeldFor(since !== undefined && !!first && openingId.current === undefined, HELLO_ALONE_MS);
+  const awaited = since !== undefined && openingId.current === undefined && !alone;
 
   /** where the chat's last row showed just before a message landed under it (one you sent, or a reply while the chat
    * follows the end): the chat springs up from there (the rows drawn can slide too, so the scroll alone doesn't say) */
@@ -818,8 +830,8 @@ export function Transcript({ threadId, botName, cwd, opening = false, footer, sp
             ) : null}
             <div ref={top} aria-hidden className="h-px shrink-0" />
             {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
-            {(since && !first ? OPENING : items).map((item, n) => (item.kind === 'message' ? (
-              <Row key={since && (!first || item.id === first) ? OPENING_ROW : item.key} since={!first || item.id === first ? since : undefined} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={since && !first ? conversationSeparators([{ createdAt: since }])[0]! : separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} onRise={onRise} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
+            {(awaited ? [...items, OPENING] : items).map((item, n) => (item.kind === 'message' ? (
+              <Row key={item.id === openingId.current ? OPENING_ROW : item.key} since={item === OPENING || item.id === openingId.current ? since : undefined} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={item !== OPENING ? separators[item.index] ?? null : since && !first ? conversationSeparators([{ createdAt: since }])[0]! : null} spot={item === OPENING ? null : runs[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} onRise={onRise} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
             ) : (
               // a routine's quiet runs leave the chat (it holds bubbles only); its runs with something to say show as replies
               null
