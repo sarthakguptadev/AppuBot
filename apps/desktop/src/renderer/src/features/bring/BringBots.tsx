@@ -65,12 +65,13 @@ function notesOf(items: BringItem[], paused: { id: string; name: string; bot: st
   const lost = (i: BringItem, key: string, name: string): Note[] => { const l = i.quiet.filter((q) => q.state === 'none'); return l.length ? [{ key: `${i.key}:lost`, title: t(key, { name, channel: listNames(l.map((q) => service(q.kind))) }) }] : []; };
   if (!finished) return items.flatMap((i) => lost(i, 'bring.willStop', i.name));
   return [
+    // one sign-in for all the bots that use it
+    ...[...Map.groupBy(items.filter((i) => i.status === 'done' && i.agent), (i) => i.agent!.id)].map(([id, by]): Note => ({ key: `agent:${id}`, title: by.length > 1 ? t('shared.turn.signIn.title', { agent: by[0]!.agent!.name }) : t('bring.agent', { name: by[0]!.named ?? by[0]!.name, agent: by[0]!.agent!.name }), does: t('bring.signIn'), act: () => { ui.closeModal(); ui.signInToAgent(id); } })),
     ...items.filter((i) => i.why).map((i) => ({ key: i.key, title: t('bring.stayed', { name: i.name, ...machine }), line: i.why })),
     ...items.flatMap((i) => (i.status === 'done' ? [
       ...(i.left ? [{ key: `${i.key}:left`, title: tn('bring.filesStay', i.left.count, { name: i.name, ...machine }), line: leftNames(i.left) }] : []),
       ...(i.without ? [{ key: `${i.key}:without`, title: t('bring.without', { name: i.name, bots: i.without.join(', ') }) }] : []),
       ...(i.named ? [{ key: `${i.key}:named`, title: t('bring.named', { name: i.name, named: i.named }) }] : []),
-      ...(i.agent ? [{ key: `${i.key}:agent`, title: t('bring.agent', { name: i.named ?? i.name, agent: i.agent.name }), does: t('bring.signIn'), act: () => { ui.closeModal(); ui.signInToAgent(i.agent!.id); } }] : []),
       ...i.quiet.filter((q) => q.state !== 'none').map((q): Note => q.state === 'on' ? { key: `${i.key}:${q.id}`, title: t('bring.answers', { name: i.named ?? i.name, channel: service(q.kind) }) }
         : { key: `${i.key}:${q.id}`, title: t('bring.quiet', { name: i.named ?? i.name, channel: service(q.kind) }), ...(q.error ? { line: q.error } : {}), does: t('bring.connect'), busy: q.state === 'connecting', act: () => void connectThere(i, q) }),
       ...lost(i, 'bring.stopped', i.named ?? i.name),
