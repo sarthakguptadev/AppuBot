@@ -633,9 +633,16 @@ function outlines(body: string): Pt[][] {
   return polys;
 }
 
-/** The body's left and right edge on row `y`: of the stretch that holds `x`, else its widest there; null where the row misses it. */
-export function bodySpan(body: string, y: number, x = 50): [number, number] | null {
-  const spans = rowSpans(outlines(body), y);
+/**
+ * The body's left and right edge on row `y`: of the stretch that holds `x`, else its widest there; null where the row
+ * misses it. Stretches with a gap of at most `bridge` between them count as one.
+ */
+export function bodySpan(body: string, y: number, x = 50, bridge = 0): [number, number] | null {
+  const spans = rowSpans(outlines(body), y).sort((p, q) => p[0] - q[0]).reduce<[number, number][]>((all, [a, b]) => {
+    const last = all[all.length - 1];
+    if (last && a - last[1] <= bridge) last[1] = Math.max(last[1], b); else all.push([a, b]);
+    return all;
+  }, []);
   return spans.find(([a, b]) => a <= x && x <= b) ?? spans.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? null;
 }
 
