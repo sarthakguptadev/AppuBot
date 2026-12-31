@@ -20,6 +20,24 @@ describe('the row of tabs', () => {
   });
 });
 
+describe('the logo in a Mac window', () => {
+  it('heads the rail in a button\'s place under the traffic lights, and is in the corner in full screen', () => {
+    const mac = "html[data-platform='darwin']:not([data-fullscreen])";
+    const px = (css: string, name: string) => Number(new RegExp(`${name}: (\\d+)px`).exec(css)![1]);
+    const logo = block(`${mac} .tab-row-logo`);
+    const high = px(block('.tab-row'), 'height'), top = px(logo, 'inset-block'), size = px(logo, 'height');
+    const rail = read('Rail.tsx');
+    // the rail starts under the row, 8px (pt-2) before its first button; its buttons are 36px, 6px apart
+    expect(rail).toMatch(/className="rail-edge [^"]* pt-2 /);
+    expect(rail).toContain('grid size-[36px]');
+    expect([top - high, size]).toEqual([8, 36]);
+    expect(high + px(block(`${mac} .app-tabbed .rail-edge`), 'padding-top')).toBe(top + size + 6);
+    expect(block(`${mac} .tab-row-start[data-folded]`)).toContain('padding-left: var(--page-lights-end);');
+    expect(block('.tab-row-logo')).toContain('inset-block: 0; left: 0;');
+    expect(row.match(/^.*data-platform='darwin'.*\{/gm)!.every((x) => x.startsWith(mac))).toBe(true);
+  });
+});
+
 describe('the list in the page\'s card', () => {
   it('is on the page\'s colour, in the page\'s own edge and corners', () => {
     const page = block('.app-tabbed > .app-shell > .app-main');

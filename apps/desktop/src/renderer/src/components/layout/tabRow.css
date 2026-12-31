@@ -7,10 +7,12 @@
 .tab-row-start { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 8px; }
 .tab-row-start[data-folded] { min-width: max-content; padding-left: 52px; }
 .tab-row-logo { position: absolute; inset-block: 0; left: 0; display: grid; place-items: center; }
-/* the desktop's window buttons share the row: macOS's traffic lights come first and the mark after them (in full screen
-   they are gone and it is over the rail), Windows' and Linux's are at its end (--wco-right). The room left drags the window. */
-html[data-platform='darwin']:not([data-fullscreen]) .tab-row-logo { left: var(--page-lights-end); }
-html[data-platform='darwin']:not([data-fullscreen]) .tab-row-start[data-folded] { padding-left: calc(var(--page-lights-end) + 52px); }
+/* the desktop's window buttons share the row: macOS's traffic lights have its corner, so the mark heads the rail under
+   them, in a place the size of the rail's buttons (in full screen they are gone and it is in the corner), Windows' and
+   Linux's are at its end (--wco-right). The room left drags the window. */
+html[data-platform='darwin']:not([data-fullscreen]) .tab-row-logo { inset-block: 60px auto; height: 36px; }
+html[data-platform='darwin']:not([data-fullscreen]) .app-tabbed .rail-edge { padding-top: 50px; }
+html[data-platform='darwin']:not([data-fullscreen]) .tab-row-start[data-folded] { padding-left: var(--page-lights-end); }
 html:is([data-platform='win32'], [data-platform='linux']) .tab-row { padding-inline-end: calc(8px + var(--wco-right)); }
 .tab-row :is(button, .open-tab) { -webkit-app-region: no-drag; }
 .tab-row-btn { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9999px; color: var(--page-fg); outline: none; }
