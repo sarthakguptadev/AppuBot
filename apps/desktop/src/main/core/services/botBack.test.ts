@@ -169,6 +169,25 @@ describe('the bots come back to this computer', () => {
     home(w, false);
   });
 
+  it('a group somebody wrote to there since stays there, though this computer’s clock is ahead', async () => {
+    const w = await there();
+    const { p } = ports(w);
+    const g = w.cloud.services.groups.list()[0]!;
+    const here: BackPorts['here'] = { call: (async (m: MethodName, a: never, o: never) => {
+      const now = Date.now;
+      if (m === 'bots.away.takeRooms') Date.now = () => now() + 60_000;
+      try { return await p.here.call(m, a, o); } finally { Date.now = now; }
+    }) as typeof p.here.call };
+    const cloud = p.cloud!;
+    const late: BackPorts['cloud'] = { call: (async (m: MethodName, a: never, o: never) => {
+      if (m === 'workflows.delete') { await new Promise((r) => setTimeout(r, 5)); w.cloud.services.groups.restore({ id: g.id, chats: [{ title: 'Late', createdAt: Date.now(), messages: [{ from: { kind: 'user' }, text: 'one more', createdAt: Date.now() }] }] }); }
+      return cloud.call(m, a, o);
+    }) as typeof cloud.call };
+    await takeBack({ ...p, here, cloud: late });
+    expect(w.cloud.services.groups.list().map((x) => x.id)).toEqual([g.id]);
+    home(w, false);
+  });
+
   it('one that went there from here has what stayed here again: the big file, and Telegram', async () => {
     const root = newRoot();
     const mac = await core(join(root, 'mac'));
