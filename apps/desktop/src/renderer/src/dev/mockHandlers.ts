@@ -242,7 +242,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'bots.create': (p) => {
       const now = Date.now();
       const slug = slugify(p.name);
-      const { greet: hello, ...fields } = p;
+      const { greet: hello, locale: _locale, ...fields } = p;
       const b = BotSchema.parse({ ...fields, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
       g.memory[b.id] = memoryTemplate(b.name);
       const made = putBot(b);

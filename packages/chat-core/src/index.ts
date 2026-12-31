@@ -84,6 +84,7 @@ export * from './directory';
 export * from './agentUpdates';
 export * from './efforts';
 export * from './i18n';
+export * from './hello';
 export * from './turnFailure';
 export * from './stepFailure';
 export * from './backups';

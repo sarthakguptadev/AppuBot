@@ -20,6 +20,7 @@ import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { watchPresses } from './lib/said';
 import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
+import { startingInCloud } from './features/onboarding/cloudStart';
 import { openSettingsHere } from './features/cloud/allComputers';
 import { openOnComputer } from './features/cloud/openOn';
 import { draftTo } from './features/chat/draftTo';
@@ -32,9 +33,12 @@ import { openMarketApps, openMarketItem } from './features/marketplace/marketpla
 import { followHeld, followWhenReady } from './lib/heldLink';
 import { watchAnalytics } from './lib/analyticsWatch';
 import { signInGated, useSignInGate } from './features/cloud/signInFirst';
+import { useFirstRun } from './features/onboarding/useFirstRun';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
+// the first run where the account's bots live in the cloud itself (features/onboarding/firstRunFlow.ts)
+const FirstRun = lazy(() => import('./features/onboarding/FirstRun').then((m) => ({ default: m.FirstRun })));
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));
 
@@ -56,7 +60,7 @@ export default function App() {
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     // (nor while the sign-in screen is up: what was asked for opens once it is done)
     const ready = () => !signInGated() && (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud');
-    if (to === 'settings') { if (ready()) openSettingsHere((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
+    if (to === 'settings') { if (ready() && !(id === 'cloud' && startingInCloud())) openSettingsHere((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
     // a workflow, an app or a Marketplace item asked for mid-setup opens once setup is done
     else if (to === 'workflow') { if (id) followWhenReady(ready, () => openWorkflow(id, step)); }
     // Open in AppuBot on an app's page at appu.bot: the Marketplace's Apps with that app open, adding it (a link that
@@ -82,6 +86,8 @@ export default function App() {
   const placing = useCloudLink((s) => s.placing);
   // while the backend asks everyone to sign in first and nobody is: the sign-in screen, before setup or the app
   const gate = useSignInGate(hydrated, onboarded);
+  const setup = hydrated && !placing && gate !== 'wait' && !onboarded && !onCloud;
+  const first = useFirstRun(setup);
   const told = useRef(new Set<string>());
   useEffect(() => {
     if (!cloudReady || onboarded || told.current.has(cloudKey)) return;
@@ -116,8 +122,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       {!hydrated || placing || gate === 'wait' ? <Splash error={error} />
+        : first.on ? null
         : gate === 'sign-in' ? <Suspense fallback={<Splash error={error} />}><SignInGate /><StartDone alone /></Suspense>
-          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /><StartDone alone /></Suspense>}
+          : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding onBegun={first.keepSetup} /><StartDone alone /></Suspense>}
+      {/* over the app it opens until that is there */}
+      {first.up ? <Suspense fallback={first.on ? <Splash error={error} /> : null}><FirstRun leaving={!first.on} onGone={first.gone} onSetup={first.toSetup} /></Suspense> : null}
       {hydrated && gate === 'open' ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}

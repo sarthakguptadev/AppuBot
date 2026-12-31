@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { catalogModel, type BackupModel, type Bot, type Thread, type ThreadHold } from '@appubot/protocol';
 import { agentDisplayName, backupsOf, holdPick, holdTime } from '@appubot/chat-core';
-import { AlertCircle } from '../../components/ui/icons';
+import { AlertCircle, Cloud } from '../../components/ui/icons';
 import { Button, Checkbox, Icon, Spinner } from '../../components/ui';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
+import { useCloudStart } from '../onboarding/cloudStart';
 import { ModelPicker } from '../providers/ModelPicker';
 import { modelWithNoPick, useNamedModel, usePickerAgents } from '../providers/pickerAgents';
 
@@ -29,6 +30,7 @@ export function useModelName(): (m: Pick<BackupModel, 'providerId' | 'modelId'>)
 
 export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHold; bot: Bot }) {
   const t = useT();
+  const cloud = useCloudStart();
   const now = useNow();
   useNamedModel(held.providerId);
   const name = useModelName();
@@ -96,8 +98,10 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
           onChange={(n) => setPicked({ providerId: n.providerId ?? to?.providerId ?? held.providerId, ...(n.modelId ? { modelId: n.modelId } : {}), ...(n.effort ? { effort: n.effort } : {}) })}
         />
         <span className="min-w-2 flex-1" />
+        {cloud ? <Button size="sm" variant={to ? 'secondary' : 'primary'} icon={Cloud} disabled={busy} onClick={cloud}>{t('onboarding.first.cloud')}</Button> : null}
         {held.waiting ? null : <Button size="sm" variant="secondary" disabled={busy} onClick={() => void answer('wait')}>{t('chat.hold.wait')}</Button>}
-        <Button size="sm" variant="primary" disabled={busy || !to} onClick={() => void answer('send')}>{to ? t('chat.hold.send', { model: name(to) }) : t('chat.hold.to')}</Button>
+        {/* nothing else here can answer: the cloud is the way on, until a model is picked */}
+        {to || !cloud ? <Button size="sm" variant="primary" disabled={busy || !to} onClick={() => void answer('send')}>{to ? t('chat.hold.send', { model: name(to) }) : t('chat.hold.to')}</Button> : null}
       </div>
       <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-note text-muted">
         <Checkbox checked={remember} disabled={busy} size={15} onChange={(e) => setRemember(e.target.checked)} />

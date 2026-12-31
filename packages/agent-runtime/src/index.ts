@@ -14,6 +14,7 @@ import { LOGOUT_ARGS, checkLogin, logoutCli, noteLoginRefused, noteLoginWorked }
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliEnv, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
+import { openCodeStatusPort } from './openCodeLimit';
 import type { AgentRuntime, CreateSessionOptions, LoginEnv, ProviderSpec, ProviderStatus, RuntimeOptions, SessionInfo } from './types';
 
 export * from './types';
@@ -231,8 +232,9 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const hands = hooks.hands?.({ ...o, cwd });
       const own: CreateSessionOptions = { ...o, cwd, ...(hands?.start?.mcpServers ? { mcpServers: hands.start.mcpServers(o.mcpServers ?? []) } : {}) };
       const built = await buildSpawnSpec(spec, { ...o.env, ...hands?.start?.env }, o).catch((e: unknown) => { hands?.close?.(); throw e; });
-      const args = withStartEffort(spec, built.args, o.effortId);
-      const started = { ...built, args: hands?.start?.args?.(args) ?? args };
+      const statusPort = await openCodeStatusPort(spec.id, statuses.get(spec.id)?.version);
+      const args = [...withStartEffort(spec, built.args, o.effortId), ...(statusPort ? ['--port', String(statusPort)] : [])];
+      const started = { ...built, args: hands?.start?.args?.(args) ?? args, ...(statusPort ? { statusPort } : {}) };
       const cliEnv = adapterCliEnv(spec.id);
       const spawnSpec = o.apart && opts.apart ? apartSpec(started, opts.apart.launcher, nodeExecutable, cliEnv ? { env: cliEnv, wrapper: apartCli } : undefined) : started;
       const session = new AgentSession(spec, spawnSpec, own, hooks, {

@@ -38,7 +38,13 @@ const order = (p: Provider): number => (MAIN.includes(p.id) ? MAIN.indexOf(p.id)
  * Continue makes the pick the default and moves the first bot (the one setup made) onto it, switching the agent on if
  * it was off (Cursor, Grok, Copilot and OpenCode start off).
  */
-export function AgentsStep({ onNext, onSkip = onNext, onBack }: { onNext: () => void; onSkip?: () => void; onBack: () => void }) {
+export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
+  onNext: () => void; onSkip?: () => void; onBack: () => void;
+  /** the line under the headline, in place of its own */
+  body?: string;
+  /** no stage dots: a step on its own */
+  bare?: boolean;
+}) {
   const t = useT();
   const providers = useStore((s) => s.providers);
   const defaultId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
@@ -52,7 +58,10 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack }: { onNext: () => 
   const hidden = list.length - shown.length;
   // what Continue will use: the one picked, else the default when it can run, else the first that can
   const ready = list.filter(usable);
-  const selected = [picked, defaultId].map((id) => ready.find((p) => p.id === id)).find(Boolean) ?? ready[0];
+  const first = ready.find((p) => p.id === defaultId) ?? ready[0];
+  const selected = ready.find((p) => p.id === picked) ?? first;
+  // the first run recommends the one it starts on
+  const suggested = first?.id ?? MAIN[0];
 
   // back from signing in (Terminal, the browser): look again, at most every few seconds
   const lastCheck = useRef(0);
@@ -96,14 +105,15 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack }: { onNext: () => 
   return (
     <StepShell
       title={t('onboarding.agents.title')}
-      body={t('onboarding.agents.body')}
+      body={body ?? t('onboarding.agents.body')}
+      bare={bare}
       onBack={onBack}
       primary={{ title: t('onboarding.continue'), loading: saving, disabled: !selected, onClick: () => void proceed() }}
       secondary={!selected ? { title: t('onboarding.skipForNow'), onClick: onSkip } : undefined}
     >
       <div className="grid grid-cols-1 gap-2.5 min-[760px]:grid-cols-2">
         {shown.map((p) => (
-          <AgentCard key={p.id} provider={p} selected={selected?.id === p.id} onPick={() => setPicked(p.id)} />
+          <AgentCard key={p.id} provider={p} selected={selected?.id === p.id} recommended={p.id === (bare ? suggested : 'claude-code')} onPick={() => setPicked(p.id)} />
         ))}
       </div>
       {!list.length ? <div className="py-8 text-center text-copy text-muted">{t('onboarding.agents.looking', { thisMachine: machineParams().thisMachine })}</div> : null}
@@ -127,7 +137,7 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack }: { onNext: () => 
   );
 }
 
-function AgentCard({ provider: p, selected, onPick }: { provider: Provider; selected: boolean; onPick: () => void }) {
+function AgentCard({ provider: p, selected, recommended, onPick }: { provider: Provider; selected: boolean; recommended: boolean; onPick: () => void }) {
   const t = useT();
   const v = providerLogin(p);
   const ok = usable(p);
@@ -153,8 +163,8 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       <ProviderMark provider={p} size={38} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-copy font-medium text-fg">{p.name}</span>
-          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-tiny font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
+          <span className="min-w-0 truncate text-copy font-medium text-fg">{p.name}</span>
+          {recommended ? <span className="ab-pill min-w-0 shrink-[999] truncate rounded-[5px] bg-surface-2 px-2 py-px text-tiny font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />

@@ -2,7 +2,7 @@
 // time (the bot's pick, else its current thread). "New thread" starts a fresh session that knows only the bot's
 // memory; sending in an older thread makes it the current one again.
 import { BotSchema, type Bot, type FormValue, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
-import { NEW_THREAD_TITLE, TRANSIENT_CODES, chatsToPrefetch, openQuestion } from '@appubot/chat-core';
+import { NEW_THREAD_TITLE, TRANSIENT_CODES, chatsToPrefetch, getLocale, openQuestion } from '@appubot/chat-core';
 import { create } from 'zustand';
 import { GatewayError, activeComputer, errorMessage, rpc, type ComputerId } from './gateway';
 import {
@@ -244,7 +244,7 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   try {
     const real = await realId(botId);
     if (!real) throw new Error(tr('app.error.botNotMade'));
-    t = await whenUp(() => rpc('threads.start', { botId: real }));
+    t = await whenUp(() => rpc('threads.start', { botId: real, locale: getLocale() }));
   } catch (e) {
     resolve(null);
     dropStartedThread(local.id, before);
@@ -409,7 +409,7 @@ export async function createBot(params: MethodParams<'bots.create'>): Promise<Bo
   }
   let created: Bot;
   try {
-    created = await whenUp(() => rpc('bots.create', params));
+    created = await whenUp(() => rpc('bots.create', { ...params, ...(params.greet ? { locale: getLocale() } : {}) }));
   } catch (e) {
     resolve(null);
     setState((st) => ({ bots: st.bots.filter((b) => b.id !== localId), ...(st.selectedBotId === localId ? { selectedBotId: before } : {}) }));

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentFiles, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type Hands, type McpServer, type PermissionAsk, type SessionInfo, type TurnOp } from './index';
@@ -325,6 +325,26 @@ describe('runtime against fake ACP agent', () => {
     expect(closed).toBe(0);
     await runtime.closeSession(info.id);
     expect(closed).toBeGreaterThan(0);
+  }, 30000);
+
+  it.skipIf(process.platform === 'win32')('ends an OpenCode 1 prompt that only waits for its free limit, and the session takes the next one', async () => {
+    // OpenCode 1 as far as this goes: its version, and a server on `--port` whose status says what it waits for
+    const bin = join(dir, 'opencode1.mjs');
+    writeFileSync(bin, `#!${process.execPath}
+import { createServer } from 'node:http';
+if (process.argv.includes('--version')) { console.log('1.19.6'); process.exit(0); }
+const status = { type: 'retry', attempt: 1, next: Date.now() + 3600_000, action: { reason: 'free_tier_limit' } };
+const ids = [0, 1, 2].map((n) => \`fake-\${process.pid}-\${n}\`);
+createServer((_, res) => res.end(JSON.stringify(Object.fromEntries(ids.map((id) => [id, status]))))).listen(Number(process.argv[process.argv.indexOf('--port') + 1]), '127.0.0.1');
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`, { mode: 0o755 });
+    runtime = makeRuntime();
+    runtime.setProviders([{ id: 'opencode', name: 'OpenCode', command: bin, args: ['acp'], env: {} }]);
+    expect((await runtime.detectProviders(['opencode']))[0]).toMatchObject({ version: expect.stringContaining('1.19.6') });
+    const info = await runtime.createSession({ providerId: 'opencode', cwd: dir });
+    await expect(runtime.prompt(info.id, [{ type: 'text', text: 'cancel-me' }])).rejects.toThrow(/^Free usage limit reached, resets at /);
+    expect(runtime.getSession(info.id)!.state).toBe('ready');
+    expect(await runtime.prompt(info.id, [{ type: 'text', text: 'hello' }])).toMatchObject({ stopReason: 'end_turn' });
   }, 30000);
 
   it('cancels an in-flight prompt and rejects concurrent prompts as busy', async () => {
