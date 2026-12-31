@@ -8,12 +8,14 @@
  *
  * Each window is fixed and see-through, sized for the open panel: only the island draws in it, and clicks go through
  * everywhere else. Its page hit-tests its own animated shape (`appubot:glanceHit`), says while it is in use, from the
- * pointer arriving until its close has settled (`appubot:glanceActive`: it isn't moved meanwhile, isn't throttled,
- * and on a Mac holds the keyboard without bringing AppuBot forward), and shows its window only while there are bots
- * (`appubot:floatShow`). On Linux and a Mac main reads the pointer and tells the page (`appubot:glancePointer`): a Mac's
- * only as it moves by the housing, or anywhere while the island is in use or taking clicks, so a click on the island counts while another
- * app is in front (`firstClick`), and a pointer beside the housing opens nothing. The windows sit above the menu bar but under system alerts, and step aside for full-screen
- * apps on their screen, but not for AppuBot's own: with its window full screen they join every full-screen Space.
+ * pointer arriving until its close has settled (`appubot:glanceActive`: it isn't moved meanwhile, isn't throttled, and
+ * on a Mac holds the keyboard without bringing AppuBot forward), and shows its window only while there are bots
+ * (`appubot:floatShow`). On Linux and a Mac main reads the pointer and tells the page (`appubot:glancePointer`): a
+ * Mac's only as it moves by the housing, or anywhere while the island is in use or taking clicks, so a click on the
+ * island counts while another app is in front (`firstClick`), and a pointer beside the housing opens nothing. A
+ * finger's tap on a MacBook's housing opens the panel too, and the next one closes it (`appubot:glanceTap`). The
+ * windows sit above the menu bar but under system alerts, and step aside for full-screen apps on their screen, but not
+ * for AppuBot's own: with its window full screen they join every full-screen Space.
  *
  * With Hey Appu on (`settings.heyAppu.enabled`) the islands are there even when the bots aren't asked for (then they
  * show Hey Appu alone), they are kept out of screen captures unless the person lets the model see AppuBot
@@ -21,12 +23,14 @@
  * makes the island under the pointer listen (`heyAppuTalk`); that island is Hey Appu's voice from then on, the one that
  * reads answers aloud (at first the main screen's).
  */
-import { ipcMain, screen, type BrowserWindow, type Display } from 'electron';
+import { ipcMain, powerMonitor, screen, type BrowserWindow, type Display } from 'electron';
 import type { Settings } from '@appubot/protocol';
+import type { NotchCalibration } from '../../preload/api';
 import { t } from '../core/i18n';
 import { createFloatingWindow } from './floating';
 import { glanceShape, nearHousing, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
 import { measureNotches } from './notch';
+import { calibrateNotchTaps, notchTapsMissing, watchNotchTaps, type TapSensitivity } from './notchTaps';
 import { mainWindow, onMainFullScreen } from './window';
 
 type Screens = Settings['floating']['glanceScreens'];
@@ -60,6 +64,19 @@ let screens: Screens = 'all';
 let notches = new Map<number, NotchSize | null>();
 let measuredFor = '';
 let ipcReady = false;
+/** the Swift helper, which feels a finger on the housing (`notchTaps.ts`) */
+let tapHelper: string | undefined;
+/** how light a tap counts, and what to do when this Mac can't feel one; null: taps are off, and no sensor is read */
+let tapping: { sensitivity: TapSensitivity; missing: () => void } | null = null;
+let offTaps: (() => void) | null = null;
+/** what `offTaps` ends was started with */
+let tapsAt: TapSensitivity | null = null;
+let tapsFelt = false;
+/** Settings' Calibrate is on: it has the sensors, and a tap opens nothing */
+let offCalibration: (() => void) | null = null;
+/** the Mac sleeps, or its screen is locked (it may wake locked): no tap counts */
+let asleep = false;
+let locked = false;
 let pointerTimer: NodeJS.Timeout | null = null;
 /** AppuBot's own window is full screen: the islands show over full-screen Spaces too */
 let overFullScreen = false;
@@ -82,7 +99,7 @@ function reference(): NotchSize | null {
   return null;
 }
 
-const shapeOf = (d: Display): GlanceShape => glanceShape(d, process.platform, measuredOf(d), reference());
+const shapeOf = (d: Display): GlanceShape => ({ ...glanceShape(d, process.platform, measuredOf(d), reference()), ...(tapsFelt && d.id === housed()?.id ? { taps: true } : {}) });
 const boundsOf = (d: Display) => ({ x: Math.round(d.bounds.x + (d.bounds.width - SIZE.width) / 2), y: d.bounds.y, ...SIZE });
 const wanted = (): Display[] => (screens === 'main' ? [screen.getPrimaryDisplay()] : screen.getAllDisplays());
 const islandOf = (e: Electron.IpcMainEvent): Island | undefined => [...islands.values()].find((i) => !i.win.isDestroyed() && i.win.webContents === e.sender);
@@ -139,7 +156,60 @@ function sync(): void {
     if (island) place(island, d); else create(d);
   }
   sendVoice();
+  watchTaps();
 }
+
+/** A finger's tap on the housing opens that screen's panel, or closes it. */
+function tapped(): void {
+  const d = housed();
+  const win = d && islands.get(d.id)?.win;
+  if (win && !win.isDestroyed() && win.isVisible()) win.webContents.send('appubot:glanceTap');
+}
+
+const housed = (): Display | undefined => screen.getAllDisplays().find((d) => ownNotch(d, process.platform, measuredOf(d)));
+
+/** The taps are read only while an island is in the housing. */
+function watchTaps(): void {
+  const d = housed();
+  const want = on && !asleep && !locked && !offCalibration && tapHelper && d && islands.has(d.id) && tapping ? tapping.sensitivity : null;
+  if (want === tapsAt) return;
+  tapsAt = want;
+  offTaps?.();
+  offTaps = want && watchNotchTaps(tapHelper!, { tap: tapped, ready: () => { tapsFelt = true; tellShape(); }, missing: () => tapping?.missing() }, want);
+  if (!want && tapsFelt) { tapsFelt = false; tellShape(); }
+}
+
+/** What Settings' rows go by: whether a screen here has a housing, and whether taps on it turned out not to be felt. */
+export const notchTapsHere = (): { notch: boolean; missing: boolean } => ({ notch: !!tapHelper && !!housed(), missing: notchTapsMissing() });
+
+/** Settings' Calibrate: tells each step and the result. The taps' own helper ends first, and starts again after. */
+export function calibrateNotch(tell: (c: NotchCalibration) => void): () => void {
+  offCalibration?.();
+  if (!tapHelper) { tell({ failed: 'sensors' }); return () => undefined; }
+  let stopHelper = (): void => undefined;
+  const end = (): void => {
+    if (offCalibration !== end) return;
+    offCalibration = null;
+    stopHelper();
+    watchTaps();
+  };
+  offCalibration = end;
+  watchTaps();
+  stopHelper = calibrateNotchTaps(tapHelper, (c) => { tell(c); if ('picked' in c || 'failed' in c) end(); });
+  return end;
+}
+
+/** The housing's page draws where to tap once taps are felt. */
+function tellShape(): void {
+  const d = housed();
+  const win = d && islands.get(d.id)?.win;
+  if (win && !win.isDestroyed()) win.webContents.send('appubot:glanceShape', shapeOf(d));
+}
+
+const slept = (): void => { asleep = true; watchTaps(); };
+const woke = (): void => { asleep = false; watchTaps(); };
+const lockedUp = (): void => { locked = true; watchTaps(); };
+const unlocked = (): void => { locked = false; watchTaps(); };
 
 /** Measures the housings again when the screens (their sizes or scales) changed since the last time. */
 async function measure(): Promise<void> {
@@ -249,6 +319,10 @@ function start(): void {
   registerIpc();
   overFullScreen = mainWindow()?.isFullScreen() ?? false;
   offFullScreen = onMainFullScreen(setOverFullScreen);
+  if (process.platform === 'darwin') {
+    powerMonitor.on('suspend', slept).on('resume', woke);
+    powerMonitor.on('lock-screen', lockedUp).on('unlock-screen', unlocked);
+  }
   screen.on('display-added', changed);
   screen.on('display-removed', changed);
   screen.on('display-metrics-changed', changed);
@@ -257,6 +331,11 @@ function start(): void {
 }
 
 function stop(): void {
+  if (process.platform === 'darwin') {
+    powerMonitor.off('suspend', slept).off('resume', woke);
+    powerMonitor.off('lock-screen', lockedUp).off('unlock-screen', unlocked);
+    asleep = locked = false;
+  }
   screen.off('display-added', changed);
   screen.off('display-removed', changed);
   screen.off('display-metrics-changed', changed);
@@ -267,7 +346,9 @@ function stop(): void {
   islands.clear();
 }
 
-export function applyGlance(glance: boolean, which: Screens | undefined, heyAppu?: { enabled: boolean; seeAppu: boolean }): void {
+export function applyGlance(glance: boolean, which: Screens | undefined, heyAppu?: { enabled: boolean; seeAppu: boolean }, helper?: string, tap: typeof tapping = null): void {
+  tapHelper = helper;
+  tapping = tap;
   screens = which ?? 'all';
   const want = glance || !!heyAppu?.enabled;
   const hide = !!heyAppu?.enabled && !heyAppu.seeAppu;
@@ -279,7 +360,7 @@ export function applyGlance(glance: boolean, which: Screens | undefined, heyAppu
   if (on && want && glance !== bots) { bots = glance; stop(); start(); sync(); return; }
   bots = glance;
   if (want && !on) { on = true; start(); }
-  else if (!want && on) { on = false; stop(); return; }
+  else if (!want && on) { on = false; stop(); watchTaps(); return; }
   sync();
 }
 

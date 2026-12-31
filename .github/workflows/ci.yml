@@ -101,6 +101,8 @@ jobs:
         shell: bash
         run: |
           .build/release/appubot-helper permissions
+          # this runner has no light or motion sensors: the notch's taps say so and end
+          for how in standard calibrate; do [ "$(.build/release/appubot-helper notch-taps $how < /dev/null)" = '{"event":"notchTapsUnavailable"}' ]; done
           swiftc -O ../../apps/desktop/bench/computer/targets/mac_target.swift -o "$RUNNER_TEMP/mac_target"
           HELPER_BIN="$PWD/.build/release/appubot-helper" FIXTURE_BIN="$RUNNER_TEMP/mac_target" swift test
       # Hey Appu end to end: the session over the built helper, acting on the same fixture window

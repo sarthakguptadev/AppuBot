@@ -53,6 +53,25 @@
   will-change: clip-path;
 }
 
+/* where a finger taps: under the housing, below the light sensor beside the camera */
+.glance-tap {
+  position: absolute;
+  z-index: 3;
+  width: 28px;
+  height: 14px;
+  margin-left: -14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.28), transparent);
+  transition: opacity 150ms ease-out;
+}
+.glance-tap[data-on] { opacity: 0.7; animation: glance-tap 2.4s ease-in-out 0.3s infinite; }
+@keyframes glance-tap { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .glance-tap[data-on] { animation: none; } }
+
 /* the concave curves where the island meets the top edge */
 .glance-ear {
   position: absolute;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOT_COLORS, BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botFilterDefs, botFinish, botPointerInk, mixHex, orbTones } from './botAvatar';
-import { CHARACTER_PHOTO_FIGURE, characterBox, lowestBetween } from './characters';
+import { CHARACTER_PHOTO_FIGURE, bodySpan, characterBox, lowestBetween } from './characters';
 import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
@@ -109,6 +109,37 @@ describe('bodies with moving parts', () => {
     expect(botAvatarLook('circle', '#2E8EFF').parts).toBeUndefined();
     expect(botAvatarLook('cat', '#2E8EFF').body).toBe(BOT_BODY.cat);
     expect(botAvatarSvg('robot', '#2E8EFF')).toContain(BOT_BODY.robot);
+  });
+});
+
+describe('the outlines', () => {
+  /** the sharpest turn where one curve of a path hands over to the next, in degrees */
+  const corner = (d: string): number => {
+    const n = d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    const at = (i: number) => [n[i]!, n[i + 1]!] as const;
+    const heading = ([ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) => Math.atan2(by - ay, bx - ax);
+    let most = 0;
+    // M x y, then six numbers a curve: its two handles and where it ends
+    for (let i = 2; i < n.length; i += 6) {
+      const next = i + 6 < n.length ? i + 6 : 2;
+      const turn = Math.abs(heading(at(i + 4), at(next)) - heading(at(i + 2), at(i + 4)));
+      most = Math.max(most, (Math.min(turn, 2 * Math.PI - turn) * 180) / Math.PI);
+    }
+    return most;
+  };
+
+  it('have no corner where two curves meet, on any body or part of one', () => {
+    for (const s of BotShape.options) {
+      expect(corner(BOT_BODY[s]), s).toBeLessThan(4);
+      for (const p of BOT_PARTS[s]?.parts ?? []) expect(corner(p.d), s + ' ' + p.name).toBeLessThan(4);
+    }
+  });
+
+  it('leave the space inside the curl of a drop open at 24 px', () => {
+    // the row through the curl: the tip, the space, the neck
+    const tip = bodySpan(BOT_BODY.drop, 22, 36)!;
+    const neck = bodySpan(BOT_BODY.drop, 22, 56)!;
+    expect((neck[0] - tip[1]) * 0.24).toBeGreaterThan(1.9);
   });
 });
 

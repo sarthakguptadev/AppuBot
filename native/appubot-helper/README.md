@@ -481,6 +481,24 @@ every frame, given 0.1 s) and the front app's fields (scanned every 0.5 s, at mo
 Accessibility no frame is made at all. Private mode binds to the app's process and its start time, crops to its
 windows (8 points around them), blacks out everything else, and sends nothing while it shows no window.
 
+### Notch taps
+
+`appubot-helper notch-taps` is a mode of its own, in a process of its own: it takes no requests and needs no
+window server. It reads the Mac's light, motion, rotation and lid sensors and prints `{"event":"notchTap"}`
+each time a finger taps the camera housing: the case jolts, the light beside the camera dims under the hand,
+and the lid stays still (the rules are Sources/HeyAppuCore/NotchTap.swift, unit tested; the sensors are read
+in Sources/appubot-helper/NotchTaps.swift). Only the taps leave the process, never a reading. An argument says
+how light a tap counts: `gentle`, `standard` (the default) or `firm`; `{"event":"notchTapsReady"}` comes
+first, once the sensors are read. On a Mac without these sensors it prints `{"event":"notchTapsUnavailable"}`
+and exits. It ends when stdin closes or on SIGTERM, and sets the sensors' report intervals back as it goes.
+The desktop's side is apps/desktop/src/main/electron/notchTaps.ts, which runs it only with taps turned on in
+Settings (off by default) and an island in a real housing.
+
+`appubot-helper notch-taps calibrate` finds that argument (NotchCalibration.swift, unit tested): some seconds of
+keeping still, five taps, two passes of a finger without touching, all three sensitivities feeling them at once. It
+prints each step (`{"event":"notchCalibration","step":"taps","done":2,"next":true}`), then `"picked":"standard"` or
+`"failed":"lid"` (`dark`, `light`, `taps`, `pass`, `sensors`), and exits. The readings stay in its memory.
+
 ## Implementation notes
 
 * The main thread runs `NSApplication` with the `.accessory` activation policy, so there is no

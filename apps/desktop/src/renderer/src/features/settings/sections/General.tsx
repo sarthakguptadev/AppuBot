@@ -7,6 +7,7 @@ import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { IS_MAC, PLATFORM } from '../../../lib/platform';
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { keepAwakeTitle, openAtLoginTitle } from '../nav';
+import { NotchTapRows } from './NotchTap';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { native } from '../../../lib/native';
@@ -133,6 +134,7 @@ export function GeneralSection() {
 function OnScreenGroup() {
   const t = useT();
   const floating = useStore((s) => macSettingsOf(s)?.floating);
+  const heyAppu = useStore((s) => !!macSettingsOf(s)?.heyAppu.enabled);
   const [status, setStatus] = useState<{ shortcut: string | null; registered: boolean; choices: string[] } | null>(null);
   const key = floating ? `${floating.talk}:${floating.talkShortcut}` : '';
   // asked again once main has applied a change (it registers the shortcut as the setting lands)
@@ -169,6 +171,7 @@ function OnScreenGroup() {
         ) : null}
         <Switch label={t('general.onScreen.glance')} checked={floating.glance} onChange={(glance) => set({ glance })} />
       </SettingRow>
+      {IS_MAC && (floating.glance || heyAppu) ? <NotchTapRows floating={floating} set={set} /> : null}
       <SettingRow title={t('general.onScreen.dock')}>
         {floating.dock ? (
           <SettingsSegmented

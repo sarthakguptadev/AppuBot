@@ -13,11 +13,16 @@ const len = (x, y) => Math.hypot(x, y);
 const smin = (a, b, k) => { if (k <= 0) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 const circle = (cx, cy, r) => (x, y) => len(x - cx, y - cy) - r;
 const ellipse = (cx, cy, rx, ry) => (x, y) => (len((x - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);
-/** a round cone: from (ax, ay) with radius ra to (bx, by) with radius rb */
-const cone = (ax, ay, ra, bx, by, rb) => (x, y) => {
-  const dx = bx - ax, dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return len(x - (ax + dx * t), y - (ay + dy * t)) - (ra + (rb - ra) * t);
+/** a round cone: two circles, (ax, ay) with radius ra and (bx, by) with radius rb, and the lines that touch both */
+const cone = (ax, ay, ra, bx, by, rb) => {
+  const l = len(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l, sin = (ra - rb) / l;
+  if (Math.abs(sin) >= 1) return ra > rb ? circle(ax, ay, ra) : circle(bx, by, rb);
+  const cos = Math.sqrt(1 - sin * sin);
+  return (x, y) => {
+    const along = (x - ax) * ux + (y - ay) * uy, off = Math.abs((y - ay) * ux - (x - ax) * uy);
+    const t = along * cos - off * sin;
+    return t <= 0 ? len(along, off) - ra : t >= l * cos ? len(along - l, off) - rb : along * sin + off * cos - ra;
+  };
 };
 /** a polygon grown by r all round (so its corners are r round) */
 const poly = (pts, r) => (x, y) => {
@@ -49,9 +54,29 @@ const bunnyHead = ellipse(50, 66, 35, 28);
 const bunnyEar = (k) => cone(50 - k * 13, 46, 9.5, 50 - k * 17, 14, 8.5);
 const sproutBody = circle(50, 64, 30);
 const sproutLeaves = union(3, cone(50, 37, 3.6, 50, 27, 3.2), oval(36, 20, 15, 8.5, 28), oval(64, 20, 15, 8.5, -28));
-const crownBody = union(3, poly([[21, 30], [35, 50], [50, 24], [65, 50], [79, 30], [77, 80], [23, 80]], 7), circle(19, 24, 7), circle(50, 17, 7.5), circle(81, 24, 7));
+// (the last two circles round the valleys between the points)
+const crownBody = union(5, union(3, poly([[21, 30], [35, 50], [50, 24], [65, 50], [79, 30], [77, 80], [23, 80]], 7), circle(19, 24, 7), circle(50, 17, 7.5), circle(81, 24, 7)), circle(35, 42.5, 6), circle(65, 42.5, 6));
 const crownBand = cut(crownBody, (x, y) => y - 47, 3);
 const crownTips = cut(crownBody, (x, y) => 56 - y, 2);
+
+/**
+ * A tail in one sweep: from (x, y) heading deg (-90 is up), l long, turning by turn degrees in all, more of it the
+ * further along (late), its radius falling evenly from ra to a round end of rb. part: only that much of it, from its root.
+ */
+const tail = ({ x, y, deg, l, turn, late, ra, rb }, part = 1) => {
+  const n = 96, bend = Array.from({ length: n }, (_, i) => ((i + 0.5) / n) ** late), all = bend.reduce((a, b) => a + b);
+  const pieces = [];
+  let a = (deg * Math.PI) / 180, px = x, py = y;
+  for (let i = 0; i < Math.round(n * part); i++) {
+    const half = (((turn * Math.PI) / 180) * bend[i]) / all / 2;
+    a += half;
+    const qx = px + (Math.cos(a) * l) / n, qy = py + (Math.sin(a) * l) / n;
+    pieces.push(cone(px, py, ra + ((rb - ra) * i) / n, qx, qy, ra + ((rb - ra) * (i + 1)) / n));
+    a += half; px = qx; py = qy;
+  }
+  return union(0, ...pieces);
+};
+const dropCurl = { x: 55, y: 48.7, deg: -62, l: 62, turn: -205, late: 0.85, ra: 9.5, rb: 4.4 };
 
 /**
  * Every shape as designed, in roughly the 100 box (each is fitted afterwards). face: where the eyes sit and how big
@@ -72,8 +97,8 @@ const DESIGNS = {
   // a clover of four leaves
   hex: { f: union(6, circle(50, 50, 20), ...ring(4, 50, 50, 23, 21, -90)), face: { x: 50, y: 51, s: 0.94 } },
   cloud: { f: union(3, cone(27, 68, 16.5, 76, 68, 16.5), circle(32, 54, 15), circle(54, 41, 22), circle(78, 58, 12.5)), face: { x: 52, y: 62, s: 0.88 } },
-  // a drop whose tip curls over
-  drop: { f: union(0, union(10, circle(50, 64, 30), cone(50, 60, 24, 53, 34, 11)), union(2.5, cone(53, 34, 11, 58, 21, 7.5), cone(58, 21, 7.5, 52, 11.5, 6), cone(52, 11.5, 6, 42, 12.5, 5.2), cone(42, 12.5, 5.2, 38.5, 20, 4.6))), face: { x: 50, y: 64, s: 0.9 } },
+  // a drop whose tip curls over: only the tail's root flows into the body, so the tip stays clear of the shoulder
+  drop: { f: union(0, union(14, circle(50, 64, 30), tail(dropCurl, 0.65)), tail(dropCurl)), face: { x: 50, y: 64, s: 0.9 } },
   egg: { f: cone(50, 62, 32, 50, 34, 21), face: { x: 50, y: 57, s: 0.92 } },
   ghost: { f: union(4, cut(cone(50, 42, 33, 50, 100, 33), (x, y) => 77 - y, 3), circle(28, 78, 11), circle(50, 80, 11), circle(72, 78, 11)), face: { x: 50, y: 47, s: 0.96 } },
   flower: { f: flowerBody, face: { x: 50, y: 50, s: 0.88 }, parts: [{ name: 'petals', f: flowerBody, x: 50, y: 50 }] },
@@ -125,39 +150,69 @@ function trace(f) {
   return best;
 }
 
-/** the loop with the points a straight line would do without (Douglas-Peucker, each half on its own) */
-function simplify(loop, eps) {
-  const keep = (pts) => {
-    const out = [pts[0]];
-    const dp = (a, b) => {
-      let far = -1, fd = eps;
-      const [ax, ay] = pts[a], [bx, by] = pts[b], l = len(bx - ax, by - ay) || 1;
-      for (let i = a + 1; i < b; i++) { const d = Math.abs((pts[i][0] - ax) * (by - ay) - (pts[i][1] - ay) * (bx - ax)) / l; if (d > fd) { fd = d; far = i; } }
-      if (far < 0) { out.push(pts[b]); return; }
-      dp(a, far); dp(far, b);
-    };
-    dp(0, pts.length - 1);
-    return out;
-  };
-  const half = loop.length >> 1;
-  return keep(loop.slice(0, half + 1)).slice(0, -1).concat(keep(loop.slice(half).concat([loop[0]])).slice(0, -1));
+/** the loop as points an even step apart along it */
+function even(loop, step) {
+  const n = loop.length, at = [0];
+  for (let i = 0; i < n; i++) { const a = loop[i], b = loop[(i + 1) % n]; at.push(at[i] + len(b[0] - a[0], b[1] - a[1])); }
+  const m = Math.round(at[n] / step), out = [];
+  for (let k = 0, i = 0; k < m; k++) {
+    const d = (at[n] * k) / m;
+    while (at[i + 1] < d) i++;
+    const a = loop[i], b = loop[(i + 1) % n], t = (d - at[i]) / (at[i + 1] - at[i] || 1);
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  }
+  return out;
 }
 
-const r1 = (n) => String(+n.toFixed(1));
-/** a closed curve through the points (Catmull-Rom, written as cubics) */
-function curve(p) {
-  const n = p.length;
-  let d = 'M' + r1(p[0][0]) + ' ' + r1(p[0][1]);
-  for (let i = 0; i < n; i++) {
-    const p0 = p[(i - 1 + n) % n], a = p[i], b = p[(i + 1) % n], p3 = p[(i + 2) % n];
-    d += 'C' + r1(a[0] + (b[0] - p0[0]) / 6) + ' ' + r1(a[1] + (b[1] - p0[1]) / 6) + ' ' + r1(b[0] - (p3[0] - a[0]) / 6) + ' ' + r1(b[1] - (p3[1] - a[1]) / 6) + ' ' + r1(b[0]) + ' ' + r1(b[1]);
-  }
+const r2 = (n) => String(+n.toFixed(2));
+/**
+ * The loop as few cubics that stay within eps of it. Every cubic leaves a point in the direction the one before came
+ * in, the outline's own direction there, so no join is a corner however long or short the pieces beside it are.
+ */
+function curve(loop, eps) {
+  const p = even(loop, 0.25), n = p.length, at = (i) => p[((i % n) + n) % n];
+  const dir = (i) => { const a = at(i - 2), b = at(i + 2), l = len(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  let d = 'M' + r2(p[0][0]) + ' ' + r2(p[0][1]);
+  const fit = (i, j) => {
+    const a = at(i), b = at(j), u = dir(i), v = dir(j), m = j - i, chord = len(b[0] - a[0], b[1] - a[1]);
+    const t = Array.from({ length: m + 1 }, (_, k) => k / m);
+    let far = i + (m >> 1), off = Infinity, c1, c2;
+    for (let round = 0; round < 12; round++) {
+      // the two handles' lengths, by least squares over the points between
+      let uu = 0, uv = 0, vv = 0, ux = 0, vx = 0;
+      for (let k = 1; k < m; k++) {
+        const s = t[k], q = 1 - s, b1 = 3 * q * q * s, b2 = 3 * q * s * s, w0 = q * q * q + b1, w1 = s * s * s + b2, pt = at(i + k);
+        const ex = pt[0] - a[0] * w0 - b[0] * w1, ey = pt[1] - a[1] * w0 - b[1] * w1;
+        uu += b1 * b1; vv += b2 * b2; uv -= b1 * b2 * (u[0] * v[0] + u[1] * v[1]);
+        ux += b1 * (u[0] * ex + u[1] * ey); vx -= b2 * (v[0] * ex + v[1] * ey);
+      }
+      const det = uu * vv - uv * uv;
+      let g = det > 1e-12 ? (ux * vv - vx * uv) / det : 0, h = det > 1e-12 ? (vx * uu - ux * uv) / det : 0;
+      if (!(g > chord * 0.05 && h > chord * 0.05)) g = h = chord / 3;
+      c1 = [a[0] + u[0] * g, a[1] + u[1] * g]; c2 = [b[0] - v[0] * h, b[1] - v[1] * h];
+      off = 0;
+      for (let k = 1; k < m; k++) {
+        const s = t[k], q = 1 - s, pt = at(i + k);
+        const f = (z) => q * q * q * a[z] + 3 * q * q * s * c1[z] + 3 * q * s * s * c2[z] + s * s * s * b[z] - pt[z];
+        const g1 = (z) => 3 * (q * q * (c1[z] - a[z]) + 2 * q * s * (c2[z] - c1[z]) + s * s * (b[z] - c2[z]));
+        const g2 = (z) => 6 * (q * (c2[z] - 2 * c1[z] + a[z]) + s * (b[z] - 2 * c2[z] + c1[z]));
+        const x = f(0), y = f(1), miss = len(x, y);
+        if (miss > off) { off = miss; far = i + k; }
+        const slope = g1(0) ** 2 + g1(1) ** 2 + x * g2(0) + y * g2(1);
+        if (slope > 0) t[k] = Math.max(0, Math.min(1, s - (x * g1(0) + y * g1(1)) / slope));
+      }
+      if (off <= eps) break;
+    }
+    if (off > eps && m > 6) { const k = Math.max(i + 3, Math.min(j - 3, far)); fit(i, k); fit(k, j); return; }
+    d += 'C' + [...c1, ...c2, ...b].map(r2).join(' ');
+  };
+  for (let q = 0; q < 4; q++) fit(Math.round((n * q) / 4), Math.round((n * (q + 1)) / 4));
   return d + 'Z';
 }
 
 /** how big a body is drawn: its longer side, in the 100 box (the rest is room for its soft edge) */
 const FIT = 86;
-const EPS = 0.1;
+const EPS = 0.03;
 
 /** every shape fitted: its path, face, box, middle (its area's centre, down) and parts; sdf(x, y) in the same space */
 export function build() {
@@ -168,12 +223,12 @@ export function build() {
     for (const [x, y] of raw) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const s = FIT / Math.max(x1 - x0, y1 - y0), tx = 50 - (s * (x0 + x1)) / 2, ty = 50 - (s * (y0 + y1)) / 2;
     const fit = (loop) => loop.map(([x, y]) => [x * s + tx, y * s + ty]);
-    const path = (f) => curve(simplify(fit(trace(f)), EPS));
+    const path = (f) => curve(fit(trace(f)), EPS);
     const pts = fit(raw);
     let area = 0, my = 0;
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], c = a[0] * b[1] - b[0] * a[1]; area += c; my += (a[1] + b[1]) * c; }
     out[id] = {
-      d: curve(simplify(pts, EPS)),
+      d: curve(pts, EPS),
       face: { x: +(design.face.x * s + tx).toFixed(1), y: +(design.face.y * s + ty).toFixed(1), s: +(design.face.s * s).toFixed(2) },
       box: { x0: +(x0 * s + tx).toFixed(1), y0: +(y0 * s + ty).toFixed(1), x1: +(x1 * s + tx).toFixed(1), y1: +(y1 * s + ty).toFixed(1) },
       middle: +(my / (3 * area)).toFixed(1),

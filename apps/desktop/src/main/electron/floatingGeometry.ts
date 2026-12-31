@@ -32,7 +32,7 @@ export function anchored(anchor: FloatAnchor, at: { x: number; y: number }, widt
  * takes when it comes out of it (the menu bar's, at least the housing's). `virtual`: the screen has no notch, so the
  * housing is drawn, the size of the Mac's own.
  */
-export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean }
+export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean; /** a finger's tap on it is felt */ taps?: boolean }
 /** a camera housing as AppKit reports it, pt */
 export interface NotchSize { width: number; height: number }
 

@@ -273,7 +273,8 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   const box = (head === g.body ? null : characterBox(head)) ?? g.box;
   const s = face.s;
   const t = botTones(wearColor(kind, color));
-  const span = (y: number): [number, number] => bodySpan(head, y, face.x) ?? [box.x0, box.x1];
+  // `bridge`: a hat goes over a curled tip and the neck it curls from together, not over one of them
+  const span = (y: number, bridge = 0): [number, number] => bodySpan(head, y, face.x, bridge) ?? [box.x0, box.x1];
   // a crown's tips are its head to a band that goes over it
   const top = kind === 'headphones' && g.parts?.parts.some((p) => p.name === 'tips') ? g.box.y0 : box.y0;
   const lift = g.lift ?? 0;
@@ -294,7 +295,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   }
   if (kind === 'cap') {
     const y = top + 13 * s;
-    const [l, r] = span(y);
+    const [l, r] = span(y, 12 * s);
     const k = Math.min(27 * s, (r - l) / 2 + 3) / 24;
     const to = place((l + r) / 2, y - lift, k, -11);
     return {
@@ -308,7 +309,7 @@ function wearOn(kind: BotAccessory, g: Geometry, color: string): BotWear {
   }
   if (kind === 'beret') {
     const y = top + 9 * s;
-    const [l, r] = span(y + 3 * s);
+    const [l, r] = span(y + 3 * s, 12 * s);
     const k = Math.min(30 * s, (r - l) / 2 + 9) / 28;
     const to = place((l + r) / 2 + 3 * s, y - lift, k, 13);
     return {
