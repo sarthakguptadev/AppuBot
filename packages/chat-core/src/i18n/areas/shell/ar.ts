@@ -250,6 +250,8 @@ export default {
   'tools.price.result': '{amount} لكل نتيجة',
   'tools.price.characters': '{amount} لكل 1,000 حرف',
   'tools.price.from': 'من {price}',
+  'tools.price.free': 'مجاني',
+  'tools.price.freeThen': 'مجاني، ثم من {amount}',
   'tools.remove': 'إزالة',
   'marketplace.does.gmail': 'قراءة البريد والبحث فيه وكتابته وإرساله',
   'marketplace.does.googlecalendar': 'إيجاد وقت فارغ وجدولة الأحداث',

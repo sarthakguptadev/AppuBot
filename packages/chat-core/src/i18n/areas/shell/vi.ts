@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '{amount} mỗi kết quả',
   'tools.price.characters': '{amount} mỗi 1.000 ký tự',
   'tools.price.from': 'Từ {price}',
+  'tools.price.free': 'Miễn phí',
+  'tools.price.freeThen': 'Miễn phí, sau đó từ {amount}',
   'tools.remove': 'Gỡ',
   'marketplace.does.gmail': 'Đọc, tìm, soạn và gửi email',
   'marketplace.does.googlecalendar': 'Tìm giờ trống và lên lịch sự kiện',

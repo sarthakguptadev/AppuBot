@@ -242,6 +242,8 @@ export default {
   'tools.price.result': '{amount} per resultaat',
   'tools.price.characters': '{amount} per 1.000 tekens',
   'tools.price.from': 'Vanaf {price}',
+  'tools.price.free': 'Gratis',
+  'tools.price.freeThen': 'Gratis, daarna vanaf {amount}',
   'tools.remove': 'Verwijderen',
   'marketplace.does.gmail': 'E-mail lezen, zoeken en sturen',
   'marketplace.does.googlecalendar': 'Vrije tijd vinden en plannen',

@@ -242,6 +242,8 @@ export default {
   'tools.price.result': '{amount} par résultat',
   'tools.price.characters': '{amount} pour 1 000 caractères',
   'tools.price.from': 'Dès {price}',
+  'tools.price.free': 'Gratuit',
+  'tools.price.freeThen': 'Gratuit, puis dès {amount}',
   'tools.remove': 'Retirer',
   'marketplace.does.gmail': 'Lire, chercher et envoyer des e-mails',
   'marketplace.does.googlecalendar': 'Trouver un créneau et planifier',

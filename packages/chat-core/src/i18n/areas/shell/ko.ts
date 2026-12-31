@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '결과당 {amount}',
   'tools.price.characters': '1,000자당 {amount}',
   'tools.price.from': '{price}부터',
+  'tools.price.free': '무료',
+  'tools.price.freeThen': '무료, 이후 {amount}부터',
   'tools.remove': '제거',
   'marketplace.does.gmail': '이메일 읽기, 검색, 작성, 보내기',
   'marketplace.does.googlecalendar': '빈 시간 찾기와 일정 잡기',

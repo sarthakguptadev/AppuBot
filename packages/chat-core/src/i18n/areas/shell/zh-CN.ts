@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '每条结果 {amount}',
   'tools.price.characters': '每 1,000 字符 {amount}',
   'tools.price.from': '{price}起',
+  'tools.price.free': '免费',
+  'tools.price.freeThen': '免费，之后 {amount}起',
   'tools.remove': '移除',
   'marketplace.does.gmail': '阅读、搜索、起草和发送邮件',
   'marketplace.does.googlecalendar': '查找空闲时间并安排日程',

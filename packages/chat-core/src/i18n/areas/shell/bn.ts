@@ -242,6 +242,8 @@ export default {
   'tools.price.result': 'প্রতি ফলাফলে {amount}',
   'tools.price.characters': 'প্রতি ১,০০০ অক্ষরে {amount}',
   'tools.price.from': 'শুরু {price}',
+  'tools.price.free': 'বিনামূল্যে',
+  'tools.price.freeThen': 'বিনামূল্যে, তারপর শুরু {amount}',
   'tools.remove': 'সরান',
   'marketplace.does.gmail': 'ইমেল পড়া, খোঁজা, লেখা ও পাঠানো',
   'marketplace.does.googlecalendar': 'ফাঁকা সময় খোঁজা ও ইভেন্ট ঠিক করা',
