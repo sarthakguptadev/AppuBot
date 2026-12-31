@@ -145,8 +145,11 @@ html[data-theme="messages"] .chat-reaction {
 }
 
 /* ---------- the composer: a round +, the field, a round send ---------- */
-html[data-theme="messages"] .chat-composer-surface.chat-composer {
+/* the row they stand in has no surface of its own, over the chat too, where index.css floats a composer as glass */
+html[data-theme="messages"] .chat-composer-surface.chat-composer,
+html[data-theme="messages"] .chat-float .chat-composer-surface.chat-composer {
   align-items: flex-end; gap: 8px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 html[data-theme="messages"] .chat-composer-field {
   min-height: 40px; padding: 9.25px 16px; border-radius: 20px;
