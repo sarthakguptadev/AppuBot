@@ -688,6 +688,12 @@ export const en = {
   'cloud.files.noGateway': 'No gateway on this computer',
   // setup: the welcome
   'onboarding.welcome.headline': 'Bots that work on a computer for you',
+  'onboarding.first.line': 'Bots that do your work, day and night',
+  'onboarding.first.start': 'Get started',
+  'onboarding.first.cloud': 'Get started in the cloud',
+  'onboarding.first.local': 'Use only on this {machine}',
+  'onboarding.first.offline': 'No connection',
+  'onboarding.first.localOnly': 'Works only while this {machine} is on. No phone, no web.',
   'onboarding.continue': 'Continue',
   // a button: “I have an account · Sign in”, the last words bold
   'onboarding.welcome.haveAccount': 'I have an account · {action}',

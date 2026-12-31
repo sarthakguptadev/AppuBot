@@ -331,9 +331,10 @@ export class ChatService {
       // a sign-in the user started (Antigravity's Google page): in their own browser
       openAuthUrl: (_providerId, url) => void Promise.resolve(this.ctx.deps.openExternal(url)).catch((e) => this.ctx.log.warn('opening a sign-in page failed', errMsg(e))),
     };
-    // the default bot says hello once the first-run setup is done (greet skips bots that have talked already)
+    // the default bot says hello once the first-run setup is done (greet skips bots that have talked already); someone
+    // whose bots live in the cloud is greeted there, and by this computer's when they open its chat
     ctx.s.settings.onChange((next, prev) => {
-      if (!prev.onboarded && next.onboarded) for (const b of ctx.s.bots.list()) this.greet(b.id);
+      if (!prev.onboarded && next.onboarded && !ctx.s.cloudAccount?.botsInCloud()) for (const b of ctx.s.bots.list()) this.greet(b.id);
     });
     // an agent signed in (Settings › Agents, a terminal, another app): its bots' chats that couldn't start try again,
     // and a bot nobody has talked to yet says hello now instead of waiting for its chat to be opened again

@@ -35,14 +35,20 @@ function settle(el: Element | null | undefined, ms: number, ...steps: Keyframe[]
   return el.animate([{ transform, opacity }, ...steps, { transform: 'none', opacity: 1 }], { duration: ms, easing: steps.length ? 'linear' : SETTLE, fill: 'forwards' });
 }
 
-/** Off to `home`, the logo in the app: the eyes look there first, the body leans after them, both are plain as it lands. */
+/** Off to `home`, the logo in the app. */
 function travel(logo: HTMLElement, home: DOMRect): Promise<unknown> {
   const from = logo.getBoundingClientRect();
   const x = home.left + home.width / 2 - from.left - from.width / 2;
   const y = home.top + home.height / 2 - from.top - from.height / 2;
+  logo.animate([{ transform: 'translate(0px, 0px) scale(1)' }, { transform: `translate(${x}px, ${y}px) scale(${home.width / from.width})` }], { duration: TRAVEL_MS, easing: TRAVEL, fill: 'forwards' });
+  return flightMoves(logo);
+}
+
+/** On the way there: the eyes look first, the body leans after them, both are plain as it lands (the welcome's Appu goes the same way, features/onboarding/FirstRun.tsx). */
+export function flightMoves(logo: HTMLElement): Promise<unknown> {
+  if (!logo.animate) return Promise.resolve();
   const all = TRAVEL_MS + LAND_MS;
   const at = (ms: number) => ms / all;
-  logo.animate([{ transform: 'translate(0px, 0px) scale(1)' }, { transform: `translate(${x}px, ${y}px) scale(${home.width / from.width})` }], { duration: TRAVEL_MS, easing: TRAVEL, fill: 'forwards' });
   settle(logo.querySelector('.appu-in'), LEAVE_MS);
   settle(logo.querySelector('.appu-breath'), LEAVE_MS);
   settle(logo.querySelector('.appu-look'), all, { transform: 'translate(-10%, -8%)', offset: at(120) }, { transform: 'translate(-9%, -7%)', offset: at(260), easing: SETTLE }, { transform: 'none', offset: at(TRAVEL_MS) });
@@ -56,9 +62,20 @@ function travel(logo: HTMLElement, home: DOMRect): Promise<unknown> {
 
 const still = (): boolean => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+let whenLeft: (() => void)[] = [];
+/** Runs `fn` as the logo leaves (at once where it isn't up), until undone. */
+export function whenStarted(fn: () => void): () => void {
+  if (!startShown()) { fn(); return () => undefined; }
+  whenLeft.push(fn);
+  return () => { whenLeft = whenLeft.filter((f) => f !== fn); };
+}
+
 function leave(el: HTMLElement): void {
   if (!startShown()) return;
   clearTimeout(due);
+  const told = whenLeft;
+  whenLeft = [];
+  for (const fn of told) fn();
   const logo = el.querySelector<HTMLElement>('.appu');
   const home = document.hidden || still() || !logo?.animate ? undefined : document.querySelector('.tab-row-logo > *')?.getBoundingClientRect();
   const wait = (ms: number) => new Promise((done) => { setTimeout(done, ms); });

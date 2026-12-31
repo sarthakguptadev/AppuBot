@@ -17,6 +17,7 @@ import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, getState, groupThreadOf, group
 import { pushDone } from '../../lib/done';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
+import { HeardCard } from '../../features/onboarding/HeardCard';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
 import gmailLogo from '../../assets/app-logos/gmail.svg';
@@ -942,6 +943,7 @@ export function Sidebar() {
 
         <SaidHere spot={said} className="shrink-0 px-4 pt-2 pb-3" />
         <WhatsNewCard />
+        <HeardCard />
         <CloudPromoCard />
         <UpdateRow />
         <ConnectApps />

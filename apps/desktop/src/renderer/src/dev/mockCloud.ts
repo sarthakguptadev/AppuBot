@@ -5,6 +5,7 @@
  * `&on=cloud` starts with the cloud computer on screen (its bots, through a second mock gateway, which sends threads
  * without their slash commands as a real computer sends a paired device); `&teamcloud=<state>` puts the team's shared
  * computer in that state (`suspended`, `on-hold`…; asleep by default); `&catalog=0` answers without a catalog;
+ * `&brain=<state>&wire=1`: the bots live in the cloud itself and answer as a gateway (with `onboarding=1`: its own first run);
  * `&signin=required`: the catalog asks for a sign-in before anything else (features/cloud/signInFirst.ts).
  * `&delete=1`: the account offers Delete account (the backend's switch on); deleting signs out after a moment.
  * Sign in, Subscribe, Change plan, Start now and Delete move the state along.
@@ -232,7 +233,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
 const BRAIN_STORAGE_GB: Partial<Record<CloudPlanId, number>> = { starter: 1, pro: 5, max: 10, ultra: 20 };
 function catalog(): CloudCatalog | undefined {
   if (q().get('catalog') === '0') return undefined;
-  return { ...CATALOG, ...(mockBrainState() ? { plans: CATALOG.plans.map((p) => ({ ...p, storageQuotaBytes: BRAIN_STORAGE_GB[p.id]! * 1024 ** 3 })) } : {}), asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter', 'pro'], ...(q().get('signin') === 'required' ? { requireSignIn: true } : {}), ...(q().get('trialprice') !== '0' ? { trialPrice: { amount: 100, currency: 'USD', display: '$1', interval: 'once' as const, taxInclusive: false } } : {}) };
+  return { ...CATALOG, ...(mockBrainState() ? { freeCloud: { days: 7, credits: 1, aiCredits: 2 }, plans: CATALOG.plans.map((p) => ({ ...p, storageQuotaBytes: BRAIN_STORAGE_GB[p.id]! * 1024 ** 3 })) } : {}), asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter', 'pro'], ...(q().get('signin') === 'required' ? { requireSignIn: true } : {}), ...(q().get('trialprice') !== '0' ? { trialPrice: { amount: 100, currency: 'USD', display: '$1', interval: 'once' as const, taxInclusive: false } } : {}) };
 }
 /** the trial a first plan starts with in the mock, as the backend has it: 3 days for $1; `&trial=0` none, `&trial=on` the plan shown is on it; `&trialprice=0` its days are free */
 const mockTrialDays = (): number => (q().get('trial') === '0' ? 0 : 3);
@@ -250,7 +251,7 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
     ...(workspaceOf(state) ? { workspace: workspaceOf(state)!.team } : {}),
     ...(listed ? { computers: listed } : {}),
     ...(servers ? { servers: { slots: serverSlots(), used: servers.length } } : {}),
-    ...(mockBrainState() ? { brain: true } : {}),
+    ...(mockBrainState() ? { brain: true, ...(q().get('wire') === '1' ? { brainWire: true } : {}) } : {}),
   };
 }
 
