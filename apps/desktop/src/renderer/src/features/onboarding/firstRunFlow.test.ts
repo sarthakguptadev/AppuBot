@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudCatalog, Message } from '@appubot/protocol';
 import { LOCALES, setLocale, t } from '@appubot/chat-core';
 import { mockCloudView } from '../../dev/mockCloud';
-import { cloudFirst, entryOf, rememberCloudFirst, rememberedCloudFirst, savedFirstStep, saveFirstStep, saysCloudFirst } from './firstRun';
+import { cloudFirst, entryOf, rememberCloudFirst, rememberedCloudFirst, savedFirstStep, saveFirstStep, saysCloudFirst } from './firstRunFlow';
 import { answered } from './HeardCard';
 
 const kept = new Map<string, string>();

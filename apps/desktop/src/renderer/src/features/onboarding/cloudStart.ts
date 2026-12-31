@@ -1,14 +1,14 @@
 /**
  * "Get started in the cloud" beside something this computer couldn't do (the failure card at a used-up limit): the
  * first run's own way in, from the app. The browser's sign-in, then the person's bots there. Only where the bots live in
- * the cloud itself (firstRun.ts), and only from this computer's own chats.
+ * the cloud itself (firstRunFlow.ts), and only from this computer's own chats.
  */
 import { cloudCacheKey } from '@appubot/chat-core';
 import { ui } from '../../lib/store';
 import { signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { markCloudWelcomed } from '../cloud/CloudWelcome';
-import { cloudFirst, entryOf } from './firstRun';
+import { cloudFirst, entryOf } from './firstRunFlow';
 
 /** a sign-in started here goes on for this long; a later one, from anywhere else, never moves the person */
 const WANT_MS = 15 * 60_000;

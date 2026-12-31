@@ -37,7 +37,7 @@ import { useFirstRun } from './features/onboarding/useFirstRun';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
-// the first run where the account's bots live in the cloud itself (features/onboarding/firstRun.ts)
+// the first run where the account's bots live in the cloud itself (features/onboarding/firstRunFlow.ts)
 const FirstRun = lazy(() => import('./features/onboarding/FirstRun').then((m) => ({ default: m.FirstRun })));
 // the sign-in before anything else, only while the backend asks for it (features/cloud/signInFirst.ts)
 const SignInGate = lazy(() => import('./features/cloud/SignInGate').then((m) => ({ default: m.SignInGate })));

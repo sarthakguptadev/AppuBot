@@ -6,7 +6,7 @@ import { setTraits } from '../../lib/analytics';
 import { useT } from '../../lib/i18n';
 import { EASE_OUT } from '../../lib/motion';
 import { useStore, type AppState } from '../../lib/store';
-import { askHeard, heardAsked } from './firstRun';
+import { askHeard, heardAsked } from './firstRunFlow';
 import { HEARD_CHOICES, type HeardFrom } from './heard';
 
 /** the person wrote something and a bot has answered it */

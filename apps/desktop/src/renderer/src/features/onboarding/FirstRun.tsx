@@ -14,7 +14,7 @@ import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { markCloudWelcomed } from '../cloud/CloudWelcome';
 import { markWhatsNewSeen } from '../whatsNew/WhatsNew';
 import { AgentsStep } from './AgentsStep';
-import { askHeard, entryOf, saveFirstStep, savedFirstStep, type FirstStep } from './firstRun';
+import { askHeard, entryOf, saveFirstStep, savedFirstStep, type FirstStep } from './firstRunFlow';
 import { HELLO, type Pose, type WelcomeLook } from './Hello';
 import { useReducedMotion } from './mocks';
 import './firstRun.css';
@@ -52,7 +52,7 @@ function useWindowSize(): { w: number; h: number } {
 }
 
 /**
- * The first run where the bots live in the cloud (firstRun.ts): the welcome, then the browser's sign-in, then the
+ * The first run where the bots live in the cloud (firstRunFlow.ts): the welcome, then the browser's sign-in, then the
  * person's bots, with nothing in between. Using only this computer is the quiet way: the AI its bots run on, then the
  * chat. It lies over the app until what opens is there; then the welcome's own page draws in to the chat's place while
  * Appu goes to his over the rail, and the app under it takes clicks and keys from that moment.
