@@ -424,7 +424,9 @@ export class BotsService {
     const values = (b: Bot): string => JSON.stringify(Object.entries(b).filter(([k, v]) => v !== undefined && !STARTER_ANY.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
     if (values(bot) !== values(BotSchema.parse({ ...bot, ...STARTER_BLANK, ...DEFAULT_BOT }))) return false;
     if (followsOf(bot, s.settings.get()).length < 2) return false;
-    if (s.threads.list({ limit: 100_000 }).some((x) => x.botId === bot.id && !s.threads.isEmpty(x.id))) return false;
+    // what it said by itself, its hello or why it couldn't, is nothing of the person's
+    const answered = (id: string): boolean => this.ctx.store.threads.getMessages(id).some((m) => m.parts.some((x) => x.type === 'question' && (x.answer !== undefined || x.values || x.declined)));
+    if (s.threads.list({ limit: 100_000 }).some((x) => x.botId === bot.id && (!s.threads.isUntouched(x.id) || answered(x.id)))) return false;
     if (s.routines.list().some((r) => r.botId === bot.id) || s.groups.list().some((g) => g.botIds.includes(bot.id))) return false;
     if (s.workflows.list().some((w) => w.nodes.some((n) => 'botId' in n && n.botId === bot.id))) return false;
     if (s.channels.all().some((c) => !!c.token && s.channels.botIdOf(c) === bot.id) || s.messengers.list().some((m) => m.botId === bot.id)) return false;
