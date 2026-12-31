@@ -1065,6 +1065,7 @@ export const en = {
   'credits.amount_one': '{count} credit',
   'credits.amount_other': '{count} credits',
   'credits.entry.use': 'Other',
+  'credits.entry.tool': 'Tools',
   'credits.entry.month': 'Monthly credits',
   'credits.entry.free': 'Free credit',
   'credits.entry.bought': 'Bought credits',

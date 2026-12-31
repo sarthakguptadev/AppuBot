@@ -882,6 +882,7 @@ export default {
   'credits.col': 'Kredit',
   'credits.amount_other': '{count} kredit',
   'credits.entry.use': 'Lainnya',
+  'credits.entry.tool': 'Alat',
   'credits.entry.month': 'Kredit bulanan',
   'credits.entry.free': 'Kredit gratis',
   'credits.entry.bought': 'Kredit yang dibeli',

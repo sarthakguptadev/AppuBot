@@ -960,6 +960,7 @@ export default {
   'credits.amount_many': '{count} kredytów',
   'credits.amount_other': '{count} kredytu',
   'credits.entry.use': 'Inne',
+  'credits.entry.tool': 'Narzędzia',
   'credits.entry.month': 'Kredyty na miesiąc',
   'credits.entry.free': 'Darmowy kredyt',
   'credits.entry.bought': 'Kupione kredyty',

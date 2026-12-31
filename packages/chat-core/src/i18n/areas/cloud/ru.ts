@@ -960,6 +960,7 @@ export default {
   'credits.amount_many': '{count} кредитов',
   'credits.amount_other': '{count} кредита',
   'credits.entry.use': 'Другое',
+  'credits.entry.tool': 'Инструменты',
   'credits.entry.month': 'Кредиты на месяц',
   'credits.entry.free': 'Бесплатный кредит',
   'credits.entry.bought': 'Купленные кредиты',

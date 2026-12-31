@@ -1012,6 +1012,7 @@ export default {
   'credits.amount_many': '{count} رصيدًا',
   'credits.amount_other': '{count} رصيد',
   'credits.entry.use': 'أخرى',
+  'credits.entry.tool': 'الأدوات',
   'credits.entry.month': 'أرصدة الشهر',
   'credits.entry.free': 'رصيد مجاني',
   'credits.entry.bought': 'أرصدة مشتراة',

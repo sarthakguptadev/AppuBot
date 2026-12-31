@@ -960,6 +960,7 @@ export default {
   'credits.amount_many': '{count} кредитів',
   'credits.amount_other': '{count} кредиту',
   'credits.entry.use': 'Інше',
+  'credits.entry.tool': 'Інструменти',
   'credits.entry.month': 'Кредити на місяць',
   'credits.entry.free': 'Безкоштовний кредит',
   'credits.entry.bought': 'Куплені кредити',

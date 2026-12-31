@@ -882,6 +882,7 @@ export default {
   'credits.col': 'クレジット',
   'credits.amount_other': '{count} クレジット',
   'credits.entry.use': 'その他',
+  'credits.entry.tool': 'ツール',
   'credits.entry.month': '毎月のクレジット',
   'credits.entry.free': '無料クレジット',
   'credits.entry.bought': '購入したクレジット',

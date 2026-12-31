@@ -882,6 +882,7 @@ export default {
   'credits.col': '额度',
   'credits.amount_other': '{count} 额度',
   'credits.entry.use': '其他',
+  'credits.entry.tool': '工具',
   'credits.entry.month': '每月额度',
   'credits.entry.free': '免费额度',
   'credits.entry.bought': '购买的额度',

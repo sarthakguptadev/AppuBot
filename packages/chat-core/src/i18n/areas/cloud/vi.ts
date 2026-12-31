@@ -882,6 +882,7 @@ export default {
   'credits.col': 'Tín dụng',
   'credits.amount_other': '{count} tín dụng',
   'credits.entry.use': 'Khác',
+  'credits.entry.tool': 'Công cụ',
   'credits.entry.month': 'Tín dụng hằng tháng',
   'credits.entry.free': 'Tín dụng miễn phí',
   'credits.entry.bought': 'Tín dụng đã mua',

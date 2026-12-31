@@ -869,6 +869,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workDevices.delete': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.delete'); },
     'workDevices.wake': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.wake'); },
     'workDevices.sleep': () => { throw new RpcError('unknown_method', 'Unknown method workDevices.sleep'); },
+    // the cloud's alone: its Marketplace's tools, paid with Usage Credits
+    'tools.catalog': () => { throw new RpcError('unknown_method', 'Unknown method tools.catalog'); },
+    'tools.set': () => { throw new RpcError('unknown_method', 'Unknown method tools.set'); },
+    'agent.tools.find': () => { throw new RpcError('unknown_method', 'Unknown method agent.tools.find'); },
+    'agent.tools.price': () => { throw new RpcError('unknown_method', 'Unknown method agent.tools.price'); },
+    'agent.tools.run': () => { throw new RpcError('unknown_method', 'Unknown method agent.tools.run'); },
     'cloudAccount.serverConnection': (p) => s.cloudAccount.serverConnection(p.computer),
     'cloud.export': async (_p, cx) => {
       if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));
