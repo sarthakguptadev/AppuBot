@@ -478,6 +478,13 @@ describe('gateway', () => {
     expect(runtime.prompts.length).toBe(prompts + 1);
   });
 
+  it('takes a new bot and a new chat from an app that says its language, and keeps nothing of it', async () => {
+    const made = await owner.call('bots.create', { name: 'Berlin', providerId: 'claude-code', locale: 'de' });
+    expect(made).not.toHaveProperty('locale');
+    expect(await owner.call('threads.start', { botId: made.id, locale: 'de' })).toMatchObject({ botId: made.id, status: 'idle' });
+    await owner.call('bots.delete', { id: made.id });
+  });
+
   it('starts nothing for a bot created without greet, and greets it when the first-run setup ends', async () => {
     const created = runtime.created.length;
     const fresh = await owner.call('bots.create', { name: 'Fresh', providerId: 'claude-code' });

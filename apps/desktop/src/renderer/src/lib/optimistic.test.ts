@@ -125,6 +125,7 @@ describe('optimistic actions', () => {
     expect(getState().convo[local]!.loaded).toBe(true);
     const q = enqueueSend({ botId: 'b1', threadId: local, text: 'hi', images: [] })!;
     await flush();
+    expect(rpcMock).toHaveBeenCalledWith('threads.start', { botId: 'b1', locale: 'en' });
     // nothing goes before the computer has the chat
     expect(sent).toEqual([]);
     expect(getState().convo[local]!.ids[0]).toBe(q.localId);

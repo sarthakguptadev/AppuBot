@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CreditEntry, Credits } from '@appubot/protocol';
 import { shortDate } from './cloud';
-import { creditEntryText, creditMeters, creditsChange, creditsLeftOf, creditsNumber, creditsOutText, creditsRenewal } from './usageCredits';
+import { creditEntryText, creditMeters, creditsChange, creditsLeftOf, creditsNumber, creditsOutText, creditsRenewal, creditsSpent } from './usageCredits';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 const ENDS = Date.parse('2027-01-14T12:00:00Z');
@@ -51,6 +51,10 @@ describe('the balance', () => {
   it('out: a plan says when more come, Free doesn’t', () => {
     expect(creditsOutText(pro({ left: 0, level: 'empty' }), NOW)).toEqual({ title: 'You’re out of credits', detail: `More on ${on}` });
     expect(creditsOutText(free(0), NOW)).toEqual({ title: 'You’re out of credits' });
+  });
+  it('used up only once there were some: a new account’s come with its free week', () => {
+    expect([pro({ left: 0, level: 'empty' }), free(0)].map(creditsSpent)).toEqual([true, true]);
+    expect([pro(), pro({ level: 'low' }), free(1), { ...free(0), restricted: [] }, null].map(creditsSpent)).toEqual([false, false, false, false, false]);
   });
 });
 
