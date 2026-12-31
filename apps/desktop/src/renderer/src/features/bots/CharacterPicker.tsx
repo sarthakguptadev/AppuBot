@@ -322,13 +322,14 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
           {IDEAS.map(({ label, figure }) => { const idea = t(label); return (
             <button key={label} type="button" onClick={() => { setPrompt(idea); field.current?.focus(); }} className={cn(TILE, BOX_HOVER)}>
               <BotAvatar figure={figure} color={color} size={52} still />
-              <span className="max-w-full truncate text-note text-fg-2">{idea}</span>
+              <span className="line-clamp-2 max-w-full text-center text-note text-fg-2 [overflow-wrap:anywhere]">{idea}</span>
             </button>
           ); })}
         </div>
       ) : state.phase === 'error' ? (
         <div role="alert" className={cn(BOX, 'flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center')}>
-          <p className="flex max-w-[340px] items-start gap-1.5 text-note text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" /><span className="line-clamp-4 min-w-0 [overflow-wrap:anywhere]">{state.message}</span></p>
+          <Icon icon={AlertTriangle} size={16} className="shrink-0 text-danger" />
+          <p className="line-clamp-4 max-w-[340px] text-note text-danger [overflow-wrap:anywhere]">{state.message}</p>
           <Button size="xs" variant="secondary" disabled={!ready} onClick={() => void generate()}>{t('bots.generate.tryAgain')}</Button>
         </div>
       ) : drawing ? (
@@ -344,7 +345,7 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
             <button key={i} type="button" role="radio" aria-checked={saving === i} disabled={saving !== null} onClick={() => void pick(d, i)} title={d.name}
               className={cn(TILE, saving === i ? BOX_ON : BOX_HOVER)}>
               <BotAvatar figure={d} color={color} size={52} still={saving !== i} mood={saving === i ? 'working' : 'rest'} />
-              <span className="max-w-full truncate text-note text-fg-2">{d.name}</span>
+              <span className="line-clamp-2 max-w-full text-center text-note text-fg-2 [overflow-wrap:anywhere]">{d.name}</span>
             </button>
           ))}
         </div>
@@ -438,10 +439,10 @@ function Framed({ photo, view, d }: { photo: Opened; view: View; d: number }) {
   );
 }
 
-/** the crop on screen where there is room for a big one, and where there isn't (the side panel's picker, a phone) */
-const CROP_AT = { wide: 200, slim: 148 };
-/** a crop box this wide has the room */
-const CROP_WIDE = 420;
+/** the crop on screen: big where there is the width; small beside its controls (the side panel's picker); over them on a phone */
+const CROP_AT = { wide: 200, slim: 148, tall: 136 };
+type CropFit = keyof typeof CROP_AT;
+const cropFit = (w: number, h: number): CropFit => (w >= 420 ? 'wide' : h >= 260 ? 'tall' : 'slim');
 
 /** Crop a photo to a circle: drag it (or the arrow keys) to move it, scroll (or the slider, + and -) to zoom; round previews beside it. */
 function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: boolean; onCancel: () => void; onUse: (v: View) => void }) {
@@ -449,17 +450,18 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
   const [view, setView] = useState<View>(() => fitView(photo, 1, null));
   const drag = useRef<{ x: number; y: number; from: View } | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [d, setSize] = useState(CROP_AT.slim);
+  const [fit, setFit] = useState<CropFit>('slim');
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const read = () => setSize(el.clientWidth >= CROP_WIDE ? CROP_AT.wide : CROP_AT.slim);
+    const read = () => setFit(cropFit(el.clientWidth, el.clientHeight));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
   /** the view is kept at CROP across, whatever the crop is drawn at */
+  const d = CROP_AT[fit];
   const k = CROP / d;
   const zoomTo = (z: number) => setView((v) => fitView(photo, z, v));
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -479,7 +481,7 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
     if (e.key === 'Enter') { e.preventDefault(); onUse(view); }
   };
   return (
-    <div ref={box} className={cn(BOX, 'flex min-h-0 flex-1 items-center gap-4 p-3 min-[600px]:gap-5')}>
+    <div ref={box} className={cn(BOX, 'grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] content-center gap-3 p-3', fit === 'wide' && 'gap-x-5')}>
       <div
         role="img"
         tabIndex={0}
@@ -490,19 +492,19 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
         onPointerCancel={() => { drag.current = null; }}
         onWheel={onWheel}
         onKeyDown={onKey}
-        className="squircle relative shrink-0 cursor-grab touch-none overflow-hidden rounded-[14px] bg-surface-2 outline-none active:cursor-grabbing"
+        className={cn('squircle relative cursor-grab touch-none overflow-hidden rounded-[14px] bg-surface-2 outline-none active:cursor-grabbing', fit !== 'tall' && 'row-span-2 self-center')}
         style={{ width: d, height: d }}
       >
         <Framed photo={photo} view={view} d={d} />
         {/* what's kept is the circle: the corners outside it are dimmed */}
         <span className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.85),0_0_0_200px_rgba(0,0,0,.5)]" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex items-end gap-3" aria-hidden>
-          {PREVIEWS.map((p) => (
-            <span key={p} className="relative shrink-0 overflow-hidden rounded-full bg-surface-2" style={{ width: p, height: p }}><Framed photo={photo} view={view} d={p} /></span>
-          ))}
-        </div>
+      <div className={cn('flex gap-3', fit === 'tall' ? 'items-center' : 'items-end')} aria-hidden>
+        {PREVIEWS.map((p) => (
+          <span key={p} className="relative shrink-0 overflow-hidden rounded-full bg-surface-2" style={{ width: p, height: p }}><Framed photo={photo} view={view} d={p} /></span>
+        ))}
+      </div>
+      <div className={cn('flex min-w-0 flex-col gap-3', fit === 'tall' && 'col-span-2')}>
         <div className="flex flex-col gap-1">
           <span className="text-note text-muted">{t('bots.photo.zoom')}</span>
           <Slider value={view.z} min={1} max={ZOOM_MAX} step={0.01} onChange={zoomTo} label={t('bots.photo.zoom')} className="w-full" />

@@ -350,10 +350,8 @@ export const en = {
   'bots.generate.stop': 'Stop',
   'bots.generate.again': 'Again',
   'bots.generate.button': 'Generate',
-  'bots.generate.hint': 'Your agent draws three bots shaped like what you describe. Pick one to wear it.',
   'bots.generate.tryAgain': 'Try again',
   'bots.generate.drawings': 'Drawings',
-  'bots.generate.pick': 'Pick one to wear it.',
   'bots.generate.drawingFor': 'Drawing… {seconds}s',
   // Image: a photo cropped round
   'bots.photo.tooBigToOpen': 'That photo is too big to open.',
