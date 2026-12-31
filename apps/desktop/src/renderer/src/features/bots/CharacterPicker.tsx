@@ -2,22 +2,25 @@
  * A bot's look, picked from the avatar in the side panel (a popover: features/bots/BotHero.tsx): what it wears, a
  * built-in shape or a custom character from the computer's library (`characters.*`, chat-core characters.ts) drawn by
  * the bot's own agent (Generate) or a photo cropped round (Image), plus what it wears on top (an accessory, where the
- * computer takes them) and the colour. Every pick applies at once, so the avatar above the popover is the
- * preview. Saved characters rename or delete from their right-click, in place. A computer that predates characters
+ * computer takes them) and the colour. Each tab shows only what changes it: Generate keeps the colour (the drawings
+ * take it), a photo takes neither. Every pick applies at once, so the avatar above the popover is the preview. Saved characters rename or delete from their right-click, in place. A computer that predates characters
  * gets the shapes only.
  */
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react';
 import { IMAGE_SOURCE_MAX, isHeic } from '@appubot/chat-core';
-import { BOT_COLORS, BotAccessory, BotShape, botAccessoriesOf, botShapesOf, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
+import { BotAccessory, BotShape, botAccessoriesOf, botShapesOf, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
 import { AlertTriangle, Image, Pencil, Sparkles, X } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
-import { BotAvatar, Button, Icon, Input, SETTINGS_CARD, Spinner, cn } from '../../components/ui';
+import { BotAvatar, Button, FIELD_CLASS, FIELD_SHAPE, Icon, Input, SETTINGS_CARD, cn } from '../../components/ui';
+import { fadeStyle, useScrollEdges } from '../../components/ui/scrollEdges';
 import { rememberCharacterPhoto } from '../../lib/characterPhotos';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { setState, useStore } from '../../lib/store';
 import { Slider } from '../settings/Slider';
-import { accessoryLabel, shapeLabel } from './botForm';
+import { shapeLabel } from './botForm';
+import { IDEA_FIGURES } from './ideaFigures';
+import { ColourRow, WearRow } from './LookRows';
 import { LookTile } from './LookTile';
 import { t, tn, useT } from '../../lib/i18n';
 
@@ -50,7 +53,6 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
   /** the picker is open (closing it stops a drawing) */
   open: boolean;
 }) {
-  const t = useT();
   const characters = useStore((s) => s.characters);
   const supported = useStore((s) => s.charactersSupported);
   const [tab, setTab] = useState<Tab>('bot');
@@ -65,58 +67,59 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
   // what its bots can wear, on the computer on screen (an older one lists none); a picture wears nothing
   const listed = useStore((s) => s.system?.botAccessories);
   const accessories = useMemo(() => botAccessoriesOf({ botAccessories: listed }), [listed]);
-  const figure = worn ?? value.shape;
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {supported ? <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
 
       {/* one height for the three tabs, so the popover never changes size between them */}
-      <div className={cn(supported && '-m-1 h-[184px] overflow-y-auto p-1')}>
-      {tab === 'bot' || !supported ? (
-        <BotTab value={value} characters={supported ? characters : []} supported={supported} onChange={onChange} />
-      ) : tab === 'generate' ? (
-        <GenerateTab color={value.color} providerId={providerId} modelId={modelId} botId={botId} open={open} onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
-      ) : (
-        <ImageTab onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
-      )}
-      </div>
-
-      {accessories.length && !worn?.photo ? (
-        <div role="radiogroup" aria-label={t('bots.look.wears')} className="grid grid-cols-7 items-center gap-1">
-          <LookTile figure={figure} color={value.color} size={30} label={accessoryLabel('')} selected={!value.accessory} onClick={() => onChange({ accessory: '' })} />
-          {accessories.map((a) => (
-            <LookTile key={a} figure={figure} color={value.color} accessory={a} size={30} label={accessoryLabel(a)} selected={value.accessory === a} onClick={() => onChange({ accessory: a })} />
-          ))}
-        </div>
-      ) : null}
-
-      <div role="radiogroup" aria-label={t('bots.look.colour')} className="flex flex-wrap items-center gap-2.5 px-1 py-1">
-        {BOT_COLORS.map((c) => {
-          const on = value.color.toLowerCase() === c.toLowerCase();
-          return (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={t('bots.look.colourValue', { color: c })}
-              onClick={() => onChange({ color: c })}
-              className={cn(
-                'size-[22px] rounded-full outline-none transition-shadow duration-150',
-                on && 'shadow-[0_0_0_2px_var(--ab-popover),0_0_0_3.5px_var(--ab-fg)]',
-              )}
-              style={{ background: c }}
-            />
-          );
-        })}
+      <div className="flex h-[222px] flex-col gap-3">
+        {tab === 'image' && supported ? (
+          <ImageTab onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
+        ) : (
+          <>
+            {tab === 'generate' && supported ? (
+              <GenerateTab color={value.color} providerId={providerId} modelId={modelId} botId={botId} open={open} onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
+            ) : (
+              <BotTab value={value} characters={supported ? characters : []} onChange={onChange}>
+                {accessories.length && !worn?.photo ? (
+                  <WearRow figure={worn ?? value.shape} color={value.color} accessories={accessories} value={value.accessory} size={34} tile={40} onChange={(accessory) => onChange({ accessory })} />
+                ) : null}
+              </BotTab>
+            )}
+            <ColourRow value={value.color} onChange={(color) => onChange({ color })} />
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function BotTab({ value, characters, supported, onChange }: {
-  value: Look; characters: Character[]; supported: boolean; onChange: (patch: Partial<Look>) => void;
+/** The shapes and saved characters: as many rows as there is room for, then on under a fade; the one worn is in sight. */
+export function LookGrid({ worn, label, className, children }: { worn: string; label: string; className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scroller, edges] = useScrollEdges();
+  useLayoutEffect(() => {
+    const at = box.current;
+    const tile = at?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!at || !tile) return;
+    const by = tile.getBoundingClientRect();
+    const of = at.getBoundingClientRect();
+    if (by.bottom > of.bottom) at.scrollTop += by.bottom - of.bottom + 4;
+    else if (by.top < of.top) at.scrollTop -= of.top - by.top + 4;
+  }, [worn]);
+  return (
+    // 4px inside the scroller each way, so a tile that dips or a button on its corner is never cut at its edge
+    <div ref={(el) => { box.current = el; scroller(el); }} style={fadeStyle(edges)} className="-m-1 min-h-0 flex-1 overflow-y-auto p-1 [scrollbar-width:none]">
+      <div role="radiogroup" aria-label={label} className={cn('grid justify-between gap-y-1', className)}>{children}</div>
+    </div>
+  );
+}
+
+function BotTab({ value, characters, onChange, children }: {
+  value: Look; characters: Character[]; onChange: (patch: Partial<Look>) => void;
+  /** what goes under the looks, except while one of them is being renamed or deleted there */
+  children?: ReactNode;
 }) {
   const t = useT();
   const [managing, setManaging] = useState<string | null>(null);
@@ -125,18 +128,17 @@ function BotTab({ value, characters, supported, onChange }: {
   const listed = useStore((s) => s.system?.botShapes);
   const shapes = useMemo(() => botShapesOf({ botShapes: listed }), [listed]);
   return (
-    <div className="flex flex-col gap-2">
-      {/* every look at once, seven to a row (scrolling past a few rows of saved characters); Generate and Image are tabs */}
-      <div className="grid grid-cols-7 items-center gap-1" role="radiogroup" aria-label={t('bots.look.look')}>
+    <>
+      <LookGrid worn={value.characterId || value.shape} label={t('bots.look.look')} className="grid-cols-[repeat(8,auto)]">
         {shapes.map((s) => (
-          <LookTile key={s} figure={s} color={value.color} size={30} label={shapeLabel(s)}
+          <LookTile key={s} figure={s} color={value.color} size={28} tile={38} label={shapeLabel(s)}
             selected={!value.characterId && s === value.shape} onClick={() => onChange({ shape: s, characterId: '' })} />
         ))}
         {characters.map((c) => {
           const on = value.characterId === c.id;
           return (
             <span key={c.id} className="group/ch relative inline-flex">
-              <LookTile figure={c} color={value.color} size={30} label={c.name} title={t('bots.char.tileTitle', { name: c.name })}
+              <LookTile figure={c} color={value.color} size={28} tile={38} label={c.name} title={t('bots.char.tileTitle', { name: c.name })}
                 selected={on || managing === c.id} onClick={() => onChange({ characterId: c.id })}
                 onContextMenu={(e) => { e.preventDefault(); setManaging(c.id); }} />
               <button type="button" aria-label={t('bots.char.manage', { name: c.name })} onClick={() => setManaging(c.id)}
@@ -146,10 +148,10 @@ function BotTab({ value, characters, supported, onChange }: {
             </span>
           );
         })}
-      </div>
+      </LookGrid>
       {managed ? <ManageCharacter key={managed.id} character={managed} wornHere={value.characterId === managed.id} onClose={() => setManaging(null)}
-        onDeleted={() => { if (value.characterId === managed.id) onChange({ characterId: '' }); setManaging(null); }} /> : null}
-    </div>
+        onDeleted={() => { if (value.characterId === managed.id) onChange({ characterId: '' }); setManaging(null); }} /> : children}
+    </>
   );
 }
 
@@ -180,7 +182,7 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
     } catch (e) { if (!unsupported(e)) setError(errorMessage(e)); setBusy(false); }
   };
   return (
-    <div className={cn(SETTINGS_CARD, 'flex flex-col gap-2 px-3 py-2.5')}>
+    <div className={cn(SETTINGS_CARD, 'flex shrink-0 flex-col gap-2 px-3 py-2.5')}>
       {asking ? (
         <>
           <div className="text-ui text-fg">
@@ -224,11 +226,17 @@ type Drawing =
   | { phase: 'error'; message: string };
 
 /** Ideas to start from: one fills the description. */
-const IDEAS = ['bots.generate.idea.cat', 'bots.generate.idea.cactus', 'bots.generate.idea.teapot'] as const;
+const IDEAS = [
+  { label: 'bots.generate.idea.cat', figure: IDEA_FIGURES.cat },
+  { label: 'bots.generate.idea.cactus', figure: IDEA_FIGURES.cactus },
+  { label: 'bots.generate.idea.teapot', figure: IDEA_FIGURES.teapot },
+] as const;
 
-/** A drawing's tile: LookTile's shape, a rounded rect whose light fill shows the pointer and the one being saved. */
-const TILE = 'squircle flex h-[84px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] px-1.5';
-const TILE_FILL = 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]';
+/** Generate's tiles and the box a photo drops in: one light fill, a step darker under the pointer. */
+const BOX = 'squircle rounded-card bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
+const BOX_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]';
+const BOX_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+const TILE = cn(BOX, 'ab-press flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 px-2 outline-none');
 
 export function GenerateTab({ color, providerId, modelId, botId, open, onPicked }: { color: string; providerId: string; modelId?: string; botId?: string; open: boolean; onPicked: (id: string) => void }) {
   const t = useT();
@@ -289,10 +297,10 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
   const drawing = state.phase === 'drawing';
   const ready = !!prompt.trim();
   return (
-    <div className="flex flex-col gap-3">
-      {/* the description and its one button: Generate, Stop while drawing, Again once there are drawings to pick */}
-      <div className="flex items-center gap-2">
-        <Input
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {/* the description with its one button inside: Generate, Stop while drawing, Again once there are drawings to pick */}
+      <div className={cn(FIELD_CLASS, FIELD_SHAPE, 'flex shrink-0 cursor-text items-center gap-2 pe-1')} onClick={(e) => { if (e.target === e.currentTarget) field.current?.focus(); }}>
+        <input
           ref={field}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -300,55 +308,55 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
           maxLength={CHARACTER_PROMPT_MAX}
           placeholder={t('bots.generate.describe')}
           aria-label={t('bots.generate.describe')}
-          disabled={drawing}
-          className="min-w-0 flex-1"
+          readOnly={drawing}
+          className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted read-only:text-muted"
         />
         {drawing
-          ? <Button variant="secondary" onClick={cancel} className="shrink-0">{t('bots.generate.stop')}</Button>
-          : <Button variant={ready && state.phase !== 'done' ? 'primary' : 'secondary'} icon={Sparkles} disabled={!ready} onClick={() => void generate()} className="shrink-0">{state.phase === 'done' ? t('bots.generate.again') : t('bots.generate.button')}</Button>}
+          ? <Button size="xs" variant="secondary" onClick={cancel}>{t('bots.generate.stop')}</Button>
+          : <Button size="xs" variant={!ready ? 'ghost' : state.phase === 'done' ? 'secondary' : 'primary'} icon={Sparkles} disabled={!ready} onClick={() => void generate()}>{state.phase === 'done' ? t('bots.generate.again') : t('bots.generate.button')}</Button>}
       </div>
 
+      {/* one place for the ideas, the drawing and what came of it, so nothing moves from one to the next */}
       {state.phase === 'idle' ? (
-        <div className="flex flex-col items-center gap-2.5 pt-4 text-center">
-          <p className="max-w-[320px] text-note text-muted">{t('bots.generate.hint')}</p>
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {IDEAS.map((k) => { const idea = t(k); return <Button key={k} size="xs" variant="secondary" onClick={() => { setPrompt(idea); field.current?.focus(); }}>{idea}</Button>; })}
-          </div>
+        <div className="grid min-h-0 flex-1 grid-cols-3 gap-2">
+          {IDEAS.map(({ label, figure }) => { const idea = t(label); return (
+            <button key={label} type="button" onClick={() => { setPrompt(idea); field.current?.focus(); }} className={cn(TILE, BOX_HOVER)}>
+              <BotAvatar figure={figure} color={color} size={52} still />
+              <span className="max-w-full truncate text-note text-fg-2">{idea}</span>
+            </button>
+          ); })}
         </div>
       ) : state.phase === 'error' ? (
-        <div role="alert" className="flex flex-col items-center gap-2.5 pt-4 text-center">
-          <p className="flex max-w-[340px] items-start gap-1.5 text-note text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" />{state.message}</p>
+        <div role="alert" className={cn(BOX, 'flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center')}>
+          <p className="flex max-w-[340px] items-start gap-1.5 text-note text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" /><span className="line-clamp-4 min-w-0 [overflow-wrap:anywhere]">{state.message}</span></p>
           <Button size="xs" variant="secondary" disabled={!ready} onClick={() => void generate()}>{t('bots.generate.tryAgain')}</Button>
         </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2" role={drawing ? undefined : 'radiogroup'} aria-label={drawing ? undefined : t('bots.generate.drawings')} aria-busy={drawing || undefined}>
-            {drawing
-              ? [0, 1, 2].map((i) => (
-                <span key={i} className={cn(TILE, TILE_FILL)}>
-                  <BotAvatar shape="circle" color={color} size={36} mood="thinking" />
-                </span>
-              ))
-              : state.candidates.map((d, i) => (
-                <button key={i} type="button" role="radio" aria-checked={saving === i} disabled={saving !== null} onClick={() => void pick(d, i)} title={d.name}
-                  className={cn(TILE, 'ab-press outline-none', saving === i ? 'bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)]' : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]')}>
-                  <BotAvatar figure={d} color={color} size={44} still={saving !== i} mood={saving === i ? 'working' : 'rest'} />
-                  <span className="max-w-full truncate text-note text-fg-2">{d.name}</span>
-                </button>
-              ))}
+      ) : drawing ? (
+        <div aria-busy className={cn(BOX, 'flex min-h-0 flex-1 flex-col justify-center gap-2')}>
+          <div className="grid grid-cols-3 justify-items-center gap-2">
+            {[0, 1, 2].map((i) => <BotAvatar key={i} shape="circle" color={color} size={52} mood="thinking" />)}
           </div>
-          <span className="flex items-center justify-center gap-1.5 text-note text-muted">
-            {drawing ? <><Spinner size={12} /><DrawingFor since={state.startedAt} /></> : saveError ? <span className="text-danger">{saveError}</span> : t('bots.generate.pick')}
-          </span>
+          <span className="text-center text-note text-muted tabular-nums"><DrawingFor since={state.startedAt} /></span>
+        </div>
+      ) : (
+        <div role="radiogroup" aria-label={t('bots.generate.drawings')} className="grid min-h-0 flex-1 grid-cols-3 gap-2">
+          {state.candidates.map((d, i) => (
+            <button key={i} type="button" role="radio" aria-checked={saving === i} disabled={saving !== null} onClick={() => void pick(d, i)} title={d.name}
+              className={cn(TILE, saving === i ? BOX_ON : BOX_HOVER)}>
+              <BotAvatar figure={d} color={color} size={52} still={saving !== i} mood={saving === i ? 'working' : 'rest'} />
+              <span className="max-w-full truncate text-note text-fg-2">{d.name}</span>
+            </button>
+          ))}
         </div>
       )}
+      {saveError ? <p role="alert" className="shrink-0 truncate text-center text-note text-danger" title={saveError}>{saveError}</p> : null}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ Image */
 
-/** The crop square on screen (px); what's kept is the circle inside it. */
+/** The crop square a view is measured in (px; it may be drawn at another size); what's kept is the circle inside it. */
 const CROP = 152;
 /** How far in the crop zooms. */
 const ZOOM_MAX = 4;
@@ -430,19 +438,37 @@ function Framed({ photo, view, d }: { photo: Opened; view: View; d: number }) {
   );
 }
 
+/** the crop on screen where there is room for a big one, and where there isn't (the side panel's picker, a phone) */
+const CROP_AT = { wide: 200, slim: 148 };
+/** a crop box this wide has the room */
+const CROP_WIDE = 420;
+
 /** Crop a photo to a circle: drag it (or the arrow keys) to move it, scroll (or the slider, + and -) to zoom; round previews beside it. */
 function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: boolean; onCancel: () => void; onUse: (v: View) => void }) {
   const t = useT();
   const [view, setView] = useState<View>(() => fitView(photo, 1, null));
   const drag = useRef<{ x: number; y: number; from: View } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [d, setSize] = useState(CROP_AT.slim);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => setSize(el.clientWidth >= CROP_WIDE ? CROP_AT.wide : CROP_AT.slim);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  /** the view is kept at CROP across, whatever the crop is drawn at */
+  const k = CROP / d;
   const zoomTo = (z: number) => setView((v) => fitView(photo, z, v));
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, from: view };
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (d) setView(fitView(photo, d.from.z, d.from, e.clientX - d.x, e.clientY - d.y));
+    const at = drag.current;
+    if (at) setView(fitView(photo, at.from.z, at.from, (e.clientX - at.x) * k, (e.clientY - at.y) * k));
   };
   const onWheel = (e: WheelEvent<HTMLDivElement>) => zoomTo(view.z * Math.exp(-e.deltaY / 400));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -453,7 +479,7 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
     if (e.key === 'Enter') { e.preventDefault(); onUse(view); }
   };
   return (
-    <div className="flex items-center gap-4">
+    <div ref={box} className={cn(BOX, 'flex min-h-0 flex-1 items-center gap-4 p-3 min-[600px]:gap-5')}>
       <div
         role="img"
         tabIndex={0}
@@ -464,24 +490,24 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
         onPointerCancel={() => { drag.current = null; }}
         onWheel={onWheel}
         onKeyDown={onKey}
-        className="squircle relative shrink-0 cursor-grab touch-none overflow-hidden rounded-card bg-surface-2 outline-none active:cursor-grabbing"
-        style={{ width: CROP, height: CROP }}
+        className="squircle relative shrink-0 cursor-grab touch-none overflow-hidden rounded-[14px] bg-surface-2 outline-none active:cursor-grabbing"
+        style={{ width: d, height: d }}
       >
-        <Framed photo={photo} view={view} d={CROP} />
+        <Framed photo={photo} view={view} d={d} />
         {/* what's kept is the circle: the corners outside it are dimmed */}
         <span className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.85),0_0_0_200px_rgba(0,0,0,.5)]" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex items-end gap-3" aria-hidden>
-          {PREVIEWS.map((d) => (
-            <span key={d} className="relative shrink-0 overflow-hidden rounded-full bg-surface-2" style={{ width: d, height: d }}><Framed photo={photo} view={view} d={d} /></span>
+          {PREVIEWS.map((p) => (
+            <span key={p} className="relative shrink-0 overflow-hidden rounded-full bg-surface-2" style={{ width: p, height: p }}><Framed photo={photo} view={view} d={p} /></span>
           ))}
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-note text-muted">{t('bots.photo.zoom')}</span>
           <Slider value={view.z} min={1} max={ZOOM_MAX} step={0.01} onChange={zoomTo} label={t('bots.photo.zoom')} className="w-full" />
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="primary" loading={busy} onClick={() => onUse(view)}>{t('bots.photo.use')}</Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>{t('common.cancel')}</Button>
         </div>
@@ -529,17 +555,17 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
     } finally { setBusy(false); }
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); };
-  const note = error ? <span role="alert" className="text-note text-danger">{error}</span> : null;
+  const note = error ? <span role="alert" className="shrink-0 text-center text-note text-danger">{error}</span> : null;
   if (photo) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
         <PhotoCrop photo={photo} busy={busy} onCancel={() => { setPhoto(null); setError(null); }} onUse={(v) => void use(v)} />
         {note}
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <button
         type="button"
         onClick={() => input.current?.click()}
@@ -548,12 +574,12 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
         onDrop={onDrop}
         disabled={opening}
         className={cn(
-          'squircle flex min-h-[148px] w-full flex-col items-center justify-center gap-2 rounded-card px-4 py-5 text-center outline-none',
-          over ? 'bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)]' : 'bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]',
+          BOX, 'flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-2 px-4 text-center outline-none transition-[background-color] duration-150',
+          over ? BOX_ON : BOX_HOVER,
         )}
       >
         <span className="ab-pill squircle mb-0.5 flex size-10 items-center justify-center rounded-[13px] bg-surface text-muted shadow-raised">
-          {opening ? <Spinner size={18} /> : <Icon icon={Image} size={20} />}
+          <Icon icon={Image} size={20} className={cn(opening && 'animate-pulse')} />
         </span>
         <span className="text-ui font-medium text-fg">{t('bots.photo.drop')}</span>
         <span className="max-w-[300px] text-note text-muted">{t('bots.photo.dropHint')}</span>

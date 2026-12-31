@@ -10,17 +10,20 @@ import type { BotAccessory } from '@appubot/protocol';
 import type { BotFigure } from '@appubot/chat-core';
 import { BotAvatar, cn } from '../../components/ui';
 
-export function LookTile({ figure, color, accessory, selected, size = 36, label, className, ...rest }: {
+export function LookTile({ figure, color, accessory, selected, size = 36, tile = Math.round(size * 4 / 3), fit, label, className, ...rest }: {
   figure: BotFigure;
   color: string;
   /** what it wears (none unless given) */
   accessory?: BotAccessory | null;
   selected: boolean;
-  /** the avatar's size; the tile is a third larger */
+  /** the avatar's size */
   size?: number;
+  /** the tile's, a third larger unless given */
+  tile?: number;
+  /** drawn this much smaller and lower (px), to stand in line with the others of its row */
+  fit?: { scale: number; drop: number };
   label: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'>) {
-  const tile = Math.round(size * 4 / 3);
   return (
     <button
       type="button"
@@ -36,7 +39,9 @@ export function LookTile({ figure, color, accessory, selected, size = 36, label,
         className,
       )}
     >
-      <BotAvatar figure={figure} color={color} accessory={accessory ?? null} size={size} still />
+      <span className="inline-flex shrink-0" style={fit ? { transform: `translateY(${fit.drop}px) scale(${fit.scale})` } : undefined}>
+        <BotAvatar figure={figure} color={color} accessory={accessory ?? null} size={size} still />
+      </span>
     </button>
   );
 }
