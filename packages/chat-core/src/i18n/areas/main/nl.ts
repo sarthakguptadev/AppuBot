@@ -1070,4 +1070,10 @@ export default {
   "main.machine.alert.cpu": "CPU op {percent}%",
   "main.machine.alert.memory": "Geheugen {percent}% vol",
   "main.machine.alert.disk": "Schijf {percent}% vol",
+  'main.away.busy': '{name} is ergens mee bezig',
+  'main.botBundle.chatsTooBig': 'De chats van {name} zijn te groot om mee te nemen',
+  'main.away.moving': '{name} verhuist naar de cloud',
+  'main.away.ended': 'Die verhuizing is beëindigd',
+  'main.away.notKept': 'Deze computer kon dat niet opslaan. Misschien is de schijf vol',
+  'main.away.listening': 'Hij luistert nog op deze computer',
 } satisfies Translation<typeof en>;

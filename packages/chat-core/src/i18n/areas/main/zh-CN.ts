@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU 占用 {percent}%",
   "main.machine.alert.memory": "内存已用 {percent}%",
   "main.machine.alert.disk": "磁盘已用 {percent}%",
+  'main.away.busy': '{name} 正忙着处理事情',
+  'main.botBundle.chatsTooBig': '{name} 的聊天太大，无法带过去',
+  'main.away.moving': '{name} 正在移到云端',
+  'main.away.ended': '那次移动已经结束',
+  'main.away.notKept': '这台电脑无法保存，磁盘可能已满',
+  'main.away.listening': '它仍在这台电脑上接收消息',
 } satisfies Translation<typeof en>;

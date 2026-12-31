@@ -102,6 +102,9 @@ const fallback: AppuBotDesktopApi = {
 /** One of the app's `appubot://` links in this build's own scheme: where a sign-in in the browser comes back to. */
 export const ownLink = (link: string): string => link.replace(/^appubot:/, `${native().linkScheme}:`);
 
+/** the browser preview's stand-ins for what main does (dev/) */
+export function previewNative(p: Partial<AppuBotDesktopApi>): void { Object.assign(fallback, p); }
+
 export function native(): AppuBotDesktopApi {
   // no window at all in unit tests (Node)
   return (typeof window === 'undefined' ? undefined : (window as Partial<Window>).appubot) ?? fallback;

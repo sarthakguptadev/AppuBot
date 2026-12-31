@@ -213,12 +213,21 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     });
     afterEach(() => { (globalThis as { localStorage?: unknown }).localStorage = before; setState({ modal: null }); });
 
-    it('it is welcomed, and never again', async () => {
+    const ada = { id: 'bot_ada', name: 'Ada' };
+    it('this computer’s bots are offered to come too, and never again', async () => {
       useCloud.setState({ view: own as never, supported: true });
+      setState({ bots: [ada] as never });
       await switchComputer('cloud');
-      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+      expect(getState().modal).toEqual({ kind: 'bring-bots' });
       setState({ modal: null });
       await switchComputer('local');
+      await switchComputer('cloud');
+      expect(getState().modal).toBeNull();
+    });
+
+    it('nothing is said with no bot here but the one this computer made itself', async () => {
+      useCloud.setState({ view: own as never, supported: true });
+      setState({ bots: [{ ...ada, starter: true }] as never });
       await switchComputer('cloud');
       expect(getState().modal).toBeNull();
     });
@@ -237,8 +246,9 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       expect(getState().modal).toBeNull();
       await switchComputer('local');
       useCloud.setState({ view: own as never, supported: true });
+      setState({ bots: [ada] as never });
       await switchComputer('cloud');
-      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+      expect(getState().modal).toEqual({ kind: 'bring-bots' });
     });
   });
 

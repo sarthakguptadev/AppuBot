@@ -1070,4 +1070,10 @@ export default {
   "main.machine.alert.cpu": "CPU em {percent}%",
   "main.machine.alert.memory": "Memória {percent}% cheia",
   "main.machine.alert.disk": "Disco {percent}% cheio",
+  'main.away.busy': '{name} está no meio de uma tarefa',
+  'main.botBundle.chatsTooBig': 'Os chats de {name} são grandes demais para levar',
+  'main.away.moving': '{name} está indo para a nuvem',
+  'main.away.ended': 'Essa mudança já terminou',
+  'main.away.notKept': 'Este computador não conseguiu salvar isso. O disco pode estar cheio',
+  'main.away.listening': 'Ele ainda está ouvindo neste computador',
 } satisfies Translation<typeof en>;

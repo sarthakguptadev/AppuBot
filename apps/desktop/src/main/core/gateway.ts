@@ -37,7 +37,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, UNSEND_FEATURE, WATCH_BOT_FIELDS, WATCH_CALLS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, WATCH_METHODS, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, UNSEND_FEATURE, WATCH_BOT_FIELDS, WATCH_CALLS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, WATCH_METHODS, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread, type EventName } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
@@ -929,7 +929,7 @@ export class Gateway {
     let snapshot;
     try {
       const caller = this.callerOfConn(conn);
-      snapshot = filterSnapshot(this.ctx, buildSnapshot(this.ctx, conn.role), caller);
+      snapshot = filterSnapshot(this.ctx, this.ctx.s.away.snapshot(buildSnapshot(this.ctx, conn.role)), caller);
       // a team's computer: who this device is there, so its window knows which bots are its own
       const person = personFor(caller);
       if (person !== undefined) snapshot = { ...snapshot, person };
@@ -997,7 +997,7 @@ export class Gateway {
       checkMemberCall(this.ctx, m, parsed.data, cx);
       if (cx.agent) checkAgentCall(this.ctx, m, parsed.data, cx.agent.botId);
       const handler = this.handlers[m] as (params: unknown, cx: CallCtx) => unknown;
-      let result = filterResult(this.ctx, m, await handler(parsed.data, cx), cx);
+      let result = filterResult(this.ctx, m, this.ctx.s.away.result(m, await handler(parsed.data, cx)), cx);
       if (this.ctx.deps.validate) {
         const r = Methods[m].result.safeParse(result);
         if (!r.success) {
@@ -1123,9 +1123,22 @@ export class Gateway {
     }
   }
 
+  /** What the windows show changed, and nothing here did: a bot that went to the cloud goes from them as if deleted. */
+  tellWindows(events: { event: EventName; payload: unknown }[]): void {
+    this.ctx.bus.flush();
+    for (const c of this.conns) {
+      if (!c.authed || c.role === 'agent' || c.watch) continue;
+      for (const e of events) {
+        if (e.event === 'bot.deleted') c.bots?.delete((e.payload as { id: string }).id);
+        this.deliver(c, JSON.stringify({ type: 'event', ...e, seq: this.ctx.bus.seq }), { ...e, seq: this.ctx.bus.seq });
+      }
+    }
+  }
+
   /** Whether `conn` gets an event. */
   private shows(conn: Conn, e: Pick<BusEvent, 'event' | 'payload'>): boolean {
     if (conn.watch && !WATCH_EVENTS.includes(e.event)) return false;
+    if (!this.ctx.s.away.showsEvent(e.event, e.payload)) return false;
     if (conn.isPairedDevice) {
       // the account's cloud brain is this Mac's window's own: a phone talks to the brain itself
       if (e.event.startsWith('brain.')) return false;

@@ -32,7 +32,7 @@ import { RpcError } from './util';
  */
 export interface Caller { member?: string; role: string; account?: boolean }
 
-type BotLike = Pick<Bot, 'memberId' | 'shared'>;
+type BotLike = Pick<Bot, 'memberId' | 'shared'> & { id?: string };
 
 /** whether `caller` is checked at all: a team member's device, or the account's own on a team's computer */
 export const checked = (caller: Caller): boolean => !!caller.member || caller.account === true;
@@ -63,8 +63,9 @@ export function hasTeam(ctx: CoreCtx): boolean {
 /** whether several people may use this computer: a cloud computer with a team */
 export const onTeam = (ctx: CoreCtx): boolean => publicDoor(ctx.deps) && hasTeam(ctx);
 
-/** a removed member's bot they never shared: kept for them, seen and run by nobody until they are back */
+/** a removed member's bot they never shared: kept for them, seen and run by nobody until they are back; or one that went to the account's cloud (`BotAwayService`) */
 export function resting(ctx: CoreCtx, bot: BotLike | undefined): boolean {
+  if (bot?.id && ctx.s.away?.silent(bot.id)) return true;
   return !!bot?.memberId && bot.shared !== true && publicDoor(ctx.deps) && ctx.s.devices.memberRemoved(bot.memberId);
 }
 
@@ -92,6 +93,7 @@ export function callerOfBot(ctx: CoreCtx, bot: BotLike | undefined): Caller {
 
 /** whether a bot may reach another bot (message it, read its chats, see what is its own) */
 export function botMayReach(ctx: CoreCtx, from: BotLike, to: BotLike): boolean {
+  if (to.id && ctx.s.away?.silent(to.id)) return false;
   if (!onTeam(ctx)) return ownerOf(from) === ownerOf(to) || to.shared === true;
   return !resting(ctx, to) && mayUse(to, callerOfBot(ctx, from));
 }

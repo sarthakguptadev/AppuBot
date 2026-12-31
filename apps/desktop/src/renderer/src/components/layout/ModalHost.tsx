@@ -29,13 +29,15 @@ const RoutineDialog = lazyComponent(() => import('../../features/routines/Routin
 const GroupEditorDialog = lazyComponent(() => import('../../features/groups/GroupEditorDialog').then((m) => m.GroupEditorDialog));
 const PairDialog = lazyComponent(() => import('../../features/settings/PairDialog').then((m) => m.PairDialog));
 const PhoneAppDialog = lazyComponent(() => import('../../features/settings/PhoneApps').then((m) => m.PhoneAppDialog));
+const BringBack = lazyComponent(() => import('../../features/bring/BringBack').then((m) => m.BringBack));
+const BringBots = lazyComponent(() => import('../../features/bring/BringBots').then((m) => m.BringBots));
 const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelcome').then((m) => m.CloudWelcome));
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
 const PlansHost = lazyComponent(() => import('../../features/billing/Plans').then((m) => m.PlansHost));
 const AddComputerDialog = lazyComponent(() => import('../../features/billing/AddComputer').then((m) => m.AddComputerDialog));
 
 export function preloadDialogs(): void {
-  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, PlansHost, AddComputerDialog]) void c.preload();
+  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, BringBots, CloudDevicesDialog, PlansHost, AddComputerDialog]) void c.preload();
 }
 
 /** Mounted from the first time `open` is true (its chunk loading meanwhile), and kept so it can close with its motion. */
@@ -148,6 +150,8 @@ export function ModalHost() {
       <FolderDialog modal={modal?.kind === 'folder' ? modal : null} onClose={close} />
       <QuickSwitcher open={modal?.kind === 'quick'} onClose={close} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
+      <OnceOpened open={modal?.kind === 'bring-bots'}><BringBots open={modal?.kind === 'bring-bots'} /></OnceOpened>
+      <OnceOpened open={modal?.kind === 'bring-back'}><BringBack open={modal?.kind === 'bring-back'} /></OnceOpened>
       <SettingsSize.Provider value={settings}>
         <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>
         <OnceOpened open={modal?.kind === 'phone-app'}><PhoneAppDialog open={modal?.kind === 'phone-app'} onClose={close} /></OnceOpened>

@@ -365,6 +365,11 @@ export const BotSchema = z.object({
    * never listed, deleted, renamed or archived. Absent: an older computer, where every chat is a chat.
    */
   mainThreadId: Id.optional().catch(undefined),
+  /**
+   * The bot a computer made by itself, with nothing of the person's in it: never talked to, no setting, file, skill or
+   * routine of its own, in no group or workflow. Where the person's bots are their account's it isn't shown or brought.
+   */
+  starter: z.boolean().optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -1860,6 +1865,12 @@ export type PromoStatus = z.infer<typeof PromoStatusSchema>;
 export const TransferTakesSchema = z.object({
   uploadMax: z.number().int().positive(),
   groupRooms: z.boolean(),
+  /** the biggest bot it takes in one piece, where that is more than any upload */
+  bundleMax: z.number().int().positive().optional(),
+  /** the biggest single file it keeps */
+  fileMax: z.number().int().positive().optional(),
+  /** the messengers its bots can be connected to now (absent: Telegram alone is sure) */
+  messengers: z.array(z.string()).optional(),
 });
 export type TransferTakes = z.infer<typeof TransferTakesSchema>;
 

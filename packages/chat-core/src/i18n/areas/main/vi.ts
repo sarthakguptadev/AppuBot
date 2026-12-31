@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU ở mức {percent}%",
   "main.machine.alert.memory": "Bộ nhớ đã đầy {percent}%",
   "main.machine.alert.disk": "Ổ đĩa đã đầy {percent}%",
+  'main.away.busy': '{name} đang làm dở một việc',
+  'main.botBundle.chatsTooBig': 'Cuộc trò chuyện của {name} quá lớn để mang theo',
+  'main.away.moving': '{name} đang chuyển lên đám mây',
+  'main.away.ended': 'Lần chuyển đó đã kết thúc',
+  'main.away.notKept': 'Máy tính này không lưu được. Có thể ổ đĩa đã đầy',
+  'main.away.listening': 'Vẫn đang lắng nghe trên máy tính này',
 } satisfies Translation<typeof en>;

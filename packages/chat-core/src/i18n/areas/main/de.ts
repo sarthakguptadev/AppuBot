@@ -1053,4 +1053,10 @@ export default {
   "main.machine.alert.cpu": "CPU bei {percent} %",
   "main.machine.alert.memory": "Arbeitsspeicher zu {percent} % voll",
   "main.machine.alert.disk": "Festplatte zu {percent} % voll",
+  'main.away.busy': '{name} arbeitet gerade an etwas',
+  'main.botBundle.chatsTooBig': 'Die Chats von {name} sind zu groß zum Mitnehmen',
+  'main.away.moving': '{name} zieht gerade in die Cloud um',
+  'main.away.ended': 'Dieser Umzug ist beendet',
+  'main.away.notKept': 'Dieser Computer konnte das nicht speichern. Vielleicht ist die Festplatte voll',
+  'main.away.listening': 'Er empfängt noch auf diesem Computer',
 } satisfies Translation<typeof en>;

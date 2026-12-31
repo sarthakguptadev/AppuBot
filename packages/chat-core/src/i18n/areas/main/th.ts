@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU อยู่ที่ {percent}%",
   "main.machine.alert.memory": "หน่วยความจำเต็ม {percent}%",
   "main.machine.alert.disk": "ดิสก์เต็ม {percent}%",
+  'main.away.busy': '{name} กำลังทำงานค้างอยู่',
+  'main.botBundle.chatsTooBig': 'แชทของ {name} ใหญ่เกินกว่าจะพาไปได้',
+  'main.away.moving': '{name} กำลังย้ายขึ้นคลาวด์',
+  'main.away.ended': 'การย้ายนั้นจบไปแล้ว',
+  'main.away.notKept': 'คอมพิวเตอร์เครื่องนี้บันทึกไม่ได้ ดิสก์อาจเต็ม',
+  'main.away.listening': 'ยังรอรับข้อความอยู่บนคอมพิวเตอร์เครื่องนี้',
 } satisfies Translation<typeof en>;

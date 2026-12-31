@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU di {percent}%",
   "main.machine.alert.memory": "Memori {percent}% penuh",
   "main.machine.alert.disk": "Disk {percent}% penuh",
+  'main.away.busy': '{name} sedang mengerjakan sesuatu',
+  'main.botBundle.chatsTooBig': 'Obrolan {name} terlalu besar untuk dibawa',
+  'main.away.moving': '{name} sedang pindah ke cloud',
+  'main.away.ended': 'Pemindahan itu sudah berakhir',
+  'main.away.notKept': 'Komputer ini tidak bisa menyimpannya. Disknya mungkin penuh',
+  'main.away.listening': 'Masih mendengarkan di komputer ini',
 } satisfies Translation<typeof en>;

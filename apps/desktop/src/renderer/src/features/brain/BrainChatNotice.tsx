@@ -8,10 +8,11 @@ import { Cloud, CreditCard } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
 import { useNow } from '../../lib/hooks';
-import { t, tn, useT } from '../../lib/i18n';
+import { machineParams, t, tn, useT } from '../../lib/i18n';
 import { pushToast, ui } from '../../lib/store';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
+import { useMayBringBack } from '../cloud/oneList';
 import { brainCall, useBrain, useBrainOn } from './brainStore';
 import { useBrainWireOn } from './brainWire';
 import { useCredits } from './credits';
@@ -104,8 +105,10 @@ export function offerTitle(o: BrainOffer): string {
 
 export function BrainOfferNotice({ offer }: { offer: BrainOffer }) {
   useT();
+  const back = useMayBringBack() && offer.kind !== 'limit';
   return (
     <NoticeCard tone={offer.kind === 'ending' ? undefined : 'attention'} icon={CreditCard} title={offerTitle(offer)}>
+      {back ? <Button size="sm" variant="ghost" onClick={() => ui.openModal({ kind: 'bring-back' })}>{t('bring.back.keep', machineParams())}</Button> : null}
       <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.choosePlan')}</Button>
     </NoticeCard>
   );

@@ -1070,4 +1070,10 @@ export default {
   "main.machine.alert.cpu": "CPU {percent}% पर है",
   "main.machine.alert.memory": "मेमोरी {percent}% भरी है",
   "main.machine.alert.disk": "डिस्क {percent}% भरी है",
+  'main.away.busy': '{name} अभी किसी काम में लगा है',
+  'main.botBundle.chatsTooBig': '{name} की चैट ले जाने के लिए बहुत बड़ी हैं',
+  'main.away.moving': '{name} क्लाउड पर जा रहा है',
+  'main.away.ended': 'वह मूव खत्म हो चुका है',
+  'main.away.notKept': 'यह कंप्यूटर इसे सेव नहीं कर सका। इसकी डिस्क भरी हो सकती है',
+  'main.away.listening': 'यह अभी भी इस कंप्यूटर पर सुन रहा है',
 } satisfies Translation<typeof en>;

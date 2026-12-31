@@ -14,7 +14,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type RoutineRun, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, type BotAway, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
@@ -31,7 +31,7 @@ import { createHeyAppuHandlers } from './mockHeyAppu';
 import { createHeyAppuRecordHandlers } from './mockHeyAppuRecords';
 import { createLiveCallHandlers } from './mockLiveCall';
 import { createCharacterHandlers } from './mockCharacters';
-import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf } from './mockCloud';
+import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf, mockWire } from './mockCloud';
 import { createBrainHandlers } from './mockBrain';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimitHistory, mockLimits } from './mockLimits';
@@ -80,6 +80,15 @@ const notFound = (what: string): GatewayError => new GatewayError('not_found', `
 /** teach mode records everywhere but a browser preview of Linux (`?platform=linux`), which shows the Wayland fallback */
 const mockTeachRecords = (): boolean => typeof window === 'undefined' || new URLSearchParams(window.location.search).get('platform') !== 'linux';
 const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, AppuBot can\'t see clicks and keys in other apps.';
+
+/** the bots of this (mock) computer that went to the account */
+let mockAway: BotAway[] = [];
+/** the (mock) cloud's bots, and the ones on their way back here */
+let cloudBots: Bot[] = [];
+const comingBots = new Map<string, Bot>();
+const mockCloudBot = (id: string): Bot => { const b = cloudBots.find((x) => x.id === id); if (!b) throw notFound('Bot'); return b; };
+/** the bot a (mock) bundle was packed from: the other side unpacks it */
+let packed: { bot: Bot; threads: Thread[] } | null = null;
 
 export function createHandlers(g: MockGateway): Handlers {
   let registry = MOCK_REGISTRY.map((a) => ({ ...a }));
@@ -713,24 +722,26 @@ export function createHandlers(g: MockGateway): Handlers {
     'bots.export': (p) => {
       const bot = g.db.bots.find((b) => b.id === p.id);
       if (!bot) throw notFound('Bot');
+      packed = { bot, threads: g.db.threads.filter((x) => x.botId === bot.id) };
       return {
         // something the window can really fetch (its own page: the CSP allows nothing else here), so a mock transfer runs to its end
         file: { id: `file_export_${bot.id}`, name: `${bot.slug}.appubot-bot.zip`, mimeType: 'application/zip', size: 123_456, url: typeof location !== 'undefined' ? new URL('index.html', location.href).href : `/files/file_export_${bot.id}` },
         manifest: { version: 1 as const, exportedAt: Date.now(), from: { hostName: 'Mock', platform: 'darwin', cloud: false }, bot: { name: bot.name, job: bot.job, color: bot.color, shape: bot.shape, providerId: bot.providerId, effort: bot.effort, computerUse: bot.computerUse }, counts: { threads: 3, messages: 42, routines: 1, skills: 2, files: 4, workspaceFiles: 9, bytes: 123_456 }, apps: [] },
         included: { memory: p.include?.memory !== false, skills: p.include?.skills !== false, files: p.include?.files !== false, routines: p.include?.routines !== false, chats: p.include?.chats !== false, sharedSkills: p.sharedSkills ?? [] },
+        ...(p.fit && new URLSearchParams(location.search).get('bringbig') === '1' && bot.name === 'Ledger' ? { left: { count: 5, bytes: 312_000_000, files: [{ name: 'quarter close.mov', bytes: 200_000_000 }, { name: 'receipts 2026.zip', bytes: 90_000_000 }] } } : {}),
       };
     },
     // Settings › Transfer: what this (mock) Mac could carry over
     'bots.exportable': () => ({
       hostName: 'Sarthak’s MacBook Pro',
-      bots: g.db.bots.map((bot, i) => ({
+      bots: (cloudBots = g.db.bots).map((bot, i) => ({
         bot,
         memory: { bytes: 1_200 + i * 800 },
         skills: { names: g.db.skills.filter((k) => k.botId === bot.id).map((k) => k.name), bytes: 4_096 },
         files: { count: i * 3, bytes: i * 2_400_000 },
         routines: { count: g.db.routines.filter((r) => r.botId === bot.id).length },
         // the second bot is too big to send whole to a computer from before (300 MB): its row says what stays behind
-        chats: { threads: 2 + i, messages: 40 + i * 25, bytes: i === 1 ? 312_000_000 : 380_000 + i * 9_500_000 },
+        chats: { threads: 2 + i, messages: 40 + i * 25, bytes: i === 1 && !mockWire() ? 312_000_000 : 380_000 + i * 9_500_000 },
       })),
       sharedSkills: [
         { name: 'tidy-desk', description: 'Tidies the desktop into folders', from: 'claude' as const, files: 2, bytes: 3_100 },
@@ -738,8 +749,54 @@ export function createHandlers(g: MockGateway): Handlers {
       ],
     }),
     'skills.getShared': (p) => ({ name: p.name, description: p.name, body: 'Do it neatly.', files: 1 }),
-    'bots.import': () => {
-      const bot = g.db.bots[0]!;
+    'bots.away.list': () => mockAway,
+    'bots.away.hold': (p) => {
+      const had = mockAway.find((a) => a.id === p.id);
+      if (had) return had;
+      const bot = g.db.bots.find((b) => b.id === p.id);
+      if (!bot) throw notFound('Bot');
+      const away: BotAway = { id: bot.id, name: bot.name, state: 'moving', account: p.account, at: Date.now(), routines: [], channels: g.db.channels.filter((c) => c.enabled && (c.botId ?? g.db.bots[0]?.id) === bot.id).map((c) => ({ id: c.id, kind: 'telegram' })) };
+      mockAway = [...mockAway, away];
+      return away;
+    },
+    'bots.away.switch': (p) => {
+      const away = { ...mockAway.find((a) => a.id === p.id)!, state: 'switching' as const, to: p.to };
+      mockAway = mockAway.map((a) => (a.id === p.id ? away : a));
+      g.db.bots = g.db.bots.filter((b) => b.id !== p.id);
+      g.emit('bot.deleted', { id: p.id });
+      return away;
+    },
+    'bots.away.done': (p) => {
+      const away: BotAway = { ...(mockAway.find((a) => a.id === p.id) ?? { id: p.id, name: '', at: Date.now(), routines: [], channels: [] }), account: p.account, state: 'away', to: p.to };
+      mockAway = [...mockAway.filter((a) => a.id !== p.id), away];
+      if (g.db.groups?.some((x) => x.id === p.id)) { g.db.groups = g.db.groups.filter((x) => x.id !== p.id); g.emit('group.removed', { id: p.id }); }
+      return away;
+    },
+    'bots.away.release': (p) => { mockAway = mockAway.filter((a) => a.id !== p.id); return { ok: true }; },
+    'bots.away.take': async (p) => {
+      await new Promise((r) => setTimeout(r, Number(new URLSearchParams(location.search).get('bringms') ?? 0)));
+      const from = mockCloudBot(p.from);
+      const id = newId('bot');
+      const away: BotAway = { id, name: from.name, state: 'coming', half: true, account: p.account, from: p.from, at: Date.now(), routines: [], channels: [] };
+      mockAway = [...mockAway, away];
+      comingBots.set(id, { ...from, id, pinned: false, mainThreadId: undefined });
+      return away;
+    },
+    'bots.away.takeRooms': () => [],
+    'bots.away.home': (p) => {
+      const coming = mockAway.filter((a) => a.state === 'coming');
+      if (p.decide) { mockAway = mockAway.map(({ half: _, ...a }) => a); return coming; }
+      for (const a of coming) { const b = comingBots.get(a.id); if (b) putBot(b); }
+      mockAway = mockAway.filter((a) => a.state !== 'coming');
+      return coming.map((a) => ({ ...a, state: 'back' as const }));
+    },
+    'bots.away.signIn': () => ({ kind: 'telegram', tokens: { token: '123456:mock' }, allowed: [] }),
+    'bots.away.back': (p) => { mockAway = mockAway.filter((a) => a.id !== p.id); return { ok: true }; },
+    'bots.import': async (p) => {
+      await new Promise((r) => setTimeout(r, Number(new URLSearchParams(location.search).get('bringms') ?? 0)));
+      const id = newId('bot');
+      const bot = packed ? putBot({ ...packed.bot, id, name: p.name ?? packed.bot.name, mainThreadId: undefined }) : g.db.bots[0]!;
+      for (const x of packed?.threads ?? []) { const th = { ...x, id: newId('thr'), botId: id }; g.db.threads = [th, ...g.db.threads]; g.emit('thread.updated', th); }
       return { bot, manifest: { version: 1 as const, exportedAt: Date.now(), from: { hostName: 'Mock', platform: 'darwin', cloud: false }, bot: { name: bot.name, job: bot.job, color: bot.color, shape: bot.shape, providerId: bot.providerId, effort: bot.effort, computerUse: bot.computerUse }, counts: { threads: 3, messages: 42, routines: 1, skills: 2, files: 4, workspaceFiles: 9, bytes: 123_456 }, apps: [] }, notes: ['Sign in to Claude Code on this computer: the bot used it there.'], counts: { threads: 3, messages: 42, routines: 1, skills: 2, files: 4 } };
     },
 

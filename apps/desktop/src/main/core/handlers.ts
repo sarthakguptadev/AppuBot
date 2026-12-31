@@ -142,6 +142,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if ((method === 'endpoints.save' || method === 'endpoints.probe') && carriesSecret(params, 'apiKey')) deny();
       // the person's shared skills are files of the computer's home: read and packed for the computer's own window only
       if (method === 'skills.getShared' || (method === 'bots.export' && Array.isArray((params as { sharedSkills?: unknown[] } | undefined)?.sharedSkills) && (params as { sharedSkills: unknown[] }).sharedSkills.length)) deny();
+      // where the computer's bots live is decided in its own window
+      if (method.startsWith('bots.away.')) deny();
       // a phone can't switch off or replace the tunnel it may be talking through
       if (method === 'connect.set' || method === 'connect.reset') deny();
       // Hey Appu acts on this computer for the person in front of it: its own windows only
@@ -255,7 +257,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.delete': (p) => s.bots.delete(p.id, p.deleteWorkspace),
     // the computer's own account on a team's computer: its copy is the account's ('' no member)
     'bots.duplicate': (p, cx) => s.bots.duplicate(p.id, cx.member ?? (cx.account ? '' : undefined)),
-    'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
+    'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills, fit: p.fit }),
+    'bots.away.list': () => s.away.list(),
+    'bots.away.hold': (p) => s.away.hold(p),
+    'bots.away.switch': (p) => s.away.switch(p),
+    'bots.away.done': (p) => s.away.done(p),
+    'bots.away.release': (p) => s.away.release(p),
+    'bots.away.signIn': (p) => s.away.signIn(p),
+    'bots.away.back': (p) => s.away.back(p),
+    'bots.away.take': (p) => s.away.take(p),
+    'bots.away.takeRooms': (p) => s.away.takeRooms(p),
+    'bots.away.home': (p) => s.away.home(p),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),

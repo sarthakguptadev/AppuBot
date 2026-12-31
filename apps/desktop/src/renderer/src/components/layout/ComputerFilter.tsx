@@ -7,9 +7,10 @@ import { Icon, Menu, Spinner, StatusDot, Tooltip, cn, type MenuItem } from '../u
 import { ui, useStore } from '../../lib/store';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { startCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
+import { ComputerIcon } from '../../features/cloud/ComputerMenu';
+import { useListed } from '../../features/cloud/listed';
 import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
-import { addCloudComputer, addComputer, hidesComputers, pickComputer, places, type ComputerEntry } from '../../features/cloud/computers';
+import { addCloudComputer, addComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
 import { asleepNow, filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { useServerChecks } from '../../features/cloud/serverCheck';
 import { screenComputerKey } from '../../features/cloud/cloudClient';
@@ -132,9 +133,10 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
  */
 export function ComputerFilter() {
   const t = useT();
-  const { computers: all, canAdd, canAddMore, switching } = useComputers();
+  const { places: computers, plain, one, canAdd, canAddMore, switching } = useListed();
   const view = useCloud((s) => s.view);
-  const computers = IS_WEB ? places(view, all) : all;
+  // one place at a time: the web app, and the desktop's one list beside a server
+  const onePlace = IS_WEB || one;
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
   const addRefusedAt = useCloud((s) => s.addRefusedAt);
   const conn = useStore((s) => s.conn);
@@ -142,17 +144,17 @@ export function ComputerFilter() {
   const [renaming, setRenaming] = useState<ComputerEntry | null>(null);
   const checking = useServerChecks((s) => s.busy);
   // (in the web app an account with no computer yet: only the way to one)
-  if (hidesComputers(view, computers) || (!computers.length && !canAdd && !canAddMore)) return null;
+  if (one ? computers.length < 2 : plain || (!computers.length && !canAdd && !canAddMore)) return null;
   const many = computers.length > 1;
-  const picked = IS_WEB ? computers.find((c) => c.current) ?? computers[0] : many ? computers.find((c) => c.key === filter) : computers[0];
+  const picked = onePlace ? computers.find((c) => c.current) ?? computers[0] : many ? computers.find((c) => c.key === filter) : computers[0];
   const dot = computers.some((c) => !c.pending && (c.needs || c.warn)) || down;
-  const label = checking ? t('shared.server.connecting') : picked ? (IS_WEB ? picked.name : t('cloud.menu.computer', { name: picked.name })) : many ? t('sidebar.allComputers') : cloudText('addComputer');
-  const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t, checking, onePlace: IS_WEB });
+  const label = checking ? t('shared.server.connecting') : picked ? (onePlace ? picked.name : t('cloud.menu.computer', { name: picked.name })) : many ? t('sidebar.allComputers') : cloudText('addComputer');
+  const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t, checking, onePlace });
   const rows = renaming ? computerMenuRows(renaming, view, addRefusedAt) : null;
   return (
     <>
       <Menu
-        align={IS_WEB ? 'start' : 'end'}
+        align={onePlace ? 'start' : 'end'}
         className="min-w-[260px] whitespace-nowrap"
         anchorClassName="flex shrink-0"
         items={items}

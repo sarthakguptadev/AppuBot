@@ -19,8 +19,8 @@ export interface GatewayLike {
   onAny(fn: (event: EventName, payload: unknown, seq: number) => void): () => void;
   onState(fn: (s: ConnectionState, err?: string) => void): () => void;
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
-  /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
-  upload?(file: Blob, name: string): Promise<FileAttachment>;
+  /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`); `bundle`: a bot on its way in, which may be larger than the plan's files */
+  upload?(file: Blob, name: string, o?: { bundle?: boolean }): Promise<FileAttachment>;
   /** gets a file that was picked ready to be stored, ahead of its `upload` */
   prepare?(file: Blob): void;
   /** where a Dashboard card's page loads from for a frame, on a computer with a web address of its own for it; null for any other path */

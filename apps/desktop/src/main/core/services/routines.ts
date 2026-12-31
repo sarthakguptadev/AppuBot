@@ -153,7 +153,10 @@ export class RoutinesService {
     return r;
   }
 
-  /** its bot is a removed member's: it runs again when they are back */
+  /** its time came and it waits for its model's limit */
+  waiting(id: string): boolean { return this.waits.has(id); }
+
+  /** its bot is a removed member's, or went to the cloud: it runs again when they are back */
   private rests(r: Routine): boolean { return resting(this.ctx, this.ctx.s.bots.get(r.botId)); }
 
   /** Someone was removed or came back: what is scheduled follows. */

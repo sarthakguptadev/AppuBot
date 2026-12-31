@@ -83,8 +83,11 @@ export class GroupsService {
     for (const t of this.nudges.values()) clearTimeout(t);
     this.nudges.clear();
     for (const f of this.off.splice(0)) f();
-    for (const f of this.files.values()) f.flush();
+    this.flush();
   }
+
+  /** the rooms are on disk now */
+  flush(): void { for (const f of this.files.values()) f.flush(); }
 
   /* ------------------------------------------------------------------ groups */
 

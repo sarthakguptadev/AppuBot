@@ -71,6 +71,7 @@ import { MachineAlertsService } from './services/machineAlerts';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BackupService, applyPendingRestore } from './services/backup';
+import { BotAwayService } from './services/botAway';
 import { BotBundleService } from './services/botBundle';
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
@@ -190,6 +191,7 @@ export function createCore(deps: CoreDeps): Core {
   s.messengers = new MessengersService(ctx);
   s.cloudExport = new CloudExportService(ctx);
   s.botBundle = new BotBundleService(ctx);
+  s.away = new BotAwayService(ctx);
   s.backup = new BackupService(ctx);
   s.github = new GitHubService(ctx);
   s.macLink = new MacLinkService(ctx);
@@ -202,7 +204,7 @@ export function createCore(deps: CoreDeps): Core {
 
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
-  ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member) };
+  ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member), tellWindows: (events) => gateway.tellWindows(events) };
 
   let started = false;
   let offWake: (() => void) | null = null;
@@ -230,6 +232,7 @@ export function createCore(deps: CoreDeps): Core {
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
       // every bot has its main thread (bots from before main threads get theirs now; their chats stay as they are)
       for (const b of s.bots.list()) s.threads.mainFor(b.id);
+      s.bots.settleStarter(true);
       const retitled = s.threads.resetMemoryTitles();
       if (retitled) log.info(`threads: ${retitled} title(s) taken from memory turns reset`);
       // before anything that can fail: it also undoes lid mode a crashed run left on
@@ -252,6 +255,7 @@ export function createCore(deps: CoreDeps): Core {
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
+      s.away.start();
       s.dashboard.start();
       s.workflows.start();
       s.chat.restoreHolds();
@@ -324,6 +328,7 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.stopWarm();
       s.limits.stop();
       await step('teach', () => s.teach.shutdown());
+      s.away.shutdown();
       await step('routines', () => s.routines.stop());
       await step('dashboard', () => s.dashboard.stop());
       await step('workflows', () => s.workflows.stop());

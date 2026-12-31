@@ -67,6 +67,18 @@ describe('the brain’s gateway from this core', () => {
     await expect(rig(() => { throw new Error('offline'); }).w.ticket()).rejects.toMatchObject({ code: 'unreachable' });
   });
 
+  it('a week that is over isn’t a gateway that is gone; the next answer says which', async () => {
+    let code = 'free_ended';
+    const { w } = rig((url) => (String(url).endsWith('/api/health') ? json({ ok: true }) : json({ error: { code, message: 'No.' } }, 403)));
+    await expect(w.ticket()).rejects.toMatchObject({ code });
+    expect(w.ended).toBe(true);
+    expect(await w.check(true)).toBe(true);
+    expect(w.ended).toBe(false);
+    code = 'brain_off';
+    await expect(w.ticket()).rejects.toMatchObject({ code });
+    expect(w.ended).toBe(false);
+  });
+
   it('fetches the gateway’s own files, pages and uploads only', async () => {
     const { w, calls } = rig(() => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }));
     const r = await w.fetch('/files/f_1?download=1', { range: 'bytes=0-1' });

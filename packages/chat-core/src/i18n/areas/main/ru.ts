@@ -1088,4 +1088,10 @@ export default {
   "main.machine.alert.cpu": "Процессор загружен на {percent}%",
   "main.machine.alert.memory": "Память заполнена на {percent}%",
   "main.machine.alert.disk": "Диск заполнен на {percent}%",
+  'main.away.busy': '{name} сейчас занят делом',
+  'main.botBundle.chatsTooBig': 'Чаты бота {name} слишком велики для переноса',
+  'main.away.moving': '{name} переезжает в облако',
+  'main.away.ended': 'Этот перенос завершён',
+  'main.away.notKept': 'Компьютер не смог это сохранить. Возможно, диск заполнен',
+  'main.away.listening': 'Он всё ещё принимает сообщения на этом компьютере',
 } satisfies Translation<typeof en>;

@@ -14,6 +14,7 @@ import { ApiSection } from './sections/Api';
 import { AppsSection } from './sections/Apps';
 import { BackupsSection } from './sections/Backups';
 import { ChannelsSection } from './sections/Channels';
+import { BotsHomeSection } from './sections/BotsHome';
 import { DataDownloadSection } from './sections/DataDownload';
 import { DevicesSection } from './sections/Devices';
 import { GeneralSection } from './sections/General';
@@ -112,6 +113,7 @@ export function DataPage() {
       <SettingsPart id="storage" title={t('settings.page.storage')}><StorageSection /></SettingsPart>
       {shown('backups') ? <SettingsPart id="backups" title={t('settings.page.backups')}><BackupsSection /></SettingsPart> : null}
       {download ? <SettingsPart><DataDownloadSection /></SettingsPart> : null}
+      <SettingsPart><BotsHomeSection /></SettingsPart>
       <SettingsPart id="import" title={t('settings.page.import')}><ImportSection /></SettingsPart>
       {/* its title names the Mac the bots come from */}
       {shown('transfer') ? <SettingsPart id="transfer" title={transferTitle(macName)}><TransferSection /></SettingsPart> : null}

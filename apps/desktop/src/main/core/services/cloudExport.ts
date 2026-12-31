@@ -249,6 +249,9 @@ export class ZipWriter {
 
   constructor(private out: Writable) {}
 
+  /** what is written so far */
+  get size(): number { return this.offset; }
+
   private write(buf: Buffer): Promise<void> {
     this.offset += buf.length;
     return new Promise((resolve, reject) => {

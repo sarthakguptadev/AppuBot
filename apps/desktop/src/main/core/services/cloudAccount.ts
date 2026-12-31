@@ -595,7 +595,7 @@ export class CloudAccountService {
     }
     void this.wire.check(!this.wire.asked).then((known) => {
       if (!this.view.signedIn || this.view.brain !== true) return;
-      const next = known === true ? true : undefined;
+      const next = known === true || this.wire.ended ? true : undefined;
       if (this.view.brainWire !== next) this.publish({ brainWire: next });
     });
   }

@@ -240,7 +240,7 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
     prepare: (file: Blob) => { if (file.type.startsWith('image/')) void packFile(file); },
     // the web's gateway has an address a frame can load; the desktop's is reached through main only
     ...(t.base.startsWith('http') ? { pageUrl: (path: string, dark: boolean) => cardPageUrl(t.base, path, dark) } : {}),
-    upload: async (given: Blob, givenName: string): Promise<FileAttachment> => {
+    upload: async (given: Blob, givenName: string, o: { bundle?: boolean } = {}): Promise<FileAttachment> => {
       const picture = given.type.startsWith('image/');
       const webp = picture ? await packFile(given) : null;
       const file = webp ?? given;
@@ -248,7 +248,7 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
       const form = new FormData();
       form.append('file', file, name);
       const req = new Request('https://brain.invalid/api/files', { method: 'POST', body: form });
-      const r = await t.fetch('/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
+      const r = await t.fetch(o.bundle ? '/api/files?bundle=1' : '/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
       if (!r.ok) throw new Error(`Upload failed (${r.status})`);
       const kept = (await r.json()) as FileAttachment;
       if (picture) sent(kept.id, new Uint8Array(await file.arrayBuffer()), file.type);
