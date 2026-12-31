@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MenuItem, MenuItems } from '../ui/Menu';
-import { botMenuItems, groupMenuItems, newMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
+import { botMenuItems, groupMenuItems, newMenuItems, type BotMenu } from './rowMenus';
 
 const labels = (items: MenuItems) => items.map((i) => (i === 'separator' ? '—' : i.label));
 const find = (items: MenuItems, label: string) => items.find((i): i is MenuItem => i !== 'separator' && i.label === label);
@@ -79,26 +79,6 @@ describe('a group row’s right-click', () => {
   it('opens and edits it, pins it where its computer keeps pins, Delete last', () => {
     expect(labels(groupMenuItems({ pinned: false, pins: true, on: acts('open', 'pin', 'edit', 'remove') }))).toEqual(['Open', '—', 'Edit group', 'Pin to top', '—', 'Delete group']);
     expect(labels(groupMenuItems({ pinned: true, pins: false, on: acts('open', 'pin', 'edit', 'remove') }))).toEqual(['Open', '—', 'Edit group', '—', 'Delete group']);
-  });
-});
-
-const thread = (over: Partial<ThreadMenu> = {}): ThreadMenu => ({
-  unread: false, onScreen: false, on: acts('open', 'rename', 'markRead', 'markUnread', 'archive', 'remove'), ...over,
-});
-
-describe('a thread row’s right-click', () => {
-  it('opens, renames, marks, archives where it may, Delete last', () => {
-    expect(labels(threadMenuItems(thread({ archive: 'archive' })))).toEqual(['Open', '—', 'Rename', 'Mark as unread', 'Archive', '—', 'Delete thread']);
-  });
-
-  it('on screen: no Open, and no Mark as unread', () => {
-    expect(labels(threadMenuItems(thread({ onScreen: true })))).toEqual(['Rename', '—', 'Delete thread']);
-  });
-
-  it('unread: Mark as read; archived: Unarchive', () => {
-    const rows = labels(threadMenuItems(thread({ unread: true, archive: 'unarchive' })));
-    expect(rows).toContain('Mark as read');
-    expect(rows).toContain('Unarchive');
   });
 });
 

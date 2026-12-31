@@ -6,9 +6,9 @@ import { t, useT } from '../../lib/i18n';
 /** What a bot waits on you for: to review a step it asked to take, or to answer it. */
 export type NeedKind = 'review' | 'answer';
 
-/** The first request of `botId` still waiting on you (none once answered). */
-export function waitingAsk(pending: readonly PermissionRequest[], botId: string): PermissionRequest | undefined {
-  return pending.find((p) => p.botId === botId && !p.resolvedAt);
+/** The first request in the chat `threadId` still waiting on you (none once answered). */
+export function waitingAsk(pending: readonly PermissionRequest[], threadId: string): PermissionRequest | undefined {
+  return pending.find((p) => p.threadId === threadId && !p.resolvedAt);
 }
 
 /** A row that waits on you: the kind of chip it shows and the line under its name (the step it asks for, or its question). */

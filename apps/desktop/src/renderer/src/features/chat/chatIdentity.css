@@ -28,8 +28,6 @@
 .chat-identity-btn { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
 html.dark { --raised-shade: .4; }
 .chat-identity-orb { position: relative; z-index: 1; display: grid; place-items: center; }
-/* a reply unread in another of its threads: a dot at the bot's top end */
-.chat-identity-dot { position: absolute; translate: -50% -50%; width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--ab-content); }
 /* the name, a bot's and a group's: a pill they stand on, in the raised tone with a thin even line round it and no
    shadow. It is solid, so nothing going under it shows through. */
 .chat-identity-name {

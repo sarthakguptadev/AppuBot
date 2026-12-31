@@ -92,5 +92,6 @@ describe('the rest of the chat', () => {
   it('the header’s bot: its panel, its name and pin, find, its ID', () => {
     const on = { settings: noop, rename: noop, pin: noop, find: noop, copyId: noop };
     expect(labels(headerMenuItems({ pinned: true, on }))).toEqual(['Bot settings', '—', 'Rename', 'Unpin', '—', 'Find in chat', 'Copy bot ID']);
+    expect(labels(headerMenuItems({ pinned: true, on: { ...on, removeChat: noop } })).slice(-3)).toEqual(['Copy bot ID', '—', 'Delete chat']);
   });
 });

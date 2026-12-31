@@ -28,8 +28,6 @@ html[data-keyboard] .app-bar { display: none; }
 /* the list */
 html[data-narrow] .sidebar-top button { width: 44px; height: 44px; }
 
-/* no pointer to bring it out: a bot's chevron always shows, so a tap by its name never opens its threads unseen */
-html[data-narrow] .bot-chevron { opacity: 1; }
 
 /* the open chat */
 html[data-narrow] .chat-identity-frame { --chat-top-room: calc(var(--chat-identity-room, 88px) + env(safe-area-inset-top, 0px)); }
