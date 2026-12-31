@@ -20,6 +20,7 @@ import { addDashboardTools } from './dashboardTools';
 import { addWorkflowTools } from './workflowTools';
 import { addLibraryTools } from './libraryTools';
 import { addDeviceTools } from './deviceTools';
+import { addPaidTools } from './paidTools';
 import { runFloorHook } from './floorHook';
 
 // Claude Code's pre-tool hook (floorHook.ts), not the MCP server
@@ -559,6 +560,10 @@ async function main() {
       addDeviceTools(server, known, { list: async () => { await waitConnected(); return client.call('agent.devices.list', {}); }, use: async (p) => { await waitConnected(); return client.call('agent.devices.use', p); } });
       devices = true;
     } catch (e) { log('no devices here', e instanceof Error ? e.message : String(e)); }
+    try {
+      await client.call('agent.tools.find', { query: '' }, { timeoutMs: 5_000 });
+      addPaidTools(server, { find: async (p) => { await waitConnected(); return client.call('agent.tools.find', p); }, price: async (p) => { await waitConnected(); return client.call('agent.tools.price', p); }, run: async (p) => { await waitConnected(); return client.call('agent.tools.run', p); } });
+    } catch (e) { log('no paid tools here', e instanceof Error ? e.message : String(e)); }
   }
   const transport = new StdioServerTransport();
   await server.connect(transport);

@@ -822,6 +822,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} wil een groep maken, {group}:',
   'main.agentBridge.members': 'Leden: {names}',
   'main.agentBridge.lead': 'Leiding: {name}',
+  'main.tools.ask': '{name} wil {tool} gebruiken voor maximaal {credits} credits.',
+  'main.tools.askList': '{name} wil {tool} {count} keer gebruiken, voor maximaal {credits} credits in totaal.',
   'main.agentBridge.noLead': 'Geen leiding: je berichten gaan naar elk lid',
   'main.agentBridge.goalQuestion': 'Hieraan werken tot het klaar is?',
   'main.agentBridge.groupGoalQuestion': '{name} hieraan laten werken tot het klaar is?',

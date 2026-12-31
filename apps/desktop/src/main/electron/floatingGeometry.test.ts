@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { anchorPoint, anchored, glanceShape, heyAppuKeys, parseNotches, talkShortcutFor } from './floatingGeometry';
+import { WINDOW, islandSize, onIsland } from '../../renderer/src/features/floating/glanceModel';
+import { anchorPoint, anchored, glanceShape, heyAppuKeys, nearHousing, parseNotches, talkShortcutFor } from './floatingGeometry';
 
 describe('anchored', () => {
   it('keeps the anchor where it was as the content grows', () => {
@@ -28,6 +29,19 @@ describe('glanceShape', () => {
     expect(glanceShape({ ...air, workArea: { ...air.workArea, y: 24 } }, 'darwin', undefined, null).virtual).toBe(true);
     expect(glanceShape(air, 'win32', { width: 179, height: 32 }, null)).toEqual({ notchWidth: 185, notchHeight: 32, band: 33, virtual: true });
     expect(glanceShape({ ...monitor, workArea: { ...monitor.workArea, y: -124 } }, 'linux', undefined, null).band).toBe(32);
+  });
+});
+
+describe('nearHousing', () => {
+  it('holds the whole island out of its housing, and not the menu bar further off', () => {
+    for (const shape of [{ notchWidth: 185, notchHeight: 32, band: 37, virtual: false }, { notchWidth: 179, notchHeight: 32, band: 32, virtual: true }]) {
+      const size = islandSize(shape, 'awake', { nudge: true });
+      for (let x = 0; x <= WINDOW.width; x++) for (let y = 0; y <= 80; y++) {
+        if (onIsland({ x, y }, shape, size, false)) expect(nearHousing({ x, y }, shape, WINDOW.width), `${x},${y}`).toBe(true);
+      }
+      expect(nearHousing({ x: WINDOW.width / 2 + shape.notchWidth / 2 + 80, y: 10 }, shape, WINDOW.width)).toBe(false);
+      expect(nearHousing({ x: WINDOW.width / 2, y: 60 }, shape, WINDOW.width)).toBe(false);
+    }
   });
 });
 

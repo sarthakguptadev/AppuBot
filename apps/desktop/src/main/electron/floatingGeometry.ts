@@ -68,6 +68,14 @@ export function glanceShape(d: ScreenInfo, platform: NodeJS.Platform, measured: 
   return { notchWidth: housing.width, notchHeight: housing.height, band: Math.max(menuBarOf(d), housing.height), virtual: true };
 }
 
+/** how far round its housing a Mac's page is told of the pointer: the island out of it, its ears and slack included, fits inside */
+const NEAR = { side: 72, below: 12 };
+
+/** Whether a point (px in a window `width` wide with the housing at its top centre) is by the housing. */
+export function nearHousing(p: { x: number; y: number }, shape: GlanceShape, width: number): boolean {
+  return p.y >= 0 && p.y <= shape.band + NEAR.below && Math.abs(p.x - width / 2) <= shape.notchWidth / 2 + NEAR.side;
+}
+
 /**
  * The housings in what main's AppKit query printed (`[{ id, left, right, top }]`: the right edge of the menu bar strip
  * left of it, the left edge of the one right of it, the screen's top safe area), by display id. A screen whose strips

@@ -847,6 +847,8 @@ export const en = {
   'main.agentBridge.makeGroup': '{name} wants to make a group, {group}:',
   'main.agentBridge.members': 'Members: {names}',
   'main.agentBridge.lead': 'Lead: {name}',
+  'main.tools.ask': '{name} wants to use {tool} for up to {credits} credits.',
+  'main.tools.askList': '{name} wants to use {tool} {count} times, for up to {credits} credits in all.',
   'main.agentBridge.noLead': 'No lead: the user\'s messages go to every member',
   'main.agentBridge.goalQuestion': 'Work on this until it’s done?',
   'main.agentBridge.groupGoalQuestion': 'Let {name} work on this until it’s done?',

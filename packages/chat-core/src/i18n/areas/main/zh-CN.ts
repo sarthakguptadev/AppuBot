@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} 想创建群组“{group}”：',
   'main.agentBridge.members': '成员：{names}',
   'main.agentBridge.lead': '负责人：{name}',
+  'main.tools.ask': '{name}想使用{tool}，最多花费 {credits} 点额度。',
+  'main.tools.askList': '{name}想使用{tool} {count} 次，总共最多花费 {credits} 点额度。',
   'main.agentBridge.noLead': '没有负责人：你的消息会发给每个成员',
   'main.agentBridge.goalQuestion': '一直做到完成吗？',
   'main.agentBridge.groupGoalQuestion': '让 {name} 一直做到完成吗？',

@@ -822,6 +822,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} एक ग्रुप बनाना चाहता है, {group}:',
   'main.agentBridge.members': 'सदस्य: {names}',
   'main.agentBridge.lead': 'अगुआ: {name}',
+  'main.tools.ask': '{name} अधिकतम {credits} क्रेडिट में {tool} इस्तेमाल करना चाहता है।',
+  'main.tools.askList': '{name} {tool} को {count} बार इस्तेमाल करना चाहता है, कुल अधिकतम {credits} क्रेडिट में।',
   'main.agentBridge.noLead': 'कोई अगुआ नहीं: आपके मैसेज हर सदस्य को जाते हैं',
   'main.agentBridge.goalQuestion': 'इस पर तब तक काम करें जब तक यह पूरा न हो जाए?',
   'main.agentBridge.groupGoalQuestion': '{name} को इस पर तब तक काम करने दें जब तक यह पूरा न हो जाए?',
