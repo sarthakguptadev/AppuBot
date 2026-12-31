@@ -137,10 +137,10 @@ export function failureMenuItems(f: FailureMenu): MenuItems {
 
 export interface HeaderMenu {
   pinned: boolean;
-  on: { settings: Act; rename: Act; pin: Act; find: Act; copyId: Act };
+  on: { settings: Act; rename: Act; pin: Act; find: Act; copyId: Act; /** deletes the chat on screen (one of the bot's earlier ones; its own chat stays) */ removeChat?: Act };
 }
 
-/** the chat header's bot: its panel's Bot settings, Rename and Pin, Find in chat, Copy bot ID */
+/** the chat header's bot: its panel's Bot settings, Rename and Pin, Find in chat, Copy bot ID, and over an earlier chat Delete chat */
 export function headerMenuItems(h: HeaderMenu): MenuItems {
   return tidy([
     { label: t('sidebar.botSettings'), icon: Settings, onSelect: h.on.settings },
@@ -150,5 +150,6 @@ export function headerMenuItems(h: HeaderMenu): MenuItems {
     sep,
     { label: t('nav.palette.action.find'), icon: Search, shortcut: shortcut('F'), onSelect: h.on.find },
     { label: t('ctx.copyBotId'), icon: Copy, onSelect: h.on.copyId },
+    ...(h.on.removeChat ? [sep, { label: t('chat.header.deleteChat'), icon: Trash2, danger: true, onSelect: h.on.removeChat }] : []),
   ]);
 }

@@ -1,5 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
+import { offeredModels, ownThread, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import { AppsAdd, ArrowLeft, AudioLines, Gauge, Brain, CalendarClock, Check, ChevronRight, GraduationCap, LayoutDashboard, Library, Mail, Store, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
@@ -8,7 +8,7 @@ import { openBot, openThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
 import { chordLabel, chordOf, commandLabel } from '../../lib/keys';
-import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
+import { chatThreadFor, getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
 import { macCall, updateMacSettings } from '../../lib/thisMac';
 import { SETTINGS_PAGES } from '../../features/settings/nav';
@@ -78,7 +78,7 @@ interface Page {
   rows: Row[];
 }
 
-/** the selected bot's threads listed without a query */
+/** the selected bot's earlier chats listed without a query (under their own filter: every one) */
 const RECENT_THREADS = 5;
 /** rows picked lately, listed without a query */
 const RECENT_PICKS = 5;
@@ -198,9 +198,14 @@ const preview = (t: Pick<Thread, 'lastMessagePreview'> | undefined): string => {
   return p ? stripMarkdown(p) : '';
 };
 
-/** The bot's latest chats, listed before anything is typed. */
-export function recentChats<T extends Thread>(threads: readonly T[], botId: string): T[] {
-  return botThreads(threads, botId).slice(0, RECENT_THREADS);
+/**
+ * The bots' earlier chats, the latest activity first: every chat but the one a bot opens on (that is the bot's own row),
+ * a group's or a workflow's (its room, its board).
+ */
+export function earlierChats<T extends Thread>(bots: Bot[], threads: T[]): T[] {
+  const own = new Set(bots.map((b) => chatThreadFor({ bots, threads }, b.id)));
+  return threads.filter((t) => !own.has(t.id) && ownThread(t))
+    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
 }
 
 /** A thread's row: its bot named when `withBot` (a search across bots), else its latest message. */
@@ -330,16 +335,18 @@ function Palette({ onClose }: { onClose: () => void }) {
       // Recent: what was picked here lately, still there to pick (any kind of row)
       const byKey = new Map<string, Row>();
       for (const r of [...botRows, ...groupRows, ...actionRows, ...nestedRows, ...settingRows()]) byKey.set(r.key, r);
-      for (const t of threads) byKey.set(`thread:${t.id}`, threadRow(t, botName(t.botId), t.botId !== selectedBotId));
+      const earlier = earlierChats(bots, threads);
+      for (const t of earlier) byKey.set(`thread:${t.id}`, threadRow(t, botName(t.botId), t.botId !== selectedBotId));
       const recent = recentKeys(picks, Date.now()).flatMap((k) => byKey.get(k) ?? []).filter((r) => r.key !== `thread:${selectedThreadId}`).slice(0, RECENT_PICKS);
       const shown = new Set(recent.map((r) => r.key));
       const fresh = (rows: Row[]) => rows.filter((r) => !shown.has(r.key));
-      const mine = selectedBotId ? recentChats(threads, selectedBotId).map((t) => threadRow(t, botName(t.botId), false)) : [];
+      const chats = filter === 'threads' ? earlier : earlier.filter((t) => t.botId === selectedBotId).slice(0, RECENT_THREADS);
+      const mine = chats.map((t) => threadRow(t, botName(t.botId), t.botId !== selectedBotId));
       return [
         { id: 'recent', label: tr('nav.palette.group.recent'), rows: recent },
         { id: 'bots', label: tr('nav.palette.group.bots'), rows: fresh(botRows) },
         { id: 'groups', label: tr('nav.palette.group.groups'), rows: fresh(groupRows) },
-        { id: 'threads', label: tr('nav.palette.group.threads'), rows: fresh(mine) },
+        { id: 'threads', label: tr('nav.palette.group.threads'), rows: filter === 'threads' ? mine : fresh(mine) },
         { id: 'actions', label: tr('nav.palette.group.actions'), rows: fresh(actionRows) },
       ].filter((g) => g.rows.length);
     }

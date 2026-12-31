@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { PermissionRequest } from '@appubot/protocol';
 import { needOf, waitingAsk } from './needsYou';
 
-const ask = (id: string, botId: string, title: string, resolvedAt?: number) => ({ id, botId, threadId: 't', title, kind: 'other', content: [], options: [], createdAt: 1, ...(resolvedAt ? { resolvedAt } : {}) }) as PermissionRequest;
+const ask = (id: string, threadId: string, title: string, resolvedAt?: number) => ({ id, botId: 'bot', threadId, title, kind: 'other', content: [], options: [], createdAt: 1, ...(resolvedAt ? { resolvedAt } : {}) }) as PermissionRequest;
 
 describe('a row that needs you', () => {
-  it('finds the bot\'s request still waiting', () => {
+  it('finds the chat\'s request still waiting', () => {
     const pending = [ask('a', 'other', 'Delete files'), ask('b', 'appu', 'Send the email', 5), ask('c', 'appu', 'Pay $12')];
     expect(waitingAsk(pending, 'appu')?.id).toBe('c');
     expect(waitingAsk(pending, 'ledger')).toBeUndefined();

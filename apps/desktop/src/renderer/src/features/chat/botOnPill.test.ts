@@ -1,6 +1,6 @@
 /**
  * The chat's header: the bot itself standing on its name, its lowest point on the pill
- * whatever its shape and what it wears, with the dot for another thread's unread reply drawn on the bot.
+ * whatever its shape and what it wears.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,14 +36,7 @@ describe('the bot on its name', async () => {
     }
   });
 
-  it('draws the unread dot on the bot, by the corner of its face', () => {
-    expect(header(ada)).not.toContain('chat-identity-dot');
-    const html = header(ada, { t2: true });
-    expect(html.match(/chat-identity-dot/g)).toHaveLength(1);
-    const orb = html.slice(html.indexOf('chat-identity-orb'), html.indexOf('chat-identity-name'));
-    const at = /class="absolute" style="left:([\d.]+)%;top:([\d.]+)%"><span role="img"/.exec(orb);
-    expect(Number(at?.[1])).toBeGreaterThan(60);
-    expect(Number(at?.[1])).toBeLessThan(90);
-    expect(Number(at?.[2])).toBeLessThan(50);
+  it('has no dot for a reply in another of its chats (its row in the list says so)', () => {
+    expect(header(ada, { t2: true })).not.toContain('bg-unread');
   });
 });

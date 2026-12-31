@@ -1,14 +1,15 @@
 // The bot chat's header: no bar, only the bot itself at the top centre of the chat, its live face standing on its name's
 // pill (chatIdentity.css). Pressing it opens or closes the bot's side panel (⌥⌘B, Settings › Keyboard). The bot's computer sits at the end while it is on, or its live browser. The strip it sits in drags the window. A right click on the bot opens its menu (Bot
-// settings, Rename, Pin, Find in chat, Copy bot ID), and a dot on it marks a reply unread in another thread.
+// settings, Rename, Pin, Find in chat, Copy bot ID; over one of its earlier chats, Delete chat).
 import { useEffect, type MouseEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { BotAvatar, Icon, Tooltip, claimContextMenu, openContextMenu } from '../../components/ui';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import './chatIdentity.css';
 import { ChevronRight, GlobeSimple } from '../../components/ui/icons';
-import { setPinned } from '../../lib/actions';
-import { getState, ui, useStore } from '../../lib/store';
+import { deleteThread, setPinned } from '../../lib/actions';
+import { isLocalId } from '../../lib/outbox';
+import { chatThreadFor, getState, ui, useStore } from '../../lib/store';
 import { closeRightPanel } from '../../components/layout/closeRightPanel';
 import { ChatBack } from '../../components/layout/ChatBack';
 import { commandLabel } from '../../lib/keys';
@@ -31,8 +32,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const work = useWorkMood(bot.id);
   const kind = useWorkKind(bot.id);
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
-  // a bot with a main thread: its threads carry their own marks in the lists, so none dots its name
-  const othersUnread = useStore((s) => !bot.mainThreadId && s.threads.some((x) => x.botId === bot.id && x.id !== thread?.id && !!s.unread[x.id]));
+  // one of its earlier chats, not the one it opens on
+  const earlier = useStore((s) => !!thread && !isLocalId(thread.id) && chatThreadFor(s, bot.id) !== thread.id);
   // its chat opens: the bot waves
   const threadId = thread?.id;
   useEffect(() => { if (threadId) playBotAct(bot.id, 'wave'); }, [threadId]);
@@ -50,10 +51,10 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         pin: () => void setPinned(bot, !bot.pinned),
         find: openFind,
         copyId: () => void navigator.clipboard.writeText(bot.id),
+        ...(earlier && thread ? { removeChat: () => deleteThread(thread.id) } : {}),
       },
     }), { x: e.clientX, y: e.clientY }, bot.name);
   };
-  const dot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="chat-identity-dot ab-dot rounded-full bg-unread" /> : null;
   return (
     <header className="app-header chat-identity drag">
       <h1 className="sr-only">{bot.name}</h1>
@@ -69,7 +70,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           className="chat-identity-btn chat-identity-bot no-drag"
         >
           <span className="chat-identity-orb">
-            <BotAvatar bot={bot} size={52} mood={needsYou ? 'needs-you' : work ?? 'rest'} work={kind}>{dot}</BotAvatar>
+            <BotAvatar bot={bot} size={52} mood={needsYou ? 'needs-you' : work ?? 'rest'} work={kind} />
           </span>
           <span className="chat-identity-name"><span className="chat-identity-label">{bot.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
         </button>
