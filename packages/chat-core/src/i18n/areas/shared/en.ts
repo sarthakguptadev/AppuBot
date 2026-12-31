@@ -954,8 +954,9 @@ export const en = {
   'shared.plan.custom.support': 'A direct line to us for support',
   'shared.plan.seatsOne': '1 user',
   'shared.plan.seatsUpTo': 'Up to {count} users',
-  // a plan card where bots work in the cloud; the first is the small line under a number ("500" "Usage Credits a month")
-  'shared.plan.creditsMonth': 'Usage Credits a month',
+  // a plan card where bots work in the cloud; the first two are the small line under a multiple ("1×" "Base usage", "2.5×" "Starter’s usage")
+  'shared.plan.usageBase': 'Base usage',
+  'shared.plan.usageOf': '{name}’s usage',
   'shared.plan.creditsFor': 'Credits pay for cloud computers and AI',
   'shared.plan.computersAtOnce_one': '{count} cloud computer at once',
   'shared.plan.computersAtOnce_other': '{count} cloud computers at once',
