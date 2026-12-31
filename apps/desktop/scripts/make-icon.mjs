@@ -215,7 +215,7 @@ if (at > 0) {
   }
 }
 // The Mac app's icon, compiled as electron-builder would (its macosIconComposer), so packaging needs no actool: the
-// asset catalog (Assets.car, app icon "Icon") and the icns older macOS shows. actool needs Xcode 26+ on macOS 26+.
+// asset catalog (Assets.car, app icon "Icon"). actool needs Xcode 26+ on macOS 26+.
 const compiled = join(root, 'compiled-icon');
 const work = join(tmpdir(), `appubot-icon-${process.pid}`);
 rmSync(work, { recursive: true, force: true });
@@ -228,7 +228,7 @@ execFileSync('xcrun', [
   '--minimum-deployment-target', '26.0', '--platform', 'macosx',
 ], { stdio: 'ignore' });
 mkdirSync(compiled, { recursive: true });
-for (const file of ['Assets.car', 'Icon.icns']) cpSync(join(work, 'out', file), join(compiled, file));
+cpSync(join(work, 'out', 'Assets.car'), join(compiled, 'Assets.car'));
 // dock-icon.png and dock-icon-dark.png: the Dock pictures the app draws itself (electron/appIcon.ts: a dev run's, and the
 // dark one on macOS before 26), Default and Dark on macOS's icon grid (the 824px tile centred in 1024px
 // with a transparent margin and the Dock's shadow, like every app in the Dock; icon.png fills the whole canvas).
@@ -236,5 +236,12 @@ execFileSync('swift', [join(here, 'pad-icon.swift'), join(root, 'icon.png'), joi
 const darkFull = join(work, 'dark.png');
 writeFileSync(darkFull, iconPicture(BODY_DARK, 1024));
 execFileSync('swift', [join(here, 'pad-icon.swift'), darkFull, join(root, 'dock-icon-dark.png'), '--shadow'], { stdio: 'inherit' });
+// Icon.icns, what older macOS shows: the same picture as the Dock's, at each size
+const iconset = join(work, 'Icon.iconset');
+mkdirSync(iconset);
+for (const size of [16, 32, 128, 256, 512]) for (const scale of [1, 2]) {
+  execFileSync('sips', ['-z', String(size * scale), String(size * scale), join(root, 'dock-icon.png'), '--out', join(iconset, `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`)], { stdio: 'ignore' });
+}
+execFileSync('iconutil', ['-c', 'icns', iconset, '-o', join(compiled, 'Icon.icns')]);
 rmSync(work, { recursive: true, force: true });
 console.log('wrote', bundle, 'icon.svg, icon.png, dock-icon.png, dock-icon-dark.png, the app\'s and README\'s copies and compiled-icon/');

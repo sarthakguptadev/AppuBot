@@ -816,8 +816,6 @@ export default {
   'shared.plan.custom.support': 'Een directe lijn naar ons voor support',
   'shared.plan.seatsOne': '1 gebruiker',
   'shared.plan.seatsUpTo': 'Tot {count} gebruikers',
-  'shared.plan.usageBase': 'basisgebruik',
-  'shared.plan.usageOf': 'het gebruik van {name}',
   'shared.plan.creditsFor': 'Tegoed betaalt voor cloudcomputers en AI',
   'shared.plan.computersAtOnce_one': '{count} cloudcomputer tegelijk',
   'shared.plan.computersAtOnce_other': '{count} cloudcomputers tegelijk',

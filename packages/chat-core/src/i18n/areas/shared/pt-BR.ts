@@ -816,8 +816,6 @@ export default {
   'shared.plan.custom.support': 'Uma linha direta com a gente para suporte',
   'shared.plan.seatsOne': '1 usuário',
   'shared.plan.seatsUpTo': 'Até {count} usuários',
-  'shared.plan.usageBase': 'uso básico',
-  'shared.plan.usageOf': 'o uso do {name}',
   'shared.plan.creditsFor': 'Os créditos pagam os computadores na nuvem e a IA',
   'shared.plan.computersAtOnce_one': '{count} computador na nuvem por vez',
   'shared.plan.computersAtOnce_other': '{count} computadores na nuvem por vez',

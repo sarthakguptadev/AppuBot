@@ -816,8 +816,6 @@ export default {
   'shared.plan.custom.support': 'সাপোর্টের জন্য আমাদের সাথে সরাসরি যোগাযোগ',
   'shared.plan.seatsOne': '1 জন ব্যবহারকারী',
   'shared.plan.seatsUpTo': 'সর্বোচ্চ {count} জন ব্যবহারকারী',
-  'shared.plan.usageBase': 'মূল ব্যবহার',
-  'shared.plan.usageOf': '{name}-এর ব্যবহার',
   'shared.plan.creditsFor': 'ক্রেডিট দিয়ে ক্লাউড কম্পিউটার ও AI-এর খরচ মেটে',
   'shared.plan.computersAtOnce_one': 'একসঙ্গে {count}টি ক্লাউড কম্পিউটার',
   'shared.plan.computersAtOnce_other': 'একসঙ্গে {count}টি ক্লাউড কম্পিউটার',

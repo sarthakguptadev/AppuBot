@@ -762,8 +762,6 @@ export default {
   'shared.plan.custom.support': 'Jalur langsung ke kami untuk dukungan',
   'shared.plan.seatsOne': '1 pengguna',
   'shared.plan.seatsUpTo': 'Hingga {count} pengguna',
-  'shared.plan.usageBase': 'Penggunaan dasar',
-  'shared.plan.usageOf': 'penggunaan {name}',
   'shared.plan.creditsFor': 'Kredit membayar komputer cloud dan AI',
   'shared.plan.computersAtOnce_other': '{count} komputer cloud sekaligus',
   'shared.plan.noMessageLimits': 'Tanpa batas pesan',

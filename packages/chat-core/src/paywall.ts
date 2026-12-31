@@ -10,8 +10,8 @@
  * no React.
  *
  * A card, as the site draws it: its name and badge, the price, the button, one big figure (how much AI it gives next
- * to the first plan of its row, `AI_TIMES`, or next to the plan before it where the catalog says its credits, `gives`),
- * "Everything in Pro, and:", then its rows in groups under small headings.
+ * to the first plan of its row: `AI_TIMES`, or worked out where the catalog says its credits, `gives`), "Everything in Pro, and:", then
+ * its rows in groups under small headings.
  */
 import type { CloudCatalog, CloudInterval, CloudPlanGives, CloudPrice, CloudShape, CloudWorkCatalogPlan } from '@appubot/protocol';
 import { CloudPlanId, CLOUD_CREDIT_BOOST, CLOUD_INCLUDED_MEMBERS, CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, cloudCreditIncludedUsd, cloudPlanSeats } from '@appubot/protocol';
@@ -53,12 +53,8 @@ export interface PaywallCard {
   off: boolean;
   /** what its (disabled) button says while `off`: "Up to 5 members" */
   offText?: string;
-  /** the big figure: how much AI it gives next to the first plan of its row ("2.5×"; absent on a plan no longer offered), or next to the plan before it where the catalog says credits */
+  /** the big figure: how much AI it gives next to the first plan of its row ("2.5×"; absent on a plan no longer offered, or with no credits where the catalog says them) */
   stat?: string;
-  /** the small line under the figure ("Base usage", "Starter’s usage") */
-  statSub?: string;
-  /** the plan the figure is a multiple of ("Starter"; absent on the first) */
-  statOf?: string;
   /** "Everything in Starter, and:" (absent on the first Work card) */
   after?: string;
   /** what the computer is and what the plan gives, as the website's cards say it */
@@ -203,17 +199,12 @@ const computerRows = (s: CloudShape, first: boolean, quotaBytes?: number): PlanR
   ...(first ? [{ icon: 'moonSleep' as const, text: t('shared.plan.sleeps') }, { icon: 'infinity' as const, text: t('shared.plan.noHourLimits') }] : []),
 ];
 /**
- * A plan's figure where the catalog says its credits: how many times the credits of the plan before it in its row, in
- * steps of a half and never rounded up ("1×", "2.5×", "2×"), and what it is a multiple of. A plan before it with no
- * credits is passed over; a plan with none has no figure.
+ * A plan's figure where the catalog says its credits: how many times those of the smallest plan of its row that has
+ * any, in steps of a half and never rounded up ("1×", "2.5×", "5×"). A plan with no credits has none.
  */
-function usageStat(row: ReadonlyArray<{ name: string; gives?: CloudPlanGives | undefined }>, i: number): Pick<PaywallCard, 'stat' | 'statSub' | 'statOf'> {
-  const credits = row[i]?.gives?.credits ?? 0;
-  if (credits <= 0) return {};
-  const before = row.slice(0, i).reverse().find((p) => (p.gives?.credits ?? 0) > 0);
-  if (!before) return { stat: '1×', statSub: t('shared.plan.usageBase') };
-  const times = Math.floor((credits * 2) / before.gives!.credits) / 2;
-  return times > 0 ? { stat: `${times}×`, statSub: t('shared.plan.usageOf', { name: before.name }), statOf: before.name } : {};
+function usageStat(row: ReadonlyArray<{ gives?: CloudPlanGives | undefined }>, g: CloudPlanGives): Pick<PaywallCard, 'stat'> {
+  const least = Math.min(...row.map((p) => p.gives?.credits ?? 0).filter((n) => n > 0));
+  return g.credits > 0 ? { stat: `${Math.floor((g.credits * 2) / least) / 2}×` } : {};
 }
 /**
  * What a plan gives where its bots run in the cloud with computers on demand (the catalog's `gives`): the files, the
@@ -271,7 +262,7 @@ export function personalPaywall(catalog: CloudCatalog | null | undefined, interv
       off: false,
       ...(stat && !p.gives ? { stat } : {}),
       after: afterText(plans[i - 1]?.name ?? FREE_CARD.name),
-      ...(p.gives ? { ...usageStat(plans, i), ...cloudCard(p.gives, p.shape, i === 0, people, p.storageQuotaBytes) } : { groups: [
+      ...(p.gives ? { ...usageStat(plans, p.gives), ...cloudCard(p.gives, p.shape, i === 0, people, p.storageQuotaBytes) } : { groups: [
         { title: t('shared.plan.group.computer'), rows: [...people, ...computerRows(p.shape, i === 0, p.storageQuotaBytes)] },
         {
           title: t('shared.plan.group.ai'),
@@ -325,7 +316,7 @@ export function workPaywall(catalog: CloudCatalog | null | undefined, interval: 
       highlight: best, off,
       ...(off ? { offText: upToMembersText(p.maxMembers) } : {}),
       ...(best ? { badge: { text: paywallBadge('bestValue'), tone: 'accent' as const } } : {}),
-      ...(card ? usageStat(plans, i) : stat ? { stat } : {}),
+      ...(p.gives ? usageStat(plans, p.gives) : stat ? { stat } : {}),
       ...(before ? { after: afterText(before.name) } : {}),
       groups: [
         ...(card ? card.groups : [{ title: t('shared.plan.group.computer'), rows: computerRows(p.shape, !before) },

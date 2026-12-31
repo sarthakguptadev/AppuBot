@@ -762,8 +762,6 @@ export default {
   'shared.plan.custom.support': '直接联系我们获得支持',
   'shared.plan.seatsOne': '1 位用户',
   'shared.plan.seatsUpTo': '最多 {count} 位用户',
-  'shared.plan.usageBase': '基础用量',
-  'shared.plan.usageOf': '{name} 的用量',
   'shared.plan.creditsFor': '点数用于支付云端电脑和 AI',
   'shared.plan.computersAtOnce_other': '同时运行 {count} 台云端电脑',
   'shared.plan.noMessageLimits': '消息数量不限',

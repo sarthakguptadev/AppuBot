@@ -762,8 +762,6 @@ export default {
   'shared.plan.custom.support': 'サポートの直通窓口',
   'shared.plan.seatsOne': 'ユーザー1人',
   'shared.plan.seatsUpTo': '最大{count}人のユーザー',
-  'shared.plan.usageBase': '基本の利用量',
-  'shared.plan.usageOf': '{name}の利用量',
   'shared.plan.creditsFor': 'クレジットはクラウドコンピュータとAIに使えます',
   'shared.plan.computersAtOnce_other': 'クラウドコンピュータを同時に{count}台',
   'shared.plan.noMessageLimits': 'メッセージ数の制限なし',
