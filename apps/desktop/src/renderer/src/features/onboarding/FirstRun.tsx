@@ -113,11 +113,12 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     setFailed(false);
     // its first bot says hello itself: no page explaining it beside this computer's bots
     markCloudWelcomed(cloudCacheKey(team));
+    // before the app is under this: its bots list reads it once, as it comes
+    askHeard(true);
     await switchComputer('cloud', team);
     opening.current = false;
-    if (activeComputer() !== 'cloud') { setFailed(true); return; }
+    if (activeComputer() !== 'cloud') { askHeard(false); setFailed(true); return; }
     track('onboarding_completed', { agent: analyticsAgent(getState().settings?.defaultProviderId), skipped_steps: 0 });
-    askHeard(true);
     saveFirstStep(null);
     void localGateway().call('settings.update', { onboarded: true }).catch(() => undefined);
   }, []);
