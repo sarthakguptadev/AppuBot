@@ -35,6 +35,8 @@ const VERSION = 1;
 export const STATUS_FRESH_MS = 60_000;
 /** a status read after a turn ends waits this long, so a run of turns is one read */
 const STATUS_SOON_MS = 3_000;
+/** the first read failed (no network yet): asked again after this long */
+const STATUS_AGAIN_MS = 20_000;
 /** entries kept per chat on disk (the window reads older ones from the brain) */
 const KEEP_PER_CHAT = 400;
 /** pages of a chat read from the brain the first time it opens (500 entries each) */
@@ -199,6 +201,8 @@ export class CloudBrain {
     this.turns = {};
     this.status = null;
     this.statusAt = 0;
+    // one still on its way is the old way's answer
+    this.statusReading = null;
     this.wire = false;
     this.link = 'idle';
     this.error = undefined;
@@ -327,9 +331,9 @@ export class CloudBrain {
 
   private plan: string | undefined;
 
-  private statusSoon(): void {
+  private statusSoon(ms = STATUS_SOON_MS): void {
     if (this.statusTimer) return;
-    this.statusTimer = setTimeout(() => { this.statusTimer = null; void this.readStatus(true); }, STATUS_SOON_MS);
+    this.statusTimer = setTimeout(() => { this.statusTimer = null; void this.readStatus(true); }, ms);
     (this.statusTimer as { unref?: () => void }).unref?.();
   }
 
@@ -337,10 +341,17 @@ export class CloudBrain {
     const c = this.client;
     if (!c) return Promise.resolve();
     if (!force && this.status && Date.now() - this.statusAt < STATUS_FRESH_MS) return Promise.resolve();
-    return this.statusReading ??= c.status()
+    if (this.statusReading) return this.statusReading;
+    const reading: Promise<void> = c.status()
       .then((s) => { if (this.client !== c) return; this.status = s; this.statusAt = Date.now(); this.changed(false); })
-      .catch((e: unknown) => { this.deps.log.debug('cloud brain: reading its status failed', errMsg(e)); })
-      .finally(() => { this.statusReading = null; });
+      .catch((e: unknown) => {
+        this.deps.log.debug('cloud brain: reading its status failed', errMsg(e));
+        // where the person's bots are is known from it: asked until it has been read once
+        if (this.client === c && !this.status) this.statusSoon(STATUS_AGAIN_MS);
+      })
+      .finally(() => { if (this.statusReading === reading) this.statusReading = null; });
+    this.statusReading = reading;
+    return reading;
   }
 
   private notice(n: BrainNotice): void {

@@ -38,7 +38,7 @@ import { cloudCacheKey, computerDisplayName, computerOfSlot, extraComputers, has
 import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { loadMacRemembered, readRemembered, type RememberedMap } from '../../lib/rememberedData';
-import { oneListOn, realBots } from './oneList';
+import { oneListOn } from './oneList';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
@@ -799,21 +799,10 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
   setState({ conn: local.state, connError: undefined });
 }
 
-/** One list of bots (oneList.ts): the only thing to say is that this computer's bots can come too, once. Settings › Data has it after that. */
-async function offerBring(): Promise<void> {
-  const key = 'bring';
-  if (cloudWelcomedKeys().includes(key)) return;
-  const bots = useRosters.getState().lists[MAC]?.bots ?? await localGateway().call('bots.list', {}).catch(() => null);
-  // not known yet: asked again the next time
-  if (!bots || cloudWelcomedKeys().includes(key)) return;
-  markCloudWelcomed(key);
-  if (realBots(bots).length && activeComputer() === 'cloud' && !getState().modal) ui.openModal({ kind: 'bring-bots' });
-}
-
 /** The first time a cloud is on screen here: what it is, so a fresh one doesn't read as the app reset (CloudWelcome.tsx). */
 function welcomeOnce(team: string | undefined, of: { teamName?: string; name?: string } = {}): void {
   if (IS_WEB) return;
-  if (!team && !of.name && oneListOn(useCloud.getState().view)) { void offerBring(); return; }
+  if (!team && !of.name && oneListOn(useCloud.getState().view)) return;
   const key = cloudCacheKey(team);
   if (cloudWelcomedKeys().includes(key)) return;
   markCloudWelcomed(key);
@@ -886,6 +875,12 @@ async function switchToBrainWire(fromKey: string, from: ComputerId, team?: strin
   } else if (client.snapshot) {
     useCloudLink.setState({ ready: true });
     applyEvent('hello', client.snapshot as Snapshot);
+    // what it said when it connected, which was off screen: bots brought there since aren't in it, so it is asked again
+    if (!IS_WEB && client.state === 'connected') {
+      selfClosed = true;
+      client.close();
+      client.connect();
+    }
   }
 }
 

@@ -228,6 +228,36 @@ describe('the cloud brain over its gateway (the window holds the socket)', () =>
     expect(sockets).toHaveLength(1);
   });
 
+  /** the same brain with its first answer to `/v1/brain` held or failing */
+  const first = (b: CloudBrain, answer: () => Promise<Response>) => {
+    const deps = (b as unknown as { deps: { fetch: typeof fetch } }).deps;
+    const real = deps.fetch;
+    let n = 0;
+    deps.fetch = (async (u: string, i?: RequestInit) => (String(u).endsWith('/v1/brain') && n++ === 0 ? answer() : real(u, i))) as typeof fetch;
+  };
+
+  it('switching ways while the status is on its way reads it again for the new way', async () => {
+    const b = brain();
+    first(b, () => new Promise(() => undefined));
+    b.follow(true);
+    void b.view(true);
+    await vi.advanceTimersByTimeAsync(0);
+    b.follow(true, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(b.snapshot().status?.plan).toBe('free');
+  });
+
+  it('a first status that failed is asked again', async () => {
+    const b = brain();
+    first(b, () => Promise.reject(new Error('offline')));
+    b.follow(true, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(b.snapshot().status).toBeNull();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(b.snapshot().status?.plan).toBe('free');
+    b.stop();
+  });
+
   it('raises no OS notification for a chat (they come over the gateway, as a computer’s do), but reads the status on a plan notice', async () => {
     const b = brain();
     b.follow(true, true);

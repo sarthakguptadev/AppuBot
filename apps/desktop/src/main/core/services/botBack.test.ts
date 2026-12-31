@@ -95,6 +95,23 @@ describe('the bots come back to this computer', () => {
     expect(calls.findIndex((c) => /^cloud .*(update|configure|delete)/.test(c))).toBeGreaterThan(calls.indexOf('here bots.away.takeRooms'));
   });
 
+  it('a chat that ended in an error, or of a bot no longer there, is not at work; one that runs is, by name', async () => {
+    const w = await there();
+    const { p } = ports(w);
+    const cloud = p.cloud!;
+    const at = (status: string, botId = w.bot.id): BackPorts => ({ ...p, cloud: { call: (async (m: MethodName, a: never, o: never) => { const r = await cloud.call(m, a, o); return m === 'threads.list' && !('botId' in (a as object)) ? (r as object[]).map((x) => ({ ...x, status, botId })) : r; }) as typeof cloud.call } });
+    await expect(takeBack(at('running'))).rejects.toThrow('Ada is in the middle of something');
+    await expect(takeBack(at('waiting'))).rejects.toThrow('Ada is in the middle of something');
+    expect(adas(w.mac)).toEqual([]);
+    await takeBack(at('error'));
+    home(w);
+    const x = await there();
+    const q = ports(x);
+    const gone = q.p.cloud!;
+    await takeBack({ ...q.p, cloud: { call: (async (m: MethodName, a: never, o: never) => { const r = await gone.call(m, a, o); return m === 'threads.list' && !('botId' in (a as object)) ? [{ botId: 'bot_gone', status: 'running' }] : r; }) as typeof gone.call } });
+    home(x);
+  });
+
   it('stopped at every step, in every way, then done again', async () => {
     const first = await there();
     const { p, calls } = ports(first);

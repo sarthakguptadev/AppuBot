@@ -830,7 +830,7 @@ export function Sidebar() {
     });
   }, [shape, many, filter, lists, bots, threads, groupsHere, waiting, home]);
   // the person's bots are the account's and none of theirs is here: nothing to stay on this computer for
-  const leave = useStore((s) => home === 'account' && s.hydrated && !s.modal && !s.settingsSection && realBots(s.bots).length === 0 && s.bots.length > 0)
+  const leave = useStore((s) => home === 'account' && s.hydrated && !s.modal && !s.settingsSection && realBots(s.bots).length === 0)
     && !!computers.find((c) => c.current && c.kind === 'local') && computers.some((c) => c.kind === 'cloud' && !c.team && !c.pending);
   useEffect(() => { if (leave) void switchComputer('cloud'); }, [leave]);
   useEffect(() => { if (hydrated && !cloudLoading) sendWaiting(hereKey, bots); }, [hydrated, cloudLoading, hereKey, bots, waiting[hereKey]]);

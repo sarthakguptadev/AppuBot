@@ -89,7 +89,7 @@ export async function takeBack(p: BackPorts, step: (from: string, part: number) 
     for (let i = 1; ; i++) {
       await letGo(p);
       if (cloud) {
-        const busy = new Set((await cloud.call('threads.list', { limit: 1000 })).flatMap((x) => (x.status !== 'idle' ? [x.botId] : [])));
+        const busy = new Set((await cloud.call('threads.list', { limit: 1000 })).flatMap((x) => (x.status === 'running' || x.status === 'waiting' ? [x.botId] : [])));
         const at = (await cloud.call('bots.list', {})).find((b) => busy.has(b.id));
         if (at) throw new Error(p.busy(at.name));
       }

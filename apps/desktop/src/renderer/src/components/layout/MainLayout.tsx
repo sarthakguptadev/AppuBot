@@ -15,6 +15,7 @@ import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
+import { useBringOffer } from '../../features/bring/offer';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
 import { useAgentUpdateNotices } from '../../features/providers/agentUpdates';
 import { useAskNudge } from '../../features/bots/askNudge';
@@ -216,6 +217,7 @@ export function MainLayout() {
   useEffect(watchBackSwipe, []);
   useReadTracking();
   useChatInFront();
+  useBringOffer();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
   useAskNudge();

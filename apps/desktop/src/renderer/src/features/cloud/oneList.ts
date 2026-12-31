@@ -46,6 +46,10 @@ export function useBotsHome(): 'account' | 'here' {
   return useCloud((s) => botsHome(s.view, endsAt, back));
 }
 
+/** Bots of this computer can go to the account's cloud now: a plan runs it, or the free week goes on. */
+export const mayBring = (view: CloudAccountView | null | undefined, endsAt: number | null | undefined, now = Date.now()): boolean =>
+  oneListOn(view) && (ownPlanWorks(view) || (typeof endsAt === 'number' && endsAt > now));
+
 /**
  * The bots can be taken back to this computer now: no plan runs the cloud, and it still has them (the free week going
  * on, or over with `keptUntil`; a plan on hold or ended, whose data is kept).

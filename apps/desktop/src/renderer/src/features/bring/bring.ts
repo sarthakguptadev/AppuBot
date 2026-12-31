@@ -9,14 +9,14 @@
 import { create } from 'zustand';
 import { bytes, ownPlanWorks } from '@appubot/chat-core';
 import { transferLimit, type BotAway, type BotExportLeft, type Exportable, type ExportableBot, type Group, type MessengerKind, type TransferTakes, type Workflow } from '@appubot/protocol';
-import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
+import { activeComputer, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { useBrain } from '../brain/brainStore';
 import { useCloud } from '../cloud/cloudAccount';
-import { cloudClientReady } from '../cloud/cloudClient';
+import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
 import { CLOUD_ITSELF } from '../cloud/names';
-import { oneListOn, setBroughtBack } from '../cloud/oneList';
+import { oneListOn, realBots, setBroughtBack } from '../cloud/oneList';
 import { transferIo } from '../transfer/transferIo';
 import { copyName, initialState, runItem, type GroupPlanItem, type ItemState } from '../transfer/transferPlan';
 import { backRunning, cloudNow, useBack } from './back';
@@ -155,6 +155,9 @@ export async function runBring(): Promise<void> {
     const why = errorMessage(e);
     useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'failed', why } : i)) }));
   }
+  // nothing of theirs is left here: the cloud comes on screen behind this one, so closing it shows the bots
+  const left = await localGateway().call('bots.list', {}).catch(() => null);
+  if (left && !realBots(left).length && activeComputer() === 'local') await switchComputer('cloud').catch(() => undefined);
   useBring.setState({ phase: 'finished' });
   void finishBring();
 }
