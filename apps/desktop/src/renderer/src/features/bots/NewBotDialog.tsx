@@ -1,32 +1,34 @@
 /**
  * Create new bot: one small dialog. The bot as it will look on top (it cheers at each pick), a random name of its own
- * under it (chat-core `randomBotName`; the dice picks another, or type one), the shapes drawn as the bot itself in the
- * chosen colour (LookTile), six to a row, and any characters saved before, under the side panel's own switcher
- * (2026-11-18, the owner's "Shapes, Generate and Image as three options in a switcher, here and wherever the avatar is
- * edited": `PanelTabs`, `LOOK_TABS`): Generate is the look picker's own (`GenerateTab`: describe it, pick one of three),
- * Image crops a photo round and wears it (`ImageTab`); a pick goes back to Shapes with it worn. Then the colours, and on a
- * team's computer Personal or Shared (Personal to start: only its maker sees it). (A Templates tab beside it was taken
- * out on 2026-11-18.)
+ * under it (chat-core `randomBotName`; the dice beside it picks another, or type one), then the look, under the side
+ * panel's own switcher (2026-11-18, the owner's "Shapes, Generate and Image as three options in a switcher, here and
+ * wherever the avatar is edited": `PanelTabs`, `LOOK_TABS`). Each tab fills one area of one height with only what
+ * changes it, so the dialog never moves between them: Shapes has the shapes drawn as the bot itself in the chosen
+ * colour (LookTile) and any characters saved before, what it wears and the colour; Generate is the look picker's own
+ * (`GenerateTab`: describe it, pick one of three) with the colour its drawings take; Image crops a photo round and wears
+ * it (`ImageTab`). A pick goes back to Shapes with it worn. On a team's computer, Personal or Shared under it (Personal
+ * to start: only its maker sees it).
  *
  * The bot starts on Settings' choices for new bots (agent, model, permissions; computer use on) and sets
  * the rest up itself in its first chat (`ChatService.greet`, core `renderIntroPrompt`): a few questions one at a time,
  * what it's for and how they like it done, then it saves the answers itself.
  * Everything else about it is changed afterwards in its side panel.
  *
- * Under the shapes, what it wears (none or an accessory, picked at random like the shape and colour). No title field
- * and no File or link tab here (owner, 18 Dec): a bot from appu.bot is added from its sheet in the Marketplace.
+ * It wears none or an accessory, picked at random like the shape and colour. No title field and no File or link tab here
+ * (owner, 18 Dec): a bot from appu.bot is added from its sheet in the Marketplace.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, LEVEL_MODE_ID, botAccessoriesOf, botShapesOf, type BotAccessory } from '@appubot/protocol';
+import { LEVEL_MODE_ID, botAccessoriesOf, botShapesOf, type BotAccessory } from '@appubot/protocol';
 import { hasTeam, randomBotName, type BotVisibility } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
-import { BotAvatar, Button, Dialog, Icon, SettingsSegmented, cn } from '../../components/ui';
+import { BotAvatar, Button, Dialog, Icon, SettingsSegmented } from '../../components/ui';
 import { createBot } from '../../lib/actions';
 import { getState, ui, useStore } from '../../lib/store';
-import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicker';
-import { accessoryLabel, newBotForm, normalize, randomLook, shapeLabel } from './botForm';
+import { GenerateTab, ImageTab, LOOK_TABS, LookGrid, type LookTab } from './CharacterPicker';
+import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
+import { ColourRow, WearRow } from './LookRows';
 import { LookTile } from './LookTile';
 
 const botNames = () => getState().bots.map((b) => b.name);
@@ -63,6 +65,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const characters = useStore((s) => s.characters);
   const charactersOn = useStore((s) => s.charactersSupported);
   const worn = characterId ? characters.find((c) => c.id === characterId) : undefined;
+  // a phone's width: six looks to a row in place of eight
+  const narrow = useStore((s) => s.narrow);
+  const tile = narrow ? 42 : 44;
   // the preview cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
 
@@ -127,13 +132,15 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
         </>
       }
     >
-      <form onSubmit={create} className="flex flex-col items-center pb-1">
-        <div className="flex h-[112px] shrink-0 items-center justify-center">
-          {worn ? <BotAvatar figure={worn} color={look.color} accessory={look.accessory || null} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} accessory={look.accessory || null} size={96} cheerKey={cheer} />}
+      <form onSubmit={create} className="flex flex-col items-center gap-3 pb-1">
+        <div className="flex h-24 shrink-0 items-center justify-center">
+          {worn ? <BotAvatar figure={worn} color={look.color} accessory={look.accessory || null} size={92} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} accessory={look.accessory || null} size={92} cheerKey={cheer} />}
         </div>
 
-        {/* the name sits under the bot like a caption, a random one to start; the dice picks another */}
-        <div className="relative mt-2 w-full shrink-0">
+        {/* the name sits under the bot like a caption, a random one to start, in a field as wide as it is; the dice beside
+            it picks another */}
+        <div className="relative inline-grid max-w-full min-w-32 shrink-0">
+          <span aria-hidden className="invisible col-start-1 row-start-1 h-control-lg overflow-hidden px-10 text-lead whitespace-pre">{name || t('bots.new.namePlaceholder')}</span>
           <input
             autoFocus
             data-autofocus
@@ -142,75 +149,51 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
             onFocus={(e) => e.currentTarget.select()}
             placeholder={t('bots.new.namePlaceholder')}
             aria-label={t('bots.name')}
+            size={1}
             maxLength={60}
-            className="ab-pill squircle h-control-lg w-full rounded-control bg-transparent px-10 text-center text-lead text-fg outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
+            className="ab-pill squircle col-start-1 row-start-1 h-control-lg w-full min-w-0 rounded-control bg-transparent px-9 text-center text-lead text-fg outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
           />
           <button
             type="button"
             onClick={reroll}
             aria-label={t('bots.new.anotherName')}
-            className="ab-pill ab-press squircle absolute top-1/2 end-1 grid size-control-sm -translate-y-1/2 place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg"
+            title={t('bots.new.anotherName')}
+            className="ab-pill ab-press squircle absolute top-1 end-1 grid size-control-sm place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg"
           >
             <Icon icon={Dice} size={16} />
           </button>
         </div>
 
-        {charactersOn ? <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
-        {/* one height for the three tabs, so the dialog never changes size between them (the shapes scroll inside it
-            once saved characters add rows) */}
-        {/* 4px inside the scroller each way, so a field's focus ring or a tile's outline is never cut at its edge */}
-        <div className="-mx-1 mt-2 h-[196px] w-[calc(100%+8px)] shrink-0 overflow-y-auto p-1">
-        {tab === 'generate' && charactersOn ? (
-          <div className="w-full"><GenerateTab color={look.color} providerId={settings?.defaultProviderId ?? 'claude-code'} modelId={settings?.defaultModelId || undefined} open={open} onPicked={wear} /></div>
-        ) : tab === 'image' && charactersOn ? (
-          <div className="w-full"><ImageTab onPicked={wear} /></div>
-        ) : (
-          <div role="radiogroup" aria-label={t('bots.look.shape')} className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1 max-sm:gap-x-0.5">
-            {shapes.map((s) => (
-              <LookTile key={s} figure={s} color={look.color} size={32} label={shapeLabel(s)} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
-            ))}
-            {charactersOn ? characters.map((c) => (
-              <LookTile key={c.id} figure={c} color={look.color} size={32} label={c.name} selected={c.id === characterId} onClick={() => wear(c.id)} />
-            )) : null}
-          </div>
-        )}
-        </div>
-
-        {accessories.length && !worn?.photo ? (
-          <div role="radiogroup" aria-label={t('bots.look.wears')} className="mt-3 grid w-max shrink-0 grid-cols-7 items-center gap-x-1.5 max-sm:w-full max-sm:justify-items-center max-sm:gap-x-0">
-            <LookTile figure={worn ?? look.shape} color={look.color} size={32} label={accessoryLabel('')} selected={!look.accessory} onClick={() => picked({ accessory: '' })} />
-            {accessories.map((a) => (
-              <LookTile key={a} figure={worn ?? look.shape} color={look.color} accessory={a} size={32} label={accessoryLabel(a)} selected={look.accessory === a} onClick={() => picked({ accessory: a })} />
-            ))}
-          </div>
-        ) : null}
-
-        <div role="radiogroup" aria-label={t('bots.look.colour')} className="mt-4 grid shrink-0 grid-cols-5 gap-2">
-          {BOT_COLORS.map((c) => {
-            const on = look.color.toLowerCase() === c.toLowerCase();
-            return (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={t('bots.look.colourValue', { color: c })}
-                onClick={() => picked({ color: c })}
-                className="flex size-8 items-center justify-center rounded-full outline-none"
-              >
-                <span
-                  style={{ backgroundColor: c }}
-                  className={cn(
-                    'block size-6 rounded-full transition-shadow duration-150',
-                    on && 'shadow-[0_0_0_3px_var(--ab-content),0_0_0_4.25px_color-mix(in_srgb,var(--ab-fg)_45%,transparent)]',
-                  )}
-                />
-              </button>
-            );
-          })}
+        {charactersOn ? <PanelTabs<LookTab> items={LOOK_TABS()} value={tab} onChange={setTab} /> : null}
+        {/* one height for the three tabs, so the dialog never changes size between them */}
+        <div className="flex h-60 w-full shrink-0 flex-col gap-3 max-sm:h-[276px]">
+          {tab === 'image' && charactersOn ? (
+            <ImageTab onPicked={wear} />
+          ) : (
+            <>
+              {tab === 'generate' && charactersOn ? (
+                <GenerateTab color={look.color} providerId={settings?.defaultProviderId ?? 'claude-code'} modelId={settings?.defaultModelId || undefined} open={open} onPicked={wear} />
+              ) : (
+                <>
+                  <LookGrid worn={characterId || look.shape} label={t('bots.look.shape')} className={narrow ? 'grid-cols-[repeat(6,auto)]' : 'grid-cols-[repeat(8,auto)]'}>
+                    {shapes.map((s) => (
+                      <LookTile key={s} figure={s} color={look.color} size={32} tile={tile} label={shapeLabel(s)} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
+                    ))}
+                    {charactersOn ? characters.map((c) => (
+                      <LookTile key={c.id} figure={c} color={look.color} size={32} tile={tile} label={c.name} selected={c.id === characterId} onClick={() => wear(c.id)} />
+                    )) : null}
+                  </LookGrid>
+                  {accessories.length && !worn?.photo ? (
+                    <WearRow figure={worn ?? look.shape} color={look.color} accessories={accessories} value={look.accessory} size={38} tile={tile} onChange={(accessory) => picked({ accessory })} />
+                  ) : null}
+                </>
+              )}
+              <ColourRow value={look.color} onChange={(color) => picked({ color })} />
+            </>
+          )}
         </div>
         {team ? (
-          <div className="mt-4 flex shrink-0 justify-center">
+          <div className="flex w-full shrink-0 justify-center">
             <SettingsSegmented<BotVisibility>
               label={t('shared.bots.visibility')}
               value={visibility}
