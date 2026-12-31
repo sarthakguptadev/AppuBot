@@ -265,6 +265,8 @@ export const en = {
   'tools.price.result': '{amount} per result',
   'tools.price.characters': '{amount} per 1,000 characters',
   'tools.price.from': 'From {price}',
+  'tools.price.free': 'Free',
+  'tools.price.freeThen': 'Free, then from {amount}',
   'tools.remove': 'Remove',
   'marketplace.does.gmail': 'Read, search, draft and send email',
   'marketplace.does.googlecalendar': 'Find free time and schedule events',

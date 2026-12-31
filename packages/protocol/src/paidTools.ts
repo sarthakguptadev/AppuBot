@@ -33,6 +33,8 @@ export const PaidToolSchema = z.object({
   price: PaidToolPriceSchema,
   /** more than one service does it, at their own prices */
   from: z.boolean().optional(),
+  /** where the cheapest is free: the Usage Credits of the cheapest that isn't, which is tried when the free one fails */
+  paidFrom: z.number().optional(),
   /** who does it, each at its price: only where tools were asked for by `slugs` */
   providers: z.array(z.object({ name: z.string(), price: PaidToolPriceSchema })).optional(),
 });

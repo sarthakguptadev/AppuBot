@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '1件 {amount}',
   'tools.price.characters': '1,000文字 {amount}',
   'tools.price.from': '{price}から',
+  'tools.price.free': '無料',
+  'tools.price.freeThen': '無料、その後は{amount}から',
   'tools.remove': '削除',
   'marketplace.does.gmail': 'メールの閲覧、検索、下書き、送信',
   'marketplace.does.googlecalendar': '空き時間を探して予定を作成',

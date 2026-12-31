@@ -242,6 +242,8 @@ export default {
   'tools.price.result': '{amount} por resultado',
   'tools.price.characters': '{amount} por 1.000 caracteres',
   'tools.price.from': 'A partir de {price}',
+  'tools.price.free': 'Grátis',
+  'tools.price.freeThen': 'Grátis, depois a partir de {amount}',
   'tools.remove': 'Remover',
   'marketplace.does.gmail': 'Ler, buscar, redigir e enviar e-mails',
   'marketplace.does.googlecalendar': 'Achar horários e agendar eventos',

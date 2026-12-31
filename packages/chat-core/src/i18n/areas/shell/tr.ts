@@ -242,6 +242,8 @@ export default {
   'tools.price.result': 'Sonuç başına {amount}',
   'tools.price.characters': '1.000 karakter başına {amount}',
   'tools.price.from': 'En az {price}',
+  'tools.price.free': 'Ücretsiz',
+  'tools.price.freeThen': 'Ücretsiz, sonra en az {amount}',
   'tools.remove': 'Kaldır',
   'marketplace.does.gmail': 'E-posta okuma, arama ve gönderme',
   'marketplace.does.googlecalendar': 'Boş zaman bulma ve planlama',

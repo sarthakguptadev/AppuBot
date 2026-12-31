@@ -246,6 +246,8 @@ export default {
   'tools.price.result': '{amount} за результат',
   'tools.price.characters': '{amount} за 1000 символов',
   'tools.price.from': 'От {price}',
+  'tools.price.free': 'Бесплатно',
+  'tools.price.freeThen': 'Бесплатно, затем от {amount}',
   'tools.remove': 'Убрать',
   'marketplace.does.gmail': 'Читать, искать и слать письма',
   'marketplace.does.googlecalendar': 'Находить время для встреч',

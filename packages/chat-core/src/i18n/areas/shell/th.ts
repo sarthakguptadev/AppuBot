@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '{amount} ต่อผลลัพธ์',
   'tools.price.characters': '{amount} ต่อ 1,000 ตัวอักษร',
   'tools.price.from': 'เริ่มต้น {price}',
+  'tools.price.free': 'ฟรี',
+  'tools.price.freeThen': 'ฟรี จากนั้นเริ่มต้น {amount}',
   'tools.remove': 'เอาออก',
   'marketplace.does.gmail': 'อ่าน ค้นหา ร่าง และส่งอีเมล',
   'marketplace.does.googlecalendar': 'หาเวลาว่างและนัดหมายกิจกรรม',

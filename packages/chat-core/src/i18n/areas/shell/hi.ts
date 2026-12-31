@@ -242,6 +242,8 @@ export default {
   'tools.price.result': 'प्रति नतीजा {amount}',
   'tools.price.characters': 'प्रति 1,000 अक्षर {amount}',
   'tools.price.from': 'शुरुआत {price}',
+  'tools.price.free': 'मुफ़्त',
+  'tools.price.freeThen': 'मुफ़्त, फिर शुरुआत {amount}',
   'tools.remove': 'हटाएँ',
   'marketplace.does.gmail': 'ईमेल पढ़ना, खोजना, लिखना और भेजना',
   'marketplace.does.googlecalendar': 'खाली समय ढूँढना और इवेंट तय करना',

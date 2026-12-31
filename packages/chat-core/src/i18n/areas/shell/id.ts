@@ -240,6 +240,8 @@ export default {
   'tools.price.result': '{amount} per hasil',
   'tools.price.characters': '{amount} per 1.000 karakter',
   'tools.price.from': 'Mulai {price}',
+  'tools.price.free': 'Gratis',
+  'tools.price.freeThen': 'Gratis, lalu mulai {amount}',
   'tools.remove': 'Hapus',
   'marketplace.does.gmail': 'Baca, cari, tulis, dan kirim email',
   'marketplace.does.googlecalendar': 'Cari waktu luang, jadwalkan acara',
