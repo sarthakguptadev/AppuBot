@@ -61,6 +61,9 @@ export function creditsRenewal(c: Credits, now = Date.now()): string | undefined
   return t(c.month.next === null ? 'credits.ends' : 'credits.renews', { date: shortDate(c.month.endsAt, now) });
 }
 
+/** Whether the credits someone had are used up. A new account on Free has had none yet: they come as its week begins, with its first chat. */
+export const creditsSpent = (c: Credits | null | undefined): boolean => c?.level === 'empty' && (!!c.month || c.restricted.length > 0);
+
 /** The prompt once nothing is left: a paid plan says when more come, Free (and an ending plan) don't. */
 export function creditsOutText(c: Credits, now = Date.now()): { title: string; detail?: string } {
   const more = c.month && c.month.next !== null ? t('credits.moreOn', { date: shortDate(c.month.endsAt, now) }) : undefined;
