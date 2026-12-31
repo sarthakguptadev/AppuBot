@@ -5,7 +5,8 @@ name: Release
 # "Publish" for a test build: the installers stay on the run's page for a day and nothing is published.
 # The release page lists What's Changed for users, never commit titles: every "Changelog: <line>" in the source's
 # commit messages since the previous release (whose source commit each release keeps in a hidden <!-- source: -->
-# line), plus the notes box (lines split by ";"); with neither, "Fixes and improvements".
+# line), plus the notes box (lines split by ";"); with neither, "Fixes and improvements". A line that begins with
+# "none" ("Changelog: none, groundwork for ...") stays out.
 on:
   workflow_dispatch:
     inputs:
@@ -261,7 +262,7 @@ jobs:
           {
             printf '%s' "$NOTES" | tr ';' '\n'
             echo
-            git log --reverse --no-merges --format='%B' "$range" | sed -n 's/^[Cc]hangelog:[[:space:]]*//p'
+            git log --reverse --no-merges --format='%B' "$range" | sed -n 's/^[Cc]hangelog:[[:space:]]*//p' | sed '/^[Nn]one\([^[:alnum:]]\|$\)/d'
           } | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | { grep -v '^$' || true; } | sed 's/^/- /' > "$RUNNER_TEMP/changes.md"
           {
             echo "## What's Changed"

@@ -31,10 +31,10 @@ describe('which first run shows', () => {
     expect(cloudFirst(own(), null)).toBe(true);
   });
 
-  it('with no answer, what the last catalog said; never heard from, today’s setup', () => {
+  it('with no answer, what the last catalog said; never heard from, the cloud first', () => {
     expect(rememberedCloudFirst()).toBeNull();
-    expect(cloudFirst(null, rememberedCloudFirst())).toBe(false);
-    expect(cloudFirst(out(), rememberedCloudFirst())).toBe(false);
+    expect(cloudFirst(null, rememberedCloudFirst())).toBe(true);
+    expect(cloudFirst(out(), rememberedCloudFirst())).toBe(true);
     rememberCloudFirst(true);
     expect(cloudFirst(out(), rememberedCloudFirst())).toBe(true);
     rememberCloudFirst(false);

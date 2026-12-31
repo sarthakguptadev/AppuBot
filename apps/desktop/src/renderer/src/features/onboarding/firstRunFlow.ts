@@ -9,10 +9,10 @@ import { onBrain } from '@appubot/chat-core';
 import { cloudStage } from './setupFlow';
 
 /**
- * What a launch shows that has never heard from the backend (a first launch with no network): false the setup from
- * before, true this first run with Try again.
+ * What a launch shows that has never heard from the backend (a first launch with no network): true this first run with
+ * Try again, false the setup from before.
  */
-export const UNKNOWN_IS_CLOUD_FIRST = false;
+export const UNKNOWN_IS_CLOUD_FIRST = true;
 
 const SEEN_KEY = 'appubot:cloudFirst';
 const STEP_KEY = 'appubot:firstRun';
