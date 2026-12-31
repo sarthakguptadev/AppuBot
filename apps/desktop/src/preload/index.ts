@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
-import type { AppuBotDesktopApi, GlanceShape } from './api';
+import type { AppuBotDesktopApi, GlanceShape, NotchCalibration } from './api';
 
 const api: AppuBotDesktopApi = {
   getGateway: () => ipcRenderer.invoke('appubot:getGateway'),
@@ -135,6 +135,18 @@ const api: AppuBotDesktopApi = {
     const h = (_e: Electron.IpcRendererEvent, p: { x: number; y: number }) => cb(p);
     ipcRenderer.on('appubot:glancePointer', h);
     return () => ipcRenderer.off('appubot:glancePointer', h);
+  },
+  onGlanceTap: (cb) => {
+    const h = () => cb();
+    ipcRenderer.on('appubot:glanceTap', h);
+    return () => ipcRenderer.off('appubot:glanceTap', h);
+  },
+  notchTaps: () => ipcRenderer.invoke('appubot:notchTaps'),
+  calibrateNotch: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, c: NotchCalibration) => cb(c);
+    ipcRenderer.on('appubot:notchCalibration', h);
+    ipcRenderer.send('appubot:notchCalibrate', true);
+    return () => { ipcRenderer.off('appubot:notchCalibration', h); ipcRenderer.send('appubot:notchCalibrate', false); };
   },
   onHeyAppuOpen: (cb) => {
     const h = () => cb();

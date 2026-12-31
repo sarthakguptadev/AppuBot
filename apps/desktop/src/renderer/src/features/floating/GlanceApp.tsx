@@ -13,7 +13,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useRedu
 import { holdTime, timeAgo } from '@appubot/chat-core';
 import type { BotMood } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
-import { AlertTriangle, ArrowUp, CircleCheck, KeyRound, ListChecks, Mail, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
+import { AlertTriangle, ArrowUp, ChevronUp, CircleCheck, KeyRound, ListChecks, Mail, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
 import { Shimmer } from '../../components/rare/AiStatus';
 import { useBotFill } from '../../lib/botFill';
 import { answerQuestion } from '../../lib/actions';
@@ -60,6 +60,14 @@ const LOOK_MS = 700;
 const LIVELY_MS = 3000;
 
 const OPEN_SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
+/**
+ * Under a finger the island opens and closes on one spring, turned back from wherever it is by the next tap: this long
+ * (s), and shorter the sooner that tap comes.
+ */
+const TAP = { response: 0.385, damping: 0.86, least: 0.11, most: 0.3, quick: 1.25, share: 0.6 };
+const tapSpring = (response: number) => { const w = (2 * Math.PI) / response; return { type: 'spring', stiffness: w * w, damping: 2 * TAP.damping * w, restDelta: 0.1 } as const; };
+/** the light sensor, left of the camera by this share of the housing's width */
+const SENSOR = 0.146;
 const SOFT = [0.25, 0.8, 0.25, 1] as const;
 const OUT = [0.22, 1, 0.36, 1] as const;
 const LIVELY = { type: 'spring', stiffness: 500, damping: 18 } as const;
@@ -529,9 +537,11 @@ export function GlanceApp() {
   const openHeight = islandSize(shape, 'open', { content }).height;
   const w = useMotionValue(target.width);
   const h = useMotionValue(target.height);
+  /** the last open or close was a finger's: how fast it moves */
+  const tapMotion = useRef<number | null>(null);
   useEffect(() => {
     const grows = target.width > w.get() + 0.5 || target.height > h.get() + 0.5;
-    const how = reduced ? { duration: 0 } : grows ? OPEN_SPRING : { duration: 0.42, ease: SOFT, delay: 0.04 };
+    const how = reduced ? { duration: 0 } : tapMotion.current ? tapSpring(tapMotion.current) : grows ? OPEN_SPRING : { duration: 0.42, ease: SOFT, delay: 0.04 };
     const a = animate(w, target.width, how);
     const b = animate(h, target.height, how);
     return () => { a.stop(); b.stop(); };
@@ -556,6 +566,8 @@ export function GlanceApp() {
 
   // hover, leave, press, typing: what keeps it open
   const pinned = useRef(false);
+  /** a finger opened it: it stays until the next tap, Escape or a click elsewhere, wherever the pointer is */
+  const byFinger = useRef(false);
   const pressing = useRef(false);
   const hit = useRef(false);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -564,10 +576,13 @@ export function GlanceApp() {
   wakesRef.current = g.wakes;
   const seenRef = useRef(g.seen);
   seenRef.current = g.seen;
+  const lastTap = useRef(-Infinity);
   const close = useCallback(() => {
+    tapMotion.current = null;
     clearTimeout(leaveTimer.current);
     leaveTimer.current = undefined;
     pinned.current = false;
+    byFinger.current = false;
     setOpen((was) => {
       if (was && Date.now() - openedAt.current >= LOOK_MS) seenRef.current(wakesRef.current.map((x) => x.key));
       return false;
@@ -582,8 +597,8 @@ export function GlanceApp() {
     if (on) {
       clearTimeout(leaveTimer.current);
       leaveTimer.current = undefined;
-      if (!isOpen) setOpen(true);
-    } else if (isOpen && !pinned.current && !leaveTimer.current && !demo?.open) {
+      if (!isOpen) { tapMotion.current = null; setOpen(true); }
+    } else if (isOpen && !pinned.current && !byFinger.current && !leaveTimer.current && !demo?.open) {
       leaveTimer.current = setTimeout(close, LEAVE_MS);
     }
   }, [w, h, close, demo]);
@@ -634,8 +649,22 @@ export function GlanceApp() {
     close();
   }, [close]);
   const onPin = useCallback((on: boolean) => { pinned.current = on; }, []);
-  // the open shortcut: the panel opens here with the caret in the ask box, and stays open while it is typed in
   const [askFocus, setAskFocus] = useState(0);
+  useEffect(() => native().onGlanceTap(() => {
+    const now = performance.now() / 1000;
+    const since = now - lastTap.current;
+    lastTap.current = now;
+    const response = since < TAP.quick ? Math.min(TAP.most, Math.max(TAP.least, since * TAP.share)) : TAP.response;
+    if (live.current.open) { close(); tapMotion.current = response; return; }
+    if (live.current.state === 'none' || live.current.state === 'session') return;
+    tapMotion.current = response;
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = undefined;
+    byFinger.current = true;
+    setOpen(true);
+    setAskFocus((n) => n + 1);
+  }), [close]);
+  // the open shortcut: the panel opens here with the caret in the ask box, and stays open while it is typed in
   useEffect(() => native().onHeyAppuOpen(() => {
     clearTimeout(leaveTimer.current);
     leaveTimer.current = undefined;
@@ -667,6 +696,16 @@ export function GlanceApp() {
             ) : null}
           </AnimatePresence>
         </motion.div>
+        {shape.taps ? (
+          <span
+            className="glance-tap"
+            data-on={open && state !== 'session' ? '' : undefined}
+            style={{ left: WINDOW.width / 2 - shape.notchWidth * SENSOR, top: shape.notchHeight }}
+            aria-hidden
+          >
+            <Icon icon={ChevronUp} size={12} strokeWidth={2.5} />
+          </span>
+        ) : null}
         <motion.span className="glance-ear" data-side="left" style={{ x: leftEar, scale: earScale }} />
         <motion.span className="glance-ear" data-side="right" style={{ x: rightEar, scale: earScale }} />
       </div>

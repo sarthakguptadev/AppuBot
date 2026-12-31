@@ -1576,7 +1576,8 @@ export const SettingsSchema = z.object({
    * opens a small panel to speak to a bot: held, it listens until the keys are let go and sends; tapped, it listens
    * until pressed again. `glance`: the bots at the top of the screen, in a MacBook's notch (one drawn like it on other
    * screens), coming out when one needs you. `dock`: a strip of bots on one edge of the screen
-   * (`dockSide`) whose chats open small beside it. A phone ignores these.
+   * (`dockSide`) whose chats open small beside it. `glanceTap` (off until turned on): on a MacBook that feels it, a
+   * finger's tap on the notch opens the bots there. A phone ignores these.
    */
   floating: z.object({
     talk: z.boolean().default(true),
@@ -1586,7 +1587,10 @@ export const SettingsSchema = z.object({
     dockSide: z.enum(['left', 'right']).default('right'),
     /** `glance` on every screen at once (`all`), or only on the main one */
     glanceScreens: z.enum(['all', 'main']).default('all'),
-  }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all' }),
+    glanceTap: z.boolean().default(false),
+    /** how light a tap counts (`gentle`: the lightest) */
+    glanceTapSensitivity: z.enum(['gentle', 'standard', 'firm']).default('standard'),
+  }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all', glanceTap: false, glanceTapSensitivity: 'standard' }),
   /** Hey Appu, the notch's voice and screen mode (heyAppu.ts): off until `enabled`. Absent: its defaults. */
   heyAppu: HeyAppuSettingsSchema.default(HEY_APPU_SETTINGS_DEFAULTS),
 });

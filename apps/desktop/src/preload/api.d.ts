@@ -7,7 +7,17 @@ export interface RemoteFileRef { computer: string; id: string; name: string; siz
  * Where the bots at the top of the screen sit: in a MacBook's notch (the camera housing's size in px, and `band`, the
  * menu bar's height the island takes when it comes out), or a pill under the top edge.
  */
-export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean }
+export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean; /** a finger's tap on it is felt */ taps?: boolean }
+
+/**
+ * Settings' Calibrate, as the Mac's helper measures it: keeping still, then so many taps and passes `done` (`next`: the
+ * next may come), then the sensitivity it `picked`, or what went wrong.
+ */
+export type NotchCalibration =
+  | { step: 'still' }
+  | { step: 'taps' | 'passes'; done: number; next: boolean }
+  | { picked: 'gentle' | 'standard' | 'firm' }
+  | { failed: 'lid' | 'dark' | 'light' | 'taps' | 'pass' | 'sensors' };
 
 /** The window's side of usage analytics (`AppuBotDesktopApi.analytics`). */
 export interface AnalyticsBridge {
@@ -207,6 +217,12 @@ export interface AppuBotDesktopApi {
   glanceActive(active: boolean): void;
   /** Linux, which forwards no pointer moves to a click-through window: where the pointer is, in the window's px. */
   onGlancePointer(cb: (p: { x: number; y: number }) => void): () => void;
+  /** A finger tapped the MacBook's camera housing: the panel opens, or closes if it was open. */
+  onGlanceTap(cb: () => void): () => void;
+  /** A finger's tap on the notch: whether this Mac has one, and whether taps turned out not to be felt here. */
+  notchTaps(): Promise<{ notch: boolean; missing: boolean }>;
+  /** Finds how light a tap should count here; the taps open nothing meanwhile. Call what it returns to end it. */
+  calibrateNotch(cb: (c: NotchCalibration) => void): () => void;
   /** Hey Appu's open shortcut: open the island's panel with the caret in its ask box */
   onHeyAppuOpen(cb: () => void): () => void;
   /** Hey Appu's talk key went down: this island listens (held: until the keys come up; tapped: until the speech ends). */

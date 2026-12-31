@@ -1,12 +1,21 @@
 import Foundation
 import AppKit
+import HeyAppuCore
 
 // appubot-helper: computer-use helper for AppuBot.
 //   stdin/stdout NDJSON mode:  appubot-helper            (or: appubot-helper --stdio)
 //   one-shot debug mode:       appubot-helper <cmd> '<params json>'
+//   finger taps on the notch:  appubot-helper notch-taps [gentle|standard|firm|calibrate]
 
 signal(SIGPIPE, SIG_IGN)
 setvbuf(stderr, nil, _IONBF, 0)
+
+// its own process: no window server, no permissions, only the Mac's sensors
+if CommandLine.arguments.dropFirst().first == "notch-taps" {
+    setvbuf(stdout, nil, _IONBF, 0)
+    let how = CommandLine.arguments.dropFirst(2).first
+    NotchTaps.run(how.flatMap(NotchTapDetector.Sensitivity.init) ?? .standard, calibrating: how == "calibrate")
+}
 
 let commandQueue = DispatchQueue(label: "appubot.commands", qos: .userInitiated)
 
