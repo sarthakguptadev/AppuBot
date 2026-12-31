@@ -173,7 +173,8 @@ export const BOT_FACE = { visor: { w: 56, h: 32 }, eye: { w: 9, h: 20.5, dx: 9.8
 /** How the body is painted: where down its box its own colour sits, the light on it, and the glow just inside its edge. */
 export const BOT_SKIN = {
   mid: 0.42,
-  gloss: 0.34,
+  /** the soft light on the upper part: none, the lit top tone alone lights it */
+  gloss: 0,
   /** plain finish: the inner edge as white strokes cut to the body, each [width, opacity] (half of a stroke shows) */
   rim: [[10, 0.1], [5, 0.13]],
   /**

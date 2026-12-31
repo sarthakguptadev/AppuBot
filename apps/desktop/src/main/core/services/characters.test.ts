@@ -117,14 +117,14 @@ describe('the library', () => {
   it('keys the Telegram photo by the character’s drawing', () => {
     const c = core.services.characters.list()[0]!;
     const plain = photoKey({ shape: 'hex', color: '#FF7A1F' });
-    expect(plain).toBe('v7:hex:#ff7a1f');
+    expect(plain).toBe('v8:hex:#ff7a1f');
     // what it wears is part of the picture
-    expect(photoKey({ shape: 'hex', color: '#FF7A1F', accessory: 'cap' })).toBe('v7:hex:#ff7a1f:cap');
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', accessory: 'cap' })).toBe('v8:hex:#ff7a1f:cap');
     const worn = photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id }, c);
-    expect(worn).toMatch(new RegExp(`^v7c:${c.id}:`));
+    expect(worn).toMatch(new RegExp(`^v8c:${c.id}:`));
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id }, { ...c, face: { ...c.face, s: 0.4 } })).not.toBe(worn);
     // a chief's picture wears its badge: a new key, so its Telegram bot gets the new picture; other bots' keys stay
-    expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: true })).toBe('v4:chief:v7:hex:#ff7a1f');
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: true })).toBe('v4:chief:v8:hex:#ff7a1f');
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: false })).toBe(plain);
   });
 });

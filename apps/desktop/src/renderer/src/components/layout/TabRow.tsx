@@ -233,7 +233,7 @@ export function TabRow() {
 
   return (
     <header className="tab-row drag">
-      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={36} className="rounded-control" /></span>
+      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={28} className="rounded-control-sm" /></span>
       <RowStart />
       <div ref={list} role="tablist" aria-label={t('tabs.open')} className="tab-row-list">
         {tabs.map(({ id, at }) => <PlaceTab key={id} at={at} {...shell(id)} />)}
