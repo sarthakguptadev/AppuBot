@@ -44,9 +44,9 @@ const svg = (cls: string, inner: string) => '<svg class="ab-bot-svg ' + cls + '"
 
 /**
  * The inside of an avatar's 100×100 stage (above). middle is the body's middle (chat-core botAvatarLook's), which
- * everything turns round. id names its gradients and cuts (unique on the page). pose: the face's pose to draw (facing
- * you by default). finish: how the body is painted (chat-core botFinish; the soft and fuzz finishes need the page to
- * hold chat-core's botFilterDefs). photo: a picture's URL, drawn round in place of the body and face.
+ * everything turns round. id names its gradients and the face's cut (unique on the page). pose: the face's pose to
+ * draw (facing you by default). finish: how the body is painted (chat-core botFinish; the soft and fuzz finishes need
+ * the page to hold chat-core's botFilterDefs). photo: a picture's URL, drawn round in place of the body and face.
  */
 export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: string; pose?: BotFacePose; photo?: string; finish?: BotFinish }): string {
   const { look, middle } = o;
@@ -58,9 +58,8 @@ export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: strin
     shape = '<span class="ab-bot-shape"><span class="ab-bot-photo"><img src="' + attr(o.photo) + '" alt="" draggable="false"></span></span>';
   } else {
     const view = botFace(botFaceGeo(look), o.pose ?? BOT_FACE_REST);
-    const cut = (cid: string, d: string) => '<clipPath id="' + cid + '"><path d="' + attr(d) + '"/></clipPath>';
-    const parts = (look.parts?.parts ?? []).map((p, i) => '<span class="ab-bot-part ab-bot-part-' + p.name + '" style="transform-origin:' + n(p.x) + 'px ' + n(p.y) + 'px">'
-      + svg('ab-bot-skin', '<defs>' + cut(id + '-p' + i, p.d) + '</defs>' + botSkinSvg(look, id, finish, { d: p.d, clip: id + '-p' + i })) + '</span>').join('');
+    const parts = (look.parts?.parts ?? []).map((p) => '<span class="ab-bot-part ab-bot-part-' + p.name + '" style="transform-origin:' + n(p.x) + 'px ' + n(p.y) + 'px">'
+      + svg('ab-bot-skin', botSkinSvg(look, id, finish, { d: p.d })) + '</span>').join('');
     const hull = look.parts ? look.parts.hull : look.body;
     const wear = look.wear;
     const front = wear?.front.length ? svg('ab-bot-front', botWearSvg(wear.front, id + '-f', finish)) : '';
@@ -68,8 +67,7 @@ export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: strin
     shape = '<span class="ab-bot-shape" data-finish="' + finish + '">'
       + (wear?.back.length ? svg('ab-bot-back', botWearSvg(wear.back, id + '-k', finish)) : '')
       + parts
-      + svg('ab-bot-skin ab-bot-hull', '<defs>' + botSkinDefs(look, id) + (look.parts && hull ? cut(id + '-h', hull) : '') + '</defs>'
-        + (hull ? botSkinSvg(look, id, finish, look.parts ? { d: hull, clip: id + '-h' } : {}) : ''))
+      + svg('ab-bot-skin ab-bot-hull', '<defs>' + botSkinDefs(look, id) + '</defs>' + (hull ? botSkinSvg(look, id, finish, { d: hull }) : ''))
       + (wear?.overEyes ? face + front : front + face)
       + '</span>';
   }
