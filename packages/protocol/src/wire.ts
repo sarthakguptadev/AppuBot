@@ -335,14 +335,18 @@ const VaultSaveSchema = VaultItemFieldsSchema.extend({
   secrets: z.object({ password: z.string().max(1000), number: z.string().max(40), cvc: z.string().max(8), key: z.string().max(8192) }).partial().optional(),
 });
 
+/** a language tag ("pt-BR") */
+const Locale = z.string().max(35);
+
 export const Methods = {
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
   /**
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
-   * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
+   * message). Only the bot editors send it; a create without it starts nothing. `locale`: the language of the app it is
+   * made in, for what it says first (a cloud's; a computer leaves it). `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, marketplace: true, shared: true }).partial({ marketplace: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, shared: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, marketplace: true, shared: true }).partial({ marketplace: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, shared: true }).extend({ greet: z.boolean().optional(), locale: Locale.optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
@@ -450,8 +454,9 @@ export const Methods = {
    * of the earlier conversation; the bot's memory comes along). While the current thread has no messages yet it is
    * returned instead. The thread it replaces, when its agent is idle, is asked in the background what to remember
    * (nothing of that shows in its chat), then its agent is let go (a later message there resumes it).
+   * `locale`: the language of the app it is opened in, for what a new bot says first there (a cloud's; a computer leaves it).
    */
-  'threads.start': { params: z.object({ botId: Id }), result: ThreadSchema },
+  'threads.start': { params: z.object({ botId: Id, locale: Locale.optional() }), result: ThreadSchema },
   /** One thread's messages, a page at a time from the newest backwards (conversation order); `before` is the oldest the caller has. */
   'threads.history': {
     params: z.object({ id: Id, before: HistoryCursor.optional(), limit: z.number().int().min(1).max(500).default(100) }),

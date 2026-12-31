@@ -244,7 +244,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
-      const { greet, ...fields } = p;
+      const { greet, locale: _locale, ...fields } = p;
       // on a team's cloud computer the bot belongs to the person whose device made it (its logins, §6.11)
       const bot = s.bots.create(fields, { ...(cx.member ? { memberId: cx.member } : {}) });
       // the new bot says hello and asks what you'd like (only the bot editors ask for this)
