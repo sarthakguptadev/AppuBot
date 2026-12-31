@@ -34,6 +34,8 @@ export interface FloatingOptions {
   focusable: boolean;
   /** macOS window level: over the menu bar and under system alerts (`pop-up-menu`, the notch) or over ordinary windows (`floating`) */
   level?: 'floating' | 'pop-up-menu';
+  /** macOS: a click on it counts while another app is in front, instead of only bringing it the keyboard */
+  firstClick?: boolean;
   /** shown over full-screen apps too (default); off: it steps aside while one has the screen */
   overFullScreen?: boolean;
   onClosed?: () => void;
@@ -62,6 +64,7 @@ export function createFloatingWindow(o: FloatingOptions): BrowserWindow {
     skipTaskbar: true,
     alwaysOnTop: true,
     focusable: o.focusable,
+    acceptFirstMouse: !!o.firstClick,
     title: o.title,
     // macOS: an NSPanel floats over full-screen apps without bringing the app's other windows along, and may sit over
     // the menu bar (the notch) when its frame isn't kept under it

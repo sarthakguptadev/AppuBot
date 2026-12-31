@@ -10,7 +10,9 @@
  * everywhere else. Its page hit-tests its own animated shape (`appubot:glanceHit`), says while it is in use, from the
  * pointer arriving until its close has settled (`appubot:glanceActive`: it isn't moved meanwhile, isn't throttled,
  * and on a Mac holds the keyboard without bringing AppuBot forward), and shows its window only while there are bots
- * (`appubot:floatShow`). The windows sit above the menu bar but under system alerts, and step aside for full-screen
+ * (`appubot:floatShow`). On Linux and a Mac main reads the pointer and tells the page (`appubot:glancePointer`): a Mac's
+ * only as it moves by the housing, or anywhere while the island is in use or taking clicks, so a click on the island counts while another
+ * app is in front (`firstClick`), and a pointer beside the housing opens nothing. The windows sit above the menu bar but under system alerts, and step aside for full-screen
  * apps on their screen, but not for AppuBot's own: with its window full screen they join every full-screen Space.
  *
  * With Hey Appu on (`settings.heyAppu.enabled`) the islands are there even when the bots aren't asked for (then they
@@ -23,7 +25,7 @@ import { ipcMain, screen, type BrowserWindow, type Display } from 'electron';
 import type { Settings } from '@appubot/protocol';
 import { t } from '../core/i18n';
 import { createFloatingWindow } from './floating';
-import { glanceShape, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
+import { glanceShape, nearHousing, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
 import { measureNotches } from './notch';
 import { mainWindow, onMainFullScreen } from './window';
 
@@ -31,8 +33,11 @@ type Screens = Settings['floating']['glanceScreens'];
 
 /** a window: room for the largest open panel */
 const SIZE = { width: 560, height: 680 };
-/** Linux has no forwarded pointer moves for a click-through window: main reads the pointer this often instead */
-const POINTER_MS = 50;
+/**
+ * How often main reads the pointer for the pages. Linux has no forwarded pointer moves for a click-through window; a Mac
+ * forwards them, but not reliably while another app is in front, and then a click on the housing would go through it.
+ */
+const POINTER_MS = process.platform === 'darwin' ? 80 : 50;
 
 interface Island {
   win: BrowserWindow;
@@ -42,6 +47,10 @@ interface Island {
   moveWaiting: boolean;
   /** Hey Appu is listening there (the talk key): it isn't throttled, and on a Mac it hears the keys come up */
   talking: boolean;
+  /** the pointer is on it: its window takes the clicks */
+  hit: boolean;
+  /** where a Mac's page was last told the pointer is, and whether that was by the housing */
+  told: { x: number; y: number; near: boolean } | null;
 }
 
 /** by display id */
@@ -97,13 +106,14 @@ function create(d: Display): void {
     max: SIZE,
     focusable: true,
     level: 'pop-up-menu',
+    firstClick: true,
     overFullScreen,
     onClosed: () => { if (islands.get(d.id)?.win === w) islands.delete(d.id); },
   });
   w.setIgnoreMouseEvents(true, { forward: true });
   w.setContentProtection(hidden);
   w.webContents.setBackgroundThrottling(true);
-  islands.set(d.id, { win: w, displayId: d.id, active: false, moveWaiting: false, talking: false });
+  islands.set(d.id, { win: w, displayId: d.id, active: false, moveWaiting: false, talking: false, hit: false, told: null });
 }
 
 /** The island that speaks for Hey Appu: the last one talked to while it is there, else the main screen's. */
@@ -155,8 +165,10 @@ function registerIpc(): void {
     if (island && d) island.win.webContents.send('appubot:glanceShape', shapeOf(d));
   });
   ipcMain.on('appubot:glanceHit', (e, hit: boolean) => {
-    const w = islandOf(e)?.win;
-    if (!w) return;
+    const island = islandOf(e);
+    if (!island) return;
+    const w = island.win;
+    island.hit = !!hit;
     if (hit) w.setIgnoreMouseEvents(false);
     else w.setIgnoreMouseEvents(true, { forward: true });
   });
@@ -209,6 +221,30 @@ function setOverFullScreen(full: boolean): void {
   }
 }
 
+/**
+ * Tells each page where the pointer is in its window: always on Linux; on a Mac as it moves by the housing, once as it
+ * leaves there, and anywhere while the island is in use or takes the clicks. A pointer that rests isn't told again, so
+ * a panel closed under it (Escape, a bot opened, another app) stays closed.
+ */
+function sendPointer(): void {
+  const p = screen.getCursorScreenPoint();
+  const displays = process.platform === 'darwin' ? screen.getAllDisplays() : [];
+  for (const island of islands.values()) {
+    const { win, told } = island;
+    if (win.isDestroyed() || !win.isVisible()) continue;
+    const b = win.getBounds();
+    const at = { x: p.x - b.x, y: p.y - b.y };
+    if (process.platform === 'darwin') {
+      const d = displays.find((x) => x.id === island.displayId);
+      if (!d || (told?.x === at.x && told.y === at.y)) continue;
+      const near = nearHousing(at, shapeOf(d), SIZE.width);
+      if (!near && !told?.near && !island.active && !island.hit) continue;
+      island.told = { ...at, near };
+    }
+    win.webContents.send('appubot:glancePointer', at);
+  }
+}
+
 function start(): void {
   registerIpc();
   overFullScreen = mainWindow()?.isFullScreen() ?? false;
@@ -216,16 +252,7 @@ function start(): void {
   screen.on('display-added', changed);
   screen.on('display-removed', changed);
   screen.on('display-metrics-changed', changed);
-  if (process.platform === 'linux') {
-    pointerTimer = setInterval(() => {
-      const p = screen.getCursorScreenPoint();
-      for (const { win } of islands.values()) {
-        if (win.isDestroyed() || !win.isVisible()) continue;
-        const b = win.getBounds();
-        win.webContents.send('appubot:glancePointer', { x: p.x - b.x, y: p.y - b.y });
-      }
-    }, POINTER_MS);
-  }
+  if (process.platform === 'linux' || process.platform === 'darwin') pointerTimer = setInterval(sendPointer, POINTER_MS);
   void measure();
 }
 
