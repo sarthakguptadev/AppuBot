@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} ต้องการสร้างกลุ่ม {group}:',
   'main.agentBridge.members': 'สมาชิก: {names}',
   'main.agentBridge.lead': 'ผู้นำ: {name}',
+  'main.tools.ask': '{name} ต้องการใช้ {tool} ไม่เกิน {credits} เครดิต',
+  'main.tools.askList': '{name} ต้องการใช้ {tool} {count} ครั้ง รวมไม่เกิน {credits} เครดิต',
   'main.agentBridge.noLead': 'ไม่มีผู้นำ: ข้อความของคุณจะส่งถึงสมาชิกทุกตัว',
   'main.agentBridge.goalQuestion': 'ทำงานนี้จนกว่าจะเสร็จไหม',
   'main.agentBridge.groupGoalQuestion': 'ให้ {name} ทำงานนี้จนกว่าจะเสร็จไหม',

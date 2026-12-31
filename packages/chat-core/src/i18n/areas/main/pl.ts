@@ -836,6 +836,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} chce utworzyć grupę {group}:',
   'main.agentBridge.members': 'Członkowie: {names}',
   'main.agentBridge.lead': 'Prowadzący: {name}',
+  'main.tools.ask': '{name} chce użyć {tool} za maksymalnie {credits} kredytów.',
+  'main.tools.askList': '{name} chce użyć {tool} {count} razy, łącznie za maksymalnie {credits} kredytów.',
   'main.agentBridge.noLead': 'Bez prowadzącego: Twoje wiadomości trafiają do każdego członka',
   'main.agentBridge.goalQuestion': 'Pracować nad tym do skutku?',
   'main.agentBridge.groupGoalQuestion': 'Pozwolić {name} pracować nad tym do skutku?',

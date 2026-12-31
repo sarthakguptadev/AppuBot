@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} ingin membuat grup, {group}:',
   'main.agentBridge.members': 'Anggota: {names}',
   'main.agentBridge.lead': 'Pemimpin: {name}',
+  'main.tools.ask': '{name} ingin memakai {tool} hingga {credits} kredit.',
+  'main.tools.askList': '{name} ingin memakai {tool} {count} kali, hingga {credits} kredit seluruhnya.',
   'main.agentBridge.noLead': 'Tanpa pemimpin: pesan Anda dikirim ke semua anggota',
   'main.agentBridge.goalQuestion': 'Kerjakan ini sampai selesai?',
   'main.agentBridge.groupGoalQuestion': 'Biarkan {name} mengerjakan ini sampai selesai?',

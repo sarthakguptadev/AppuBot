@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} muốn tạo một nhóm, {group}:',
   'main.agentBridge.members': 'Thành viên: {names}',
   'main.agentBridge.lead': 'Trưởng nhóm: {name}',
+  'main.tools.ask': '{name} muốn dùng {tool} với tối đa {credits} tín dụng.',
+  'main.tools.askList': '{name} muốn dùng {tool} {count} lần, tổng cộng tối đa {credits} tín dụng.',
   'main.agentBridge.noLead': 'Không có trưởng nhóm: tin nhắn của bạn được gửi tới mọi thành viên',
   'main.agentBridge.goalQuestion': 'Làm việc này cho đến khi xong?',
   'main.agentBridge.groupGoalQuestion': 'Để {name} làm việc này cho đến khi xong?',

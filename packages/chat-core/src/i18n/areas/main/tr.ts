@@ -822,6 +822,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} bir grup oluşturmak istiyor, {group}:',
   'main.agentBridge.members': 'Üyeler: {names}',
   'main.agentBridge.lead': 'Lider: {name}',
+  'main.tools.ask': '{name}, {tool} aracını en fazla {credits} krediyle kullanmak istiyor.',
+  'main.tools.askList': '{name}, {tool} aracını {count} kez, toplamda en fazla {credits} krediyle kullanmak istiyor.',
   'main.agentBridge.noLead': 'Lider yok: mesajlarınız her üyeye gider',
   'main.agentBridge.goalQuestion': 'Bitene kadar bunun üzerinde çalışsın mı?',
   'main.agentBridge.groupGoalQuestion': '{name} bitene kadar bunun üzerinde çalışsın mı?',

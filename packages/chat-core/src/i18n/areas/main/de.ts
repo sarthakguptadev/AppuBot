@@ -805,6 +805,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} möchte eine Gruppe erstellen, {group}:',
   'main.agentBridge.members': 'Mitglieder: {names}',
   'main.agentBridge.lead': 'Leitung: {name}',
+  'main.tools.ask': '{name} möchte {tool} für bis zu {credits} Credits nutzen.',
+  'main.tools.askList': '{name} möchte {tool} {count}-mal nutzen, für insgesamt bis zu {credits} Credits.',
   'main.agentBridge.noLead': 'Keine Leitung: Deine Nachrichten gehen an alle Mitglieder',
   'main.agentBridge.goalQuestion': 'Daran arbeiten, bis es erledigt ist?',
   'main.agentBridge.groupGoalQuestion': '{name} daran arbeiten lassen, bis es erledigt ist?',

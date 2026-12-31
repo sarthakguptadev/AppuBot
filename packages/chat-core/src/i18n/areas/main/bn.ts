@@ -822,6 +822,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} একটি গ্রুপ তৈরি করতে চায়, {group}:',
   'main.agentBridge.members': 'সদস্য: {names}',
   'main.agentBridge.lead': 'নেতা: {name}',
+  'main.tools.ask': '{name} সর্বোচ্চ {credits} ক্রেডিটে {tool} ব্যবহার করতে চায়।',
+  'main.tools.askList': '{name} {tool} {count} বার ব্যবহার করতে চায়, মোট সর্বোচ্চ {credits} ক্রেডিটে।',
   'main.agentBridge.noLead': 'কোনো নেতা নেই: আপনার মেসেজ প্রত্যেক সদস্যের কাছে যায়',
   'main.agentBridge.goalQuestion': 'শেষ না হওয়া পর্যন্ত এটি নিয়ে কাজ করবে?',
   'main.agentBridge.groupGoalQuestion': 'শেষ না হওয়া পর্যন্ত {name}-কে এটি নিয়ে কাজ করতে দেবেন?',

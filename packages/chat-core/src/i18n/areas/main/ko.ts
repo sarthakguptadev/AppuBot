@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name}이(가) 그룹 “{group}”을(를) 만들려고 합니다:',
   'main.agentBridge.members': '멤버: {names}',
   'main.agentBridge.lead': '리더: {name}',
+  'main.tools.ask': '{name}이(가) {tool}을(를) 최대 {credits} 크레딧으로 사용하려고 합니다.',
+  'main.tools.askList': '{name}이(가) {tool}을(를) {count}번, 모두 최대 {credits} 크레딧으로 사용하려고 합니다.',
   'main.agentBridge.noLead': '리더 없음: 내 메시지가 모든 멤버에게 갑니다',
   'main.agentBridge.goalQuestion': '끝날 때까지 이 작업을 할까요?',
   'main.agentBridge.groupGoalQuestion': '{name}이(가) 끝날 때까지 이 작업을 하게 할까요?',

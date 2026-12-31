@@ -850,6 +850,8 @@ export default {
   'main.agentBridge.makeGroup': 'يريد {name} إنشاء مجموعة باسم «{group}»:',
   'main.agentBridge.members': 'الأعضاء: {names}',
   'main.agentBridge.lead': 'القائد: {name}',
+  'main.tools.ask': 'يريد {name} استخدام {tool} مقابل ما يصل إلى {credits} من الأرصدة.',
+  'main.tools.askList': 'يريد {name} استخدام {tool} {count} مرة، مقابل ما يصل إلى {credits} من الأرصدة إجمالًا.',
   'main.agentBridge.noLead': 'بلا قائد: تصل رسائلك إلى كل الأعضاء',
   'main.agentBridge.goalQuestion': 'هل يعمل على هذا حتى ينتهي؟',
   'main.agentBridge.groupGoalQuestion': 'هل تترك {name} يعمل على هذا حتى ينتهي؟',

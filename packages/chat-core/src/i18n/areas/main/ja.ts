@@ -815,6 +815,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} がグループ「{group}」を作りたがっています:',
   'main.agentBridge.members': 'メンバー: {names}',
   'main.agentBridge.lead': 'リーダー: {name}',
+  'main.tools.ask': '{name}が{tool}を使おうとしています（最大{credits}クレジット）。',
+  'main.tools.askList': '{name}が{tool}を{count}回使おうとしています（合計で最大{credits}クレジット）。',
   'main.agentBridge.noLead': 'リーダーなし: あなたのメッセージは全メンバーに届きます',
   'main.agentBridge.goalQuestion': '完了するまでこれに取り組みますか？',
   'main.agentBridge.groupGoalQuestion': '{name} に完了するまでこれに取り組ませますか？',

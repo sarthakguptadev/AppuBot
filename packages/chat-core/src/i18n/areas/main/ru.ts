@@ -836,6 +836,8 @@ export default {
   'main.agentBridge.makeGroup': '{name} хочет создать группу «{group}»:',
   'main.agentBridge.members': 'Участники: {names}',
   'main.agentBridge.lead': 'Ведущий: {name}',
+  'main.tools.ask': '{name} хочет использовать {tool}, до {credits} кредитов.',
+  'main.tools.askList': '{name} хочет использовать {tool} {count} раз, всего до {credits} кредитов.',
   'main.agentBridge.noLead': 'Без ведущего: ваши сообщения получают все участники',
   'main.agentBridge.goalQuestion': 'Работать над этим до готовности?',
   'main.agentBridge.groupGoalQuestion': 'Пусть {name} работает над этим до готовности?',
