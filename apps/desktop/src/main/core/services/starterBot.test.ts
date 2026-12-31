@@ -58,6 +58,18 @@ describe('the bot this computer made by itself', () => {
     expect(only(await open(dir)).starter).toBe(true);
   });
 
+  it('stays marked when it only spoke by itself, until what it asked is answered', async () => {
+    const c = await open(root());
+    const threadId = c.services.threads.mainFor(only(c).id).id;
+    const own = (parts: Message['parts'], status: Message['status'] = 'complete'): Message => ({ ...said(threadId), role: 'agent', parts, status });
+    const hear = async (list: Message[]) => { c.ctx.store.threads.setMessages(threadId, list); c.ctx.bus.emit('message.created', list.at(-1)!); await settled(); return only(c).starter; };
+    const failed = own([{ type: 'text', text: 'Authentication required' }], 'error');
+    const asks = { type: 'question' as const, questionId: 'q_1', question: 'What first?', options: ['Plan'] };
+    expect(await hear([failed])).toBe(true);
+    expect(await hear([failed, own([{ type: 'text', text: 'Hi, I’m Appu.' }, asks])])).toBe(true);
+    expect(await hear([failed, own([{ type: 'text', text: 'Hi, I’m Appu.' }, { ...asks, answer: 'Plan' }])])).toBeUndefined();
+  });
+
   for (const [name, act] of ways) {
     it(`${name} makes it the person’s, told to the windows, and it stays theirs`, async () => {
       const dir = root();
