@@ -31,9 +31,6 @@ export const CLOUD_FIRST = 'appu';
 /** someone may write to a bot there while it is packed: packed again, this often at most */
 const TRIES = 3;
 
-/** One with something of the person's in it: all but the cloud's own first bot that nobody used. */
-export const worthTaking = (b: ExportableBot): boolean => b.bot.id !== CLOUD_FIRST || b.chats.messages > 0 || b.routines.count > 0 || b.skills.names.length > 0 || !!b.bot.instructions.trim();
-
 const threadsOf = async (cloud: Side, botId: string) => cloud.call('threads.list', { botId, limit: 200 });
 
 /** What runs by itself of the ones on their way (routines, workflows, messengers) stops there. Done again it changes nothing. */
@@ -96,7 +93,7 @@ export async function takeBack(p: BackPorts, step: (from: string, part: number) 
       const out = await p.pack();
       let first: unknown;
       const done: TakenBack[] = out.failed.map((b) => ({ from: b.id, name: b.name, why: '' }));
-      for (const b of out.bots.filter(worthTaking)) {
+      for (const b of out.bots) {
         try {
           const fileId = await p.carry(b.file, (part) => step(b.bot.id, 0.2 + part * 0.6));
           done.push({ from: b.bot.id, name: b.bot.name, away: await here.call('bots.away.take', { fileId, from: b.bot.id, account }, { timeoutMs: TAKE_MS }) });

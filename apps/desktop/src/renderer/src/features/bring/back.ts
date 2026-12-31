@@ -16,7 +16,7 @@ import { cloudClientReady, switchComputer, useCloudLink } from '../cloud/cloudCl
 import { fileInParts } from '../cloud/fileParts';
 import { setBroughtBack } from '../cloud/oneList';
 import { useRosters } from '../cloud/rosters';
-import { CLOUD_FIRST, takeBack, worthTaking, type BotsOut, type MadeFile } from './backRun';
+import { CLOUD_FIRST, takeBack, type BotsOut, type MadeFile } from './backRun';
 import type { Side } from './bringRun';
 
 export interface BackItem { key: string; name: string; bot?: Bot; character?: ExportableBot['character']; status: 'waiting' | 'running' | 'done' | 'failed'; part: number; why?: string }
@@ -54,7 +54,7 @@ async function pack(): Promise<BotsOut> {
   if (!r.ok || !Array.isArray(out?.bots)) throw new Error(out?.error?.message ?? `HTTP ${r.status}`);
   const made: BotsOut = { bots: out.bots, failed: out.failed ?? [], ...(out.rooms ? { rooms: out.rooms } : {}) };
   // what really comes, now that the cloud has said it
-  useBack.setState((s) => ({ items: made.bots.filter(worthTaking).map((b) => ({ ...s.items.find((i) => i.key === b.bot.id), key: b.bot.id, name: b.bot.name, bot: b.bot, ...(b.character ? { character: b.character } : {}), status: 'running', part: 0.2 })) }));
+  useBack.setState((s) => ({ items: made.bots.map((b) => ({ ...s.items.find((i) => i.key === b.bot.id), key: b.bot.id, name: b.bot.name, bot: b.bot, ...(b.character ? { character: b.character } : {}), status: 'running', part: 0.2 })) }));
   return made;
 }
 
