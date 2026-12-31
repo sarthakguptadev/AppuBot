@@ -292,9 +292,9 @@ describe('plans with Usage Credits', () => {
     work: { ...CATALOG.work!, plans: CATALOG.work!.plans.map((p) => credits(p, p.id === 'team' ? 'pro' : 'ultra')) },
   };
 
-  it('each card says how many times the plan before it, its files and computers at once, and nothing of included Claude, hours or one computer’s size', () => {
+  it('each card says how many times Starter it gives, its files and computers at once, and nothing of included Claude, hours or one computer’s size', () => {
     const v = paywallView(NEW, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 1 });
-    expect(v.cells.map((c) => [c.name, c.stat, c.statSub])).toEqual([['Starter', '1×', 'Base usage'], ['Pro', '2.5×', 'Starter’s usage'], ['Ultra', '2×', 'Pro’s usage']]);
+    expect(v.cells.map((c) => [c.name, c.stat])).toEqual([['Starter', '1×'], ['Pro', '2.5×'], ['Ultra', '5×']]);
     expect(v.cells.map((c) => c.groups.map((g) => [g.title, g.rows.map((r) => r.text)]))).toEqual([
       [['AppuBot Cloud', ['1 user', '12 GB storage', '2 cloud computers at once', 'No message limits']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
       [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
@@ -302,30 +302,28 @@ describe('plans with Usage Credits', () => {
     ]);
   });
 
-  it('the figure follows the catalog’s credits, in halves and never rounded up, against the nearest plan before it that has any', () => {
+  it('the figure follows the catalog’s credits, in halves and never rounded up, against the smallest plan of its row that has any', () => {
     const stats = (...credits: number[]) => {
       const plans = NEW.plans.map((p, i) => ({ ...p, gives: { credits: credits[i]!, computers: 1 } }));
-      return paywallView({ ...NEW, plans }, { mode: 'buy', kind: 'personal', interval: 'yearly', members: 1 }).cells.map((c) => [c.stat, c.statSub]);
+      return paywallView({ ...NEW, plans }, { mode: 'buy', kind: 'personal', interval: 'yearly', members: 1 }).cells.map((c) => c.stat);
     };
-    expect(stats(200, 500, 1000)).toEqual([['1×', 'Base usage'], ['2.5×', 'Starter’s usage'], ['2×', 'Pro’s usage']]);
-    expect(stats(200, 499, 1996).map(([s]) => s)).toEqual(['1×', '2×', '4×']);
-    expect(stats(300, 890, 2669).map(([s]) => s)).toEqual(['1×', '2.5×', '2.5×']);
-    expect(stats(200, 0, 1000)).toEqual([['1×', 'Base usage'], [undefined, undefined], ['5×', 'Starter’s usage']]);
-    expect(stats(0, 500, 1000)).toEqual([[undefined, undefined], ['1×', 'Base usage'], ['2×', 'Pro’s usage']]);
+    expect(stats(200, 500, 1000)).toEqual(['1×', '2.5×', '5×']);
+    expect(stats(200, 499, 1099)).toEqual(['1×', '2×', '5×']);
+    expect(stats(300, 890, 1049)).toEqual(['1×', '2.5×', '3×']);
+    expect(stats(200, 0, 1000)).toEqual(['1×', undefined, '5×']);
+    expect(stats(0, 500, 1000)).toEqual([undefined, '1×', '2×']);
   });
 
-  it('a catalog that says no credits keeps its own figures, with nothing under them', () => {
+  it('a catalog that says no credits keeps its own figures', () => {
     for (const interval of ['monthly', 'yearly'] as const) {
-      const personal = paywallView(CATALOG, { mode: 'buy', kind: 'personal', interval, members: 1 });
-      expect(personal.cells.map((c) => [c.stat, c.statSub, c.statOf])).toEqual([['1×', undefined, undefined], ['2.5×', undefined, undefined], ['5.5×', undefined, undefined]]);
-      const work = paywallView(CATALOG, { mode: 'team', kind: 'work', interval, members: 5 });
-      expect(work.cells.map((c) => [c.stat, c.statSub, c.statOf])).toEqual([['1×', undefined, undefined], ['1.5×', undefined, undefined], ['2×', undefined, undefined]]);
+      expect(paywallView(CATALOG, { mode: 'buy', kind: 'personal', interval, members: 1 }).cells.map((c) => c.stat)).toEqual(['1×', '2.5×', '5.5×']);
+      expect(paywallView(CATALOG, { mode: 'team', kind: 'work', interval, members: 5 }).cells.map((c) => c.stat)).toEqual(['1×', '1.5×', '2×']);
     }
   });
 
   it('a team’s cards say the same beside their member rows', () => {
     const v = paywallView(NEW, { mode: 'team', kind: 'work', interval: 'monthly', members: 5 });
-    expect(v.cells.map((c) => [c.stat, c.statSub])).toEqual([['1×', 'Base usage'], ['2×', 'Team’s usage'], ['1×', 'Business’s usage']]);
+    expect(v.cells.map((c) => c.stat)).toEqual(['1×', '2×', '2×']);
     for (const c of v.cells) expect(texts(c).join(' ')).not.toMatch(/of Claude a month|vCPU|hour/);
     expect(v.cells[0]!.groups.map((g) => g.title)).toEqual(['AppuBot Cloud', 'AI', 'Team']);
   });
@@ -334,7 +332,7 @@ describe('plans with Usage Credits', () => {
     const none: CloudCatalog = { ...NEW, work: { ...NEW.work!, plans: NEW.work!.plans.map((p) => ({ ...p, gives: { credits: 0, computers: p.gives!.computers } })) } };
     const v = paywallView(none, { mode: 'team', kind: 'work', interval: 'monthly', members: 2 });
     for (const c of v.cells) {
-      expect([c.stat, c.statSub]).toEqual([undefined, undefined]);
+      expect(c.stat).toBeUndefined();
       expect(texts(c).join(' ')).not.toMatch(/redit|of Claude a month|vCPU/);
     }
     expect(v.cells[0]!.groups.slice(0, 2).map((g) => g.rows.map((r) => r.text))).toEqual([['20 GB storage', '3 cloud computers at once', 'No message limits'], ['Uses your own ChatGPT, Claude, Grok, Copilot or Cursor plan']]);

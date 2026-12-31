@@ -816,8 +816,6 @@ export default {
   'shared.plan.custom.support': 'Destek için bize doğrudan bir hat',
   'shared.plan.seatsOne': '1 kullanıcı',
   'shared.plan.seatsUpTo': '{count} kullanıcıya kadar',
-  'shared.plan.usageBase': 'Temel kullanım',
-  'shared.plan.usageOf': '{name} kullanımı',
   'shared.plan.creditsFor': 'Krediler bulut bilgisayarlarını ve yapay zekâyı karşılar',
   'shared.plan.computersAtOnce_one': 'Aynı anda {count} bulut bilgisayarı',
   'shared.plan.computersAtOnce_other': 'Aynı anda {count} bulut bilgisayarı',

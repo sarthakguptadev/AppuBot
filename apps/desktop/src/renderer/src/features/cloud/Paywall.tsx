@@ -129,7 +129,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
               off={c.off}
               badge={c.badge?.text}
               price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} trial={c.trial} />}
-              stat={c.stat ? { big: c.stat, ...(c.statSub ? { sub: c.statSub } : {}) } : undefined}
+              stat={c.stat ? { big: c.stat } : undefined}
               after={c.after}
               cta={(
                 <button
