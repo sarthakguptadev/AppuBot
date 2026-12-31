@@ -30,10 +30,12 @@ process.stdin.on('data', (d) => {
     switch (m.method) {
       case 'initialize': send({ id: m.id, result: { userAgent: 'fake' } }); break;
       case 'account/read': send({ id: m.id, result: process.env.FAKE_SIGNED_OUT ? { account: null, requiresOpenaiAuth: true } : { account: { type: 'chatgpt', email: 'a@b.c', planType: process.env.FAKE_PLAN || 'plus' }, requiresOpenaiAuth: true } }); break;
-      case 'thread/realtime/listVoices': send({ id: m.id, result: { voices: { v1: ['cove'], v2: ['alloy', 'marin'], v3: ['marin', 'juniper', 'Bad Voice'], defaultV1: 'cove', defaultV2: 'marin' } } }); break;
+      case 'thread/realtime/listVoices': send({ id: m.id, result: { voices: { v1: ['juniper', 'sol', 'cove', 'Bad Voice'], v2: ['alloy', 'marin'], v3: ['marin', 'juniper', 'Bad Voice'], defaultV1: 'cove', defaultV2: 'marin' } } }); break;
       case 'thread/start': send({ id: m.id, result: { thread: { id: 't1' } } }); break;
       case 'thread/realtime/start':
         send({ id: m.id, result: {} });
+        // the real one refuses a voice its kind of call doesn't have
+        if (p.voice && !['juniper', 'sol', 'cove'].includes(p.voice)) { send({ method: 'thread/realtime/error', params: { threadId: 't1', message: 'realtime voice is not supported for v1' } }); break; }
         if (process.env.FAKE_REFUSE) { send({ method: 'thread/realtime/error', params: { threadId: 't1', message: process.env.FAKE_REFUSE === '404' ? 'unexpected status 404 Not Found: https://chatgpt.com/backend-api/codex/realtime/calls' : 'unexpected status ' + process.env.FAKE_REFUSE + ' Unauthorized' } }); break; }
         send({ method: 'thread/realtime/started', params: { threadId: 't1', realtimeSessionId: 's1', version: 'v3' } });
         send({ method: 'thread/realtime/sdp', params: { threadId: 'other', sdp: 'not ours' } });
@@ -106,17 +108,34 @@ describe('LiveCallService', () => {
     expect(codexVersionOf('nothing')).toBeUndefined();
   });
 
-  it('is available with a new enough Codex, and lists its voices', async () => {
-    const live = await boot();
-    const st = await live.status();
-    expect(st).toEqual({ available: true, codexVersion: '0.174.0', voices: ['marin', 'juniper', 'alloy'] });
+  it('is available with a new enough Codex, and lists the voices a call can be given: none from 0.174.0 on', async () => {
+    let live = await boot({ FAKE_VERSION: '0.154.0' });
+    expect(await live.status()).toEqual({ available: true, codexVersion: '0.154.0', voices: ['juniper', 'sol', 'cove'] });
+    await core.stop();
+    live = await boot({ FAKE_VERSION: '0.173.0' });
+    expect((await live.status()).voices).toEqual(['juniper', 'sol', 'cove']);
+    await core.stop();
+    live = await boot();
+    expect(await live.status()).toEqual({ available: true, codexVersion: '0.174.0', voices: [] });
+  });
+
+  it('starts a call in the voice picked, and in Codex’s own where Codex doesn’t have it or takes none', async () => {
+    for (const [FAKE_VERSION, liveVoice, voice] of [['0.173.0', 'juniper', 'juniper'], ['0.173.0', 'marin', undefined], ['0.173.0', undefined, undefined], ['0.174.0', 'juniper', undefined]] as const) {
+      const live = await boot({ FAKE_VERSION });
+      core.services.settings.update({ voice: { ...core.services.settings.get().voice, liveVoice } });
+      expect((await live.start({ botId: core.services.bots.list()[0]!.id, sdp: 'o' })).sdp).toBe('answer to o');
+      expect(asked().find((l) => l.method === 'thread/realtime/start')!.params!.voice).toBe(voice);
+      // the voice of the person's ChatGPT account is theirs
+      expect(asked().some((l) => l.method?.startsWith('account/voiceSettings'))).toBe(false);
+      await core.stop();
+    }
   });
 
   it('says why not with an old Codex, or none', async () => {
-    let live = await boot({ FAKE_VERSION: '0.141.0' });
+    let live = await boot({ FAKE_VERSION: '0.153.0' });
     let st = await live.status();
     expect(st.available).toBe(false);
-    expect(st).toMatchObject({ reason: 'Update Codex to 0.142.0', codexVersion: '0.141.0' });
+    expect(st).toMatchObject({ reason: 'Update Codex to 0.154.0', codexVersion: '0.153.0' });
     await core.stop();
     live = await boot({}, join(root, 'no-such-codex'));
     st = await live.status();
@@ -126,7 +145,6 @@ describe('LiveCallService', () => {
 
   it('connects a call: Codex locked down, the offer answered, your words heard, the bot spoken, its own turns stopped', async () => {
     const live = await boot();
-    core.services.settings.update({ voice: { ...core.services.settings.get().voice, liveVoice: 'juniper' } });
     const bot = core.services.bots.list()[0]!;
     const { callId, sdp } = await live.start({ botId: bot.id, sdp: 'offer-sdp' });
     expect(sdp).toBe('answer to offer-sdp');
@@ -137,7 +155,7 @@ describe('LiveCallService', () => {
     ]);
     const log = asked();
     const args = log.filter((l) => l.args).at(-1)!.args!;
-    for (const off of ['mcp_servers={}', 'web_search="disabled"', 'features.apps=false', 'features.plugins=false', 'features.shell_tool=false', 'realtime.voice="juniper"']) expect(args).toContain(off);
+    for (const off of ['mcp_servers={}', 'web_search="disabled"', 'features.apps=false', 'features.plugins=false', 'features.shell_tool=false']) expect(args).toContain(off);
     expect(log.find((l) => l.method === 'initialize')!.params).toMatchObject({ capabilities: { experimentalApi: true } });
     expect(log.find((l) => l.method === 'thread/start')!.params).toMatchObject({ ephemeral: true, sandbox: 'read-only', approvalPolicy: 'never' });
     const start = log.find((l) => l.method === 'thread/realtime/start')!.params!;

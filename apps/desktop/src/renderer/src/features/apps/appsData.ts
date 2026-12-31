@@ -3,8 +3,9 @@ import { create } from 'zustand';
 import { isDirectApp, withAppOn, type AppCategory, type AppConnection, type AppToolkit, type AppsStatus, type Bot, type MethodResult } from '@appubot/protocol';
 import { connectedSlugs, teamOfSlot } from '@appubot/chat-core';
 import { call, confirm, updateBot } from '../../lib/actions';
-import { errorMessage, rpc } from '../../lib/gateway';
-import { setState, useStore } from '../../lib/store';
+import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
+import { remember } from '../../lib/remembered';
+import { getState, setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
 import { t as tr } from '../../lib/i18n';
@@ -26,12 +27,26 @@ const cache = new Map<string, { at: number; page: Page }>();
 
 export function clearCatalogCache(): void { cache.clear(); }
 
+/** the lists the Marketplace opens on are kept with a cloud computer's copy too, so after a reload they are there at once */
+const keptAs = (q: CatalogQuery): string | null => (q.search || q.category || (q.slugs && q.slugs !== RECOMMENDED) ? null : `apps:${q.slugs ? 'recommended' : q.limit ?? 'all'}`);
+/** a query's first page as last read, however old */
+function lastPage(q: CatalogQuery): Page | null {
+  const hit = cache.get(JSON.stringify([q, undefined]));
+  if (hit) return hit.page;
+  const key = keptAs(q);
+  const v = key ? getState().remembered[key]?.value as Partial<Page> | undefined : undefined;
+  return v && Array.isArray(v.toolkits) && Array.isArray(v.categories) ? v as Page : null;
+}
+
 async function fetchPage(q: CatalogQuery, cursor?: string): Promise<Page> {
   const k = JSON.stringify([q, cursor]);
   const hit = cache.get(k);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.page;
+  const from = activeComputer();
   const page = await rpc('apps.catalog', { ...q, cursor });
   cache.set(k, { at: Date.now(), page });
+  const kept = cursor ? null : keptAs(q);
+  if (kept && from !== 'local') remember(kept, page, from);
   return page;
 }
 
@@ -58,8 +73,8 @@ export function useCatalog(q: CatalogQuery | null): CatalogList {
   const connected = useStore((s) => s.conn === 'connected');
   const key = q ? JSON.stringify(q) : '';
   const [st, setSt] = useState<Shown>(() => {
-    const hit = q && cache.get(JSON.stringify([q, undefined]));
-    return hit ? shownPage(key, hit.page) : { key: '', toolkits: [], categories: [], loading: !!q };
+    const had = q && lastPage(q);
+    return had ? shownPage(key, had) : { key: '', toolkits: [], categories: [], loading: !!q };
   });
   const [nonce, setNonce] = useState(0);
   const busy = useRef(false);
@@ -71,17 +86,17 @@ export function useCatalog(q: CatalogQuery | null): CatalogList {
   useEffect(() => {
     if (!q) return;
     // asked before: shown at once (even before the gateway is up), and asked again behind it once it's old
-    const hit = cache.get(JSON.stringify([q, undefined]));
-    if (hit && shown.current.key !== key) setSt(shownPage(key, hit.page));
+    const had = lastPage(q);
+    if (had && shown.current.key !== key) setSt(shownPage(key, had));
     if (!connected) return;
     const s = shown.current;
     if (ran.current.key === key && ran.current.nonce === nonce && s.key === key && !s.error) return;
     ran.current = { key, nonce };
     let live = true;
-    if (!hit) setSt({ key, toolkits: [], categories: [], loading: true });
+    if (!had) setSt({ key, toolkits: [], categories: [], loading: true });
     fetchPage(q).then(
-      (p) => { if (live && p !== hit?.page) setSt(shownPage(key, p)); },
-      (e: unknown) => { if (live && !hit) setSt({ key, toolkits: [], categories: [], loading: false, error: errorMessage(e) }); },
+      (p) => { if (live && p !== had) setSt(shownPage(key, p)); },
+      (e: unknown) => { if (live && !had) setSt({ key, toolkits: [], categories: [], loading: false, error: errorMessage(e) }); },
     );
     return () => { live = false; };
     // `key` stands for `q`

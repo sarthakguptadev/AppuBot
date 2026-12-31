@@ -2,7 +2,7 @@
  * Computer use: a ComputerService that serializes actions, enforces pause, emits frames/actions,
  * on top of a pluggable backend - Cua Driver (in-process) or the Swift native helper.
  */
-import { computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type MethodParams, type ScreenControl, type ScreenWait } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps, ImageCodec } from '../context';
 import { errMsg, Mutex, RpcError, sleep, truncate } from '../util';
 import { machineParams, t } from '../i18n';
@@ -10,14 +10,16 @@ import type { HelperTransport } from './nativeHelper';
 import { AgentCursorController } from './agentCursor';
 import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
-import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
-import { CuaBackend, NOTHING_LISTED, findLabel, isWeb, labelBeyond, listsNothing, numbered, numberedLike, someLabels } from './cuaBackend';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
+import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, SecretInto, Shot, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
+import { CuaBackend, NOTHING_LISTED, findField, findLabel, isWeb, labelBeyond, listsNothing, numbered, numberedLike, someLabels } from './cuaBackend';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SECRET_NOTE, SECRET_REFUSED, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, isField, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { asRead, follow, newView, readChanges, readWhole, listShows, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 import { CallTimer, timingLine, type CallTiming, type Hop } from './computerTiming';
 import { ActorLeaseHolder } from './actorLease';
 import { CuaCallError, type CuaCall } from './heyAppu/desktop/ports';
+import { uiaReader } from './heyAppu/desktop/reader';
+import type { UiaReader } from './heyAppu/desktop/uia';
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
 export { NEEDS_WINDOW_HINT, parseDetail, cuaModifier, pngSize, summarizeAction, AGENT_DIM, isBrowserApp, isWebArea, isPressable, launchArgs, findRunningApp } from './computerHelpers';
 export { shownText, isWeb, findLabel, CuaBackend } from './cuaBackend';
@@ -38,6 +40,13 @@ const SETTINGS_URLS = {
  */
 export const QUIET_MS = 1500;
 
+/** A field of a Vault item, as `agent.vault.fill` names it. */
+type VaultField = MethodParams<'agent.vault.fill'>['field'];
+/** The fields of an item whose text is secret and often goes into an ordinary text field: the bot has to name that field. */
+const NAMED_ONLY = new Set<VaultField>(['number', 'cvc', 'otp']);
+/** how long Windows gets to say where an app's password fields are (ms); the first answer waits for the reader to start */
+const PASSWORDS_MS = 4000;
+
 /** Actions that aren't aimed at a window: `app` on them names an app, never a window (see ComputerService.named) */
 const NOT_IN_A_WINDOW = new Set<ComputerAction['type']>(['open_app', 'focus_window', 'screenshot', 'clipboard', 'other']);
 /** a step that sends something off (an Enter, a click): what it brings may take a moment to show */
@@ -46,6 +55,8 @@ const submits = (a: ComputerAction): boolean => a.type === 'click' || a.type ===
 const QUIET_WAIT_MS = 1500;
 /** Steps that press what they land on: the purchase gate looks at these */
 const PRESSES = new Set<ComputerAction['type']>(['click', 'double_click']);
+/** asks the person before a control that spends money is pressed: whether they said yes */
+export type ConfirmPurchase = (threadId: string, label: string) => Promise<boolean>;
 /** How far (in the snapshot's pixels) from a labelled control a click at a point still counts as pressing it */
 const PRESS_REACH = 32;
 /**
@@ -66,6 +77,7 @@ export const SCREEN_WAIT_MS = 10 * 60_000;
 /** your AppuBot computer: a bot that has the screen and made no computer call for this long lets a waiting bot have it */
 export const SCREEN_IDLE_MS = 90_000;
 const GATE_POLL_MS = 200;
+const TURN_ENDED = 'Stopped: the turn ended.';
 const PAUSE_POLL_MS = 200;
 /** a wait the bot asked for ends this long after the window last changed */
 const WAIT_QUIET_MS = 700;
@@ -168,8 +180,8 @@ export class ComputerService {
   readonly control = new ScreenControlHolder();
   /** bots' steps waiting for control to come back or for their turn on the screen, by thread */
   private waits = new Map<string, ScreenWait>();
-  /** ends those waits when their turn ends */
-  private gateStops = new Map<string, () => void>();
+  /** ends those waits when their turn ends (a chat may have several calls waiting) */
+  private gateStops = new Map<string, Set<() => void>>();
   /** your AppuBot computer: the thread whose bot has the screen, and when it last used it (bots take turns: gate) */
   private lease: { threadId: string; lastAt: number } | null = null;
   /** who acts on this computer, Hey Appu or the bots: a bot's call is refused while Hey Appu runs (and the other way) */
@@ -224,6 +236,8 @@ export class ComputerService {
    * raised, real input) and take turns on it; there is no background mode there. A person steps in through live view.
    */
   get onScreenOnly(): boolean { return !!this.ctx.deps.cloud; }
+  /** several bots share this screen, one at a time (not a bot's own, nor the one of a computer that is one bot's) */
+  private get takesTurns(): boolean { return this.onScreenOnly && !this.own && !this.ctx.deps.oneBot; }
   /** background mode as it applies here (never on your AppuBot computer) */
   private get background(): boolean { return !this.onScreenOnly && this.cfg.background; }
 
@@ -253,6 +267,9 @@ export class ComputerService {
       }
     };
   }
+
+  /** Windows: says which fields of an app are password fields, started the first time a password is to be typed */
+  private uia: UiaReader | null = null;
 
   /** the backend starting (`init`), until it is up or has failed */
   private starting: Promise<void> | null = null;
@@ -292,6 +309,7 @@ export class ComputerService {
         defaultDim: () => AGENT_DIM,
         // Wayland: Cua knows only the pointer it moved itself there, so the user's isn't put back after a borrowed step
         restorePointer: process.platform !== 'linux' || !linuxSessionProblem(process.env),
+        ...(process.platform === 'win32' ? { passwordRects: (pid: number) => (this.uia ??= uiaReader('vault')).scan(pid, PASSWORDS_MS) } : {}),
         ...(importCua ? { load: () => importCua('') } : {}),
       }),
     ] : [
@@ -361,29 +379,35 @@ export class ComputerService {
       // done (the turn ended with its final message, not between its steps), the screen stops being recorded: the
       // window streams that made its pictures quick end (macOS's indicator goes off), and AppuBot comes back to the
       // front with the bot's answer, unless the bot worked in the background.
-      this.ctx.s.chat.onTurnCompleted((e) => {
-        const behind = this.behind.delete(e.message?.id ?? '');
-        this.cursor.turnEnded(e.threadId);
-        this.told.delete(e.threadId);
-        // the next turn's first look at a window lists it whole again (the agent may have dropped this turn's from its context)
-        for (const [key, views] of this.views) if (views.delete(e.threadId) && !views.size) this.views.delete(key);
-        if (this.stopWaiting?.threadId === e.threadId) this.stopWaiting.stop();
-        this.gateStops.get(e.threadId)?.();
-        // its turn on the screen is over: the next bot may have it
-        if (this.lease?.threadId === e.threadId) { this.lease = null; this.emitStatus(); }
-        this.actors.turnEnded(e.threadId);
-        if (this.activeThreadId !== e.threadId) return;
-        this.activeThreadId = undefined;
-        this.emitStatus();
-        void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
-        if (!this.background && !behind) this.ctx.deps.showApp?.(e.threadId);
-      });
+      this.ctx.s.chat.onTurnCompleted((e) => this.turnEnded(e.threadId, e.message?.id));
       let background = this.background;
       this.ctx.s.settings.onChange((next) => {
         if (!next.computer.agentCursor) this.cursor.hide();
         if (this.background !== background) { background = this.background; this.emitStatus(); }
       });
     }
+  }
+
+  /**
+   * A chat's turn is over: its cursor, its views of windows, its waits and its turn on the screen go. The chats that
+   * run here say so themselves; whoever runs a chat elsewhere and only sends its steps here calls it.
+   */
+  turnEnded(threadId: string, messageId?: string): void {
+    const behind = this.behind.delete(messageId ?? '');
+    this.cursor.turnEnded(threadId);
+    this.told.delete(threadId);
+    // the next turn's first look at a window lists it whole again (the agent may have dropped this turn's from its context)
+    for (const [key, views] of this.views) if (views.delete(threadId) && !views.size) this.views.delete(key);
+    if (this.stopWaiting?.threadId === threadId) this.stopWaiting.stop();
+    for (const stop of this.gateStops.get(threadId) ?? []) stop();
+    // its turn on the screen is over: the next bot may have it
+    if (this.lease?.threadId === threadId) { this.lease = null; this.emitStatus(); }
+    this.actors.turnEnded(threadId);
+    if (this.activeThreadId !== threadId) return;
+    this.activeThreadId = undefined;
+    this.emitStatus();
+    void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
+    if (!this.background && !behind) this.ctx.deps.showApp?.(threadId);
   }
 
   private async refreshInputMonitoring(): Promise<void> {
@@ -439,19 +463,22 @@ export class ComputerService {
    * computer call for SCREEN_IDLE_MS). The waits show in the status (`waits`: "Paused while you're in control",
    * "Waiting for the screen") and end with the turn. Returns a line for the bot when it waited.
    */
-  private async gate(threadId: string | undefined): Promise<string | undefined> {
+  private async gate(threadId: string | undefined, over?: () => boolean): Promise<string | undefined> {
     if (!threadId) return undefined;
     const start = Date.now();
     let stopped = false;
     let last: { kind: ScreenWait['for']; who: string } | undefined;
-    this.gateStops.set(threadId, () => { stopped = true; });
+    const stop = (): void => { stopped = true; };
+    const stops = this.gateStops.get(threadId) ?? new Set();
+    this.gateStops.set(threadId, stops.add(stop));
     try {
       for (;;) {
+        // also when the screen came free in the meantime: a step whose turn ended while it waited is never made
+        if (stopped || over?.()) throw new RpcError('stopped', TURN_ENDED);
         const c = this.control.current();
         const idle = this.screenIdleMs ?? SCREEN_IDLE_MS;
-        const other = this.onScreenOnly && !this.own && this.lease && this.lease.threadId !== threadId && Date.now() - this.lease.lastAt < idle ? this.lease : null;
+        const other = this.takesTurns && this.lease && this.lease.threadId !== threadId && Date.now() - this.lease.lastAt < idle ? this.lease : null;
         if (!c && !other) break;
-        if (stopped) throw new RpcError('stopped', 'Stopped: the turn ended.');
         const kind: ScreenWait['for'] = c ? 'control' : 'screen';
         const who = c ? c.name : this.botName(other!.threadId);
         const limit = kind === 'control' ? (this.controlWaitMs ?? CONTROL_WAIT_MS) : (this.screenWaitMs ?? SCREEN_WAIT_MS);
@@ -469,14 +496,18 @@ export class ComputerService {
         await sleep(GATE_POLL_MS);
       }
     } finally {
-      this.gateStops.delete(threadId);
-      if (this.waits.delete(threadId)) this.emitStatus();
+      // the chat's other calls, and one of its next turn, keep their wait
+      stops.delete(stop);
+      if (!stops.size) {
+        this.gateStops.delete(threadId);
+        if (this.waits.delete(threadId)) this.emitStatus();
+      }
     }
     if (!this.own) {
       const got = this.actors.acquire({ kind: 'bot', name: this.botName(threadId), threadId });
       if (!got.ok) throw new RpcError('screen_busy', `${got.holder.name} is using the computer. Try again in a while.`);
     }
-    if (this.onScreenOnly && !this.own) {
+    if (this.takesTurns) {
       const fresh = this.lease?.threadId !== threadId;
       this.lease = { threadId, lastAt: Date.now() };
       if (fresh) this.emitStatus();
@@ -828,15 +859,19 @@ export class ComputerService {
     return `${msg} - Screen Recording permission is not granted to AppuBot (System Settings → Privacy & Security → Screen Recording).`;
   }
 
-  /** `look`: what comes back after a step that changes the window (default: its picture). */
-  async act(action: ComputerAction, threadId?: string, look?: Look): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
+  /**
+   * `look`: what comes back after a step that changes the window (default: its picture). `confirm`: `purchaseGate`.
+   * `stop`: whether nobody waits for it any more; a step that hasn't begun then never does.
+   */
+  async act(action: ComputerAction, threadId?: string, look?: Look, opts: { stop?: () => boolean; confirm?: ConfirmPurchase } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
-    const refused = await this.purchaseGate([action], threadId);
+    const refused = await this.purchaseGate([action], threadId, opts.confirm);
     if (refused) return { ok: false, text: refused };
     const since = performance.now();
-    const waited = await this.gate(threadId);
+    const waited = await this.gate(threadId, opts.stop);
     return this.mutex.run(async () => {
+      if (opts.stop?.()) throw new RpcError('stopped', TURN_ENDED);
       this.call++;
       this.setBusy(true, threadId);
       this.startTiming(action.type, since);
@@ -855,15 +890,16 @@ export class ComputerService {
    * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
    * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken. A step names
    * its control by label or element, or by a point, which is read as the labelled control within reach of it in the
-   * window's last snapshot (the one the bot aimed with). Returns what the bot is told when the person says no.
+   * window's last snapshot (the one the bot aimed with). `confirm` asks them where the chat runs elsewhere. Returns
+   * what the bot is told when the person says no.
    */
-  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined): Promise<string | undefined> {
+  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined, confirm: ConfirmPurchase = (id, label) => this.ctx.s.chat.confirmPurchase(id, label)): Promise<string | undefined> {
     let at: { pid: number; windowId: number } | undefined;
     for (const s of steps) {
       if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
       const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
       if (!label || !isPurchaseLabel(label)) continue;
-      if (threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+      if (threadId && (await confirm(threadId, label))) return undefined;
       return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
     }
     return undefined;
@@ -916,19 +952,25 @@ export class ComputerService {
 
   /**
    * Types a Vault item into a window for a bot (`agent.vault.fill`): a typing step with no look afterwards, its text
-   * masked wherever the step is reported, and a failure's message kept free of it.
+   * masked wherever the step is reported, and a failure's message kept free of it (`text` of one that worked: see SECRET_NOTE). `field`: which field of the item it
+   * is. A password goes into a password field only, a card's number or a code into a text field the bot named, and any
+   * other field into a text field when the bot named one (see secretField); else the step fails and says what to do.
+   * Where a field can't be checked, the first two are not typed, and the rest go in as any text does.
    */
-  async typeSecret(action: ComputerAction, threadId: string): Promise<{ ok: boolean; text?: string }> {
+  async typeSecret(action: ComputerAction, threadId: string, field: VaultField = 'password'): Promise<{ ok: boolean; text?: string }> {
+    const named = action.label !== undefined || action.element !== undefined;
+    if (!named && NAMED_ONLY.has(field)) return { ok: false, text: 'Name the field it goes into, by label or element: nothing was typed. Look at the window for it.' };
     await this.whenReady();
-    this.ensureUsable();
+    // what is no secret goes in the way any text does where a field can't be checked
+    const checks = !!this.ensureUsable().passwordFields;
+    const into: SecretInto | undefined = field === 'password' ? 'password' : named && (checks || NAMED_ONLY.has(field)) ? 'field' : undefined;
     await this.gate(threadId);
     return this.mutex.run(async () => {
       this.call++;
       this.setBusy(true, threadId);
       try {
-        const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0 });
-        const secret = action.text ?? '';
-        return { ok: r.ok, text: r.ok ? undefined : (secret ? (r.text ?? '').split(secret).join('••••••') : r.text) };
+        const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0 }, into ? { into } : {});
+        return { ok: r.ok, text: r.ok && !Object.values<string | undefined>(SECRET_NOTE).includes(r.text) ? undefined : r.text };
       } finally {
         this.usedScreen(threadId);
         this.setBusy(false);
@@ -943,13 +985,13 @@ export class ComputerService {
    * stays this bot's for the whole batch, so another bot's actions can't land in between. A step aimed at a label
    * that the step before is still bringing up waits a moment for it, and a step can wait for something to show.
    */
-  async batch(steps: ComputerAction[], look: Look, threadId?: string, opts: { stop?: () => boolean } = {}): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
+  async batch(steps: ComputerAction[], look: Look, threadId?: string, opts: { stop?: () => boolean; confirm?: ConfirmPurchase } = {}): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
-    const refused = await this.purchaseGate(steps, threadId);
+    const refused = await this.purchaseGate(steps, threadId, opts.confirm);
     if (refused) return { ok: false, done: 0, text: refused };
     const since = performance.now();
-    const waited = await this.gate(threadId);
+    const waited = await this.gate(threadId, opts.stop);
     return this.mutex.run(async () => {
       this.call++;
       this.setBusy(true, threadId);
@@ -1470,13 +1512,57 @@ export class ComputerService {
   }
 
   /**
+   * The field of a window a saved item's text goes into, as a token of a snapshot taken now: the one the bot named by
+   * label or number, or for a password the only password field that shows. Fields only: a heading or a caption with the
+   * same words is passed over, and the window is looked at again for a moment, as a page may still be bringing its
+   * fields up. Rejects, saying what to do, when there is no such field.
+   */
+  private async secretField(a: ComputerAction, key: string | undefined, into: SecretInto, threadId: string | undefined, call: { waited: number }): Promise<ComputerAction> {
+    const backend = this.backend;
+    if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Typing a saved item needs the window: give pid and window_id.');
+    if (!backend?.windowSnapshot || !backend.passwordFields) throw new Error(SECRET_REFUSED.unread);
+    const { pid, windowId } = a;
+    if (threadId) await this.raiseFor(a);
+    let scrolled = false;
+    let g: WindowGeometry | undefined;
+    for (const until = Date.now() + (this.labelWaitMs ?? LABEL_WAIT_MS); ;) {
+      let snap = await this.snapshot(pid, windowId);
+      if (snap.capped) snap = await this.snapshot(pid, windowId, { maxElements: MOST_ELEMENTS, timeoutMs: MOST_ELEMENTS_MS });
+      g = snap.geometry;
+      const fields = [...g.elements].filter(([, e]) => isField(process.platform, e.role)).map(([token, e]) => ({ token, role: e.role, pt: e.pt }));
+      // the number as this bot read it (alone, or as the end of a token), followed into this snapshot
+      const v = this.views.get(key)?.get(threadId ?? '');
+      const n = /(?:^|:)(\d+)$/.exec(a.element ?? '')?.[1];
+      const numbered = n === undefined ? undefined : v?.rows ? v.tokens.get(n) : `${g.snapshotId ?? ''}:${n}`;
+      const about = a.element === undefined ? fields : fields.filter((f) => f.token === numbered);
+      const kind = into === 'field' ? new Set(about.map((f) => f.token))
+        : await backend.passwordFields(pid, windowId, about).catch((e) => { this.ctx.log.debug('password fields could not be read', errMsg(e)); throw new Error(SECRET_REFUSED.unread); });
+      const hit = a.element === undefined ? findField(g, kind, a.label, into === 'password') : numbered !== undefined && kind.has(numbered) ? { token: numbered } : undefined;
+      if (hit && 'which' in hit) throw new Error(`More than one password field has "${truncate(a.label!, 80)}" in its label (${hit.which.slice(0, 4).map((l) => `"${truncate(l, 80)}"`).join(', ')}), so nothing was typed. Say which one, by its whole label or by element.`);
+      if (hit) return { ...a, label: undefined, element: hit.token };
+      if (a.label !== undefined && !scrolled && labelBeyond({ ...g, elements: new Map([...g.elements].filter(([, e]) => isField(process.platform, e.role))) }, a.label, true)) {
+        scrolled = true;
+        await this.scrollTo({ type: 'scroll', pid, windowId, front: a.front }, {}, a.label, undefined, threadId, call).catch(() => undefined);
+        continue;
+      }
+      if (Date.now() >= until) break;
+      await sleep(WAIT_WALK_MS);
+    }
+    if (listsNothing(g)) throw new Error(SECRET_REFUSED.unread);
+    if (a.label === undefined && a.element === undefined) throw new Error('There is not exactly one password field in this window, so nothing was typed. Look at the window again and name the password field by label or element.');
+    if (a.element !== undefined) throw new Error(SECRET_REFUSED[into]);
+    throw new Error(`No ${into === 'password' ? 'password field' : 'field'} labelled "${truncate(a.label!, 80)}" is in this window${findLabel(g, a.label!, process.platform) ? ' (only other things with those words)' : ''}, so nothing was typed. Look at the window again and name the field by label or element. If it comes after a Next button, press that first.`);
+  }
+
+  /**
    * One action, with the computer already this caller's. `look`: wait for the app to draw and return a view of the
    * window after it (see Look; a batch only looks at the end). `call`: the call's budget for waiting until the user
    * pauses (background mode). `o.patient`: a label that isn't in the window yet is waited for a moment (a batch's
    * later steps). `o.placed`: x/y are pixels of the window's newest snapshot already, not of the bot's picture.
+   * `o.into`: a saved item's text, for a field of that kind only (see secretField and ActOptions.into).
    * Never throws: a failure comes back as `ok: false`.
    */
-  private async step(action: ComputerAction, threadId: string | undefined, look: false | Exclude<Look, 'none' | 'auto'>, call: { waited: number }, o: { patient?: boolean; placed?: boolean; rested?: Promise<unknown> } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened; waited?: boolean; lines?: number }> {
+  private async step(action: ComputerAction, threadId: string | undefined, look: false | Exclude<Look, 'none' | 'auto'>, call: { waited: number }, o: { patient?: boolean; placed?: boolean; rested?: Promise<unknown>; into?: SecretInto } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened; waited?: boolean; lines?: number }> {
     if (action.pid === undefined && action.windowId === undefined && action.app && !NOT_IN_A_WINDOW.has(action.type)) {
       try { action = await this.named(action); } catch (e) { return { ok: false, text: errMsg(e), ev: action }; }
     }
@@ -1569,7 +1655,8 @@ export class ComputerService {
         // a label further along a list was scrolled into view for this step: the bot hears of it
         let broughtUp = false;
         const aimed = action.label;
-        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, !!o.patient, call, () => { broughtUp = true; }, fresh);
+        if (o.into) ev = action = await this.secretField(action, key, o.into, threadId, call);
+        else if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, !!o.patient, call, () => { broughtUp = true; }, fresh);
         // bots act on app windows only; whole-screen pointer events would move the user's own mouse
         if (threadId && NEEDS_WINDOW.has(action.type) && !key && !action.element) throw new Error(NEEDS_WINDOW_HINT);
         // typing and keys with no window go to the app in front, which is the user's own in background mode
@@ -1594,7 +1681,7 @@ export class ComputerService {
         try {
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
           if (key) this.touched.set(key, 'input');
-          const r = await this.hop('input', () => backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}), ...(o.rested ? { rested: o.rested } : {}) }));
+          const r = await this.hop('input', () => backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}), ...(o.rested ? { rested: o.rested } : {}), ...(o.into ? { into: o.into } : {}) }));
           text = broughtUp ? `Scrolled until "${aimed}" showed. ${r.text ?? ''}`.trim() : r.text || undefined;
           opened = r.opened;
           lines = r.lines;
@@ -1632,7 +1719,9 @@ export class ComputerService {
       this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: true, summary: summarizeAction(ev, t), ...(point ? { point } : {}), ...(key ? { target: { pid: action.pid!, windowId: action.windowId! } } : {}) });
       return { ok: true, frame, text, ev, opened, ...(waited ? { waited } : {}), ...(lines !== undefined ? { lines } : {}) };
     } catch (e) {
-      const msg = action.type === 'screenshot' || action.type === 'wait' ? this.screenshotHint(errMsg(e)) : errMsg(e);
+      const said = action.type === 'screenshot' || action.type === 'wait' ? this.screenshotHint(errMsg(e)) : errMsg(e);
+      // a failure may quote what it couldn't type
+      const msg = action.secret && action.text ? said.split(action.text).join('••••••') : said;
       this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: false, summary: msg.slice(0, 300) });
       return { ok: false, text: msg, ev };
     }
@@ -1653,7 +1742,7 @@ export class ComputerService {
   /** A bot's own screen going to sleep (its display stops): its backend ends, and `init` starts it again on the next use. */
   async sleep(): Promise<void> {
     await this.whenReady(5000);
-    for (const stop of this.gateStops.values()) stop();
+    for (const all of this.gateStops.values()) for (const stop of all) stop();
     this.cursor.hide();
     await this.backend?.shutdown().catch(() => undefined);
     this.backend = null;
@@ -1670,7 +1759,9 @@ export class ComputerService {
     // a backend still starting is stopped once it is up, not left running
     await this.whenReady(5000);
     this.control.shutdown();
-    for (const stop of this.gateStops.values()) stop();
+    this.uia?.stop();
+    this.uia = null;
+    for (const all of this.gateStops.values()) for (const stop of all) stop();
     this.cursor.hide();
     await this.backend?.shutdown().catch(() => undefined);
     this.backend = null;

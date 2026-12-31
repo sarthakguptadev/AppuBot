@@ -36,6 +36,7 @@ vi.mock('../../lib/gateway', () => ({
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
 vi.mock('../../lib/native', () => ({
+  ownLink: (link: string) => link,
   native: () => ({
     openExternal: async (url: string) => { h.opened.push(url); },
     showApp: () => { h.shown++; },
@@ -81,7 +82,7 @@ describe('Apps on the cloud computer, from this window', () => {
     await vi.waitFor(() => expect(h.cloud.calls).toEqual([{ method: 'apps.finishSignIn', params: { code: 'c0de', state: 's1' } }]));
     expect(h.rpc).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(h.store.getState().apps?.configured).toBe(true));
-    expect(h.toasts.at(-1)).toMatchObject({ level: 'success' });
+    expect(h.toasts).toEqual([]);
   });
 
   it('opens a closed cloud client to finish, and closes it again when this Mac is on screen', async () => {

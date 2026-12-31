@@ -10,6 +10,7 @@ import remarkGfm from 'remark-gfm';
 import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldAlert, WrapText, type IconComponent } from '../../components/ui/icons';
 import { CachedImg, Icon, addContextMenu, cn, contextMenu } from '../../components/ui';
 import { codeMenuItems, linkMenuItems, pictureMenuItems } from './chatMenus';
+import { readable } from '../../lib/blobUrl';
 import { copyImageOrSay, copyText } from './copyImage';
 import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
@@ -209,9 +210,9 @@ function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: R
   );
 }
 
-const components: Components = {
-  // a group message's @Name (chat-core linkMentions): the bot's chip
-  a: ({ href, children }) => (href?.startsWith(MENTION_HREF) ? <MentionChip id={href.slice(MENTION_HREF.length)} fallback={children} /> : (
+/** A web or mail address in a message: opens in the OS browser. */
+function OutLink({ href, children }: { href?: string; children: ReactNode }) {
+  return (
     <a
       href={href}
       title={href}
@@ -220,7 +221,33 @@ const components: Components = {
     >
       {children}
     </a>
-  )),
+  );
+}
+
+/**
+ * A picture in a message: opens the message's image gallery (one inside a link opens the link instead). One that won't
+ * load (another website's, which the app's content policy keeps out) is a link to it, under its own words.
+ */
+function Picture({ src, alt, title }: { src: string; alt: string; title?: string }) {
+  const [lost, setLost] = useState<'link' | 'words'>();
+  const words = alt || title || src;
+  if (lost) return lost === 'link' ? <OutLink href={src}>{words}</OutLink> : <>{words}</>;
+  return (
+    <CachedImg
+      src={src} alt={alt} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt}
+      onError={(e) => setLost(e.currentTarget.closest('a') || !/^https?:/.test(src) ? 'words' : 'link')}
+      onContextMenu={(e: MouseEvent<HTMLImageElement>) => {
+        const el = e.currentTarget;
+        addContextMenu(e, pictureMenuItems({ view: true, sealed: !readable(src), open: false, save: null, on: { view: () => openGalleryOn(el), open: () => {}, copy: () => copyImageOrSay(src), reveal: () => {}, download: () => {} } }));
+        if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => copyText(src) }));
+      }}
+    />
+  );
+}
+
+const components: Components = {
+  // a group message's @Name (chat-core linkMentions): the bot's chip
+  a: ({ href, children }) => (href?.startsWith(MENTION_HREF) ? <MentionChip id={href.slice(MENTION_HREF.length)} fallback={children} /> : <OutLink href={href}>{children}</OutLink>),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
   table: ({ node, children }) => <ChatTable node={node as HastNode | undefined}>{children}</ChatTable>,
@@ -237,14 +264,7 @@ const components: Components = {
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)
   img: ({ src, alt, title }) => (typeof src === 'string' && /^(https?:|data:image\/)/.test(src)
-    ? <CachedImg
-        src={src} alt={alt ?? ''} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt}
-        onContextMenu={(e: MouseEvent<HTMLImageElement>) => {
-          const el = e.currentTarget;
-          addContextMenu(e, pictureMenuItems({ view: true, open: false, save: null, on: { view: () => openGalleryOn(el), open: () => {}, copy: () => copyImageOrSay(src), reveal: () => {}, download: () => {} } }));
-          if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => copyText(src) }));
-        }}
-      />
+    ? <Picture src={src} alt={alt ?? ''} title={title} />
     : null),
 };
 

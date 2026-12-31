@@ -19,7 +19,7 @@ export function anthropicBody(req: ModelRequest): Record<string, unknown> {
   };
   const seen = (parts: (TextPart | ImagePart)[]) => parts.map((p) => (p.type === 'text' ? { type: 'text', text: p.text } : { type: 'image', source: { type: 'base64', media_type: p.mediaType, data: p.data } }));
   for (const m of req.messages) {
-    if (m.role === 'tool') { push('user', [{ type: 'tool_result', tool_use_id: m.toolCallId, content: typeof m.content === 'string' ? m.content : seen(m.content) }]); continue; }
+    if (m.role === 'tool') { push('user', [{ type: 'tool_result', tool_use_id: m.toolCallId, content: m.opens?.length ? m.opens.map((name) => ({ type: 'tool_reference', tool_name: name })) : typeof m.content === 'string' ? m.content : seen(m.content) }]); continue; }
     if (m.role === 'user') { push('user', typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : seen(m.content)); continue; }
     push('assistant', typeof m.content === 'string' ? [{ type: 'text', text: m.content }]
       : m.content.flatMap((p): unknown[] => (p.type === 'text' ? [{ type: 'text', text: p.text }] : p.type === 'tool-call' ? [{ type: 'tool_use', id: p.id, name: p.name, input: p.input ?? {} }] : [])));
@@ -27,6 +27,8 @@ export function anthropicBody(req: ModelRequest): Record<string, unknown> {
   // three marks: the tools, the system prompt, and the conversation so far
   const mark = req.cache ? { cache_control: { type: 'ephemeral' } } : {};
   const last = messages.at(-1);
+  // a late tool isn't in the prompt, so it can't carry the tools' mark
+  const marked = req.tools?.filter((t) => !t.late).at(-1);
   if (req.cache && last?.role === 'user' && last.content.length) last.content.push({ ...(last.content.pop() as object), ...mark });
   return {
     model: req.model,
@@ -35,7 +37,7 @@ export function anthropicBody(req: ModelRequest): Record<string, unknown> {
     max_tokens: req.maxTokens ?? ANTHROPIC_DEFAULT_MAX_TOKENS,
     ...(req.system ? { system: req.cache ? [{ type: 'text', text: req.system, ...mark }] : req.system } : {}),
     ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
-    ...(req.tools?.length ? { tools: req.tools.map((t, i, all) => ({ name: t.name, ...(t.description ? { description: t.description } : {}), input_schema: t.parameters, ...(i === all.length - 1 ? mark : {}) })) } : {}),
+    ...(req.tools?.length ? { tools: req.tools.map((t) => ({ name: t.name, ...(t.description ? { description: t.description } : {}), input_schema: t.parameters, ...(t.late ? { defer_loading: true } : {}), ...(t === marked ? mark : {}) })) } : {}),
     ...req.extra,
   };
 }

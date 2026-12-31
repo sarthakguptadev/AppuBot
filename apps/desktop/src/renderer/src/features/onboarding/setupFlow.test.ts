@@ -142,6 +142,17 @@ describe('setup for an account whose cloud is its brain (no computer of its own)
     expect(cloudStage(brain('on-hold'))).toMatchObject({ kind: 'held' });
   });
 
+  it('someone on a shared plan opens its cloud first when they have no plan of their own, and may choose', () => {
+    const teams = [{ team: { id: 'acc_sam', name: 'Sam' }, paired: false, brain: true }] as unknown as CloudAccountView['teams'];
+    expect(cloudStage(brain('no-plan', { teams }))).toMatchObject({ kind: 'ready', team: 'acc_sam', computers: [{ team: 'acc_sam' }, { label: '' }] });
+    const ended = cloudStage(brain('no-plan', { teams }), Date.now(), { freeEnded: true });
+    expect(ended).toMatchObject({ kind: 'ready', team: 'acc_sam' });
+    expect(ended).not.toHaveProperty('computers');
+    const planned = cloudStage(brain('running', { teams }));
+    expect(planned).toMatchObject({ kind: 'ready', computers: [{ label: '' }, { team: 'acc_sam' }] });
+    expect(planned).not.toHaveProperty('team');
+  });
+
   it('a computer of the person’s own wins, and without the brain nothing changes', () => {
     const withComputer = { ...view('running'), brain: true };
     expect(cloudStage(withComputer)).toEqual(cloudStage(view('running')));

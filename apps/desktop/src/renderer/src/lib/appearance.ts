@@ -2,15 +2,15 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, setClockStyle, type ChatBackground, type ClockStyle } from '@appubot/chat-core';
 import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
 import { native } from './native';
-import { IS_MAC } from './platform';
+import { MAC_WINDOW } from './platform';
 
 /*
  * Device-local appearance preferences (not synced to the gateway):
  *  - window translucency → CSS var --ab-glass-opacity on <html> (20–100%; unset = the theme's default)
- *  - the translucent sidebar (macOS's window only) → html[data-glass="on"]: the rail and the sidebar show the desktop
- *    and the chat's top bar and composer float over it as glass (index.css); on unless turned off ('0' saved), and off
- *    while the system's Reduce transparency is on. The window behind another → html[data-inactive]: all of it opaque,
- *    in the same places
+ *  - the translucent sidebar (macOS's window only): the rail and the sidebar show the desktop, and the composer floats
+ *    over the chat as glass (index.css); off unless turned on ('1' saved), and off while the system's Reduce
+ *    transparency is on. Off, and everywhere else, html[data-flat]: the frame is the theme's own tone. The window
+ *    behind another → html[data-inactive]: all of the glass opaque, in the same places
  *  - glass opacity: how solid menus and the chat box are (dialogs are solid, like Settings) → --ab-solid-boost (-1…1, tokens.css)
  *  - render math, the send shortcut and the clock style (12/24 hours, chat-core `setClockStyle`)
  *  - the empty chat's animated dithered background (features/chat/DitherBackground.tsx)
@@ -26,8 +26,8 @@ import { IS_MAC } from './platform';
  *    rounded squares from before → html[data-shape]
  *  - the theme (themes/messages.css): `messages`, a messaging app's look (the default), or `classic`, AppuBot's
  *    original → html[data-theme]; it works in light and dark, which stay the colour scheme's (settings.theme)
- * useThemeSync (lib/theme.ts) sets data-glass on boot from the platform; useAppearance runs after it and only
- * forces "off" when the user or the system asked for it, so the platform default still wins otherwise.
+ * useThemeSync (lib/theme.ts) sets data-glass on boot from the platform, all the floating windows need; the main window
+ * and the Dashboard's have the frame (data-glass="on") on every platform, which useAppearance sets after it.
  */
 const OPACITY_KEY = 'appubot:glass-opacity';
 const SIDEBAR_GLASS_KEY = 'appubot:translucent-sidebar';
@@ -79,7 +79,7 @@ export type SendKey = 'enter' | 'mod-enter';
 
 export interface Appearance {
   opacity: number | null;
-  /** the sidebar shows the desktop through the window's glass (macOS); on unless turned off ('0' saved) */
+  /** the sidebar shows the desktop through the window's glass (macOS); off unless turned on ('1' saved) */
   translucentSidebar: boolean;
   /** menus and the chat box: 0–100, null = the theme's own (50) */
   solid: number | null;
@@ -110,7 +110,7 @@ export interface Appearance {
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, translucentSidebar: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
+  const prefs: Appearance = { opacity: null, translucentSidebar: false, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -118,7 +118,7 @@ function read(): Appearance {
       return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : null;
     };
     prefs.opacity = num(OPACITY_KEY, GLASS_MIN, GLASS_MAX);
-    prefs.translucentSidebar = localStorage.getItem(SIDEBAR_GLASS_KEY) !== '0';
+    prefs.translucentSidebar = localStorage.getItem(SIDEBAR_GLASS_KEY) === '1';
     localStorage.removeItem(OLD_OFF_KEY);
     prefs.solid = num(SOLID_KEY, 0, 100);
     // on unless turned off ('0' saved)
@@ -204,7 +204,6 @@ try {
   });
 } catch { /* no document (tests) */ }
 const listeners = new Set<() => void>();
-let platformGlass: string | undefined;
 /** the system's Reduce transparency (macOS's Accessibility › Display): the sidebar is solid while it is on */
 let systemSolid = false;
 
@@ -217,9 +216,8 @@ function apply(): void {
   html.dataset.theme = current.theme;
   html.dataset.shape = current.shape;
   setClockStyle(current.clock);
-  // remember what the platform chose so turning the switch back off restores it
-  if (platformGlass === undefined) platformGlass = html.dataset.glass ?? (IS_MAC ? 'on' : 'off');
-  html.dataset.glass = current.translucentSidebar && !systemSolid ? platformGlass : 'off';
+  html.dataset.glass = 'on';
+  html.toggleAttribute('data-flat', !(MAC_WINDOW && current.translucentSidebar && !systemSolid));
 }
 
 function update(patch: Partial<Appearance>): void {
@@ -227,9 +225,8 @@ function update(patch: Partial<Appearance>): void {
   try {
     if (current.opacity === null) localStorage.removeItem(OPACITY_KEY);
     else localStorage.setItem(OPACITY_KEY, String(current.opacity));
-    if (current.translucentSidebar) localStorage.removeItem(SIDEBAR_GLASS_KEY);
-    else localStorage.setItem(SIDEBAR_GLASS_KEY, '0');
     const keep = (key: string, value: string | null) => { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); };
+    keep(SIDEBAR_GLASS_KEY, current.translucentSidebar ? '1' : null);
     keep(SOLID_KEY, current.solid === null ? null : String(current.solid));
     keep(MATH_KEY, current.math ? null : '0');
     keep(ANIMATED_BACKGROUND_KEY, current.animatedBackground ? null : '0');

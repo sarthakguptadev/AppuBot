@@ -101,6 +101,8 @@ jobs:
         shell: bash
         run: |
           .build/release/appubot-helper permissions
+          # this runner has no light or motion sensors: the notch's taps say so and end
+          for how in standard calibrate; do [ "$(.build/release/appubot-helper notch-taps $how < /dev/null)" = '{"event":"notchTapsUnavailable"}' ]; done
           swiftc -O ../../apps/desktop/bench/computer/targets/mac_target.swift -o "$RUNNER_TEMP/mac_target"
           HELPER_BIN="$PWD/.build/release/appubot-helper" FIXTURE_BIN="$RUNNER_TEMP/mac_target" swift test
       # Hey Appu end to end: the session over the built helper, acting on the same fixture window
@@ -118,7 +120,8 @@ jobs:
             pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/fixture.e2e.test.ts
 
   # Hey Appu's helper on a real X11 desktop: Xvfb, a window manager and the accessibility bus, a GTK window with a
-  # password field (apps/desktop/src/main/core/services/heyAppu/desktop/linux.e2e.test.ts)
+  # password field (apps/desktop/src/main/core/services/heyAppu/desktop/linux.e2e.test.ts), and a saved item typed
+  # into real pages (secretField.e2e.test.ts)
   x11:
     name: Hey Appu on Linux (Xvfb)
     runs-on: ubuntu-latest
@@ -144,9 +147,10 @@ jobs:
             openbox &
             sleep 1
             export GTK_MODULES=gail:atk-bridge HEYAPPU_LINUX_E2E=1
-            pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/desktop/linux.e2e.test.ts'
+            SECRET_FIELD_E2E="$(command -v google-chrome || command -v chromium)" \
+            pnpm -C apps/desktop exec vitest run src/main/core/services/heyAppu/desktop/linux.e2e.test.ts src/main/core/services/secretField.e2e.test.ts --no-file-parallelism'
 
-  # the same on every OS, so once: types and the app's build
+  # the same on every OS, so once: types, the app's build and its start
   build:
     name: Typecheck and build
     runs-on: ubuntu-latest
@@ -164,6 +168,11 @@ jobs:
       - run: pnpm -C packages/mcp-bridge build
       - run: pnpm typecheck
       - run: pnpm -C apps/desktop exec electron-vite build --logLevel warn
+      # a build can pass and the app still not start: it is opened, makes a bot and answers a message with a stand-in agent
+      - name: The built app starts
+        run: |
+          for i in 1 2 3; do pnpm -C apps/desktop exec install-electron && break; [ $i = 3 ] && exit 1; sleep 10; done
+          xvfb-run -a npx tsx scripts/launch-smoke.mjs
       # our phone apps (not public) share packages/protocol: a maintainer checks them before merging
       - if: github.event_name == 'pull_request'
         run: |

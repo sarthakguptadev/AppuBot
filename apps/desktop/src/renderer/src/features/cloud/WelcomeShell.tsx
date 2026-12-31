@@ -31,14 +31,14 @@ export function WelcomeShell({ hero, title, body, children, onBack, actions, not
       <div className="flex min-h-0 flex-1 overflow-y-auto px-10">
         <div className={cn('m-auto flex w-full flex-col items-center py-6 [@media(max-height:720px)]:py-3', WIDTHS[width])}>
           {hero}
-          <h1 className="text-center font-display text-[32px] leading-[1.12] font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-[26px]">{title}</h1>
-          {body ? <p className="mt-2.5 max-w-[500px] text-center text-lead leading-relaxed text-balance text-fg-2 [@media(max-height:720px)]:mt-1.5 [@media(max-height:720px)]:text-copy">{body}</p> : null}
+          <h1 className="text-center font-display text-display font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-heading">{title}</h1>
+          {body ? <p className="mt-2.5 max-w-[500px] text-center text-lead text-balance text-fg-2 [@media(max-height:720px)]:mt-1.5 [@media(max-height:720px)]:text-copy">{body}</p> : null}
           {children ? <div className={cn('w-full', tight ? 'mt-6 [@media(max-height:720px)]:mt-4' : 'mt-9 [@media(max-height:720px)]:mt-5')}>{children}</div> : null}
         </div>
       </div>
       <footer className="shrink-0 px-10 pt-2 pb-7 [@media(max-height:720px)]:pb-4">
         <div className={cn('mx-auto flex w-full items-center gap-2', width === 'xl' ? WIDTHS.xl : 'max-w-[860px]')}>
-          {onBack ? <Button size="lg" variant="ghost" icon={ArrowLeft} onClick={onBack}>{t('common.back')}</Button> : null}
+          {onBack ? <Button size="xl" variant="ghost" icon={ArrowLeft} onClick={onBack}>{t('common.back')}</Button> : null}
           <div className="flex-1" />
           {note ? <span className="me-2 min-w-0 truncate text-ui text-muted">{note}</span> : null}
           {actions}

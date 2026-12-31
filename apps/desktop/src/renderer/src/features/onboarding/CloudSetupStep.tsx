@@ -113,7 +113,7 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
       case 'ready':
         // a returning account with more than one: each to open, or a start on this computer
         if (stage.computers) return { mark: <Mark icon={Cloud} tone="quiet" />, title: t('onboarding.cloud.welcomeBack'), list: stage.computers, second: useOwn };
-        // the account's cloud brain on no plan: its free week, which starts with the first message there
+        // the account's cloud brain on no plan: its free week, which starts when the app is first open there
         if (stage.free) {
           return {
             mark: <Mark icon={Cloud} />,
@@ -158,7 +158,7 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
       secondary={screen.second}
     >
       {screen.list ? <ComputerList computers={screen.list} opening={opening} onOpen={onOpen} /> : null}
-      {screen.note ? <p className="text-center text-ui leading-relaxed text-balance text-muted">{screen.note}</p> : null}
+      {screen.note ? <p className="text-center text-ui text-balance text-muted">{screen.note}</p> : null}
       {screen.quiet ? (
         <button type="button" onClick={onOwn} className="ab-pill squircle no-drag mx-auto mt-3 block rounded-control-sm px-3 py-1.5 text-ui text-muted hover:text-fg focus-visible:outline-none">
           {own}

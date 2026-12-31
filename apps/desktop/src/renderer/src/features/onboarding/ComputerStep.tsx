@@ -1,7 +1,9 @@
 import { motion } from 'motion/react';
+import { plansGiveCredits } from '@appubot/chat-core';
 import { ChevronRight, Cloud, Laptop, type IconComponent } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
 import { machineParams, t, useT } from '../../lib/i18n';
+import { useCloud } from '../cloud/cloudAccount';
 import { BotCrew } from './art';
 import { freeTag } from './offer';
 import type { CloudStage } from './setupFlow';
@@ -20,11 +22,11 @@ function Choice({ icon, title, tag, price, line, onClick, delay }: {
       <span className="squircle flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-fg group-hover:bg-surface-3"><Icon icon={icon} size={23} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[17px] leading-[22px] font-semibold text-fg">{title}</span>
-          {tag ? <span className="ab-pill flex h-[22px] items-center rounded-[6px] bg-success-soft px-2 text-[12.5px] font-semibold text-success">{tag}</span> : null}
+          <span className="text-lead font-semibold text-fg">{title}</span>
+          {tag ? <span className="ab-pill flex h-[22px] items-center rounded-[6px] bg-success-soft px-2 text-ui font-medium text-success">{tag}</span> : null}
         </span>
-        {price ? <span className="text-[14.5px] leading-[19px] font-medium text-fg">{price}</span> : null}
-        <span className="text-[14px] leading-[19px] text-fg-2">{line}</span>
+        {price ? <span className="text-copy font-medium text-fg">{price}</span> : null}
+        <span className="text-copy text-fg-2">{line}</span>
       </span>
       <Icon icon={ChevronRight} size={18} className="shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" />
     </motion.button>
@@ -60,12 +62,14 @@ export function ComputerStep({ stage, price, offered, onCloud, onOwn, onHave, on
 }) {
   const t = useT();
   const cloud = cloudCard(stage, price);
+  // the cloud whose plans give Usage Credits: a bot has a computer only while a job needs one
+  const credits = useCloud((s) => plansGiveCredits(s.view?.catalog));
   const own = { title: t('onboarding.computer.useThis', machineParams()), line: t('onboarding.computer.useThisLine', machineParams()) };
   return (
     <StepShell
       hero={<BotCrew scale={1.1} />}
-      title={t('onboarding.computer.title')}
-      body={t('onboarding.computer.body')}
+      title={t(credits ? 'onboarding.computer.titleCredits' : 'onboarding.computer.title')}
+      body={t(credits ? 'onboarding.computer.bodyCredits' : 'onboarding.computer.body')}
       width="lg"
       onBack={onBack}
       secondary={onHave ? { title: t('onboarding.computer.haveAccount'), onClick: onHave } : undefined}

@@ -6,16 +6,12 @@
  * read from the helper when a turn asks for the frame's table; held frames come from its events.
  * Requests are routed (route.ts): long jobs go to a bot through `chat.send`, and the bot's turn leaves AppuBot behind.
  */
-import { writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { spawnCommand } from '@appubot/agent-runtime';
 import { HEY_APPU_SETTINGS_DEFAULTS, heyAppuOn, isCloudHearer, type HeyAppuPlatform, type HeyAppuSettings } from '@appubot/protocol';
 import type { CoreCtx } from '../../context';
 import type { Clock, ElementStore, HeyAppuHelper, ModelResolver } from './contracts';
 import { HeyAppuCursor } from './cursor';
 import { DesktopHeyAppuHelper } from './desktop/helper';
-import { UIA_READER_PS, UiaReader } from './desktop/uia';
+import { uiaReader } from './desktop/reader';
 import { HeyAppuElements } from './elements';
 import { HeyAppuFrames, type FrameImages } from './frames';
 import { createGate } from './gate';
@@ -145,14 +141,6 @@ function recentBot(ctx: CoreCtx): string | undefined {
   return best?.botId;
 }
 
-/** Windows' UI Automation reader, its script written to the temp folder once. */
-function uiaReader(): UiaReader {
-  const scriptPath = join(tmpdir(), `appubot-heyappu-uia-${process.pid}.ps1`);
-  writeFileSync(scriptPath, UIA_READER_PS, 'utf8');
-  const exe = join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  return new UiaReader((cmd, args) => spawnCommand(cmd, args, { stdio: ['pipe', 'pipe', 'ignore'] }), { exe, scriptPath });
-}
-
 /** This computer's helper, or undefined where Hey Appu can't run (yet). */
 function helperFor(ctx: CoreCtx, clock: Clock): { helper: HeyAppuHelper & Partial<RunningApps>; platform: HeyAppuPlatform; close?: () => void } | undefined {
   if (process.platform === 'darwin') {
@@ -161,7 +149,7 @@ function helperFor(ctx: CoreCtx, clock: Clock): { helper: HeyAppuHelper & Partia
   }
   const host = ctx.deps.heyAppuDesktop;
   if (process.platform === 'win32' && host) {
-    const uia = uiaReader();
+    const uia = uiaReader('heyappu');
     const helper = new DesktopHeyAppuHelper({ platform: 'windows', host, cua: () => ctx.s.computer.cuaCall(), uia, clock });
     return { helper, platform: 'windows', close: () => { helper.close(); uia.stop(); } };
   }

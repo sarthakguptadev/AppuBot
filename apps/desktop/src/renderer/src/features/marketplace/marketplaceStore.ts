@@ -1,5 +1,5 @@
 /**
- * What the Marketplace shows: Bots, Skills or Apps, the search, the category picked, and the bot, skill or app open in
+ * What the Marketplace shows: All (some of each), Bots, Skills, Apps or Tools, the search, the category picked, and the bot, skill or app open in
  * its sheet.
  * Kept while the app runs, so going back to the page finds it as it was. A site Add (the desktop link, the web app's
  * address) opens an item here; nothing is added until its Add.
@@ -9,9 +9,9 @@ import { filterDirectory } from '@appubot/chat-core';
 import type { Bot, DirectoryIndex, MarketItem, MarketSkill, Skill, SkillsIndex } from '@appubot/protocol';
 import { ui } from '../../lib/store';
 
-export type MarketTab = 'bots' | 'skills' | 'apps';
-/** what a sheet shows: a bot or skill of the site's lists, or an app of the apps directory, by its slug */
-export type MarketOpen = MarketItem | { kind: 'app'; slug: string };
+export type MarketTab = 'all' | 'bots' | 'skills' | 'apps' | 'tools';
+/** what a sheet shows: a bot or skill of the site's lists, an app of the apps directory, or one of the cloud's tools, by its slug */
+export type MarketOpen = MarketItem | { kind: 'app' | 'tool'; slug: string };
 
 interface MarketState {
   tab: MarketTab;
@@ -25,9 +25,10 @@ interface MarketState {
   appsAdd: boolean;
 }
 
-export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query: '', category: '', open: null, appsView: 'browse', appsAdd: false }));
+export const useMarketplace = create<MarketState>()(() => ({ tab: 'all', query: '', category: '', open: null, appsView: 'browse', appsAdd: false }));
 
-export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? {} : { tab, category: '' }));
+/** a kind's chip: that kind, every category (the one on screen pressed again leaves its category, or the connected apps) */
+export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? { category: '', appsView: 'browse' } : { tab, category: '' }));
 export const setMarketQuery = (query: string): void => useMarketplace.setState(query.trim() ? { query, appsView: 'browse' } : { query });
 export const setMarketCategory = (category: string): void => useMarketplace.setState({ category, appsView: 'browse' });
 export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open, appsAdd: false });
@@ -93,9 +94,9 @@ export function skillSheetState(found: boolean, list: { loading: boolean; failed
   return list.failed ? 'failed' : 'missing';
 }
 
-/** A tab's chips: its categories that hold something, with how many, in the list's own order. */
+/** A tab's chips: its categories that hold something, with how many, in the list's own order (All has none; the Apps' and the Tools' come with their lists). */
 export function categoryChips(tab: MarketTab, bots: DirectoryIndex | null, skills: SkillsIndex | null): { id: string; name: string; count: number }[] {
-  if (tab === 'apps') return [];
+  if (tab === 'apps' || tab === 'tools' || tab === 'all') return [];
   const items: { category: string }[] = tab === 'bots' ? bots?.bots ?? [] : skills?.skills ?? [];
   const cats = tab === 'bots' ? bots?.categories ?? [] : skills?.categories ?? [];
   return cats.map((c) => ({ id: c.id, name: c.name, count: items.filter((x) => x.category === c.id).length })).filter((c) => c.count > 0);

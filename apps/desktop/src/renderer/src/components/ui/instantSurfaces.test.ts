@@ -46,7 +46,7 @@ describe('instant surfaces', () => {
     expect(read('components/layout/QuickSwitcher.tsx')).toMatch(/<Dialog[^>]*\binstant\b/);
     expect(read('components/ui/Dialog.tsx')).toMatch(/!instant && 'ab-scrim'[\s\S]*!instant && 'ab-sheet'/);
     // and closes in one frame too
-    expect(read('components/ui/Dialog.tsx')).toContain('if (!instant) leaveFrom(el);');
+    expect(read('components/ui/Dialog.tsx')).toContain('if (!el || !sheet || instant) return;');
   });
 
   it('opens find in chat (⌘F) in the frame the keys are pressed', () => {

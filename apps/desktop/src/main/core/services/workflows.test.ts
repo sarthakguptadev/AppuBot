@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newId, type Bot, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_AUTO_VERSION_MS, WORKFLOW_VERSIONS_KEPT, newId, type Bot, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -320,24 +320,27 @@ describe('workflows', () => {
     wf.delete(w.id);
   });
 
-  it('saves versions: an edit (at most every few minutes), before a run, and before a restore, which brings a board back', async () => {
+  it('saves versions: the board before its first edit, an edit (at most every few minutes), before a run, and before a restore, which brings a board back', async () => {
     const wf = core.services.workflows;
     const t0 = trigger();
     const w = wf.create({ name: 'Versions', nodes: [t0] });
     expect(wf.versions(w.id)).toEqual([]);
     const p1 = prompt('first');
     wf.update(w.id, { nodes: [t0, p1] });
-    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['auto']);
+    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['auto', 'auto']);
+    const made = wf.versions(w.id)[1]!;
+    expect(made.at).toBe(w.updatedAt);
+    expect(wf.version(w.id, made.id).nodes).toEqual(w.nodes);
     wf.update(w.id, { nodes: [t0, p1, prompt('second')] });
-    expect(wf.versions(w.id)).toHaveLength(1);
+    expect(wf.versions(w.id)).toHaveLength(2);
     wf.update(w.id, { name: 'Renamed' });
-    expect(wf.versions(w.id)).toHaveLength(1);
+    expect(wf.versions(w.id)).toHaveLength(2);
     const r = wf.run(w.id);
     await settled(r.id);
-    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['run', 'auto']);
+    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['run', 'auto', 'auto']);
     const r2 = wf.run(w.id);
     await settled(r2.id);
-    expect(wf.versions(w.id)).toHaveLength(2);
+    expect(wf.versions(w.id)).toHaveLength(3);
     const first = wf.versions(w.id)[1]!;
     expect(wf.version(w.id, first.id).nodes.map((n) => n.id)).toEqual([t0.id, p1.id]);
     const back = wf.restore(w.id, first.id);
@@ -346,6 +349,27 @@ describe('workflows', () => {
     expect(wf.version(w.id, wf.versions(w.id)[0]!.id).nodes).toHaveLength(3);
     expect(() => wf.restore(w.id, 'wfv_nope')).toThrow();
     wf.delete(w.id);
+  });
+
+  it('keeps no more versions than the limit, the board before its first edit among them until newer ones take its place', () => {
+    const wf = core.services.workflows;
+    const t0 = trigger();
+    const w = wf.create({ name: 'Many versions', nodes: [t0] });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    try {
+      const edit = (n: number) => { vi.setSystemTime(Date.now() + WORKFLOW_AUTO_VERSION_MS); wf.update(w.id, { nodes: [t0, prompt(`edit ${n}`)] }); };
+      edit(1);
+      const made = wf.versions(w.id)[1]!;
+      for (let n = 2; n < WORKFLOW_VERSIONS_KEPT; n++) edit(n);
+      expect(wf.versions(w.id)).toHaveLength(WORKFLOW_VERSIONS_KEPT);
+      expect(wf.versions(w.id).at(-1)).toEqual(made);
+      edit(WORKFLOW_VERSIONS_KEPT);
+      expect(wf.versions(w.id)).toHaveLength(WORKFLOW_VERSIONS_KEPT);
+      expect(wf.versions(w.id).map((v) => v.id)).not.toContain(made.id);
+    } finally {
+      vi.useRealTimers();
+      wf.delete(w.id);
+    }
   });
 
   it('tries a failing step again on its own, then carries on', async () => {

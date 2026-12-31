@@ -3,7 +3,8 @@
  * `JsonFile`), and their refreshes. A card's source (a URL read, or a command run in its bot's folder) runs on its
  * interval with no model asked, but only while the person's Allow for that exact URL or command stands: the Allow is
  * kept apart from the card (`allowed`: card id → the source's key), only `dashboard.allow` writes it (the computer's
- * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. A
+ * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. One the
+ * person didn't allow is kept as `refused`, out of the schedule's reach, and only their Allow brings it back. A
  * command gets a bare environment (the login PATH and the few variables a shell needs), never AppuBot's own. Refreshes
  * are at least DASHBOARD_REFRESH_MIN_S apart, and one that fails waits twice as long each time, up to
  * DASHBOARD_BACKOFF_MAX_S. A card's origins on the internet (an interactive card's, a linked picture's or video's) wait for
@@ -11,7 +12,7 @@
  * page (`/dashboard-pages/:id`, the gateway) has no network at all.
  */
 import { exec } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
@@ -19,13 +20,15 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
-  type Dashboard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
+  DASHBOARD_ORIGINS_MAX, appsOn, asAsked, boardText, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, planBoard, sizeFits, templatesText, withRefusals,
+  type Dashboard, type DashboardBoardParams, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
+import { callerOfBot, resting, seesCard } from '../memberAccess';
 import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
+import { userFilesOf } from '../userFiles';
 
 type StoredCard = Omit<DashboardCard, 'source' | 'network' | 'page'> & { source?: DashboardSource; network?: string[] };
 interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string> }
@@ -272,6 +275,8 @@ export class DashboardService {
     this.timer.unref?.();
   }
 
+  flush(): void { this.file.flush(); }
+
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -286,6 +291,9 @@ export class DashboardService {
     if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard`);
     return c;
   }
+  /** the bot that made a card (one just removed too, for its Undo) */
+  botOf(id: string): string | undefined { return (this.cards().find((c) => c.id === id) ?? this.removed.get(id)?.card)?.botId; }
+
   /** whether the person allowed the card's source as it is now */
   isAllowed(c: StoredCard): boolean {
     return !!c.source && this.file.get().allowed[c.id] === dashboardSourceKey(c.source);
@@ -388,31 +396,37 @@ export class DashboardService {
   /** the person's Allow for the source they were shown (`target`): refused when the card's source is another by now */
   allow(id: string, target: string): Dashboard {
     const c = this.card(id);
-    if (!c.source || c.source.target !== target) throw new RpcError('conflict', 'This card\'s refresh changed. Look at it again.');
-    const key = dashboardSourceKey(c.source);
+    const { source } = asAsked(c);
+    if (!source || source.target !== target) throw new RpcError('conflict', 'This card\'s refresh changed. Look at it again.');
     this.due.set(id, { at: this.now(), failures: 0 });
-    const board = this.save((f) => ({ ...f, allowed: { ...f.allowed, [id]: key } }));
+    const board = this.save((f) => ({
+      ...f, allowed: { ...f.allowed, [id]: dashboardSourceKey(source) },
+      cards: f.cards.map((x) => { if (x.id !== id) return x; const { refused: _r, ...rest } = x; return { ...rest, source } as StoredCard; }),
+    }));
     queueMicrotask(() => this.tick());
     return board;
   }
 
-  /** the person's Don't allow: the card keeps its data, and its source goes */
+  /** the person's Don't allow: the card keeps its data, and its source is refused */
   deny(id: string): Dashboard {
     this.card(id);
     this.due.delete(id);
     return this.save((f) => {
       const allowed = { ...f.allowed };
       delete allowed[id];
-      return { ...f, allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; return rest; }) };
+      return { ...f, allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; const { source } = asAsked(c); return (source ? { ...rest, refused: source } : rest) as StoredCard; }) };
     });
   }
 
   /** the person's Allow for the origins they were shown: refused when the card's are another list by now */
   allowNetwork(id: string, origins: string[]): Dashboard {
     const c = this.card(id);
-    if (!c.network?.length || dashboardNetworkKey(c.network) !== dashboardNetworkKey(origins)) throw new RpcError('conflict', 'This card\'s internet access changed. Look at it again.');
-    const key = dashboardNetworkKey(c.network);
-    return this.save((f) => ({ ...f, allowedNetwork: { ...f.allowedNetwork, [id]: key } }));
+    const { network } = asAsked(c);
+    if (!network?.length || dashboardNetworkKey(network) !== dashboardNetworkKey(origins)) throw new RpcError('conflict', 'This card\'s internet access changed. Look at it again.');
+    return this.save((f) => ({
+      ...f, allowedNetwork: { ...f.allowedNetwork, [id]: dashboardNetworkKey(network) },
+      cards: f.cards.map((x) => { if (x.id !== id) return x; const { refusedNetwork: _r, ...rest } = x; return { ...rest, network } as StoredCard; }),
+    }));
   }
 
   /** the person's Don't allow: the card stays, with no network (a linked picture or video then shows nothing) */
@@ -421,7 +435,7 @@ export class DashboardService {
     return this.save((f) => {
       const allowedNetwork = { ...f.allowedNetwork };
       delete allowedNetwork[id];
-      return { ...f, allowedNetwork, cards: f.cards.map((c) => { if (c.id !== id) return c; const { network: _n, ...rest } = c; return rest; }) };
+      return { ...f, allowedNetwork, cards: f.cards.map((c) => { if (c.id !== id) return c; const { network: _n, ...rest } = c; const { network } = asAsked(c); return (network ? { ...rest, refusedNetwork: network } : rest) as StoredCard; }) };
     });
   }
 
@@ -440,6 +454,7 @@ export class DashboardService {
     for (const c of this.cards()) {
       if (this.running.size >= RUNNING_MAX) return;
       if (!c.source || this.running.has(c.id)) continue;
+      if (resting(this.ctx, this.ctx.s.bots.get(c.botId ?? ''))) { this.due.delete(c.id); continue; }
       if (!this.isAllowed(c)) { this.due.delete(c.id); continue; }
       let d = this.due.get(c.id);
       if (!d) {
@@ -495,12 +510,13 @@ export class DashboardService {
 
   /** `dashboard_list_cards`: each card in a line */
   agentList(a: AgentContext, id?: string): MethodResult<'agent.dashboard.list'> {
-    const cards = this.cards();
+    const cards = this.cards().filter((c) => this.botSees(a, c));
     const line = (c: StoredCard, whole: boolean) => {
       const where = `${c.w}×${c.h}, number ${cards.indexOf(c) + 1}`;
-      const target = c.source && (c.source.kind === 'url' || c.botId === a.botId) ? ` ${c.source.target}` : '';
-      const refresh = c.source ? `; refresh: ${c.source.kind}${target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
-      const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
+      const { source, network } = asAsked(c);
+      const target = source && (source.kind === 'url' || c.botId === a.botId) ? ` ${source.target}` : '';
+      const refresh = source ? `; refresh: ${source.kind}${target} every ${minutes(source.everyS)}, ${c.refused ? 'not allowed by the user' : this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
+      const net = network?.length ? `; internet: ${network.join(', ')}, ${c.refusedNetwork ? 'not allowed by the user' : this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
       const changed = `; changed ${new Date(Math.max(c.updatedAt, c.refreshedAt ?? 0)).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
       const asked = c.request ? `; asked: "${c.request}"` : '';
       const json = JSON.stringify(c.data);
@@ -516,6 +532,11 @@ export class DashboardService {
     }
     if (!cards.length) return { text: 'The Dashboard has no cards.' };
     return { text: `${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, false)).join('\n')}` };
+  }
+
+  /** whether a bot sees a card: its own, and one of a bot it may reach (`seesCard`) */
+  private botSees(a: AgentContext, c: StoredCard): boolean {
+    return c.botId === a.botId || seesCard(this.ctx, c, callerOfBot(this.ctx, this.ctx.s.bots.get(a.botId)));
   }
 
   /** who made a card, as a bot reads it */
@@ -535,29 +556,33 @@ export class DashboardService {
 
   /** `dashboard_set_card`: a new card, or a change to one; its source, new or changed, waits for the person's Allow */
   agentSet(a: AgentContext, p: DashboardSetParams): MethodResult<'agent.dashboard.set'> {
-    const id = p.id?.trim() || newId('card');
+    let id = p.id?.trim() || newId('card');
     if (!CARD_ID.test(id)) throw new RpcError('invalid_params', 'A card id is letters, digits, - and _ (60 at most).');
+    // an id a card the bot can't see already has: its own card gets another
+    for (let n = 2, base = id.slice(0, 55); this.cards().some((c) => c.id === id && !this.botSees(a, c)); n++) id = `${base}-${n}`;
     const old = this.cards().find((c) => c.id === id);
     if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
     if (!p.title.trim()) throw new RpcError('invalid_params', 'A card needs a title.');
     const data = this.contentOf(p, old);
-    const source = this.sourceOf(p, old);
-    if (old?.botId && old.botId !== a.botId && p.refresh !== undefined && (old.source ? dashboardSourceKey(old.source) : '') !== (source ? dashboardSourceKey(source) : '')) {
+    const was = old && asAsked(old);
+    const wanted = this.sourceOf(p, was);
+    if (was?.botId && was.botId !== a.botId && p.refresh !== undefined && (was.source ? dashboardSourceKey(was.source) : '') !== (wanted ? dashboardSourceKey(wanted) : '')) {
       throw new RpcError('forbidden', 'Only the bot that made this card changes its refresh. Leave refresh out to keep it.');
     }
-    const network = this.networkOf(p, old, data);
+    const asks = withRefusals(old, wanted, this.networkOf(p, was, data));
+    const { source, network } = asks;
     const changedNetwork = !!network && (!old?.network || dashboardNetworkKey(old.network) !== dashboardNetworkKey(network));
-    const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
+    const clamped = !!p.refresh && !!wanted && Math.round(p.refresh.everyMinutes * 60) !== wanted.everyS;
     const size = this.sizeOf(p, old, data);
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
-    const anchor = p.before !== undefined ? this.cards().find((c) => c.id === p.before && c.id !== id) : undefined;
+    const anchor = p.before !== undefined ? this.cards().find((c) => c.id === p.before && c.id !== id && this.botSees(a, c)) : undefined;
     if (p.before !== undefined && !anchor) throw new RpcError('not_found', `No other card "${p.before}" to put it before`);
     const request = p.request === null ? undefined : p.request !== undefined ? p.request.trim().slice(0, DASHBOARD_REQUEST_MAX) || undefined : old?.request;
     const board = this.save((f) => {
       const base = { id, title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
-      const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
+      const card = { ...base, ...keep, kind: p.kind, data, ...asks } as StoredCard;
       const listed = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
       const byId = new Map(listed.map((c) => [c.id, c]));
       const cards = anchor ? moveInOrder(listed.map((c) => c.id), id, anchor.id).map((x) => byId.get(x)!) : listed;
@@ -569,8 +594,9 @@ export class DashboardService {
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
-    const at = board.cards.findIndex((c) => c.id === id) + 1;
-    let text = `Card "${card.title}" (id ${id}) is on the Dashboard: ${card.w}×${card.h}, number ${at} of ${board.cards.length} in its order.${this.othersNote(a, old)}`;
+    const seen = board.cards.filter((c) => c.id === id || seesCard(this.ctx, c, callerOfBot(this.ctx, this.ctx.s.bots.get(a.botId))));
+    const at = seen.findIndex((c) => c.id === id) + 1;
+    let text = `Card "${card.title}" (id ${id}) is on the Dashboard: ${card.w}×${card.h}, number ${at} of ${seen.length} in its order.${this.othersNote(a, old)}`;
     if (old && old.kind === p.kind && (p.w === undefined && p.h === undefined) && (old.w !== card.w || old.h !== card.h)) text += ` It grew to ${card.w}×${card.h} to fit what it shows now.`;
     if (card.source) {
       const what = `${card.source.kind === 'url' ? 'reading' : 'running'} ${card.source.target} every ${minutes(card.source.everyS)}`;
@@ -579,6 +605,8 @@ export class DashboardService {
         : ` Its refresh (${what}) waits for the user's Allow on the card; until then it shows the data you gave. Tell the user to allow it on the Dashboard.`;
       if (clamped) text += ` (The interval is between ${minutes(DASHBOARD_REFRESH_MIN_S)} and ${minutes(DASHBOARD_REFRESH_MAX_S)}.)`;
     }
+    if (card.refused) text += ' The user didn\'t allow this refresh, so the card only shows the data you give. They can change that with Ask again on the card.';
+    if (card.refusedNetwork) text += ' The user didn\'t allow this internet access, so the card has no network. They can change that with Ask again on the card.';
     if (card.network) {
       text += card.network.allowed
         ? ` It may reach ${card.network.origins.join(', ')}.`
@@ -587,9 +615,34 @@ export class DashboardService {
     return { id, text };
   }
 
+  /** `dashboard_set_board`: a ready board, or several cards, each set as `agentSet` sets one */
+  agentBoard(a: AgentContext, p: DashboardBoardParams): MethodResult<'agent.dashboard.board'> {
+    if (!p.template && !p.cards?.length) return { text: templatesText() };
+    const had = this.cards();
+    const seen = () => this.cards().filter((c) => this.botSees(a, c)) as unknown as DashboardCard[];
+    const bot = this.ctx.s.bots.get(a.botId);
+    const connected = bot ? appsOn(bot, this.ctx.s.composioFor(this.ctx.s.logins.scopeOfBot(bot)).connectedSlugs()) : [];
+    const plan = planBoard(p, seen(), (id) => had.some((c) => c.id === id && !this.botSees(a, c)), connected);
+    const added = plan.steps.filter((x) => !had.some((c) => c.id === x.set.id)).length;
+    if (added && had.length + added > DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard holds ${DASHBOARD_CARDS_MAX} cards and has ${had.length}: no room for ${added} more. Leave some out, or ask the user which to remove.`);
+    const set = new Map<string, { id: string; note?: string }>();
+    for (const x of plan.steps) {
+      for (const one of [x.set, ...(x.or ? [x.or] : [])]) {
+        try {
+          const { id, text } = this.agentSet(a, one);
+          const other = had.find((c) => c.id === id)?.botId;
+          set.set(id, { id, ...(one.refresh || one.network || (other && other !== a.botId) ? { note: text } : {}) });
+          break;
+        } catch (e) { plan.refused.push({ id: one.id ?? one.title, why: errMsg(e) }); }
+      }
+    }
+    return { text: boardText(p, plan, [...set.values()], seen(), connected) };
+  }
+
   /** `dashboard_remove_card` */
   agentRemove(a: AgentContext, id: string): MethodResult<'agent.dashboard.remove'> {
     const c = this.card(id);
+    if (!this.botSees(a, c)) throw new RpcError('not_found', `No card "${id}" on the Dashboard`);
     this.remove(id);
     return { text: `Removed "${c.title}" (id ${id}) from the Dashboard.${this.othersNote(a, c).replace('changed', 'removed')}` };
   }
@@ -661,7 +714,7 @@ export class DashboardService {
     let size: number;
     try { size = statSync(path).size; } catch { throw new RpcError('not_found', `No file at ${path}`); }
     if (size > IMAGE_MAX) throw new RpcError('invalid_params', 'The picture is over 5 MB.');
-    const file = this.ctx.s.files.upload(new Uint8Array(readFileSync(path)), basename(path), type);
+    const file = this.ctx.s.files.upload(new Uint8Array(userFilesOf(this.ctx.deps).readSync(path)), basename(path), type);
     return { url: file.url, ...extra };
   }
 
@@ -703,7 +756,7 @@ export class DashboardService {
     let size: number;
     try { size = statSync(path).size; } catch { throw new RpcError('not_found', `No file at ${path}`); }
     if (size > MEDIA_MAX) throw new RpcError('invalid_params', 'The file is over 100 MB.');
-    const file = this.ctx.s.files.upload(new Uint8Array(readFileSync(path)), basename(path), media.mime);
+    const file = this.ctx.s.files.upload(new Uint8Array(userFilesOf(this.ctx.deps).readSync(path)), basename(path), media.mime);
     return { url: file.url, type: media.type, name: name ?? basename(path).slice(0, 120) };
   }
 

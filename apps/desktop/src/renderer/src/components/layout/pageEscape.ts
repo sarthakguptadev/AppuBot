@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react';
 import { isDialogOpen } from '../ui';
-import { ui } from '../../lib/store';
+import { leavePage } from './chatNav';
 
 const NARROW_PX = 720;
 
@@ -22,7 +22,7 @@ export function escapeClosesPage(e: Pick<KeyboardEvent, 'key' | 'defaultPrevente
 export function useEscapeClosesPage(on = true): void {
   useEffect(() => {
     if (!on) return;
-    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
+    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); leavePage(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [on]);

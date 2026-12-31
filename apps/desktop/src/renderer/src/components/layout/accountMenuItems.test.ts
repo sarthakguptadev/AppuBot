@@ -49,4 +49,9 @@ describe('the account menu, signed in', () => {
     expect(find(rows, 'Settings')?.shortcut).toMatch(/,$/);
     expect(find(rows, 'Support')?.items?.map((i) => i.label)).toEqual(['Chat with us', 'Email us']);
   });
+
+  it('marks Support while a reply waits in the support chat', () => {
+    expect(find(accountMenuItems(menu({ signedIn: true })), 'Support')).not.toHaveProperty('hint');
+    expect(find(accountMenuItems(menu({ signedIn: true, supportUnread: 'dot' })), 'Support')?.hint).toBe('dot');
+  });
 });

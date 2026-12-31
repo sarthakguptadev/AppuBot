@@ -8,6 +8,7 @@ import { newId, type Bot, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
+import { userFilesOf } from '../userFiles';
 import { machineParams, t } from '../i18n';
 
 /** A name every OS can save: no characters Windows refuses (a Telegram song "What?.mp3"), no trailing dots or spaces. */
@@ -119,9 +120,10 @@ export class FilesService {
     this.ctx.bus.emit('file.created', botId ? { ...att, botId } : att);
   }
 
-  list(o: { threadId?: string; botId?: string; limit?: number } = {}): FileAttachment[] {
+  /** `sees`: whether the person who asks may see a file (a computer several people use) */
+  list(o: { threadId?: string; botId?: string; limit?: number } = {}, sees?: (f: FileRecord) => boolean): FileAttachment[] {
     return this.ctx.store.files.get()
-      .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId) && (!o.botId || this.botOf(f.threadId) === o.botId))
+      .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId) && (!o.botId || this.botOf(f.threadId) === o.botId) && (!sees || sees(f)))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
       .map((f) => this.toAttachment(f));
@@ -159,7 +161,7 @@ export class FilesService {
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
-    copyFileSync(rp, storedPath);
+    userFilesOf(this.ctx.deps).copySync(rp, storedPath);
     const rec = this.register({
       id, name, mimeType: mimeFromName(name), size: statSync(storedPath).size, url: `/files/${id}`, path: rp, caption,
       storedPath, threadId, createdAt: Date.now(), ...(o.preview ? { preview: o.preview } : {}),
@@ -238,7 +240,7 @@ export class FilesService {
   }
 
   /** Upload into AppuBot (the window's attachments). With a thread, the file also lands in the bot's inbox. */
-  upload(data: Uint8Array, name: string, mimeType: string | undefined, threadId?: string): FileAttachment {
+  upload(data: Uint8Array, name: string, mimeType: string | undefined, threadId?: string, person?: string): FileAttachment {
     const id = newId('file');
     const clean = safeName(name);
     const dir = join(this.filesDir, id);
@@ -247,7 +249,7 @@ export class FilesService {
     writeFileSync(storedPath, data);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), ...(person !== undefined ? { person } : {}),
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
@@ -264,7 +266,7 @@ export class FilesService {
   }
 
   /** `upload`, for a file already written to disk (`incomingPath`): moved into place, never read into memory. */
-  adopt(tempPath: string, name: string, mimeType: string | undefined, threadId?: string): FileAttachment {
+  adopt(tempPath: string, name: string, mimeType: string | undefined, threadId?: string, person?: string): FileAttachment {
     const id = newId('file');
     const clean = safeName(name);
     const dir = join(this.filesDir, id);
@@ -273,7 +275,7 @@ export class FilesService {
     renameSync(tempPath, storedPath);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: statSync(storedPath).size,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), ...(person !== undefined ? { person } : {}),
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;

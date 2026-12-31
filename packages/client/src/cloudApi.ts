@@ -11,8 +11,11 @@ import {
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema, CloudWorkspaceSchema,
   type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession, type CloudWorkspace,
 } from '@appubot/protocol';
+import { brainPathFor } from './brainSocket';
+import { CREDITS_PATHS, CreditsHistorySchema, CreditsSchema, type Credits, type CreditsHistory } from '@appubot/protocol';
 import { HeyAppuCloudTokenSchema, type HeyAppuCloudToken } from '@appubot/protocol';
 import { CloudSupportIdentitySchema, type CloudSupportIdentity } from '@appubot/protocol';
+import { SANDBOX_PATHS, SandboxComputersSchema, SandboxScreenSchema, SandboxStatusSchema, type SandboxComputers, type SandboxPick, type SandboxScreen, type SandboxStart, type SandboxStatus } from '@appubot/protocol';
 import { CloudServerClaimSchema, CloudServerClaimStatusSchema, CloudServerGrantSchema, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerGrant } from '@appubot/protocol';
 
 /** a refusal as the backend sends it: a code this app has no word for (a newer one) keeps its code and its message */
@@ -22,8 +25,8 @@ const AnyRefusalSchema = z.object({ error: CloudErrorSchema.shape.error.extend({
 export const CLOUD_PAIR_WAIT_MS = 240_000;
 
 export class CloudApiError extends Error {
-  constructor(public code: CloudErrorCode | 'network' | 'bad_answer' | (string & {}), message: string, public status: number, public retryAfter?: number) {
-    super(message);
+  constructor(public code: CloudErrorCode | 'network' | 'bad_answer' | (string & {}), message: string, public status: number, public retryAfter?: number, cause?: unknown) {
+    super(message, { cause });
     this.name = 'CloudApiError';
   }
   /** the backend refused because of the computer's state: the apps explain instead of retrying */
@@ -91,7 +94,7 @@ export class CloudApi {
     try {
       res = await this.fetchFn(`${this.baseUrl}${CLOUD_API_PREFIX}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
     } catch (e) {
-      throw new CloudApiError('network', `Couldn’t reach AppuBot’s account service: ${(e as Error).message}`, 0);
+      throw new CloudApiError('network', 'Couldn’t reach AppuBot. Check your connection and try again.', 0, undefined, e);
     } finally { clearTimeout(timer); }
     const text = await res.text();
     let json: unknown = null;
@@ -100,10 +103,10 @@ export class CloudApi {
       const err = AnyRefusalSchema.safeParse(json);
       if (res.status === 401) this.onUnauthorized?.();
       if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
-      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `AppuBot’s account service answered ${res.status}`, res.status);
+      throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'bad_answer', 'AppuBot isn’t answering right now. Try again in a moment.', res.status);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new CloudApiError('bad_answer', `AppuBot’s account service answered in a shape this app doesn’t know (update AppuBot?): ${parsed.error.issues[0]?.message ?? ''}`, res.status);
+    if (!parsed.success) throw new CloudApiError('bad_answer', 'This app couldn’t read AppuBot’s answer. Update AppuBot and try again.', res.status, undefined, parsed.error);
     return parsed.data;
   }
 
@@ -175,6 +178,24 @@ export class CloudApi {
   accessLog(team?: CloudScope): Promise<CloudAccessLog> { return this.call('GET', `${computerPath(team)}/access-log`, CloudAccessLogSchema); }
   /** `GET /v1/brain/access-log`: the account's cloud brain's log, in the computer's shape (its vault's releases and refusals too) */
   brainAccessLog(): Promise<CloudAccessLog> { return this.call('GET', '/brain/access-log', CloudAccessLogSchema); }
+  /** `GET /v1/credits`: the account's Usage Credits; null while the backend has them off */
+  credits(): Promise<Credits | null> {
+    return this.call('GET', creditsPath('get'), CreditsSchema).catch((e: unknown) => { if (e instanceof CloudApiError && e.status === 404) return null; throw e; });
+  }
+  /** a page of what moved them, newest first */
+  creditsHistory(cursor?: string): Promise<CreditsHistory> { return this.call('GET', `${creditsPath('history')}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, CreditsHistorySchema); }
+  /** the computer on demand of an account whose cloud is its brain (`sandbox.ts`): where it is. `account`: a shared plan's or team's, by its id */
+  sandbox(account?: string): Promise<SandboxStatus> { return this.call('GET', sandboxPath('status', account), SandboxStatusSchema); }
+  /** all of them; null while the backend keeps only the one */
+  sandboxComputers(account?: string): Promise<SandboxComputers | null> {
+    return this.call('GET', sandboxPath('computers', account), SandboxComputersSchema).catch((e: unknown) => { if (e instanceof CloudApiError && e.status === 404) return null; throw e; });
+  }
+  /** one made now unless one is there or on its way */
+  sandboxStart(o: SandboxStart = {}, account?: string): Promise<SandboxStatus> { return this.call('POST', sandboxPath('start', account), SandboxStatusSchema, o); }
+  /** saved and deleted now, unless a bot is working on it */
+  sandboxStop(o: SandboxPick = {}, account?: string): Promise<SandboxStatus> { return this.call('POST', sandboxPath('stop', account), SandboxStatusSchema, o); }
+  /** its screen's links, signed for a minute; `not_ready` (409) until it is ready */
+  sandboxScreen(o: SandboxPick = {}, account?: string): Promise<SandboxScreen> { return this.call('POST', sandboxPath('screen', account), SandboxScreenSchema, o); }
   /** wakes a live computer for "Download my bots" (refused on hold or after the plan ended) */
   exportStart(team?: CloudScope): Promise<CloudComputer> { return this.call('POST', `${computerPath(team)}/export-start`, CloudComputerSchema, {}); }
   /** Fix your computer (owners; a team's admins): its saved copies, newest first (an Agent37 read: never wakes it) */
@@ -261,6 +282,9 @@ const scope = (on?: CloudScope): string => {
 };
 /** where a computer's own calls live: `/computer/start`, a team's `/teams/:id/computer/start`, one by id `/computers/:id/start` */
 const computerPath = (on?: CloudScope): string => (typeof on === 'object' && on.computer ? scope(on) : `${scope(on)}/computer`);
+/** `SANDBOX_PATHS` under this client's prefix (`/v1` is its own) */
+const creditsPath = (k: keyof typeof CREDITS_PATHS): string => CREDITS_PATHS[k].replace(/^\/v1/, '');
+const sandboxPath = (k: keyof typeof SANDBOX_PATHS, account?: string): string => brainPathFor(SANDBOX_PATHS[k].replace(/^\/v1/, ''), account);
 
 const okSchema = z.object({ ok: z.literal(true) });
 

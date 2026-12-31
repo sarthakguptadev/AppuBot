@@ -12,7 +12,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { DEFAULT_VOICE_TTS_MODEL, isCloudHearer, isCloudReader, providerBase, type MethodResult, type Settings, type StorageEntry, type StorageItem, type StoragePartId, type StorageSummary, type VoiceModelId } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import { checked, seesThread, type Caller } from '../memberAccess';
+import { checked, mayUse, seesFile, type Caller } from '../memberAccess';
 import { NATIVE_AGENTS } from './nativeInstall';
 import { errMsg, RpcError } from '../util';
 import { CLOUD_FILES_DIR, cloudFilesSize, copyBytes, sweepCloudFiles } from './cloudFiles';
@@ -93,7 +93,7 @@ export class StorageService {
   async list(part: StoragePartId, caller: Caller = { role: 'owner' }): Promise<StorageEntry[]> {
     const out = part === 'files' ? this.fileEntries(caller)
       : part === 'voice' ? this.voiceEntries()
-        : part === 'agents' ? await this.agentEntries()
+        : part === 'agents' ? await this.agentEntries(caller)
           : await this.logEntries();
     return part === 'files' || part === 'logs' ? out.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)) : out.sort((a, b) => b.bytes - a.bytes);
   }
@@ -110,7 +110,7 @@ export class StorageService {
     let error: string | undefined;
     const fail = (id: string, e?: unknown) => { failed.push(id); if (e !== undefined) error ??= errMsg(e); };
     if (part === 'files') {
-      const mine = ids.filter((id) => !team || seesThread(this.ctx, this.ctx.store.files.get().find((r) => r.id === id)?.threadId, caller));
+      const mine = ids.filter((id) => { const f = this.ctx.store.files.get().find((r) => r.id === id); return !team || (!!f && seesFile(this.ctx, f, caller)); });
       for (const id of ids) if (!mine.includes(id)) fail(id);
       if (mine.length) {
         const r = await this.ctx.s.files.remove(mine);
@@ -152,7 +152,7 @@ export class StorageService {
     const out: StorageEntry[] = [];
     for (const r of this.ctx.store.files.get()) {
       const t = r.threadId ? this.ctx.s.threads.get(r.threadId) : undefined;
-      if (checked(caller) && !seesThread(this.ctx, r.threadId, caller)) continue;
+      if (!seesFile(this.ctx, r, caller)) continue;
       out.push({
         id: r.id, name: r.name, bytes: r.size, at: r.createdAt,
         ...(t ? { threadId: t.id, botId: t.botId, ...(t.title ? { chat: t.title } : {}) } : {}),
@@ -179,7 +179,7 @@ export class StorageService {
   }
 
   /** each folder under `<dataDir>/agents`: an added agent's, a built-in's own download, or one left behind; the bots on it */
-  private async agentEntries(): Promise<StorageEntry[]> {
+  private async agentEntries(caller: Caller): Promise<StorageEntry[]> {
     const root = join(this.ctx.paths.dataDir, 'agents');
     let names: string[];
     try { names = await readdir(root); } catch { return []; }
@@ -193,11 +193,12 @@ export class StorageService {
       if (!st.isDirectory()) continue;
       const added = this.addedAgent(name);
       const providerId = added?.id ?? ((NATIVE_AGENTS as readonly string[]).includes(name) ? name : undefined);
-      const on = providerId ? bots.filter((b) => providerBase(b.providerId) === providerId).map((b) => b.name) : [];
+      const users = providerId ? bots.filter((b) => providerBase(b.providerId) === providerId) : [];
+      const on = users.filter((b) => mayUse(b, caller)).map((b) => b.name);
       const { bytes } = await folderSize(p);
       out.push({
         id: name, name: added?.name ?? specs.find((x) => x.id === providerId)?.name ?? name, bytes, at: st.mtimeMs,
-        ...(on.length ? { inUse: true, bots: on } : {}),
+        ...(users.length ? { inUse: true, ...(on.length ? { bots: on } : {}) } : {}),
       });
     }
     return out;

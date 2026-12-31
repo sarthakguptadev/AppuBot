@@ -86,6 +86,25 @@ describe('a bot with a main thread: its list', () => {
     expect(buildRoster([{ ...bot, mainThreadId: undefined }], all, { unread: { 'o-1': true }, waiting: new Set() })[0]!.unread).toBe(true);
   });
 
+  it('one row for all its chats: any reply marks it, and what to open first is what waits, its own chat ahead', () => {
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0, mainThreadId: 'main' });
+    const row = (threads: Thread[], unread: Record<string, boolean>, waiting: string[] = []) => buildRoster([bot], threads, { unread, waiting: new Set(waiting), everyChat: true })[0]!;
+    const calls = (r: { calls: Thread[] }) => r.calls.map((t) => t.id);
+    expect(row(all, {})).toMatchObject({ unread: false, presence: 'needs-you' });
+    expect(calls(row(all, {}))).toEqual(['o-ask']);
+    // a reply in an older chat: the row says so, and still opens on its own chat without one
+    const seen = row([main, ...done], { 'o-2': true });
+    expect(seen.unread).toBe(true);
+    expect(calls(seen)).toEqual(['o-2']);
+    expect(seen.chat?.id).toBe('main');
+    // waiting ahead of unread, its own chat ahead of the others, then the newest
+    expect(calls(row(all, { 'o-1': true, 'o-2': true, main: true }))).toEqual(['o-ask', 'main', 'o-2', 'o-1']);
+    expect(calls(row([main, ...done], { main: true }, ['o-1', 'main']))).toEqual(['main', 'o-1']);
+    // one the person archived, a room's and a workflow's never call from here
+    const apart = [chat('arch', { archivedAt: T0 + 1 }), chat('room', { source: 'group', groupId: 'g', status: 'waiting' }), chat('step', { status: 'waiting', workflow: { id: 'w', runId: 'r' } })];
+    expect(row([main, ...apart], { arch: true, room: true, step: true })).toMatchObject({ unread: false, presence: null, calls: [] });
+  });
+
   it('lists a chat on Home once it needs the person or has finished', () => {
     const now = T0 + 60_000;
     const waiting = chat('w', { status: 'waiting', lastMessagePreview: 'x', updatedAt: now - 1000 });

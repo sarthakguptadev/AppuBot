@@ -63,8 +63,8 @@ export function UpdateRequired() {
     <div role="alertdialog" aria-modal="true" aria-labelledby="update-required-title" className="drag fixed inset-0 z-[75] flex items-center justify-center overflow-hidden bg-[var(--ab-coat)] backdrop-blur-2xl">
       <div className="no-drag relative flex max-w-[420px] flex-col items-center px-6 text-center">
         <Logo size={56} className="mb-5" />
-        <h1 id="update-required-title" className="font-display text-[24px] font-medium tracking-display text-fg">{t('update.required')}</h1>
-        <p className="mt-2 text-copy leading-relaxed text-muted">{update.required.message === STOPPED_MESSAGE ? stoppedMessage() : update.required.message}</p>
+        <h1 id="update-required-title" className="font-display text-heading font-medium tracking-display text-fg">{t('update.required')}</h1>
+        <p className="mt-2 text-copy text-muted">{update.required.message === STOPPED_MESSAGE ? stoppedMessage() : update.required.message}</p>
         <div className="mt-6 flex flex-col items-center gap-3">{action}</div>
       </div>
     </div>

@@ -33,6 +33,9 @@ const STATUS_TTL_MS = 60_000;
 /** the longest a call runs */
 const CALL_MAX_MS = 60 * 60_000;
 
+/** from this Codex on a call speaks in the voice Codex picks: it takes none for a call any more */
+const NO_VOICES_FROM = '0.174.0';
+
 /** Codex features that would let its own model act; off for a call (`-c features.<name>=false`: a name an older Codex lacks is ignored). */
 const FEATURES_OFF = ['apps', 'plugins', 'shell_tool', 'browser_use', 'computer_use', 'image_generation', 'hooks', 'multi_agent', 'goals'];
 
@@ -143,7 +146,7 @@ export class LiveCallService {
     if (compareVersions(version, LIVE_CALL_MIN_CODEX) < 0) return no(t('main.liveCall.oldCodex', { min: LIVE_CALL_MIN_CODEX }), version);
     const auth = this.ctx.s.providers.list(scope).find((p) => p.id === 'codex')?.auth?.state;
     if (auth === 'logged_out') return no(t('main.liveCall.signedOut'), version);
-    const { account, voices } = await this.probe(cli).catch(() => ({ account: undefined, voices: [] }));
+    const { account, voices } = await this.probe(cli, compareVersions(version, NO_VOICES_FROM) < 0).catch(() => ({ account: undefined, voices: [] }));
     if (account === null) return no(t('main.liveCall.signedOut'), version);
     if (account && !planHasRealtime(account.planType)) return no(t('main.liveCall.paidPlan'), version);
     return { available: true, codexVersion: version, voices };
@@ -175,12 +178,12 @@ export class LiveCallService {
     this.end(this.call, t('main.liveCall.replaced'));
     const cwd = join(this.ctx.paths.dataDir, 'live-call');
     mkdirSync(cwd, { recursive: true });
-    const voice = this.ctx.s.settings.get().voice.liveVoice;
+    // one it doesn't have would fail the call: that one is in Codex's own
+    const voice = status.voices.find((v) => v === this.ctx.s.settings.get().voice.liveVoice);
     const args = [
       ...cli.args, 'app-server',
       '-c', 'mcp_servers={}', '-c', 'web_search="disabled"',
       ...FEATURES_OFF.flatMap((f) => ['-c', `features.${f}=false`]),
-      ...(voice && LiveVoice.safeParse(voice).success ? ['-c', `realtime.voice="${voice}"`] : []),
     ];
     const launch = launchSpec(cli.command, args, process.platform, cli.env);
     const child = spawn(launch.command, launch.args, { cwd, env: cli.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(launch.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
@@ -242,7 +245,7 @@ export class LiveCallService {
       call.threadId = started.thread.id;
       await call.rpc.ask('thread/realtime/start', {
         threadId: call.threadId, outputModality: 'audio', clientManagedHandoffs: true, includeStartupContext: false,
-        prompt: p.prompt, transport: { type: 'webrtc', sdp: p.sdp },
+        prompt: p.prompt, transport: { type: 'webrtc', sdp: p.sdp }, ...(voice ? { voice } : {}),
       });
       const sdp = await Promise.race([answered, new Promise<string>((_, reject) => setTimeout(() => reject(new RpcError('timeout', t('main.liveCall.noAnswer'))), CONNECT_MS))]);
       answer = null;
@@ -335,9 +338,9 @@ export class LiveCallService {
 
   /**
    * What a short-lived app-server says of this sign-in: its account (null: signed out; undefined: it didn't say) and
-   * the voices Codex's realtime voice speaks in (its own list).
+   * the voices a call can be given (`takesVoice`): those of the kind of call started here, Codex's `v1`.
    */
-  private async probe(cli: CodexCli): Promise<{ account: { planType?: string } | null | undefined; voices: string[] }> {
+  private async probe(cli: CodexCli, takesVoice: boolean): Promise<{ account: { planType?: string } | null | undefined; voices: string[] }> {
     const launch = launchSpec(cli.command, [...cli.args, 'app-server'], process.platform, cli.env);
     const child = spawn(launch.command, launch.args, { env: cli.env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, ...(launch.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
     child.on('error', () => undefined);
@@ -349,9 +352,10 @@ export class LiveCallService {
       const account = !read ? undefined
         : read.account ? { ...(typeof read.account.planType === 'string' ? { planType: read.account.planType } : {}) }
           : read.requiresOpenaiAuth === false ? undefined : null;
+      if (!takesVoice) return { account, voices: [] };
       const r = await rpc.ask<{ voices?: Record<string, unknown> }>('thread/realtime/listVoices', {}, 8000);
-      const v = r?.voices ?? {};
-      const list = [...(Array.isArray(v.v3) ? v.v3 : []), ...(Array.isArray(v.v2) ? v.v2 : [])].filter((x): x is string => typeof x === 'string' && LiveVoice.safeParse(x).success);
+      const v1 = r?.voices?.v1;
+      const list = (Array.isArray(v1) ? v1 : []).filter((x): x is string => typeof x === 'string' && LiveVoice.safeParse(x).success);
       return { account, voices: [...new Set(list)] };
     } finally {
       rpc.failAll(new Error('closed'));

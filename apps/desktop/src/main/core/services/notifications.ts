@@ -1,5 +1,6 @@
 import { newId, WORKFLOW_CHAT_RUN, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
+import { noticeOwners } from '../memberAccess';
 import { RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -27,6 +28,10 @@ export interface NotifyOptions {
   /** the workflow a click on the notice opens (one waiting on an approval, one whose run failed), at `step` when it names one */
   workflow?: string;
   step?: string;
+  /** the bots it is about besides its chat's or group's: on a computer several people use, only those who may use them hear of it */
+  botIds?: string[];
+  /** the one person it is for, as `Bot.memberId` names them (a computer several people use) */
+  person?: string;
   /** what a bot's notice is about: a kind switched off in Settings leaves it out of the OS's notifications */
   about?: NotifyAbout;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
@@ -37,8 +42,9 @@ export interface NotifyOptions {
  * A notice an AppuBot Cloud computer counts for the user's Mac (`CloudNotice`): only the bot's name and the kind, no
  * text, like a phone push with previews off. The heartbeat carries them to the backend, the Mac's `cloudAccount`
  * service reads them there while its window is hidden and raises OS notifications ("Ada finished", "Ada needs you").
+ * `owners`: whose private bots it is about (`noticeOwners`), so each person reads only the ones they may hear.
  */
-export interface CloudNotice { seq: number; kind: PushKind; botId: string; botName: string; threadId?: string; at: number }
+export interface CloudNotice { seq: number; kind: PushKind; botId: string; botName: string; threadId?: string; owners: string[]; at: number }
 /** how many notices the counter keeps for the heartbeat to read back */
 const CLOUD_NOTICES_KEPT = 50;
 
@@ -78,15 +84,15 @@ export class NotificationsService {
     const o = this.onBoard(given);
     // the event keeps the thread a workflow's notice is about: a phone on the live link opens it there (this window
     // opens the workflow instead, by `workflowId`)
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : given.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', ...(o.person !== undefined ? { person: o.person } : {}), threadId: o.computer ? undefined : given.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.botIds?.length ? { botIds: o.botIds } : {}), ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {
       const p = o.push;
       // on an AppuBot Cloud computer every such notice is counted for the user's Mac too (no text goes with it)
-      if (this.ctx.deps.cloud) this.countCloudNotice({ kind: p.kind, botId: p.botId, botName: p.botName, threadId: given.threadId });
+      if (this.ctx.deps.cloud) this.countCloudNotice({ kind: p.kind, botId: p.botId, botName: p.botName, threadId: given.threadId, owners: noticeOwners(this.ctx, { botIds: [p.botId, ...(o.botIds ?? [])], threadId: given.threadId, groupId: o.groupId, workflowId: o.workflow }) });
       try {
-        this.ctx.s.push?.notice({ nid: payload.id, kind: p.kind, botName: p.botName, botId: p.botId, threadId: given.threadId, title: p.title ?? p.botName, text: p.text });
+        this.ctx.s.push?.notice({ nid: payload.id, kind: p.kind, botName: p.botName, botId: p.botId, threadId: given.threadId, groupId: o.groupId, workflowId: o.workflow, title: p.title ?? p.botName, text: p.text });
       } catch (e) { this.ctx.log.warn('push failed', String(e)); }
     }
     const inApp = () => this.ctx.bus.emit('notification', payload);

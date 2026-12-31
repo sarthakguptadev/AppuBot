@@ -5,6 +5,7 @@
  * `&on=cloud` starts with the cloud computer on screen (its bots, through a second mock gateway, which sends threads
  * without their slash commands as a real computer sends a paired device); `&teamcloud=<state>` puts the team's shared
  * computer in that state (`suspended`, `on-hold`…; asleep by default); `&catalog=0` answers without a catalog;
+ * `&brain=<state>&wire=1`: the bots live in the cloud itself and answer as a gateway (with `onboarding=1`: its own first run);
  * `&signin=required`: the catalog asks for a sign-in before anything else (features/cloud/signInFirst.ts).
  * `&delete=1`: the account offers Delete account (the backend's switch on); deleting signs out after a moment.
  * Sign in, Subscribe, Change plan, Start now and Delete move the state along.
@@ -43,7 +44,9 @@ import { computerDisplayName, seatDropOffer } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import { fixStart, paywallStart } from '../features/cloud/cloudAccount';
 import type { Handlers } from './mockHandlers';
+import type { SandboxComputer, SandboxComputers } from '@appubot/protocol';
 import { mockBrainState } from './mockBrain';
+import { mockCredits, mockCreditsHistory } from './mockCredits';
 import type { MockGateway } from './MockGateway';
 
 type CloudHandlers = Pick<Handlers,
@@ -51,6 +54,8 @@ type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.addComputer' | 'cloudAccount.renameComputer'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
   | 'cloudAccount.pair' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
+  | 'cloudAccount.credits' | 'cloudAccount.creditsHistory'
+  | 'cloudAccount.sandbox' | 'cloudAccount.sandboxComputers' | 'cloudAccount.sandboxStart' | 'cloudAccount.sandboxStop' | 'cloudAccount.sandboxScreen'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
@@ -228,7 +233,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
 const BRAIN_STORAGE_GB: Partial<Record<CloudPlanId, number>> = { starter: 1, pro: 5, max: 10, ultra: 20 };
 function catalog(): CloudCatalog | undefined {
   if (q().get('catalog') === '0') return undefined;
-  return { ...CATALOG, ...(mockBrainState() ? { plans: CATALOG.plans.map((p) => ({ ...p, storageQuotaBytes: BRAIN_STORAGE_GB[p.id]! * 1024 ** 3 })) } : {}), asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter', 'pro'], ...(q().get('signin') === 'required' ? { requireSignIn: true } : {}), ...(q().get('trialprice') !== '0' ? { trialPrice: { amount: 100, currency: 'USD', display: '$1', interval: 'once' as const, taxInclusive: false } } : {}) };
+  return { ...CATALOG, ...(mockBrainState() ? { freeCloud: { days: 7, credits: 1, aiCredits: 2 }, plans: CATALOG.plans.map((p) => ({ ...p, storageQuotaBytes: BRAIN_STORAGE_GB[p.id]! * 1024 ** 3 })) } : {}), asOf: Date.now(), trialDays: mockTrialDays(), trialPlans: ['starter', 'pro'], ...(q().get('signin') === 'required' ? { requireSignIn: true } : {}), ...(q().get('trialprice') !== '0' ? { trialPrice: { amount: 100, currency: 'USD', display: '$1', interval: 'once' as const, taxInclusive: false } } : {}) };
 }
 /** the trial a first plan starts with in the mock, as the backend has it: 3 days for $1; `&trial=0` none, `&trial=on` the plan shown is on it; `&trialprice=0` its days are free */
 const mockTrialDays = (): number => (q().get('trial') === '0' ? 0 : 3);
@@ -246,7 +251,7 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
     ...(workspaceOf(state) ? { workspace: workspaceOf(state)!.team } : {}),
     ...(listed ? { computers: listed } : {}),
     ...(servers ? { servers: { slots: serverSlots(), used: servers.length } } : {}),
-    ...(mockBrainState() ? { brain: true } : {}),
+    ...(mockBrainState() ? { brain: true, ...(q().get('wire') === '1' ? { brainWire: true } : {}) } : {}),
   };
 }
 
@@ -580,6 +585,22 @@ function preview(to: { plan: CloudPlanId; interval: CloudInterval }, from: Cloud
   };
 }
 
+let mockSandbox: 'none' | 'starting' | 'restoring' | 'ready' | 'saving' = ((): typeof mockSandbox => { const p = q().get('sandbox'); return p === 'starting' || p === 'restoring' || p === 'ready' || p === 'saving' ? p : 'none'; })();
+
+/** `&sandboxes=<n>` with `&brain=…&on=brain`: the account's computers on demand (Scout's, one just starting, one the person opened, one that didn't start); absent: the backend keeps only the one */
+let mockComputers: SandboxComputers | null = ((): SandboxComputers | null => {
+  const n = Number(q().get('sandboxes') ?? 0);
+  if (!n) return null;
+  const now = Date.now();
+  const list: SandboxComputer[] = [
+    { id: 'sbx_1', size: '2x4', phase: 'ready', startedAt: now - 72 * 60_000, botId: 'bot_cloud_ada', botName: 'Ada', busy: true, credits: 1.42, creditsPerHour: 1.18 },
+    { id: 'sbx_2', size: '4x16', phase: 'ready', startedAt: now - 9 * 60_000, botId: 'bot_cloud_scout', botName: 'Scout', credits: 0.62, creditsPerHour: 4.12 },
+    { id: 'sbx_3', size: '2x4', phase: 'starting', startedAt: now - 8_000 },
+    { id: 'sbx_4', size: '4x8', phase: 'none', startedAt: now - 3 * 60_000, botId: 'bot_cloud_scout', botName: 'Scout', error: { code: 'failed', message: 'It didn’t start. Try again.' } },
+  ];
+  return { max: 3, computers: list.slice(0, n) };
+})();
+
 export function createCloudHandlers(g: MockGateway): CloudHandlers {
   let state = mockCloudState();
   // `&members=12&billing=y`: where the paywall opens
@@ -746,6 +767,15 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       } : null;
     },
     // `?vnc=ws://127.0.0.1:<port>/websockify`: a real screen port to stream from (renders of a live screen)
+    // the computer on demand of an account whose cloud is its brain: none until started (`&sandbox=<phase>` to start elsewhere)
+    'cloudAccount.sandbox': () => ({ phase: mockSandbox }),
+    'cloudAccount.credits': () => mockCredits(),
+    'cloudAccount.creditsHistory': (p) => mockCreditsHistory(p.cursor),
+    'cloudAccount.sandboxComputers': () => mockComputers,
+    'cloudAccount.sandboxStart': () => { if (mockSandbox === 'none') mockSandbox = 'starting'; return { phase: mockSandbox }; },
+    'cloudAccount.sandboxStop': (p) => {
+      if (p.id && mockComputers) { mockComputers = { ...mockComputers, computers: mockComputers.computers.filter((c) => c.id !== p.id) }; return { phase: 'none' }; } mockSandbox = 'none'; return { phase: mockSandbox }; },
+    'cloudAccount.sandboxScreen': () => ({ desktop: 'wss://example.invalid/websockify', live: 'wss://example.invalid/live', expiresAt: Date.now() + 60_000 }),
     'cloudAccount.desktopLink': () => ({ websocketUrl: new URLSearchParams(location.search).get('vnc') ?? 'wss://example.invalid/websockify', expiresAt: Date.now() + 60_000 }),
     'cloudAccount.start': (p) => {
       if (p.computer) { const c = needComputer(p.computer); g.later(() => { c.phase = 'running'; refresh(); }, 1200); return { ...mockComputerView(c).computer!, state: 'waking' as const }; }

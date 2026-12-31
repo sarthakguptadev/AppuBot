@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { open, readFile, readdir, realpath, stat } from 'node:fs/promises';
 import type { Provider, UsageRange, UsageScope, UsageSummary } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { mayUse, seesChat, type Caller } from '../memberAccess';
 import { errMsg } from '../util';
 import { writeFileAtomic } from '../store';
 import {
@@ -209,15 +210,44 @@ export class UsageService {
     return { chats, workflows };
   }
 
-  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now(), bot?: string): Promise<UsageSummary> {
+  /** `caller`: on a computer several people use, only what was used by the bots and in the chats they may use */
+  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now(), bot?: string, caller?: Caller): Promise<UsageSummary> {
     const sources = await this.scan(now);
     const files = this.files;
+    const { chats, workflows } = this.chatsBySession();
+    const counts = caller ? this.countsFor(caller, chats) : undefined;
     const records = (dir: string): Iterable<UsageRecord> => {
       const paths = this.sourceFiles.get(dir) ?? [];
-      return (function* () { for (const p of paths) yield* files.get(p)?.records ?? []; })();
+      return (function* () { for (const p of paths) for (const r of files.get(p)?.records ?? []) if (!counts || counts(r)) yield r; })();
     };
-    const { chats, workflows } = this.chatsBySession();
     return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, chats, bot, workflows);
+  }
+
+  /** whether a request counts for `caller`: it ran in the folder of a bot they may use, in a chat they may read (or one that is gone) */
+  private countsFor(caller: Caller, chats: Map<string, string>): (r: UsageRecord) => boolean {
+    const dirs = new Map<string, boolean>();
+    const byDir = new Map(this.ctx.s.bots.list().map((b) => [basename(b.workspace), b]));
+    const seesDir = (dir: string): boolean => {
+      let ok = dirs.get(dir);
+      if (ok === undefined) {
+        const bot = byDir.get(dir);
+        const past = this.ctx.s.past.ofFolder(dir);
+        ok = bot ? mayUse(bot, caller) && past.every((b) => mayUse(b, caller)) : past.length > 0 && past.every((b) => mayUse(b, caller));
+        dirs.set(dir, ok);
+      }
+      return ok;
+    };
+    const seen = new Map<string, boolean>();
+    const seesSession = (session: string): boolean => {
+      let ok = seen.get(session);
+      if (ok === undefined) {
+        const id = chats.get(session);
+        const t = id ? this.ctx.s.threads.get(id) : undefined;
+        seen.set(session, ok = !t || seesChat(this.ctx, t, caller));
+      }
+      return ok;
+    };
+    return (r) => (!r.bot || (r.dir !== undefined && seesDir(r.dir))) && (!r.session || seesSession(r.session));
   }
 
   /** the agents' log folders that exist: the built-ins' own, then each profile's (one folder counts once) */

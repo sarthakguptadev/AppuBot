@@ -1,3 +1,4 @@
+import { useBotFill } from '../../lib/botFill';
 import { useT } from '../../lib/i18n';
 // Prompt composer: a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
@@ -9,21 +10,22 @@ import { useT } from '../../lib/i18n';
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
-import { ArrowUp, File, GraduationCap, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
+import { ArrowUp, AudioLines, File, GraduationCap, Paperclip, Plus, Stop, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call, questionWaitingIn } from '../../lib/actions';
-import { basename, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
+import { basename, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
 import { PLATFORM, TEACH } from '../../lib/platform';
-import { cloudLacks } from '../cloud/cloudView';
+import { useCloudLacks } from '../cloud/useCloudLacks';
 import { native } from '../../lib/native';
 import { getState, pushToast, ui, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
-import { drafts, withFileLines, type PendingImage } from './attachments';
-import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
+import { drafts, pickBrowserFiles, withFileLines, type PendingImage } from './attachments';
+import { DRAFT_EVENT, draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
 import { fitImage, isImageFile } from './imageFit';
+import { prepareUploads } from '../../lib/gateway';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
 import { SlashMenu, filterCommands } from './SlashMenu';
@@ -43,13 +45,14 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
-import { DROP_EVENT, type DropRequest } from './DropZone';
+import { DROP_EVENT, takeFiles, type DropRequest } from './DropZone';
 import { pasteAsFile } from './pasteFile';
 import { glideHeight } from './heightGlide';
 import { Popover } from '../../components/ui';
 import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
+import { cloudWords } from '../cloud/cloudWords';
 
 export interface ComposerProps {
   thread?: Thread;
@@ -63,6 +66,8 @@ export interface ComposerProps {
   docked?: boolean;
   /** a group's room: + is a menu of Attach files (by path) and the caller's rows, no dictation mic, no pickers row under the pill; dropped files go in by their path, pictures with none (pasted) are left out with a word */
   plain?: boolean;
+  /** a group's room on a remote computer that takes files there: they go as in a bot's chat */
+  takesFiles?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
   /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this (false: it wasn't, and the words go into the box) */
@@ -107,8 +112,8 @@ function FileFace({ name }: { name: string }) {
   return (
     <span className="flex size-full flex-col items-center justify-center gap-0.5 px-1 text-center">
       <Icon icon={File} size={18} className="text-muted" />
-      {ext ? <span className="text-[9.5px] font-semibold tracking-wide text-fg-2">{ext}</span> : null}
-      <span className="line-clamp-1 max-w-full text-[10px] leading-tight break-all text-muted">{name}</span>
+      {ext ? <span className="text-tiny font-medium tracking-wide text-fg-2">{ext}</span> : null}
+      <span className="line-clamp-1 max-w-full text-tiny break-all text-muted">{name}</span>
     </span>
   );
 }
@@ -120,7 +125,7 @@ function Preview({ src, name, video }: { src: string; name: string; video?: bool
       {video
         ? <video src={src} muted playsInline preload="metadata" className="size-full object-cover" />
         : <img src={src} alt="" className="size-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-[9.5px] leading-none text-white">{name}</span>
+      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/65 to-transparent px-1.5 pt-3 pb-1 text-tiny leading-none text-white">{name}</span>
     </>
   );
 }
@@ -172,7 +177,7 @@ function TextPreview({ file }: { file: globalThis.File }) {
         <FileFace name={file.name} />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" label={file.name} className="w-[420px] max-w-[calc(100vw-32px)] rounded-card">
-        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
+        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
       </Popover>
     </>
   );
@@ -205,15 +210,6 @@ export const SEND = cn(
   'chat-send ab-press ab-pill squircle flex shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)]',
   'focus-visible:outline-none disabled:opacity-20',
 );
-
-/** The browser engine's file dialog: it hands the files' bytes, which a remote computer needs. */
-function pickBrowserFiles(onFiles: (files: globalThis.File[]) => void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.onchange = () => { const files = Array.from(input.files ?? []); if (files.length) onFiles(files); };
-  input.click();
-}
 
 const ADD = 'chat-round ab-edge ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg/80 hover:bg-surface-3 hover:text-fg focus-visible:outline-none aria-expanded:bg-surface-3 aria-expanded:text-fg';
 
@@ -267,7 +263,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
+export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, takesFiles = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -301,7 +297,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     const kept = draftExtras(draftKey);
     setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
     recall.current = null;
-    if (autoFocus) ta.current?.focus();
+    // (Settings can bring this chat up behind itself: the keyboard stays in Settings)
+    if (autoFocus && getState().settingsSection === null) ta.current?.focus();
     return () => keepDraftExtras(draftKey, extras.current);
   }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
@@ -316,7 +313,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     window.addEventListener(QUOTE_EVENT, onQuote);
     return () => window.removeEventListener(QUOTE_EVENT, onQuote);
   }, [thread?.id]);
-  // files dropped on the chat around it (DropZone)
+  // files dropped on the chat around it, or left for it by another page (DropZone)
   const addDropped = useRef<(files: globalThis.File[]) => void>(() => undefined);
   useEffect(() => {
     const onDrop = (e: Event) => {
@@ -324,9 +321,17 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (d.draftKey === draftKey) { addDropped.current(d.files); ta.current?.focus(); }
     };
     window.addEventListener(DROP_EVENT, onDrop);
+    const files = takeFiles(draftKey);
+    if (files.length) addDropped.current(files);
     return () => window.removeEventListener(DROP_EVENT, onDrop);
   }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
+  // words added to its draft from elsewhere (draftTo.ts: the Dashboard's own window asks the bot)
+  useEffect(() => {
+    const onDraft = (e: Event) => { if ((e as CustomEvent<string>).detail === draftKey) { setText(drafts.get(draftKey) ?? ''); ta.current?.focus(); } };
+    window.addEventListener(DRAFT_EVENT, onDraft);
+    return () => window.removeEventListener(DRAFT_EVENT, onDraft);
+  }, [draftKey]);
 
   // the "/" menu of the agent's commands is off (owner's call, 2026-11-07): a "/" is just text, and a typed command
   // still reaches the agent as it is; the context ring's Compact sends /compact itself
@@ -403,9 +408,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
-  // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
+  // (lib/botFill.ts). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
   const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
-  const tone = bot ? sentBubble(bot.color) : null;
+  const filled = useBotFill(bot?.color);
+  const tone = bot ? filled : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
   const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
@@ -433,7 +439,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       .catch(() => false);
     if (mounted.current) setSending(false);
     if (ok) return;
-    if (!mounted.current) { if (!drafts.get(draftKey)) drafts.set(draftKey, draft.text); return; }
+    if (!mounted.current) {
+      if (!drafts.get(draftKey)) { drafts.set(draftKey, draft.text); keepDraftExtras(draftKey, { images: draft.images, paths: draft.paths, files: draft.files, quotes: draft.quotes }); }
+      return;
+    }
     setText((cur) => (cur ? cur : draft.text));
     setImages((cur) => (cur.length ? cur : draft.images));
     setPaths((cur) => (cur.length ? cur : draft.paths));
@@ -463,7 +472,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   }, []);
   const plainItems = useMemo(() => addItems?.(insert) ?? [], [addItems, insert]);
   // a bot's chat: + is a menu of Upload files and Teach a task (show the bot once, it learns the steps), where teaching works
-  const canTeach = useStore((s) => TEACH && !cloudLacks(s.system).teach);
+  const canTeach = !useCloudLacks().teach && TEACH;
   const botItems = useMemo<MenuItem[]>(() => (canTeach && bot ? [{ label: t('nav.palette.action.teach'), icon: GraduationCap, onSelect: () => ui.openModal({ kind: 'teach' }) }] : []), [canTeach, bot, t]);
   const pick = useCallback((c: SlashCommand) => { setText(`/${c.name} `); ta.current?.focus(); }, []);
   /** the @ being typed becomes "@Name ", the caret after it */
@@ -524,9 +533,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** Files to carry over to a remote computer (the size check happens here, so a file too big is refused at once). */
   const keepFiles = useCallback((picked: globalThis.File[]) => {
     const big = tooBig(picked);
-    if (big) pushToast({ title: t('chat.composer.tooBig', { name: big.name }), body: t('chat.composer.tooBigBody'), level: 'error' });
+    if (big) pushToast({ title: t('chat.composer.tooBig', { name: big.name }), body: cloudWords('chat.composer.tooBigBody'), level: 'error' });
     const ok = picked.filter((f) => f !== big);
-    if (ok.length) setFiles((cur) => [...cur, ...ok]);
+    if (ok.length) { setFiles((cur) => [...cur, ...ok]); prepareUploads(ok); }
   }, []);
 
   /**
@@ -535,7 +544,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
    */
   const addFiles = async (files: globalThis.File[]) => {
     // a room's messages are words: a file goes in as its path (as + does), and one with no path here (a pasted
-    // picture, or any file on a remote computer) can't go at all
+    // picture, or any file on a remote computer whose rooms take none) can't go at all
+    if (plain && remote && takesFiles) { keepFiles(files); return; }
     if (plain) {
       const found = remote ? [] : files.map((f) => native().pathForFile(f)).filter(Boolean);
       if (found.length) setPaths((cur) => Array.from(new Set([...cur, ...found])));
@@ -599,8 +609,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
           <div className="flex [grid-area:add]">
             {plain ? (
-              // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
-              <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
+              // a group's room: files by path on this Mac (the bots read them there), as themselves on a remote computer, and the caller's rows
+              <AddButton files={!remote || takesFiles} extra={plainItems} onFiles={attachFiles} onBlobs={remote && takesFiles ? keepFiles : undefined} focus={ta} />
             ) : <AddButton extra={botItems} onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
           </div>
           <div className={cn('chat-composer-field min-w-0 py-[3.5px] [grid-area:field]', plain && 'ps-2.5')}>
@@ -608,7 +618,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
                   <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
+                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui text-muted">{q}</p>
                     <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none">
                       <Icon icon={X} size={11} />
                     </button>
@@ -647,7 +657,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               rows={1}
               aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
               placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
-              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
+              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
@@ -657,7 +667,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           {onStop && !hasDraft ? (
             <Tooltip label={t('composer.stop')} side="top">
               <button type="button" aria-label={t('composer.stop')} onClick={onStop} className={ROUND} style={roundStyle}>
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
+                <Icon icon={Stop} size={12} className="fill-current" />
               </button>
             </Tooltip>
           ) : running && !hasDraft && thread && !thread.id.startsWith('local:') ? (
@@ -670,7 +680,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 className={ROUND}
                 style={roundStyle}
               >
-                <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
+                <Icon icon={Stop} size={12} className="fill-current" />
               </button>
             </Tooltip>
           ) : onVoiceText && voice && !hasDraft && !sending ? (
@@ -678,7 +688,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => startVoice(bot.id, thread?.id ?? null)} className={cn(ROUND, 'chat-round')} style={roundStyle}>
-                <Icon icon={VoiceWave} size={16} />
+                <Icon icon={AudioLines} size={16} />
               </button>
             </Tooltip>
           ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (

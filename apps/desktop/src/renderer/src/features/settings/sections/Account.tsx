@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { computerDisplayName, computerSlot, ownServers, repairActive, fixOffer, serverSpecsText, serverState, type ServerState } from '@appubot/chat-core';
+import { computerDisplayName, computerSlot, ownServers, planAlone, planGivesText, repairActive, fixOffer, serverSpecsText, serverState, type ServerState } from '@appubot/chat-core';
 import type { CloudAccountView, CloudComputer, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, LogOut, Trash2 } from '../../../components/ui/icons';
 import {
@@ -8,6 +8,7 @@ import {
 import { useNow } from '../../../lib/hooks';
 import { machineParams, t, tn, useT } from '../../../lib/i18n';
 import { useMacName } from '../../../lib/macName';
+import { IS_WEB } from '../../../lib/platform';
 import { ui } from '../../../lib/store';
 import { deleteCloudAccount, fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
 import { forgetCloud } from '../../cloud/cloudClient';
@@ -16,7 +17,9 @@ import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, ServerTile } from '../../cloud/PlanParts';
 import { RemoveServerDialog } from '../../cloud/RemoveServer';
 import { FixComputerGroup } from '../../cloud/FixComputer';
-import { cloudPhase, computerAsView, extraComputers, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+import { brainOwnView, cloudPhase, computerAsView, extraComputers, hasComputer, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+import { useComputers } from '../../cloud/ComputerMenu';
+import { nothingToPick } from '../../cloud/ComputerPicker';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup } from './shared';
@@ -24,7 +27,7 @@ import { SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup } from '.
 /*
  * Settings › Account (the redesign, PROPOSAL.md §3.2): who you are (the email, Sign out), your computers (the AppuBot
  * computer with Awake / Asleep, each team's, this Mac by its own name), each with a Manage that holds Fix your computer (Update /
- * Recover / Reset) and nothing else, then the ways to the plan (the Billing popup) and to what was used (the Usage
+ * Recover / Reset) and nothing else, then the ways to the plan (Billing) and to what was used (the Usage
  * page). No "Download my bots" (owner's call, 2026-11-07). Delete account sits under Sign out, asked first, only
  * where the account says `canDelete` (the backend's switch). Watching a computer's screen
  * lives in the right panel's Computer tab, switching computers in the sidebar's switcher; money is Billing's. A team's
@@ -137,6 +140,7 @@ function ServerRow({ entry }: { entry: CloudWorkspaceView }) {
 function ownLine(view: CloudAccountView, phase: CloudPhase): string {
   const sub = view.account?.subscription;
   const plan = view.computer?.plan?.name ?? (sub ? planName(view, sub.plan) : '');
+  if (phase === 'running' && planAlone(view)) return [plan, planGivesText(view.catalog, sub?.plan)].filter(Boolean).join(' · ');
   if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return plan ? t('cloud.account.ownLine.plan', { plan }) : t('cloud.account.ownLine');
   return phaseWords(phase, view).line || plan;
 }
@@ -147,18 +151,21 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
   const personal = view.signedIn && hasPersonalPlan(view) && phase !== 'deleted';
   const teams = view.signedIn ? (view.teams ?? []) : [];
   const macName = useMacName();
+  const { computers } = useComputers();
+  // (a browser is no computer of its own: the web app lists only the ones the account has)
+  if (IS_WEB && !personal && !extraComputers(view).length && !ownServers(view).length && !teams.length) return null;
   return (
-    <SettingsGroup title={ACCOUNT_COMPUTERS_TITLE}>
+    <SettingsGroup title={nothingToPick(view, computers) ? undefined : ACCOUNT_COMPUTERS_TITLE}>
       {personal ? (
         <ComputerRow
           tile={<CloudTile size={36} />}
           name={ownComputerName(view)}
-          phase={phase}
+          phase={phase === 'running' && !hasComputer(view) ? undefined : phase}
           view={view}
           line={ownLine(view, phase)}
           computer={view.computer}
         />
-      ) : null}
+      ) : !IS_WEB && brainOwnView(view) ? <ComputerRow tile={<CloudTile size={36} />} name={ownComputerName(view)} line={t('billing.free')} /> : null}
       {extraComputers(view).map((x) => {
         // one more computer of the person's own reads as their first does: its state, its plan, its own Fix rows
         const cv = computerAsView(view, x);
@@ -167,11 +174,7 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
       })}
       {ownServers(view).map((x) => <ServerRow key={x.id} entry={x} />)}
       {teams.map((x) => <TeamComputerRow key={x.team.id} view={view} entry={x} />)}
-      <ComputerRow
-        tile={<MacTile size={36} />}
-        name={macName}
-        line={t('cloud.account.macLine')}
-      />
+      {IS_WEB ? null : <ComputerRow tile={<MacTile size={36} />} name={macName} line={t('cloud.account.macLine')} />}
     </SettingsGroup>
   );
 }
@@ -179,17 +182,18 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
 function TeamComputerRow({ view, entry }: { view: CloudAccountView; entry: CloudTeamView }) {
   const t = useT();
   const tv = teamAsView(view, entry);
+  // (its bots in the cloud itself: its old computer has no state to show)
   const phase = cloudPhase(tv);
   const plan = entry.team.plan ? planName(view, entry.team.plan) : '';
-  const line = [plan, tn('cloud.account.sharedWith', entry.team.members), entry.team.canManage ? t('cloud.account.youAdmin') : ''].filter(Boolean).join(' · ');
+  const line = [plan, entry.brain ? planGivesText(view.catalog, entry.team.plan ?? entry.computer?.plan?.id) : '', tn('cloud.account.sharedWith', entry.team.members), entry.team.canManage ? t('cloud.account.youAdmin') : ''].filter(Boolean).join(' · ');
   return (
     <ComputerRow
       tile={<CloudTile team={entry.team.name} size={36} />}
       name={computerDisplayName({ team: entry.team.name })}
-      phase={entry.computer ? phase : undefined}
+      phase={entry.computer && !entry.brain ? phase : undefined}
       view={tv}
       line={line}
-      computer={entry.computer}
+      computer={entry.brain ? undefined : entry.computer}
       team={entry.team.id}
       admin={entry.team.canManage}
       action={(
@@ -203,9 +207,9 @@ function TeamComputerRow({ view, entry }: { view: CloudAccountView; entry: Cloud
 }
 
 /** A row that opens what it names: its name, where the plan stands beside it, and a chevron. */
-function OpenRow({ title, value, popup, onOpen }: { title: string; value?: string; popup?: boolean; onOpen: () => void }) {
+function OpenRow({ title, value, onOpen }: { title: string; value?: string; onOpen: () => void }) {
   return (
-    <button type="button" aria-haspopup={popup ? 'dialog' : undefined} onClick={onOpen} className={cn(SETTINGS_ROW, SETTINGS_ROW_BUTTON)}>
+    <button type="button" onClick={onOpen} className={cn(SETTINGS_ROW, SETTINGS_ROW_BUTTON)}>
       <span className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1 truncate')}>{title}</span>
       {value ? <span className="min-w-0 truncate text-copy text-muted">{value}</span> : null}
       <Icon icon={ChevronRight} size={16} className="shrink-0 text-muted" />
@@ -213,14 +217,14 @@ function OpenRow({ title, value, popup, onOpen }: { title: string; value?: strin
   );
 }
 
-/** The ways to the plan and to what was used, in one card: Billing is a popup of its own over Settings (the plan's name beside it), Usage a page of the app. */
+/** The ways to the plan and to what was used, in one card: Billing (the plan's name beside it) and Usage. */
 function PlanGroup({ view }: { view: CloudAccountView }) {
   const t = useT();
   const sub = view.signedIn ? view.account?.subscription : undefined;
   const plan = view.signedIn ? view.computer?.plan?.name ?? (sub ? planName(view, sub.plan) : '') : '';
   return (
     <SettingsGroup>
-      <OpenRow title={t('settings.page.billing')} value={plan} popup onOpen={() => ui.openBilling()} />
+      <OpenRow title={t('settings.page.billing')} value={plan} onOpen={() => ui.openBilling()} />
       <OpenRow title={t('settings.page.usage')} onOpen={() => ui.openSettings('usage')} />
     </SettingsGroup>
   );
@@ -286,7 +290,6 @@ function YouGroup({ view }: { view: CloudAccountView }) {
             <div className="min-w-0 flex-1">
               <h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}>{name ?? email ?? t('cloud.account.signedIn')}</h3>
               {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}>{email}</p> : null}
-              <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{t('cloud.account.sameAccount', machineParams())}</p>
             </div>
           </div>
         ) : <CloudSignIn />}

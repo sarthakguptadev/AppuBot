@@ -22,6 +22,11 @@ describe('plan sign-ins', () => {
     expect(PlanSignInCodeSchema.safeParse({ code: ' ' }).success).toBe(false);
   });
 
+  it('leaves a plan it does not know yet out of the list, and keeps the rest', () => {
+    const option = (plan: string) => ({ plan, signIn: 'device', available: true, connection: null });
+    expect(PlansViewSchema.parse({ plans: [option('cursor'), option('gemini'), option('grok')], signIn: null }).plans.map((p) => p.plan)).toEqual(['cursor', 'grok']);
+  });
+
   it('refuses a plan it does not know', () => {
     expect(PlanSignInSchema.safeParse({ id: 'x', plan: 'gemini', state: 'waiting', url: null, code: null, expiresAt: null, message: null, startedAt: 1 }).success).toBe(false);
   });

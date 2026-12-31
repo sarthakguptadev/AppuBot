@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentDisplayName, agentProfileLabel } from './providers';
 import {
-  botLoginsText, cloudNoticeTitle, cloudStateText, cloudStateTitle, formatHours, intervalText, moneyText, planTitle, priceText, scheduledChangeText, shapeShort, shapeText, shortDate, skippedRoutinesText, seatDropOffer, teamLoginsText, TEAM_LOGINS_OPTIONS, creditAmount, creditFraction, creditLine, creditNotice, isAppubotAi, teamTint, TEAM_TINTS, computerDisplayName, possessive, firstName, macDisplayName, ADD_COMPUTER_LABEL, computerNameSteps } from './cloud';
+  botLoginsText, cloudNoticeTitle, cloudStateText, cloudStateTitle, formatHours, intervalText, moneyText, planGivesText, planTitle, priceText, scheduledChangeText, shapeShort, shapeText, personInitials, shortDate, skippedRoutinesText, seatDropOffer, teamLoginsText, TEAM_LOGINS_OPTIONS, creditAmount, creditFraction, creditLine, creditNotice, isAppubotAi, teamTint, TEAM_TINTS, computerDisplayName, possessive, firstName, macDisplayName, ADD_COMPUTER_LABEL, computerNameSteps } from './cloud';
 import { APP_MARK, appMarkEyes } from './appMark';
 
 const H = 3600;
@@ -17,6 +17,15 @@ describe('plans', () => {
     expect(intervalText({ interval: 'once' })).toBe('');
     expect(planTitle('Pro', 'yearly')).toBe('Pro · Yearly');
   });
+  it('says what a plan gives in the plan cards’ words, and nothing the catalog doesn’t', () => {
+    const plan = (id: string, computers: number, gb: number) => ({ id, name: id, blurb: '', shape: { cpu: 4, memory: 8, disk: 20 }, storageQuotaBytes: gb * 1024 ** 3, gives: { credits: 100, computers } });
+    const catalog = { asOf: 0, plans: [plan('starter', 1, 5), plan('pro', 3, 20), { ...plan('max', 1, 1), gives: undefined }], work: { plans: [plan('team', 2, 20)] } } as never;
+    expect(planGivesText(catalog, 'pro')).toBe('3 cloud computers at once · 20 GB storage');
+    expect(planGivesText(catalog, 'starter')).toBe('1 cloud computer at once · 5 GB storage');
+    expect(planGivesText(catalog, 'team')).toBe('2 cloud computers at once · 20 GB storage');
+    for (const id of ['max', 'ultra', undefined] as const) expect(planGivesText(catalog, id)).toBe('');
+    expect(planGivesText(null, 'pro')).toBe('');
+  });
   it('groups thousands in money, keeping cents and the currency', () => {
     expect(moneyText(7900, 'USD')).toBe('$79');
     expect(moneyText(1250, 'USD')).toBe('$12.50');
@@ -28,6 +37,39 @@ describe('plans', () => {
   });
   it('says when a scheduled change lands', () => {
     expect(scheduledChangeText('Starter', 'monthly', dec3, now)).toBe(`Changes to Starter · Monthly on ${shortDate(dec3, now)}`);
+  });
+});
+
+describe('personInitials', () => {
+  it('takes the first and the last word of the name, in capitals', () => {
+    expect(personInitials('x@example.com', 'Ada Lovelace')).toBe('AL');
+    expect(personInitials('x@example.com', ' ada  king  lovelace ')).toBe('AL');
+    expect(personInitials('x@example.com', 'Ada')).toBe('A');
+    expect(personInitials('x@example.com', '7 (Ada) 💥')).toBe('A');
+  });
+  it('without a name, takes the first two parts of the email before the @', () => {
+    expect(['ada.lovelace', 'ada_lovelace', 'ada-lovelace', 'ada+lovelace', 'ada.b.lovelace'].map((l) => personInitials(`${l}@example.com`))).toEqual(['AL', 'AL', 'AL', 'AL', 'AB']);
+    expect(personInitials('omar@acme.com')).toBe('O');
+    expect(personInitials('omar@acme.com', '  ')).toBe('O');
+    expect(personInitials('ada@acme.com', '42 !')).toBe('A');
+  });
+  it('skips digits and signs, and has nothing where there is no letter', () => {
+    expect(personInitials('7ada.99.4lovelace@example.com')).toBe('AL');
+    expect(personInitials('12345@example.com')).toBe('');
+    expect(personInitials('')).toBe('');
+  });
+  it('takes whole letters in any script', () => {
+    expect(personInitials('x@example.com', 'élodie Żak')).toBe('ÉŻ');
+    expect(personInitials('x@example.com', 'e\u0301lodie')).toBe('E\u0301');
+    expect(personInitials('x@example.com', 'Анна Петрова')).toBe('АП');
+    expect(personInitials('x@example.com', '田中 太郎')).toBe('田太');
+    expect(personInitials('x@example.com', '𠮷田 太郎')).toBe('𠮷太');
+    expect(personInitials('x@example.com', 'मोहन प्रसाद')).toBe('मोप');
+    expect(personInitials('x@example.com', 'เอก นาย')).toBe('อน');
+  });
+  it('keeps two Arabic letters apart, so they do not join into a word', () => {
+    expect(personInitials('x@example.com', 'سارة محمد')).toBe('س\u200cم');
+    expect(personInitials('x@example.com', 'سارة')).toBe('س');
   });
 });
 

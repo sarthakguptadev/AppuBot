@@ -1,0 +1,18 @@
+/*
+ * Settings' sizes, all in one place (what they are used for: settings.css). Its text and controls are the app's own scale
+ * (tokens.css); its window's are the second set, its title a size of its own. A window as narrow as a phone's has the first set
+ * (and narrow.css's list). `settings-size` marks the window and each dialog, menu and popover it opens (settingsSize.ts).
+ */
+.settings-sheet {
+  --st-nav: 197px; --st-inset: 13px; --st-row: 52px; --st-row-pad: 12px; --st-gap: 26px; --st-gap-title: 7px;
+  --st-control: var(--spacing-control-sm); --st-segment: var(--spacing-control-xs);
+  --st-switch-w: 32px; --st-switch-h: 20px; --st-knob: 16px; --st-key-size: 22px;
+}
+html:not([data-narrow]) .settings-sheet {
+  --text-heading: 22px; --text-heading--line-height: 30px;
+  --st-nav: 216px; --st-inset: 14px; --st-gap: 24px; --st-gap-title: 8px; --st-control: var(--spacing-control); --st-segment: 26px;
+}
+/* the dialogs Settings opens read as its pages do: small grey labels */
+.settings-size .card-section-title { color: var(--ab-muted); }
+/* and their cards have the page's hairline for an edge, no shadow of their own */
+.settings-size:not(.settings-sheet) .settings-card { border: var(--ab-hair) solid var(--ab-hairline); box-shadow: none; }

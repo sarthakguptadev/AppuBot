@@ -33,13 +33,14 @@ function backend(log: { a: ComputerAction; o?: ActOptions }[], onAct?: (a: Compu
   };
 }
 
-function makeCore(root: string, b: ComputerBackend, cloud: boolean): Core {
+function makeCore(root: string, b: ComputerBackend, cloud: boolean, oneBot = false): Core {
   return createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => new FakeRuntime(hooks),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: cloud ? 'AppuBot Cloud' : 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
     computerBackends: () => [b], helperTransport: () => null,
+    ...(oneBot ? { oneBot } : {}),
     ...(cloud ? { cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 1 } } : {}),
   });
 }
@@ -92,6 +93,35 @@ describe('Take control on a Mac', () => {
     grab();
     expect((await c.act({ type: 'key', key: 'a' })).ok).toBe(true);
     c.releaseControl('conn:7');
+  });
+
+  it('never makes a step whose turn ended while it waited, however soon control comes back', async () => {
+    const c = core.services.computer;
+    grab();
+    const before = log.length;
+    // several at once, as an agent may call them
+    const steps = [c.act({ type: 'key', key: 'enter' }, 'thr_e'), c.act({ type: 'key', key: 'a' }, 'thr_e'), c.batch([{ type: 'key', key: 'b' }], 'none', 'thr_e')].map((p) => p.then(() => 'made', (e: Error) => e.message));
+    await until(() => !!c.status().waits?.length);
+    c.turnEnded('thr_e');
+    const next = c.act({ type: 'key', key: 'n' }, 'thr_e');
+    c.releaseControl('conn:7');
+    expect(await Promise.all(steps)).toEqual(Array(3).fill('Stopped: the turn ended.'));
+    // the chat's next turn has its own wait
+    expect((await next).ok).toBe(true);
+    expect(log.slice(before).map((x) => x.a.key)).toEqual(['n']);
+    expect(c.status().waits).toBeUndefined();
+  });
+
+  it('never makes a step nobody waits for any more, behind another chat’s', async () => {
+    const c = core.services.computer;
+    const before = log.length;
+    let over = false;
+    const first = c.act({ type: 'key', key: 'f' }, 'thr_f');
+    const behind = c.act({ type: 'key', key: 'g' }, 'thr_g', 'none', { stop: () => over }).then(() => 'made', (e: Error) => e.message);
+    over = true;
+    expect(await behind).toBe('Stopped: the turn ended.');
+    expect((await first).ok).toBe(true);
+    expect(log.slice(before).map((x) => x.a.key)).toEqual(['f']);
   });
 
   it('gives up after its wait, telling the bot who has the screen', async () => {
@@ -168,5 +198,30 @@ describe('the bots’ own screen (your AppuBot computer)', () => {
     c.screenWaitMs = 50;
     await expect(c.act({ type: 'key', key: 'd' }, 'thr_3')).rejects.toMatchObject({ code: 'screen_busy' });
     c.screenWaitMs = null;
+  });
+});
+
+describe('the screen of a computer that is one bot’s', () => {
+  it('takes no turns between that bot’s chats, and all of them wait while a person has control', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-control-one-'));
+    const log: { a: ComputerAction; o?: ActOptions }[] = [];
+    const core = makeCore(root, backend(log), true, true);
+    try {
+      await core.start();
+      const c = core.services.computer;
+      c.settleMs = 0;
+      await c.act({ type: 'key', key: 'a' }, 'thr_1');
+      expect((await c.act({ type: 'key', key: 'b' }, 'thr_2')).text ?? '').not.toMatch(/Waited/);
+      expect((await c.act({ type: 'key', key: 'c' }, 'thr_1')).text ?? '').not.toMatch(/Waited/);
+      expect(c.status()).not.toHaveProperty('screenThreadId');
+      expect(c.status()).not.toHaveProperty('screens');
+      c.takeControl({ key: 'vnc:1', name: 'Sam', via: 'desktop' });
+      const held = [c.act({ type: 'key', key: 'd' }, 'thr_1'), c.act({ type: 'key', key: 'e' }, 'thr_2')];
+      await until(() => c.status().waits?.length === 2);
+      expect(log).toHaveLength(3);
+      c.releaseControl('vnc:1');
+      for (const r of await Promise.all(held)) expect(r.text).toMatch(/while Sam had control/);
+      expect(log).toHaveLength(5);
+    } finally { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   });
 });

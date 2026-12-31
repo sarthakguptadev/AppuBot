@@ -66,8 +66,9 @@ const empty = (): Kept => ({ lastSeq: 0, bots: [], chats: [], tasks: [], entries
 
 export class CloudBrain {
   private client: BrainClient | null = null;
-  /** the person's own AI plans for the cloud computers, asked only while the brain is followed */
+  /** the person's own AI plans for the cloud computers, asked only while the brain is followed or a plan someone shares with them has one */
   private plansClient: PlansClient | null = null;
+  private shared = false;
   private offs: (() => void)[] = [];
   private kept: Kept = empty();
   private turns: Record<string, { turnId: string; state: BrainTurnState }> = {};
@@ -92,9 +93,11 @@ export class CloudBrain {
 
   /**
    * The account's switch as last read (and whether anyone is signed in): starts or stops following the brain. `wire`:
-   * the window reaches the brain over its gateway, so only its status and plans are followed here.
+   * the window reaches the brain over its gateway, so only its status and plans are followed here. `shared`: a plan
+   * someone shares with them has a brain, where their own AI plans run their bots.
    */
-  follow(on: boolean, wire = false): void {
+  follow(on: boolean, wire = false, shared = false): void {
+    this.shared = shared;
     const owner = this.deps.owner();
     if (on && owner) {
       if (this.client && this.wire === wire) return;
@@ -104,6 +107,13 @@ export class CloudBrain {
       return;
     }
     if (this.client || existsSync(this.file)) this.stop(true);
+  }
+
+  /** The account's plan as last read: once it changes, what the brain allows is another thing (its caps, a free week that ended). */
+  planIs(plan: string): void {
+    const before = this.plan;
+    this.plan = plan;
+    if (before !== undefined && before !== plan) void this.readStatus(true);
   }
 
   /** following only the account's side of the brain (its gateway is the window's) */
@@ -119,7 +129,6 @@ export class CloudBrain {
       openSocket: this.deps.openSocket ?? ((url) => new WebSocket(url, { handshakeTimeout: 15_000 }) as unknown as WebSocketLike),
     });
     this.client = client;
-    this.plansClient = new PlansClient({ baseUrl: this.deps.baseUrl, token: () => this.deps.token(), ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}) });
     if (wire) {
       // its REST alone (the status); the socket is the window's gateway
       this.deps.log.info('cloud brain: following the account (the window holds its gateway)');
@@ -184,7 +193,6 @@ export class CloudBrain {
     this.offs = [];
     this.client?.stop();
     this.client = null;
-    this.plansClient = null;
     if (this.statusTimer) clearTimeout(this.statusTimer);
     this.statusTimer = null;
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; if (!forget) this.save(); }
@@ -305,7 +313,8 @@ export class CloudBrain {
   }
 
   private needPlans(): PlansClient {
-    if (!this.plansClient) throw new RpcError('unavailable', 'The cloud isn’t on for this account.');
+    if (!this.client && !this.shared) throw new RpcError('unavailable', 'The cloud isn’t on for this account.');
+    this.plansClient ??= new PlansClient({ baseUrl: this.deps.baseUrl, token: () => this.deps.token(), ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}) });
     return this.plansClient;
   }
 
@@ -315,6 +324,8 @@ export class CloudBrain {
     if (json !== this.lastSent) { this.lastSent = json; this.deps.emit('brain.updated', v); }
     if (save && this.on) this.saveSoon();
   }
+
+  private plan: string | undefined;
 
   private statusSoon(): void {
     if (this.statusTimer) return;

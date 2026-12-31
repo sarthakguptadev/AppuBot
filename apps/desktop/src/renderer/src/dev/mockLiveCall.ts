@@ -1,6 +1,6 @@
 /**
  * Dev-only: live calls for the mock gateway. Codex is there and signed in (`?live=off`: signed out, `?live=old`: too
- * old, `?live=free`: on the free ChatGPT plan). A call is answered by a second peer connection in this same window, so the WebRTC side runs for real; then the
+ * old, `?live=free`: on the free ChatGPT plan, `?live=voices`: one that can be given a voice). A call is answered by a second peer connection in this same window, so the WebRTC side runs for real; then the
  * mock "hears" a question a moment later, and whatever the window asks the voice to say comes back as its words.
  */
 import { newId, type LiveCallStatus } from '@appubot/protocol';
@@ -11,14 +11,15 @@ import type { MockGateway } from './MockGateway';
 type LiveHandlers = Pick<Handlers, 'liveCall.status' | 'liveCall.start' | 'liveCall.speak' | 'liveCall.stop'>;
 
 const option = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('live'));
-const VOICES = ['marin', 'cedar', 'juniper', 'maple', 'spruce', 'ember', 'cove', 'sol'];
+const VOICES = ['juniper', 'maple', 'spruce', 'ember', 'vale', 'breeze', 'arbor', 'sol', 'cove'];
 const QUESTION = ['What’s ', 'on my ', 'calendar ', 'today?'];
 
 export function mockLiveStatus(): LiveCallStatus {
   if (option() === 'off') return { available: false, reason: 'Sign in to Codex', codexVersion: '0.174.0', voices: [] };
   if (option() === 'free') return { available: false, reason: 'Needs a paid ChatGPT plan', codexVersion: '0.174.0', voices: [] };
-  if (option() === 'old') return { available: false, reason: 'Update Codex to 0.142.0', codexVersion: '0.139.0', voices: [] };
-  return { available: true, codexVersion: '0.174.0', voices: VOICES };
+  if (option() === 'old') return { available: false, reason: 'Update Codex to 0.154.0', codexVersion: '0.153.0', voices: [] };
+  if (option() === 'voices') return { available: true, codexVersion: '0.173.0', voices: VOICES };
+  return { available: true, codexVersion: '0.174.0', voices: [] };
 }
 
 export function createLiveCallHandlers(g: MockGateway): LiveHandlers {

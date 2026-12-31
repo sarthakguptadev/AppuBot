@@ -51,7 +51,7 @@ export function ControlBarApp() {
       <div role="status" aria-label={tr('controlBar.using', { bot: a.botName, computer: a.computer })} className={cn(s.bar, 'ab-pill')}>
         <BotAvatar shape={(a.botShape as BotShape | undefined) ?? 'circle'} color={a.botColor ?? BOT_COLORS[1]} size={24} mood={a.busy ? 'tool' : undefined} />
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="shrink-0 text-copy font-semibold tracking-ui" title={a.computer}>{a.botName}</span>
+          <span className="shrink-0 text-copy font-medium tracking-ui" title={a.computer}>{a.botName}</span>
           <span className={cn('min-w-0 truncate text-ui text-muted', a.kind === 'run' && 'font-mono text-note')} title={a.what}>{a.what}</span>
         </span>
         <Button size="xs" variant="danger" icon={Stop} loading={stopping} onClick={stop}>{tr('controlBar.stop')}</Button>

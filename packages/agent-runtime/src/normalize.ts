@@ -40,6 +40,7 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   show_dashboard: 'Show you a dashboard',
   dashboard_list_cards: 'Look at your Dashboard',
   dashboard_set_card: 'Update your Dashboard',
+  dashboard_set_board: 'Set up your Dashboard',
   dashboard_remove_card: 'Remove a Dashboard card',
   notify_user: 'Notify you',
   set_theme: 'Change the theme',
@@ -79,6 +80,8 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   desktop_window: 'Look at a window on your computer',
   desktop_list_windows: 'List windows on your computer',
   desktop_batch: 'Use your computer',
+  list_devices: 'Look at your devices',
+  use_device: 'Use your device',
   create_bot: 'Make a bot',
   browser_open: 'Open a page',
   browser_go: 'Go back',
@@ -114,6 +117,26 @@ export function bridgeToolFromInput(input: unknown): string | undefined {
   const server = o.providerIdentifier ?? o.server ?? o.serverName;
   const tool = o.toolName ?? o.tool;
   return server === 'appubot' && typeof tool === 'string' && /^[a-z_]+$/.test(tool) ? tool : undefined;
+}
+
+/**
+ * A tool of the `botfiles` server: files and commands on the computer an agent's work is on when that isn't the one it
+ * runs on (`Hands.start`), for an agent whose own file tools can't reach there. Its steps read as the agent's own would.
+ */
+const WORKSPACE_KINDS: Readonly<Record<string, ToolKindValue>> = { read_file: 'read', write_file: 'edit', edit_file: 'edit', run_command: 'execute' };
+export function workspaceToolName(title: string | null | undefined): string | undefined {
+  const name = /^(?:mcp(?:__|[./:_-]))?(?:botfiles__|botfiles[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec((title ?? '').trim())?.[1];
+  return name && name in WORKSPACE_KINDS ? name : undefined;
+}
+function asWorkspaceTool(part: ToolCallPart, name: string): void {
+  const input = (part.rawInput && typeof part.rawInput === 'object' ? part.rawInput : {}) as Record<string, unknown>;
+  const path = typeof input.path === 'string' ? input.path : '';
+  part.kind = WORKSPACE_KINDS[name]!;
+  part.title = name === 'run_command' ? (typeof input.command === 'string' ? input.command : 'Run a command') : `${name === 'read_file' ? 'Read' : name === 'edit_file' ? 'Edit' : 'Write'}${path ? ` ${path}` : ' a file'}`;
+  if (path) part.locations = [{ path }];
+  if (part.kind !== 'edit' || part.status === 'failed' || !path) return;
+  const newText = name === 'edit_file' ? input.new_text : input.content;
+  if (typeof newText === 'string') part.content = [{ type: 'diff', path, oldText: name === 'edit_file' && typeof input.old_text === 'string' ? input.old_text : null, newText }];
 }
 
 /** `mcp__appubot__send_file` / `appubot.send_file` / `appubot/send_file` → "Send file to you"; other titles unchanged. */
@@ -383,6 +406,8 @@ export class TurnAssembler {
   private terminalExit = new Map<string, number | null>();
   /** the AppuBot bridge tool behind a tool call (its part only keeps the friendly title) */
   private bridgeTools = new Map<string, string>();
+  /** the same for the `botfiles` server's */
+  private workspaceTools = new Map<string, string>();
 
   /** the next text or thought starts a part of its own (a message was steered into the turn) */
   private split = false;
@@ -395,6 +420,7 @@ export class TurnAssembler {
   reset(): void {
     this.split = false;
     this.bridgeTools.clear();
+    this.workspaceTools.clear();
     this.parts = [];
     this.toolIndex.clear();
     this.planIndex = undefined;
@@ -570,6 +596,13 @@ export class TurnAssembler {
     }
   }
 
+  private fillWorkspace(part: ToolCallPart, title: string | null | undefined): void {
+    const name = workspaceToolName(title) ?? this.workspaceTools.get(part.toolCallId);
+    if (!name) return;
+    this.workspaceTools.set(part.toolCallId, name);
+    asWorkspaceTool(part, name);
+  }
+
   private toolCall(update: Extract<SessionUpdate, { sessionUpdate: 'tool_call' }>): TurnOp[] {
     if (this.toolIndex.has(update.toolCallId)) {
       // Some agents re-announce a tool call; treat it as an update.
@@ -591,6 +624,7 @@ export class TurnAssembler {
       ...(status === 'completed' || status === 'failed' ? { endedAt: now } : {}),
     };
     this.fillTerminals(part);
+    this.fillWorkspace(part, update.title);
     const partIndex = this.parts.length;
     this.parts.push(part);
     this.toolIndex.set(update.toolCallId, partIndex);
@@ -638,6 +672,7 @@ export class TurnAssembler {
       part.locations = update.locations.map((l) => ({ path: l.path, ...(typeof l.line === 'number' ? { line: l.line } : {}) }));
     }
     this.fillTerminals(part);
+    this.fillWorkspace(part, update.title);
     return [{ op: 'part', partIndex: idx, part: structuredClone(part) }];
   }
 }

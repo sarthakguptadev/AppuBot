@@ -3,7 +3,8 @@
 // (UserMessage, AgentTurn's reply bubbles) and a group's room. The classic theme keeps its own bubbles.
 import type { CSSProperties, ReactNode } from 'react';
 import { clockTime } from '@appubot/chat-core';
-import { cn } from '../../components/ui';
+import { Icon, cn } from '../../components/ui';
+import { CheckCheck, Clock } from '../../components/ui/icons';
 
 /** Where a bubble sits in a run of bubbles from one side: the run's last (or only) one carries the tail. */
 export type BubbleSpot = 'only' | 'first' | 'middle' | 'last';
@@ -28,18 +29,10 @@ function Tail() {
 
 /** Two ticks (delivered) or a small clock (still on its way). */
 function Ticks({ pending }: { pending?: boolean }) {
-  if (pending) {
-    return (
-      <svg data-pending width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" aria-hidden>
-        <circle cx="6" cy="6" r="4.6" /><path d="M6 3.6V6l1.6 1" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M1 6.2l2.9 2.9L10 1.6" /><path d="M7.6 8.3l.9.8L14.6 1.6" />
-    </svg>
-  );
+  // the clock's box no taller than the letters beside it
+  return pending
+    ? <span data-pending className="flex"><Icon icon={Clock} size={12} className="-my-0.5" /></span>
+    : <Icon icon={CheckCheck} size={16} className="-my-1" />;
 }
 
 /** "12:29 pm": the clock time in the chosen style and language, in small letters as a messaging app sets it. */

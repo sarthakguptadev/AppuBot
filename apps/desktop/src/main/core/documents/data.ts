@@ -11,6 +11,7 @@ import { cpus, tmpdir, totalmem } from 'node:os';
 import { extname, join } from 'node:path';
 import type { DataSources } from '@appubot/protocol';
 import { RpcError } from '../util';
+import type { UserFiles } from '../userFiles';
 import { resultText, type QueryResult } from './result';
 
 export { resultText, type QueryResult };
@@ -52,14 +53,17 @@ function csvCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** compressed tables DuckDB knows by their file's name */
+const PACKED: Record<string, string> = { '.gz': 'gzip', '.zst': 'zstd' };
+
 /** An Excel sheet as a CSV file in the temp folder (DuckDB reads its types from there), and that file's path. */
-async function excelAsCsv(path: string, sheet: string | undefined): Promise<string> {
+async function excelAsCsv(path: string, name: string, sheet: string | undefined): Promise<string> {
   const { readSheet } = await import('read-excel-file/node');
   let rows: unknown[][];
   try {
     rows = (await (sheet ? readSheet(path, sheet) : readSheet(path))) as unknown[][];
   } catch (e) {
-    throw new RpcError('invalid_params', `Couldn't read ${path}${sheet ? ` (sheet ${sheet})` : ''}: ${(e as Error).message}`);
+    throw new RpcError('invalid_params', `Couldn't read ${name}${sheet ? ` (sheet ${sheet})` : ''}: ${(e as Error).message}`);
   }
   while (rows.length && rows[0]!.every((c) => c === null || c === '')) rows.shift();
   const out = join(tmpdir(), `appubot-data-${randomBytes(6).toString('hex')}.csv`);
@@ -70,8 +74,8 @@ async function excelAsCsv(path: string, sheet: string | undefined): Promise<stri
 export class DataSession {
   private constructor(private instance: Instance, private con: Connection, readonly tables: string[]) {}
 
-  /** Opens a database with each file as a table (`check` turns a path into one the bot may read, or refuses it). */
-  static async open(sources: DataSources, check: (path: string) => string): Promise<DataSession> {
+  /** Opens a database with each file as a table (`check` turns a path into one the bot may read, or refuses it; `files` opens it). */
+  static async open(sources: DataSources, check: (path: string) => string, files: UserFiles): Promise<DataSession> {
     const entries = Object.entries(sources);
     if (!entries.length) throw new RpcError('invalid_params', 'Name at least one data file.');
     const { DuckDBInstance } = await loadDuck();
@@ -93,17 +97,25 @@ export class DataSession {
         const ext = extname(path).toLowerCase();
         let temp: string | null = null;
         let from: string;
+        const held: { path: string; done(): void }[] = [];
+        const lend = async (p: string): Promise<string> => { const l = await files.lend(p); held.push(l); return l.path; };
         if (ext === '.xls') throw new RpcError('invalid_params', `${file} is an old Excel file: save it as .xlsx or CSV first`);
-        if (ext === '.xlsx' || ext === '.xlsm') { temp = await excelAsCsv(path, sheet); from = 'read_csv_auto($1, header = true)'; }
+        if (ext === '.xlsx' || ext === '.xlsm') from = 'read_csv_auto($1, header = true)';
         else if (ext === '.parquet' || ext === '.pq') from = 'read_parquet($1)';
         else if (ext === '.json' || ext === '.jsonl' || ext === '.ndjson') from = 'read_json_auto($1)';
         else if (ext === '.tsv' || ext === '.tab') from = "read_csv_auto($1, delim = '\t')";
         else from = 'read_csv_auto($1)';
         try {
-          await con.run(`CREATE TABLE ${quoteId(name)} AS SELECT * FROM ${from}`, [temp ?? path]);
+          let at = await lend(path);
+          if (ext === '.xlsx' || ext === '.xlsm') { temp = await excelAsCsv(at, path, sheet); at = await lend(temp); }
+          // a lent path has no name to tell the compression by
+          else if (at !== path && PACKED[ext]) from = `read_csv_auto($1, compression = '${PACKED[ext]}')`;
+          await con.run(`CREATE TABLE ${quoteId(name)} AS SELECT * FROM ${from}`, [at]);
         } catch (e) {
+          if (e instanceof RpcError) throw e;
           throw new RpcError('invalid_params', `Couldn't read ${file} as a table: ${(e as Error).message.split('\n')[0]}`);
         } finally {
+          for (const l of held) l.done();
           if (temp) rmSync(temp, { force: true });
         }
       }

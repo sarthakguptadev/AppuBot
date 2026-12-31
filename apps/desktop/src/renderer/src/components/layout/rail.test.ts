@@ -1,6 +1,6 @@
 /**
- * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), the pages pinned and the ⋯ of every page, then Chat with us and who is signed
- * in (Settings and the account in its menu). The computers moved to the sidebar's top strip: a filter of All, each
+ * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), the pages pinned and the ⋯ of every page, then who is signed in
+ * (Settings, Support and the account in its menu). The computers moved to the sidebar's top strip: a filter of All, each
  * computer's icon (a computer off screen with a bot waiting, or on hold, carries the attention dot) and Add a computer,
  * left of search and +. Connect apps is a full-width pill at the sidebar's foot with four apps' logos after its name.
  */
@@ -66,7 +66,9 @@ describe('rail', async () => {
   const { Sidebar } = await import('./Sidebar');
   const { useStore } = await import('../../lib/store');
   const rail = () => renderToStaticMarkup(createElement(Rail));
+  const { TabRow } = await import('./TabRow');
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
+  const topRow = () => renderToStaticMarkup(createElement(TabRow));
   const { computerFilterItems } = await import('./ComputerFilter');
   const { useComputers } = await import('../../features/cloud/ComputerMenu');
   const { useCloud } = await import('../../features/cloud/cloudAccount');
@@ -110,37 +112,46 @@ describe('rail', async () => {
     expect(html).not.toContain('aria-label="Add a');
   });
 
-  it('keeps the Dashboard in the ⋯ while it has no cards, every page there with its pin, and in the rail once pinned', async () => {
+  it('has every page in the rail, in order, then the ⋯, until the person unpins one', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    const labels = () => [...rail().matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, -1);
     railPins.pins = {};
-    const buttons = [...rail().matchAll(/<button[^>]*>/g)].map((m) => m[0]);
-    expect(buttons.some((b) => b.includes('aria-label="Dashboard"'))).toBe(false);
-    const library = buttons.findIndex((b) => b.includes('aria-label="Library"'));
-    expect(buttons[buttons.findIndex((b) => b.includes('aria-label="Bots"')) + 1]).toBe(buttons[library]);
-    // the ⋯ after the last page, dressed as they are
-    const more = buttons.find((b) => b.includes('aria-label="More"'))!;
-    expect(buttons.indexOf(more)).toBe(buttons.findIndex((b) => b.includes('aria-label="Usage"')) + 1);
-    expect(more).toContain('aria-haspopup="menu"');
-    // the person unpinned the Library: it leaves the rail
-    railPins.pins = { library: false };
-    expect(rail()).not.toContain('aria-label="Library"');
-    railPins.pins = { dashboard: true };
-    expect(rail()).toContain('aria-label="Dashboard"');
+    expect(labels()).toEqual(['Bots', 'Dashboard', 'Library', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    expect(/<button[^>]*aria-label="More"[^>]*>/.exec(rail())![0]).toContain('aria-haspopup="menu"');
+    railPins.pins = { library: false, planning: true };
+    expect(labels()).toEqual(['Bots', 'Dashboard', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    // an unpinned page stays out while it is the one open: the ⋯ is filled for it
+    const first = useStore.getInitialState();
+    const was = first.mainPage;
+    first.mainPage = 'library';
+    try {
+      expect(labels()).not.toContain('Library');
+      expect(/<button[^>]*data-rail-on[^>]*>/.exec(rail())![0]).toContain('aria-label="More"');
+    } finally { first.mainPage = was; }
     const { railPinned } = await import('./railPages');
-    // with neither choice: the Dashboard with a card or open, the others always
-    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: null })).toBe(false);
-    expect(railPinned('dashboard', {}, { dashboardCards: 2, open: null })).toBe(true);
-    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: 'dashboard' })).toBe(true);
-    expect(railPinned('dashboard', { dashboard: false }, { dashboardCards: 2, open: 'dashboard' })).toBe(false);
-    expect(railPinned('usage', {}, { dashboardCards: 0, open: null })).toBe(true);
-    expect(railPinned('planning', {}, { dashboardCards: 0, open: null })).toBe(false);
-    expect(railPinned('planning', {}, { dashboardCards: 0, open: 'planning' })).toBe(true);
-    expect(railPinned('planning', { planning: true }, { dashboardCards: 0, open: null })).toBe(true);
+    expect(railPinned('dashboard', {})).toBe(true);
+    expect(railPinned('dashboard', { dashboard: false })).toBe(false);
+    expect(railPinned('dashboard', { dashboard: true })).toBe(true);
+  });
+
+  it('has the first four pinned pages in a phone-size bar, the ⋯ filled while another is open', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const first = useStore.getInitialState();
+    const was = { narrow: first.narrow, mainPage: first.mainPage };
+    const labels = () => [...rail().matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, -1);
+    Object.assign(first, { narrow: true, mainPage: 'marketplace' });
+    try {
+      railPins.pins = {};
+      expect(labels()).toEqual(['Bots', 'Dashboard', 'Library', 'Planning', 'Workflows', 'More']);
+      expect(/<button[^>]*data-rail-on[^>]*>/.exec(rail())![0]).toContain('aria-label="More"');
+      railPins.pins = { dashboard: false };
+      expect(labels()).toEqual(['Bots', 'Library', 'Planning', 'Workflows', 'Marketplace', 'More']);
+    } finally { Object.assign(first, was); }
   });
 
   it('has the Dashboard right under the Bots tab, a rounded square dressed as the tab is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { dashboard: true };
+    railPins.pins = {};
     const html = rail();
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const tab = buttons.findIndex((b) => b.includes('aria-label="Bots"'));
@@ -160,7 +171,7 @@ describe('rail', async () => {
 
   it('has the Library under the Dashboard, dressed as it is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { dashboard: true };
+    railPins.pins = {};
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());
@@ -176,7 +187,7 @@ describe('rail', async () => {
 
   it('has Workflows last of the pages, under Planning, dressed as they are', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    railPins.pins = { ...railPins.pins, planning: true };
+    railPins.pins = {};
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());
@@ -185,6 +196,18 @@ describe('rail', async () => {
     expect(workflows).toContain('aria-label="Workflows"');
     expect(workflows).toContain('aria-pressed="false"');
     expect(new Set(classOf(workflows))).toEqual(new Set(classOf(at[planning]!)));
+  });
+
+  it('has one square for the whole rail, behind the one button open, and a filled icon for every tab and page', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    railPins.pins = {};
+    const html = rail();
+    expect(html.match(/class="rail-square /g)).toHaveLength(1);
+    const on = [...html.matchAll(/<button[^>]*data-rail-on[^>]*>/g)].map((m) => m[0]);
+    expect(on).toHaveLength(1);
+    expect(on[0]).toContain('aria-label="Bots"');
+    expect(html.match(/class="rail-icon"/g)).toHaveLength(6);
+    expect(html.match(/class="rail-solid"/g)).toHaveLength(6);
   });
 
   it('starts with the tabs, on the sidebar\'s own background, with no icon of AppuBot above them', async () => {
@@ -343,20 +366,25 @@ describe('rail', async () => {
     expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/Settings|Computer/);
   });
 
-  it('has Chat with us right above the account, signed in or not', async () => {
+  it('has the account alone at its foot, signed in or not, with a blue dot only while a support reply waits', async () => {
+    const first = useStore.getInitialState();
     for (const state of ['running', 'signed-out'] as const) {
       show(await mockCloudView(state), { computer: 'local' });
-      const html = rail();
-      const foot = html.slice(html.indexOf('min-h-2 flex-1'));
-      const labels = [...foot.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-      expect(labels).toHaveLength(2);
-      expect(labels[0]).toBe('Chat with us');
-      expect(labels[1]).toMatch(/Settings$/);
-      expect(foot).not.toContain('data-dot');
+      for (const waiting of [0, 2]) {
+        first.supportUnread = waiting;
+        try {
+          const html = rail();
+          const foot = html.slice(html.indexOf('min-h-2 flex-1'));
+          const labels = [...foot.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+          expect(labels).toHaveLength(1);
+          expect(labels[0]).toMatch(waiting ? /Settings · Support: Unread$/ : /Settings$/);
+          expect(foot.includes('data-dot="unread"')).toBe(waiting > 0);
+        } finally { first.supportUnread = 0; }
+      }
     }
   });
 
-  it('dresses Chat with us and the account as the Dashboard but round, with its 20px icons (the signed-in picture fills the 36px circle), filled as the picked tab while open', async () => {
+  it('dresses the account as the Dashboard but round, with its 20px icon (the signed-in picture fills the 36px circle), filled as the picked tab while open', async () => {
     const classOf = (b: string) => new Set(/class="([^"]*)"/.exec(b)![1]!.split(' '));
     /** a tab's classes as the rail's foot wears them: a circle, not a rounded square */
     const rounded = (c: Set<string>) => new Set([...c].filter((x) => x !== 'squircle' && x !== 'rounded-control').concat('rounded-full'));
@@ -366,24 +394,20 @@ describe('rail', async () => {
       const at = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => m[0]);
       const tag = (b: string) => /<button[^>]*>/.exec(b)![0];
       const dash = at.find((b) => b.includes('aria-label="Dashboard"'))!;
-      const chat = at.find((b) => b.includes('aria-label="Chat with us"'))!;
       const account = at.find((b) => /aria-label="[^"]*Settings"/.test(b))!;
-      for (const b of [chat, account]) expect(classOf(tag(b))).toEqual(rounded(classOf(tag(dash))));
-      expect(chat).toMatch(/width(="|:)20(px)?/);
+      expect(classOf(tag(account))).toEqual(rounded(classOf(tag(dash))));
       expect(account).toMatch(state === 'running' ? /width(="|:)36(px)?/ : /width(="|:)20(px)?/);
-      expect(tag(chat)).toContain('aria-expanded="false"');
     }
     const bots = (html: string) => /<button[^>]*aria-label="Bots"[^>]*>/.exec(html)![0];
     // server rendering reads the store's first state, so that is where the open panel goes
     const first = useStore.getInitialState();
-    const rest = { supportOpen: first.supportOpen, settingsSection: first.settingsSection, billingOpen: first.billingOpen };
-    for (const open of [{ supportOpen: true }, { settingsSection: 'general' as const }, { billingOpen: true }]) {
+    const rest = { settingsSection: first.settingsSection };
+    for (const open of [{ settingsSection: 'general' as const }, { settingsSection: 'billing' as const }]) {
       Object.assign(first, open);
       try {
         const html = rail();
-        const on = open.supportOpen ? /<button[^>]*aria-label="Chat with us"[^>]*>/.exec(html)![0] : /<button[^>]*aria-label="[^"]*Settings"[^>]*>/.exec(html)![0];
+        const on = /<button[^>]*aria-label="[^"]*Settings"[^>]*>/.exec(html)![0];
         expect(classOf(on)).toEqual(rounded(classOf(bots(html))));
-        if (open.supportOpen) expect(on).toContain('aria-expanded="true"');
       } finally {
         Object.assign(first, rest);
       }
@@ -416,19 +440,19 @@ describe('rail', async () => {
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
   });
 
-  it('folds the sidebar to a strip of avatars with the button to open it again, and opens it again', async () => {
-    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
+  it('folds the sidebar to a strip of avatars, the window\'s top row having the button to open it again', async () => {
     fold.folded = true;
     try {
       const html = sidebar();
-      expect(html).toContain('aria-label="Expand sidebar"');
+      expect(html).not.toContain('aria-label="Expand sidebar"');
+      expect(topRow()).toContain('aria-label="Expand sidebar"');
       expect(html).not.toContain('Connect apps');
       expect(html).not.toContain('aria-label="Search"');
       expect(html).toMatch(/style="width:64px"/);
     } finally {
       fold.folded = false;
     }
-    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
+    expect(topRow()).not.toContain('aria-label="Expand sidebar"');
     expect(sidebar()).toContain('aria-label="Search"');
   });
 });

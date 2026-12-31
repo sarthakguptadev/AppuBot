@@ -5,11 +5,13 @@
  * before it had one. `history` still
  * reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, messagePreview, newId, unreadMark, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
+import { ThreadSchema, messagePreview, newId, unreadMark, type Bot, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle, isGoing } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
+import { botMayReach, onTeam } from '../memberAccess';
+import { publicDoor } from '../mode';
 import { RpcError, notFound } from '../util';
 import { t } from '../i18n';
 
@@ -160,7 +162,7 @@ export class ThreadsService {
       fast: bot.fast,
       ...(bot.modelOptions?.length && !o.model?.providerId ? { modelOptions: bot.modelOptions } : {}),
       fastAvailable: known?.fastAvailable ?? false,
-      commands: known?.commands ?? [],
+      commands: this.lentCommands(bot, known),
       source: o.source ?? 'desktop',
       routineId: o.routineId,
       channel: o.channel,
@@ -176,6 +178,22 @@ export class ThreadsService {
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);
     return thread;
+  }
+
+  /**
+   * The slash commands a chat of `bot` borrows from another chat on the same agent until its own session says them. They
+   * name the skills of the bot they come from: on a computer several people use, only from one `bot` may reach.
+   */
+  lentCommands(bot: Bot, from: Thread | undefined): Thread['commands'] {
+    const lender = from && this.ctx.s.bots.get(from.botId);
+    if (!from || (onTeam(this.ctx) && lender?.id !== bot.id && !(lender && botMayReach(this.ctx, bot, lender)))) return [];
+    return from.commands;
+  }
+
+  /** The commands chats without a session borrowed go (one bot's, or every bot's): who may see those chats has changed. */
+  dropLentCommands(botId?: string): void {
+    if (!publicDoor(this.ctx.deps)) return;
+    for (const t of this.store.list()) if (!t.acpSessionId && t.commands.length && (!botId || t.botId === botId)) this.update(t.id, { commands: [] }, false);
   }
 
   /**

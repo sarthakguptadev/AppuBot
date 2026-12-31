@@ -342,6 +342,26 @@ describe('bridge tools behind friendly titles', () => {
   });
 });
 
+describe('the botfiles server’s tools', () => {
+  it('read as an agent’s own file and shell tools: kind, title, place and diff', () => {
+    const a = new TurnAssembler();
+    a.applyToolCallUpdate({ toolCallId: 'r', title: 'mcp__botfiles__read_file', kind: 'other', rawInput: { path: 'src/a.ts' } });
+    expect(a.getToolCall('r')).toMatchObject({ kind: 'read', title: 'Read src/a.ts', locations: [{ path: 'src/a.ts' }] });
+    // the input often comes a moment after the call
+    a.applyToolCallUpdate({ toolCallId: 'e', title: 'mcp__botfiles__edit_file', kind: 'other', rawInput: {} });
+    expect(a.getToolCall('e')).toMatchObject({ kind: 'edit', title: 'Edit a file' });
+    a.applyToolCallUpdate({ toolCallId: 'e', rawInput: { path: 'a.ts', old_text: 'one', new_text: 'two' } });
+    a.applyToolCallUpdate({ toolCallId: 'e', status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'Changed a.ts.' } }] });
+    expect(a.getToolCall('e')).toMatchObject({ status: 'completed', title: 'Edit a.ts', content: [{ type: 'diff', path: 'a.ts', oldText: 'one', newText: 'two' }] });
+    a.applyToolCallUpdate({ toolCallId: 'w', title: 'botfiles-write_file', rawInput: { path: 'b.ts', content: 'new' }, status: 'failed', content: [{ type: 'content', content: { type: 'text', text: 'No room.' } }] });
+    expect(a.getToolCall('w')).toMatchObject({ kind: 'edit', status: 'failed', content: [{ type: 'text', text: 'No room.' }] });
+    a.applyToolCallUpdate({ toolCallId: 'c', title: 'botfiles_run_command', rawInput: { command: 'npm test' } });
+    expect(a.getToolCall('c')).toMatchObject({ kind: 'execute', title: 'npm test' });
+    a.applyToolCallUpdate({ toolCallId: 'x', title: 'mcp__botfiles__something_else', kind: 'other' });
+    expect(a.getToolCall('x')).toMatchObject({ kind: 'other', title: 'mcp__botfiles__something_else' });
+  });
+});
+
 describe("bridge tools in Cursor's requests", () => {
   it('reads the tool from the title and from the input', async () => {
     const { bridgeToolName, bridgeToolFromInput } = await import('./normalize');

@@ -7,6 +7,16 @@ import { t, useT } from '../../lib/i18n';
 export const DROP_EVENT = 'appubot:drop-files';
 export interface DropRequest { draftKey: string; files: globalThis.File[] }
 
+/** files picked on another page for a chat that isn't on screen yet: its composer takes them when it shows */
+let left: DropRequest | null = null;
+export function leaveFiles(draftKey: string, files: globalThis.File[]): void { left = { draftKey, files }; }
+export function takeFiles(draftKey: string): globalThis.File[] {
+  if (left?.draftKey !== draftKey) return [];
+  const { files } = left;
+  left = null;
+  return files;
+}
+
 /** a drag that carries files (not text or a link dragged out of a message) */
 export const carriesFiles = (types: readonly string[]): boolean => types.includes('Files');
 
@@ -43,7 +53,7 @@ export function useDropZone(draftKey: string): { onDragEnter: (e: DragEvent) => 
         'bg-[color-mix(in_srgb,var(--ab-bg)_62%,transparent)] backdrop-blur-[2px] motion-safe:animate-[ab-fade-in_120ms_ease-out]',
       )}
     >
-      <span className="pointer-events-none text-[15px] leading-5 font-semibold text-fg">{t('chat.drop.label')}</span>
+      <span className="pointer-events-none text-lead font-semibold text-fg">{t('chat.drop.label')}</span>
     </div>
   ) : null;
   return { onDragEnter, panel };

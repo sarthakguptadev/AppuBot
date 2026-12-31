@@ -4,10 +4,11 @@ import {
   cloudText, teamLoginsOptions, peopleText, priceText, seatDropOffer, shortDate,
   computerDisplayName, contactPill, planSeatsText, teamRoleNote, workPrice,
 } from '@appubot/chat-core';
-import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
+import { CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInviteForMe, type CloudPlanChangePreview, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView } from '@appubot/protocol';
 import { AlertTriangle, ChevronDown, Copy, KeyRound, LogOut, Minus, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, User, UserPlus, X } from '../../components/ui/icons';
-import { Badge, Button, CachedImg, Dialog, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
+import { Badge, Button, CachedImg, Dialog, FIELD_LABEL, Icon, Input, Menu, SettingsSegmented, Spinner, Switch, cn, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
+import { isDecoded } from '../../lib/imageCache';
 import { t, tn, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { SettingsGroup } from '../settings/sections/shared';
@@ -18,7 +19,7 @@ import {
 } from './cloudAccount';
 import { forgetTeamCloud } from './cloudClient';
 import { openSupport } from '../support/support';
-import { cloudPhase, inviteEmails, memberRows, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
+import { brainOwnView, cloudPhase, inviteEmails, memberRows, ownComputerName, perText, planCard, planName, seatCheck, seatsFree, teamAsView } from './cloudView';
 import { teamComputerLong } from './names';
 import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from './PlanParts';
 
@@ -33,37 +34,47 @@ import { LinkRow, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '.
 
 const isBusy = (k: string, team?: string) => (s: { busy: Partial<Record<string, true>> }) => !!s.busy[busyKey(k, team)];
 
+/** under this many pixels two letters are too small to read, and the first stands alone */
+const TWO_LETTERS_FROM = 24;
+
 /**
- * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) when
- * there is one and it loads, else their initials (the name's, else the email's) on a soft tint of their own.
+ * A person's round avatar: their profile picture (`CloudAccount.photoUrl`, https only, loaded without a referrer) once
+ * it is here, until then and without one their initials (chat-core's `personInitials`: the name's, else the email's) in
+ * the muted colour on quiet grey, or a person where there is no letter. `dashed` is someone invited who hasn't joined.
  */
-export function PersonAvatar({ email, name, size = 32, dashed, photoUrl }: { email: string; name?: string; size?: number; dashed?: boolean; photoUrl?: string }) {
-  const [broken, setBroken] = useState<string | null>(null);
+export function PersonAvatar({ email, name, size = 32, dashed, photoUrl }: { email: string; name?: string | undefined; size?: number; dashed?: boolean; photoUrl?: string }) {
+  const photo = dashed ? null : profilePhoto(photoUrl, size * 2);
+  const [tried, setTried] = useState<{ src: string; loaded: boolean } | null>(null);
+  const loaded = !!photo && (tried?.src === photo ? tried.loaded : isDecoded(photo));
+  const failed = tried?.src === photo && !tried.loaded;
   const initials = personInitials(email, name);
-  let h = 0;
-  for (const ch of email) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  const src = dashed ? null : profilePhoto(photoUrl, size * 2);
-  if (src && broken !== src) {
-    return (
-      <CachedImg
-        aria-hidden
-        alt=""
-        src={src}
-        referrerPolicy="no-referrer"
-        draggable={false}
-        onError={() => setBroken(src)}
-        className="shrink-0 rounded-full object-cover"
-        style={{ width: size, height: size, background: `hsl(${h} 70% 72%)` }}
-      />
-    );
-  }
-  return (
+  const small = size < TWO_LETTERS_FROM;
+  const letters = small ? (/^\P{M}\p{M}*/u.exec(initials)?.[0] ?? '') : initials;
+  const px = dashed ? size - 6 : size;
+  const circle = (
     <span
       aria-hidden
-      className={cn('flex shrink-0 items-center justify-center rounded-full font-semibold', dashed ? 'border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_28%,transparent)] text-muted' : 'text-[#111]')}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.38), ...(dashed ? {} : { background: `hsl(${h} 70% 72%)` }) }}
+      className={cn('relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-surface-3 font-medium leading-none text-muted', dashed && 'opacity-60')}
+      style={{ width: px, height: px, fontSize: size * (small ? 0.62 : 0.38) }}
     >
-      {initials}
+      {loaded ? null : letters || <User size={px * 0.56} />}
+      {photo && !failed ? (
+        <CachedImg
+          alt=""
+          src={photo}
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onLoad={() => setTried({ src: photo, loaded: true })}
+          onError={() => setTried({ src: photo, loaded: false })}
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
+    </span>
+  );
+  if (!dashed) return circle;
+  return (
+    <span aria-hidden className="flex shrink-0 rounded-full border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_36%,transparent)] p-[2px]" style={{ width: size, height: size }}>
+      {circle}
     </span>
   );
 }
@@ -78,8 +89,8 @@ export function InviteCard({ invite: i }: { invite: CloudInviteForMe }) {
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <TeamTile name={i.teamName} size={40} />
         <div className="min-w-0">
-          <p className="text-copy leading-5 font-semibold text-fg">{i.invitedBy ? t('cloud.teams.invite.fromBy', { by: i.invitedBy, team: i.teamName }) : t('cloud.teams.invite.from', { team: i.teamName })}</p>
-          <p className="text-ui leading-5 text-muted">{t(i.role === 'admin' ? 'cloud.teams.invite.lineAdmin' : 'cloud.teams.invite.lineMember', { computer: teamComputerLong(i.teamName), date: shortDate(i.expiresAt, now) })}</p>
+          <p className="text-copy font-medium text-fg">{i.invitedBy ? t('cloud.teams.invite.fromBy', { by: i.invitedBy, team: i.teamName }) : t('cloud.teams.invite.from', { team: i.teamName })}</p>
+          <p className="text-ui text-muted">{t(i.role === 'admin' ? 'cloud.teams.invite.lineAdmin' : 'cloud.teams.invite.lineMember', { computer: teamComputerLong(i.teamName), date: shortDate(i.expiresAt, now) })}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
@@ -106,12 +117,16 @@ export function InvitesGroup({ view }: { view: CloudAccountView }) {
 // Seats
 
 /** "−  5 seats  +" */
+/** what people are invited to and removed from: the person's own cloud, a shared plan's computer, or a team by its bare name */
+const placeName = (view: CloudAccountView, team: CloudTeam): string =>
+  !team.workspace ? team.name : team.id === view.account?.id && brainOwnView(view) ? ownComputerName(view) : computerDisplayName({ team: team.name });
+
 function SeatStepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   const t = useT();
   return (
     <div className="ab-pill squircle inline-flex h-8 items-center overflow-hidden rounded-control bg-surface-2">
       <Button size="icon-sm" variant="ghost" icon={Minus} aria-label={t('cloud.teams.seatFewer')} disabled={value <= min} onClick={() => onChange(value - 1)} className="rounded-e-none" />
-      <output className="min-w-[84px] border-x border-[var(--ab-hairline)] px-2 text-center text-copy leading-[30px] font-medium text-fg tabular-nums">{tn('cloud.teams.seatsCount', value)}</output>
+      <output className="min-w-[84px] border-x border-[var(--ab-hairline)] px-2 text-center text-copy font-medium text-fg tabular-nums">{tn('cloud.teams.seatsCount', value)}</output>
       <Button size="icon-sm" variant="ghost" icon={Plus} aria-label={t('cloud.teams.seatMore')} disabled={value >= max} onClick={() => onChange(value + 1)} className="rounded-s-none" />
     </div>
   );
@@ -145,6 +160,7 @@ export function SeatsDialog({ view, t: entry, open, onClose }: { view: CloudAcco
       open={open}
       onClose={onClose}
       size="md"
+      step={preview ? 'review' : 'seats'}
       title={preview ? tn(more ? 'cloud.teams.addSeatsAsk' : 'cloud.teams.removeSeatsAsk', Math.abs(seats - seatsNow)) : t('cloud.teams.seatsOn', { team: team.name })}
       description={preview
         ? (preview.when === 'immediate'
@@ -169,7 +185,7 @@ export function SeatsDialog({ view, t: entry, open, onClose }: { view: CloudAcco
             <SeatStepper value={seats} min={Math.max(team.minMembers, CLOUD_TEAM_MEMBERS.min)} max={CLOUD_TEAM_MEMBERS.max} onChange={setSeats} />
           </div>
           {dirty ? (
-            <p className={cn('text-ui leading-5 tabular-nums', check.ok ? 'text-muted' : 'text-warning')}>
+            <p className={cn('text-ui tabular-nums', check.ok ? 'text-muted' : 'text-warning')}>
               {check.ok ? (after ? t('billing.change.from', { price: priceText(after) }) : '') : check.reason}
             </p>
           ) : null}
@@ -235,7 +251,7 @@ export function TeamHeader({ view, t: entry, onInvite, onSeats }: { view: CloudA
     <>
       <PlanCardBox
         tile={<TeamTile name={team.name} size={52} />}
-        title={<span className="text-[17px]">{mine && view.account?.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: team.name })}</span>}
+        title={<span className="text-lead">{mine && brainOwnView(view) ? ownComputerName(view) : mine && view.account?.name ? computerDisplayName({ person: view.account.name }) : computerDisplayName({ team: team.name })}</span>}
         badges={admin && !team.workspace ? <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={t('cloud.teams.renameAria', { team: team.name })} onClick={() => setRenaming(true)} /> : null}
         line={team.workspace ? undefined : t('cloud.teams.line', { computer: teamComputerLong(team.name) })}
         actions={admin ? <Button size="md" variant="primary" icon={UserPlus} onClick={onInvite}>{t('cloud.teams.invitePeople')}</Button> : null}
@@ -324,7 +340,7 @@ function RolePicker({ team, id, role, email }: { team: string; id: string; role:
       align="start"
       items={(['member', 'admin'] as const).map((r) => ({
         label: r === 'admin' ? t('cloud.teams.admin') : t('cloud.teams.member'),
-        hint: <span className="text-[11px] text-muted">{r === 'admin' ? t('cloud.teams.adminNote') : t('cloud.teams.memberNote')}</span>,
+        hint: <span className="text-tiny text-muted">{r === 'admin' ? t('cloud.teams.adminNote') : t('cloud.teams.memberNote')}</span>,
         current: r === role,
         onSelect: () => { if (r !== role) void setMemberRole(team, id, r); },
       }))}
@@ -339,7 +355,7 @@ function RolePicker({ team, id, role, email }: { team: string; id: string; role:
 }
 
 const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}); };
-const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_104px_112px_28px] items-center gap-3 px-4 py-2.5';
+const ROW_GRID = 'team-row grid grid-cols-[minmax(0,1fr)_104px_112px_28px] items-center gap-3 px-4 py-2.5';
 
 /** The team's people: everyone sees the list; admins change roles, remove people, resend and take invites back. */
 export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: CloudTeamView }) {
@@ -360,7 +376,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
   return (
     <SettingsGroup title={TEAM_PEOPLE_TITLE} bare>
       <div className="squircle overflow-hidden rounded-card bg-surface shadow-raised">
-        <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
+        <div className="team-find flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-3 py-2.5">
           <div role="tablist" aria-label={t('cloud.teams.people')} className="flex gap-0.5">
             <TabButton on={tab === 'all'} onClick={() => setTab('all')} label={t('cloud.teams.everyone')} count={everyone} />
             {admin && invitedCount ? <TabButton on={tab === 'invited'} onClick={() => setTab('invited')} label={t('cloud.view.invited')} count={invitedCount} /> : null}
@@ -368,7 +384,7 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
           <span className="flex-1" />
           <label className="relative w-56 max-w-[45%]">
             <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('cloud.teams.search')} aria-label={t('cloud.teams.search')} className="h-7 w-full ps-8 text-ui" spellCheck={false} />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('cloud.teams.search')} aria-label={t('cloud.teams.search')} beside="xs" className="ps-8" spellCheck={false} />
           </label>
         </div>
         {shown.map((r) => {
@@ -383,18 +399,18 @@ export function PeopleGroup({ view, t: entry }: { view: CloudAccountView; t: Clo
             ...(team.workspace ? [] : [{ label: role === 'admin' ? t('cloud.teams.makeMember') : t('cloud.teams.makeAdmin'), icon: User, onSelect: () => void setMemberRole(team.id, r.id, role === 'admin' ? 'member' : 'admin') }]),
             { label: t('cloud.teams.copyEmail'), icon: Copy, onSelect: () => copy(r.email) },
             'separator',
-            { label: t('cloud.teams.removeFrom', { team: team.workspace ? computerDisplayName({ team: team.name }) : team.name }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
+            { label: t('cloud.teams.removeFrom', { team: placeName(view, team) }), icon: Trash2, danger: true, onSelect: () => setRemoving({ id: r.id, email: r.email, invited: false }) },
           ];
           return (
             <div key={r.id} className={cn(ROW_GRID, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] first-of-type:border-t-0')}>
               <div className="flex min-w-0 items-center gap-3">
                 <PersonAvatar email={r.email} dashed={r.invited} {...(r.you && view.account ? { name: view.account.name, photoUrl: view.account.photoUrl } : {})} />
                 <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-copy leading-5 font-medium text-fg">
+                  <p className="flex min-w-0 items-center gap-1.5 text-copy font-medium text-fg">
                     <span className="selectable truncate">{r.email}</span>
                     {r.you ? <span className="shrink-0 font-normal text-muted">{t('cloud.teams.you')}</span> : null}
                   </p>
-                  {r.invited ? <p className={cn('truncate text-note leading-4', r.expired ? 'text-warning' : 'text-muted')}>{r.line}</p> : null}
+                  {r.invited ? <p className={cn('truncate text-note', r.expired ? 'text-warning' : 'text-muted')}>{r.line}</p> : null}
                 </div>
               </div>
               <div className="justify-self-start">
@@ -428,7 +444,7 @@ function TabButton({ on, onClick, label, count }: { on: boolean; onClick: () => 
       role="tab"
       aria-selected={on}
       onClick={onClick}
-      className={cn('ab-pill squircle h-7 rounded-md px-2.5 text-copy outline-none', on ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
+      className={cn('ab-pill squircle h-control-sm rounded-md px-2.5 text-copy outline-none', on ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
     >
       {label}<span className="ms-1.5 text-muted tabular-nums">{count}</span>
     </button>
@@ -460,7 +476,7 @@ function RemoveDialog({ view, t: entry, removing, onClose }: { view: CloudAccoun
       onClose={onClose}
       size="md"
       title={removing?.invited ? t('cloud.teams.takeBackAsk', { email: removing.email }) : t('cloud.teams.removeAsk', { email: removing?.email ?? '' })}
-      description={removing?.invited ? t('cloud.teams.linkStops') : t('cloud.teams.theyLose', { team: team.workspace ? computerDisplayName({ team: team.name }) : team.name })}
+      description={removing?.invited ? t('cloud.teams.linkStops') : t('shared.workspace.theyLose', { team: placeName(view, team) })}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
@@ -473,7 +489,7 @@ function RemoveDialog({ view, t: entry, removing, onClose }: { view: CloudAccoun
           <Switch checked={dropSeat} onChange={setDropSeat} label={cloudText('dropSeatQuestion')} className="mt-0.5" />
           <span className="min-w-0">
             <span className="block text-copy font-medium text-fg">{t('cloud.teams.dropSeat')}</span>
-            <span className="block text-note leading-5 text-muted tabular-nums">
+            <span className="block text-note text-muted tabular-nums">
               {dropSeat
                 ? dropWords(drop, per?.display, now)
                 : tn('cloud.teams.drop.keep', drop.from)}
@@ -563,7 +579,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
       open={open}
       onClose={onClose}
       size="md"
-      title={t('cloud.teams.inviteTo', { team: ws ? computerDisplayName({ team: team.name }) : team.name })}
+      title={t('cloud.teams.inviteTo', { team: placeName(view, team) })}
       description={t('cloud.teams.invite.desc', { seats: [free ? tn('cloud.teams.seatsLeft', free) : t('cloud.teams.noSeatsLeft'), per && !ws ? t(interval === 'yearly' ? 'cloud.teams.extraYear' : 'cloud.teams.extraMonth', { price: per.display }) : ''].filter(Boolean).join(' · ') })}
       footer={(
         <>
@@ -576,7 +592,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
     >
       <div className="flex flex-col gap-4">
         <div
-          className="flex min-h-16 cursor-text flex-wrap content-start items-center gap-1.5 squircle rounded-control-lg bg-surface-2 p-2 transition-shadow"
+          className="flex min-h-16 cursor-text flex-wrap content-start items-center gap-1.5 squircle rounded-form bg-surface-2 p-2 transition-shadow"
           onClick={() => input.current?.focus()}
         >
           {emails.map((e) => <Chip key={e} label={e} onRemove={() => setEmails((m) => m.filter((x) => x !== e))} />)}
@@ -596,20 +612,22 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
           />
         </div>
         {bad.length ? <p className="-mt-2 text-note text-warning">{t(bad.some((b) => onTeam.has(b)) ? (bad.some((b) => !onTeam.has(b)) ? 'cloud.teams.bad.both' : 'cloud.teams.bad.onTeam') : 'cloud.teams.bad.notEmail')}</p> : null}
-        {ws ? null : <div className="flex flex-wrap items-center gap-3">
-          <span className="text-copy font-medium text-fg">{t('cloud.teams.role')}</span>
-          <SettingsSegmented label={t('cloud.teams.role')} value={role} onChange={setRole} options={[{ value: 'member', label: t('cloud.teams.member') }, { value: 'admin', label: t('cloud.teams.admin') }]} />
-          <span className="text-note text-muted">{teamRoleNote(role)}</span>
+        {ws ? null : <div className="flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={FIELD_LABEL}>{t('cloud.teams.role')}</span>
+            <span className="text-end text-note text-muted">{teamRoleNote(role)}</span>
+          </div>
+          <SettingsSegmented fill label={t('cloud.teams.role')} value={role} onChange={setRole} options={[{ value: 'member', label: t('cloud.teams.member') }, { value: 'admin', label: t('cloud.teams.admin') }]} />
         </div>}
         {short > 0 && ws ? (
-          <div role="alert" className="flex items-center gap-2.5 rounded-card bg-warning-soft p-3 text-ui leading-5 text-warning">
+          <div role="alert" className="flex items-center gap-2.5 rounded-card bg-warning-soft p-3 text-ui text-warning">
             <Icon icon={AlertTriangle} size={15} className="shrink-0" />
             <span className="min-w-0 flex-1">{t('shared.workspace.full', { plan: planNow, count: seatsNow })}</span>
             {seatsNow < CLOUD_SEATS_MAX ? <Button size="xs" variant="outline" className="shrink-0" onClick={() => { onClose(); ui.openPlans({ kind: 'team', team: entry.team.id }); }}>{t('billing.changePlan')}</Button> : null}
             <Button size="xs" variant="primary" className="shrink-0" onClick={() => openSupport()}>{contactPill().button}</Button>
           </div>
         ) : short > 0 ? (
-          <div className="flex items-start gap-2.5 rounded-card bg-warning-soft p-3 text-ui leading-5 text-warning">
+          <div className="flex items-start gap-2.5 rounded-card bg-warning-soft p-3 text-ui text-warning">
             <Icon icon={AlertTriangle} size={15} className="mt-0.5 shrink-0" />
             <div className="min-w-0 flex-1">
               {!check.ok ? check.reason
@@ -633,7 +651,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
 function Chip({ label, bad, title, onRemove }: { label: string; bad?: boolean; title?: string; onRemove: () => void }) {
   const t = useT();
   return (
-    <span title={title} className={cn('ab-pill squircle inline-flex h-6 max-w-full items-center gap-1 rounded-md pe-0.5 ps-2 text-ui', bad ? 'bg-warning-soft text-warning' : 'bg-surface-3 text-fg')}>
+    <span title={title} className={cn('ab-pill squircle inline-flex h-control-xs max-w-full items-center gap-1 rounded-md pe-0.5 ps-2 text-ui', bad ? 'bg-warning-soft text-warning' : 'bg-surface-3 text-fg')}>
       <span className="truncate">{label}</span>
       <button type="button" aria-label={t('cloud.teams.removeChip', { label })} onClick={(e) => { e.stopPropagation(); onRemove(); }} className="ab-pill flex size-5 items-center justify-center rounded text-current opacity-60 hover:opacity-100">
         <Icon icon={X} size={11} />
@@ -689,14 +707,14 @@ export function LoginsGroup({ t: entry }: { t: CloudTeamView }) {
               ) : null}
               {on && busy ? <Spinner size={14} className="absolute top-4 end-4 text-muted" /> : null}
               <span>
-                <span className="block text-copy font-semibold text-fg">{t(card.title)}</span>
-                <span className="mt-1 block text-ui leading-5 text-muted">{o.description}</span>
+                <span className="block text-copy font-medium text-fg">{t(card.title)}</span>
+                <span className="mt-1 block text-ui text-muted">{o.description}</span>
               </span>
             </button>
           );
         })}
       </div>
-      <p className="text-note leading-5 text-muted">{cloudText(admin ? 'teamLoginsTermsNote' : 'teamLoginsMemberNote')}</p>
+      <p className="text-note text-muted">{cloudText(admin ? 'teamLoginsTermsNote' : 'teamLoginsMemberNote')}</p>
     </SettingsGroup>
   );
 }
@@ -716,7 +734,7 @@ export function DangerGroup({ t: entry }: { t: CloudTeamView }) {
         <LinkRow
           lead={null}
           title={t('cloud.teams.leave', { team: team.name })}
-          description={t('cloud.teams.leave.desc', { computer: teamComputerLong(team.name) })}
+          description={t('shared.workspace.youLose', { computer: teamComputerLong(team.name) })}
           action={<Button size="sm" variant="danger" icon={LogOut} onClick={() => setOpen(true)}>{t('cloud.teams.leaveButton')}</Button>}
         />
         {closes ? (
@@ -733,7 +751,7 @@ export function DangerGroup({ t: entry }: { t: CloudTeamView }) {
         onClose={() => setOpen(false)}
         size="md"
         title={t('cloud.teams.leaveAsk', { team: team.name })}
-        description={t('cloud.teams.leaveAsk.desc', { computer: teamComputerLong(team.name) })}
+        description={t('shared.workspace.youLose', { computer: teamComputerLong(team.name) })}
         footer={(
           <>
             <Button variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>

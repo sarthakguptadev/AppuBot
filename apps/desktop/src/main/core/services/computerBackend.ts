@@ -12,7 +12,7 @@ export interface WindowGeometry {
   target: ComputerTarget & { bounds: NonNullable<ComputerTarget['bounds']> };
   shotWidth: number;
   shotHeight: number;
-  elements: Map<string, { px: { x: number; y: number }; pt: { x: number; y: number }; role?: string; label?: string }>;
+  elements: Map<string, { px: { x: number; y: number }; pt: { x: number; y: number }; role?: string; label?: string; /** part of a page, as far as the driver says */ web?: boolean }>;
   /** Cua's snapshot id: element N of this snapshot is the token "<snapshotId>:N" */
   snapshotId?: string;
   /** web content in the picture (AXWebArea frames, snapshot pixels) */
@@ -29,6 +29,12 @@ export interface WindowSnapshot {
   /** the window has more elements than this snapshot lists (the read was cut short: at the number asked for, or by its time) */
   capped?: boolean;
 }
+
+/**
+ * Where a saved item's text may go: `password`, into a field that says it is a password field; `field`, into any field
+ * that takes typed text.
+ */
+export type SecretInto = 'password' | 'field';
 
 export interface ActOptions {
   /** the user taking over (no bot): whole-screen coordinates are allowed, and they do move the real pointer */
@@ -66,6 +72,11 @@ export interface ActOptions {
    * stay where the turn was sent for it to arrive whole (Linux), it stays until this settles, or the next input.
    */
   rested?: Promise<unknown>;
+  /**
+   * A `type` step of a saved item's text into the element it names, and nowhere else: that element is checked again
+   * right before the text goes in, and the step fails, with nothing typed, when it is no longer such a field.
+   */
+  into?: SecretInto;
 }
 
 /** Sends input that needs the window in front without getting in the user's way (see ActOptions.borrow). */
@@ -90,6 +101,11 @@ export interface ComputerBackend {
    * lines of a wheel it came to.
    */
   act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened; lines?: number }>;
+  /**
+   * Which of these elements of a window's newest snapshot say they are password fields, by token. Rejects when that
+   * can't be read. Missing where no field can be checked before a saved item's text goes into it (see ActOptions.into).
+   */
+  passwordFields?(pid: number, windowId: number, fields: { token: string; role?: string; pt: { x: number; y: number } }[]): Promise<Set<string>>;
   /** App window snapshot for the agent: screenshot + element tokens (replaces that window's previous tokens). */
   windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot>;
   /** Picture of an app window for the live view; leaves the agent's element tokens alone. */

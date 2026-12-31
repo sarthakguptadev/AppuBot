@@ -8,6 +8,8 @@ import type { Plugin } from 'vite';
 import { noticesPlugin } from './scripts/notices.mjs';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
+import { ownBackend } from './scripts/ownBackend.mjs';
+import { startMark } from './scripts/startMark.mjs';
 
 // Everything we ship is minified and has no source maps (a map carries the whole original source, and electron-builder.yml's
 // `!**/*.map` didn't keep main's out of the installer): the app's own code isn't readable in it, like other production
@@ -32,9 +34,13 @@ const mcpBridge = (): Plugin => ({
   },
 });
 
+// our own packages are TypeScript source, which Electron can't load as they are: bundled into main, never left for it to import
+const ourPackages = Object.entries((JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies)
+  .filter(([, version]) => version.startsWith('workspace:')).map(([name]) => name);
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@appubot/whatsapp', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm(), mcpBridge()],
+    plugins: [externalizeDepsPlugin({ exclude: [...ourPackages, '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm(), mcpBridge()],
     resolve: { alias: { '@main': resolve('src/main') } },
     // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js);
     // memoryWorker: the thread that runs the memory search model (core/services/memoryEmbedder.ts)
@@ -46,7 +52,7 @@ export default defineConfig({
     build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), supportChat: resolve('src/preload/supportChat.ts') } }, minify: true },
   },
   renderer: {
-    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), noticesPlugin('renderer', { write: true })],
+    plugins: [react(), tailwindcss(), pureProtocol(), startMark(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), ownBackend(process.env.APPUBOT_CLOUD_URL, process.env.APPUBOT_CONNECT_URL), noticesPlugin('renderer', { write: true })],
     resolve: { alias: { '@': resolve('src/renderer/src') } },
     build: { rollupOptions: { input: { index: resolve('src/renderer/index.html') } }, minify: true },
   },

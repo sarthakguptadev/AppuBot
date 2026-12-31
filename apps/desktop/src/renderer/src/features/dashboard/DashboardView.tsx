@@ -4,25 +4,27 @@
 // fit the card; the arrows on the corner add or take a column or a row). Its ⋯ menu sizes it, asks its bot to refresh
 // it, or deletes it (with an Undo). Each change shows at once and goes to the computer in order; one that fails puts
 // the board back as the computer has it. A card with a refresh nobody allowed yet shows that exact URL or command over
-// its data with Allow and Don't allow; only this computer's own window can allow it.
+// its data with Allow and Don't allow (cardAsk.tsx).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
+import { AlertTriangle, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
+import { useStartRead } from '../../components/layout/StartScreen';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
-import { useThisComputer } from '../cloud/thisComputer';
-import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
-import { openBot, toastCallError } from '../../lib/actions';
+import { errorMessage, rpc } from '../../lib/gateway';
+import { toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
-import { useWindowEntry } from './windowEntry';
-import { drafts } from '../chat/attachments';
 import { remember, useRemembered } from '../../lib/remembered';
-import { IS_WEB } from '../../lib/platform';
-import { t as tr, useLocale, useT } from '../../lib/i18n';
+import { t as tr, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
+import { draftTo } from '../chat/draftTo';
+import { DashboardStart, askFor, useBoardBot } from './DashboardStart';
+import { TemplateMenu } from './TemplatePicks';
+import { NetworkAsk, Refused, SourceAsk } from './cardAsk';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
@@ -32,11 +34,9 @@ const KEY = 'dashboard';
 /** the slide of the cards a person's change moves, and the settle of a resized card into its slot */
 const SLIDE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
 const SETTLE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
-/** kinds whose body may draw past the card (a chart's tooltip, a number's line) */
-const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis']);
+/** kinds whose body may draw past the card (a chart's tooltip, a number's line) or run to its edges (.dash-bleed) */
+const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis', 'code', 'mermaid', 'app']);
 
-/** an Allow's answer: the board as the computer has it now */
-const keep = (p: Promise<Dashboard>): void => { void p.then((d) => remember(KEY, d), (e: unknown) => toastCallError(e)); };
 const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slotOf = (root: ParentNode | null | undefined, id: string): HTMLElement | null => root?.querySelector<HTMLElement>(`[data-slot="${CSS.escape(id)}"]`) ?? null;
 
@@ -71,45 +71,34 @@ function askBot(card: DashboardCard, text: string): void {
   if (isSideView()) {
     const name = getState().bots.find((b) => b.id === card.botId)?.name ?? '';
     rpc('chat.send', { botId: card.botId!, text }).then(
-      () => native().openInApp({ botId: card.botId! }),
+      () => native().openInApp({ botId: card.botId!, computer: 'local' }),
       (e: unknown) => pushToast({ title: tr('dashboard.askFailed', { name }), body: errorMessage(e) || tr('dashboard.tryAgain'), level: 'error' }),
     );
     return;
   }
-  openBot(card.botId!);
-  const thread = getState().selectedThreadId;
-  const key = thread ? `thread:${thread}` : `bot:${card.botId}`;
-  const typed = (drafts.get(key) ?? '').trimEnd();
-  drafts.set(key, typed ? `${typed}\n\n${text}` : text);
+  draftTo(card.botId!, text);
 }
+
+/** how long ⌘Z brings a removed card back: a little less than the 60 seconds the computer keeps it */
+const RESTORE_MS = 55_000;
 
 export function DashboardView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
+  const bot = useBoardBot();
+  useStartRead('dashboard', !!data || failed);
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
-    <PageFrame bare titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()} actions={<WindowButton />}>
+    <PageFrame titleHidden title={t('dashboard.title')} className="dash-board" computer={!isSideView()}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
-        {data && !cards.length ? <Notice text={t('dashboard.empty')} />
+        {data && !cards.length ? <DashboardStart />
           : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
             : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
-        {cards.length ? <Board cards={cards} /> : null}
+        {cards.length ? <><Board cards={cards} /><TemplateMenu onPick={(draft) => askFor(bot?.id, draft)} /></> : null}
       </div>
     </PageFrame>
-  );
-}
-
-function WindowButton() {
-  const t = useT();
-  const open = useWindowEntry();
-  if (!open) return null;
-  const label = t('dashboard.openWindow');
-  return (
-    <Tooltip label={label} side="bottom">
-      <button type="button" aria-label={label} onClick={open} className="page-top-icon"><Icon icon={AppWindow} size={17} /></button>
-    </Tooltip>
   );
 }
 
@@ -135,7 +124,7 @@ function Notice({ text, action }: { text: string; action?: ReactNode }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 flex-1 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
+      <p className="min-w-0 flex-1 text-copy text-[var(--page-muted)]">{text}</p>
       {action}
     </div>
   );
@@ -218,7 +207,8 @@ function Board({ cards }: { cards: DashboardCard[] }) {
     void change({ cards: cards.filter((c) => c.id !== card.id) }, () => rpc('dashboard.remove', { id: card.id }), failTitle).then((ok) => {
       if (!ok) return;
       const toast = `dashboard-removed-${card.id}`;
-      pushToast({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle)); } }] });
+      const undo = () => void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle));
+      pushDone({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); undo(); } }] }, undo, RESTORE_MS);
     });
   };
 
@@ -333,7 +323,11 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
 }) {
   const t = useT();
   const bot = useStore((s) => (card.botId ? s.bots.find((b) => b.id === card.botId) : undefined));
-  const asking = !!card.source && !card.source.allowed;
+  const [again, setAgain] = useState(false);
+  const askingSource = card.source ? !card.source.allowed : again && !!card.refused;
+  const askingNetwork = card.network ? !card.network.allowed : again && !!card.refusedNetwork;
+  const refused = !again && !!(card.refused ?? card.refusedNetwork);
+  const answered = again ? () => setAgain(false) : undefined;
   const from = bot && card.request ? `${bot.name} · “${card.request}”` : bot ? bot.name : card.request ?? null;
   const options = t('dashboard.options', { title: card.title });
   const chosen = (act: () => void) => () => { playSound('select'); act(); };
@@ -342,7 +336,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
       label: t(`dashboard.size.${p.id}`), radio: true, checked: card.w === p.w && card.h === p.h, onSelect: chosen(() => onSize({ w: p.w, h: p.h })),
     })),
     'separator',
-    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title, id: card.id }))) }] : []),
+    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title }))) }] : []),
     ...(card.kind === 'app' ? [{ label: t('dashboard.reload'), icon: RotateCw, onSelect: chosen(() => reloadCard(card.id)) }] : []),
     { label: t('dashboard.remove'), icon: Trash2, onSelect: chosen(onRemove) },
   ];
@@ -365,8 +359,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)]">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-copy font-medium tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-note text-[var(--page-muted)]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu
@@ -381,12 +375,14 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
           />
         </header>
         <div className="relative min-h-0 flex-1">
-          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', asking && 'invisible')}>
+          {/* over a refusal's line a number's caption is left out where it has no room: it wraps into a column out of sight */}
+          <div className={cn('h-full', !OVERFLOWS.has(card.kind) && 'overflow-hidden', askingSource && 'invisible', refused && card.kind === 'number' && 'overflow-hidden *:h-full *:flex-wrap')}>
             <CardBody card={card} />
           </div>
-          {asking ? <SourceAsk card={card} /> : null}
-          {card.network && !card.network.allowed ? <NetworkAsk card={card} /> : null}
+          {askingSource ? <SourceAsk card={card} onDone={answered} /> : null}
+          {askingNetwork ? <NetworkAsk card={card} onDone={answered} /> : null}
         </div>
+        {refused ? <Refused card={card} onAskAgain={() => setAgain(true)} /> : null}
         <button type="button" className="dash-corner" aria-label={t('dashboard.resizeCard', { title: card.title })} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" onPointerDown={onResize} onKeyDown={onResizeKey} />
       </article>
     </div>
@@ -403,67 +399,5 @@ function SelfMark({ failed }: { failed: boolean }) {
         <Icon icon={failed ? AlertTriangle : RefreshCw} size={13} />
       </span>
     </Tooltip>
-  );
-}
-
-/**
- * The sites a card asks to reach, over the foot of its body: the card works meanwhile, with no network. Only the computer's own
- * window allows them (handlers.ts), the list exactly as shown here.
- */
-function NetworkAsk({ card }: { card: DashboardCard }) {
-  const t = useT();
-  const origins = card.network!.origins;
-  const canAllow = activeComputer() === 'local' && !IS_WEB;
-  return (
-    <div className="dash-ask squircle absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-2 p-2.5">
-      <div className="flex min-h-0 items-start gap-2">
-        <Icon icon={Globe} size={14} className="mt-[2px] shrink-0 text-muted" />
-        <code dir="ltr" className="dash-scroll min-h-0 flex-1 overflow-y-auto font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')}</code>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-1.5">
-        {canAllow ? null : <AllowThere />}
-        <Button size="xs" variant="ghost" onClick={() => keep(rpc('dashboard.denyNetwork', { id: card.id }))}>{t('dashboard.dontAllow')}</Button>
-        {canAllow ? <Button size="xs" variant="primary" onClick={() => keep(rpc('dashboard.allowNetwork', { id: card.id, origins }))}>{t('dashboard.allow')}</Button> : null}
-      </div>
-    </div>
-  );
-}
-
-/** where an ask can be allowed, when not from here: AppuBot on that computer itself */
-function AllowThere() {
-  const t = useT();
-  const { name } = useThisComputer();
-  const text = t('dashboard.allowThere', { name });
-  return <span title={text} className="min-w-0 flex-1 truncate text-note text-muted">{text}</span>;
-}
-
-/** "every 5 min", in the app's language */
-function useEvery(seconds: number): string {
-  const locale = useLocale();
-  const hours = seconds % 3600 === 0;
-  return new Intl.NumberFormat(locale, { style: 'unit', unit: hours ? 'hour' : 'minute', unitDisplay: 'short' }).format(hours ? seconds / 3600 : Math.round(seconds / 60));
-}
-
-function SourceAsk({ card }: { card: DashboardCard }) {
-  const t = useT();
-  const s = card.source!;
-  const every = useEvery(s.everyS);
-  // a URL or a command run on the computer, again and again: the computer's own window allows it (handlers.ts)
-  const canAllow = activeComputer() === 'local' && !IS_WEB;
-  return (
-    <div className="dash-ask squircle absolute inset-0 flex flex-col gap-2 p-2.5">
-      <div className="flex min-h-0 flex-1 items-start gap-2">
-        <Icon icon={s.kind === 'url' ? Globe : Terminal} size={14} className="mt-[2px] shrink-0 text-muted" />
-        <div className="dash-scroll flex min-h-0 flex-1 flex-col gap-1 self-stretch overflow-y-auto">
-          <code dir="ltr" className="font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{s.target}</code>
-          <span className="text-note tabular-nums text-muted">{t('dashboard.every', { time: every })}</span>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-1.5">
-        {canAllow ? null : <AllowThere />}
-        <Button size="xs" variant="ghost" onClick={() => keep(rpc('dashboard.deny', { id: card.id }))}>{t('dashboard.dontAllow')}</Button>
-        {canAllow ? <Button size="xs" variant="primary" onClick={() => keep(rpc('dashboard.allow', { id: card.id, target: s.target }))}>{t('dashboard.allow')}</Button> : null}
-      </div>
-    </div>
   );
 }

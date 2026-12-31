@@ -1,24 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Routine } from '@appubot/protocol';
-import { Bell, CalendarClock, MessageSquare, MoreHorizontal, Pencil, Play, Plus, Trash2 } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, Skeleton, Switch, cn } from '../../components/ui';
-import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
+import { ArrowUpRight, CalendarClock, Clock, MoreHorizontal, Pencil, Play, Plus, Trash2 } from '../../components/ui/icons';
+import { Badge, Button, EmptyState, Icon, Menu, Skeleton, Switch, cn } from '../../components/ui';
+import { PanelCard, PanelScroll } from '../../components/layout/PanelRows';
 import { call, confirm, openThread } from '../../lib/actions';
 import { optimisticCall } from '../../lib/optimistic';
 import { routineScheduleText, timeAgo, timeUntil } from '@appubot/chat-core';
 import { useNow } from '../../lib/hooks';
-import { byId, getState, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { byId, getState, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
-
-const EXAMPLES = ['routines.example.email', 'routines.example.receipts', 'routines.example.build'] as const;
 
 export async function runRoutineNow(r: Routine): Promise<void> {
   const thread = await call('routines.runNow', { id: r.id }, { errorTitle: t('routines.error.run') });
   if (!thread) return;
   setState((s) => ({ threads: upsertBy(s.threads, thread, byId) }));
-  pushToast({ title: t('routines.running', { name: r.name }), level: 'info', threadId: thread.id });
+  pushDone({ title: t('routines.running', { name: r.name }), level: 'info' });
   await openThread(thread.id);
 }
 
@@ -42,49 +41,55 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
     });
 
   const last = timeAgo(r.lastRunAt, now);
-  const lastLabel = last ? (last === 'now' ? t('routines.row.justNow') : /^\d+[mhd]$/.test(last) ? t('routines.row.ago', { time: last }) : last) : t('routines.row.never');
+  const lastLabel = last ? (last === 'now' ? t('routines.row.justNow') : /^\d+[mhd]$/.test(last) ? t('routines.row.ago', { time: last }) : last) : '';
+
+  const edit = () => ui.openModal({ kind: 'routine', routineId: r.id });
 
   return (
-    <div className={cn('group/row flex items-start gap-2.5 rounded-row px-2 py-2', ROW_HOVER)}>
-      <button
-        type="button"
-        onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
-        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-row text-start outline-none"
-      >
-        <span className={cn('ab-pill mt-px flex size-7 shrink-0 items-center justify-center rounded-[8px]', r.enabled ? 'bg-surface-2 text-fg-2' : 'bg-surface-2 text-muted')}>
-          <Icon icon={r.deliverTo === 'notify' ? Bell : CalendarClock} size={15} />
-        </span>
+    <div className="panel-item relative flex-col items-stretch! gap-2! py-3!">
+      {/* the whole row opens its editor; its switch and buttons lie over that */}
+      <button type="button" aria-label={r.name} onClick={edit} className="absolute inset-0 rounded-[12px] outline-none" />
+      <div className="pointer-events-none flex items-center gap-3">
         <span className={cn('min-w-0 flex-1', !r.enabled && 'opacity-60')}>
-          <span className="block truncate text-copy font-medium text-fg">{r.name}</span>
-          <span className="block truncate text-note text-fg-2">{routineScheduleText(r)}</span>
-          <span className="mt-0.5 block truncate text-note text-muted">
-            {r.enabled ? t('routines.row.next', { time: timeUntil(r.nextRunAt, now) }) : t('routines.row.paused')} · {t('routines.row.last', { time: lastLabel })} · {r.deliverTo === 'notify' ? t('routines.row.notifies') : t('routines.row.staysInChat')}
-          </span>
+          <span className="panel-item-title font-medium">{r.name}</span>
+          <span className="panel-item-sub block truncate">{routineScheduleText(r)}</span>
         </span>
-      </button>
-      <div className="flex shrink-0 items-center gap-0.5 pt-0.5">
-        <Switch checked={r.enabled} onChange={(v) => toggle(v)} label={r.enabled ? t('routines.row.pause', { name: r.name }) : t('routines.row.resume', { name: r.name })} />
-        <Menu
-          trigger={(p) => (
-            <Button
-              variant="ghost" size="icon-xs" icon={MoreHorizontal} aria-label={t('routines.row.options', { name: r.name })} aria-haspopup="menu"
-              aria-expanded={p['aria-expanded']} onClick={p.onClick} className="ms-1"
-            />
-          )}
-          items={[
-            { label: t('routines.row.runNow'), icon: Play, onSelect: () => void runRoutineNow(r) },
-            { label: t('routines.row.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'routine', routineId: r.id }) },
-            ...(r.lastThreadId ? [{ label: t('routines.row.openInChat'), icon: MessageSquare, onSelect: () => void openThread(r.lastThreadId!) }] : []),
-            'separator',
-            { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
-          ]}
-        />
+        <span className="pointer-events-auto flex shrink-0 items-center gap-1">
+          <Switch checked={r.enabled} onChange={(v) => toggle(v)} label={r.enabled ? t('routines.row.pause', { name: r.name }) : t('routines.row.resume', { name: r.name })} />
+          <Menu
+            align="end"
+            trigger={(p) => (
+              <Button
+                variant="ghost" size="icon-xs" icon={MoreHorizontal} aria-label={t('routines.row.options', { name: r.name })} aria-haspopup="menu"
+                aria-expanded={p['aria-expanded']} onClick={p.onClick}
+              />
+            )}
+            items={[
+              { label: t('routines.row.edit'), icon: Pencil, onSelect: edit },
+              'separator',
+              { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
+            ]}
+          />
+        </span>
+      </div>
+      <p dir="auto" className={cn('pointer-events-none line-clamp-2 text-ui text-fg-2', !r.enabled && 'opacity-60')}>{r.prompt}</p>
+      <div className="pointer-events-none flex flex-wrap items-center gap-1.5 *:pointer-events-auto">
+        {r.enabled
+          ? r.nextRunAt ? <Badge><Icon icon={Clock} size={12} />{t('routines.row.next', { time: timeUntil(r.nextRunAt, now) })}</Badge> : null
+          : <Badge>{t('routines.row.off')}</Badge>}
+        {last ? r.lastThreadId ? (
+          <button type="button" onClick={() => void openThread(r.lastThreadId!)} className="ab-pill inline-flex rounded-[6px] outline-none hover:brightness-110 focus-visible:brightness-110">
+            <Badge tone="indigo">{t('routines.row.last', { time: lastLabel })}<Icon icon={ArrowUpRight} size={12} data-rtl-mirror="" /></Badge>
+          </button>
+        ) : <Badge>{t('routines.row.last', { time: lastLabel })}</Badge> : null}
+        <span className="flex-1" />
+        <Button variant="secondary" size="xs" icon={Play} onClick={() => void runRoutineNow(r)}>{t('routines.row.runNow')}</Button>
       </div>
     </div>
   );
 }
 
-/** Scheduled prompts for the selected bot. */
+/** The side panel's Routines page: New routine, then each of the bot's with its switch, its prompt, its runs and Run now. */
 export function RoutinesPanel() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
@@ -128,44 +133,22 @@ export function RoutinesPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <PanelHeader
-        actions={routines.length > 0 ? <Button variant="secondary" size="sm" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('routines.newShort')}</Button> : null}
-      />
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-        {routines.length === 0 ? (
-          answered === 'no' && (connected || !readBefore) ? (
-            <Skeleton />
-          ) : answered === 'failed' ? (
-            <EmptyState
-              icon={CalendarClock} title={t('routines.error.load')}
-              action={<Button size="sm" variant="secondary" onClick={retry}>{t('chat.failure.retry')}</Button>}
-            />
-          ) : (
-            <EmptyState
-              icon={CalendarClock}
-              title={t('routines.empty')}
-              body={
-                <div className="flex flex-col gap-3">
-                  <span>{t('routines.empty.body')}</span>
-                  <ul className="flex flex-col gap-1 text-start">
-                    {EXAMPLES.map((ex) => (
-                      <li key={ex} className="rounded-card px-3 py-2 text-note text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">{t(ex)}</li>
-                    ))}
-                  </ul>
-                </div>
-              }
-              action={<Button size="sm" variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'routine' })}>{t('routines.new')}</Button>}
-            />
-          )
-        ) : (
-          <ul className="flex flex-col gap-px">
-            {routines.map((r) => (
-              <li key={r.id}><RoutineRow r={r} now={now} /></li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
+    <PanelScroll>
+      <Button variant="secondary" icon={Plus} className="w-full shrink-0" onClick={() => ui.openModal({ kind: 'routine' })}>{t('routines.new')}</Button>
+      {routines.length ? (
+        <PanelCard list>
+          <ul>{routines.map((r) => <li key={r.id}><RoutineRow r={r} now={now} /></li>)}</ul>
+        </PanelCard>
+      ) : answered === 'no' && (connected || !readBefore) ? (
+        <Skeleton />
+      ) : answered === 'failed' ? (
+        <EmptyState
+          icon={CalendarClock} title={t('routines.error.load')}
+          action={<Button size="sm" variant="secondary" onClick={retry}>{t('chat.failure.retry')}</Button>}
+        />
+      ) : (
+        <EmptyState icon={CalendarClock} title={t('routines.empty')} body={t('routines.empty.body', { name: bot.name })} />
+      )}
+    </PanelScroll>
   );
 }

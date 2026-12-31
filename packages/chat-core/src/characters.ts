@@ -633,10 +633,32 @@ function outlines(body: string): Pt[][] {
   return polys;
 }
 
-/** The body's left and right edge on row `y`: of the stretch that holds `x`, else its widest there; null where the row misses it. */
-export function bodySpan(body: string, y: number, x = 50): [number, number] | null {
-  const spans = rowSpans(outlines(body), y);
+/**
+ * The body's left and right edge on row `y`: of the stretch that holds `x`, else its widest there; null where the row
+ * misses it. Stretches with a gap of at most `bridge` between them count as one.
+ */
+export function bodySpan(body: string, y: number, x = 50, bridge = 0): [number, number] | null {
+  const spans = rowSpans(outlines(body), y).sort((p, q) => p[0] - q[0]).reduce<[number, number][]>((all, [a, b]) => {
+    const last = all[all.length - 1];
+    if (last && a - last[1] <= bridge) last[1] = Math.max(last[1], b); else all.push([a, b]);
+    return all;
+  }, []);
   return spans.find(([a, b]) => a <= x && x <= b) ?? spans.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0] ?? null;
+}
+
+/** The lowest point of an outline between the columns `x0` and `x1`; null where it has none there. */
+export function lowestBetween(d: string, x0: number, x1: number): number | null {
+  const r = parsePathData(d, CHARACTER_STORED_LIMITS);
+  let low: number | null = null;
+  for (const poly of r.ok ? flatten(r.segs) : []) {
+    for (let i = 0; i < poly.length; i++) {
+      const [a, b] = [poly[i]!, poly[(i + 1) % poly.length]!].sort((p, q) => p[0] - q[0]) as [Pt, Pt];
+      if (b[0] < x0 || a[0] > x1) continue;
+      const at = (x: number) => (b[0] === a[0] ? Math.max(a[1], b[1]) : a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]));
+      low = Math.max(low ?? -Infinity, at(Math.max(x0, a[0])), at(Math.min(x1, b[0])));
+    }
+  }
+  return low;
 }
 
 /** Where a line from (`cx`, `cy`) inside the body leaves it, going `deg` round (0 to the right, -90 straight up). */

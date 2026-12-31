@@ -14,9 +14,12 @@ import { pipeline } from 'node:stream/promises';
 import { Transform, Writable } from 'node:stream';
 import { newId, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { NOBODY, onTeam, personFor, type Caller } from '../memberAccess';
 import { isStoreSidecar, type FileRecord } from '../store';
 import { errMsg, RpcError, todayStamp } from '../util';
 import { t } from '../i18n';
+import { withRoom } from './diskRoom';
+import { partialCopy } from './partialCopy';
 
 /** files of the data folder that never go in an export: secrets, this computer's own identity and pairings, scratch */
 export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
@@ -49,26 +52,32 @@ const STORE_UNDER = 64;
 export interface ExportResult extends FileAttachment { entries: number; skipped: string[] }
 
 export class CloudExportService {
-  private running: Promise<ExportResult> | null = null;
+  /** the export being made, by who asked for it */
+  private running = new Map<string | undefined, Promise<ExportResult>>();
 
   constructor(private ctx: CoreCtx) {}
 
   /**
    * Make the export (one at a time: a second call while one runs gets the same result) and register it as a file of
-   * this computer, downloadable by the owner. Available everywhere, meant for the cloud (the Mac has its folders).
+   * this computer, downloadable by the owner. Available everywhere, meant for the cloud (the Mac has its folders). On a
+   * computer several people use it holds what the one who asks may use (`partialCopy`), and is theirs alone; asked for
+   * by nobody in particular, only what is shared.
    */
-  export(): Promise<ExportResult> {
-    if (this.running) return this.running;
-    const p = this.build().finally(() => { if (this.running === p) this.running = null; });
-    this.running = p;
+  export(caller: Caller = onTeam(this.ctx) ? NOBODY : { role: 'owner' }): Promise<ExportResult> {
+    const person = personFor(caller);
+    const going = this.running.get(person);
+    if (going) return going;
+    const p = this.build(caller).finally(() => { if (this.running.get(person) === p) this.running.delete(person); });
+    this.running.set(person, p);
     return p;
   }
 
-  private async build(): Promise<ExportResult> {
+  private async build(caller: Caller): Promise<ExportResult> {
     const { paths } = this.ctx;
+    const person = personFor(caller);
     // the previous export goes: it is this computer's biggest file, and the new one replaces it
     for (const rec of this.ctx.store.files.get()) {
-      if (rec.name.startsWith(EXPORT_PREFIX) && !rec.threadId) {
+      if (rec.name.startsWith(EXPORT_PREFIX) && !rec.threadId && (person === undefined || rec.person === undefined || rec.person === person)) {
         try { rmSync(join(paths.filesDir, rec.id), { recursive: true, force: true }); } catch { /* gone */ }
         this.ctx.store.files.update((l) => l.filter((f) => f.id !== rec.id));
       }
@@ -79,17 +88,21 @@ export class CloudExportService {
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
     const skipped: string[] = [];
-    const zip = new ZipWriter(createWriteStream(storedPath));
+    /** what goes in: a file as it is on disk, or `text` in its place */
+    const found: { rel: string; abs: string; st: Stats; text?: string }[] = [];
     let entries = 0;
     try {
-      const add = async (abs: string, rel: string, st: Stats) => {
-        if (st.size >= ENTRY_MAX) { skipped.push(`${rel} (too large)`); return; }
-        await zip.file(rel, abs, st);
-        entries++;
+      if (person !== undefined) { this.ctx.store.flush(); this.ctx.s.workflows.flush(); this.ctx.s.dashboard.flush(); }
+      const part = person !== undefined ? partialCopy(this.ctx, paths.dataDir, caller) : undefined;
+      const add = (abs: string, rel: string, st: Stats, text?: string) => {
+        if (text === undefined && st.size >= ENTRY_MAX) skipped.push(`${rel} (too large)`);
+        else found.push({ rel, abs, st, ...(text !== undefined ? { text } : {}) });
       };
       // the bots' folder: everything in it (their files, memory, skills, inboxes), except an export left there
       if (existsSync(paths.botsRoot)) {
-        for (const f of walk(paths.botsRoot, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)) || abs.startsWith(EXPORT_PREFIX))) await add(f.abs, `AppuBot/${f.rel}`, f.st);
+        for (const f of walk(paths.botsRoot, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)) || abs.startsWith(EXPORT_PREFIX))) {
+          if (!part || part.bots(f.rel)) add(f.abs, `AppuBot/${f.rel}`, f.st);
+        }
       }
       // the store: AppuBot's own files, minus the secrets and what it makes again
       const dataRoot = paths.dataDir;
@@ -107,9 +120,11 @@ export class CloudExportService {
         return true;
       };
       for (const f of walk(dataRoot, keep)) {
-        if (f.rel === 'channels.json') { await zip.bytes(`appubot-data/${f.rel}`, Buffer.from(redactChannels(readFileSync(f.abs, 'utf8')))); entries++; continue; }
-        if (f.rel === 'providers.json') { await zip.bytes(`appubot-data/${f.rel}`, Buffer.from(redactEnv(readFileSync(f.abs, 'utf8')))); entries++; continue; }
-        await add(f.abs, `appubot-data/${f.rel}`, f.st);
+        const mine = part ? part.data(f.rel) : true;
+        if (!mine) continue;
+        const text = typeof mine === 'object' ? mine.text : undefined;
+        add(f.abs, `appubot-data/${f.rel}`, f.st, f.rel === 'channels.json' ? redactChannels(text ?? readFileSync(f.abs, 'utf8'))
+          : f.rel === 'providers.json' ? redactEnv(readFileSync(f.abs, 'utf8')) : text);
       }
       const notes = [
         `AppuBot Cloud export, ${new Date().toISOString()}`,
@@ -118,17 +133,23 @@ export class CloudExportService {
         'appubot-data/   AppuBot’s own records: bots, threads (chats), routines, settings, the chats’ files',
         '',
         'Left out on purpose: your agents’ keys and logins, the Vault, your apps sign-in, Telegram, Slack and Discord tokens, WhatsApp’s sign-in, your bots’ browsers with their logins, your MCP keys, paired devices and this computer’s own keys.',
+        ...(part ? ['', 'Other people’s private bots on this computer aren’t in here.'] : []),
         ...(skipped.length ? ['', 'Too large for this zip:', ...skipped.map((s) => `  ${s}`)] : []),
         '',
       ].join('\n');
-      await zip.bytes('README.txt', Buffer.from(notes));
-      entries++;
-      await zip.finish();
+      await withRoom(dir, found.reduce((n, f) => n + (f.text !== undefined ? Buffer.byteLength(f.text) : f.st.size), 0), async () => {
+        const zip = new ZipWriter(createWriteStream(storedPath));
+        for (const f of found) await (f.text !== undefined ? zip.bytes(f.rel, Buffer.from(f.text)) : zip.file(f.rel, f.abs, f.st));
+        await zip.bytes('README.txt', Buffer.from(notes));
+        await zip.finish();
+      });
+      entries = found.length + 1;
     } catch (e) {
       try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+      if (e instanceof RpcError) throw e;
       throw new RpcError('internal', t('main.cloudExport.failed', { error: errMsg(e) }));
     }
-    const rec: FileRecord = { id, name, mimeType: 'application/zip', size: statSync(storedPath).size, url: `/files/${id}`, storedPath, createdAt: Date.now() };
+    const rec: FileRecord = { id, name, mimeType: 'application/zip', size: statSync(storedPath).size, url: `/files/${id}`, storedPath, createdAt: Date.now(), ...(person !== undefined ? { person } : {}) };
     this.ctx.store.files.update((l) => [...l, rec]);
     this.ctx.store.files.flush();
     const att = this.ctx.s.files.toAttachment(rec);

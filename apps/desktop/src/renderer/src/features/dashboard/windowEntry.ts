@@ -1,5 +1,5 @@
-// The Dashboard in a window of its own (main's electron/dashboardWindow.ts): offered by the board's header and the
-// rail's menu in the desktop app's main window only, while this computer is on screen (never in the web app or in that
+// The Dashboard in a window of its own (main's electron/dashboardWindow.ts): offered by the menus of its tab and its
+// button in the rail, in the desktop app's main window only, while this computer is on screen (never in the web app or in that
 // window itself).
 import { IS_WEB } from '../../lib/platform';
 import { native } from '../../lib/native';

@@ -167,6 +167,12 @@ export class BotScreens {
     return shared;
   }
 
+  /** The turn of a chat that runs elsewhere is over (`ComputerService.turnEnded`), on whichever screen it was. */
+  turnEnded(threadId: string): void {
+    this.onShared.delete(threadId);
+    for (const c of [this.ctx.s.computer, ...this.awakeScreens()]) c.turnEnded(threadId);
+  }
+
   /** A bot's own screen, started when it sleeps; null when it couldn't start. */
   async open(botId: string): Promise<ComputerService | null> {
     const host = this.host;

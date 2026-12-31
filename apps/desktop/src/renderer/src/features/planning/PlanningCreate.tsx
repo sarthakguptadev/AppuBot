@@ -1,22 +1,24 @@
 // Making a routine from the calendar: a card beside the day or hour picked, for any bot, with its schedule set to run
 // once that day at the time picked (the next whole hour today, 9:00 on a later day). Saved on, the calendar shows it.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
-import { Check, ChevronDown, ChevronsUpDown, X } from '../../components/ui/icons';
-import { BotAvatar, Button, FIELD_CLASS, Icon, MENU_ITEM, MENU_ITEM_IDLE, Menu, Popover, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
+import { Check, ChevronDown, X } from '../../components/ui/icons';
+import { BotAvatar, Button, FIELD_CLASS, FIELD_HINT, FIELD_LABEL, FIELD_SHAPE, Icon, Input, MENU_ITEM, MENU_ITEM_IDLE, DIALOG_SURFACE, Popover, SaidHere, Textarea, Tooltip, cn, useSpot } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useT } from '../../lib/i18n';
+import { useScrollEdges } from '../../components/ui/scrollEdges';
+import { RoutineOptions } from '../routines/RoutineOptions';
 import { SchedulePicker } from '../routines/SchedulePicker';
-import { DEFAULT_SENTENCE, dateValue, scheduleFields, type Sentence } from '../routines/scheduleSentence';
-import { droppedSettings, localZone, startTime } from './plan';
+import { DEFAULT_SENTENCE, dateValue, scheduleFields, type ScheduleSentence, droppedSettings, localZone, startTime } from '@appubot/chat-core';
 import { featureUsed } from '../../lib/analytics';
 
 /** where the card opens: the point (window coordinates) and the day, with the hour when one was picked */
 export interface CreateAt { x: number; y: number; day: number; hour?: number }
 
-const WIDTH = 360;
+const WIDTH = 'min(480px, calc(100vw - 32px))';
 const GAP = 8;
 const EDGE = 16;
 /** the bot last picked, kept while the app runs */
@@ -31,9 +33,6 @@ export function draftAfter(how: 'saved' | 'cancelled' | 'dismissed', name: strin
   if (how !== 'dismissed' || (!name.trim() && !prompt.trim())) return null;
   return { name, prompt };
 }
-
-const TRIGGER = 'plan-field';
-const LABEL = 'plan-field-label';
 
 /** which bot runs it: a list with a search field over it */
 function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: string) => void }) {
@@ -64,7 +63,7 @@ function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: 
         aria-expanded={open}
         aria-label={`${t('prefs.usage.col.bot')}: ${bot.name}`}
         onClick={() => { setQ(''); setOpen((o) => !o); }}
-        className={TRIGGER}
+        className={cn(FIELD_CLASS, FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start')}
       >
         <BotAvatar bot={bot} size={18} still />
         <span className="min-w-0 flex-1 truncate">{bot.name}</span>
@@ -97,32 +96,11 @@ function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: 
   );
 }
 
-/** a labelled pick of one of a few answers */
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  const text = options.find((o) => o.value === value)?.label ?? '';
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className={LABEL}>{label}</span>
-      <Menu
-        align="start"
-        matchWidth
-        anchorClassName="flex w-full"
-        label={label}
-        items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onChange(o.value) }))}
-        trigger={(p) => (
-          <button {...p} type="button" aria-label={`${label}: ${text}`} className={TRIGGER}>
-            <span className="min-w-0 flex-1 truncate">{text}</span>
-            <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
-          </button>
-        )}
-      />
-    </div>
-  );
-}
-
 export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot[]; now: number; onClose: () => void }) {
   const t = useT();
-  const panel = useRef<HTMLFormElement>(null);
+  const panel = useRef<HTMLFormElement | null>(null);
+  const [scroller] = useScrollEdges();
+  const setPanel = useCallback((el: HTMLFormElement | null) => { panel.current = el; scroller(el); }, [scroller]);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [botId, setBotId] = useState(() => (lastBot && bots.some((b) => b.id === lastBot) ? lastBot : bots[0]!.id));
   const bot = bots.find((b) => b.id === botId) ?? bots[0]!;
@@ -133,7 +111,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   typed.current = { name, prompt };
   const ended = useRef<'saved' | 'cancelled' | 'dismissed'>('dismissed');
   useEffect(() => () => { draft = draftAfter(ended.current, typed.current.name, typed.current.prompt); }, []);
-  const [sched, setSched] = useState<Sentence>(() => {
+  const [sched, setSched] = useState<ScheduleSentence>(() => {
     const d = new Date(at.day);
     return { ...DEFAULT_SENTENCE, kind: 'once', date: dateValue(at.day), weekday: d.getDay(), day: d.getDate(), month: d.getMonth() + 1, time: startTime(at.day, now, at.hour) };
   });
@@ -142,8 +120,11 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [missed, setMissed] = useState<'skip' | 'once' | null>(null);
   const onMissed = missed ?? (sched.kind === 'once' ? 'once' : 'skip');
   const [newThread, setNewThread] = useState(false);
+  const [deliverTo, setDeliverTo] = useState<Routine['deliverTo']>('notify');
+  const [more, setMore] = useState(false);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  const said = useSpot('layer');
   const [failed, setFailed] = useState<string | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -153,10 +134,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     const el = panel.current;
     if (!el) return;
     const place = () => {
-      const h = el.offsetHeight;
+      const h = el.offsetHeight, w = el.offsetWidth;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const left = at.x + GAP + WIDTH <= vw - EDGE ? at.x + GAP : at.x - GAP - WIDTH;
-      setPos({ left: Math.min(Math.max(left, EDGE), vw - EDGE - WIDTH), top: Math.min(Math.max(at.y, EDGE), Math.max(EDGE, vh - EDGE - h)) });
+      const left = at.x + GAP + w <= vw - EDGE ? at.x + GAP : at.x - GAP - w;
+      setPos({ left: Math.min(Math.max(left, EDGE), vw - EDGE - w), top: Math.min(Math.max(at.y, EDGE), Math.max(EDGE, vh - EDGE - h)) });
     };
     place();
     const ro = new ResizeObserver(place);
@@ -202,7 +183,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     const sent = { ...fields, onMissed, newThread, ...(fields.once == null ? { onLimit } : {}) };
     let res: Routine;
     try {
-      res = await rpc('routines.create', { botId: bot.id, name: name.trim(), prompt: prompt.trim(), ...sent, ...(zone ? { timeZone: zone } : {}), deliverTo: 'notify', enabled: true });
+      res = await rpc('routines.create', { botId: bot.id, name: name.trim(), prompt: prompt.trim(), ...sent, ...(zone ? { timeZone: zone } : {}), deliverTo, enabled: true });
     } catch (e) {
       setSaving(false);
       setFailed(e instanceof Error && e.message ? e.message : t('routines.error.create'));
@@ -210,7 +191,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     }
     setSaving(false);
     featureUsed('planning');
-    pushToast({ title: t('routines.created'), level: 'success' });
+    pushDone({ title: t('routines.created'), level: 'success' });
     if (droppedSettings(sent, res)) pushToast({ title: t('planning.create.older'), level: 'warning' });
     setState((s) => ({ routines: upsertBy(s.routines, res, byId) }));
     ended.current = 'saved';
@@ -224,25 +205,48 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     under?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
 
-  const caption = (on: boolean, text: string) => (on ? <span className="plan-field-error">{text}</span> : null);
-  const label = LABEL;
+  const caption = (on: boolean, text: string) => (on ? <span className="text-note text-danger">{text}</span> : null);
+  const label = FIELD_LABEL;
+
+  const scheduleField = (
+    <div className="flex flex-col gap-1.5">
+      <span className={label}>{t('routines.dialog.schedule')}</span>
+      <SchedulePicker value={sched} onChange={setSched} />
+    </div>
+  );
+  const promptField = (
+    <label className="flex flex-col gap-1.5">
+      <span className={label}>{t('routines.dialog.prompt')}</span>
+      <Textarea
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        maxLength={100_000}
+        minRows={3}
+        maxHeight={180}
+        placeholder={t('routines.dialog.promptPlaceholder')}
+        aria-invalid={tried && noPrompt}
+      />
+      {caption(tried && noPrompt, t('planning.create.needPrompt')) ?? <span className={FIELD_HINT}>{t('routines.dialog.promptHint')}</span>}
+    </label>
+  );
 
   return createPortal(
     <>
       {/* a click anywhere outside only closes the card */}
       <div aria-hidden className="fixed inset-0 z-[58]" onMouseDown={(e) => { if (e.button === 0) { e.preventDefault(); close.current(); } }} onContextMenu={(e) => { e.preventDefault(); moveTo(e.currentTarget, e.clientX, e.clientY); }} />
       <form
-        ref={panel}
+        ref={setPanel}
+        {...said.here}
         role="dialog"
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
         style={pos ? { top: pos.top, left: pos.left, width: WIDTH } : { top: -9999, left: -9999, width: WIDTH }}
-        className="plan-set plan-pop ab-pop no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto"
+        className={cn(DIALOG_SURFACE, 'plan-set ab-pop no-drag fixed z-[59] flex flex-col ab-dialog-body max-h-[calc(100vh-32px)] gap-5 py-5 ps-6 pe-[calc(var(--spacing)*6-var(--ab-bar,0px))]')}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="plan-pop-title">{t('routines.new')}</h2>
+          <h2 className="text-title font-semibold tracking-ui text-fg">{t('routines.new')}</h2>
           <Tooltip label={t('common.cancel')}>
-            <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => { ended.current = 'cancelled'; close.current(); }} />
+            <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.cancel')} className="-my-1.5 -me-3" onClick={() => { ended.current = 'cancelled'; close.current(); }} />
           </Tooltip>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -251,58 +255,36 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         </div>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t('routines.dialog.name')}</span>
-          <input
+          <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
             placeholder={t('routines.dialog.namePlaceholder')}
             aria-invalid={tried && noName}
-            className={cn(FIELD_CLASS, 'h-9 rounded-[8px] px-3')}
           />
           {caption(tried && noName, t('planning.create.needName'))}
         </label>
-        <div className="flex flex-col gap-1.5">
-          <span className={label}>{t('routines.dialog.schedule')}</span>
-          <SchedulePicker value={sched} onChange={setSched} />
-        </div>
-        <label className="flex flex-col gap-1.5">
-          <span className={label}>{t('routines.dialog.prompt')}</span>
-          <Textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            maxLength={100_000}
-            minRows={3}
-            maxHeight={180}
-            placeholder={t('routines.dialog.promptPlaceholder')}
-            aria-invalid={tried && noPrompt}
-            className="rounded-[8px]"
-          />
-          {caption(tried && noPrompt, t('planning.create.needPrompt'))}
-        </label>
-        {sched.kind === 'once' ? null : (
-          <Choice label={t('planning.create.onLimit')} value={onLimit} onChange={setOnLimit} options={[
-            { value: 'wait', label: t('planning.create.onLimit.wait') },
-            { value: 'skip', label: t('planning.create.onLimit.skip') },
-          ]} />
-        )}
-        <Choice label={t('planning.create.onMissed')} value={onMissed} onChange={setMissed} options={[
-          { value: 'skip', label: t('planning.create.onMissed.skip') },
-          { value: 'once', label: t('planning.create.onMissed.once') },
-        ]} />
-        <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-[length:var(--page-text-md)] font-medium">{t('planning.create.newThread')}</span>
-          <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
-        </div>
-        {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
-        <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => { ended.current = 'cancelled'; close.current(); }} className="page-top-btn">
-            {t('common.cancel')}
-          </button>
-          <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--page-text-md)]">
-            {saving ? <Spinner size={13} /> : null}
-            {t('routines.dialog.create')}
-          </button>
+        {promptField}
+        {scheduleField}
+        <RoutineOptions
+          options={{ deliverTo, onLimit, onMissed, newThread }}
+          onChange={(o) => {
+            if (o.deliverTo) setDeliverTo(o.deliverTo);
+            if (o.onLimit) setOnLimit(o.onLimit);
+            if (o.onMissed) setMissed(o.onMissed);
+            if (o.newThread !== undefined) setNewThread(o.newThread);
+          }}
+          once={sched.kind === 'once'}
+          more={more}
+          onMore={setMore}
+        />
+        <SaidHere spot={said} />
+        {failed ? <p role="alert" className="text-note text-danger">{failed}</p> : null}
+        {/* in sight whatever scrolls above it, as a dialog's */}
+        <div className="sticky -bottom-5 z-[1] -mt-3 -mb-5 flex items-center justify-end gap-2 bg-[var(--ab-content)] pt-3 pb-5">
+          <Button variant="ghost" onClick={() => { ended.current = 'cancelled'; close.current(); }}>{t('common.cancel')}</Button>
+          <Button type="submit" variant="primary" loading={saving}>{t('routines.dialog.create')}</Button>
         </div>
       </form>
     </>,

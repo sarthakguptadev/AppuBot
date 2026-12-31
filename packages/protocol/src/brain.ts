@@ -264,11 +264,12 @@ export type BrainPushRemove = z.infer<typeof BrainPushRemoveSchema>;
 /**
  * The data of a brain notification sent through the relay's `/push` (FCM), beside its title and body: the same keys
  * a computer's notifications carry, with `deviceId` `brain` and the chat as the thread, so the phone opens it the same way.
+ * For someone on a shared plan or a team it is `brain:<account id>`: whose cloud the chat is in.
  */
 export const BrainRelayPushDataSchema = z.object({
   nid: z.string().min(1).max(64),
   kind: PushKindSchema,
-  deviceId: z.literal('brain'),
+  deviceId: z.string().regex(/^brain(:[\w-]{1,100})?$/),
   threadId: Id,
   taskId: Id.optional(),
 });

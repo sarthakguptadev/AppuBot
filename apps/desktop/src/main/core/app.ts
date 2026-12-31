@@ -55,6 +55,7 @@ import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
 import { MemorySearchService } from './services/memorySearch';
+import { BotPastService } from './services/botPast';
 import { MessageSearchService } from './services/messageSearch';
 import { LibraryFoldersService } from './services/libraryFolders';
 import { TodayDigestService } from './services/todayDigest';
@@ -171,6 +172,7 @@ export function createCore(deps: CoreDeps): Core {
     }
     return c;
   };
+  s.past = new BotPastService(ctx);
   s.chat = new ChatService(ctx);
   s.agentBridge = new AgentBridgeService(ctx);
   s.documents = new DocumentsService(ctx);
@@ -222,6 +224,7 @@ export function createCore(deps: CoreDeps): Core {
       if (ctx.deps.memberUsers) s.system.onCloudState((info, prev) => { if (info.logins !== prev?.logins) s.bots.placeAll(); });
       // a team's computer: its bots from before Personal and Shared, settled once
       s.bots.settleSharing();
+      s.past.start();
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -326,6 +329,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('workflows', () => s.workflows.stop());
       s.workflowChat.stop();
       s.groups.shutdown();
+      s.past.stop();
       s.desktopControl.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();

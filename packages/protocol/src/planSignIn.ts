@@ -1,9 +1,9 @@
 /**
- * A person's own AI plans on AppuBot's cloud computers: their ChatGPT, Claude, GitHub Copilot or Grok plan, signed in
- * once from any app, then used by that maker's own agent (Codex, Claude Code, Copilot CLI, Grok) on the computer a
+ * A person's own AI plans on AppuBot's cloud computers: their ChatGPT, Claude, GitHub Copilot, Grok or Cursor plan, signed
+ * in once from any app, then used by that maker's own agent (Codex, Claude Code, Copilot CLI, Grok, Cursor CLI) on the computer a
  * task runs on. The login is kept encrypted on the backend and handed to one task at a time.
  *
- * A sign-in is a link the person opens on any device to sign in with the maker, and a one-time code. ChatGPT, Copilot
+ * A sign-in is a link the person opens on any device to sign in with the maker, and (Cursor's aside) a one-time code. ChatGPT, Copilot
  * and Grok give the code here, to enter on the maker's page (`code`); Claude's page shows it, and it is sent back here
  * (`codeBack`, `signInCode`). The app polls `signInGet` until the sign-in ends.
  *
@@ -17,7 +17,7 @@ export const PLANS_API_PREFIX = '/v1/plans';
 /** the refusal of what the account's plan doesn't have (an AI plan, an agent that runs on the included computer, Claude on AppuBot AI, on Free), over REST and the wire: the app shows the plans */
 export const PLAN_REQUIRED = 'plan_required';
 
-export const PlanId = z.enum(['chatgpt', 'claude', 'copilot', 'grok']);
+export const PlanId = z.enum(['chatgpt', 'claude', 'copilot', 'grok', 'cursor']);
 export type PlanId = z.infer<typeof PlanId>;
 
 /** how a plan signs in: a link and a code, on any device */
@@ -76,7 +76,8 @@ export type PlanOption = z.infer<typeof PlanOptionSchema>;
 
 /** `GET /v1/plans` */
 export const PlansViewSchema = z.object({
-  plans: z.array(PlanOptionSchema),
+  /** a plan this app doesn't know yet is left out */
+  plans: z.array(z.unknown()).transform((l) => l.flatMap((p) => { const r = PlanOptionSchema.safeParse(p); return r.success ? [r.data] : []; })),
   /** the account's sign-in in progress, if any (one at a time) */
   signIn: PlanSignInSchema.nullable(),
 });

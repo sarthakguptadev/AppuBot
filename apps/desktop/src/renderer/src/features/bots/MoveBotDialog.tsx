@@ -62,7 +62,7 @@ export async function clientFor(key: ComputerKey): Promise<GatewayLike> {
 export async function blobFrom(g: GatewayLike, key: ComputerKey, file: { id: string; name: string; url: string }): Promise<Blob> {
   if (key !== 'local') return cloudFileBlob(g, file);
   const r = await fetch(g.fileUrl(file));
-  if (!r.ok) throw new Error(t('bots.move.downloadFailed', { status: r.status }));
+  if (!r.ok) throw new Error(t('bots.move.downloadFailed'));
   return r.blob();
 }
 export async function uploadTo(g: GatewayLike, blob: Blob, name: string) {
@@ -191,21 +191,22 @@ export function MoveBotDialog() {
       size="md"
       title={result ? tr('bots.move.doneTitle', { name: bot?.name ?? '', computer: to?.inText ?? tr('bots.move.otherComputer') }) : tr(keepCopy ? 'bots.move.copyTitle' : 'bots.move.moveTitle', { name: bot?.name ?? '' })}
       description={result ? (result.notes.length ? tr('bots.move.notes') : tr('bots.move.allCame')) : tr('bots.move.fromTo', { from: fromLabel, to: to ? to.inText : tr('bots.move.anotherComputer') })}
+      step={result ? 'done' : copied ? 'copied' : 'move'}
       footer={result ? (
         <>
-          <Button size="sm" variant="ghost" onClick={() => useMoveBot.setState({ bot: null })}>{tr('bots.move.done')}</Button>
-          <Button size="sm" variant="primary" icon={ArrowRight} onClick={() => void open()}>{tr('bots.move.openThere', { name: result.bot.name })}</Button>
+          <Button variant="ghost" onClick={() => useMoveBot.setState({ bot: null })}>{tr('bots.move.done')}</Button>
+          <Button variant="primary" icon={ArrowRight} onClick={() => void open()}>{tr('bots.move.openThere', { name: result.bot.name })}</Button>
         </>
       ) : copied ? (
         // the other computer has it already: moving again would make a second copy, so only the removal is offered
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setResult(copied); setCopied(null); setFailed(''); }}>{tr('bots.move.keepBoth')}</Button>
-          <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={() => void retryRemove()}>{tr('bots.move.removeHere')}</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => { setResult(copied); setCopied(null); setFailed(''); }}>{tr('bots.move.keepBoth')}</Button>
+          <Button variant="primary" loading={busy} onClick={() => void retryRemove()}>{tr('bots.move.removeHere')}</Button>
         </>
       ) : (
         <>
-          <Button size="sm" variant="ghost" disabled={!leavable} onClick={close}>{tr('common.cancel')}</Button>
-          <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{keepCopy ? tr('bots.move.copy') : tr('bots.move.move')}</Button>
+          <Button variant="ghost" disabled={!leavable} onClick={close}>{tr('common.cancel')}</Button>
+          <Button variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{keepCopy ? tr('bots.move.copy') : tr('bots.move.move')}</Button>
         </>
       )}
     >

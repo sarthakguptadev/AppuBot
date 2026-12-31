@@ -12,7 +12,7 @@ type Part = 'sheet' | 'pop' | 'scrim';
 
 /** how long each part takes to go: faster than it came in (dialogs 240ms, menus and popovers 150ms) */
 export const LEAVE_MS: Record<Part, number> = { sheet: 150, pop: 110, scrim: 150 };
-const LEAVE_TO: Record<Part, string> = { sheet: 'translateY(4px) scale(.985)', pop: 'scale(.97)', scrim: 'none' };
+const LEAVE_TO: Record<Part, string> = { sheet: 'scale(.98)', pop: 'scale(.97)', scrim: 'none' };
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 /** the roles code looks for to find an open surface (a role that styles a control, a tab list's, stays) */
@@ -23,11 +23,12 @@ const LIVE = 'iframe, webview, video, audio, object, embed';
 
 /**
  * Call as the surface's root leaves the page (a layout effect's cleanup, while it is still on screen). Under React's
- * strict mode a mount is undone and redone at once; the copy is only shown if the root really went.
+ * strict mode a mount is undone and redone at once; the copy is only shown if the root really went. Answers what calls
+ * the copy off, for a surface whose place another takes in the same moment (Dialog.tsx).
  */
-export function leaveFrom(root: HTMLElement | null): void {
+export function leaveFrom(root: HTMLElement | null): () => void {
   // tests run without drawing: a copy there would only be found by their queries
-  if (import.meta.env.MODE === 'test' || !root?.isConnected || typeof root.animate !== 'function') return;
+  if (import.meta.env.MODE === 'test' || !root?.isConnected || typeof root.animate !== 'function') return () => undefined;
   const parent = root.parentNode;
   const next = root.nextSibling;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,7 +58,7 @@ export function leaveFrom(root: HTMLElement | null): void {
       parts.push({ el: b, part, opacity: cs.opacity, transform: cs.transform });
     }
   });
-  if (!parts.length) return;
+  if (!parts.length) return () => undefined;
   for (const live of ghost.querySelectorAll<HTMLElement>(LIVE)) live.style.visibility = 'hidden';
   // nothing that looks for a menu, dialog or popover (a popover's own check for panels opened from it) finds the copy
   for (const el of [ghost, ...ghost.querySelectorAll<HTMLElement>(`${SURFACE_ROLES}, [data-ab-popover], [data-leave-root], [tabindex]`)]) {
@@ -69,9 +70,10 @@ export function leaveFrom(root: HTMLElement | null): void {
   ghost.inert = true;
   ghost.setAttribute('aria-hidden', 'true');
   ghost.style.pointerEvents = 'none';
+  let off = false;
   queueMicrotask(() => {
     // still there: strict mode's rehearsal, not a close
-    if (root.isConnected || !parent?.isConnected) return;
+    if (off || root.isConnected || !parent?.isConnected) return;
     parent.insertBefore(ghost, next && next.parentNode === parent ? next : null);
     for (const [el, top, left] of scrolls) { el.scrollTop = top; el.scrollLeft = left; }
     const runs = parts.map(({ el, part, opacity, transform }) => {
@@ -81,6 +83,7 @@ export function leaveFrom(root: HTMLElement | null): void {
     });
     void Promise.allSettled(runs).then(() => ghost.remove());
   });
+  return () => { off = true; };
 }
 
 /**
@@ -92,7 +95,7 @@ export function LeaveCopy() {
   const mark = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const root = mark.current?.closest<HTMLElement>('[data-leave-root]') ?? null;
-    return () => leaveFrom(root);
+    return () => { leaveFrom(root); };
   }, []);
   return createElement('span', { ref: mark, hidden: true });
 }

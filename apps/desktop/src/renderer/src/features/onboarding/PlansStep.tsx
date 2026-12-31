@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CloudInterval, CloudPlanId } from '@appubot/protocol';
-import { setupComputer, withMachine } from '@appubot/chat-core';
+import { plansGiveCredits, setupComputer, withMachine } from '@appubot/chat-core';
 import { Button, Spinner } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
 import { acceptInvite, busyKey, buyCloud, loadCloud, useCloud } from '../cloud/cloudAccount';
@@ -28,6 +28,8 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   const view = useCloud((s) => s.view);
   const busy = useCloud((s) => s.busy);
   const choice = usePlanChoice();
+  // the cloud whose plans give Usage Credits: a bot has a computer only while a job needs one
+  const credits = useCloud((s) => plansGiveCredits(s.view?.catalog));
   const [asking, setAsking] = useState<string | null>(null);
   // the plans are public: read them once here if the account hasn't been yet
   const [failed, setFailed] = useState(false);
@@ -50,8 +52,8 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
 
   return (
     <StepShell
-      title={t('onboarding.plans.title')}
-      body={t('onboarding.plans.body')}
+      title={t(credits ? 'billing.choosePlan' : 'onboarding.plans.title')}
+      body={t(credits ? 'onboarding.plans.bodyCredits' : 'onboarding.plans.body')}
       width="xl" tight
       onBack={onBack}
       secondary={{ title: own, onClick: onOwn }}

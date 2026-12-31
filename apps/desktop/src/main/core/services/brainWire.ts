@@ -8,7 +8,7 @@
  * `brain.wire` is off, 403 while the account's brain is), at most every CHECK_EVERY_MS and again when the account's
  * brain is seen on; a failure to ask keeps what was known.
  */
-import { brainGatewayBase, brainGatewaySocketUrl } from '@appubot/client';
+import { brainGatewayBase, brainGatewaySocketUrl, brainPathFor } from '@appubot/client';
 import { safeGatewayPath } from '@appubot/protocol';
 import { RpcError, errMsg } from '../util';
 
@@ -18,6 +18,9 @@ export const CHECK_EVERY_MS = 10 * 60_000;
 export const WIRE_FETCH_MAX = 64 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 const RETRY_MS = 60_000;
+/** the file of everything is made while the app waits */
+const EXPORT_PATH = '/export';
+const EXPORT_TIMEOUT_MS = 11 * 60_000;
 
 export interface BrainWireDeps {
   baseUrl: string;
@@ -28,7 +31,8 @@ export interface BrainWireDeps {
 }
 
 export interface BrainWireTicket { url: string; expiresAt: number }
-export interface BrainWireFetch { method?: 'GET' | 'POST'; body?: Uint8Array; type?: string; range?: string }
+/** `account`: a shared plan's or team's brain, by its id; absent, the person's own */
+export interface BrainWireFetch { account?: string; method?: 'GET' | 'POST'; body?: Uint8Array; type?: string; range?: string }
 export interface BrainWireResponse { status: number; type: string; bytes: Uint8Array }
 
 /** the gateway's own HTTP paths the window may reach through this core */
@@ -36,7 +40,7 @@ export function wirePathOk(path: string, method: 'GET' | 'POST'): boolean {
   const safe = safeGatewayPath(path);
   if (!safe) return false;
   const bare = safe.replace(/[?#].*$/, '');
-  if (method === 'POST') return bare === '/api/files';
+  if (method === 'POST') return bare === '/api/files' || bare === EXPORT_PATH || /^\/files\/[^/]+\/small$/.test(bare);
   return /^\/(files|pages|dashboard-pages)\/[^/]+$/.test(bare) || bare === '/api/health';
 }
 
@@ -95,12 +99,13 @@ export class BrainWire {
 
   /**
    * A ticket for the gateway's socket, as its whole address. A refusal keeps the backend's code (`brain_off`,
-   * `free_ended`, `unauthorized`) so the window can say it; anything else is `unreachable`.
+   * `free_ended`, `unauthorized`) so the window can say it; anything else is `unreachable`. `account`: a shared
+   * plan's or team's brain, by its id.
    */
-  async ticket(): Promise<BrainWireTicket> {
+  async ticket(account?: string): Promise<BrainWireTicket> {
     let r: Response;
     try {
-      r = await this.f(`${this.deps.baseUrl}/v1/brain/ticket`, { method: 'POST', headers: { authorization: this.auth(), 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      r = await this.f(`${this.deps.baseUrl}/v1/brain/ticket`, { method: 'POST', headers: { authorization: this.auth(), 'content-type': 'application/json' }, body: JSON.stringify(account ? { account } : {}), signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (e) {
       if (e instanceof RpcError) throw e;
       throw new RpcError('unreachable', errMsg(e));
@@ -110,7 +115,7 @@ export class BrainWire {
       const code = typeof body?.error?.code === 'string' ? body.error.code : r.status === 401 ? 'unauthorized' : 'unreachable';
       const message = typeof body?.error?.message === 'string' ? body.error.message : `The cloud answered ${r.status}.`;
       // a refusal that holds: the gateway isn't the way any more
-      if (r.status === 403 || r.status === 404) { this.known = false; this.checkedAt = Date.now(); }
+      if (!account && (r.status === 403 || r.status === 404)) { this.known = false; this.checkedAt = Date.now(); }
       throw new RpcError(r.status === 401 || r.status === 403 ? code : 'unreachable', message);
     }
     return { url: brainGatewaySocketUrl(this.deps.baseUrl, body.ticket), expiresAt: typeof body.expiresAt === 'number' ? body.expiresAt : Date.now() + 60_000 };
@@ -125,7 +130,7 @@ export class BrainWire {
     if (o.range && /^bytes=\d*-\d*$/.test(o.range)) headers.range = o.range;
     let r: Response;
     try {
-      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${path}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(method === 'POST' ? 5 * 60_000 : 60_000) });
+      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${brainPathFor(path, o.account)}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(path === EXPORT_PATH ? EXPORT_TIMEOUT_MS : method === 'POST' ? 5 * 60_000 : 60_000) });
     } catch (e) {
       throw new RpcError('unreachable', errMsg(e));
     }

@@ -4,9 +4,9 @@
 // card that was a decision or a setup step (a bot or routine allowed, a Vault item, an app or Telegram connected, any
 // of them declined) leaves one quiet line (`AnsweredLine`), so what was allowed stays on the record.
 import { createContext, useContext, type ReactNode } from 'react';
-import { sentBubble } from '@appubot/chat-core';
 import { Check, X } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
+import { useBotFill } from '../../lib/botFill';
 
 /** How a chat other than the bot's own (the workflow chat) draws what a card leaves behind, in its own bubbles. */
 export interface AnsweredLook {
@@ -16,14 +16,14 @@ export interface AnsweredLook {
 export const AnsweredLookContext = createContext<AnsweredLook>({});
 
 /** the reply bubble's fill, sheen, padding and type, and the sent bubble's (AgentTurn.tsx `REPLY_BUBBLE`, UserMessage.tsx `SENT_BUBBLE`: both import the cards, so the classes are named here) */
-const ASKED = 'chat-bubble-reply squircle w-fit max-w-[58%] min-w-9 rounded-[16px] bg-agent-bubble px-3 py-[7px] text-[15px] leading-[22px] tracking-[.01em] text-fg';
+const ASKED = 'chat-bubble-reply squircle w-fit max-w-[58%] min-w-9 rounded-[16px] bg-agent-bubble px-3 py-[7px] text-lead tracking-[.01em] text-fg';
 const SAID = 'chat-bubble-sent squircle w-fit max-w-[88%] min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
 /** The bot's question and your answer, as two messages. `ask` left out: only what you answered. */
 export function AnsweredExchange({ ask, answer, botColor, secret }: { ask?: string; answer: string; botColor?: string; secret?: boolean }) {
   const look = useContext(AnsweredLookContext);
+  const bubble = useBotFill(botColor);
   if (look.exchange) return look.exchange(ask?.trim() || undefined, answer, secret);
-  const bubble = sentBubble(botColor ?? '#8e8e93');
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       {ask?.trim() ? <div className={cn(ASKED, 'max-h-[22rem] overflow-y-auto whitespace-pre-wrap break-words')}>{ask.trim()}</div> : null}

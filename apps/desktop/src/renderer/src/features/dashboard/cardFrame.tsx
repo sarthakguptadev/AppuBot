@@ -12,7 +12,7 @@ import { create } from 'zustand';
 import type { DashboardCard } from '@appubot/protocol';
 import { Globe, RotateCw } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
-import { pageFrameUrl } from '../../lib/gateway';
+import { cardFrameUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -59,7 +59,7 @@ export function FramedBody({ card }: { card: DashboardCard }) {
   const app = card.kind === 'app';
   // a link the person hasn't allowed has nothing to draw: the card asks first (DashboardView's NetworkAsk)
   const blocked = !app && !card.network?.allowed;
-  const src = card.page && !blocked ? pageFrameUrl(card.page, dark) : null;
+  const src = card.page && !blocked ? cardFrameUrl(card.page, dark) : null;
   const run = useReloads((s) => s[card.id] ?? 0);
   const [host, onScreen] = useOnScreen<HTMLDivElement>();
   const [paused, setPaused] = useState(false);
@@ -68,7 +68,7 @@ export function FramedBody({ card }: { card: DashboardCard }) {
   return (
     <div ref={host} className={cn(app ? 'dash-bleed' : 'h-full', 'relative')}>
       {live ? (
-        <Frame key={`${run}:${src}`} src={src} title={card.title} tag={`dashboard:${card.id}`} watch={app} onPause={() => setPaused(true)} className={app ? 'rounded-b-[20px]' : 'rounded-[12px]'} />
+        <Frame key={`${run}:${src}`} src={src} title={card.title} tag={`dashboard:${card.id}`} watch={app} onPause={() => setPaused(true)} className={app ? 'rounded-b-[var(--dash-r-foot)]' : 'rounded-[var(--dash-r-in)]'} />
       ) : paused ? (
         <div className="grid h-full place-items-center">
           <Button size="xs" variant="secondary" onClick={() => reloadCard(card.id)}><Icon icon={RotateCw} size={13} />{t('dashboard.paused')}</Button>

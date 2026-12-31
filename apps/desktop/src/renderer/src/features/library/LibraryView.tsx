@@ -6,28 +6,34 @@
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
-import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
-import { Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
-import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { AlertTriangle, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
+import { Button, Dialog, EmptyState, FilterChip, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { MotionConfig } from 'motion/react';
+import { create } from 'zustand';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
-import { pushToast, useStore } from '../../lib/store';
+import { useStartRead } from '../../components/layout/StartScreen';
+import { GatewayError, activeComputer, errorMessage, rpc } from '../../lib/gateway';
+import { getState, pushToast, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { useNow } from '../../lib/hooks';
-import { useRemembered } from '../../lib/remembered';
+import { pressedHere } from '../../lib/said';
+import { remember, useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
+import { ComputerPicker } from '../cloud/ComputerPicker';
+import { filesDeleted } from '../../lib/deletedFiles';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
 import { FoldersContext, useFolders, type FolderOps } from './useFolders';
 import { FolderTiles } from './FolderTiles';
+import { LibraryStart } from './LibraryStart';
 import { canNest, subtreeOf, tilesFor } from './folders';
 import { SelectionBar, type BarFace } from './SelectionBar';
 import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
 import { HEADER_BUTTON, HEADER_ON, HEADER_TEXT, LIB_ROOT } from './headerButton';
 import { FilePage } from './FilePage';
-import { closeFileViewer, useFileViewer } from '../files/FileViewer';
+import { useFileViewer } from '../files/FileViewer';
 import { BotPicker, LibrarySide, placeKey, useSideState, type Place, type Places } from './LibrarySide';
 import { DragContext, useDrag } from './useDrag';
 import { botOfFiles } from './drag';
@@ -44,6 +50,8 @@ const DEBOUNCE_MS = 150;
 const AHEAD_PX = 800;
 /** while the computer still reads its chats, the page asks again this often */
 const INDEXING_MS = 1500;
+/** under this width the page has no room for its places beside its files */
+const SLIM_PX = 720;
 /** the files' area: 11px from the top, 16px from the sides */
 const AREA = 'px-4';
 
@@ -66,6 +74,23 @@ const VIEWS: readonly { view: View; icon: typeof LayoutGrid }[] = [
 ];
 
 type Counts = Partial<Record<LibraryType, number>>;
+
+/** files deleted here, by key: off the page from the press on, whatever is read meanwhile, and back if the computer refuses */
+const useDeleting = create<{ keys: ReadonlySet<string> }>(() => ({ keys: new Set() }));
+
+/** the newest files with no filter on, as last read, kept per cloud computer (this Mac's own answers at once): the page opens on them and reads them again behind */
+const FIRST_KEY = 'library:first';
+interface First { items: LibraryItem[]; counts: Counts | null; cursor?: string }
+const isPlain = (f: Filters): boolean => f.place.kind === 'all' && !f.query.trim() && f.from === 'all' && f.when === 'all' && f.type === 'all';
+const firstKept = (f: Filters): First | null => { const v = isPlain(f) ? getState().remembered[FIRST_KEY]?.value as Partial<First> | undefined : undefined; return v && Array.isArray(v.items) ? { items: v.items, counts: v.counts ?? null, cursor: v.cursor } : null; };
+
+/** the types' counts without `items` */
+function lessThe(c: Counts | null, items: readonly LibraryItem[]): Counts | null {
+  if (!c || !items.length) return c;
+  const next = { ...c };
+  for (const i of items) { const k = itemType(i); next[k] = Math.max(0, (next[k] ?? 0) - 1); }
+  return next;
+}
 
 function paramsOf(f: Filters): MethodParams<'files.library'> {
   const since = Math.max(sinceOf(f.when) ?? 0, f.place.kind === 'recent' ? sinceOf('week') ?? 0 : 0) || undefined;
@@ -98,18 +123,21 @@ export function LibraryView() {
   const [view, setViewState] = useState<View>(keptView);
   const setView = (v: View) => { keptView = v; setViewState(v); };
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
-  useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
   /** where the files were scrolled to, for coming back from a file */
   const top = useRef(0);
   const bots = useStore((s) => s.bots);
   const names = useBotNames();
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
-  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [first] = useState(() => firstKept(f));
+  const [read, setItems] = useState<LibraryItem[] | null>(first?.items ?? null);
+  const deleting = useDeleting((s) => s.keys);
+  const items = useMemo(() => (read?.some((i) => deleting.has(i.key)) ? read.filter((i) => !deleting.has(i.key)) : read), [read, deleting]);
   /** each type's count for the other filters (a computer from before them sends none: no chips) */
-  const [counts, setCounts] = useState<Counts | null>(null);
+  const [counted, setCounts] = useState<Counts | null>(first?.counts ?? null);
+  const counts = useMemo(() => lessThe(counted, (read ?? []).filter((i) => deleting.has(i.key))), [counted, read, deleting]);
   const [failed, setFailed] = useState<string | null>(null);
-  const [cursor, setCursor] = useState<string | undefined>();
+  const [cursor, setCursor] = useState<string | undefined>(first?.cursor);
   const [more, setMore] = useState(false);
   /** a press on Try again asks once more */
   const [attempt, setAttempt] = useState(0);
@@ -164,9 +192,11 @@ export function LibraryView() {
   const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
   /** the files wait for the folders too, so the folder tiles and the type chips never land above them and push them down */
   const reading = items === null || (failed === null && folders.list === null);
+  useStartRead('library', !reading);
 
-  const ask = (g: number, filters: Filters, after?: string) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
+  const ask = (g: number, filters: Filters, after?: string, from = activeComputer()) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {
+      if (!after && isPlain(filters) && from !== 'local') remember(FIRST_KEY, { items: r.items, counts: r.counts ?? null, cursor: r.cursor } satisfies First, from);
       if (g !== gen.current) return;
       setItems((prev) => (after ? [...(prev ?? []), ...r.items] : r.items));
       if (!after) { setCounts(r.counts ?? null); setFailed(null); }
@@ -231,16 +261,17 @@ export function LibraryView() {
 
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
-    const gone = (items ?? []).filter((i) => keys.has(i.key));
+    const gone = (read ?? []).filter((i) => keys.has(i.key));
+    const first = firstKept(NONE);
+    if (first) remember(FIRST_KEY, { ...first, items: first.items.filter((i) => !keys.has(i.key)) });
     setItems((prev) => prev?.filter((i) => !keys.has(i.key)) ?? prev);
-    setCounts((c) => {
-      if (!c) return c;
-      const next = { ...c };
-      for (const i of gone) { const k = itemType(i); next[k] = Math.max(0, (next[k] ?? 0) - 1); }
-      return next;
-    });
+    setCounts((c) => lessThe(c, gone));
     void places.reload();
   };
+
+  // a delete ends after the page has changed: it goes through what is on it then
+  const forgetRef = useRef(forget);
+  forgetRef.current = forget;
 
   const download = async () => {
     const files = picked.map((i) => i.file!);
@@ -260,32 +291,27 @@ export function LibraryView() {
     setBar({ face: 'normal' });
     if (last) void native().showInFolder(last);
     if (failedN) pushToast({ level: 'error', title: tn('library.saveFailed', failedN) });
-    else pushToast({ level: 'success', title: tn('library.saved', files.length) });
+    else pushDone({ level: 'success', title: tn('library.saved', files.length) });
   };
 
-  const remove = async () => {
-    const all = picked;
+  /** off the page at once, then off the computer; what it refuses is back, with why */
+  const remove = async (all: LibraryItem[]) => {
+    const from = pressedHere();
     const gone = new Set<string>();
-    let done = 0;
-    setBar({ face: 'working', label: t('library.deleting', { done: 1, total: all.length }), done: 0, total: all.length });
+    let why: unknown;
+    useDeleting.setState((s) => ({ keys: new Set([...s.keys, ...all.map((i) => i.key)]) }));
     for (const i of all) {
       try {
         const r = await rpc('files.delete', { ids: [i.file!.id] });
+        filesDeleted(r.deleted);
         if (r.deleted.length) gone.add(i.key);
-      } catch { /* counted below */ }
-      done++;
-      setBar({ face: 'working', label: t('library.deleting', { done: Math.min(done + 1, all.length), total: all.length }), done, total: all.length });
+      } catch (e) { why = e; }
     }
-    forget(gone);
-    const failedN = all.length - gone.size;
-    if (failedN) {
-      setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => !gone.has(k))) }));
-      setBar({ face: 'normal' });
-      pushToast({ level: 'error', title: tn('library.deleteFailed', failedN) });
-    } else {
-      endSelect();
-      pushToast({ level: 'success', title: tn('library.deleted', all.length) });
-    }
+    if (gone.size) forgetRef.current(gone);
+    const back = all.filter((i) => !gone.has(i.key));
+    if (!back.length) return;
+    useDeleting.setState((s) => ({ keys: new Set([...s.keys].filter((k) => !back.some((i) => i.key === k))) }));
+    pushToast({ level: 'error', title: tn('library.deleteFailed', back.length), ...(why ? { body: errorMessage(why) } : {}), from });
   };
 
   // Esc: out of the delete question first, then out of select mode, then off the page
@@ -351,6 +377,8 @@ export function LibraryView() {
   /** the page as a place to drop on, once a drag has opened it */
   const pageDrop = sprung && dragging ? (f.place.kind === 'folder' ? { kind: 'folder', folderId: f.place.folderId } : f.place.kind === 'bot' ? { kind: 'bot', botId: f.place.botId } : null) : null;
 
+  /** no files at all: the page's start instead of its list */
+  const start = !reading && failed === null && !items?.length && !tiles.length && !filtered && f.place.kind === 'all';
   let body: ReactNode;
   if (reading) body = <Loading view={view} />;
   else if (failed !== null) {
@@ -376,44 +404,64 @@ export function LibraryView() {
         className="py-28"
         action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
-    ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
-      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
+    ) : start ? null : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
+
+  // the page has one row: the chips and the actions over the files, level with the search beside them
+  const narrow = useStore((st) => st.narrow);
+  const oneRow = !narrow;
+  // beside the bots' list the page can be narrow in a wide window too
+  const files = useRef<HTMLDivElement>(null);
+  const [small, setSmall] = useState(false);
+  useLayoutEffect(() => {
+    const page = files.current?.parentElement;
+    if (!page) return undefined;
+    const fit = () => { if (page.offsetWidth) setSmall(page.offsetWidth < SLIM_PX); };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(page);
+    return () => ro.disconnect();
+  }, []);
+  const slim = narrow || small;
+  const chips = counts && total > 0 && failed === null && !reading
+    ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null;
+  const actions = sel.on ? (
+    <div inert={busy} className="flex items-center gap-1">
+      <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={HEADER_TEXT}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+      <button type="button" disabled={busy} onClick={endSelect} className={cn(HEADER_TEXT, 'text-fg')}>{t('library.done')}</button>
+    </div>
+  ) : (
+    <>
+      {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
+        if (!newHere) go({ kind: 'bot', botId });
+        folders.create(botId, parentId, 'tile');
+      }} /> : null}
+      <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
+      <ViewSwitch view={view} onChange={setView} />
+      {order.length || reading ? <button type="button" disabled={reading} onClick={() => setSel({ ...NO_SELECTION, on: true })} className={HEADER_TEXT}>{t('library.select')}</button> : null}
+    </>
+  );
 
   return (
     <MotionConfig reducedMotion="user">
     <FoldersContext.Provider value={folders}>
     <DragContext.Provider value={drag.ops}>
       {viewing ? <FilePage /> : null}
-      <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
+      <div className={cn('contents', viewing && 'hidden')} data-lib-slim={slim || undefined} inert={viewing}>
         <PageFrame
-          bare
           className={LIB_ROOT}
-          computer
+          computer={!oneRow}
           // no place name over the files (the places list beside them says where you are); screen readers still hear it
           titleHidden
           title={placeName}
-          actions={sel.on ? (
-            <div inert={busy} className="flex items-center gap-1">
-              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={HEADER_TEXT}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
-              <button type="button" disabled={busy} onClick={endSelect} className={cn(HEADER_TEXT, 'text-fg')}>{t('library.done')}</button>
-            </div>
-          ) : (
-            <>
-              {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
-                if (!newHere) go({ kind: 'bot', botId });
-                folders.create(botId, parentId, 'tile');
-              }} /> : null}
-              <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
-              <ViewSwitch view={view} onChange={setView} />
-              {order.length || reading ? <button type="button" disabled={reading} onClick={() => setSel({ ...NO_SELECTION, on: true })} className={HEADER_TEXT}>{t('library.select')}</button> : null}
-            </>
-          )}
-          panelClassName="flex-row"
+          actions={oneRow ? undefined : actions}
+          panelClassName="lib-body flex-row"
         >
           <div className="contents" inert={busy}>
             <LibrarySide
               place={f.place}
+              here={placeName}
+              slim={slim}
               onPlace={go}
               places={places.data}
               query={f.query}
@@ -421,7 +469,8 @@ export function LibraryView() {
               searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: names.get(placeBot.id) ?? placeBot.name }) : t('library.search')}
             />
           </div>
-          <div className="relative flex min-w-0 flex-1 flex-col">
+          <div ref={files} className="lib-files relative flex min-w-0 flex-1 flex-col">
+            {oneRow ? <div className="lib-top">{chips}<div className="page-bare-actions"><ComputerPicker variant="page" />{actions}</div></div> : null}
             <div
               ref={scroller}
               data-drag-scroll
@@ -430,15 +479,16 @@ export function LibraryView() {
               className={cn('min-h-0 flex-1 overflow-y-auto', sel.keys.size || busy ? 'pb-24' : 'pb-6', marquee.box && 'select-none')}
               aria-busy={items === null || more || undefined}
             >
-              <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full pt-[11px]', AREA)}>
+              <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full', oneRow ? 'pt-1' : 'pt-[11px]', AREA)}>
                 {(tiles.length || ghost) && !reading ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} ghost={ghost} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
-                {counts && total > 0 && failed === null && !reading ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
+                {oneRow ? null : chips}
                 <PickerContext.Provider value={picker}><WorkflowPlace.Provider value={f.place.kind === 'workflow' ? f.place.workflowId : null}>{body}</WorkflowPlace.Provider></PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
                 {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
               </div>
             </div>
+            {start ? <LibraryStart /> : null}
             {sel.keys.size || busy ? (
               <SelectionBar
                 count={busy ? picked.length : sel.keys.size}
@@ -449,13 +499,13 @@ export function LibraryView() {
                 onDownload={() => void download()}
                 onDelete={() => setBar({ face: 'confirm' })}
                 onCancel={() => setBar({ face: 'normal' })}
-                onConfirm={() => void remove()}
+                onConfirm={() => { void remove(picked); endSelect(); }}
               />
             ) : null}
           </div>
         </PageFrame>
       </div>
-      <DeleteOne item={one} onClose={() => setOne(null)} onDeleted={(i) => { forget(new Set([i.key])); setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => k !== i.key)) })); }} />
+      <DeleteOne item={one} onClose={() => setOne(null)} onDelete={(i) => void remove([i])} />
       {drag.chip}
     </DragContext.Provider>
     </FoldersContext.Provider>
@@ -465,42 +515,23 @@ export function LibraryView() {
 
 /** a header button that is a word: Select, Select all, Done */
 
-/** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
-function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {
+/** One file's Delete, asked first: what goes, and that its chat keeps the message. */
+function DeleteOne({ item, onClose, onDelete }: { item: LibraryItem | null; onClose: () => void; onDelete: (i: LibraryItem) => void }) {
   const t = useT();
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setWorking(false); setError(null); }, [item?.key]);
-  const go = async () => {
-    if (!item?.file) return;
-    setWorking(true);
-    setError(null);
-    try {
-      const r = await rpc('files.delete', { ids: [item.file.id] });
-      if (!r.deleted.length) throw new Error(t('library.deleteOne.failed'));
-      onDeleted(item);
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-      setWorking(false);
-    }
-  };
   return (
     <Dialog
       open={!!item}
-      onClose={() => { if (!working) onClose(); }}
+      onClose={onClose}
       size="sm"
       title={t('library.deleteOne.title')}
       description={item ? t('library.deleteOne.body', { name: itemName(item) }) : undefined}
       footer={(
         <>
-          <Button size="sm" variant="ghost" disabled={working} onClick={onClose}>{t('common.cancel')}</Button>
-          <Button size="sm" data-autofocus disabled={working} onClick={() => void go()} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{working ? t('library.deleteOne.working') : t('common.delete')}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="danger" data-autofocus onClick={() => { if (item) onDelete(item); onClose(); }}>{t('common.delete')}</Button>
         </>
       )}
-    >
-      {error ? <p role="alert" className="text-ui text-danger">{error}</p> : null}
-    </Dialog>
+    />
   );
 }
 
@@ -655,25 +686,9 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
 function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: number; type: Type; onPick: (t: Type) => void }) {
   const t = useT();
   const shown = TYPES.filter((k) => (counts[k] ?? 0) > 0 || k === type);
-  const chip = (k: Type, n: number) => {
-    const on = k === type;
-    return (
-      <button
-        key={k}
-        type="button"
-        role="tab"
-        aria-selected={on}
-        onClick={() => onPick(k)}
-        className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}
-      >
-        {on ? <SegmentChip raised={false} /> : null}
-        <span className="relative">{t(`library.type.${k}`)}</span>
-        <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{n}</span>
-      </button>
-    );
-  };
+  const chip = (k: Type, n: number) => <FilterChip key={k} role="tab" aria-selected={k === type} on={k === type} label={t(`library.type.${k}`)} count={n} onClick={() => onPick(k)} />;
   return (
-    <div role="tablist" aria-label={t('library.types')} className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
+    <div role="tablist" aria-label={t('library.types')} className="lib-types flex min-h-8 shrink-0 flex-wrap items-center gap-2 pb-3 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
       {chip('all', total)}
       {shown.map((k) => chip(k, counts[k] ?? 0))}
     </div>

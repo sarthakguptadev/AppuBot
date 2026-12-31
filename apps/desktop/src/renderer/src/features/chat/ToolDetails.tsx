@@ -25,7 +25,7 @@ export function DiffStat({ added, removed, className }: { added: number; removed
   );
 }
 
-const BLOCK = 'selectable max-h-[22rem] overflow-auto rounded-card bg-code-bg font-mono text-note leading-[1.6]';
+const BLOCK = 'selectable max-h-[22rem] overflow-auto rounded-card bg-code-bg font-mono text-note';
 
 /** Shell transcript: `$ command` then its output. */
 export function TerminalBlock({ command, output, maxHeight }: { command?: string; output?: string; maxHeight?: number }) {
@@ -74,10 +74,10 @@ export const DiffBlock = memo(function DiffBlock({ path, oldText, newText, maxHe
         {oldText === null ? <span className="text-muted">{t('chat.tool.newFile')}</span> : null}
         <DiffStat added={stats.added} removed={stats.removed} className="ms-auto" />
       </div>
-      <pre className="selectable overflow-auto pb-2 font-mono text-note leading-[1.6]" style={{ maxHeight: maxHeight ?? 352 }}>
+      <pre className="selectable overflow-auto pb-2 font-mono text-note" style={{ maxHeight: maxHeight ?? 352 }}>
         {rows.map((r, i) =>
           r.kind === 'gap' ? (
-            <span key={i} className="block px-3 text-[11px] text-muted select-none">⋯ {tn('chat.tool.unchanged', r.count)}</span>
+            <span key={i} className="block px-3 text-tiny text-muted select-none">⋯ {tn('chat.tool.unchanged', r.count)}</span>
           ) : (
             <span
               key={i}

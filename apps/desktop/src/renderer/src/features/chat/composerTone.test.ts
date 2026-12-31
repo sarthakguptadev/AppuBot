@@ -1,32 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { sentBubble } from '@appubot/chat-core';
-import { MicSolid, VoiceWave } from '../../components/ui/icons';
+import { BOT_COLORS } from '@appubot/protocol';
+import { botFill, contrast } from '@appubot/theme';
 
 const composer = readFileSync(join(__dirname, 'Composer.tsx'), 'utf8');
 
 describe('the composer\'s round button', () => {
   it('takes the bot\'s colour on send, voice mode and stop, with white ink', () => {
-    expect(composer).toMatch(/const tone = bot \? sentBubble\(bot\.color\) : null;/);
+    expect(composer).toMatch(/const filled = useBotFill\(bot\?\.color\);\s*const tone = bot \? filled : null;/);
     expect(composer).toMatch(/const roundStyle = tone \? \{ backgroundColor: tone\.fill, color: tone\.ink \} : undefined;/);
     expect(composer.match(/className=\{(?:ROUND|cn\(ROUND, 'chat-round'\))\}\s*style=\{roundStyle\}/g)).toHaveLength(5);
-    expect(sentBubble('#ff7a1a').ink).toBe('#ffffff');
+    for (const c of BOT_COLORS) expect(contrast(botFill(c), '#ffffff'), c).toBeGreaterThanOrEqual(3.4);
   });
 
-  it('draws voice mode as five bars, the 2nd and 4th tallest, the middle half as tall, the outer two short', () => {
-    const bars = [...renderToStaticMarkup(createElement(VoiceWave)).matchAll(/y1="([\d.]+)" y2="([\d.]+)"/g)].map((m) => Number(m[2]) - Number(m[1]));
-    expect(bars).toHaveLength(5);
-    const [a = 0, b = 0, c = 0, d = 0, e = 0] = bars;
-    expect(b).toBe(d);
-    expect(a).toBe(e);
-    expect(b).toBeGreaterThan(c * 2 - 0.5);
-    expect(c).toBeGreaterThan(a);
-  });
-
-  it('draws the mic as a filled capsule', () => {
-    expect(renderToStaticMarkup(createElement(MicSolid))).toMatch(/<rect [^>]*rx="3.75" fill="currentColor"/);
+  it('draws voice mode, the mic and stop with the app\'s own set', () => {
+    expect(composer).toContain('<Icon icon={AudioLines} size={16} />');
+    expect(composer.match(/<Icon icon=\{Stop\} size=\{12\} className="fill-current" \/>/g)).toHaveLength(2);
+    const dictation = readFileSync(join(__dirname, '../voice/Dictation.tsx'), 'utf8');
+    expect(dictation).toContain('<Icon icon={round ? AudioLines : Mic} size={16} />');
   });
 });

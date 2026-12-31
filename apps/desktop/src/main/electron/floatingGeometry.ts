@@ -32,7 +32,7 @@ export function anchored(anchor: FloatAnchor, at: { x: number; y: number }, widt
  * takes when it comes out of it (the menu bar's, at least the housing's). `virtual`: the screen has no notch, so the
  * housing is drawn, the size of the Mac's own.
  */
-export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean }
+export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean; /** a finger's tap on it is felt */ taps?: boolean }
 /** a camera housing as AppKit reports it, pt */
 export interface NotchSize { width: number; height: number }
 
@@ -66,6 +66,14 @@ export function glanceShape(d: ScreenInfo, platform: NodeJS.Platform, measured: 
   if (own) return { notchWidth: own.width, notchHeight: own.height, band: own.band, virtual: false };
   const housing = reference ?? HOUSING_DEFAULT;
   return { notchWidth: housing.width, notchHeight: housing.height, band: Math.max(menuBarOf(d), housing.height), virtual: true };
+}
+
+/** how far round its housing a Mac's page is told of the pointer: the island out of it, its ears and slack included, fits inside */
+const NEAR = { side: 72, below: 12 };
+
+/** Whether a point (px in a window `width` wide with the housing at its top centre) is by the housing. */
+export function nearHousing(p: { x: number; y: number }, shape: GlanceShape, width: number): boolean {
+  return p.y >= 0 && p.y <= shape.band + NEAR.below && Math.abs(p.x - width / 2) <= shape.notchWidth / 2 + NEAR.side;
 }
 
 /**

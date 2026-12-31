@@ -59,14 +59,14 @@ export function Welcome({ offer, onNext, onSignIn, signingIn }: {
           <Headline className="max-w-[760px] text-[54px] leading-[1.06] [@media(max-height:760px)]:text-[44px]">{t('onboarding.welcome.headline')}</Headline>
         </motion.div>
         <motion.div {...rise(0.15, 8)} className="mt-4 flex flex-col items-center gap-1" aria-label={offer}>
-          <span className="text-[19px] leading-[26px] font-semibold text-fg">{free}</span>
-          {paid ? <span className="text-[17px] leading-[24px] text-fg-2">{paid}</span> : null}
+          <span className="text-title font-semibold text-fg">{free}</span>
+          {paid ? <span className="text-lead text-fg-2">{paid}</span> : null}
         </motion.div>
         <motion.div {...rise(0.25, 8)} className="mt-7 flex flex-col items-center gap-2 [@media(max-height:760px)]:mt-5">
           <Cta title={t('onboarding.continue')} onClick={onNext} />
           {onSignIn ? <button
             type="button" onClick={onSignIn} disabled={signingIn}
-            className="no-drag ab-pill squircle flex h-9 items-center rounded-[10px] px-3 text-[15px] text-fg-2 hover:bg-surface-2 disabled:opacity-60"
+            className="no-drag ab-pill squircle flex h-control-lg items-center rounded-[10px] px-3 text-lead text-fg-2 hover:bg-surface-2 disabled:opacity-60"
           >
             <Trans k="onboarding.welcome.haveAccount" params={{ action: <span className="font-semibold text-fg">{signingIn ? t('onboarding.signingIn') : t('onboarding.signIn')}</span> }} />
           </button> : null}

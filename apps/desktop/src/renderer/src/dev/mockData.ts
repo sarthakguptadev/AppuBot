@@ -88,9 +88,9 @@ export interface MockOptions {
    * its chat where a routine runs every 10 minutes (runs with nothing to say fold into one line); `?thread=work` a long
    * working turn and one still running (the work trail: add `&work=1`); `?thread=handoff` a chat with Appu where
    * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
-   * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
+   * on the way, `?thread=report` a finished report and a command waiting for your OK, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
    * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'backup' | 'docs';
+  thread?: 'media' | 'routines' | 'work' | 'report' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'backup' | 'docs';
   /** `?backups=1`: Appu has backup models; `?backups=none`: it has none (Details offers some); `?backups=default`: it has none, and Settings has a default list; `?backups=nothing`: none, and no other agent to offer */
   backups?: 'some' | 'none' | 'default' | 'nothing';
   /** `?defaults=1`: Settings has a default list of backup models too */
@@ -197,7 +197,7 @@ export function readOptions(): MockOptions {
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
-    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', 'backup', 'docs'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'report', 'failed', 'handoff', 'note', 'question', 'waits', 'backup', 'docs'] as const).find((x) => x === q.get('thread')),
     backups: q.get('backups') === '1' ? 'some' : q.get('backups') === 'none' ? 'none' : q.get('backups') === 'default' ? 'default' : q.get('backups') === 'nothing' ? 'nothing' : undefined,
     defaults: q.get('defaults') === '1',
     custom: q.get('custom') === '1',
@@ -218,10 +218,10 @@ export function readOptions(): MockOptions {
 /* ---------- groups (?groups=1, ?groups=film) ---------- */
 export const GROUP_ID = 'grp_mock_launch';
 /** the film's three extra members (`?groups=film`) */
-const FILM_BOTS: { id: string; name: string; color: string; shape: Bot['shape']; job: string }[] = [
-  { id: FILM_IDS.scout, name: 'Scout', color: '#14B8A6', shape: 'hex', job: 'Research and lists' },
-  { id: FILM_IDS.pixel, name: 'Pixel', color: '#EC4899', shape: 'cloud', job: 'Graphics and mockups' },
-  { id: FILM_IDS.echo, name: 'Echo', color: '#6366F1', shape: 'drop', job: 'Posts and threads' },
+const FILM_BOTS: Pick<Bot, 'id' | 'name' | 'title' | 'color' | 'shape' | 'accessory' | 'job'>[] = [
+  { id: FILM_IDS.scout, name: 'Scout', title: 'Research', color: '#14B8A6', shape: 'hex', accessory: 'cap', job: 'Research and lists' },
+  { id: FILM_IDS.pixel, name: 'Pixel', title: 'Design', color: '#EC4899', shape: 'cloud', accessory: 'beret', job: 'Graphics and mockups' },
+  { id: FILM_IDS.echo, name: 'Echo', title: 'Social', color: '#6366F1', shape: 'drop', accessory: '', job: 'Posts and threads' },
 ];
 export function mockGroup(film = false): Group {
   if (film) {
@@ -248,12 +248,12 @@ export function mockGroupMessages(film = false): GroupMessage[] {
     return [
       m(0, { kind: 'user' }, 'We launch on Friday. Get everything ready: the thread, the graphic, the ad budget and the creators.'),
       m(1, appu, 'On it. @Pixel make the launch graphic, @Echo draft the X thread, @Ledger check what’s left for ads, @Scout find creators who covered tools like ours.', [FILM_IDS.pixel, FILM_IDS.echo, IDS.ledger, FILM_IDS.scout], 1),
-      m(2, ledger, '₹48,000 left for ads this month. I’d keep ₹10,000 back for Saturday.', [], 2),
+      m(2, ledger, '$580 left for ads this month. I’d keep $120 back for Saturday.', [], 2),
       m(3, scout, 'Found 12 creators with 50k+ followers who reviewed AI tools this month. The list is in the shared sheet.', [], 3),
       m(4, pixel, 'Launch graphic is done, in three sizes: X, LinkedIn and Instagram.', [], 4),
       m(5, echo, 'Thread drafted: six posts, the video first. @Pixel can you put the graphic on the first one?', [FILM_IDS.pixel], 5),
       m(6, pixel, 'Done, it’s on post one.', [], 6),
-      m(7, appu, 'All set for Friday 9:00: thread scheduled, graphic on, ₹38,000 on ads and 12 creators emailed. Shall I send it?', [], 7),
+      m(7, appu, 'All set for Friday 9:00: thread scheduled, graphic on, $460 on ads and 12 creators emailed. Shall I send it?', [], 7),
     ];
   }
   return [
@@ -529,7 +529,7 @@ export const seedMemory: Record<string, string> = {
   [IDS.ledger]: '# Memory\n\n- Financial year runs April → March.\n- GST returns (GSTR-1) are due on the 11th.\n',
 };
 
-export function permissionRequest(purchase = false): PermissionRequest {
+export function permissionRequest(purchase = false, report = false): PermissionRequest {
   if (purchase) {
     return {
       id: IDS.permission, threadId: IDS.main, botId: IDS.appu, title: 'Place your order', kind: 'computer', content: [], rawInput: { label: 'Place your order' }, purchase: true,
@@ -537,11 +537,11 @@ export function permissionRequest(purchase = false): PermissionRequest {
       createdAt: ago(20_000),
     };
   }
-  const command = 'rm -rf build && npm run build';
+  const command = report ? 'rm -r ~/Downloads/october-receipts' : 'rm -rf build && npm run build';
   return {
-    id: IDS.permission, threadId: IDS.main, botId: IDS.appu, toolCallId: IDS.permissionToolCall,
+    id: IDS.permission, threadId: report ? IDS.appuReport : IDS.main, botId: IDS.appu, toolCallId: IDS.permissionToolCall,
     title: `Run \`${command}\``, kind: 'execute',
-    content: [{ type: 'text', text: 'Deletes the build/ folder and regenerates all invoice templates.' }],
+    content: [{ type: 'text', text: report ? 'Deletes the 38 receipts already filed.' : 'Deletes the build/ folder and regenerates all invoice templates.' }],
     rawInput: { command },
     options: [
       { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
@@ -616,6 +616,7 @@ export function buildSeed(opts: MockOptions): Seed {
     thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: opts.mainThread === 'on' ? 'idle' : 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
+    ...(opts.thread === 'report' ? [thread({ id: IDS.appuReport, botId: IDS.appu, title: 'October expense report', status: 'waiting', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'docs' ? [thread({ id: IDS.appuDocs, botId: IDS.appu, title: 'Q3 sales report', createdAt: ago(9 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
@@ -684,7 +685,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
       threads,
       providers: [...providers.map((p) => (opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : []), ...(opts.agentText ? [QWEN] : [])],
-      pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],
+      pendingPermissions: opts.approval ? [permissionRequest(opts.purchase, opts.thread === 'report')] : [],
       computer,
       settings,
       system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },

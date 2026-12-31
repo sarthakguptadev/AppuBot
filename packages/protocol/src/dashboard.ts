@@ -63,6 +63,7 @@ export const DashboardNumberSchema = z.object({
   spark: z.array(z.number()).max(60).optional(),
 });
 const ChartDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const DashboardChartType = z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel', 'sankey', 'candlestick', 'gantt']);
 const VALUE_CHARTS = new Set(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']);
 /**
  * A chart: a value per label for each series (line, bar, area; pie's shares, a radar's axes, a funnel's stages, first
@@ -73,7 +74,7 @@ const VALUE_CHARTS = new Set(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 
  * gantt's `tasks` run from a start day to an end day, in optional groups.
  */
 export const DashboardChartSchema = z.object({
-  type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel', 'sankey', 'candlestick', 'gantt']),
+  type: DashboardChartType,
   labels: z.array(z.string().max(40)).max(DASHBOARD_CHART_ROWS_MAX).default([]),
   series: z.array(z.object({
     name: z.string().max(40),
@@ -100,7 +101,10 @@ export const DashboardChartSchema = z.object({
     else if ((Math.max(...days) - Math.min(...days)) / 86_400_000 > 3660) ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'A gantt chart spans 3,660 days at most' });
   }
 });
-export const DashboardNoteSchema = z.object({ text: z.string().max(8000) });
+/** a card that has no data yet: the kind it will be, drawn faintly behind the note's line (an app that doesn't know it shows the note) */
+export const DashboardBlankSchema = z.object({ kind: DashboardCardKind, chart: DashboardChartType.optional() });
+export type DashboardBlank = z.infer<typeof DashboardBlankSchema>;
+export const DashboardNoteSchema = z.object({ text: z.string().max(8000), blank: DashboardBlankSchema.optional() });
 export const DashboardTableSchema = z.object({
   columns: z.array(z.string().max(60)).min(1).max(10),
   rows: z.array(z.array(Cell).max(10)).max(100),
@@ -298,6 +302,29 @@ export const dashboardNetworkKey = (origins: readonly string[]): string => [...n
 /** A source's identity as the person allowed it: another kind or target asks again; the interval and pick don't. */
 export const dashboardSourceKey = (s: Pick<DashboardSource, 'kind' | 'target'>): string => `${s.kind}\n${s.target}`;
 
+/** what a card asks the person for: a refresh and the internet, each waiting, allowed or refused */
+interface CardAsks { source?: DashboardSource; refused?: DashboardSource; network?: string[]; refusedNetwork?: string[] }
+
+/** a card as its bot asked for it, refused or not: what a change of the bot's is read against */
+export const asAsked = <T extends CardAsks>(c: T): T => {
+  const source = c.source ?? c.refused;
+  const network = c.network ?? c.refusedNetwork;
+  return { ...c, ...(source ? { source } : {}), ...(network ? { network } : {}) };
+};
+
+/**
+ * What a card asks for once its bot set it. What the person refused stays refused when the bot asks for the same again
+ * (as it asks for it now: another interval is still the same refresh); anything else waits for an answer.
+ */
+export function withRefusals(old: CardAsks | null | undefined, source: DashboardSource | undefined, network: string[] | undefined): CardAsks {
+  const refused = !!source && !!old?.refused && dashboardSourceKey(old.refused) === dashboardSourceKey(source);
+  const refusedNetwork = !!network && !!old?.refusedNetwork && dashboardNetworkKey(old.refusedNetwork) === dashboardNetworkKey(network);
+  return {
+    ...(source ? (refused ? { refused: source } : { source }) : {}),
+    ...(network ? (refusedNetwork ? { refusedNetwork: network } : { network }) : {}),
+  };
+}
+
 const CardBase = {
   id: Id,
   title: z.string().max(80),
@@ -308,12 +335,16 @@ const CardBase = {
   /** the person's own words the card answers, as the bot passed them on */
   request: z.string().max(DASHBOARD_REQUEST_MAX).optional(),
   source: DashboardSourceSchema.extend({ allowed: z.boolean() }).optional(),
+  /** the refresh the person didn't allow, as the bot asks for it now: the card has no `source` then, and nothing runs */
+  refused: DashboardSourceSchema.optional(),
   updatedAt: Timestamp,
   refreshedAt: Timestamp.optional(),
   /** the last refresh's failure, until one works */
   error: z.string().max(300).optional(),
   /** the origins the card reaches on the internet, and whether the person allowed them */
   network: z.object({ origins: z.array(DashboardOrigin).min(1).max(DASHBOARD_ORIGINS_MAX), allowed: z.boolean() }).optional(),
+  /** the origins the person didn't allow: the card has no `network` then */
+  refusedNetwork: z.array(DashboardOrigin).min(1).max(DASHBOARD_ORIGINS_MAX).optional(),
   /** where the window frames an interactive card, or a picture or a video from a link (the gateway's path, with its viewing key) */
   page: z.string().max(300).optional(),
 };
@@ -378,13 +409,13 @@ export const DashboardMethods = {
   'dashboard.restore': { params: z.object({ id: Id }), result: DashboardSchema },
   /** refresh a card from its allowed source now */
   'dashboard.refresh': { params: z.object({ id: Id }), result: DashboardSchema },
-  /** the person's Allow for the source the card shows: `target` is the URL or command they saw, which must still be the card's */
+  /** the person's Allow for the source the card shows, one they refused before too: `target` is the URL or command they saw, which must still be the card's */
   'dashboard.allow': { params: z.object({ id: Id, target: z.string() }), result: DashboardSchema },
-  /** the person's Don't allow: the card keeps its data and loses its source */
+  /** the person's Don't allow: the card keeps its data, and its source is `refused` */
   'dashboard.deny': { params: z.object({ id: Id }), result: DashboardSchema },
   /** the person's Allow for the origins the card shows: `origins` is the list they saw, which must still be the card's */
   'dashboard.allowNetwork': { params: z.object({ id: Id, origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX) }), result: DashboardSchema },
-  /** the person's Don't allow: the card stays, with no network */
+  /** the person's Don't allow: the card stays, with no network (`refusedNetwork`) */
   'dashboard.denyNetwork': { params: z.object({ id: Id }), result: DashboardSchema },
   /** every card in short, or one (`id`) with all its data */
   'agent.dashboard.list': { params: z.object({ id: z.string().max(60).optional() }).default({}), result: z.object({ text: z.string() }) },

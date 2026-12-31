@@ -1,5 +1,7 @@
 import { pushToast } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t } from '../../lib/i18n';
+import { bytesAt } from '../../lib/blobUrl';
 
 /**
  * Words onto the clipboard from a menu (nothing on screen shows it happened): "Copied" once they're there, "Couldn't
@@ -7,7 +9,7 @@ import { t } from '../../lib/i18n';
  */
 export function copyText(text: string): void {
   void navigator.clipboard.writeText(text).then(
-    () => pushToast({ title: t('chat.markdown.copied'), level: 'success' }),
+    () => pushDone({ title: t('chat.markdown.copied'), level: 'success' }),
     () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
   );
 }
@@ -17,11 +19,17 @@ export function copyImageOrSay(src: string): void {
   void copyImage(src).catch(() => pushToast({ title: t('ctx.copyFailed'), level: 'error' }));
 }
 
-/** Puts a picture on the clipboard as PNG (what every app pastes), from wherever its bytes are (a file's, a data URL). */
-export async function copyImage(src: string): Promise<void> {
-  const blob = await (await fetch(src)).blob();
-  const png = blob.type === 'image/png' ? blob : await toPng(blob);
-  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+/**
+ * Puts a picture on the clipboard as PNG (what every app pastes), from wherever its bytes are (a file's, a data URL).
+ * The clipboard is asked in the press itself and given the PNG once it is made: Safari refuses one asked after a wait.
+ */
+export function copyImage(src: string): Promise<void> {
+  return navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(src) })]);
+}
+
+async function pngOf(src: string): Promise<Blob> {
+  const blob = await bytesAt(src);
+  return blob.type === 'image/png' ? blob : toPng(blob);
 }
 
 async function toPng(blob: Blob): Promise<Blob> {

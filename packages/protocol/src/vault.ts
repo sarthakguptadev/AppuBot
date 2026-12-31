@@ -79,6 +79,18 @@ export const VAULT_SAVE_MANY_MAX = 200;
 /** `[A-Z_][A-Z0-9_]*`: an environment variable name. */
 export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** the variables AI providers', coding agents' and speech services' keys go in; one that other services' keys go in too (`GOOGLE_API_KEY`: Maps, Sheets) isn't here */
+const AI_KEY_NAMES: ReadonlySet<string> = new Set([
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'OPENAI_API_KEY', 'AZURE_OPENAI_API_KEY', 'CODEX_API_KEY',
+  'GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'XAI_API_KEY', 'GROK_API_KEY', 'OPENROUTER_API_KEY', 'OPENCODE_API_KEY', 'OPENCODE_ZEN_API_KEY', 'OPENCODE_GO_API_KEY',
+  'DEEPSEEK_API_KEY', 'MISTRAL_API_KEY', 'GROQ_API_KEY', 'CEREBRAS_API_KEY', 'COHERE_API_KEY', 'PERPLEXITY_API_KEY', 'LLAMA_API_KEY',
+  'TOGETHER_API_KEY', 'TOGETHERAI_API_KEY', 'FIREWORKS_API_KEY', 'DEEPINFRA_API_KEY', 'BASETEN_API_KEY', 'NVIDIA_API_KEY', 'AI_GATEWAY_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK',
+  'MOONSHOT_API_KEY', 'KIMI_API_KEY', 'ZAI_API_KEY', 'ZHIPU_API_KEY', 'ZHIPUAI_API_KEY', 'MINIMAX_API_KEY', 'DASHSCOPE_API_KEY', 'OLLAMA_API_KEY', 'MORPH_API_KEY',
+  'CURSOR_API_KEY', 'COPILOT_GITHUB_TOKEN', 'ELEVENLABS_API_KEY', 'CARTESIA_API_KEY', 'DEEPGRAM_API_KEY',
+]);
+/** Whether an API key's variable is one AI runs on (a model provider's, a coding agent's, a speech service's), not another service's. */
+export const isAiKeyName = (envName: string | undefined): boolean => !!envName && AI_KEY_NAMES.has(envName.trim().toUpperCase());
+
 /** A card's brand from its number (first digits), for the list. */
 export function cardBrand(number: string): string | undefined {
   const n = number.replace(/\D/g, '');

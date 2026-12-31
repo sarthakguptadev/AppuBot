@@ -325,6 +325,12 @@ export const BotSchema = z.object({
    */
   memberId: z.string().optional(),
   /**
+   * The computer that stays (`WorkDevice`, one of its person's) this bot starts on when nothing else says where the work
+   * is. Absent: a new computer when it needs one. The bot isn't tied to it, and it allows the bot nothing. `''` in
+   * `bots.update` takes it off. Only a cloud whose hello names `BOT_COMPUTER_FEATURE` has it.
+   */
+  computerId: z.string().max(128).optional(),
+  /**
    * A team's AppuBot Cloud computer: its owner (`memberId`, or with none the computer's own account) lets every member
    * of the team chat with it and read its chats (Shared). It still runs on its owner's logins, keys, Vault and apps;
    * changing it stays with its owner. Absent or false: Personal, only its owner reaches it (every new bot, unless made
@@ -851,6 +857,8 @@ export const PermissionRequestSchema = z.object({
    * show the option as an ordinary allow.
    */
   purchase: z.boolean().optional(),
+  /** the name of the person's device it would be done on, when it isn't the bot's own computer; `title` ends with it too, for clients from before */
+  device: z.string().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 
@@ -894,6 +902,12 @@ export type ConnectStatus = z.infer<typeof ConnectStatusSchema>;
 export type NetRoute = z.infer<typeof NetRoute>;
 
 export const DevicePlatform = z.enum(['ios', 'android', 'desktop', 'web', 'cli', 'unknown']);
+/** The browser a sign-in is in, as its page tells it: "Safari", 27.2, on an iPhone. */
+export const DeviceBrowserSchema = z.object({ name: z.string().max(40), version: z.string().max(20).optional(), os: z.string().max(20).optional() });
+export type DeviceBrowser = z.infer<typeof DeviceBrowserSchema>;
+/** Roughly where a device connected from: its city, and the country as its two letters. */
+export const DevicePlaceSchema = z.object({ city: z.string().max(80).optional(), country: z.string().max(2).optional() });
+export type DevicePlace = z.infer<typeof DevicePlaceSchema>;
 export const DeviceSchema = z.object({
   id: Id, name: z.string(), platform: DevicePlatform, role: z.enum(['owner', 'full', 'limited']).default('full'),
   pairedAt: Timestamp, lastSeenAt: Timestamp.optional(), lastIp: z.string().optional(), tailscaleUser: z.string().optional(), online: z.boolean().default(false),
@@ -905,6 +919,12 @@ export const DeviceSchema = z.object({
   pushOn: z.boolean().optional(),
   /** this computer's switch for its notifications is off (Settings › Devices) */
   pushOff: z.boolean().optional(),
+  /** in a browser: which one (absent from an app, and from a page that didn't say) */
+  browser: DeviceBrowserSchema.optional().catch(undefined),
+  /** where it last connected from; told only to the person whose device it is */
+  place: DevicePlaceSchema.optional().catch(undefined),
+  /** whether it is the asking person's own (absent from a computer, whose devices are all its owner's) */
+  mine: z.boolean().optional(),
 });
 export type Device = z.infer<typeof DeviceSchema>;
 
@@ -1511,7 +1531,7 @@ export const SettingsSchema = z.object({
    * its voices (`voice`, one of `VoiceModelInfo.voices`), and whether a Telegram voice message is answered with a
    * voice note too (`telegramVoiceReplies`; the text always goes). Absent `ttsModel`: Supertonic, from before.
    * `live` (absent: on): voice mode talks in real time through the Codex CLI's own sign-in where it can (`liveCall.*`), else on this
-   * computer as above; `liveVoice` is the voice it speaks in (one of `LiveCallStatus.voices`; unsent: Codex's own).
+   * computer as above; `liveVoice` is the voice it speaks in (one of `LiveCallStatus.voices`, else Codex's own).
    * `callWith` (absent: from `live`, `callWithOf`) picks between the two in Settings › Voice; `live` is written with it
    * (off for `device`), so a computer from before reads the same choice where it can.
    * `hearWith` / `readWith` (absent: `device`): a speech service hears you or reads replies instead, with the person's
@@ -1556,7 +1576,8 @@ export const SettingsSchema = z.object({
    * opens a small panel to speak to a bot: held, it listens until the keys are let go and sends; tapped, it listens
    * until pressed again. `glance`: the bots at the top of the screen, in a MacBook's notch (one drawn like it on other
    * screens), coming out when one needs you. `dock`: a strip of bots on one edge of the screen
-   * (`dockSide`) whose chats open small beside it. A phone ignores these.
+   * (`dockSide`) whose chats open small beside it. `glanceTap` (off until turned on): on a MacBook that feels it, a
+   * finger's tap on the notch opens the bots there. A phone ignores these.
    */
   floating: z.object({
     talk: z.boolean().default(true),
@@ -1566,7 +1587,10 @@ export const SettingsSchema = z.object({
     dockSide: z.enum(['left', 'right']).default('right'),
     /** `glance` on every screen at once (`all`), or only on the main one */
     glanceScreens: z.enum(['all', 'main']).default('all'),
-  }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all' }),
+    glanceTap: z.boolean().default(false),
+    /** how light a tap counts (`gentle`: the lightest) */
+    glanceTapSensitivity: z.enum(['gentle', 'standard', 'firm']).default('standard'),
+  }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all', glanceTap: false, glanceTapSensitivity: 'standard' }),
   /** Hey Appu, the notch's voice and screen mode (heyAppu.ts): off until `enabled`. Absent: its defaults. */
   heyAppu: HeyAppuSettingsSchema.default(HEY_APPU_SETTINGS_DEFAULTS),
 });
@@ -1706,7 +1730,7 @@ export type VoiceStatus = z.infer<typeof VoiceStatusSchema>;
  * voice; what you say goes to the bot as a message, and the bot's reply is spoken by that voice. Needs Codex
  * `LIVE_CALL_MIN_CODEX` or newer.
  */
-export const LIVE_CALL_MIN_CODEX = '0.142.0';
+export const LIVE_CALL_MIN_CODEX = '0.154.0';
 /** The longest WebRTC offer or answer a live call passes along. */
 export const LIVE_CALL_SDP_MAX = 64 * 1024;
 export const LiveCallStatusSchema = z.object({
@@ -1716,7 +1740,7 @@ export const LiveCallStatusSchema = z.object({
   reason: z.string().optional(),
   /** the Codex CLI's version, when one was found */
   codexVersion: z.string().optional(),
-  /** the voices it can speak in */
+  /** the voices it can be given (none: it speaks in Codex's own, and there is nothing to pick) */
   voices: z.array(z.string()).default([]),
 });
 export type LiveCallStatus = z.infer<typeof LiveCallStatusSchema>;

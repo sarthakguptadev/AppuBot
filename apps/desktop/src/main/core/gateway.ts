@@ -43,7 +43,7 @@ import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
-import { checkAgentCall, checkMemberCall, checked, filterResult, filterSnapshot, hasTeam, personFor, seesEvent, seesThread, type Caller } from './memberAccess';
+import { callerOfDevice, checkAgentCall, checkMemberCall, checked, filterResult, filterSnapshot, eventFor, hasTeam, mayFetch, personFor, seesEvent, seesThread, type Caller } from './memberAccess';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { getLocale, isRtl } from '@appubot/chat-core';
@@ -534,7 +534,7 @@ export class Gateway {
       if (threadId && !this.ctx.s.threads.get(threadId)) { void drop(); return c.json({ error: 'Unknown thread' }, 404); }
       if (threadId && a.kind === 'device' && !seesThread(this.ctx, threadId, this.callerOf(a))) { void drop(); return c.json({ error: 'Unknown thread' }, 404); }
       try {
-        return c.json(files.adopt(filePath, form.file.name || 'upload', form.file.type, threadId));
+        return c.json(files.adopt(filePath, form.file.name || 'upload', form.file.type, threadId, a.kind === 'device' ? personFor(this.callerOf(a)) : undefined));
       } catch (e) {
         void drop();
         return c.json({ error: errMsg(e) }, 500);
@@ -594,8 +594,8 @@ export class Gateway {
       c.set('authed', true);
       const rec = this.ctx.s.files.getRecord(c.req.param('id'));
       if (!rec || !existsSync(rec.storedPath)) return c.json({ error: 'Not found' }, 404);
-      // a team member's device: files of the chats it may read
-      if (a.kind === 'device' && rec.threadId && !seesThread(this.ctx, rec.threadId, this.callerOf(a))) return c.json({ error: 'Not found' }, 404);
+      // a team member's device: files of the chats it may read, and the downloads made for its person
+      if (a.kind === 'device' && !mayFetch(this.ctx, rec, this.callerOf(a))) return c.json({ error: 'Not found' }, 404);
       const size = statSync(rec.storedPath).size;
       const ascii = rec.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
       const disp = c.req.query('download') ? 'attachment' : 'inline';
@@ -682,7 +682,7 @@ export class Gateway {
       } catch {
         return c.json({ error: 'That request can’t be read. AppuBot on the other computer may need an update.', code: 'invalid_params' }, 400);
       }
-      try { return c.json(await this.ctx.s.desktopControl.handle(link, req)); } catch (e) { return linkError(c, e); }
+      try { return c.json(await this.ctx.s.desktopControl.handle(link, req, c.req.raw.signal)); } catch (e) { return linkError(c, e); }
     });
 
     app.notFound((c) => c.json({ error: 'Not found' }, 404));
@@ -1115,6 +1115,9 @@ export class Gateway {
         this.deliver(c, lean, e);
         continue;
       }
+      // one person's part of it, on a computer several people use
+      const own = c.isPairedDevice ? eventFor(this.ctx, e.event, e.payload, this.callerOfConn(c)) : e.payload;
+      if (own !== e.payload) { this.deliver(c, JSON.stringify({ type: 'event', event: e.event, payload: own, seq: e.seq }), e); continue; }
       raw ??= JSON.stringify({ type: 'event', event: e.event, payload: e.payload, seq: e.seq });
       this.deliver(c, raw, e);
     }
@@ -1160,12 +1163,12 @@ export class Gateway {
 
   /** who a paired device is, for what a team member reaches (memberAccess.ts): only on a team's computer */
   private callerOf(a: { role: string; device: { memberId?: string } }): Caller {
-    if (a.device.memberId && this.publicDoor) return { role: a.role, member: a.device.memberId };
-    return { role: a.role, ...(this.publicDoor && hasTeam(this.ctx) ? { account: true } : {}) };
+    return callerOfDevice(this.ctx, { role: a.role, memberId: a.device.memberId });
   }
 
   /** An event's payload as `conn` gets it: a paired device's threads come without their slash commands. */
-  private forConn(conn: Conn, event: string, payload: unknown): unknown {
+  private forConn(conn: Conn, event: string, given: unknown): unknown {
+    const payload = conn.isPairedDevice ? eventFor(this.ctx, event, given, this.callerOfConn(conn)) : given;
     return conn.isPairedDevice && event === 'thread.updated' ? leanThread(payload as Thread) : payload;
   }
 

@@ -34,8 +34,8 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     id: 'brief',
     steps: [
       { key: 'start', kind: 'trigger', x: 0, y: 40, fields: () => ({ trigger: { type: 'schedule', cron: '0 8 * * *' } }) },
-      { key: 'gather', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('workflows.template.brief.task') }) },
-      { key: 'send', kind: 'output', x: 912, y: 40, fields: () => ({ target: 'notify', title: t('workflows.template.brief.title') }) },
+      { key: 'gather', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('shared.workflow.template.brief.task') }) },
+      { key: 'send', kind: 'output', x: 912, y: 40, fields: () => ({ target: 'notify', title: t('shared.workflow.template.brief.title') }) },
     ],
     links: join('start', 'gather', 'send'),
   },
@@ -43,7 +43,7 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     id: 'issues',
     steps: [
       { key: 'opened', kind: 'trigger', x: 0, y: 64, fields: () => ({ trigger: { type: 'github', event: 'issues.opened' } }) },
-      { key: 'triage', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('workflows.template.issues.task') }) },
+      { key: 'triage', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('shared.workflow.template.issues.task') }) },
       { key: 'reply', kind: 'output', x: 912, y: -160, fields: () => ({ target: 'github', action: 'comment' }) },
       { key: 'label', kind: 'output', x: 912, y: 240, fields: () => ({ target: 'github', action: 'label' }) },
     ],
@@ -53,9 +53,9 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     id: 'report',
     steps: [
       { key: 'friday', kind: 'trigger', x: 0, y: 40, fields: () => ({ trigger: { type: 'schedule', cron: '0 16 * * 5' } }) },
-      { key: 'sum', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('workflows.template.report.task') }) },
-      { key: 'check', kind: 'approval', x: 912, y: 40, fields: () => ({ question: t('workflows.template.report.question') }) },
-      { key: 'send', kind: 'output', x: 1360, y: 40, fields: () => ({ target: 'notify', title: t('workflows.template.report.title') }) },
+      { key: 'sum', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('shared.workflow.template.report.task') }) },
+      { key: 'check', kind: 'approval', x: 912, y: 40, fields: () => ({ question: t('shared.workflow.template.report.question') }) },
+      { key: 'send', kind: 'output', x: 1360, y: 40, fields: () => ({ target: 'notify', title: t('shared.workflow.template.report.title') }) },
     ],
     links: join('friday', 'sum', 'check', 'send'),
   },
@@ -63,26 +63,26 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     id: 'price',
     steps: [
       { key: 'morning', kind: 'trigger', x: 0, y: 40, fields: () => ({ trigger: { type: 'schedule', cron: '0 9 * * *' } }) },
-      { key: 'read', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('workflows.template.price.task') }) },
-      { key: 'cheaper', kind: 'condition', x: 912, y: 40, fields: () => ({ rule: t('workflows.template.price.rule') }) },
-      { key: 'tell', kind: 'output', x: 1360, y: 40, fields: () => ({ target: 'notify', title: t('workflows.template.price.alert') }) },
+      { key: 'read', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('shared.workflow.template.price.task') }) },
+      { key: 'cheaper', kind: 'condition', x: 912, y: 40, fields: () => ({ rule: t('shared.workflow.template.price.rule') }) },
+      { key: 'tell', kind: 'output', x: 1360, y: 40, fields: () => ({ target: 'notify', title: t('shared.workflow.template.price.alert') }) },
     ],
     links: [...join('morning', 'read', 'cheaper'), { from: 'cheaper', to: 'tell', branch: 'yes' }],
   },
   {
     id: 'post',
     steps: [
-      { key: 'idea', kind: 'prompt', x: 0, y: 160, fields: () => ({ text: t('workflows.template.post.idea') }) },
-      { key: 'write', kind: 'llm', x: 448, y: 0, fields: () => ({ prompt: t('workflows.template.post.write') }) },
-      { key: 'picture', kind: 'image', x: 448, y: 384, fields: () => ({ prompt: t('workflows.template.post.picture'), aspect: '1:1' }) },
+      { key: 'idea', kind: 'prompt', x: 0, y: 160, fields: () => ({ text: t('shared.workflow.template.post.idea') }) },
+      { key: 'write', kind: 'llm', x: 448, y: 0, fields: () => ({ prompt: t('shared.workflow.template.post.write') }) },
+      { key: 'picture', kind: 'image', x: 448, y: 384, fields: () => ({ prompt: t('shared.workflow.template.post.picture'), aspect: '1:1' }) },
     ],
     links: [{ from: 'idea', to: 'write' }, { from: 'idea', to: 'picture' }],
   },
 ];
 
 /** the template's name and its one-line summary, in the app's language */
-export const templateTitle = (tpl: WorkflowTemplate): string => t(`workflows.template.${tpl.id}.title`);
-export const templateSummary = (tpl: WorkflowTemplate): string => t(`workflows.template.${tpl.id}.summary`);
+export const templateTitle = (tpl: WorkflowTemplate): string => t(`shared.workflow.template.${tpl.id}.title`);
+export const templateSummary = (tpl: WorkflowTemplate): string => t(`shared.workflow.template.${tpl.id}.summary`);
 
 /** a template that starts on its own (a trigger): its workflow is made paused, so nothing runs before the person looks */
 export const templateStartsItself = (tpl: WorkflowTemplate): boolean => tpl.steps.some((s) => s.kind === 'trigger');

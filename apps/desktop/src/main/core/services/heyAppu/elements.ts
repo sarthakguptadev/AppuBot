@@ -70,7 +70,7 @@ export function renderTable(table: HeyAppuElementTable): string {
     dialog = d;
     lines.push(renderRow(e));
   }
-  if (!lines.length) lines.push('(no elements)');
+  if (!lines.length && !table.truncated) lines.push('(no elements)');
   if (table.truncated) lines.push('(more elements not listed)');
   const app = cleanAppText(table.app.name, 120);
   return [`<${ELEMENTS_FENCE} app=${q(app)} untrusted="true">`, ...lines, `</${ELEMENTS_FENCE}>`].join('\n');

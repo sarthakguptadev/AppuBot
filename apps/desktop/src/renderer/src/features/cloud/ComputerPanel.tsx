@@ -12,6 +12,8 @@ import { ScreenSurface, openCloudDesktop, useScreenTitle } from './DesktopView';
 import { RepairDialog } from './FixComputer';
 import { releaseScreen, retryScreen, useCloudDesktop, useScreen, wantScreen } from './screenSession';
 import { mayStream, screenCard, type ScreenCard, type ScreenPhase } from './screenView';
+import { computerOfBot, sandboxScreenState, useBrainComputer, useSandbox } from '../brain/brainSandbox';
+import { SandboxList } from '../brain/SandboxList';
 
 /*
  * The side panel's Computer tab (only while the app is on your AppuBot computer or a team's: watching this Mac from
@@ -43,40 +45,56 @@ export function ComputerPanel() {
   const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
   // a team's computer, or one more of the person's own, reads as its own view (its plan and state)
   const view = viewOfSlot(account, link.team);
-  const cloud: CloudPhase = cloudPhase(view);
+  // a cloud that is its account's brain: the computer is the one on demand, read in a computer's words
+  const own = useBrainComputer(link.team);
+  const one = useSandbox((s) => s.status);
+  const all = useSandbox((s) => s.computers);
+  // several: the card is one that is on, else the person's own; the list under it has them all
+  const list = own ? all : null;
+  const mine = list ? list.computers.find((c) => c.phase === 'ready') ?? computerOfBot(list, null) : undefined;
+  const sandbox = list ? mine ?? { phase: 'none' as const } : one;
+  const sandboxId = mine?.id;
+  const state = own ? sandboxScreenState(sandbox, link.conn, link.error) : { cloud: cloudPhase(view), conn: link.conn, linkError: link.error, stopped: undefined };
   const phase = useScreen((s) => s.phase);
   const why = useScreen((s) => s.why);
   const fb = useScreen((s) => s.fb);
   const viewerOpen = useCloudDesktop((s) => s.open);
   const visible = useVisible();
   const [woke, setWoke] = useState(false);
-  const allowed = !MOCK && (woke || mayStream({ cloud, conn: link.conn, linkError: link.error }));
+  const allowed = !MOCK && (woke || mayStream(state));
   const title = useScreenTitle(link.team);
-  // a bot's own screen, where bots have them (a group's room shows the computer's own)
-  const bot = useStore((s) => (s.computer?.screens && s.selectedGroupId === null ? s.bots.find((b) => b.id === s.selectedBotId) : undefined));
-  const screen = bot?.id;
+  // a bot's own screen, where bots have them: one of several computers is its own bot's, whoever is selected; the
+  // cloud's only one is every bot's (a group's room shows its first screen)
+  const bot = useStore((s) => (list ? s.bots.find((b) => b.id === mine?.botId) : s.computer?.screens && s.selectedGroupId === null ? s.bots.find((b) => b.id === s.selectedBotId) : undefined));
+  const screen = list ? mine?.botId : bot?.id;
 
   useEffect(() => {
     if (!visible || !allowed) return;
-    wantScreen('panel', { full: false, team: link.team, screen });
+    wantScreen('panel', { full: false, team: link.team, screen, sandbox: sandboxId });
+    // the computer on demand is back after its screen ended: a new connection, not the one that ended with the last
+    if (own && useScreen.getState().phase === 'failed') retryScreen();
     return () => releaseScreen('panel');
-  }, [visible, allowed, link.team, screen]);
+  }, [visible, allowed, own, link.team, screen, sandboxId]);
   useEffect(() => { setWoke(false); }, [link.team]);
 
-  const card: ScreenCard = MOCK ? mockCard(MOCK) : screenCard({ cloud, conn: link.conn, linkError: link.error, phase, why });
+  const card: ScreenCard = MOCK ? mockCard(MOCK) : screenCard({ ...state, phase: own && state.cloud !== 'running' ? 'idle' : phase, why });
   const computer = view?.computer;
-  const fixes = card.kind === 'unreachable' ? unreachableFixes(computer, teamView ? teamView.team.canManage : true) : [];
+  // the computer on demand has no fixes of its own (it is made again on the next start)
+  const fixes = card.kind === 'unreachable' && !own ? unreachableFixes(computer, teamView ? teamView.team.canManage : true) : [];
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const canExpand = card.kind === 'live' || card.kind === 'reconnecting' || card.kind === 'connecting' || card.kind === 'waking';
-  const expand = () => openCloudDesktop(link.team, { screen, from: cardRef.current?.getBoundingClientRect() });
+  const expand = () => openCloudDesktop(link.team, { screen, sandbox: sandboxId, from: cardRef.current?.getBoundingClientRect() });
 
   const wake = () => {
+    // the computer on demand streams once it is ready (its status says so), and not at all when it can't start
+    if (own) { void startCloud(link.team); return; }
     setWoke(true);
     void startCloud(link.team);
     retryScreen();
   };
   const tryAgain = () => {
+    if (state.stopped) { void startCloud(link.team); return; }
     if (link.conn === 'closed' || link.conn === 'unauthorized' || link.error) void switchComputer('cloud', link.team);
     else retryScreen();
   };
@@ -105,7 +123,7 @@ export function ComputerPanel() {
             />
           ) : null}
           {card.kind === 'live' || card.kind === 'reconnecting' ? (
-            <span className="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="pointer-events-none absolute top-2 end-2 flex size-control-sm items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
               <Icon icon={Maximize2} size={14} />
             </span>
           ) : null}
@@ -117,9 +135,11 @@ export function ComputerPanel() {
           {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} onWake={wake} onRetry={tryAgain} /> : null}
         </div>
 
+        <SandboxList />
+
         {fixes.length ? (
           <div className="mt-5 flex flex-col items-center gap-2.5 text-center">
-            <p className="text-ui leading-relaxed text-muted">{fixText('unreachableHint')}</p>
+            <p className="text-ui text-muted">{fixText('unreachableHint')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptions()[k].title}…</Button>)}
             </div>
@@ -140,8 +160,8 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
       <span className="ab-pill squircle flex size-9 items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] text-fg-2">
         {busy ? <Spinner size={16} /> : <Icon icon={card.kind === 'asleep' ? Moon : card.kind === 'unreachable' ? Cloud : RotateCw} size={17} />}
       </span>
-      <span className="text-copy font-medium text-fg-2">{card.title}</span>
-      {card.line ? <span className="line-clamp-2 max-w-[260px] text-note leading-snug text-muted">{card.line}</span> : null}
+      <span className="max-w-[280px] text-copy font-medium text-fg-2">{card.title}</span>
+      {card.line ? <span className="line-clamp-2 max-w-[260px] text-note text-muted">{card.line}</span> : null}
       {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>{t('cloud.panel.wake')}</Button> : null}
       {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>{t('cloud.panel.keepWatching')}</Button> : null}
       {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}

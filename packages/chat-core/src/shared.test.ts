@@ -79,6 +79,14 @@ describe('approvals', () => {
     expect(wantsTo(req({ kind: 'computer', title: 'Click Save' }))).toBe('use your computer (click Save)');
     expect(wantsTo(req({ title: 'Ask you' }))).toBe('ask you a question');
   });
+  it('names the device it would be done on', () => {
+    const device = 'Studio';
+    expect(wantsTo(req({ kind: 'execute', title: 'Run a command on Studio', device }))).toBe('run a command on Studio');
+    expect(wantsTo(req({ kind: 'edit', title: 'Write a file on Studio', rawInput: { path: '/a/new.ts' }, device }))).toBe('edit new.ts on Studio');
+    expect(wantsTo(req({ kind: 'computer', title: 'Click on Studio', device }))).toBe('use Studio (click)');
+    expect(wantsTo(req({ title: 'Open an app on Studio', device }))).toBe('open an app on Studio');
+    expect(wantsTo(req({ kind: 'computer', title: 'Place order', purchase: true, device }))).toBe('press “Place order” on Studio');
+  });
   it('lists arguments as rows', () => {
     expect(argumentRows({ file_name: 'a.txt', tags: ['x', 'y'], n: { a: 1 } })).toEqual([
       { name: 'file name', value: 'a.txt' }, { name: 'tags', value: 'x, y' }, { name: 'n', value: '{"a":1}' },

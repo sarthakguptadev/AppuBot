@@ -8,6 +8,7 @@
  */
 import { create } from 'zustand';
 import type { CloudAccountView } from '@appubot/protocol';
+import { onBrain, planPaused } from '@appubot/chat-core';
 import { t } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { cloudPhase, phaseWords, viewOfSlot } from './cloudView';
@@ -43,6 +44,8 @@ export function pickFilter(c: ComputerEntry | null): void {
 export function outOfReach(c: ComputerEntry, view: CloudAccountView | null | undefined): string | null {
   if (c.kind === 'local' || c.pending) return null;
   if (c.server) return c.server === 'offline' ? t('shared.server.offline') : c.server === 'paused' ? t('shared.server.paused') : null;
+  // its bots run in the cloud itself: nothing to wake, unless its plan paused them
+  if (onBrain(view, c.team) && (c.team || !planPaused(view))) return null;
   const v = c.team ? viewOfSlot(view ?? null, c.team) : view;
   const phase = cloudPhase(v);
   if (phase === 'running' || phase === 'waking' || phase === 'past-due' || phase === 'ending' || phase === 'unknown') return null;
@@ -51,7 +54,7 @@ export function outOfReach(c: ComputerEntry, view: CloudAccountView | null | und
 
 /** A cloud computer asleep now (its rows look as they did last; only its chip says so): opening or sending wakes it. */
 export function asleepNow(c: ComputerEntry, view: CloudAccountView | null | undefined): boolean {
-  if (c.kind === 'local' || c.pending || c.server) return false;
+  if (c.kind === 'local' || c.pending || c.server || onBrain(view, c.team)) return false;
   return cloudPhase(c.team ? viewOfSlot(view ?? null, c.team) : view) === 'asleep';
 }
 

@@ -5,15 +5,20 @@
 // the run's last one, who and when behind a ⋯; AppuBot's notes centred), who is working in this thread (a row per
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
+import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type FileAttachment, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
 import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { JumpButton, Separator } from '../chat/Transcript';
-import { PathChip } from '../chat/MediaParts';
+import { FileTile, ImageBox, PathChip, isPictureFile } from '../chat/MediaParts';
+import { useDeletedParts } from '../chat/deletedParts';
 import { ChevronRight, Code, Copy, Monitor, MoreHorizontal, Search, Settings, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, cn, contextMenu, useLiquidGlass, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, cn, contextMenu, useSpot, type MenuItem, type MenuItems, type Spot } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
+import { ChatBack } from '../../components/layout/ChatBack';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
+import { useNoSandbox } from '../cloud/useCloudLacks';
+import { useDemandComputers } from '../bots/BotComputerRows';
+import { BotComputerButton } from '../bots/BotComputerButton';
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
 import { LiveElapsed } from '../chat/LiveTimer';
@@ -30,9 +35,9 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
-import { chatFrame } from '../../components/layout/PageHeader';
+import { CHAT_FRAME } from '../../components/layout/PageHeader';
 import '../chat/chatIdentity.css';
-import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
+import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, newGroupChat, openGroupChat, roomTakesFiles, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { t, useT } from '../../lib/i18n';
@@ -40,6 +45,7 @@ import { shortcut } from '../../lib/platform';
 import { FindBar, openFind } from '../chat/ThreadSearch';
 import { useDockHeight } from '../chat/dockHeight';
 import { canDeleteMessages, deleteRoomMessage } from '../chat/deleteMessage';
+import { BESIDE, LAST_LINE } from '../chat/MessageActions';
 import { Trans } from '../../lib/Trans';
 
 
@@ -50,26 +56,29 @@ function chatName(c: GroupChat): string {
   return (!isDefaultThreadTitle(c.title) && c.title) || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('sidebar.newThread'));
 }
 
+/** a room's members stand on its name in a row, each this big (px) by how many there are */
+const STANDING = [44, 52, 44, 38, 34, 30, 28, 26, 24];
+
 function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; members: Bot[] }) {
   const tr = useT();
   const panelOpen = useStore((s) => s.rightOpen);
   // the computer's screen is the one thing the side panel has for a room (a remote computer's)
-  const remote = useCloudLink((s) => s.computer === 'cloud');
+  const noSandbox = useNoSandbox();
+  const remote = useCloudLink((s) => s.computer === 'cloud') && !noSandbox;
   const chats = groupChats(group);
-  const orbGlass = useLiquidGlass<HTMLSpanElement>();
-  const nameGlass = useLiquidGlass<HTMLSpanElement>();
+  const computers = useDemandComputers(members);
   return (
-    // no bar over the room, as a bot's chat: the group's picture in a glass orb with its name in a glass pill under
-    // it (features/chat/chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
+    // no bar over the room, as a bot's chat: its members standing on their name's pill (features/chat/
+    // chatIdentity.css); pressing it opens the room's menu, which lists its threads and opens its settings
     <header className="app-header chat-identity drag">
       <h1 className="sr-only">{group.name}</h1>
-      <div className="chat-identity-side no-drag" />
+      <div className="chat-identity-side no-drag"><ChatBack /></div>
       <Menu
         align="center"
         trigger={(p) => (
           <button {...p} type="button" aria-label={tr('groups.view.actions')} className="chat-identity-btn no-drag">
-            <span ref={orbGlass} className="chat-identity-orb liquid-glass"><GroupTile members={members} size={34} bare={members.length < 2} /></span>
-            <span ref={nameGlass} className="chat-identity-name liquid-glass"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
+            <span className="chat-identity-orb"><GroupTile members={members} working={group.working} size={STANDING[Math.min(members.length, STANDING.length - 1)]} bare /></span>
+            <span className="chat-identity-name"><span className="chat-identity-label">{group.name}</span><Icon icon={ChevronRight} size={10} className="chat-identity-chev" aria-hidden /></span>
           </button>
         )}
         items={[
@@ -86,7 +95,7 @@ function GroupHeader({ group, chat, members }: { group: Group; chat: GroupChat; 
           { label: tr('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
         ]}
       />
-      <div className="chat-identity-side end no-drag" />
+      <div className="chat-identity-side end no-drag"><BotComputerButton computers={computers} /></div>
     </header>
   );
 }
@@ -103,14 +112,14 @@ const roomDeletable = (m: GroupMessage): boolean => !m.id.startsWith('local:') &
 function MessageDetails({ m }: { m: GroupMessage }) {
   const tr = useT();
   return (
-    <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
+    <span className={cn('flex shrink-0 self-center', BESIDE && LAST_LINE[m.from.kind === 'user' ? 'left' : 'right'], 'opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100')}>
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
-        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
+        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-control-xs place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
           { label: m.from.kind === 'user' ? tr('groups.view.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
-          { label: tr('groups.view.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
+          ...(m.text ? [{ label: tr('groups.view.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } }] : []),
           ...(roomDeletable(m) ? ['separator' as const, { label: tr('common.delete'), icon: Trash2, danger: true, onSelect: () => deleteRoomMessage(m) }] : []),
         ]}
       />
@@ -121,10 +130,25 @@ function MessageDetails({ m }: { m: GroupMessage }) {
 /** A room message's right-click: its words as text or as Markdown, Delete last. */
 function roomMessageMenu(m: GroupMessage, copy: 'chat.message.copyMessage' | 'chat.message.copyReply'): MenuItems {
   return [
-    { label: t(copy), icon: Copy, onSelect: () => void navigator.clipboard.writeText(stripMarkdown(m.text)) },
-    { label: t('ctx.copyMarkdown'), icon: Code, onSelect: () => void navigator.clipboard.writeText(m.text) },
-    ...(roomDeletable(m) ? ['separator' as const, { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => deleteRoomMessage(m) }] : []),
+    ...(m.text ? [
+      { label: t(copy), icon: Copy, onSelect: () => void navigator.clipboard.writeText(stripMarkdown(m.text)) },
+      { label: t('ctx.copyMarkdown'), icon: Code, onSelect: () => void navigator.clipboard.writeText(m.text) },
+    ] : []),
+    ...(roomDeletable(m) ? [...(m.text ? ['separator' as const] : []), { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => deleteRoomMessage(m) }] : []),
   ];
+}
+
+/** The files a room message carries, over its words as in a bot's chat: pictures side by side in one box, the rest as tiles. */
+function RoomFiles({ files, sending }: { files: readonly FileAttachment[]; sending: boolean }) {
+  const tr = useT();
+  const on = sending ? tr('chat.send.uploading') : undefined;
+  const pictures = files.filter(isPictureFile);
+  return (
+    <>
+      {pictures.length ? <div className="mb-1 max-w-full"><ImageBox pictures={pictures.map((file) => ({ file, sending: on }))} /></div> : null}
+      {files.map((file) => (isPictureFile(file) ? null : <div key={file.id} className="mb-1 max-w-full"><FileTile file={file} sending={on} /></div>))}
+    </>
+  );
 }
 
 /**
@@ -137,6 +161,9 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   // files attached by path ("Files: …" lines) as the chat's path chips, the rest with @Name as the bot's chip
   const { body, paths } = useMemo(() => splitFileLines(m.text), [m.text]);
   const text = useMemo(() => linkMentions(body, members), [body, members]);
+  const parts = useMemo(() => (m.files ?? []).map((file) => ({ type: 'file' as const, file })), [m.files]);
+  const deleted = useDeletedParts({ parts });
+  const files = parts.filter((_, i) => !deleted.has(i)).map((p) => p.file);
   const first = !sameRun(prev, m);
   const themed = useMessagesTheme();
   // a chat's rhythm: 14px under each author's last bubble, 3px between bubbles of one run
@@ -147,26 +174,37 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   const inRun = sameRun(m, next);
   const spot = first ? (inRun ? 'first' : 'only') : inRun ? 'middle' : 'last';
   if (m.from.kind === 'user') {
+    // its files were deleted and it says nothing else
+    if (!files.length && !m.text.trim()) return null;
+    const worded = !!text || !!paths.length;
+    // with files the two share one column, which has the message's width
+    const wide = files.length ? 'max-w-full' : 'max-w-[80%]';
+    const said = !worded ? null : themed ? (
+      // the Messages theme: the theme's own bubble, the run's last one with the tail
+      <Bubble side="out" at={m.createdAt} spot={spot} className={cn('w-max', wide)}>
+        {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
+        {text ? <ChatMarkdown text={text} variant="user" /> : null}
+      </Bubble>
+    ) : (
+      <div
+        className={cn(SENT_BUBBLE, wide)}
+        style={{ backgroundColor: mine.fill, color: mine.ink, '--ab-fg': mine.ink, '--ab-link': mine.ink } as React.CSSProperties}
+      >
+        {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
+        {text ? <ChatMarkdown text={text} variant="user" /> : null}
+      </div>
+    );
     return (
       // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
       // can set --ab-fg for its own text without its fill following it
       <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', gap)} onContextMenu={contextMenu(roomMessageMenu(m, 'chat.message.copyMessage'))} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
         <MessageDetails m={m} />
-        {themed ? (
-          // the Messages theme: the theme's own bubble, the run's last one with the tail
-          <Bubble side="out" at={m.createdAt} spot={spot} className="w-max max-w-[80%]">
-            {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
-            {text ? <ChatMarkdown text={text} variant="user" /> : null}
-          </Bubble>
-        ) : (
-        <div
-          className={cn(SENT_BUBBLE, 'max-w-[80%]')}
-          style={{ backgroundColor: mine.fill, color: mine.ink, '--ab-fg': mine.ink, '--ab-link': mine.ink } as React.CSSProperties}
-        >
-          {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
-          {text ? <ChatMarkdown text={text} variant="user" /> : null}
-        </div>
-        )}
+        {files.length ? (
+          <div data-image-gallery className="flex max-w-[80%] min-w-0 flex-col items-end">
+            <RoomFiles files={files} sending={m.id.startsWith('local:')} />
+            {said}
+          </div>
+        ) : said}
       </div>
     );
   }
@@ -176,12 +214,12 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
-          {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+          {first ? <div className="mb-0.5 truncate text-ui font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
           <ChatMarkdown text={text} />
         </Bubble>
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
@@ -205,7 +243,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
-      <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
+      <span className={cn('text-copy text-muted', !needsYou && 'shimmer-group')}>
         {needsYou ? tr('groups.working.waiting', { name: bot.name }) : <Trans k="groups.working.working" params={{ name: bot.name, time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />}
       </span>
     </div>
@@ -292,7 +330,7 @@ function GroupModelPicker({ group }: { group: Group }) {
   );
 }
 
-function RoomComposer({ group, chatId, working, members, onSend }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean> }) {
+function RoomComposer({ group, chatId, working, members, onSend, said }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string, files?: File[]) => Promise<boolean>; said: Spot }) {
   const tr = useT();
   const pending = useRoomApprovals(group, chatId);
   // the group's goal in this thread, if one is on or just ended
@@ -304,12 +342,13 @@ function RoomComposer({ group, chatId, working, members, onSend }: { group: Grou
     ...(members.length > 1 ? [{ label: tr('groups.askEveryone'), icon: Users, onSelect: () => insert('@everyone ') }] : []),
   ], [members, tr]);
   const dock = useDockHeight();
-  // the chat's own composer, words only: the room takes no files, and the pickers under it belong to a bot's thread;
+  // the chat's own composer: words, and files where the room's computer takes them; the pickers under it belong to a bot's thread;
   // with the glass on (macOS) it floats over the chat's foot, as a bot's chat's does (index.css)
   return (
     <div ref={dock} className="chat-dock relative shrink-0 px-5 pb-4">
       <div className="chat-column">
         {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? tr('groups.aBot')} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: tr('groups.goalFailed') })} /> : null}
+        <SaidHere spot={said} look="bar" />
         <Composer
           key={chatId}
           docked={pending.length > 0}
@@ -320,8 +359,9 @@ function RoomComposer({ group, chatId, working, members, onSend }: { group: Grou
           addItems={mentionItems}
           mentionable={members}
           footer={<GroupModelPicker group={group} />}
-          onVoiceText={onSend}
-          onSend={onSend}
+          takesFiles={roomTakesFiles()}
+          onVoiceText={(text) => onSend(text)}
+          onSend={(text, _images, files) => onSend(text, files)}
         />
       </div>
     </div>
@@ -353,8 +393,8 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
     <div className="chat-landing relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
-        <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
+        <h1 className="mt-4 text-display font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
+        <p className="mt-2 max-w-[30rem] text-copy text-muted">
           {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : failed ? tr('groups.error.read') : tr('groups.loading')}
         </p>
         {failed && !loaded ? <Button size="sm" className="mt-4" onClick={onRetry}>{tr('chat.failure.retry')}</Button> : null}
@@ -365,7 +405,7 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
                 key={t}
                 type="button"
                 onClick={() => onPick(t)}
-                className="ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
+                className="ab-press ab-pill squircle inline-flex h-control-lg items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none"
               >
                 {t}
               </button>
@@ -377,6 +417,9 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
   );
 }
 
+/** where each room was being read when it was left away from its end */
+const readingAt = new Map<string, number>();
+
 export function GroupView() {
   const tr = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === s.selectedGroupId));
@@ -387,7 +430,7 @@ export function GroupView() {
   const conn = useStore((s) => s.conn);
   const { animatedBackground, chatBackground } = useAppearancePrefs();
   const overPicture = chatBackground !== 'none';
-  const panelOpen = useStore((s) => s.rightOpen);
+  const wallpaper = useMessagesTheme() || overPicture;
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
   const more = useStore((s) => (chatId ? !!s.groupMore[chatId] : false));
@@ -416,7 +459,14 @@ export function GroupView() {
   const [leftAt, setLeftAt] = useState<number | null>(null);
   /** our own glide to the end: its scroll events aren't the reader leaving it */
   const gliding = useRef(0);
-  useEffect(() => { setStuck(true); setLeftAt(null); }, [chatId]);
+  // each room opens at its end, or where it was being read when it was left
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const at = chatId ? readingAt.get(chatId) : undefined;
+    setStuck(at === undefined);
+    setLeftAt(null);
+    if (el && at !== undefined) el.scrollTop = at;
+  }, [chatId]);
   const latest = rows[rows.length - 1]?.m.createdAt ?? 0;
   const fresh = leftAt === null ? 0 : rows.reduce((n, r) => n + (r.m.from.kind === 'bot' && r.m.createdAt > leftAt ? 1 : 0), 0);
   // older messages, a page at a time, as the reader nears the top; where they were reading stays put
@@ -442,6 +492,15 @@ export function GroupView() {
     void older();
   };
   const transcript = useRef<HTMLDivElement>(null);
+  // a picture takes its own shape once it is here: the end stays in view for whoever is at it
+  const drawn = rows.length > 0 || working.length > 0;
+  useEffect(() => {
+    const el = transcript.current;
+    if (!el || !stuck) return;
+    const grown = new ResizeObserver(() => { const s = scroller.current; if (s) s.scrollTop = s.scrollHeight; });
+    grown.observe(el);
+    return () => grown.disconnect();
+  }, [stuck, chatId, drawn]);
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
@@ -449,6 +508,7 @@ export function GroupView() {
     if (atEnd) gliding.current = 0;
     if (!atEnd && Date.now() < gliding.current) return;
     setStuck(atEnd);
+    if (chatId && atEnd) readingAt.delete(chatId); else if (chatId) readingAt.set(chatId, el.scrollTop);
     setLeftAt((l) => (atEnd ? null : l ?? latest));
     pageOlder(el);
   };
@@ -460,22 +520,23 @@ export function GroupView() {
     gliding.current = Date.now() + 600;
     el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
-  const send = useCallback(async (text: string): Promise<boolean> => {
+  const send = useCallback(async (text: string, files?: File[]): Promise<boolean> => {
     if (!id || !chatId) return false;
     setStuck(true);
     setLeftAt(null);
-    return sendGroupMessage(id, chatId, text);
+    return sendGroupMessage(id, chatId, text, files);
   }, [id, chatId]);
   // your bubbles wear the group's colour (its lead's, else its first member's), as a chat's wear its bot's
   // your own messages in a room are a neutral grey a step lighter than the bots' bubbles, never a bot's colour: in a
   // room of several bots one bot's colour reads as that bot's (the owner's call, 2026-11-18)
   const mine = { fill: 'var(--ab-room-sent)', ink: 'var(--ab-room-sent-ink)' };
+  const said = useSpot('chat', `group:${chatId ?? ''}`);
   if (!group || !chat || !chatId) return null;
   const empty = !rows.length && !working.length;
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div {...said.here} className={cn(CHAT_FRAME, 'chat-float chat-identity-frame')}>
     <GroupHeader group={group} chat={chat} members={members} />
     <div className={cn('page-panel chat-wallpaper room-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
@@ -487,7 +548,7 @@ export function GroupView() {
         ) : (
           // the transcript's own frame: a 20px gutter, the scrollbar's track outside the chat's column, its resting gap at the end
           <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]">
+          <div ref={scroller} onScroll={onScroll} className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]', wallpaper && 'chat-top-mask')}>
             <div ref={transcript} className="chat-column chat-transcript flex flex-col pt-4">
               {failed === chatId && !loaded ? (
                 <div className="flex items-center justify-center gap-3 pb-3.5">
@@ -508,7 +569,7 @@ export function GroupView() {
             </div>
           </div>
           {/* the room's messages fade out under its floating header, as a bot's chat's do (chatIdentity.css) */}
-          <div aria-hidden className="chat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10" />
+          {wallpaper ? null : <div aria-hidden className="chat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10" />}
           <JumpButton show={!stuck} fresh={fresh} onJump={toEnd} />
           <FindBar
             scope={chatId}
@@ -519,7 +580,7 @@ export function GroupView() {
           />
           </div>
         )}
-        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />
+        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} said={said} />
       </div>
     </div>
     </div>

@@ -2,12 +2,13 @@
 import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
-import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
+import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, SecretInto, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
 import { LinuxRoutes, WHEEL_REST_MS, frontPastPanels } from './cuaLinux';
+import { LinuxFocus } from './cuaLinuxFocus';
 import { MacRoutes } from './cuaMac';
 import { listText } from './computerView';
-import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
+import { LINUX_PASSWORD, NEEDS_WINDOW_HINT, SECRET_REFUSED, clampText, cuaModifier, findRunningApp, isBrowserApp, isField, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
 
@@ -76,10 +77,10 @@ function toGeometry(o: { pid: number; windowId: number }, st: CuaWindowState, pn
     const sf = e.screenshot_frame;
     if (sf) {
       const px = { x: sf.x + sf.w / 2, y: sf.y + sf.h / 2 };
-      elements.set(e.element_token, { px, pt: toPt(px.x, px.y), role: e.role, label: e.label });
+      elements.set(e.element_token, { px, pt: toPt(px.x, px.y), role: e.role, label: e.label, ...(e.in_web_content ? { web: true } : {}) });
     } else if (e.frame) {
       const pt = { x: e.frame.x + e.frame.w / 2, y: e.frame.y + e.frame.h / 2 };
-      elements.set(e.element_token, { px: { x: ((pt.x - b.x) * shotWidth) / (b.width || 1), y: ((pt.y - b.y) * shotHeight) / (b.height || 1) }, pt, role: e.role, label: e.label });
+      elements.set(e.element_token, { px: { x: ((pt.x - b.x) * shotWidth) / (b.width || 1), y: ((pt.y - b.y) * shotHeight) / (b.height || 1) }, pt, role: e.role, label: e.label, ...(e.in_web_content ? { web: true } : {}) });
     }
   }
   return {
@@ -179,6 +180,30 @@ export function findLabel(g: WindowGeometry, label: string, os = 'darwin'): { to
   const exact = all.filter(([, e]) => norm(e.label!) === want);
   const hit = exact.length ? rank(exact) : (() => { const part = all.filter(([, e]) => norm(e.label!).includes(want)); return part.length ? rank(part) : undefined; })();
   return hit ? { token: hit[0], px: hit[1].px } : null;
+}
+
+/**
+ * The field a saved item goes into, among the elements of a window's snapshot that take text (`fields`, by token): the
+ * one with that label, else the one whose label contains it. Text that only names a field (a heading, a caption) is
+ * never one. A password field may also go by being the only one that shows (`only`), unless the label is another field's:
+ * many pages leave theirs without a label.
+ * Where the window shows a page, its fields count and not the browser's own (its address bar, its offer to save a
+ * password, which has a password field too).
+ * A password's label that is no field's whole label but part of several is not a choice: `which` has theirs.
+ */
+export function findField(g: WindowGeometry, fields: Set<string>, label: string | undefined, only: boolean): { token: string } | { which: string[] } | undefined {
+  const page = g.web.length > 0 || [...g.elements.values()].some((e) => e.web);
+  const there = [...g.elements.entries()].filter(([token, e]) => fields.has(token) && (!page || e.web));
+  const all = there.filter(([, e]) => inPicture(g, e.px));
+  const want = norm(label ?? '');
+  const named = (among: typeof all, hit: (l: string) => boolean): typeof all => (want ? among.filter(([, e]) => !!e.label && hit(norm(e.label))) : []);
+  const other = !!want && [...g.elements.entries()].some(([token, e]) => !fields.has(token) && isField(process.platform, e.role) && !!e.label && norm(e.label).includes(want));
+  const exact = named(all, (l) => l === want)[0];
+  if (exact) return { token: exact[0] };
+  const several = only ? named(there, (l) => l.includes(want)) : [];
+  if (several.length > 1) return { which: several.map(([, e]) => e.label!) };
+  const hit = named(all, (l) => l.includes(want))[0] ?? (only && !other && all.length === 1 ? all[0] : undefined);
+  return hit && { token: hit[0] };
 }
 
 /** A label's last number, and the text around it: the rows of one numbered list have the same text ("Row 150", "report-137.pdf"). */
@@ -296,10 +321,15 @@ export class CuaBackend implements ComputerBackend {
     restorePointer?: boolean;
     /** the OS (default: this one) */
     os?: string;
+    /** Windows: where a process shows password fields now, in screen pixels (Cua lists them as any other field) */
+    passwordRects?: (pid: number) => Promise<{ x: number; y: number; width: number; height: number }[]>;
+    /** Linux: which element has the keyboard at a point (default: asked over the accessibility bus) */
+    linuxFocus?: Pick<LinuxFocus, 'at' | 'still' | 'holds' | 'room'>;
     /** each driver call as it ends: its name and how long it took (ms) */
     onCall?: (name: string, ms: number) => void;
   }) {
     this.os = opts.os ?? process.platform;
+    const focus = opts.linuxFocus ?? new LinuxFocus();
     // X11 only: on Wayland (where the pointer can't be put back either) Cua's own ladder stays
     this.linux = this.os === 'linux' && opts.restorePointer !== false ? new LinuxRoutes({
       call: (name, args) => this.call(name, args),
@@ -314,10 +344,13 @@ export class CuaBackend implements ComputerBackend {
         const b = last?.target.bounds;
         return b && last.width && last.height ? { x: b.x + (px.x * b.width) / last.width, y: b.y + (px.y * b.height) / last.height } : null;
       },
-      typeAll: (text, at) => this.typeAll(text, at),
+      typeAll: (text, at, again) => this.typeAll(text, at, undefined, again),
+      focusedAt: (pid, at, give) => focus.at(pid, at, give),
+      field: focus,
       turnWatch: (pid, windowId) => this.turnWatch(pid, windowId),
       log: opts.log,
     }) : null;
+    if (this.os !== 'linux' || this.linux) this.passwordFields = (pid, windowId, fields) => this.readPasswordFields(pid, windowId, fields);
     this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, shows: (pid, windowId, pt) => this.visibleAt(pid, windowId, pt), log: opts.log }) : null;
   }
 
@@ -358,6 +391,9 @@ export class CuaBackend implements ComputerBackend {
     if (r.isError) this.opts.log.debug('Cua cursor overlay stays on', r.text);
   }
 
+  /** a password goes out in pieces: how many, and how long they took, would tell its length to a log */
+  private hush = false;
+
   private async call(name: string, args: Record<string, unknown> = {}): Promise<CuaToolResult> {
     if (!this.driver) throw new Error('Cua driver not initialised');
     if (this.os !== 'darwin' && Date.now() - this.lastCall > 60_000) await this.hideCuaCursor();
@@ -365,6 +401,7 @@ export class CuaBackend implements ComputerBackend {
     const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
     const t = performance.now();
     const r = await this.driver.callTool(name, JSON.stringify(clean)).finally(() => {
+      if (this.hush && name === 'type_text') return;
       const ms = performance.now() - t;
       this.opts.onCall?.(name, ms);
       this.opts.log.debug(`cua ${name}${clean.include_accessibility_tree === false ? ' (picture only)' : ''} ${Math.round(ms)} ms`);
@@ -375,7 +412,7 @@ export class CuaBackend implements ComputerBackend {
 
   /** One driver call for Hey Appu on Windows and Linux: its text and structured answer; rejects with Cua's error code. */
   async tool(name: string, args: Record<string, unknown>): Promise<{ text: string; structured?: Record<string, unknown> }> {
-    const r = await this.call(name, args);
+    const r = await (name === 'launch_app' && this.os === 'linux' ? this.launchOnLinux(args, typeof args.name === 'string' ? args.name : undefined) : this.call(name, args));
     const structured = this.structured<Record<string, unknown>>(r);
     return { text: r.text, ...(structured ? { structured } : {}) };
   }
@@ -774,7 +811,8 @@ export class CuaBackend implements ComputerBackend {
     });
   }
 
-  private async typeAll(text: string, at: Record<string, unknown>, borrow?: Borrow): Promise<CuaToolResult> {
+  /** `again`: a saved item's text. Asked before the rest is sent again, which it stops by rejecting; what doesn't arrive in full rejects too. */
+  private async typeAll(text: string, at: Record<string, unknown>, borrow?: Borrow, again?: () => Promise<void>): Promise<CuaToolResult> {
     let rest = Array.from(text);
     let r: CuaToolResult | undefined;
     for (let i = 0; i < 6 && rest.length; i++) {
@@ -786,8 +824,10 @@ export class CuaBackend implements ComputerBackend {
         const sent = m ? Number(m[1]) : 0;
         if (!m || sent <= 0 || Number(m[2]) !== rest.length) throw e;
         rest = rest.slice(sent);
+        if (rest.length) await again?.();
       }
     }
+    if (again && !r && rest.length) throw new Error('not all of the text arrived');
     return r ?? { text: 'Typed.', images: [], isError: false };
   }
 
@@ -983,6 +1023,123 @@ export class CuaBackend implements ComputerBackend {
     return findRunningApp(s?.apps ?? [], name, this.os)?.pid || undefined;
   }
 
+  /**
+   * Linux: Cua's launch, without its wait for a window that never comes. An app already running takes what it is asked
+   * to open into the window it has (a browser given an address opens a tab) and the launched process quits; Cua then
+   * looks for a new window for 8 s and calls the launch failed. So when the app already has a window here, the launch is
+   * over as soon as one of its windows shows something else, or after two seconds with no new window: the answer is
+   * the running app and that window. A launch that puts up a window, or fails, inside that time answers as ever.
+   */
+  private async launchOnLinux(args: Record<string, unknown>, name: string | undefined): Promise<CuaToolResult> {
+    const before = name ? await this.windowsOfApp(name).catch(() => []) : [];
+    const launch = this.call('launch_app', args);
+    if (!before.length) return launch;
+    let over = false;
+    const launched = launch.finally(() => { over = true; });
+    launched.catch(() => undefined);
+    const until = Date.now() + 2000;
+    let shown: CuaWindowInfo | undefined;
+    let theirs: CuaWindowInfo[] = [];
+    for (;;) {
+      await Promise.race([launched, sleep(100)]);
+      if (over) return launched;
+      const now = this.structured<{ windows?: CuaWindowInfo[] }>(await this.call('list_windows').catch(() => ({ text: '', images: [], isError: true })))?.windows ?? [];
+      theirs = before.map((b) => now.find((w) => w.pid === b.pid && w.window_id === b.window_id)).filter((w) => w !== undefined);
+      shown = theirs.find((w) => w.title !== before.find((b) => b.window_id === w.window_id)?.title);
+      if (shown) {
+        // a title can change by itself just as a new window comes up: that window is the answer then
+        await Promise.race([launched, sleep(300)]);
+        if (over) return launched;
+        break;
+      }
+      if (Date.now() < until) continue;
+      // no window of its left: the launch's own answer is the one
+      if (!theirs[0]) return launched;
+      break;
+    }
+    const went = !!shown;
+    shown ??= theirs[0]!;
+    return {
+      text: went ? `${name} was already running, so this opened in the window it has.` : `${name} was already running: this is its window. If it opens another one, computer_list_windows shows it.`,
+      images: [],
+      isError: false,
+      structuredJson: JSON.stringify({ pid: shown.pid, handoff: 'running', windows: [shown] }),
+    };
+  }
+
+  /** Linux: the windows on this screen of the app a name or path means, front first and minimised ones last (an app may run on another screen too). */
+  private async windowsOfApp(name: string): Promise<CuaWindowInfo[]> {
+    const bare = (s: string) => s.toLowerCase().replace(/^.*\//, '').replace(/[\s_]+/g, '-');
+    const n = bare(name);
+    if (!n) return [];
+    const [wins, apps] = await Promise.all([this.call('list_windows'), this.call('list_apps')]);
+    const running = (this.structured<{ apps?: { name?: string; pid?: number; running?: boolean; bundle_id?: string }[] }>(apps)?.apps ?? [])
+      .filter((x) => x.running && (bare(x.name ?? '').includes(n) || bare(x.bundle_id ?? '') === n));
+    const on = (this.structured<{ windows?: CuaWindowInfo[] }>(wins)?.windows ?? [])
+      .filter((w) => (w.bounds?.width ?? 2) > 1 && !(w.pid === process.pid && w.title === AGENT_CURSOR_TITLE));
+    const hidden = (w: CuaWindowInfo) => Number(w.is_on_screen === false);
+    return on.filter((w) => bare(w.app_name ?? '').includes(n) || running.some((x) => x.pid === w.pid))
+      .sort((x, y) => hidden(x) - hidden(y) || (y.z_index ?? 0) - (x.z_index ?? 0));
+  }
+
+  /** missing where Cua's own ladder does the typing (Wayland): no field can be checked there */
+  readonly passwordFields?: NonNullable<ComputerBackend['passwordFields']>;
+
+  private async readPasswordFields(pid: number, windowId: number, fields: { token: string; role?: string; pt: { x: number; y: number } }[]): Promise<Set<string>> {
+    if (this.os === 'linux') return new Set(fields.filter((f) => f.role === LINUX_PASSWORD).map((f) => f.token));
+    if (!fields.length) return new Set();
+    if (this.os === 'win32' && this.opts.passwordRects) {
+      const rects = await this.opts.passwordRects(pid);
+      return new Set(fields.filter(({ pt }) => rects.some((r) => pt.x >= r.x && pt.x <= r.x + r.width && pt.y >= r.y && pt.y <= r.y + r.height)).map((f) => f.token));
+    }
+    if (!this.mac) throw new Error(SECRET_REFUSED.unread);
+    const out = new Set<string>();
+    for (const f of fields) if (await this.mac.passwordAt(pid, windowId, f.pt)) out.add(f.token);
+    return out;
+  }
+
+  /** A saved item's text into the one element the step names (see ActOptions.into), by each system's surest route; never by another. */
+  private async typeSecret(a: ComputerAction, o: ActOptions, into: SecretInto): Promise<CuaToolResult> {
+    const done = { text: 'Typed.', images: [], isError: false };
+    if (!a.element || a.pid === undefined || a.windowId === undefined) throw new Error(SECRET_REFUSED[into]);
+    if (this.linux) {
+      this.turning.delete(`${a.pid}:${a.windowId}`);
+      this.hush = true;
+      try { return { ...done, ...(await this.linux.typeSecret(a, o, into)) }; } finally { this.hush = false; }
+    }
+    if (this.mac) return { ...done, ...(await this.mac.typeSecret(a, o, into)) };
+    if (this.os !== 'win32') throw new Error(SECRET_REFUSED.unread);
+    // Windows: the driver holds on to the element itself, so what is checked here is what is written into, wherever it
+    // has moved to
+    const { pid, windowId, element } = a;
+    const checked = async (): Promise<void> => {
+      if (into !== 'password') return;
+      if (!o.pt) throw new Error(SECRET_REFUSED.password);
+      const is = await this.readPasswordFields(pid, windowId, [{ token: element, pt: o.pt }]).catch((e) => { this.opts.log.debug('password fields could not be read', errMsg(e)); throw new Error(SECRET_REFUSED.unread); });
+      if (!is.has(element)) throw new Error(SECRET_REFUSED.password);
+    };
+    const at = { pid, window_id: windowId, element_token: element };
+    const text = a.text ?? '';
+    const win = this.windows.get(pid, windowId);
+    win?.acted(false);
+    try {
+      if (o.borrow && !a.front && !win?.refused.has('type_text')) {
+        await checked();
+        try {
+          const r = await this.call('type_text', { text, ...at, delivery_mode: 'background' });
+          if (!this.refusedInBackground(r)) return done;
+        } catch (e) {
+          if (!this.refusedInBackground(e)) throw e;
+        }
+        win?.refused.add('type_text');
+      }
+      // in front, the driver gives that element the keyboard and types only once it has it
+      return await this.inFront(o, async () => { await checked(); await this.call('type_text', { text, ...at, delivery_mode: 'foreground' }); return done; });
+    } finally {
+      win?.typed(o.web ? undefined : element);
+    }
+  }
+
   async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened; lines?: number }> {
     const d = parseDetail(a.detail);
     const out = (r: CuaToolResult) => ({ text: clampText(r.text || r.structuredJson || '') });
@@ -1002,6 +1159,7 @@ export class CuaBackend implements ComputerBackend {
       if (!onWindow && !o.desktop) throw new Error(NEEDS_WINDOW_HINT);
       return onWindow ? { ...where, delivery_mode: bg ? 'background' : 'foreground' } : where;
     };
+    if (a.type === 'type' && o.into) return out(await this.typeSecret(a, o, o.into));
     if (this.linux && onWindow) {
       // input to the window: a wheel turn's watch before it says nothing of the window after it
       if (a.pid !== undefined && a.windowId !== undefined) this.turning.delete(`${a.pid}:${a.windowId}`);
@@ -1116,9 +1274,10 @@ export class CuaBackend implements ComputerBackend {
           try { quick = (await this.opts.launch({ name: bundleId ? undefined : a.app, bundleId, ...(d.url ? { urls: [String(d.url)] } : {}), activate: !!o.front })).pid; }
           catch (e) { this.opts.log.debug('quick launch failed, using Cua', errMsg(e)); }
         }
+        const launch = launchArgs(this.os, { app: a.app, bundleId, url: d.url ? String(d.url) : undefined });
         r ??= quick ? { text: `Opened ${a.app ?? bundleId ?? 'the app'}.`, images: [], isError: false, structuredJson: JSON.stringify({ pid: quick }) }
-          : await this.call('launch_app', launchArgs(this.os, { app: a.app, bundleId, url: d.url ? String(d.url) : undefined }));
-        const s = this.structured<{ pid?: number }>(r);
+          : await (this.os === 'linux' ? this.launchOnLinux(launch, bundleId ?? a.app) : this.call('launch_app', launch));
+        const s = this.structured<{ pid?: number; handoff?: string; windows?: { window_id?: number }[] }>(r);
         let pid = s?.pid ?? (a.app ? await this.pidForApp(a.app).catch(() => undefined) : undefined);
         if (!pid) return out(r);
         type Win = { window_id: number; title?: string; is_on_screen?: boolean; layer?: number; bounds?: { width: number; height: number } };
@@ -1138,7 +1297,10 @@ export class CuaBackend implements ComputerBackend {
             if (theirs.length) { pid = running; wins = theirs; }
           }
         }
-        const main = wins.find((w) => w.is_on_screen !== false && (w.layer ?? 0) === 0 && (w.bounds?.width ?? 2) > 1);
+        const shows = (w: Win) => w.is_on_screen !== false && (w.layer ?? 0) === 0 && (w.bounds?.width ?? 2) > 1;
+        // an app that was running already may have older windows: the one this opened (or went to) comes first
+        const its = s?.handoff ? s.windows?.[0]?.window_id : undefined;
+        const main = wins.find((w) => w.window_id === its && shows(w)) ?? wins.find(shows);
         // Cua's launch_app (the fallback) opens the app in the background: bring it forward when the user watches
         if (!quick && o.front && main) await this.raise(pid, main.window_id).catch((e) => this.opts.log.debug('raise after launch failed', errMsg(e)));
         // it opens in the background, but some apps bring themselves forward as they start

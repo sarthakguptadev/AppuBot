@@ -13,6 +13,7 @@
  */
 import { z } from 'zod';
 import { AppConnectionSchema, AppToolkitSchema, CloudTeamLogins } from './entities';
+import { CreditsHistorySchema, CreditsSchema } from './credits';
 import { withoutRetired } from './freeModels';
 import { ROOM_ID_RE } from './connect';
 import { PAIR_GRANT_MAX } from './pairGrant';
@@ -440,8 +441,8 @@ export const CloudCatalogSchema = z.object({
    * 0 or absent: none. What a signed-out visitor is offered; a signed-in person's own is `CloudAccount.trialDays`.
    */
   trialDays: z.number().int().nonnegative().optional().catch(undefined),
-  /** what a free account gets of the cloud: its days there and its one-time Usage Credits, for a computer. Absent: nothing */
-  freeCloud: z.object({ days: z.number().int().positive(), credits: z.number().int().nonnegative() }).optional().catch(undefined),
+  /** what a free account gets of the cloud: its days there and its one-time Usage Credits, for a computer (`credits`) and for AI (`aiCredits`). Absent: nothing */
+  freeCloud: z.object({ days: z.number().int().positive(), credits: z.number().int().nonnegative(), aiCredits: z.number().int().nonnegative().optional().catch(undefined) }).optional().catch(undefined),
   /**
    * The plans a first plan's trial comes with (2026-12-19: Starter and Pro); any other is paid in full from the first
    * day. Absent: every plan (a backend from before). Plan ids as strings, so one this app doesn't know is no error.
@@ -643,10 +644,23 @@ export const CloudDesktopLinkSchema = z.object({
 });
 export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 
-/** what the backend keeps of a notice: the bot's name and the kind, never text (§5.8 item 8) */
+/**
+ * what the backend keeps of a notice: the bot's name and the kind, never text (§5.8 item 8). `owners`: whose private
+ * bots it is about, as `Bot.memberId` names them (`''`: the computer's own account's; none: everyone's), which the
+ * backend gives each reader their notices by. Absent from a computer on an older version, and in what a reader gets.
+ */
 export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you']);
-export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional() });
+export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional(), owners: z.array(z.string()).optional().catch(undefined) });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
+/**
+ * A notice of a cloud the core follows for itself (the account's brain, a shared plan's or team's), as it was said there:
+ * `computer` names that cloud (`cloud`, `cloud:<team>`). The window marks that cloud by it while another is on screen.
+ */
+export const CloudSaidSchema = z.object({
+  computer: z.string(), id: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']),
+  kind: z.enum(['question', 'approval']).optional(), threadId: z.string().optional(), groupId: z.string().optional(),
+});
+export type CloudSaid = z.infer<typeof CloudSaidSchema>;
 /** `GET /v1/computer/notices?after=<seq>` */
 export const CloudNoticesSchema = z.object({ seq: z.number().int().nonnegative(), items: z.array(CloudNoticeSchema) });
 export type CloudNotices = z.infer<typeof CloudNoticesSchema>;
@@ -757,8 +771,12 @@ export type CloudServerClaim = z.infer<typeof CloudServerClaimSchema>;
  */
 export const CloudServerClaimState = z.enum(['waiting', 'found', 'done', 'expired']);
 export type CloudServerClaimState = z.infer<typeof CloudServerClaimState>;
+/** a relay the account service names in place of AppuBot Connect's own */
+const RelayUrl = z.string().regex(/^wss?:\/\/[^\s/]+$/);
 export const CloudServerClaimStatusSchema = z.object({
   state: CloudServerClaimState,
+  /** while it waits: when the code runs out, once that is later than the claim said (the server is downloading) */
+  expiresAt: Ms.optional(),
   server: z.object({ id: z.string(), hostName: z.string(), specs: CloudServerSpecsSchema, check: z.string() }).optional(),
 });
 export type CloudServerClaimStatus = z.infer<typeof CloudServerClaimStatusSchema>;
@@ -788,6 +806,7 @@ export type CloudServerRedeemRequest = z.infer<typeof CloudServerRedeemRequestSc
 export const CloudServerRedeemResponseSchema = z.object({
   computerId: z.string(), ownerId: z.string(), backendToken: z.string(), backendUrl: z.string().url(),
   grantKeys: z.array(PublicKey).min(1).max(8), check: z.string(),
+  relay: RelayUrl.optional(),
 });
 export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponseSchema>;
 /**
@@ -798,6 +817,7 @@ export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponse
 export const CloudServerGrantSchema = z.object({
   grant: z.string().min(1).max(PAIR_GRANT_MAX), room: z.string().regex(ROOM_ID_RE), key: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), expiresAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerGrant = z.infer<typeof CloudServerGrantSchema>;
 
@@ -889,7 +909,8 @@ export const CloudComputerRenameRequestSchema = z.object({ name: z.string().trim
 export const CloudOverviewSchema = z.object({
   account: CloudAccountSchema,
   computer: CloudComputerSchema,
-  teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional() })),
+  /** `brain`: the plan's bots run in the cloud itself, and this person may open them there (`POST /v1/brain/ticket` with its id). Absent: not */
+  teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), brain: z.boolean().optional().catch(undefined) })),
   failedTeams: z.array(z.string()).optional(),
   /**
    * The person's computers beyond their first (`computer` above stays the first). Absent from a backend from before
@@ -1129,9 +1150,10 @@ export const CloudAccountViewSchema = z.object({
   signingIn: z.boolean().optional(),
   /**
    * The teams this person is in, each with its shared computer as last read and whether this Mac is paired to it
-   * (the switcher shows This Mac / My cloud / each team by name). Absent from a core from before teams.
+   * (the switcher shows This Mac / My cloud / each team by name). `brain`: its bots run in the cloud itself, opened
+   * there with no pairing (`CloudOverview.teams`). Absent from a core from before teams.
    */
-  teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), paired: z.boolean() })).optional(),
+  teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), paired: z.boolean(), brain: z.boolean().optional().catch(undefined) })).optional(),
   /**
    * The person's computers beyond their first (`computer` above), each as last read and whether this Mac is paired
    * to it. Absent from a core from before more computers, and where the backend lists none.
@@ -1178,6 +1200,7 @@ export const CloudServerConnectionSchema = z.object({
   computer: z.string(),
   room: z.string().regex(ROOM_ID_RE), key: z.string(), token: z.string(), deviceId: z.string(), hostName: z.string(),
   role: z.enum(['owner', 'full']), pairedAt: Ms,
+  relay: RelayUrl.optional(),
 });
 export type CloudServerConnection = z.infer<typeof CloudServerConnectionSchema>;
 
@@ -1258,6 +1281,9 @@ export const CloudGatewayMethods = {
   'cloudAccount.start': { params: z.object(Target), result: CloudComputerSchema },
   'cloudAccount.notices': { params: z.object({ after: z.number().int().nonnegative(), ...Target }), result: CloudNoticesSchema },
   'cloudAccount.accessLog': { params: z.object(Target), result: CloudAccessLogSchema },
+  /** the account's Usage Credits (`credits.ts`), and their history newest first; null: it has none to show */
+  'cloudAccount.credits': { params: z.object({}), result: CreditsSchema.nullable() },
+  'cloudAccount.creditsHistory': { params: z.object({ cursor: z.string().max(200).optional() }), result: CreditsHistorySchema },
   /** wakes a live computer for "Download my bots"; refused on hold or after the plan ended (`on_hold` / `export_only`) */
   'cloudAccount.exportStart': { params: z.object(Target), result: CloudComputerSchema },
   /** the computer's saved copies, newest first (owners; a team's admins) */
@@ -1304,8 +1330,8 @@ export const CloudGatewayMethods = {
 export const CloudGatewayEvents = {
   /** the view changed (a poll, a sign-in, a checkout landing) */
   'cloudAccount.updated': CloudAccountViewSchema,
-  /** a cloud notice while the window is hidden (§5.8 item 8): the Mac raises an OS notification */
-  'cloudAccount.notice': CloudNoticeSchema,
+  /** a cloud notice (§5.8 item 8): the Mac raises an OS notification while the window is hidden */
+  'cloudAccount.notice': z.union([CloudSaidSchema, CloudNoticeSchema]),
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------

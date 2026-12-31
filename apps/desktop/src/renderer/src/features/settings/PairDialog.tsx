@@ -1,5 +1,6 @@
 import { Button, Dialog } from '../../components/ui';
 import { useThisComputer } from '../cloud/thisComputer';
+import { useDevicesCloud } from '../devices/devicesPage';
 import { PairingView } from './PairingView';
 import { machineParams, useT } from '../../lib/i18n';
 
@@ -11,18 +12,18 @@ import { machineParams, useT } from '../../lib/i18n';
 export function PairDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const computer = useThisComputer();
+  const cloudItself = useDevicesCloud();
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="sm"
       title={t('prefs.pair.title')}
-      description={computer.remote ? t('prefs.pair.remote.desc', { name: computer.name }) : t('prefs.pair.desc')}
       footer={<Button variant="primary" data-autofocus onClick={onClose}>{t('prefs.common.done')}</Button>}
     >
       {computer.remote ? (
-        <p className="pt-2 pb-1 text-copy leading-relaxed text-fg-2">
-          {t('prefs.pair.remote.body', { name: computer.name, ...machineParams() })}
+        <p className="pt-2 pb-1 text-copy text-fg-2">
+          {cloudItself ? t('devices.signedIn.none') : t('prefs.pair.remote.body', { name: computer.name, ...machineParams() })}
         </p>
       ) : <PairingView className="pt-2 pb-1" />}
     </Dialog>

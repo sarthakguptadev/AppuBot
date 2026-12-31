@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudComputer, CloudSubscription, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import {
-  EXTRA_COMPUTERS_MAX, cloudPhase, computerAsView, extraComputers, firstComputerName, heldComputers, launchComputer, mayAddComputer,
-  savedCloudComputer, viewOfSlot, workingClouds,
+  EXTRA_COMPUTERS_MAX, cloudPhase, computerAsView, extraComputers, firstComputerName, hasComputer, heldComputers, launchCloud, launchComputer, mayAddComputer, onBrain, ownCloudPaused, ownCloudState, planAlone, planPaused,
+  savedCloudComputer, teamAsView, viewOfSlot, workingClouds,
 } from './cloudPhase';
 
 const NOW = Date.UTC(2026, 10, 15);
@@ -60,6 +60,90 @@ describe('workingClouds', () => {
     expect(workingClouds(view({ signedIn: false }))).toEqual([]);
     expect(workingClouds(null)).toEqual([]);
     expect(workingClouds(teamOnly(team('acme', 'none')))).toEqual([]);
+  });
+});
+
+describe('a plan with no computer', () => {
+  const on = (s: Partial<CloudSubscription> = {}, more: object = {}) => cloudPhase({ ...view({ state: 'none', sub: s }), brain: true, ...more }, NOW);
+  it('is the plan it is while its bots run in the cloud itself', () => {
+    expect(on()).toBe('running');
+    expect(on({ cancelAtPeriodEnd: true })).toBe('ending');
+    expect(on({ status: 'past_due' })).toBe('past-due');
+    expect(cloudPhase({ ...view({ state: 'none', sub: null }), brain: true }, NOW)).toBe('no-plan');
+    expect(cloudPhase(teamAsView(view(), { ...team('acme', 'none'), brain: true }), NOW)).toBe('running');
+  });
+  it('says a payment on hold, which stops them, and has no computer to open', () => {
+    const held = view({ state: 'none', sub: { status: 'on_hold' } });
+    expect(cloudPhase(held, NOW)).toBe('on-hold');
+    expect(workingClouds(held)).toEqual([]);
+    expect(hasComputer(held)).toBe(false);
+  });
+  it('is none yet where a computer is still to be made', () => { expect(cloudPhase(view({ state: 'none' }), NOW)).toBe('no-plan'); });
+});
+
+describe('a plan with no computer, paused by its payment or its end', () => {
+  const held = view({ state: 'none', sub: { status: 'on_hold' } });
+  const ended = { ...view({ state: 'none', sub: null, status: 'ended' }), account: { ...view({ sub: null, status: 'ended' }).account!, exportUntil: NOW + DAY } };
+  it('is known by its plan, never where a computer stands behind it', () => {
+    expect(planPaused(held, NOW)).toBe('on-hold');
+    expect(planPaused(ended, NOW)).toBe('export-only');
+    expect(planPaused(ended, NOW + 2 * DAY)).toBeNull();
+    for (const v of [view({ state: 'on-hold', sub: { status: 'on_hold' } }), view({ state: 'export-only' }), view({ state: 'none' }), view({ state: 'none', sub: null }), { ...held, signedIn: false }, null]) expect(planPaused(v, NOW)).toBeNull();
+  });
+  it('still opens as the person’s own cloud, to say so, and keeps its saved chats', () => {
+    expect(onBrain(held)).toBe(true);
+    expect(onBrain(view({ state: 'on-hold', sub: { status: 'on_hold' } }))).toBe(false);
+    expect(launchCloud(held, null, { web: true, wire: onBrain(held) })).toEqual({});
+    expect(launchCloud(held, 'cloud', { web: false, wire: onBrain(held) })).toEqual({});
+    expect(ownCloudState(held)).toBe('running');
+    expect(ownCloudState({ ...view({ state: 'none' }), brain: true })).toBe('running');
+    expect(ownCloudState(view({ state: 'none' }))).toBeNull();
+    expect(ownCloudState(view({ state: 'on-hold' }))).toBe('on-hold');
+  });
+  it('a computer on hold opens to say so too, once paired with this app and with nothing else to work on', () => {
+    const onHold = view({ state: 'on-hold', sub: { status: 'on_hold' } });
+    expect(ownCloudPaused(onHold, NOW)).toBe('on-hold');
+    expect(ownCloudPaused(held, NOW)).toBe('on-hold');
+    expect(ownCloudPaused(ended, NOW)).toBe('export-only');
+    for (const v of [view(), view({ sub: { status: 'past_due' } }), view({ state: 'export-only' }), view({ state: 'suspended' }), { ...onHold, brain: true }, { ...onHold, signedIn: false }, null]) expect(ownCloudPaused(v, NOW)).toBeNull();
+    expect(launchCloud(onHold, null, { web: true, wire: false })).toEqual({});
+    expect(launchCloud(onHold, 'cloud', { web: false, wire: false })).toEqual({});
+    expect(launchCloud(onHold, 'local', { web: false, wire: false })).toBeNull();
+    expect(launchCloud({ ...onHold, paired: false }, null, { web: true, wire: false })).toBeNull();
+    expect(launchCloud({ ...onHold, teams: [team('acme', 'running')] }, 'cloud', { web: true, wire: false })).toEqual({ team: 'acme' });
+    expect(launchCloud(view({ state: 'export-only' }), null, { web: true, wire: false })).toBeNull();
+  });
+  it('is the plan alone, whatever its payment says', () => {
+    expect(planAlone(held)).toBe(true);
+    expect(planAlone(view())).toBe(false);
+    expect(planAlone(view({ state: 'none', sub: null }))).toBe(false);
+  });
+});
+
+describe('launchCloud, with the person’s own cloud and a shared plan’s both the brain', () => {
+  const view = (plan: boolean, more: object = {}) => ({ signedIn: true, paired: false, brain: true, account: { id: 'acc', ...(plan ? { subscription: { status: 'active', plan: 'pro' } } : {}) }, teams: [{ team: { id: 'sam', name: 'Sam' }, paired: false, brain: true }], ...more }) as never;
+  const app = { web: false, wire: true };
+  const web = { web: true, wire: true };
+
+  it('opens the one used last; else that of their own plan; else the shared one', () => {
+    for (const o of [app, web]) {
+      expect(launchCloud(view(true), 'cloud:sam', o)).toEqual({ team: 'sam' });
+      expect(launchCloud(view(false), 'cloud', o)).toEqual({});
+      expect(launchCloud(view(true), null, o)).toEqual({});
+      expect(launchCloud(view(false), null, o)).toEqual({ team: 'sam' });
+      expect(launchCloud(view(false, { brain: undefined }), 'cloud', { ...o, wire: false })).toEqual({ team: 'sam' });
+    }
+  });
+
+  it('never opens the shared one in place of their own while that is still being asked', () => {
+    expect(launchCloud(view(true), null, { web: false, wire: false })).toBeNull();
+  });
+
+  it('their own alone: the web app always opens on it, the desktop app when it was used last', () => {
+    const alone = view(false, { teams: [] });
+    expect(launchCloud(alone, null, web)).toEqual({});
+    expect(launchCloud(alone, 'cloud', app)).toEqual({});
+    expect(launchCloud(alone, null, app)).toBeNull();
   });
 });
 
@@ -161,6 +245,8 @@ describe('more computers of the person’s own', () => {
     for (const accountStatus of ['on_hold', 'suspended', 'ended'] as const) expect(mayAddComputer(withExtras([], { accountStatus }))).toBe(false);
     expect(mayAddComputer({ ...withExtras([]), signedIn: false })).toBe(false);
     expect(mayAddComputer(null)).toBe(false);
+    // its plan starts computers for its bots itself
+    expect(mayAddComputer({ ...withExtras([]), brain: true })).toBe(false);
     // the most a person may hold
     const full = withExtras(Array.from({ length: EXTRA_COMPUTERS_MAX }, (_, i) => extra(`ws_${i}`)));
     expect(heldComputers(full)).toBe(5);

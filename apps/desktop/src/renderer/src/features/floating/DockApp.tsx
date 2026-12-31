@@ -4,11 +4,12 @@
 // click closes it; what was typed waits for the bot's next opening.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { foldRoutineRuns, routineOf, sentBubble, type RosterRow, type TranscriptItem } from '@appubot/chat-core';
+import { foldRoutineRuns, routineOf, type RosterRow, type TranscriptItem } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import type { Message } from '@appubot/protocol';
 import { ArrowUp, ExternalLink, X } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, ChatSkeleton, Icon, Tooltip, cn } from '../../components/ui';
+import { useBotFill } from '../../lib/botFill';
 import { call, loadConversation, sendMessage } from '../../lib/actions';
 import { isComposingKey, isSendKey } from '../../lib/appearance';
 import { useGatewayBoot } from '../../lib/boot';
@@ -18,7 +19,6 @@ import { useThemeSync } from '../../lib/theme';
 import { useWorkMood } from '../../lib/workMood';
 import { t, useT } from '../../lib/i18n';
 import { AgentTurn } from '../chat/AgentTurn';
-import { EmptyThread } from '../chat/EmptyThread';
 import { RoutineFoldLine, RoutinePromptLine } from '../chat/RoutineLines';
 import { UserMessage } from '../chat/UserMessage';
 import { DraftStore } from '../chat/drafts';
@@ -101,7 +101,7 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const tone = sentBubble(bot.color);
+  const tone = useBotFill(bot.color);
   const roundStyle = { backgroundColor: tone.fill, color: tone.ink };
 
   useEffect(() => { if (threadId) void loadConversation(threadId); }, [threadId]);
@@ -156,9 +156,9 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[18px] bg-gradient-to-t from-[var(--ab-content)] to-transparent" />
         </div>
       ) : state === 'empty' ? (
-        <EmptyThread bot={bot} />
+        <div className="flex-1" />
       ) : state === 'loading' ? (
-        <div className="flex flex-1 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>
+        <ChatSkeleton className="min-h-0 flex-1 justify-end overflow-hidden px-3 pb-3" />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="text-ui text-muted">{t('app.error.loadThread')}</span>

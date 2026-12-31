@@ -35,14 +35,15 @@ export function mayStream(o: { cloud: CloudPhase; conn: LinkConn; linkError?: st
   return !(ASLEEP.includes(o.cloud) && o.conn !== 'connected');
 }
 
-/** The card's state and words. */
-export function screenCard(o: { cloud: CloudPhase; conn: LinkConn; linkError?: string; phase: ScreenPhase; why?: string }): ScreenCard {
+/** The card's state and words. `stopped`: why a computer on demand isn't there (it didn't start, its files didn't load, its time is used up), in the cloud's own words; `step`: what one on its way is doing. */
+export function screenCard(o: { cloud: CloudPhase; conn: LinkConn; linkError?: string; phase: ScreenPhase; why?: string; stopped?: string; step?: string }): ScreenCard {
   if (linkFailed(o.conn, o.linkError)) return { kind: 'unreachable', title: t('cloud.screen.cantReach'), line: o.linkError || t('cloud.screen.noAnswer') };
+  if (o.stopped) return { kind: 'unreachable', title: o.stopped };
   if (o.phase === 'failed') return { kind: 'unreachable', title: t('cloud.screen.cantReachScreen'), line: o.why || t('cloud.screen.didntOpen') };
   if (o.phase === 'connected') return { kind: 'live', title: t('cloud.screen.live') };
   if (o.phase === 'paused') return { kind: 'paused', title: t('cloud.screen.pausedTitle'), line: t('cloud.screen.paused') };
   if (o.phase === 'reconnecting') return { kind: 'reconnecting', title: t('common.reconnecting') };
-  if (o.phase === 'waking' || o.cloud === 'waking' || o.conn === 'connecting' || o.conn === 'reconnecting') return { kind: 'waking', title: t('cloud.screen.wakingUp') };
+  if (o.phase === 'waking' || o.cloud === 'waking' || o.conn === 'connecting' || o.conn === 'reconnecting') return { kind: 'waking', title: o.step ?? t('cloud.screen.wakingUp') };
   if (o.phase === 'linking' || o.phase === 'connecting') return { kind: 'connecting', title: t('cloud.screen.connecting') };
   if (ASLEEP.includes(o.cloud) && o.conn !== 'connected') return { kind: 'asleep', title: t('cloud.screen.asleep'), line: t('cloud.screen.wakeToWatch') };
   return { kind: 'connecting', title: t('cloud.screen.connecting') };

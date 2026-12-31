@@ -70,6 +70,52 @@ async function launched(state: FakeCloudState): Promise<number> {
 }
 
 describe('backend requests made by the Mac’s cloud account', () => {
+  it('the billing page opened on a failed payment is waited for as a checkout is; opened otherwise it isn’t', async () => {
+    /** the reads a minute with the page open makes beyond an ordinary one */
+    const more = async (state: FakeCloudState): Promise<number> => {
+      await launched(state);
+      await tick(5 * MIN);
+      let start = requests();
+      await tick(MIN);
+      const usual = requests() - start;
+      await acc.portal();
+      start = requests();
+      await tick(MIN);
+      return requests() - start - usual;
+    };
+    expect(await more('on-hold')).toBeGreaterThanOrEqual(3);
+    acc.shutdown();
+    expect(await more('running')).toBeLessThanOrEqual(1);
+  });
+
+  it('after a checkout: read every 15 s for 3 minutes, then at once on each look at the window until the plan shows', async () => {
+    await launched('no-plan');
+    // (the fake's own checkout pays by itself)
+    Object.assign((acc as unknown as { api: object }).api, { checkout: async () => ({ checkoutUrl: 'https://pay.test', sessionId: 's' }) });
+    await acc.checkout({ plan: 'pro', interval: 'monthly' });
+    let start = requests();
+    await tick(3 * MIN);
+    expect(requests() - start).toBeGreaterThanOrEqual(10);
+    expect(requests() - start).toBeLessThanOrEqual(13);
+    await tick(MIN);
+    start = requests();
+    await tick(20 * MIN);
+    expect(requests() - start).toBe(0);
+    // back from the browser, twice within a minute: both looks read, and the timer reads quickly again
+    await win.focus();
+    await tick(5_000);
+    await win.focus();
+    expect(requests() - start).toBe(2);
+    await tick(MIN);
+    expect(requests() - start).toBeGreaterThanOrEqual(5);
+    // the payment is through: a look is an ordinary one again
+    const real = (acc as unknown as { view: { account: object } }).view;
+    real.account = { ...real.account, plan: 'pro', subscription: { plan: 'pro', interval: 'monthly', status: 'active', periodEnd: 0 } };
+    start = requests();
+    await win.focus();
+    expect(requests() - start).toBe(0);
+  });
+
   it('idle 5 min with the window in front: one read every two minutes', async () => {
     const start = await launched('running');
     await tick(5 * MIN);

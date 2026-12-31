@@ -154,6 +154,13 @@ describe('priming a fresh session', () => {
     expect(p.endsWith('The user’s new message:')).toBe(true);
     expect(conversationPreface([], { botName: 'Appu' })).toBeNull();
   });
+
+  it('gives each file its id where the agent can open one by it', () => {
+    const file = (id: string, name: string): Part => ({ type: 'file', file: { id, name, mimeType: 'text/plain', size: 1, url: `/files/${id}` } });
+    const list = [msg('user', 1, [text('Read this'), file('file_a', 'a.txt')]), msg('agent', 2, [text('Here.'), file('file_b', 'b.txt')])];
+    expect(conversationPreface(list, { botName: 'Appu', fileIds: true })).toMatch(/\[attached: a\.txt, id file_a\][^]*\[sent file: b\.txt, id file_b\]/);
+    expect(conversationPreface(list, { botName: 'Appu' })).not.toContain('file_a');
+  });
 });
 
 describe('transcriptText voice parts', () => {

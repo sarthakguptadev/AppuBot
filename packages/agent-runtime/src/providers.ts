@@ -318,15 +318,16 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones). `sessionSettings` are switches of
  * Claude Code's own settings the caller starts the session with (`CreateSessionOptions.sessionSettings`); what AppuBot
  * sets itself wins over them. `floorHook`: the command line of AppuBot's floor hook (the bridge's `--floor-hook`).
+ * `options`: more of Claude Code's session options (`Hands.start`).
  */
-export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>, floorHook?: string): Record<string, unknown> | undefined {
+export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>, floorHook?: string, options?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (providerBase(spec.id) !== 'claude-code') return undefined;
   // AppuBot AI (the launch bonus) pays for Sonnet and Haiku only, each at its own context window: the older Fable and
   // Opus rows aren't added, nor a model's row for a wider window
   const settings = spec.id === APPUBOT_AI_PROVIDER_ID ? claudeSessionSettings((model) => creditModelAllowed(model) && !model.endsWith(']')) : claudeSessionSettings();
   // AppuBot's floor as a pre-tool hook: Claude Code runs it before every shell command, in Auto and Bypass too
   const hooks = floorHook ? { hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: floorHook, timeout: 10 }] }] } } : {};
-  return { claudeCode: { options: { settings: { ...sessionSettings, ...settings, ...hooks } } } };
+  return { claudeCode: { options: { ...options, settings: { ...sessionSettings, ...settings, ...hooks } } } };
 }
 
 /** Default interactive login command per provider (used when the agent did not advertise terminal auth). */

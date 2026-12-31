@@ -511,6 +511,23 @@ describe('AppuBot Connect', () => {
     expect(relay2.hostDials).toBe(2);
   });
 
+  it('refused for want of a pass it waits, until it is told that one can be had', async () => {
+    const relay = await newRelay();
+    const core = makeCore(newRoot(), relay);
+    await core.start();
+    await core.services.devices.startPairing(120);
+    await until(() => core.services.connect.info().state === 'up');
+    for (const ws of relay.hosts.values()) ws.close(4011, 'ticket_required');
+    await until(() => core.services.connect.info().state === 'error');
+    const dials = relay.hostDials;
+    core.services.connect.nudge('woke up');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(relay.hostDials).toBe(dials);
+    core.services.connect.nudge('the plan has a place for it', true);
+    await until(() => core.services.connect.info().state === 'up');
+    expect(relay.hostDials).toBe(dials + 1);
+  });
+
   it('runs only while this computer is signed in to AppuBot', async () => {
     const relay = await newRelay();
     const root = newRoot();

@@ -1,12 +1,18 @@
 // Groups of bots (protocol groups.ts): reading a room, posting to it (shown at once as a copy until the computer's
 // message arrives: lib/events.ts swaps it by clientId), making and changing groups. The computer tells who is working
 // (`Group.working`) and what the bots say (`group.message`).
-import { currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
-import { rpc } from '../../lib/gateway';
-import { toastCallError } from '../../lib/actions';
+import { GROUP_FILES_FEATURE, currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
+import { gateway, rpc, serverHas, uploadTo } from '../../lib/gateway';
+import { filesDeleted } from '../../lib/deletedFiles';
+import { confirm, toastCallError } from '../../lib/actions';
+import { optimisticCall } from '../../lib/optimistic';
+import { closeChatTab, groupTab, tabShowing, tabsNow } from '../../components/layout/chatTabState';
 import { featureUsed } from '../../lib/analytics';
 import { byId, getState, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
+
+/** the computer on screen takes files into a room */
+export const roomTakesFiles = (): boolean => serverHas(GROUP_FILES_FEATURE);
 
 let seq = 0;
 
@@ -25,6 +31,7 @@ export async function loadGroup(groupId: string, chatId: string): Promise<boolea
   try {
     // a computer from before group threads has only the first, whose id is the group's: it takes no chatId
     const r = await rpc('groups.history', { id: groupId, ...(chatId !== groupId ? { chatId } : {}), limit: FIRST_PAGE });
+    filesDeleted(r.deletedFiles ?? []);
     setState((st) => {
       const locals = (st.groupMessages[chatId] ?? []).filter((m) => m.id.startsWith('local:') && !r.messages.some((x) => x.clientId && x.clientId === m.clientId));
       return {
@@ -44,6 +51,7 @@ export async function loadOlderGroup(groupId: string, chatId: string): Promise<b
   if (!s.groupMore[chatId] || !oldest) return false;
   try {
     const r = await rpc('groups.history', { id: groupId, ...(chatId !== groupId ? { chatId } : {}), before: oldest.createdAt, limit: OLDER_PAGE });
+    filesDeleted(r.deletedFiles ?? []);
     setState((st) => {
       const list = st.groupMessages[chatId] ?? [];
       const known = new Set(list.map((m) => m.id));
@@ -57,18 +65,25 @@ export async function loadOlderGroup(groupId: string, chatId: string): Promise<b
 }
 
 /**
- * Post to one of the group's threads: shown at once, sent behind. False when the computer didn't take it: the copy
- * goes and the words go back to the composer.
+ * Post to one of the group's threads: shown at once, sent behind, its files first. False when the computer didn't take
+ * it: the copy goes, and the words and files go back to the composer.
  */
-export async function sendGroupMessage(groupId: string, chatId: string, text: string): Promise<boolean> {
+export async function sendGroupMessage(groupId: string, chatId: string, text: string, files: readonly File[] = []): Promise<boolean> {
   const body = text.trim();
-  if (!body) return false;
+  if (!body && !files.length) return false;
   const clientId = `local:g${Date.now().toString(36)}${(seq++).toString(36)}`;
   const at = chatId !== groupId ? { chatId } : {};
-  const copy: GroupMessage = { id: clientId, groupId, ...at, from: { kind: 'user' }, text: body, mentions: [], hop: 0, clientId, createdAt: Date.now() };
+  const copy: GroupMessage = { id: clientId, groupId, ...at, from: { kind: 'user' }, text: body, ...(files.length ? { files: files.map((f, i) => ({ id: `${clientId}:${i}`, name: f.name, mimeType: f.type || 'application/octet-stream', size: f.size, url: '' })) } : {}), mentions: [], hop: 0, clientId, createdAt: Date.now() };
   setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: [...(s.groupMessages[chatId] ?? []), copy] } }));
   try {
-    const m = await rpc('groups.send', { id: groupId, ...at, text: body, clientId });
+    let m: GroupMessage;
+    if (files.length) {
+      // the room's own computer: another may be on screen by the time its files are up
+      const to = gateway();
+      const attachments: { id: string }[] = [];
+      for (const f of files) attachments.push({ id: (await uploadTo(to, f, f.name)).id });
+      m = await to.call('groups.send', { id: groupId, ...at, text: body, attachments, clientId });
+    } else m = await rpc('groups.send', { id: groupId, ...at, text: body, clientId });
     featureUsed('groups');
     setState((s) => ({ groupMessages: { ...s.groupMessages, [chatId]: (s.groupMessages[chatId] ?? []).map((x) => (x.id === clientId ? m : x)).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i) } }));
     return true;
@@ -160,14 +175,23 @@ export async function updateGroup(id: string, patch: MethodParams<'groups.update
   }
 }
 
+/** Group `id`'s room on screen moves on: its tab closes and the one beside it shows, or, its only tab, the bot behind it. */
+function leaveGroup(id: string): void {
+  const s = getState();
+  if (s.selectedGroupId !== id) return;
+  const tab = tabShowing(groupTab(id));
+  if (!s.mainPage && tab && tabsNow(s).ids.some((x) => x !== tab)) closeChatTab(tab);
+  else setState({ selectedGroupId: null });
+  if (s.narrow) ui.showList();
+}
+
+/** Ask, then delete a group: gone at once with its room, back in the list if refused. */
 export function deleteGroup(g: Group): void {
-  ui.openModal({
-    kind: 'confirm', title: t('groups.delete.title', { name: g.name }), body: t('groups.delete.body'), confirmLabel: t('common.delete'), danger: true,
-    onConfirm: async () => {
-      try {
-        await rpc('groups.delete', { id: g.id });
-        setState((s) => ({ groups: s.groups.filter((x) => x.id !== g.id), ...(s.selectedGroupId === g.id ? { selectedGroupId: null } : {}) }));
-      } catch (e) { toastCallError(e, t('groups.error.delete')); }
+  confirm({
+    title: t('groups.delete.title', { name: g.name }), body: t('groups.delete.body'), confirmLabel: t('common.delete'), danger: true,
+    onConfirm: () => {
+      leaveGroup(g.id);
+      void optimisticCall('groups.delete', { id: g.id }, [{ kind: 'remove', coll: 'groups', id: g.id }], { errorTitle: t('groups.error.delete') });
     },
   });
 }

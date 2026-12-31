@@ -126,10 +126,12 @@ const isHiddenTool = (p: ToolCallPart) => p.title === 'ToolSearch';
 
 /**
  * A message as transcript text: what was said, each tool call as one line, a question with its answer, and only
- * the names of images and files (never their bytes). Empty when nothing worth repeating is left.
+ * the names of images and files (never their bytes; `fileIds`: with each file's id). Empty when nothing worth repeating
+ * is left.
  */
-export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'error'>): string {
+export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'error'>, o: { fileIds?: boolean } = {}): string {
   const out: string[] = [];
+  const named = (f: { id: string; name: string }): string => (o.fileIds ? `${f.name}, id ${f.id}` : f.name);
   let tools = 0;
   let moreTools = 0;
   const flushMore = () => { if (moreTools) { out.push(`  · …and ${moreTools} more tool call${moreTools === 1 ? '' : 's'}`); moreTools = 0; } };
@@ -153,7 +155,7 @@ export function transcriptText(m: Pick<Message, 'role' | 'parts' | 'status' | 'e
         break;
       case 'file':
         flushMore();
-        out.push(m.role === 'user' ? `[attached: ${p.file.name}]` : `[sent file: ${p.file.name}]`);
+        out.push(m.role === 'user' ? `[attached: ${named(p.file)}]` : `[sent file: ${named(p.file)}]`);
         break;
       case 'page':
         flushMore();
@@ -227,6 +229,8 @@ function stamp(ts: number): string {
 export interface PrefaceOptions extends RecentOptions {
   /** the bot's name, used for its own lines */
   botName: string;
+  /** each file with its id, for an agent whose tools open a file of the chat by it */
+  fileIds?: boolean;
 }
 
 /**
@@ -243,7 +247,7 @@ export function conversationPreface(messages: readonly Message[], o: PrefaceOpti
     const first = turn[0]!;
     const head = `[${stamp(first.createdAt)}]`;
     turn.forEach((m, i) => {
-      const text = transcriptText(m);
+      const text = transcriptText(m, o);
       if (!text) return;
       // another bot's answer to a hand-off in this chat (`Message.from`) under its own name
       const who = m.role === 'user' ? 'User' : m.from?.name ?? o.botName;

@@ -1,7 +1,7 @@
 <h1 align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-dark.svg">
-  <img src="assets/readme/header-light.svg" alt="AppuBot: a team of AI bots that use the apps on your own computer" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/header-dark.webp">
+  <img src="assets/readme/header-light.webp" alt="AppuBot" width="820">
 </picture>
 </h1>
 
@@ -9,11 +9,8 @@
 
 **The open source Grok Bot alternative: a team of AI bots that use the apps on your own computer.**
 
-<p>
-A free, open source alternative to Grok Bot, OpenAI dots, Meta Muse and Cue by Manus for Mac, Windows and Linux.<br>
-It runs on the Claude, ChatGPT, Cursor, Grok or Copilot account you already have,<br>
-works on your own computer or around the clock in AppuBot Cloud, and answers you on Telegram, WhatsApp, Slack, Discord or iMessage.
-</p>
+Give a bot a job in plain words. It opens your apps, does the work and sends back the result.<br>
+It runs on the Claude, ChatGPT, Cursor, Grok or Copilot plan you already have.
 
 <p>
 <a href="https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/mac-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/mac-light.png" alt="Download for macOS" height="56"></picture></a>
@@ -25,381 +22,158 @@ works on your own computer or around the clock in AppuBot Cloud, and answers you
 <a href="https://play.google.com/store/apps/details?id=com.appubot.app"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/googleplay-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/googleplay-light.png" alt="Get it on Google Play" height="56"></picture></a>
 </p>
 
-</div>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/plans-dark.svg">
-  <img src="assets/readme/plans-light.svg" alt="AppuBot runs on the plan you already have: Claude, ChatGPT, Cursor, Grok, GitHub Copilot or OpenCode. No new subscription and no API keys" width="100%">
-</picture>
-
-<div align="center">
-
-<sub>These names say what AppuBot works with, nothing more. AppuBot is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, xAI, GitHub or Anomaly, or by the maker of any other product named on this page. Their names and trademarks belong to them.</sub>
+<sub>Free to download · no account, no card · AppuBot Cloud from $19 a month · open source</sub>
 
 <p>
 <a href="https://github.com/sarthakguptadev/AppuBot/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/version-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/version-light.png" alt="Latest version" height="30"></picture></a>
 <a href="https://github.com/sarthakguptadev/AppuBot/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/downloads-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/downloads-light.png" alt="Downloads" height="30"></picture></a>
 <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/license-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/license-light.png" alt="Licence: Apache 2.0" height="30"></picture></a>
 <a href="https://x.com/appudotbot"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/x-appubot-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/x-appubot-light.png" alt="@appudotbot on X" height="30"></picture></a>
-<a href="https://x.com/sarthakguptadev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/x-sarthakguptadev-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/x-sarthakguptadev-light.png" alt="@sarthakguptadev, the maker, on X" height="30"></picture></a>
 <a href="https://github.com/sponsors/sarthakguptadev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/sponsor-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/sponsor-light.png" alt="Sponsor AppuBot on GitHub" height="30"></picture></a>
 </p>
 
-<p>
-<a href="https://appu.bot">appu.bot</a> &nbsp;·&nbsp;
-<a href="https://appu.bot/pricing">AppuBot Cloud</a> &nbsp;·&nbsp;
-<a href="https://appu.bot/compare">Compare</a> &nbsp;·&nbsp;
-<a href="https://appu.bot/compare/grok-bot">Open source Grok Bot alternative, compared</a> &nbsp;·&nbsp;
-<a href="https://appu.bot/faq">FAQ</a>
-</p>
-
-<sub>Free forever on your computer · no card · AppuBot Cloud from $19 a month · open source</sub>
-
-<sub>AppuBot is an open source Grok Bot alternative: a free alternative to <b>Grok Bot</b>, <b>OpenAI dots</b>, <b>Meta Muse</b> and <b>Cue by Manus</b>, and to <b>MausBot</b>, <b>OpenBot</b>, <b>OpenClaw</b>, <b>Hermes Agent</b>, <b>Manus</b> and <b>Claude Cowork</b>: bring your own AI (Claude Code, Codex, Cursor, Grok, GitHub Copilot or OpenCode), local-first, with computer use in your real apps. An independent project, not affiliated with xAI, OpenAI, Meta or Manus.</sub>
+[Website](https://appu.bot) · [Download](#download) · [Cloud](#appubot-cloud) · [Compare](#how-it-compares) · [Questions](#questions) · [Build it](#build-from-source)
 
 </div>
 
-<br>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/app-phone-dark.webp">
+  <source media="(max-width: 600px)" srcset="assets/readme/app-phone-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/app-dark.webp">
+  <img src="assets/readme/app-light.webp" alt="The AppuBot app: five bots in the Launch team room get a Friday launch ready together" width="100%">
+</picture>
 
-<img src="assets/readme/app.svg" alt="The AppuBot app: Appu, Ledger, Scout, Pixel and Echo in the sidebar, and the Launch team room where they get a Friday launch ready together" width="100%">
-<p align="center"><sub>Five bots in one room get a launch ready: the thread, the graphic, the ad budget and the creators.</sub></p>
+## What it does
 
-## Contents
+- **Works in your real apps.** A bot clicks, types and scrolls in Excel, Numbers, Safari, your accounting software or any app with a window. You see its cursor and can take over any time.
+- **A whole team.** Make as many bots as you like, each with its own name, look, job, memory and AI. Put several in a room and they hand work to each other.
+- **Learns by watching.** Do a task once while AppuBot watches. The bot saves it as a skill and does it the same way next time.
+- **Works on a schedule.** An inbox digest every weekday at 9, a report every Monday.
+- **Answers where you are.** The phone apps, Telegram, WhatsApp, Slack, Discord, iMessage, or a voice call.
+- **Connects your accounts.** Gmail, Notion, Slack, GitHub, Google Calendar and about 1,900 more. You choose which bots get each one.
+- **Takes files, sends files.** Receipts, PDFs, spreadsheets and voice notes in; reports, invoices and charts out.
 
-- **Start here:** [Get started in 3 steps](#get-started-in-3-steps) · [Download](#download) · [What AppuBot does](#what-appubot-does)
-- **See it work:** [What you can ask](#what-you-can-ask) · [A day with AppuBot](#a-day-with-appubot)
-- **Learn more:** [How it works](#how-it-works) · [Your AI, your choice](#your-ai-your-choice) · [Telegram](#talk-to-your-bots-on-telegram) · [Safety and privacy](#safety-and-privacy) · [AppuBot Cloud](#appubot-cloud)
-- **Decide:** [AppuBot vs Grok Bot, OpenAI dots and Meta Muse](#appubot-vs-grok-bot-openai-dots-and-meta-muse) · [Questions](#questions)
-- **For developers:** [Download or build it yourself?](#download-or-build-it-yourself) · [Build from source](#build-from-source) · [Partners](#partners) · [Contributing](#contributing) · [Licence](#licence)
+Things people ask for:
 
-## Get started in 3 steps
-
-A free account, no card, no terminal and no API keys.
-
-| Step | What to do |
-| :---: | --- |
-| **1** | **Download AppuBot** for your computer: [Mac (Apple silicon)](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.dmg) · [Mac (Intel)](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-x64.dmg) · [Windows](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-Setup-x64.exe) · [Linux](#download). Open it like any other app. |
-| **2** | **Pick your AI.** AppuBot finds the Claude Code, Codex, Copilot, Cursor, Grok or OpenCode account you're already signed in to. Not signed in yet? Sign in from the app. |
-| **3** | **Say what you need.** Appu, your first bot, is ready. Type or talk: *"Rename the photos in Downloads by the date they were taken."* |
-
-That's it. Add more bots, teach them tasks, give them routines and connect Telegram whenever you like. AppuBot keeps itself up to date.
-
-## What AppuBot does
-
-AppuBot gives you a team of AI bots, each with its own name, job and AI. They run on your own computer, where your files and signed-in apps already are, or in AppuBot Cloud when you want them working while yours is off.
-
-<img src="assets/readme/work.svg" alt="Appu is asked for the October expense report, fixes the categories, rebuilds the PDF and sends the file back" width="100%">
-
-**Works in your real apps.** A bot opens an app and clicks, types and scrolls in its window: Excel, Numbers, Finder, Safari, your accounting software. Its cursor moves on your screen, so you can watch it work and take over any time. Appu rebuilds the October expense report and sends the PDF.
-
-<img src="assets/readme/apps.svg" alt="Apps the bots work in. On your computer: Excel, Numbers, Finder, Safari and any app with a window. Connected: Gmail, Google Calendar, Notion, Slack, GitHub, Google Drive, Linear and 1,700 more" width="100%">
-
-**Connected apps.** Gmail, Notion, Slack, GitHub, Google Calendar and 1,700 more, chosen per bot. Connect once, then choose which bots get each app.
-
-<img src="assets/readme/team.svg" alt="The Launch team room: Echo asks Pixel to put the graphic on the first post, Pixel does it, and Appu reports that everything is set for Friday" width="100%">
-
-**As many bots as you like.** Each with its own job, model, memory and chats. Put several in a room and they hand work to each other. Every bot gets its own name, look, job and AI.
-
-<img src="assets/readme/approvals.svg" alt="Appu wants to run a command that deletes a folder, and waits: Allow once, Always allow or Reject" width="100%">
-
-**Approvals, not surprises.** Anything important waits for your OK, however long you take. Changes, saved logins and risky commands wait for your OK.
-
-<img src="assets/readme/skills.svg" alt="Appu’s skills: Teach a task, a skill it was taught, one it wrote and one it has built in" width="100%">
-
-**Teach a task once.** Do it while AppuBot watches. Your bot saves it as a skill and does it the same way next time. Skills it learned by watching you, or wrote itself.
-
-<img src="assets/readme/routines.svg" alt="A routine: Morning inbox digest, weekdays at 9:00 AM. And Appu’s memory as a plain note you can open and change" width="100%">
-
-**Routines on a schedule.** Every hour, every weekday or whenever you choose. A morning inbox digest, every weekday at 9. **Memory you can read and edit.** Your rates, your accountant, how you like your replies. Plain notes you can open and change.
-
-And the rest:
-
-<table>
-<tr><td width="30%"><b>🔑 Your own AI account</b></td><td>Each bot runs on Claude Code, Codex (ChatGPT), GitHub Copilot, Cursor, Grok or OpenCode, with the account you're already signed in to. No new subscription and no API keys.</td></tr>
-<tr><td><b>💬 Message them from your chat apps</b></td><td>Each bot can be a Telegram bot of its own, and answer on WhatsApp, Slack, Discord and iMessage too. Text, photos, voice notes and files reach your computer; replies, questions and files come back in the chat.</td></tr>
-<tr><td><b>🎙️ Talk by voice</b></td><td>Voice mode, menu bar calls, dictation and Telegram voice notes, with speech handled on your own computer, or live calls through your ChatGPT plan.</td></tr>
-<tr><td><b>📎 Files in, files out</b></td><td>PDFs, spreadsheets, photos and recordings in; invoices, exports and charts out, in the app or on Telegram.</td></tr>
-<tr><td><b>💻 A terminal of its own</b></td><td>Bots can run commands, scripts and tools on your computer, with risky ones waiting for your OK.</td></tr>
-<tr><td><b>📱 Phone apps</b></td><td>Message your bots and watch them work from your iPhone or Android phone.</td></tr>
-<tr><td><b>☁️ AppuBot Cloud</b></td><td>Optional: your bots in the cloud, so routines and chat apps keep going while your laptop is off, with a computer whenever they need one and a live desktop you can watch or take over. From $19 a month.</td></tr>
-</table>
-
-## What you can ask
-
-Talk to a bot the way you'd talk to a colleague. A few things people hand over:
-
-<details open>
-<summary><b>💰 Money and paperwork</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Make the October expense report from the receipts in my Downloads folder."* | Reads each receipt, fills your expense sheet in Numbers or Excel, and sends you the PDF. |
-| *"Send invoices to every client I worked for this month."* | Fills your invoice template with your rates from memory, saves the PDFs and drafts the emails for your OK. |
-| *"Download this quarter's bank statements and put them in the Tax folder."* | Signs in with your saved login, after asking you, downloads each statement and files it by month. |
-| *"Which subscriptions did I pay for last month?"* | Goes through your statements or email receipts and gives you a list with totals. |
-
-
-</details>
-
-<details>
-<summary><b>📧 Email, calendar and messages</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Every weekday at 9, tell me what came in overnight that needs me."* | Runs a routine that reads your inbox and sends a short digest to the app or Telegram. |
-| *"Reply to the three people asking for a meeting and offer Tuesday afternoon."* | Checks your calendar, drafts each reply and waits for your OK before sending. |
-| *"Find the contract Priya sent in March and send it to my accountant."* | Searches your email, finds the attachment and sends it to the address it remembers. |
-
-
-</details>
-
-<details>
-<summary><b>🔍 Research</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Compare the five cheapest flights to Goa next Friday."* | Searches in your browser and gives you a table with times, prices and links. |
-| *"Find 20 cafés in Bangalore that might stock our coffee, with their Instagram."* | Searches the web and saves a spreadsheet you can open. |
-| *"Read these 12 PDFs and tell me what they say about refunds."* | Reads each file and answers with quotes and page numbers. |
-
-
-</details>
-
-<details>
-<summary><b>📣 Sales and marketing</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Write this week's launch thread and make the graphic."* | Drafts the posts, makes the image and puts both in the chat for you to post. |
-| *"Add everyone who signed up today to the CRM."* | Opens your CRM in its own window and types each one in. |
-| *"Each Monday, tell me how last week's ads did."* | Runs a routine that reads your ad dashboards and sends you the numbers. |
-
-
-</details>
-
-<details>
-<summary><b>🗂️ Files and your computer</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Rename the photos in Downloads by the date they were taken."* | Renames every file and tells you what changed. |
-| *"Turn this voice note into a to-do list."* | Listens to the recording and writes the list. |
-| *"Clean up my Desktop: put files into folders by type."* | Moves the files into folders and shows you where everything went. |
-
-
-</details>
-
-<details>
-<summary><b>👩‍💻 For developers</b></summary>
-
-
-| You say | Your bot |
-| --- | --- |
-| *"Fix the failing test and open a pull request."* | Runs your tests in its terminal, makes the fix and opens the pull request with your GitHub account. |
-| *"Every night, update the dependencies and tell me if anything breaks."* | Runs a routine and reports in the morning. |
-| *"Check the staging site in Safari and send me screenshots of anything broken."* | Clicks through the site in a real browser and sends what it finds. |
-
-</details>
-
-<sub>Examples of what people ask. What a bot can do depends on the AI it uses, the apps you've connected and what you allow.</sub>
-
-## A day with AppuBot
-
-| When | What happens |
-| --- | --- |
-| **9:00** | Appu's morning routine sends your inbox digest to Telegram while you're still at breakfast. |
-| **10:30** | On the bus, you send Ledger a photo of a receipt. It adds it to this month's expenses on your computer at home. |
-| **12:00** | Scout finishes the competitor research you asked for and drops the spreadsheet in the chat. |
-| **15:00** | Pixel wants to post the launch graphic. You get an approval on your phone and tap Allow. |
-| **18:00** | Your laptop is closed. With AppuBot Cloud, Echo keeps answering on Telegram and the evening routine still runs. |
+> *"Make the October expense report from the receipts in Downloads."*<br>
+> *"Every weekday at 9, tell me what came in overnight that needs me."*<br>
+> *"Find 20 cafés in Bangalore that might stock our coffee, with their Instagram."*<br>
+> *"Fix the failing test and open a pull request."*
 
 ## Download
 
-Always the newest version, straight from the [latest release](https://github.com/sarthakguptadev/AppuBot/releases/latest):
+1. **Install AppuBot** and open it.
+2. **Pick your AI.** AppuBot finds the account you're already signed in to, or you sign in from the app.
+3. **Say what you need.** Appu, your first bot, is ready.
 
-| Computer | Download | Then |
-| --- | --- | --- |
-| Mac with Apple silicon (M1 and later) | [AppuBot-arm64.dmg](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.dmg) | Open it and drag AppuBot to Applications |
-| Mac with an Intel processor | [AppuBot-x64.dmg](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-x64.dmg) | Open it and drag AppuBot to Applications |
-| Windows (most PCs) | [AppuBot-Setup-x64.exe](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-Setup-x64.exe) | Run it and follow the installer |
-| Windows on Arm | [AppuBot-Setup-arm64.exe](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-Setup-arm64.exe) | Run it and follow the installer |
-| Linux, any distribution (x64 / Arm) | [AppuBot-x86_64.AppImage](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-x86_64.AppImage) · [AppuBot-arm64.AppImage](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.AppImage) | `chmod +x` the file, then open it |
-| Debian / Ubuntu (x64 / Arm) | [appubot_amd64.deb](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/appubot_amd64.deb) · [appubot_arm64.deb](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/appubot_arm64.deb) | `sudo apt install ./appubot_amd64.deb` |
-
-Not sure which Mac you have? Apple menu › About This Mac: "Chip: Apple M…" means Apple silicon.
-
-| On your phone | AppuBot Cloud |
+| Computer | Newest version |
 | --- | --- |
-| Message your bots and watch them work from anywhere: [App Store](https://apps.apple.com/app/id6829390070) · [Google Play](https://play.google.com/store/apps/details?id=com.appubot.app) | Your bots in the cloud, so they keep working while your laptop is closed or off, with a computer whenever they need one. Optional and paid: [plans and prices](https://appu.bot/pricing) |
+| Mac, Apple silicon (M1 and later) | [AppuBot-arm64.dmg](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.dmg) |
+| Mac, Intel | [AppuBot-x64.dmg](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-x64.dmg) |
+| Windows (most PCs) | [AppuBot-Setup-x64.exe](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-Setup-x64.exe) |
+| Windows on Arm | [AppuBot-Setup-arm64.exe](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-Setup-arm64.exe) |
+| Linux, any distribution | [x64 AppImage](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-x86_64.AppImage) · [Arm AppImage](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/AppuBot-arm64.AppImage) (`chmod +x`, then open) |
+| Debian and Ubuntu | [x64 .deb](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/appubot_amd64.deb) · [Arm .deb](https://github.com/sarthakguptadev/AppuBot/releases/latest/download/appubot_arm64.deb) (`sudo apt install ./appubot_amd64.deb`) |
+| Phone | [App Store](https://apps.apple.com/app/id6829390070) · [Google Play](https://play.google.com/store/apps/details?id=com.appubot.app) |
 
-AppuBot updates itself. It looks for new versions in the background, downloads them, and installs them the next time it restarts. You can also check from **Settings › About**.
+AppuBot keeps itself up to date. On a Mac, the first time a bot uses your apps, macOS asks you to allow Accessibility and Screen Recording; AppuBot shows you where.
 
-**On a Mac**, the first time a bot uses your apps, macOS asks you to allow AppuBot in **Privacy & Security**: Accessibility (to click and type), Screen Recording (to see the window it works in) and, for voice, the Microphone. AppuBot shows you where each switch is.
+## Your own AI plan
 
-## How it works
+No new subscription and no API keys. Each bot can use a different AI, and you can switch any time.
 
-<img src="assets/readme/how.svg" alt="How AppuBot works, in five steps. 1: you ask, in the app, by voice, on your phone or on Telegram. 2: your bot adds its job, its memory and the skills you taught it. 3: your AI thinks, on the account you’re signed in to. 4: tools click and type in apps, a terminal and your files. 5: big steps wait for your OK, and you can watch or stop any time" width="100%">
-
-1. **You ask** in the app, from your phone, by voice or on Telegram.
-2. **Your bot** adds what it knows: its job, its memory about you and the skills you taught it.
-3. **Your AI does the thinking.** AppuBot runs the agent you chose (it speaks the open Agent Client Protocol) with the account you're already signed in to. On your own computer, your chats go straight to that AI's maker, not through servers of ours.
-4. **Tools do the work:** clicking and typing in an app's window, a terminal, files on your computer, and the apps you connected.
-5. **You stay in charge.** Important steps wait for your OK, you can watch every click live, and you can stop a bot at any time.
-
-## Your AI, your choice
-
-Each bot can use a different AI. Use the plans you already pay for, and switch a bot from one to another any time.
-
-| AI | Uses |
+| AI | Runs on |
 | --- | --- |
-| **Claude Code** | Your Claude account (Anthropic) |
-| **Codex** | Your ChatGPT account (OpenAI) |
-| **GitHub Copilot** | Your GitHub Copilot account |
+| **Claude Code** | Your Claude account |
+| **Codex** | Your ChatGPT account |
+| **GitHub Copilot** | Your Copilot account |
 | **Cursor** | Your Cursor account |
-| **Grok** | Your Grok account (xAI) |
-| **OpenCode** | Free models with no account, or the model providers you sign in to |
-| **AppuBot AI** | On paid AppuBot Cloud plans: Claude, paid from your Usage Credits, with nothing to sign in to |
-
-You can add more than one account of the same AI, say a work and a personal Claude, and choose which bot uses which.
-
-## Talk to your bots on Telegram
-
-<img src="assets/readme/logos/telegram.svg" alt="Telegram" width="72" align="right">
-
-1. On Telegram, make a bot with [@BotFather](https://t.me/BotFather) and copy its token.
-2. In AppuBot, open **Settings › Channels**, press **Add channel** beside the bot, choose Telegram and paste the token.
-3. Message it, and send it the `/pair` code shown in Settings, once.
-
-Now text, photos, voice notes and files reach that bot on your computer, and its replies, questions and files come back in the same chat. Only the Telegram accounts you approve can talk to it. Give each bot its own Telegram handle if you like.
-
-WhatsApp, Slack, Discord and iMessage are under **Add channel** too, and each answers only you and the people you approve.
+| **Grok** | Your Grok account |
+| **OpenCode** | Free models with no account, or the providers you sign in to |
 
 ## Safety and privacy
 
-- **Approvals.** Anything important, like sending, paying, using a saved login or running a risky command, waits for your OK, however long you take.
-- **Watch and take over.** A bot's cursor moves on your screen in the window it's working in. Stop it any time.
-- **Your data stays with you.** Bots on your computer, their files and everything they see stay there. What leaves is what a bot sends to its AI provider, as when you use that AI yourself.
-- **No one in the middle.** The app's gateway answers your own computer and the phones you pair. A phone away from home reaches it through a relay that passes only end-to-end encrypted data it can't read.
-- **Usage counts, never your content:** which features and AI models get used, how tasks go, token totals and app errors, sent to Databuddy without cookies and tied to your AppuBot account when you sign in. Never your messages, files, names, emails or paths. Builds you make from this code send none.
-- **In AppuBot Cloud, we run the servers.** Your cloud bots' chats and files are stored with us, and your keys and AI sign-ins in a separate encrypted vault. We don't look at them, but like any host we could.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/ask-dark.webp">
+  <img src="assets/readme/ask-light.webp" alt="Appu wants to delete a folder of receipts and waits: Allow once, Always allow or Reject" width="100%">
+</picture>
+
+- **It asks first.** Sending, paying, using a saved login or running a risky command waits for your OK, however long you take.
+- **Your data stays on your computer.** What leaves is what a bot sends to its AI provider, as when you use that AI yourself.
+- **No one in the middle.** Your phone reaches your computer through a relay that passes only end-to-end encrypted data it can't read.
+- **Only people you approve** can message a bot on Telegram and the other chat apps.
 - **Saved logins are locked away** in the app's vault, and a bot asks before it uses one.
-- **Code you can read.** Everything the app does is in this repository.
+- **Usage counts, never your content.** Which features and AI models get used, how tasks go, token totals and app errors go to Databuddy, without cookies, tied to your AppuBot account when you sign in. Never your messages, files, names, emails or paths. Builds you make from this code send none.
 
 Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## AppuBot Cloud
 
-<img src="assets/readme/cloud.svg" alt="AppuBot is free forever on your own Mac, Windows or Linux computer, with a free account and no card. AppuBot Cloud is free for your first 7 days, then a paid plan: your bots keep working in the cloud while your laptop is off, with a computer when they need one" width="100%">
+The app is free on your own computer, and stays that way. AppuBot Cloud is an optional extra: a cloud computer of their own for your bots, so they keep working while yours is off. You can watch its desktop live and take over, from the desktop app or just your phone.
 
-The app is free on your own computer, and stays that way. AppuBot Cloud is the optional extra: your bots run in the cloud, so they keep working while your laptop is off. When a job needs a computer, one is started for it, with a live desktop you can watch or take over, and removed when the job is done. It works from the desktop app or from just your phone.
+| Plan | Price | People | Computer |
+| --- | --- | --- | --- |
+| **Free** | $0 | You | Your own |
+| **Starter** | $19 a month | 1 | 2 vCPU, 4 GB memory, 12 GB storage |
+| **Pro** | $49 a month | Up to 2 | 4 vCPU, 8 GB memory, 20 GB storage |
+| **Ultra** | $109 a month | Up to 5 | 4 vCPU, 32 GB memory, 80 GB storage |
 
-| Plan | Price | People | Usage Credits | Cloud storage | Cloud computers at once |
-| --- | --- | --- | --- | --- | --- |
-| **Free** | $0 | You | 1, once, for a cloud computer | 200 MB, for 7 days | 1 |
-| **Starter** | $19 a month | 1 | 200 a month | 12 GB | 2 |
-| **Pro** | $49 a month | Up to 2 | 500 a month | 20 GB | 3 |
-| **Ultra** | $109 a month | Up to 5 | 1,000 a month | 80 GB | 5 |
+Unlimited bots and no hour limits on every plan. Starter and Pro start with 3 days for $1, and yearly billing gives two months free. Prices in US dollars, before tax: [appu.bot/pricing](https://appu.bot/pricing).
 
-**Free** is your own Mac, Windows or Linux computer, for as long as you like, plus your first 7 days in the cloud. After those days, without a plan, your cloud files and chats are deleted; your account and the app on your computer stay.
+## How it compares
 
-**Usage Credits** pay for the computers your bots start in the cloud, and for Claude on AppuBot AI if you want it. An hour of a small computer takes about 1 credit, and an hour of the biggest about 4 or 5. Credits come every month and don't carry over. When they run out, your files are saved, the computers stop, and you can keep chatting on your own AI plan or API key.
-
-**Your own AI** never takes credits. Paid plans run your bots on the ChatGPT, Claude, Grok, GitHub Copilot or Cursor plan you already have. Your own API key or OpenCode key works on every plan, Free included.
-
-Every plan has unlimited bots, no message limit, and your chat apps. On Pro and Ultra you can invite people to use your cloud bots with you. There are no trials, and yearly billing gives two months free. Prices in US dollars, before tax. See [appu.bot/pricing](https://appu.bot/pricing).
-
-## AppuBot vs Grok Bot, OpenAI dots and Meta Muse
-
-Grok Bot (xAI), dots (OpenAI) and Muse (Meta) work on a computer in the cloud. AppuBot works on yours.
+Grok Bot, OpenAI dots and Meta Muse work on a computer in the cloud. AppuBot works on yours.
 
 | | AppuBot | Grok Bot | OpenAI dots | Meta Muse |
 | --- | --- | --- | --- | --- |
-| Price | Free on your computer; Cloud from $19 a month | $30 to $200 a month, plus extra usage | ChatGPT Pro, $100 to $500 a month, or Business Premium | Free up to a limit, then $20 or $100 a month |
-| Uses the apps on your computer | Yes, any app, in its own window | No, it works on its own cloud computer, and can run commands on yours if you allow it | Partly: a connected computer gives it your files and browser | No, it works in a cloud browser |
-| AI model | Your choice: Claude Code, Codex, Copilot, Cursor, Grok or OpenCode | Picked for you, with no model picker | OpenAI's GPT-6 models only | Muse Spark only |
-| How many agents | As many bots as you like | Many bots, sharing one cloud computer | One dot | One Muse per person |
-| Where you talk to it | The desktop and phone apps, Telegram, WhatsApp, Slack, Discord and iMessage | iPhone and Android apps, Slack and X | ChatGPT, Slack, Teams and calls | Muse app, muse.ai and WhatsApp |
+| **Price** | Free on your computer; Cloud from $19 a month | $30 to $200 a month, plus extra usage | ChatGPT Pro, $100 to $500 a month, or Business Premium | Free up to a limit, then $20 or $100 a month |
+| **Uses the apps on your computer** | Yes, any app | No, but it can run commands there if you allow it | Partly: your files and browser | No, a cloud browser |
+| **AI model** | Your choice, per bot | Picked for you | OpenAI's GPT-6 models | Muse Spark |
+| **Agents** | As many as you like | Many, sharing one cloud computer | One | One per person |
+| **Where you talk to it** | Desktop and phone apps, Telegram, WhatsApp, Slack, Discord, iMessage | iPhone and Android apps, Slack, X | ChatGPT, Slack, Teams, calls | Muse app, muse.ai, WhatsApp |
 
-<sub>From the makers' own pages, as of 29 October 2026. Sources and the full comparison: <a href="https://appu.bot/compare">appu.bot/compare</a>.</sub>
+<sub>From the makers' own pages, as of 29 October 2026. Sources and more comparisons: <a href="https://appu.bot/compare">appu.bot/compare</a>.</sub>
 
-**Looking at MausBot, OpenBot, OpenClaw, Hermes Agent, Manus or Claude Cowork?** AppuBot is one app you install and use straight away:
+It's also a free alternative to Cue by Manus, MausBot, OpenBot, OpenClaw, Hermes Agent, Manus and Claude Cowork: one app, with no server, Docker or API keys to set up.
 
-- Nothing to host or set up: no server, no Docker, no API keys.
-- Its bots use any app on your Mac or PC, clicking and typing in its own window, while you watch their cursor.
-- It runs the AI you already pay for, a different one per bot if you like.
-- Each bot can answer you on Telegram, WhatsApp, Slack, Discord or iMessage, from anywhere.
+<sub>AppuBot is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, xAI, GitHub, Anomaly, Meta or Manus, or by the maker of any other product named on this page. Their names and trademarks belong to them, and say only what AppuBot works with or is compared to.</sub>
 
 ## Questions
 
 <details>
-<summary><b>Is AppuBot free?</b></summary>
+<summary><b>Is AppuBot really free?</b></summary>
 <br>
-Yes. The app is free forever on your own computer, with a free account and no card. If you want your bots to keep working while your computer is off, AppuBot Cloud is free for your first 7 days, then an optional plan from $19 a month, with up to 5 people on one plan. The AI is your own plan or API key, like Claude or ChatGPT; in the cloud, using an AI plan needs a paid plan.
+Yes, on your own computer, with no account and no card. You keep paying only for your own AI plan, like Claude or ChatGPT. AppuBot Cloud is the only paid part, and it's optional.
 </details>
 
 <details>
-<summary><b>Is AppuBot a Grok Bot alternative?</b></summary>
+<summary><b>Do I need an API key?</b></summary>
 <br>
-Yes. Both give you a team of named AI bots you message like colleagues. AppuBot's run on your own computer, use the apps on it, and can use Claude, ChatGPT (Codex), Copilot, Cursor, OpenCode or Grok.
+No. Your bots use the AI account you're already signed in to.
 </details>
 
 <details>
-<summary><b>Does AppuBot run on Windows and Linux?</b></summary>
+<summary><b>How do I talk to a bot on Telegram?</b></summary>
 <br>
-Yes. It's made for the Mac first, with Windows and Linux versions too, computer use included.
-</details>
+<img src="assets/readme/logos/telegram.svg" alt="" width="56" align="right">
 
-<details>
-<summary><b>Where does my data go?</b></summary>
-<br>
-It stays on your computer. What leaves is what a bot sends to its AI provider, such as Anthropic or OpenAI, just like when you use that AI yourself, and usage counts: which features and models get used, never your messages, files, names or emails. Builds you make from this code send none.
-</details>
+1. On Telegram, make a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. In AppuBot, open **Settings › Connections**, press **Add channel** beside your bot, choose Telegram and paste the token.
+3. Send your Telegram bot the `/pair` code shown there, once.
 
-<details>
-<summary><b>Is AppuBot open source?</b></summary>
-<br>
-Yes. Its code is public here under the Apache License 2.0: you may read it, build it, change it and use it in your own work, paid work included. The AppuBot name and logo are not part of that, and one folder of components keeps its own licence. See <a href="#licence">Licence</a>.
-</details>
-
-<details>
-<summary><b>Do I need an API key or a new AI subscription?</b></summary>
-<br>
-No. Your bots use the Claude, ChatGPT (Codex), Cursor, Grok, GitHub Copilot or OpenCode account you're already signed in to. On your own computer you never need an API key. In AppuBot Cloud, those plans work on a paid plan; the free days there run on your own API key or OpenCode key.
-</details>
-
-<details>
-<summary><b>What is computer use?</b></summary>
-<br>
-Your bot uses the apps on your computer the way you do: it looks at a window, then clicks, types and scrolls in it, so it can finish work in real apps like Numbers, Safari or your accounting software. It works inside the app's own window and mostly leaves your mouse alone.
-</details>
-
-<details>
-<summary><b>Is it safe to give a bot access to my computer?</b></summary>
-<br>
-Your bot asks before it does anything important and waits for your answer however long you take. You can watch it work live and stop it at any time, and on Telegram and the other chat apps it answers only you and the people you approve. See <a href="#safety-and-privacy">Safety and privacy</a>.
-</details>
-
-<details>
-<summary><b>Can I teach it something only I know how to do?</b></summary>
-<br>
-Yes. Press "Teach a task" and do it once while AppuBot watches. Your bot turns it into a skill and does it the same way next time. You can read and change its skills, instructions and memory at any time.
+WhatsApp, Slack, Discord and iMessage are under **Add channel** too.
 </details>
 
 <details>
 <summary><b>Can I use it with just my phone?</b></summary>
 <br>
-Yes, with AppuBot Cloud: buy a plan on the website, sign in on the phone app, and your bots live in AppuBot Cloud. You never need a Mac or PC.
+Yes, with AppuBot Cloud: buy a plan on the website, sign in on the phone app, and your bots live on your cloud computer.
 </details>
 
 <details>
 <summary><b>Can I cancel AppuBot Cloud?</b></summary>
 <br>
-Any time, on appu.bot/app/account. Your plan runs to the end of the period you paid for. Refunds are looked at case by case: see <a href="https://appu.bot/refunds">appu.bot/refunds</a>.
+Any time, on appu.bot/app/account. Your plan runs to the end of the period you paid for. Cancel during the trial and you pay only its $1. See <a href="https://appu.bot/refunds">appu.bot/refunds</a>.
 </details>
 
 <details>
@@ -408,30 +182,16 @@ Any time, on appu.bot/app/account. Your plan runs to the end of the period you p
 AppuBot, one word, but Appu Bot is the same app: the one at appu.bot, made by Sarthak Gupta. Appu is also the name of the first bot you get.
 </details>
 
-More answers in the <a href="https://appu.bot/faq">FAQ</a>.
-
-## Download or build it yourself?
-
-**Download it.** Building AppuBot yourself is for people who want to work on its code. It takes a full developer setup, and what you get is a development build without the things that make the download easy to live with:
-
-| | Download | Build it yourself |
-| --- | :---: | :---: |
-| Time to your first bot | A few minutes | Much longer: toolchains, installs, builds |
-| Tools you need | None | Git, Node 22+, pnpm 11, and on a Mac the Xcode tools and Swift |
-| Signed and notarized | ✅ | ❌ macOS and Windows warn you about an unknown developer |
-| Updates itself | ✅ | ❌ pull, reinstall and rebuild for every release |
-| Mac permissions | Granted once | May need granting again after a rebuild |
-| Installers for Mac, Windows and Linux | ✅ all six | Only what you package and sign yourself |
-| Help from us | ✅ | Best effort |
-
-[Download AppuBot](#download) and you're done. Still want to build it? Read on.
+More answers in the [FAQ](https://appu.bot/faq).
 
 ## Build from source
 
-<details>
-<summary><b>Show the full build steps</b></summary>
+Just want to use AppuBot? [Download it](#download): it needs no tools and updates itself. A build of your own is unsigned, doesn't update, and is for working on the code.
 
-### 1. Install the toolchain
+<details>
+<summary><b>Show the build steps</b></summary>
+
+#### 1. Install the toolchain
 
 | | Mac | Windows | Linux |
 | --- | --- | --- | --- |
@@ -442,7 +202,7 @@ More answers in the <a href="https://appu.bot/faq">FAQ</a>.
 | Bash (Git Bash or WSL) for the scripts | | ✅ | |
 | `ruby`, `build-essential` and `fpm` (with `USE_SYSTEM_FPM=true`) to package a `.deb` on Arm | | | ✅ |
 
-### 2. Get the code and its dependencies
+#### 2. Get the code and its dependencies
 
 ```bash
 git clone https://github.com/sarthakguptadev/AppuBot.git
@@ -450,10 +210,11 @@ cd AppuBot
 pnpm install
 ```
 
-### 3. Build the parts the app needs before it can start
+#### 3. Build the parts the app needs before it can start
 
 ```bash
 pnpm -C packages/mcp-bridge build                   # the tools bridge the bots use
+pnpm -C apps/desktop exec install-electron          # Electron itself, which pnpm install leaves out
 
 # Mac only: the Swift helper for screenshots, input and notifications
 cd native/appubot-helper
@@ -462,7 +223,7 @@ codesign --force --sign - .build/release/appubot-helper .build/release/appubot-n
 cd ../..
 ```
 
-### 4. Run it
+#### 4. Run it
 
 ```bash
 pnpm dev:desktop
@@ -470,14 +231,20 @@ pnpm dev:desktop
 
 On a Mac, a development build runs as Electron, so macOS asks again for Accessibility, Screen Recording and the Microphone, and the switches you need are under Electron or your terminal app rather than AppuBot.
 
-### 5. Check your changes
+To keep it apart from an AppuBot you have installed, give it its own data, bots folder and port. Links and sign-ins come back to it as `appubot-dev://`, so the installed app keeps its own:
+
+```bash
+APPUBOT_DATA_DIR=~/appubot-dev/data APPUBOT_BOTS_ROOT=~/appubot-dev/bots APPUBOT_PORT=7891 pnpm dev:desktop
+```
+
+#### 5. Check your changes
 
 ```bash
 pnpm typecheck && pnpm test
 pnpm check                                          # Mac: everything, with a build and a launch test
 ```
 
-### 6. Package an installer (optional)
+#### 6. Package an installer (optional)
 
 ```bash
 pnpm -C apps/desktop dist                           # Mac: an unpacked .app
@@ -489,7 +256,7 @@ These come out unsigned. To sign and notarize a Mac build you need an Apple Deve
 
 A build of your own signs in, pairs phones and connects apps through AppuBot's services, like ours. It sends no usage analytics.
 
-### What's where
+#### What's where
 
 | Folder | What's in it |
 | --- | --- |
@@ -519,19 +286,21 @@ The companies that build and back AppuBot.
 <a href="https://hoody.com/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/hoody-dark.png"><img src="assets/readme/partners/hoody-light.png" alt="Computers by Hoody" height="64"></picture></a>
 <a href="https://www.databuddy.cc/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/databuddy-dark.png"><img src="assets/readme/partners/databuddy-light.png" alt="Analytics by Databuddy" height="64"></picture></a>
 <a href="https://www.chatwoot.com/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/chatwoot-dark.png"><img src="assets/readme/partners/chatwoot-light.png" alt="Customer support by Chatwoot" height="64"></picture></a>
+<a href="https://instabox.sh/?ref=appubot"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/partners/instabox-dark.png"><img src="assets/readme/partners/instabox-light.png" alt="Cloud machines by InstaBox" height="64"></picture></a>
 </p>
 
 | Partner | What it does for AppuBot |
 | --- | --- |
-| [Agent 37](https://www.agent37.com/?ref=appubot) | Hosts the computers AppuBot Cloud bots start, each with a live desktop. |
+| [Agent 37](https://www.agent37.com/?ref=appubot) | Hosts AppuBot Cloud: every plan's cloud computer, with its live desktop and nightly backups. |
 | [Loops](https://loops.so/?ref=appubot) | Sponsors AppuBot: the email platform for software companies. |
 | [Rare UI](https://www.rareui.com/?ref=appubot) | Animated React components used in the app, by Swami Malode. |
 | [ServerOS](https://serveros.com/?ref=appubot) | Sponsors AppuBot with servers. Runs every server from one place: connect any Linux server, then patch, back up and monitor it. |
 | [Hoody](https://hoody.com/?ref=appubot) | Sponsors AppuBot with servers: full Linux computers for your AI, each reachable at a link, with Hoody AI built in. |
 | [Databuddy](https://www.databuddy.cc/?ref=appubot) | Analytics partner: cookieless analytics for visitors, events, funnels and retention, with error tracking and alerts. |
 | [Chatwoot](https://www.chatwoot.com/?ref=appubot) | Runs AppuBot's customer support: the open-source customer support platform with a shared inbox, live chat and a help center. |
+| [InstaBox](https://instabox.sh/?ref=appubot) | Cloud partner: AppuBot is built and tested on InstaBox, which gives every AI agent a full Linux machine of its own in the cloud. |
 
-**Want your product here?** AI models, cloud computers, tools and the services apps are built on: partners and sponsors get a post on X, a badge here and on [appu.bot/partners](https://appu.bot/partners), a link to their site, a place in our ads, and the views and traffic that come with them. [✉️ Become a partner](mailto:sarthak@appubot.com?subject=Partnering%20with%20AppuBot).
+**Want your product here?** Partners and sponsors get a post on X, a badge here and on [appu.bot/partners](https://appu.bot/partners), and a place in our ads. [Become a partner](mailto:sarthak@appubot.com?subject=Partnering%20with%20AppuBot).
 
 ## Contributing
 
@@ -548,7 +317,7 @@ AppuBot is open source under the [Apache License 2.0](LICENSE). You may use, cha
 Copyright 2026 Sarthak Gupta. The licence does not cover these things:
 
 - The AppuBot name, logo, app icon and robot face are not licensed. All rights reserved: see [TRADEMARKS.md](TRADEMARKS.md).
-- The AppuBot Cloud picture (`apps/desktop/src/renderer/src/assets/cloud-promo.webp`) is not licensed. All rights reserved.
+- The AppuBot Cloud picture in earlier versions (`apps/desktop/src/renderer/src/assets/cloud-promo.webp`) is not licensed. All rights reserved.
 - `apps/desktop/src/renderer/src/components/rare` is Rare UI by Swami Malode, under its own licence in that folder, not the Apache License. It may not be sold, or given out apart from an application.
 - Other third-party code keeps its own licence, and other companies' names and logos belong to their owners: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

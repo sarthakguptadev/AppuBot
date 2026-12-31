@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cmdLaunch, comspec, killTree, launchSpec, mergeEnv, pathKey, processGroup, whichSync, type Launch } from './spawn';
-import type { RunAs } from './types';
+import type { Hands, HandsCommand, RunAs } from './types';
 import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import type {
@@ -24,6 +24,8 @@ interface ExitStatus {
 interface TerminalEntry {
   id: string;
   child?: ChildProcess;
+  /** it runs on another computer (`TerminalManagerOptions.hands`) */
+  away?: HandsCommand;
   output: string;
   truncated: boolean;
   limit: number;
@@ -40,6 +42,8 @@ export interface TerminalManagerOptions {
   runAs?: RunAs;
   /** each command starts through this launcher (`SpawnSpec.launcher`) */
   launcher?: string;
+  /** commands run there instead, with only the variables the agent asks for: this process's are its own */
+  hands?: Hands;
   onOutput(terminalId: string, chunk: string): void;
   onExit?(terminalId: string, status: ExitStatus): void;
 }
@@ -80,7 +84,8 @@ export class TerminalManager {
   create(req: CreateTerminalRequest): CreateTerminalResponse {
     const id = `term_${randomUUID()}`;
     const limit = req.outputByteLimit && req.outputByteLimit > 0 ? req.outputByteLimit : DEFAULT_OUTPUT_BYTE_LIMIT;
-    const env = mergeEnv([this.opts.env, Object.fromEntries((req.env ?? []).map((v) => [v.name, v.value]))]);
+    const asked = Object.fromEntries((req.env ?? []).map((v) => [v.name, v.value]));
+    const env = mergeEnv([this.opts.env, asked]);
     const plain = terminalLaunch(req.command, req.args ?? [], env);
     const run = this.opts.launcher ? { ...plain, command: this.opts.launcher, args: [plain.command, ...plain.args] } : plain;
 
@@ -95,6 +100,14 @@ export class TerminalManager {
       resolveExit(status);
       this.opts.onExit?.(id, status);
     };
+
+    if (this.opts.hands) {
+      const away = this.opts.hands.run({ command: req.command, args: req.args ?? [], cwd: req.cwd || this.opts.cwd, env: asked });
+      entry.away = away;
+      away.onOutput((chunk) => this.append(entry, chunk));
+      away.onExit((exitCode, signal) => finish({ exitCode, signal }));
+      return { terminalId: id };
+    }
 
     let child: ChildProcess;
     try {
@@ -159,6 +172,7 @@ export class TerminalManager {
 
   kill(id: string): void {
     const t = this.get(id);
+    if (!t.exit) t.away?.kill();
     if (t.child && !t.exit) {
       killTree(t.child, 'SIGTERM');
       const child = t.child;
@@ -171,7 +185,7 @@ export class TerminalManager {
   release(id: string): void {
     const t = this.terminals.get(id);
     if (!t) return;
-    if (t.child && !t.exit) this.kill(id);
+    if ((t.child || t.away) && !t.exit) this.kill(id);
     this.terminals.delete(id);
   }
 

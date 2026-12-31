@@ -1,11 +1,11 @@
-import { serverOf, serverOfSlot, serverState } from '@appubot/chat-core';
+import { onBrain, owesPayment, planPaused, serverOf, serverOfSlot, serverState } from '@appubot/chat-core';
 import { CreditCard, Server } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
 import { ui, useStore } from '../../lib/store';
 import { openBilling, useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { cloudPhase } from './cloudView';
+import { cloudItself, cloudPhase } from './cloudView';
 import { useT } from '../../lib/i18n';
 import { exportOnlyText, onHoldText } from './names';
 
@@ -28,6 +28,8 @@ export function useCloudNoticeKind(): 'on-hold' | 'past-due' | 'export-only' | '
     return server && serverState(server) === 'offline' ? 'offline' : null;
   }
   if (state && state !== 'ok') return state;
+  // a shared plan's or team's cloud: its billing is its owner's, and the person's own plan says nothing of it
+  if (team && onBrain(view, team)) return null;
   const p = cloudPhase(view);
   if (p === 'on-hold' || p === 'past-due' || p === 'export-only') return p;
   return null;
@@ -38,25 +40,30 @@ export function CloudStateNotice() {
   const t = useT();
   const kind = useCloudNoticeKind();
   const busy = useCloud((s) => s.busy);
+  const paused = useCloud((s) => !!planPaused(s.view));
+  const owes = useCloud((s) => owesPayment(s.view));
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
+  const itself = useCloud((s) => cloudItself(s.view));
   switch (kind) {
     case null: return null;
     case 'on-hold':
       return (
-        <NoticeCard tone="danger" icon={CreditCard} title={t('cloud.stateNotice.onHold')} detail={onHoldText(keptUntil)}>
-          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.manage')}</Button>
+        <NoticeCard tone="danger" icon={CreditCard} title={t('cloud.stateNotice.onHold')} detail={onHoldText(keptUntil, undefined, itself)}>
+          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t(paused ? 'billing.updateCard' : 'billing.manage')}</Button>
         </NoticeCard>
       );
     case 'past-due':
       return (
-        <NoticeCard tone="attention" icon={CreditCard} title={t('cloud.stateNotice.pastDue')} detail={t('cloud.stateNotice.pastDue.detail')}>
+        <NoticeCard tone="attention" icon={CreditCard} title={t('cloud.stateNotice.pastDue')} detail={t(itself ? 'cloud.itself.pastDue.detail' : 'cloud.stateNotice.pastDue.detail')}>
           <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.manage')}</Button>
         </NoticeCard>
       );
     case 'paused':
       return (
         <NoticeCard tone="attention" icon={Server} title={t('shared.server.paused')}>
-          <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('shared.server.plans')}</Button>
+          {owes
+            ? <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.updateCard')}</Button>
+            : <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('shared.server.plans')}</Button>}
         </NoticeCard>
       );
     case 'offline':

@@ -2,12 +2,13 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { Bot as TgBot, GrammyError, HttpError, InputFile, InlineKeyboard, webhookCallback, type Context } from 'grammy';
+import { Bot as TgBot, GrammyError, HttpError, InputFile, InlineKeyboard, webhookCallback, type ApiClientOptions, type Context } from 'grammy';
 import type { Context as HonoContext } from 'hono';
 import type { Message as TgMessage } from 'grammy/types';
 import { VOICE_SPEAK_MAX_CHARS, type Thread, type FileAttachment, type Part, type QuestionForm } from '@appubot/protocol';
 import { botAvatarSvg, botFigure, botPhotoSvg, effortText, escapeHtml as esc, htmlToPlain, modeText, telegramChunks } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { resting } from '../memberAccess';
 import { hosted } from '../mode';
 import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -100,9 +101,9 @@ export class TelegramRunner {
     if (!retry) this.retries = 0;
     await this.stop(false);
     const c = this.stored();
-    if (!c.enabled || !c.token) return;
+    if (!c.enabled || !c.token || resting(this.ctx, this.ctx.s.bots.get(c.botId ?? ''))) return;
     // tests give the core a fetch of their own (`deps.fetch`): Telegram's API goes through it too
-    const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch } : {}) } });
+    const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch as unknown as ApiClientOptions['fetch'] } : {}) } });
     try {
       const me = await this.getMe(bot);
       bot.botInfo = me; // so grammY's own start doesn't ask again
@@ -514,16 +515,18 @@ export class TelegramRunner {
       if (heard && pm[1] === c.pairingCode) {
         this.newPairingCode({ allowedUsers: [...c.allowedUsers, userId], pending: c.pending?.filter((r) => r.id !== userId) });
         await cx.reply(t('telegram.pair.done'));
-        const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
+        const bot = this.ctx.s.bots.get(this.linkedBotId() ?? '');
+        const name = bot?.name ?? t('telegram.pair.yourBot');
         const who = cx.from.first_name ?? t('telegram.pair.someone');
-        this.ctx.s.notifications.notify({ title: t('notify.telegram.pairedTitle'), body: c.botUsername ? t('notify.telegram.pairedHandle', { who, name, handle: `@${c.botUsername}` }) : t('notify.telegram.paired', { who, name }), level: 'success' });
+        this.ctx.s.notifications.notify({ title: t('notify.telegram.pairedTitle'), body: c.botUsername ? t('notify.telegram.pairedHandle', { who, name, handle: `@${c.botUsername}` }) : t('notify.telegram.paired', { who, name }), level: 'success', ...(bot ? { botIds: [bot.id] } : {}) });
       } else if (!c.pending?.some((r) => r.id === userId)) {
         // they wait for the owner (Settings → Channels), who hears of it once; the pairing code still works
         const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || (cx.from.username ? `@${cx.from.username}` : userId);
         this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
         await cx.reply(t('telegram.pair.private', machineParams()));
-        const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
-        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info', about: 'channel' });
+        const bot = this.ctx.s.bots.get(this.linkedBotId() ?? '');
+        const name = bot?.name ?? t('telegram.pair.yourBot');
+        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info', about: 'channel', ...(bot ? { botIds: [bot.id] } : {}) });
       }
       return;
     }

@@ -163,12 +163,12 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         <div className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon icon={Check} size={28} />
         </div>
-        <div className="font-display text-[19px] font-medium tracking-heading text-fg">{t('prefs.pair.connected')}</div>
+        <div className="font-display text-title font-medium tracking-heading text-fg">{t('prefs.pair.connected')}</div>
         <div className="flex items-center gap-1.5 text-copy text-fg-2">
           <Icon icon={Smartphone} size={16} className="text-muted" />
           {live.name}
         </div>
-        <p className="max-w-[320px] text-copy leading-relaxed text-muted">
+        <p className="max-w-[320px] text-copy text-muted">
           {t('prefs.pair.connected.body')}
         </p>
       </div>
@@ -201,7 +201,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
             <span
               key={i}
               className={cn(
-                'ab-pill flex h-10 w-8 items-center justify-center rounded-[8px] bg-surface-2 font-mono text-[20px] font-medium text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline),inset_0_-1px_0_var(--ab-hairline)]',
+                'ab-pill flex h-10 w-8 items-center justify-center rounded-[8px] bg-surface-2 font-mono text-title font-medium text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline),inset_0_-1px_0_var(--ab-hairline)]',
                 i === 3 && 'ms-2',
                 expired && 'text-muted line-through',
               )}
@@ -236,13 +236,13 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       </div>
 
       {full ? (
-        <div className="flex max-w-[360px] items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-2.5 text-note leading-snug text-warning">
+        <div className="flex max-w-[360px] items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-2.5 text-note text-warning">
           <Icon icon={Smartphone} size={15} className="mt-px shrink-0" />
           <span>{pairedFullText()}</span>
         </div>
       ) : null}
 
-      <p className="max-w-[340px] text-center text-copy leading-relaxed text-fg-2">
+      <p className="max-w-[340px] text-center text-copy text-fg-2">
         <Trans k="prefs.pair.how" params={{ pair: <span className="font-medium text-fg">{t('prefs.pair.pairButton')}</span> }} />
       </p>
 
@@ -264,9 +264,9 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
             ) : null}
           </SettingsCard>
           {pairing.connectId ? (
-            <p className="px-1 text-center text-note leading-snug text-muted">{t('prefs.pair.viaConnect', machineParams())}</p>
+            <p className="px-1 text-center text-note text-muted">{t('prefs.pair.viaConnect', machineParams())}</p>
           ) : (tailscale ? !tailscale.running : !pairing.hosts.some((h) => h.kind === 'tailscale' || h.kind === 'magicdns')) ? (
-            <div className="flex items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-2.5 text-note leading-snug text-warning">
+            <div className="flex items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-2.5 text-note text-warning">
               <Icon icon={Wifi} size={15} className="mt-px shrink-0" />
               <span>
                 {tailscale?.installed === false
@@ -275,7 +275,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
               </span>
             </div>
           ) : (
-            <p className="px-1 text-center text-note leading-snug text-muted">
+            <p className="px-1 text-center text-note text-muted">
               {t('prefs.pair.viaTailscale')}
             </p>
           )}

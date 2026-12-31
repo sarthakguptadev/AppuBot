@@ -3,6 +3,8 @@ import type { ComputerAction } from '@appubot/protocol';
 import { silentLogger } from '../util';
 import { agentCursorSupport, AGENT_CURSOR_TITLE } from './agentCursor';
 import { CuaBackend, cuaModifier, findLabel, findRunningApp, isBrowserApp, isPressable, isWeb, isWebArea, launchArgs, shownText, type Borrow, type WindowGeometry } from './computer';
+import { findField } from './cuaBackend';
+import type { FocusedElement } from './cuaLinuxFocus';
 
 /* Computer use on Windows and Linux: what differs from macOS, each test naming the OS it plays. */
 
@@ -119,6 +121,79 @@ describe('opening apps on each OS', () => {
     await backend.init();
     const r = await backend.act({ type: 'open_app', app: 'msedge', detail: JSON.stringify({ url: 'https://a.b' }) }, { desktop: false });
     expect(r.opened).toEqual({ pid: 200, windowId: 9 });
+  });
+
+  /** Chrome at pid 536 on this screen, another bot's at pid 900 on its own; `launch` plays what opening it again does */
+  const chromeWin = (id: number, z: number, title: string) => ({ ...win(536, id, z, `${title} - Google Chrome`), app_name: 'Google-chrome' });
+  const chrome = async (launch: (windows: ReturnType<typeof chromeWin>[]) => Promise<Res>, minimised = false) => {
+    const windows = [{ ...chromeWin(3, 1, 'Old'), is_on_screen: !minimised }, chromeWin(4, 2, 'Page 1'), { ...win(118, 1, 3, 'xfce4-panel'), app_name: 'Xfce4-panel' }];
+    const { backend, calls } = fakeCua('linux', {
+      launch_app: () => launch(windows) as unknown as Res,
+      list_windows: (a) => ok({ windows: windows.filter((w) => a.pid === undefined || w.pid === a.pid) }),
+      list_apps: () => ok({ apps: [{ name: 'Google Chrome', bundle_id: 'google-chrome', pid: 900, running: true }] }),
+    });
+    await backend.init();
+    const open = async (app: string, url?: string) => {
+      const from = Date.now();
+      const r = await backend.act({ type: 'open_app', app, detail: JSON.stringify({ url }) }, { desktop: false });
+      return { ...r, ms: Date.now() - from };
+    };
+    return { open, calls, backend };
+  };
+  /** what Cua says 8 s after an app already running took the request into a window it has */
+  const noNewWindow = () => new Promise<Res>((r) => setTimeout(() => r({ text: 'handed off for D-Bus activation but no new window appeared within 8s', images: [], isError: true, errorCode: 'launch_handoff_timeout' }), 8000).unref());
+
+  it('opens an address in a browser already running: its pid and the window the page went to, without the wait (Linux)', async () => {
+    for (const name of ['google-chrome', 'Google Chrome', 'chrome', '/usr/local/bin/google-chrome']) {
+      const { open, calls } = await chrome((windows) => { setTimeout(() => { windows[0]!.title = 'Page 2 - Google Chrome'; }, 50); return noNewWindow(); });
+      const r = await open(name, 'https://a.b');
+      expect(r.opened).toEqual({ pid: 536, windowId: 3 });
+      expect(r.text).toContain('already running, so this opened in the window it has');
+      expect(r.text).toContain('window_id 3 "Page 2 - Google Chrome"');
+      expect(r.ms).toBeLessThan(2000);
+      expect(calls.find((c) => c.name === 'launch_app')!.args).toEqual({ name, additional_arguments: ['https://a.b'] });
+    }
+  });
+
+  it('answers with the front window of an app already running when nothing on it changes (Linux)', async () => {
+    const { open } = await chrome(noNewWindow);
+    const r = await open('google-chrome', 'https://a.b');
+    expect(r.opened).toEqual({ pid: 536, windowId: 4 });
+    expect(r.text).toContain('google-chrome was already running: this is its window');
+    expect(r.ms).toBeLessThan(4000);
+  });
+
+  it('counts an app whose only window is minimised as running (Linux)', async () => {
+    const { open } = await chrome((windows) => {
+      windows.splice(1, 1);
+      windows[0]!.title = 'Page 2 - Google Chrome';
+      return noNewWindow();
+    }, true);
+    const r = await open('google-chrome', 'https://a.b');
+    expect(r.opened).toEqual({ pid: 536, windowId: undefined });
+    expect(r.text).toContain('window_id 3 "Page 2 - Google Chrome" (not on screen)');
+  });
+
+  it('works in the new window an app already running opens, not in an older one (Linux)', async () => {
+    const { open } = await chrome(async (windows) => {
+      windows.push(chromeWin(8, 4, 'New Tab'));
+      return ok({ pid: 536, handoff: 'dbus_activation', windows: [{ window_id: 8 }] }, 'Launched.');
+    });
+    expect((await open('google-chrome')).opened).toEqual({ pid: 536, windowId: 8 });
+  });
+
+  it('opens an app already running for Hey Appu too, without the wait (Linux)', async () => {
+    const { backend } = await chrome(noNewWindow);
+    const from = Date.now();
+    const r = await backend.tool('launch_app', { name: 'google-chrome' });
+    expect(r.structured).toMatchObject({ pid: 536 });
+    expect(Date.now() - from).toBeLessThan(4000);
+  });
+
+  it('still says why an app did not open (Linux)', async () => {
+    const refused = async (): Promise<Res> => ({ text: 'Failed to launch', images: [], isError: true });
+    await expect((await chrome(refused)).open('google-chrome')).rejects.toThrow('Failed to launch');
+    await expect((await chrome(refused)).open('no-such-app')).rejects.toThrow('Failed to launch');
   });
 });
 
@@ -413,5 +488,79 @@ describe("Cua's own cursor overlay", () => {
     const { backend, calls } = fakeCua('linux', { set_agent_cursor_enabled: () => ({ text: 'unsupported', images: [], isError: true }) });
     await backend.init();
     expect(calls.map((c) => c.name)).toContain('health_report');
+  });
+});
+
+describe('a saved item, for one field', () => {
+  const field = (role: string, label: string, y = 100, web = true) => ({ role, label, px: { x: 200, y }, pt: { x: 200, y }, ...(web ? { web } : {}) });
+  const page = (...all: ReturnType<typeof field>[]): WindowGeometry => ({
+    target: { pid: 42, windowId: 7, bounds: { x: 0, y: 0, width: 1000, height: 800 } }, shotWidth: 1000, shotHeight: 800, snapshotId: 's1', web: [], browser: true,
+    elements: new Map(all.map((e, i) => [`s1:${i}`, e])),
+  });
+
+  it('goes by a password field’s whole label first, and by a part of it only when that is one field’s', () => {
+    const all = new Set(['s1:0', 's1:1']);
+    const change = page(field('password text', 'Current password'), field('password text', 'New password', 200));
+    expect(findField(change, all, 'New password', true)).toEqual({ token: 's1:1' });
+    expect(findField(change, all, 'current', true)).toEqual({ token: 's1:0' });
+    expect(findField(change, all, 'Password', true)).toEqual({ which: ['Current password', 'New password'] });
+    // one that is further down the page counts too
+    expect(findField(page(field('password text', 'Current password'), field('password text', 'New password', 900)), all, 'password', true)).toEqual({ which: ['Current password', 'New password'] });
+    expect(findField(page(field('password text', 'Password'), field('password text', 'Repeat password', 200)), all, 'password', true)).toEqual({ token: 's1:0' });
+    // the browser's own field is none of the page's
+    expect(findField(page(field('password text', 'Your password'), field('password text', 'Password to save', 200, false)), all, 'password', true)).toEqual({ token: 's1:0' });
+  });
+
+  const MADE_UP = 'made-up-1234';
+  const incomplete = (n: number, of: unknown): Res => ({ text: `type_text incomplete: delivered ${n} of ${String(of).length} character(s) via XTEST`, images: [], isError: true });
+  /** a password field on an X11 desktop, typed into in parts: `parts` is how much of each send arrives */
+  const linux = async (parts: number[], focused: (asked: number) => FocusedElement | 'covered' | undefined) => {
+    let asked = 0;
+    let arrived = 0;
+    const heard: string[] = [];
+    const { backend, calls } = fakeCua('linux', {
+      list_windows: () => ok({ windows: [win(42, 7, 50)] }),
+      get_window_state: () => ({
+        ...ok({
+          snapshot_id: 's1', window_bounds: { x: 0, y: 0, width: 1000, height: 800 }, screenshot_width: 1000, screenshot_height: 800,
+          elements: [{ element_index: 0, element_token: 's1:0', role: 'password text', label: 'Password', in_web_content: true, frame: { x: 100, y: 90, w: 200, h: 20 }, screenshot_frame: { x: 100, y: 90, w: 200, h: 20 } }],
+        }),
+        images: [{ mimeType: 'image/png', dataBase64: PNG }],
+      }),
+      type_text: (a) => { const n = parts.shift(); arrived += n ?? String(a.text).length; return n === undefined ? ok({}, 'typed') : incomplete(n, a.text); },
+    }, { linuxFocus: { at: async () => focused(asked++), still: async () => password, holds: async () => arrived, room: async () => ({ selected: 0 }) }, onCall: (name) => heard.push(name) });
+    await backend.init();
+    await backend.windowSnapshot({ pid: 42, windowId: 7, maxElements: 300, maxWidth: 2048 });
+    const done = backend.act({ type: 'type', pid: 42, windowId: 7, element: 's1:0', text: MADE_UP }, { desktop: false, front: true, pt: { x: 200, y: 100 }, into: 'password' });
+    return { done, heard, sent: () => calls.filter((c) => c.name === 'type_text').map((c) => c.args.text) };
+  };
+  const password: FocusedElement = { role: 'password text', name: 'Password', editable: true };
+
+  it('sends the rest of a text that arrived in part only while the same field has the keyboard', async () => {
+    const same = await linux([2, 1], () => password);
+    await expect(same.done).resolves.toEqual({ text: 'Typed.' });
+    expect(same.sent()).toEqual(['made', 'de', 'e', '-up-', '1234']);
+    // how many pieces there were stays out of the timing and the log
+    expect(same.heard).toContain('get_window_state');
+    expect(same.heard).not.toContain('type_text');
+    const other: (FocusedElement | 'covered' | undefined)[] = [{ role: 'entry', name: 'Username', editable: true }, { ...password, name: 'Repeat it' }, { ...password, role: 'entry' }, { ...password, editable: false }, 'covered', undefined];
+    for (const then of other) {
+      const moved = await linux([2], (n) => (n ? then : password));
+      const why = await moved.done.then(() => '', (e: Error) => e.message);
+      expect(why).toMatch(/part of it may have been typed.*clear the field/i);
+      expect(why).not.toContain(MADE_UP);
+      expect(moved.sent()).toEqual(['made']);
+    }
+  });
+
+  it('says so when the rest never arrives', async () => {
+    const never = await linux([1, 1, 0], () => password);
+    await expect(never.done).rejects.toThrow('part of it may have been typed');
+    expect(never.sent()).toEqual(['made', 'ade', 'de']);
+  });
+
+  it('checks no field on Wayland, where Cua’s own ladder types', () => {
+    expect(fakeCua('linux', {}, { restorePointer: false }).backend.passwordFields).toBeUndefined();
+    for (const os of ['linux', 'win32', 'darwin']) expect(fakeCua(os).backend.passwordFields).toBeDefined();
   });
 });

@@ -27,6 +27,8 @@ export function ResizeHandle({ width, onWidth, min, max, side, onReset, label }:
       aria-orientation="vertical"
       aria-label={label ?? t('nav.resize')}
       onPointerDown={onDown}
+      // the page's text isn't selected by a drag that starts here
+      onMouseDown={(e) => e.preventDefault()}
       onPointerMove={onMove}
       onPointerUp={onUp}
       // the system took the pointer (a gesture, a window switch): end the drag, or the next hover would resize

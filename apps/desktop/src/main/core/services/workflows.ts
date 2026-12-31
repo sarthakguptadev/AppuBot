@@ -14,6 +14,7 @@
  *   retries left, then fails, and the run stops there unless the step carries on (`onFail`).
  * - `approval`: the run waits for the person (a notice, and the board), until it expires if it may; it passes its
  *   input on. `output`: a notice to the person. `wait`: a timer, then its input passes on.
+ * A model's step (an LLM step's, a condition's) names no bot: it runs on one of the person the run is for (`hostBot`).
  * A run that ends archives its steps' threads, and a failed one tells the person once. After a restart a step that
  * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from the saved times.
  */
@@ -33,6 +34,8 @@ import {
   checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, usesModel, answersMessage, listensTo, originProblem, upstreamOf, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { anyoneSees, botsToRunFor, hasTeam, resting, workflowBots } from '../memberAccess';
+import { publicDoor } from '../mode';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
@@ -47,6 +50,7 @@ const PLACES_FILE = 'workflow-places.json';
 const PLACES_MAX = 60;
 const FOLDERS_FILE = 'workflow-folders.json';
 const VERSIONS_FILE = 'workflow-versions.json';
+const PEOPLE_FILE = 'workflow-people.json';
 
 type Timer = ReturnType<typeof setTimeout>;
 /** a step's turn going (an agent step's bot, or a condition's model): which run and step it is for */
@@ -60,6 +64,9 @@ const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined)
 const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
 /** a board as one string, to tell whether two boards are the same */
 const boardKey = (b: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>): string => JSON.stringify([b.nodes, b.edges, b.groups ?? [], b.annotations ?? [], b.strokes ?? []]);
+/** a board's steps and connections, places aside: what changes what a run does */
+export const shapeOf = (nodes: readonly WorkflowNode[], edges: readonly Pick<Workflow['edges'][number], 'from' | 'to'>[]): string =>
+  JSON.stringify([nodes.map(({ x: _x, y: _y, w: _w, h: _h, ...n }) => n), edges.map((e) => [e.from, e.to, (e as { branch?: string }).branch ?? ''])]);
 /** a step's name in words: the person's, else its kind's */
 export const stepName = (n: WorkflowNode): string => n.name?.trim() || t(`main.workflows.kind.${n.kind}`);
 
@@ -90,6 +97,11 @@ export class WorkflowsService {
   private foldersFile: JsonFile<WorkflowFolders>;
   /** saved versions of the boards, newest last */
   private versionsFile: JsonFile<WorkflowVersion[]>;
+  /**
+   * On a cloud computer, whose a workflow is (whoever made it, last changed what it does, or switched it on) and whom
+   * a run is for (whoever started it or tried it again, else the workflow's), by id, as `Bot.memberId` names people.
+   */
+  private peopleFile: JsonFile<Record<string, string>>;
   /** schedule triggers' jobs, by `<workflowId>:<nodeId>` */
   private jobs = new Map<string, Cron>();
   /** a step's timer (a wait's end, a try again, an approval's expiry), by `<runId>:<index>` */
@@ -113,6 +125,7 @@ export class WorkflowsService {
     this.foldersFile = new JsonFile<WorkflowFolders>(join(ctx.paths.dataDir, FOLDERS_FILE), () => NO_FOLDERS, 150, ctx.log, folders);
     const versions = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((v) => { const p = WorkflowVersionSchema.safeParse(v); return p.success ? [p.data] : []; });
     this.versionsFile = new JsonFile<WorkflowVersion[]>(join(ctx.paths.dataDir, VERSIONS_FILE), () => [], 300, ctx.log, versions);
+    this.peopleFile = new JsonFile<Record<string, string>>(join(ctx.paths.dataDir, PEOPLE_FILE), () => ({}), 150, ctx.log);
   }
 
   /* ------------------------------------------------------------ workflows */
@@ -150,19 +163,20 @@ export class WorkflowsService {
     });
   }
 
-  /** `madeBy`: the bot that made it from its chat */
-  create(p: MethodParams<'workflows.create'>, madeBy?: string): Workflow {
+  /** `madeBy`: the bot that made it from its chat; `person`: who made it */
+  create(p: MethodParams<'workflows.create'>, { madeBy, person }: { madeBy?: string; person?: string } = {}): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
     if (p.nodes?.some((n) => n.kind === 'unknown' || n.more)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     const now = Date.now();
     const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
+    this.setPerson(w.id, person);
     this.save(w, false);
     return this.schedule(w, true);
   }
 
-  /** `base`: the `updatedAt` the patch was made from; a newer copy here is not saved over (`conflict`, with it) */
-  update(id: string, patch: MethodParams<'workflows.update'>['patch'], base?: number): Workflow {
+  /** `base`: the `updatedAt` the patch was made from; a newer copy here is not saved over (`conflict`, with it); `person`: who changes it */
+  update(id: string, patch: MethodParams<'workflows.update'>['patch'], base?: number, person?: string): Workflow {
     const prev = this.require(id);
     if (base !== undefined && base !== prev.updatedAt) throw new RpcError('conflict', 'The workflow changed meanwhile', prev);
     const nodes = patch.nodes ?? prev.nodes;
@@ -174,9 +188,12 @@ export class WorkflowsService {
     }
     const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Math.max(Date.now(), prev.updatedAt + 1) });
     this.check(w);
+    if (shapeOf(w.nodes, w.edges) !== shapeOf(prev.nodes, prev.edges) || (w.enabled && !prev.enabled)) this.setPerson(id, person);
     this.save(w, false);
     if ((patch.nodes || patch.edges || patch.groups || patch.annotations || patch.strokes) && boardKey(w) !== boardKey(prev)) {
       const newest = this.versionsOf(id)[0];
+      // the first change to a board: as it was goes in too, from when it was last saved
+      if (!newest) this.addVersion(prev, 'auto', prev.updatedAt);
       if (!newest || w.updatedAt - newest.at >= WORKFLOW_AUTO_VERSION_MS) this.addVersion(w, 'auto');
     }
     return this.schedule(w, true);
@@ -187,6 +204,7 @@ export class WorkflowsService {
     for (const r of this.runsOf(id)) if (isLiveRun(r)) this.stopRun(r.id, false);
     this.unschedule(id);
     this.file.update((l) => l.filter((x) => x.id !== id));
+    this.forgetPeople([id, ...this.runsOf(id).map((r) => r.id)]);
     this.runsFile.update((l) => l.filter((r) => r.workflowId !== id));
     this.versionsFile.update((l) => l.filter((v) => v.workflowId !== id));
     this.ctx.bus.emit('workflow.deleted', { id });
@@ -211,9 +229,9 @@ export class WorkflowsService {
     return v;
   }
 
-  /** Saves the board as it is now as a version (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
-  private addVersion(w: Workflow, kind: WorkflowVersionKind): void {
-    const at = Math.max(Date.now(), (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
+  /** Saves a board as a version of `when` (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
+  private addVersion(w: Workflow, kind: WorkflowVersionKind, when = Date.now()): void {
+    const at = Math.max(when, (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
     const v: WorkflowVersion = { id: newId('wfv'), workflowId: w.id, kind, at, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes };
     const keep = new Set([v, ...this.versionsOf(w.id)].slice(0, WORKFLOW_VERSIONS_KEPT).map((x) => x.id));
     this.versionsFile.update((l) => [...l.filter((x) => x.workflowId !== w.id || keep.has(x.id)), v]);
@@ -227,11 +245,11 @@ export class WorkflowsService {
   }
 
   /** The board goes back to a version; the board as it was is saved first (`restore`), so the restore can be undone. */
-  restore(id: string, versionId: string): Workflow {
+  restore(id: string, versionId: string, person?: string): Workflow {
     const w = this.require(id);
     const v = this.version(id, versionId);
     this.addVersion(w, 'restore');
-    return this.update(id, { nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes });
+    return this.update(id, { nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes }, undefined, person);
   }
 
   /* -------------------------------------------------------------- folders */
@@ -291,7 +309,7 @@ export class WorkflowsService {
   private schedule(w: Workflow, emit = false): Workflow {
     this.unschedule(w.id);
     let nextRunAt: number | undefined;
-    if (this.started && w.enabled) {
+    if (this.started && w.enabled && !this.rests(w)) {
       for (const n of w.nodes) {
         if (n.kind !== 'trigger' || n.trigger.type !== 'schedule' || n.locked) continue;
         try {
@@ -313,13 +331,39 @@ export class WorkflowsService {
     return w;
   }
 
+  /** It uses a bot of a removed member's, has no bot and is theirs, or is seen by nobody here: it runs again when they are back. */
+  private rests(w: Pick<Workflow, 'id' | 'nodes'>): boolean {
+    const bots = workflowBots(w.nodes);
+    if (bots.some((id) => resting(this.ctx, this.ctx.s.bots.get(id))) || !anyoneSees(this.ctx, w)) return true;
+    const whose = this.whose(w.id);
+    return !bots.length && !!whose && publicDoor(this.ctx.deps) && this.ctx.s.devices.memberRemoved(whose);
+  }
+
+  /** Someone was removed or came back: what is scheduled follows, and what a removed one's bots were running stops. */
+  peopleChanged(): void {
+    if (!this.started) return;
+    for (const w of this.list()) this.schedule(w);
+    this.stopResting();
+  }
+
+  private stopResting(): void {
+    const resting = new Set(this.list().filter((w) => this.rests(w)).map((w) => w.id));
+    // the newest first: stopping one starts the next that waits
+    for (const r of [...this.allRuns()].reverse()) {
+      if (resting.has(r.workflowId) && ['queued', 'running', 'waiting'].includes(r.status)) {
+        try { this.cancelRun(r.id); } catch (e) { this.ctx.log.warn(`workflow ${r.workflowId}: stopping a run failed`, errMsg(e)); }
+      }
+    }
+  }
+
   /** A schedule trigger's time came (croner): a run from it, unless the computer is paused or the queue is full. */
   due(id: string, nodeId: string): void {
     const w = this.list().find((x) => x.id === id);
     if (!w) return;
+    if (this.rests(w)) { this.schedule(w); return; }
     try {
       if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
-      else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId }); }
+      else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId, person: this.personOf(w) }); }
     } catch (e) {
       this.ctx.log.warn(`workflow ${w.name}: its scheduled run didn't start`, errMsg(e));
     }
@@ -341,8 +385,10 @@ export class WorkflowsService {
     return this.runsOf(id).filter((r) => before === undefined || r.number < before).sort((a, b) => b.number - a.number).slice(0, limit);
   }
 
+  findRun(runId: string): WorkflowRun | undefined { return this.allRuns().find((x) => x.id === runId); }
+
   private getRun(runId: string): WorkflowRun {
-    const r = this.allRuns().find((x) => x.id === runId);
+    const r = this.findRun(runId);
     if (!r) throw notFound('Run', runId);
     return r;
   }
@@ -365,14 +411,14 @@ export class WorkflowsService {
     return this.putRun({ ...r, stepRuns, tokens: stepRuns.reduce<WorkflowTokens | undefined>((n, x) => addTokens(n, x.tokens), undefined) });
   }
 
-  /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
-  run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean } = {}): WorkflowRun {
+  /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. `person`: who asked. */
+  run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean; person?: string } = {}): WorkflowRun {
     const w = this.require(id);
     if (o.replay && o.from) {
       const last = this.runsOf(id).filter((r) => r.trigger === 'message' && r.origin && r.from?.nodeId === o.from).sort((a, b) => b.number - a.number)[0];
       if (!last) throw new RpcError('invalid_params', t('shared.workflow.noReplay'));
       this.versionBeforeRun(w);
-      return this.enqueue(w, { trigger: 'message', input: last.input, from: o.from, origin: last.origin });
+      return this.enqueue(w, { trigger: 'message', input: last.input, from: o.from, origin: last.origin, person: o.person });
     }
     if (!w.nodes.length) throw new RpcError('invalid_params', t('main.workflows.noSteps'));
     if (o.from) {
@@ -386,7 +432,7 @@ export class WorkflowsService {
     if (o.dryRun) return this.dryRun(w, o);
     this.inputFits(w, scope, o.input);
     this.versionBeforeRun(w);
-    return this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only });
+    return this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only, person: o.person });
   }
 
   /** A run's input must fit the answer fields of the triggers it starts from: else it is refused, naming what doesn't. */
@@ -406,7 +452,7 @@ export class WorkflowsService {
     this.notePlace(m);
     let took = false;
     for (const w of this.list()) {
-      if (!w.enabled) continue;
+      if (!w.enabled || this.rests(w)) continue;
       for (const n of w.nodes) {
         if (n.kind !== 'trigger' || n.locked || !listensTo(n.trigger, m)) continue;
         const input = m.text.slice(0, WORKFLOW_TEXT_MAX);
@@ -414,7 +460,7 @@ export class WorkflowsService {
           this.inputFits(w, runScope(w.nodes, w.edges, n.id), input);
           const origin: WorkflowOrigin = { service: m.service, via: m.via, conv: m.conv, ...(m.thread ? { thread: m.thread } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.who ? { who: m.who } : {}) };
           this.versionBeforeRun(w);
-          this.enqueue(w, { trigger: 'message', input, from: n.id, origin });
+          this.enqueue(w, { trigger: 'message', input, from: n.id, origin, person: this.personOf(w) });
           took = true;
         } catch (e) {
           this.ctx.log.warn(`workflow ${w.id}: a message didn't start it`, errMsg(e));
@@ -477,7 +523,7 @@ export class WorkflowsService {
     return out;
   }
 
-  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean; origin?: WorkflowOrigin }): WorkflowRun {
+  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean; origin?: WorkflowOrigin; person?: string }): WorkflowRun {
     const live = this.runsOf(w.id).filter(isLiveRun);
     if (live.length > WORKFLOW_QUEUE_MAX) throw new RpcError('busy', t('main.workflows.queueFull', { max: WORKFLOW_QUEUE_MAX }));
     const scope = runScope(w.nodes, w.edges, o.from, o.only);
@@ -490,6 +536,7 @@ export class WorkflowsService {
       stepRuns: w.nodes.map((n) => reused.get(n.id) ?? { stepId: n.id, status: scope.has(n.id) ? 'pending' : 'skipped', attempts: [] }),
       createdAt: now,
     });
+    this.setPerson(run.id, o.person);
     this.putRun(run);
     this.noteLast(run);
     this.pump(w.id);
@@ -613,7 +660,7 @@ export class WorkflowsService {
         const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id), true) ?? (text ? null : t(fed ? 'shared.workflow.nothingToSend' : 'shared.workflow.needsInput'));
         if (problem) { this.failed(runId, index, problem, true); return; }
         if (node.target === 'notify') {
-          this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info', about: 'routine' });
+          this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info', about: 'routine', botIds: this.runBots(r) });
           this.endAttempt(runId, index);
           this.moveStep(runId, index, 'done', { endedAt: Date.now() });
           this.advance(runId);
@@ -641,12 +688,11 @@ export class WorkflowsService {
         this.moveStep(runId, index, 'wait', { sent: clip(text), attempts: [{ startedAt: Date.now() }], ...(wakeAt ? { wakeAt } : {}) });
         this.moveRun(runId, 'wait');
         if (wakeAt) this.timer(runId, index, wakeAt);
-        this.ctx.s.notifications.notify({ title: r.name, body: text || t('main.workflows.approvalWaiting'), level: 'info', about: 'approval', workflow: r.workflowId });
+        this.ctx.s.notifications.notify({ title: r.name, body: text || t('main.workflows.approvalWaiting'), level: 'info', about: 'approval', workflow: r.workflowId, botIds: this.runBots(r) });
       }
     }
   }
 
-  /** The bot a step's model runs as when the step names no bot: the chief, else the first. */
   /** A send step's text where it goes (a file, a bot's chat, a chat account); null once it's there, else why not (one line). */
   private async send(r: WorkflowRun, node: Extract<WorkflowNode, { kind: 'output' }>, text: string): Promise<string | null> {
     switch (node.target) {
@@ -682,9 +728,44 @@ export class WorkflowsService {
     }
   }
 
-  private hostBot(): string | undefined {
-    const bots = this.ctx.s.bots.list();
-    return (bots.find((b) => b.chief) ?? bots[0])?.id;
+  /** the person a workflow (or a run) is kept for, as `Bot.memberId` names them; undefined where nobody is known */
+  whose(id: string): string | undefined { return this.peopleFile.get()[id]; }
+
+  private setPerson(id: string, person: string | undefined): void {
+    if (!publicDoor(this.ctx.deps)) return;
+    // with nobody else on the computer, whoever it is is its own account
+    const p = person ?? (hasTeam(this.ctx) ? undefined : '');
+    if (p === undefined) this.forgetPeople([id]);
+    else this.peopleFile.update((m) => ({ ...m, [id]: p }));
+  }
+
+  private forgetPeople(ids: string[]): void {
+    const m = this.peopleFile.get();
+    const gone = new Set(ids.filter((id) => id in m));
+    if (gone.size) this.peopleFile.set(Object.fromEntries(Object.entries(m).filter(([id]) => !gone.has(id))));
+  }
+
+  /**
+   * Whose a workflow is. One from before that was kept, or of a member since removed: the person of the bots on it (only
+   * they can change it), else of the bot that made it, while nobody changed it since.
+   */
+  private personOf(w: Workflow): string | undefined {
+    const kept = this.peopleFile.get()[w.id];
+    if (kept !== undefined && !this.ctx.s.devices.memberRemoved(kept)) return kept;
+    const from = [...workflowBots(w.nodes), ...(w.madeBy && w.updatedAt === w.createdAt ? [w.madeBy] : [])];
+    const bot = from.map((id) => this.ctx.s.bots.get(id)).find((b) => !!b);
+    return bot && (bot.memberId ?? '');
+  }
+
+  /**
+   * The bot a step's model runs on when the step names no bot: of the bots the run's person may run it on
+   * (`botsToRunFor`), the one its chat is on already (`threadId`), else the chief, else the first.
+   */
+  private hostBot(r: WorkflowRun, threadId?: string): string | undefined {
+    const w = this.list().find((x) => x.id === r.workflowId);
+    const bots = botsToRunFor(this.ctx, this.peopleFile.get()[r.id] ?? (w && this.personOf(w)));
+    const on = threadId ? this.ctx.s.threads.get(threadId)?.botId : undefined;
+    return (bots.find((b) => b.id === on) ?? bots.find((b) => b.chief) ?? bots[0])?.id;
   }
 
   /** One try of a step that needs a turn: an agent step's bot, or an LLM step's or a condition's model (as the host bot, on the model it names). */
@@ -696,8 +777,8 @@ export class WorkflowsService {
     const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
     const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id));
     if (problem) { this.failed(runId, index, problem, true); return; }
-    const botId = node.kind === 'agent' ? node.botId! : this.hostBot();
-    if (!botId) { this.failed(runId, index, t('shared.workflow.noBot'), true); return; }
+    const botId = node.kind === 'agent' ? node.botId! : this.hostBot(r, s.threadId);
+    if (!botId) { this.failed(runId, index, t(bots.size ? 'main.workflowChat.noBot' : 'shared.workflow.noBot'), true); return; }
     const model: StepModel | undefined = (node.kind === 'condition' || node.kind === 'llm') && node.providerId ? { providerId: node.providerId, modelId: node.modelId, effort: node.effort } : undefined;
     this.turn(runId, index, botId, this.textOf(r, index)!, model, false, node.kind === 'agent' ? this.filesInto(r, index) : []);
   }
@@ -714,7 +795,7 @@ export class WorkflowsService {
     const node = r.nodes[index]!;
     const s = r.stepRuns[index]!;
     try {
-      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
+      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId)?.botId === botId ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
       this.moveStep(runId, index, null, { threadId, ...(fixing ? {} : { sent: clip(text) }) });
       const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: files, images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
       const turn: Turn = {
@@ -772,7 +853,7 @@ export class WorkflowsService {
     if (fields.length) {
       const read = readAnswer(fields, reply);
       if ('problems' in read) {
-        const botId = node.kind === 'agent' ? node.botId : this.hostBot();
+        const botId = node.kind === 'agent' ? node.botId : this.hostBot(r, turn.threadId);
         if (!turn.fixing && botId) { this.turn(turn.runId, turn.index, botId, fieldsFixPrompt(fields, read.problems), undefined, true); return; }
         this.failed(turn.runId, turn.index, t('shared.workflow.answerDidntFit', { problems: valueProblemsText(read.problems) }), true);
         return;
@@ -898,8 +979,8 @@ export class WorkflowsService {
     this.end(runId, 'stopped');
   }
 
-  /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. */
-  retry(runId: string): WorkflowRun {
+  /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. `person`: who tries it again. */
+  retry(runId: string, person?: string): WorkflowRun {
     const r = this.getRun(runId);
     if (r.dryRun || isLiveRun(r) || r.status === 'done') throw new RpcError('invalid_params', t('main.workflows.cantRetry'));
     const scope = runScope(r.nodes, r.edges, r.from?.nodeId, r.from?.only);
@@ -910,10 +991,16 @@ export class WorkflowsService {
         || (node.kind === 'approval' && !!s.answer && s.answer !== 'approved' && node.onDecline === 'stop'));
       return again ? { ...s, status: nextStepStatus(s.status, 'retry'), resetAt: at, wakeAt: undefined, endedAt: undefined, ...(s.answer ? { answer: undefined, note: undefined, output: undefined } : {}) } : s;
     });
+    this.setPerson(runId, person);
     this.putRun({ ...r, stepRuns, status: nextRunStatus(r.status, 'retry'), error: undefined, endedAt: undefined });
     this.noteLast(this.getRun(runId));
     this.pump(r.workflowId);
     return this.getRun(runId);
+  }
+
+  /** the bots a run's steps use (its own copy of the board): who hears of its notices */
+  private runBots(r: WorkflowRun): string[] {
+    return [...new Set(workflowBots(r.nodes))].filter((id) => !!this.ctx.s.bots.get(id));
   }
 
   private end(runId: string, how: 'done' | 'failed' | 'declined' | 'stopped', error?: string): void {
@@ -930,7 +1017,7 @@ export class WorkflowsService {
     this.noteLast(ended);
     if (ended.status === 'failed') {
       const at = ended.stepRuns.findIndex((s) => s.status === 'failed');
-      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAtStep', { step: at >= 0 ? stepName(ended.nodes[at]!) : ended.name }), level: 'error', about: 'failed', workflow: ended.workflowId });
+      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAtStep', { step: at >= 0 ? stepName(ended.nodes[at]!) : ended.name }), level: 'error', about: 'failed', workflow: ended.workflowId, botIds: this.runBots(ended) });
     }
     this.prune(ended.workflowId);
     this.pump(ended.workflowId);
@@ -949,6 +1036,7 @@ export class WorkflowsService {
     const ended = this.runsOf(workflowId).filter((r) => !isLiveRun(r)).sort((a, b) => b.number - a.number);
     if (ended.length <= WORKFLOW_RUNS_KEPT) return;
     const drop = new Set(ended.slice(WORKFLOW_RUNS_KEPT).map((r) => r.id));
+    this.forgetPeople([...drop]);
     this.runsFile.update((l) => l.filter((r) => !drop.has(r.id)));
   }
 
@@ -975,10 +1063,13 @@ export class WorkflowsService {
   start(o: { catchUp?: boolean; now?: number } = {}): void {
     this.started = true;
     this.offTurn = this.ctx.s.chat.onTurnCompleted((e) => this.turnEnded(e));
+    // the workflows from before people were kept, while nobody else is on the computer
+    if (!hasTeam(this.ctx)) for (const w of this.list()) if (this.peopleFile.get()[w.id] === undefined) this.setPerson(w.id, '');
     for (const w of this.list()) this.schedule(w);
     // an AppuBot Cloud computer starts and stops with its work: a scheduled run whose minute passed while it was asleep
     // or starting (within CATCH_UP_MS, as routines) runs now, once
     if (o.catchUp ?? !!this.ctx.deps.cloud) this.catchUp(o.now ?? Date.now());
+    this.stopResting();
     for (const r of this.allRuns()) {
       if (r.status !== 'running' && r.status !== 'waiting') continue;
       r.stepRuns.forEach((s, i) => {
@@ -995,6 +1086,11 @@ export class WorkflowsService {
     for (const w of this.list()) this.pump(w.id);
   }
 
+  /** what is in memory goes to disk (a copy of the data is about to be made) */
+  flush(): void {
+    for (const f of [this.file, this.runsFile, this.placesFile, this.foldersFile, this.versionsFile, this.peopleFile]) (f as JsonFile<unknown>).flush();
+  }
+
   stop(): void {
     this.started = false;
     for (const j of this.jobs.values()) j.stop();
@@ -1007,5 +1103,6 @@ export class WorkflowsService {
     this.offTurn = null;
     this.file.flush();
     this.runsFile.flush();
+    this.peopleFile.flush();
   }
 }

@@ -83,7 +83,7 @@ export function PermissionEnd({ state, label: own, action: ownAction, onAction, 
       disabled={busy}
       aria-label={title ? t('computer.rowAction', { title, action }) : undefined}
       className={cn(
-        'ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui outline-none hover:bg-fg/5 disabled:opacity-60',
+        'ab-pill squircle -me-2 inline-flex h-control-sm shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui outline-none hover:bg-fg/5 disabled:opacity-60',
         optional ? 'text-fg-2' : 'text-warning',
       )}
     >
@@ -136,7 +136,7 @@ export function PermissionRows({ className, dense, settings, heyAppu }: {
   const shell = settings ? cn(SETTINGS_CARD, ROW_DIVIDERS) : '!rounded-[14px] overflow-hidden [&>*+*]:shadow-[inset_0_.5px_0_var(--ab-hairline)]';
   const row = cn('flex items-center gap-3', dense || settings ? SETTINGS_ROW : 'px-4 py-3');
   const recheck = settings ? null : <div className="flex justify-end"><CheckAgain /></div>;
-  const why = settings ? cn('mt-0.5', SETTINGS_ROW_DESCRIPTION) : 'mt-0.5 text-note leading-snug text-muted';
+  const why = settings ? cn('mt-0.5', SETTINGS_ROW_DESCRIPTION) : 'mt-0.5 text-note text-muted';
   const title = settings ? SETTINGS_ROW_TITLE : 'text-copy font-medium text-fg';
 
   if (!IS_MAC) {

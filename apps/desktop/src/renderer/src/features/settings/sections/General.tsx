@@ -7,6 +7,7 @@ import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { IS_MAC, PLATFORM } from '../../../lib/platform';
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { keepAwakeTitle, openAtLoginTitle } from '../nav';
+import { NotchTapRows } from './NotchTap';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { native } from '../../../lib/native';
@@ -23,7 +24,7 @@ function LanguageRow() {
   const setting = useLanguageSetting();
   const auto = localeInfo(systemLocale());
   return (
-    <SettingRow title={t('general.language.title')} description={t('general.language.desc', machineParams())}>
+    <SettingRow title={t('general.language.title')}>
       <Select fit aria-label={t('general.language.title')} value={setting} onChange={(e) => setLanguage(e.target.value as LanguageSetting)}>
         <option value="auto">{t('general.language.auto', { name: auto.native })}</option>
         {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
@@ -82,7 +83,7 @@ function PowerRows({ settings }: { settings: Settings }) {
         title={t('general.lid')}
         description={
           <>
-            {t('general.lid.desc')} {t(`general.lid.how.${OS_KEY}`)}
+            {t(`general.lid.how.${OS_KEY}`)}
             {note && (lid || status?.lidClosed === 'error') ? <span className="mt-1 block text-fg-2">{note}</span> : null}
           </>
         }
@@ -133,6 +134,7 @@ export function GeneralSection() {
 function OnScreenGroup() {
   const t = useT();
   const floating = useStore((s) => macSettingsOf(s)?.floating);
+  const heyAppu = useStore((s) => !!macSettingsOf(s)?.heyAppu.enabled);
   const [status, setStatus] = useState<{ shortcut: string | null; registered: boolean; choices: string[] } | null>(null);
   const key = floating ? `${floating.talk}:${floating.talkShortcut}` : '';
   // asked again once main has applied a change (it registers the shortcut as the setting lands)
@@ -169,6 +171,7 @@ function OnScreenGroup() {
         ) : null}
         <Switch label={t('general.onScreen.glance')} checked={floating.glance} onChange={(glance) => set({ glance })} />
       </SettingRow>
+      {IS_MAC && (floating.glance || heyAppu) ? <NotchTapRows floating={floating} set={set} /> : null}
       <SettingRow title={t('general.onScreen.dock')}>
         {floating.dock ? (
           <SettingsSegmented

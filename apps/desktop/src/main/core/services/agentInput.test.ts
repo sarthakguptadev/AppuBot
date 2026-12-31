@@ -37,6 +37,19 @@ describe('an agent’s own form as a card', () => {
     expect(card.read('  ')).toEqual({});
   });
 
+  it('shows the question itself where the agent puts it in the form’s message and gives its field only a heading', () => {
+    // what Claude Code's ACP adapter 0.89 sends for one AskUserQuestion
+    const schema = {
+      properties: {
+        question_0: { type: 'string', title: 'Colour', oneOf: [{ const: 'Blue', title: 'Blue' }, { const: 'Red', title: 'Red' }] },
+        question_0_custom: { type: 'string', title: 'Other', description: 'Type your own answer, or add a note to the option you chose above (optional).' },
+      },
+    };
+    const card = inputCard(ask(schema, 'Which colour do you prefer?'))!;
+    expect(card).toMatchObject({ kind: 'question', question: 'Which colour do you prefer?', options: ['Blue', 'Red'] });
+    expect(card.kind === 'question' && card.read('Blue')).toEqual({ question_0: 'Blue' });
+  });
+
   it('asks one line to type as a plain question, and a yes or no with those two choices', () => {
     const text = inputCard(ask({ properties: { name: { type: 'string', title: 'Name', description: 'What should I call you?' } } }))!;
     expect(text).toMatchObject({ kind: 'question', question: 'What should I call you?', options: [] });

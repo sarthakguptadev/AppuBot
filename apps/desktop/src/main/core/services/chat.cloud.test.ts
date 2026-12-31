@@ -124,4 +124,56 @@ describe('draining for a stop', () => {
     expect(await core.services.chat.drainForStop(1000)).toEqual({ finished: true, cancelled: 0 });
     core.services.chat.resumeAfterDrain();
   });
+
+  it('ends a turn whose agent is still starting before it says nothing runs any more', async () => {
+    let open!: () => void;
+    runtime.gate = new Promise((r) => { open = r; });
+    const r = core.services.chat.send({ botId: ada.id, text: 'slow to start', attachments: [], images: [] });
+    await until(() => core.services.threads.require(r.userMessage.threadId).status === 'running');
+    const prompts = runtime.prompts.length;
+    setTimeout(open, 300);
+    expect(await core.services.chat.drainForStop(50)).toEqual({ finished: false, cancelled: 1 });
+    expect(core.services.chat.busyThreads()).toBe(0);
+    expect(core.services.threads.messages(r.userMessage.threadId).find((m) => m.id === r.agentMessageId)?.status).toBe('cancelled');
+    expect(runtime.prompts).toHaveLength(prompts);
+    runtime.gate = null;
+    core.services.chat.resumeAfterDrain();
+  });
+
+  it('doesn’t wait for ever for one that won’t end', async () => {
+    let open!: () => void;
+    runtime.gate = new Promise((r) => { open = r; });
+    const r = core.services.chat.send({ botId: ada.id, threadId: core.services.threads.create({ botId: ada.id }).id, text: 'slow to start', attachments: [], images: [] });
+    await until(() => core.services.threads.require(r.userMessage.threadId).status === 'running');
+    expect(await core.services.chat.drainForStop(50, 100)).toEqual({ finished: false, cancelled: 1 });
+    expect(core.services.chat.busyThreads()).toBe(1);
+    open();
+    runtime.gate = null;
+    await until(() => core.services.chat.busyThreads() === 0);
+    core.services.chat.resumeAfterDrain();
+  });
+});
+
+describe('Stop', () => {
+  it('before the agent was given the message: it is never sent', async () => {
+    const bots = core.services.bots;
+    const preface = bots.memoryPreface.bind(bots);
+    let read!: () => void;
+    let reading = 0;
+    bots.memoryPreface = async (...a) => { if (!reading++) await new Promise<void>((r) => { read = r; }); return preface(...a); };
+    try {
+      const r = core.services.chat.send({ botId: ada.id, threadId: core.services.threads.create({ botId: ada.id }).id, text: 'never mind', attachments: [], images: [] });
+      await until(() => reading === 1);
+      const prompts = runtime.prompts.length;
+      await core.services.chat.cancel(r.userMessage.threadId);
+      read();
+      await until(() => core.services.chat.busyThreads() === 0, 2_000);
+      expect(runtime.prompts).toHaveLength(prompts);
+      expect(core.services.threads.messages(r.userMessage.threadId).find((m) => m.id === r.agentMessageId)?.status).toBe('cancelled');
+      // the next message still opens the session, with the bot's memory in front of it
+      const next = core.services.chat.send({ botId: ada.id, threadId: r.userMessage.threadId, text: 'hello', attachments: [], images: [] });
+      await until(() => core.services.threads.messages(next.userMessage.threadId).some((m) => m.id === next.agentMessageId && m.status === 'complete'));
+      expect(reading).toBe(2);
+    } finally { bots.memoryPreface = preface; }
+  });
 });

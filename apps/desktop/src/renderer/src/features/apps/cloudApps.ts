@@ -15,9 +15,11 @@
  */
 import { APPS_SIGNED_IN_LINK, type AppToolkit } from '@appubot/protocol';
 import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } from '../../lib/gateway';
-import { native } from '../../lib/native';
+import { native, ownLink } from '../../lib/native';
 import { pushToast, setState, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t as tr } from '../../lib/i18n';
+import { cloudWords } from '../cloud/cloudWords';
 
 /** a sign-in or link page left open longer than Composio keeps it (10 minutes) stops being watched */
 const WATCH_MS = 11 * 60_000;
@@ -47,7 +49,7 @@ export function listenForAppsSignIn(): void {
 export async function startCloudSignIn(): Promise<void> {
   listenForAppsSignIn();
   try {
-    const { url, ...status } = await rpc('apps.signIn', { redirectUri: APPS_SIGNED_IN_LINK });
+    const { url, ...status } = await rpc('apps.signIn', { redirectUri: ownLink(APPS_SIGNED_IN_LINK) });
     setState({ apps: status });
     if (url) await native().openExternal(url);
   } catch (e) {
@@ -59,10 +61,10 @@ export async function startCloudSignIn(): Promise<void> {
 export function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
   if (client.state === 'connected') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error(tr('apps.cloud.noAnswer'))); }, ms);
+    const timer = setTimeout(() => { off(); reject(new Error(cloudWords('apps.cloud.noAnswer'))); }, ms);
     const off = client.onState((st, err) => {
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
-      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? tr('apps.cloud.refused'))); }
+      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? cloudWords('apps.cloud.refused'))); }
     });
     // listening first: a state that changes at once isn't missed
     if (client.state === 'idle' || client.state === 'closed') client.connect();
@@ -73,7 +75,7 @@ export function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<vo
 export async function finishCloudSignIn(back: { code?: string; state?: string; error?: string }): Promise<void> {
   const client = cloudGateway();
   if (!client) {
-    pushToast({ title: tr('apps.cloud.finishFailed'), body: tr('apps.cloud.finishFailed.body'), level: 'error' });
+    pushToast({ title: tr('apps.cloud.finishFailed'), body: cloudWords('apps.cloud.finishFailed.body'), level: 'error' });
     return;
   }
   // opened here only to hand this over: closed again unless the cloud is on screen by then (it keeps it awake)
@@ -82,7 +84,7 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
     await connected(client);
     const r = await client.call('apps.finishSignIn', back);
     if (onCloud()) setState({ apps: r.status });
-    if (r.ok) pushToast({ title: tr('apps.cloud.ready'), body: tr('apps.cloud.ready.body'), level: 'success' });
+    if (r.ok) pushDone({ title: tr('apps.cloud.ready'), body: cloudWords('apps.cloud.ready.body'), level: 'success' });
     else if (!back.error) pushToast({ title: tr('apps.cloud.notFinished'), body: r.status.error ?? tr('apps.cloud.notFinished.body'), level: 'error' });
   } catch (e) {
     pushToast({ title: tr('apps.cloud.finishFailed'), body: errorMessage(e), level: 'error' });

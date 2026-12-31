@@ -1,16 +1,21 @@
 /**
  * The person's own AI plans for the cloud computers (protocol `planSignIn.ts`), through the Mac's core
- * (`brain.plan*`): each plan and its connection, the sign-in in progress followed until it ends, the code a maker's
- * page shows sent back, a disconnect. Only while the account's brain is on; a sign-in keeps going with the Add dialog closed.
+ * (`brain.plan*`; in the web app the page itself, web/webCore.ts): each plan and its connection, the sign-in in
+ * progress followed until it ends, the code a maker's page shows sent back, a disconnect. Only while the account's
+ * brain is on; a sign-in keeps going with the Add dialog closed.
  */
 import { create } from 'zustand';
 import { PLAN_SIGN_IN_ENDED, type PlanId, type PlanSignIn, type PlansView } from '@appubot/protocol';
 import { errorMessage } from '../../lib/gateway';
 import { pushToast, ui } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { t } from '../../lib/i18n';
-import { brainCall, onBrainNotice, useBrain } from './brainStore';
+import { openedPlans } from '../billing/Locked';
+import { useCloud } from '../cloud/cloudAccount';
+import { brainCall, onBrainNotice, useBrain, useBrainOn } from './brainStore';
+import { useWebBrainShown } from './webBrainStatus';
 
-export const PLAN_NAMES: Record<PlanId, string> = { chatgpt: 'ChatGPT', claude: 'Claude', copilot: 'GitHub Copilot', grok: 'Grok' };
+export const PLAN_NAMES: Record<PlanId, string> = { chatgpt: 'ChatGPT', claude: 'Claude', copilot: 'GitHub Copilot', grok: 'Grok', cursor: 'Cursor' };
 
 /** how often a waiting sign-in is asked again */
 export const PLAN_POLL_MS = 2_000;
@@ -30,6 +35,14 @@ export interface PlanStore {
 }
 
 export const usePlans = create<PlanStore>()(() => ({ view: null, signIn: null, busy: {}, failed: {}, openAt: null }));
+
+/** The AI plans can be connected here: the account's brain is on, in the desktop app or a tab, or that of a plan someone shares with the person, where their own plans run their bots too. */
+export function usePlansHere(): boolean {
+  const mac = useBrainOn();
+  const web = useWebBrainShown();
+  const shared = useCloud((s) => !!s.view?.signedIn && !!s.view.teams?.some((team) => team.brain));
+  return mac || web || shared;
+}
 
 /** Opens Settings › Agents › Add at a cloud plan. */
 export function openPlan(plan: PlanId): void {
@@ -90,7 +103,7 @@ function follow(s: PlanSignIn): void {
 async function finished(s: PlanSignIn): Promise<void> {
   if (s.state === 'done') {
     await loadPlans();
-    pushToast({ title: t('brain.plan.connected', { name: PLAN_NAMES[s.plan] }), level: 'success' });
+    pushDone({ title: t('brain.plan.connected', { name: PLAN_NAMES[s.plan] }), level: 'success' });
   }
 }
 
@@ -102,7 +115,7 @@ export async function signInPlan(plan: PlanId): Promise<void> {
     const r = await brainCall('brain.planSignIn', { plan });
     if (r.signIn) follow(r.signIn);
   } catch (e) {
-    setFailed(plan, errorMessage(e));
+    if (!openedPlans(e)) setFailed(plan, errorMessage(e));
   } finally {
     setBusy(plan, false);
   }
@@ -140,7 +153,7 @@ export async function disconnectPlan(plan: PlanId): Promise<void> {
   try {
     await brainCall('brain.planDisconnect', { plan });
     await loadPlans();
-    pushToast({ title: t('brain.plan.disconnected', { name: PLAN_NAMES[plan] }), level: 'success' });
+    pushDone({ title: t('brain.plan.disconnected', { name: PLAN_NAMES[plan] }), level: 'success' });
   } catch (e) {
     pushToast({ title: t('brain.plan.disconnect'), body: errorMessage(e), level: 'error' });
   } finally {
@@ -159,12 +172,7 @@ export function watchPlanNotices(): () => void {
   });
   const offNotices = onBrainNotice((n) => {
     if (n.code !== 'plan_reconnect' || !n.plan) return;
-    const plan = n.plan;
     void loadPlans();
-    pushToast({
-      title: t('brain.plan.needsSignIn', { name: PLAN_NAMES[plan] }), level: 'warning',
-      actions: [{ label: t('brain.plan.reconnect'), primary: true, onClick: () => openPlan(plan) }],
-    });
   });
   return () => { offBrain(); offNotices(); };
 }

@@ -288,23 +288,42 @@ describe('plans with Usage Credits', () => {
   const credits = <P extends { id: string }>(p: P, like = p.id) => { const { gb, ...gives } = GIVES[like]!; return { ...p, gives, storageQuotaBytes: gb * GB }; };
   /** the plans on sale there: Max isn't among them */
   const NEW: CloudCatalog = {
-    ...CATALOG, freeCloud: { days: 7, credits: 1 }, plans: CATALOG.plans.filter((p) => p.id !== 'max').map((p) => credits(p)),
+    ...CATALOG, freeCloud: { days: 7, credits: 1, aiCredits: 10 }, plans: CATALOG.plans.filter((p) => p.id !== 'max').map((p) => credits(p)),
     work: { ...CATALOG.work!, plans: CATALOG.work!.plans.map((p) => credits(p, p.id === 'team' ? 'pro' : 'ultra')) },
   };
 
-  it('each card says its credits, files and computers at once, and nothing of included Claude, hours or one computer’s size', () => {
+  it('each card says how many times Starter it gives, its files and computers at once, and nothing of included Claude, hours or one computer’s size', () => {
     const v = paywallView(NEW, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 1 });
-    expect(v.cells.map((c) => [c.name, c.stat, c.statSub])).toEqual([['Starter', '200', 'Usage Credits a month'], ['Pro', '500', 'Usage Credits a month'], ['Ultra', '1,000', 'Usage Credits a month']]);
+    expect(v.cells.map((c) => [c.name, c.stat])).toEqual([['Starter', '1×'], ['Pro', '2.5×'], ['Ultra', '5×']]);
     expect(v.cells.map((c) => c.groups.map((g) => [g.title, g.rows.map((r) => r.text)]))).toEqual([
-      [['AppuBot Cloud', ['1 user', '12 GB storage', '2 cloud computers at once', 'No message limits']], ['AI', ['Credits pay for cloud computers and Claude', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
-      [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and Claude', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
-      [['AppuBot Cloud', ['Up to 5 users', '80 GB storage', '5 cloud computers at once']], ['AI', ['Credits pay for cloud computers and Claude', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
+      [['AppuBot Cloud', ['1 user', '12 GB storage', '2 cloud computers at once', 'No message limits']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
+      [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
+      [['AppuBot Cloud', ['Up to 5 users', '80 GB storage', '5 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
     ]);
+  });
+
+  it('the figure follows the catalog’s credits, in halves and never rounded up, against the smallest plan of its row that has any', () => {
+    const stats = (...credits: number[]) => {
+      const plans = NEW.plans.map((p, i) => ({ ...p, gives: { credits: credits[i]!, computers: 1 } }));
+      return paywallView({ ...NEW, plans }, { mode: 'buy', kind: 'personal', interval: 'yearly', members: 1 }).cells.map((c) => c.stat);
+    };
+    expect(stats(200, 500, 1000)).toEqual(['1×', '2.5×', '5×']);
+    expect(stats(200, 499, 1099)).toEqual(['1×', '2×', '5×']);
+    expect(stats(300, 890, 1049)).toEqual(['1×', '2.5×', '3×']);
+    expect(stats(200, 0, 1000)).toEqual(['1×', undefined, '5×']);
+    expect(stats(0, 500, 1000)).toEqual([undefined, '1×', '2×']);
+  });
+
+  it('a catalog that says no credits keeps its own figures', () => {
+    for (const interval of ['monthly', 'yearly'] as const) {
+      expect(paywallView(CATALOG, { mode: 'buy', kind: 'personal', interval, members: 1 }).cells.map((c) => c.stat)).toEqual(['1×', '2.5×', '5.5×']);
+      expect(paywallView(CATALOG, { mode: 'team', kind: 'work', interval, members: 5 }).cells.map((c) => c.stat)).toEqual(['1×', '1.5×', '2×']);
+    }
   });
 
   it('a team’s cards say the same beside their member rows', () => {
     const v = paywallView(NEW, { mode: 'team', kind: 'work', interval: 'monthly', members: 5 });
-    expect(v.cells.map((c) => c.stat)).toEqual(['500', '1,000', '1,000']);
+    expect(v.cells.map((c) => c.stat)).toEqual(['1×', '2×', '2×']);
     for (const c of v.cells) expect(texts(c).join(' ')).not.toMatch(/of Claude a month|vCPU|hour/);
     expect(v.cells[0]!.groups.map((g) => g.title)).toEqual(['AppuBot Cloud', 'AI', 'Team']);
   });
@@ -313,15 +332,17 @@ describe('plans with Usage Credits', () => {
     const none: CloudCatalog = { ...NEW, work: { ...NEW.work!, plans: NEW.work!.plans.map((p) => ({ ...p, gives: { credits: 0, computers: p.gives!.computers } })) } };
     const v = paywallView(none, { mode: 'team', kind: 'work', interval: 'monthly', members: 2 });
     for (const c of v.cells) {
-      expect([c.stat, c.statSub]).toEqual([undefined, undefined]);
+      expect(c.stat).toBeUndefined();
       expect(texts(c).join(' ')).not.toMatch(/redit|of Claude a month|vCPU/);
     }
     expect(v.cells[0]!.groups.slice(0, 2).map((g) => g.rows.map((r) => r.text))).toEqual([['20 GB storage', '3 cloud computers at once', 'No message limits'], ['Uses your own ChatGPT, Claude, Grok, Copilot or Cursor plan']]);
   });
 
   it('Free adds its days and its credit in the cloud; without them it is the card as before', () => {
-    expect(freeCard(NEW).groups.map((g) => g.title)).toEqual(['Your computer', 'AppuBot Cloud', 'AI']);
-    expect(freeCard(NEW).groups[1]!.rows.map((r) => r.text)).toEqual(['7 days in the cloud', '1 Usage Credit for a cloud computer']);
+    expect(freeCard(NEW).groups.map((g) => g.title)).toEqual(['Your computer', 'AppuBot Cloud']);
+    expect(freeCard(NEW).groups[0]!.rows.at(-1)!.text).toBe('Uses your own ChatGPT, Claude, Google AI or SuperGrok plan');
+    expect(freeCard(NEW).groups[1]!.rows.map((r) => r.text)).toEqual(['7 days in the cloud', '10 Usage Credits for AI (DeepSeek)', '1 Usage Credit for a cloud computer']);
+    expect(freeCard({ freeCloud: { days: 7, credits: 1 } }).groups[1]!.rows.map((r) => r.text)).toEqual(['7 days in the cloud', '1 Usage Credit for a cloud computer']);
     expect(freeCard(CATALOG)).toEqual(FREE_CARD);
     expect(freeCard()).toEqual(FREE_CARD);
   });

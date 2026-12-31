@@ -298,9 +298,10 @@ time: the input may or may not have landed, so look before sending it again.
 window_front {"pid","window_id"} → {"front":true}
 window_click {"pid","window_id","x","y","button"?:"left","count"?:1,"modifiers"?:[],"hover"?:false}
   → {"x","y","route":"process_events","transport":"window_server"|"public","focus"?:"accessibility"}
-window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","delay_ms"?:2}
+window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","only"?:"password"|"field","delay_ms"?:2}
   → {"route":"selected_text"|"value","verified":true,"role":"AXTextField"}
   → {"route":"process_events","transport":..,"typed_chars":12}                     // route "keys"
+window_field {"pid","window_id","x","y"} → {"role":"AXTextField","secure":false}
 window_key {"pid","window_id","key":"enter"|"cmd+a","modifiers"?:[],"confirm"?:false}
   → {"route":"confirm"|"process_events","key":"enter"}
 window_scroll {"pid","window_id","x","y","dy"?:5,"dx"?:0,"route"?:"auto"|"scroll_bar"|"wheel"}
@@ -329,6 +330,12 @@ release_input {} → {"released":1}
   place. The value is read back: `verified` is false when it did not show the text yet (web content
   answers late). Return and Tab are keys, not text, outside a text area. `"route":"keys"` sends
   keystrokes to the process, one character each, for content that takes no such write.
+  `only` (with `x`,`y`) is for text that may go into one field of one kind: a password field, or any
+  text field. The element in that place is checked, given the focus, checked again and written into;
+  where it takes no such write, keystrokes go out once it has the focus. It fails with `wrong_field`,
+  nothing typed, when the element is not such a field or is not where the caller saw it (its middle
+  within 4 points).
+* `window_field`: the role of the element at a point of a window, and whether it is a password field.
 * `window_key`: key events posted to the process. An app only takes those in a window it believes
   is its key window, so a window that is not in front is first told it is; the window server's
   keyboard focus does not move. With `confirm`, Return in a field that offers to confirm is that
@@ -473,6 +480,24 @@ Password fields are blacked out in every frame before it is encoded: the focused
 every frame, given 0.1 s) and the front app's fields (scanned every 0.5 s, at most 1,500 elements or 0.3 s). Without
 Accessibility no frame is made at all. Private mode binds to the app's process and its start time, crops to its
 windows (8 points around them), blacks out everything else, and sends nothing while it shows no window.
+
+### Notch taps
+
+`appubot-helper notch-taps` is a mode of its own, in a process of its own: it takes no requests and needs no
+window server. It reads the Mac's light, motion, rotation and lid sensors and prints `{"event":"notchTap"}`
+each time a finger taps the camera housing: the case jolts, the light beside the camera dims under the hand,
+and the lid stays still (the rules are Sources/HeyAppuCore/NotchTap.swift, unit tested; the sensors are read
+in Sources/appubot-helper/NotchTaps.swift). Only the taps leave the process, never a reading. An argument says
+how light a tap counts: `gentle`, `standard` (the default) or `firm`; `{"event":"notchTapsReady"}` comes
+first, once the sensors are read. On a Mac without these sensors it prints `{"event":"notchTapsUnavailable"}`
+and exits. It ends when stdin closes or on SIGTERM, and sets the sensors' report intervals back as it goes.
+The desktop's side is apps/desktop/src/main/electron/notchTaps.ts, which runs it only with taps turned on in
+Settings (off by default) and an island in a real housing.
+
+`appubot-helper notch-taps calibrate` finds that argument (NotchCalibration.swift, unit tested): some seconds of
+keeping still, five taps, two passes of a finger without touching, all three sensitivities feeling them at once. It
+prints each step (`{"event":"notchCalibration","step":"taps","done":2,"next":true}`), then `"picked":"standard"` or
+`"failed":"lid"` (`dark`, `light`, `taps`, `pass`, `sensors`), and exits. The readings stay in its memory.
 
 ## Implementation notes
 

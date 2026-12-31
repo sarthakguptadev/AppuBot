@@ -1,25 +1,25 @@
-import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { intlLocale, threadTitle } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type Bot, type UsageSummary, type UsageTotals } from '@appubot/protocol';
 import { ChevronDown, Waypoints } from '../../components/ui/icons';
-import { BotAvatar, Icon, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, SETTINGS_ROW, SettingsSegmented, cn } from '../../components/ui';
 import { tn, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { Chart, ChartGuard } from '../../components/charts/charts';
 import { ProviderLogo } from '../providers/providerLogos';
-import { BreakdownTabs } from './BreakdownTabs';
+import { ScrollTable } from './ScrollTable';
 import { USAGE_BREAKDOWN_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_TITLE, settingAnchorId } from '../settings/nav';
+import { SettingsGroup } from '../settings/sections/shared';
 import {
   OTHER_COLOR, agentTotals, byMetric, chartStacks, compact, folderName, formatCost, hitRate, metricOf, modelAgent, nothingPriced, percent1,
-  seriesColors, shownTokens, unused, whole, type UsageMetric,
+  seriesColors, shownTokens, whole, type UsageMetric,
 } from './usageView';
 
 /*
- * The Usage page's report: the total and each agent's part beside the chart over the range, the totals, a breakdown
+ * Settings › Usage's report: the total and each agent's part, the chart over the range, the totals, a breakdown
  * table (by model, bot, day or chat) and when the numbers were read.
  */
 
-const SECTION_TITLE = 'usage-title';
 const MUTED = 'usage-muted';
 
 type Colors = Map<string, string>;
@@ -34,38 +34,34 @@ function Amount({ shown, full }: { shown: string; full: string }) {
   return shown === full ? <>{shown}</> : <><span aria-hidden>{shown}</span><span className="sr-only">{full}</span></>;
 }
 
-export function UsageReport({ data, metric, updatedAt }: { data: UsageSummary; metric: UsageMetric; updatedAt: number }) {
-  const t = useT();
+/** `costs: false`: no money anywhere (the cloud, whose use is counted in Usage Credits), so `metric` is tokens */
+export function UsageReport({ data, metric, costs = true, updatedAt, pickers, stale }: {
+  data: UsageSummary; metric: UsageMetric; costs?: boolean; updatedAt: number;
+  /** what the report is of: over its first card */
+  pickers?: ReactNode;
+  /** another pick's numbers are on their way */
+  stale?: boolean;
+}) {
   const providers = useStore((s) => s.providers);
   const agents = useMemo(() => agentTotals(data, (key) => providers.find((p) => p.id === key)?.name), [data, providers]);
   const colors = useMemo(() => seriesColors([...agents].sort((a, b) => shownTokens(b) - shownTokens(a)).map((a) => a.key)), [agents]);
   const [tab, setTab] = useState<BreakdownTab>('bot');
   const breakdown = useRef<HTMLDivElement>(null);
   const viewDaily = () => { setTab('day'); requestAnimationFrame(() => breakdown.current?.focus({ preventScroll: false })); };
-  if (unused(data)) {
-    return (
-      <div className="flex flex-col gap-4">
-        <div className="usage-card text-copy text-[var(--page-fg-2)]">{t('prefs.usage.emptyRange')}</div>
-        <Footer data={data} updatedAt={updatedAt} />
-      </div>
-    );
-  }
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 items-start gap-4 @min-[850px]:grid-cols-[minmax(260px,0.8fr)_1.5fr]">
-        <Overview data={data} metric={metric} agents={agents} colors={colors} />
-        <Trend data={data} metric={metric} colors={colors} onViewDaily={viewDaily} />
-      </div>
+    <div className={cn('usage-report transition-opacity duration-[120ms]', stale && 'pointer-events-none opacity-50')} aria-busy={stale}>
+      <Overview data={data} metric={metric} costs={costs} agents={agents} colors={colors} pickers={pickers} />
+      <Trend data={data} metric={metric} colors={colors} onViewDaily={viewDaily} />
       <Totals data={data} />
-      <Breakdown ref={breakdown} data={data} metric={metric} tab={tab} onTab={setTab} />
-      <Footer data={data} updatedAt={updatedAt} />
+      <Breakdown ref={breakdown} data={data} metric={metric} costs={costs} tab={tab} onTab={setTab} />
+      <Footer data={data} costs={costs} updatedAt={updatedAt} />
     </div>
   );
 }
 
 /* ---------- the total and each agent's part ---------- */
 
-function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric: UsageMetric; agents: ReturnType<typeof agentTotals>; colors: Colors }) {
+function Overview({ data, metric, costs, agents, colors, pickers }: { data: UsageSummary; metric: UsageMetric; costs: boolean; agents: ReturnType<typeof agentTotals>; colors: Colors; pickers?: ReactNode }) {
   const t = useT();
   const locale = intlLocale();
   const total = metricOf(metric, data.totals);
@@ -75,25 +71,23 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
   const unpriced = data.models.filter((m) => !m.priced).map((m) => m.name);
   const rows = byMetric(agents, metric);
   return (
-    <section className="usage-card relative flex flex-col gap-5">
-      <span id={settingAnchorId(USAGE_TITLE)} aria-hidden className="absolute scroll-mt-6" />
-      <div className="min-w-0">
-        <div className="px-1 pt-1 text-[32px] leading-[1.15] font-semibold tracking-[-0.5px] tabular-nums text-[var(--page-fg)]">
+    <SettingsGroup title={USAGE_TITLE} action={pickers}>
+      <div id={settingAnchorId(USAGE_BY_AGENT_TITLE)} className={cn(SETTINGS_ROW, 'scroll-mt-24')}>
+        <div className="text-display font-semibold tracking-[-0.5px] tabular-nums text-[var(--page-fg)]">
           {metric === 'cost' ? (nothingPriced(data) ? t('prefs.usage.noPrice') : formatCost(total, locale)) : <Amount shown={compact(total, locale)} full={whole(total, locale)} />}
         </div>
-        <div className={cn(MUTED, 'mt-2 flex flex-col gap-1 px-1')}>
+        <div className={cn(MUTED, 'mt-1 flex flex-col gap-1')}>
           <p>{tn(metric === 'cost' ? 'prefs.usage.caption.cost' : 'prefs.usage.caption.tokens', sessions, { count: whole(sessions, locale) })}</p>
           {rate !== undefined ? <p>{t('prefs.usage.hitRate', { rate: percent1(rate, locale) })}</p> : null}
-          {unpriced.length ? <p>{t('prefs.usage.unpricedLine', { models: unpriced.join(', ') })}</p> : null}
+          {costs && unpriced.length ? <p>{t('prefs.usage.unpricedLine', { models: unpriced.join(', ') })}</p> : null}
         </div>
       </div>
-      <ul id={settingAnchorId(USAGE_BY_AGENT_TITLE)} className="usage-panel scroll-mt-6">
         {rows.map((a) => {
           const value = metricOf(metric, a);
           const noPrice = metric === 'cost' && !a.priced;
           const share = known > 0 && !noPrice ? percent1(value / known, locale) : '';
           return (
-            <li key={a.key} className="min-w-0 px-3 py-2.5">
+            <div key={a.key} className={cn(SETTINGS_ROW, 'min-w-0')}>
               <div className="flex min-w-0 items-center gap-2 text-copy">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colors.get(a.key) ?? OTHER_COLOR }} />
                 <Mark id={a.key} />
@@ -105,15 +99,14 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
               <div className={cn(MUTED, 'mt-1 ps-10 tabular-nums')}>
                 {noPrice
                   ? t('prefs.usage.tokens', { tokens: compact(shownTokens(a), locale) })
-                  : metric === 'cost'
+                  : !costs ? share : metric === 'cost'
                     ? t('prefs.usage.shareOfCost', { share, tokens: compact(shownTokens(a), locale) })
                     : t('prefs.usage.shareOfTokens', { share, cost: a.priced ? formatCost(a.costUsd, locale) : t('prefs.usage.noPrice') })}
               </div>
-            </li>
+            </div>
           );
         })}
-      </ul>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -150,21 +143,19 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
   }), [data, metric, stacks]); // eslint-disable-line react-hooks/exhaustive-deps
   const palette = Object.fromEntries(lines.map((l, i) => [`--chart-${i + 1}`, l.color])) as CSSProperties;
   return (
-    <section className="usage-card flex flex-col">
-      <div className="flex h-7 items-center justify-between gap-4 ps-1">
-        <h2 className={SECTION_TITLE}>{title}</h2>
-        {data.days ? <button type="button" className="usage-top-btn -me-1 text-[13px] text-[var(--page-muted)] hover:text-[var(--page-fg)]" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</button> : null}
-      </div>
+    <SettingsGroup title={title} action={data.days ? <Button size="sm" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</Button> : null}>
+      <div className={SETTINGS_ROW}>
       {max <= 0 ? (
-        <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>
+        <div className={cn(MUTED, 'grid place-items-center tabular-nums')} style={{ height: CHART_H }}>
           {metric === 'cost' && nothingPriced(data) ? t('prefs.usage.noPrice') : metric === 'cost' ? formatCost(0, locale) : t('prefs.usage.tokens', { tokens: whole(0, locale) })}
         </div>
       ) : (
-        <div className="chart-box mt-3" style={{ height: CHART_H, ...palette }}>
+        <div className="chart-box" style={{ height: CHART_H, ...palette }}>
           <ChartGuard><Chart data={chart} title={title} /></ChartGuard>
         </div>
       )}
-    </section>
+      </div>
+    </SettingsGroup>
   );
 }
 
@@ -188,17 +179,16 @@ function Totals({ data }: { data: UsageSummary }) {
     [t('prefs.usage.t.requests'), n(x.requests)],
   ];
   return (
-    <section className="usage-card">
-      <h2 className={cn(SECTION_TITLE, 'flex h-7 items-center ps-1')}>{t('prefs.title.usage.totals')}</h2>
-      <dl className="mt-3 grid grid-cols-1 gap-2 @min-[640px]:grid-cols-3">
+    <SettingsGroup title={t('prefs.title.usage.totals')}>
+      <dl className={cn(SETTINGS_ROW, 'grid grid-cols-[repeat(auto-fit,minmax(max(8.5rem,30%),1fr))] gap-x-4 gap-y-5')}>
         {cells.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-[10px] bg-[var(--page-panel)] px-3 py-2.5">
+          <div key={label} className="min-w-0">
             <dt className={MUTED}>{label}</dt>
-            <dd className="mt-1 truncate text-[24px] leading-[1.2] font-medium tracking-[-0.1px] tabular-nums text-[var(--page-fg)]">{value}</dd>
+            <dd className="mt-1 truncate text-heading font-medium tracking-[-0.1px] tabular-nums text-[var(--page-fg)]">{value}</dd>
           </div>
         ))}
       </dl>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -219,7 +209,7 @@ function rowRate(r: Row): number | undefined {
   return input > 0 ? r.cacheRead / input : undefined;
 }
 
-const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: UsageMetric; tab: BreakdownTab; onTab: (t: BreakdownTab) => void }>(function Breakdown({ data, metric, tab, onTab }, ref) {
+const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: UsageMetric; costs: boolean; tab: BreakdownTab; onTab: (t: BreakdownTab) => void }>(function Breakdown({ data, metric, costs, tab, onTab }, ref) {
   const t = useT();
   const locale = intlLocale();
   const bots = useStore((s) => s.bots);
@@ -264,12 +254,12 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
   let body: ReactNode[][];
   let clicks: ((() => void) | undefined)[] = [];
   if (shown === 'day') {
-    head = [t('prefs.usage.col.date'), t('prefs.usage.col.costUsd'), t('prefs.usage.col.tokens')];
+    head = [t('prefs.usage.col.date'), ...(costs ? [t('prefs.usage.col.costUsd')] : []), t('prefs.usage.col.tokens')];
     const days = [...(data.days ?? [])].reverse();
     const unpriced = nothingPriced(data);
-    body = days.map((d) => [d.date, unpriced && d.tokens > 0 ? t('prefs.usage.noPrice') : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 12 }).format(d.costUsd), whole(shownTokens(d), locale)]);
+    body = days.map((d) => [d.date, ...(costs ? [unpriced && d.tokens > 0 ? t('prefs.usage.noPrice') : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 12 }).format(d.costUsd)] : []), whole(shownTokens(d), locale)]);
   } else {
-    head = [label[shown], t('prefs.usage.col.cost'), t('prefs.usage.col.share'), t('prefs.usage.col.tokens'), t('prefs.usage.t.hit')];
+    head = [label[shown], ...(costs ? [t('prefs.usage.col.cost')] : []), t('prefs.usage.col.share'), t('prefs.usage.col.tokens'), t('prefs.usage.t.hit')];
     const sorted = byMetric(rows[shown], metric);
     clicks = sorted.map((r) => r.onClick);
     body = sorted.map((r) => {
@@ -277,7 +267,7 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
       const rate = rowRate(r);
       return [
         r.name,
-        noPrice ? t('prefs.usage.noPrice') : formatCost(r.costUsd, locale),
+        ...(costs ? [noPrice ? t('prefs.usage.noPrice') : formatCost(r.costUsd, locale)] : []),
         known > 0 && !(metric === 'cost' && noPrice) ? percent1(metricOf(metric, r) / known, locale) : t('prefs.usage.unavailable'),
         <Amount key="n" shown={compact(shownTokens(r), locale)} full={whole(shownTokens(r), locale)} />,
         rate === undefined ? '-' : percent1(rate, locale),
@@ -285,73 +275,29 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
     });
   }
   return (
-    <section className="usage-card relative">
-      {TAB_OF_TITLE().map(([title]) => <span key={title} id={settingAnchorId(title)} aria-hidden className="absolute -top-6" />)}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className={cn(SECTION_TITLE, 'ps-1')}>{USAGE_BREAKDOWN_TITLE}</h2>
-        <div className="w-full sm:w-auto">
-          <BreakdownTabs label={USAGE_BREAKDOWN_TITLE} value={shown} onChange={onTab} options={tabs.map((k) => ({ value: k, label: label[k] }))} />
+    <SettingsGroup
+      title={USAGE_BREAKDOWN_TITLE}
+      action={<SettingsSegmented label={USAGE_BREAKDOWN_TITLE} value={shown} onChange={onTab} options={tabs.map((k) => ({ value: k, label: label[k] }))} />}
+    >
+      <div className={cn(SETTINGS_ROW, 'relative')}>
+        {TAB_OF_TITLE().filter(([title]) => title !== USAGE_BREAKDOWN_TITLE).map(([title]) => <span key={title} id={settingAnchorId(title)} aria-hidden className="absolute top-0 scroll-mt-24" />)}
+        <div ref={ref} tabIndex={-1} className="outline-none">
+          <ScrollTable key={shown} head={head} body={body} clicks={clicks} />
         </div>
       </div>
-      <div ref={ref} tabIndex={-1} className="outline-none">
-        <ScrollTable key={shown} head={head} body={body} clicks={clicks} />
-      </div>
-    </section>
+    </SettingsGroup>
   );
 });
 
-function ScrollTable({ head, body, clicks }: { head: string[]; body: ReactNode[][]; clicks: ((() => void) | undefined)[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [fade, setFade] = useState('');
-  const measure = () => {
-    const el = box.current;
-    if (!el) return;
-    const left = Math.abs(el.scrollLeft);
-    const parts = [left > 1 ? 'start' : '', left + el.clientWidth < el.scrollWidth - 1 ? 'end' : ''].filter(Boolean);
-    setFade(parts.join(' '));
-  };
-  useLayoutEffect(() => {
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (box.current) ro.observe(box.current);
-    return () => ro.disconnect();
-  }, []);
-  const last = head.length - 1;
-  const cell = (i: number) => cn('px-3 py-2.5 align-middle shadow-[inset_0_-1px_0_var(--page-hairline)] first:rounded-s-[10px] last:rounded-e-[10px]', i === 0 ? 'ps-1 text-start' : 'whitespace-nowrap text-end', i === last && 'pe-1');
-  return (
-    <div ref={box} onScroll={measure} data-fade={fade} className="usage-scroll usage-in overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0 text-copy tabular-nums">
-        <thead>
-          <tr>{head.map((h, i) => <th key={h} scope="col" className={cn(cell(i), 'py-2 text-[13px] font-normal text-[var(--page-muted)]')}>{h}</th>)}</tr>
-        </thead>
-        <tbody className="text-[var(--page-fg-2)] [&>tr:last-child>td]:shadow-none">
-          {body.map((r, n) => {
-            const open = clicks[n];
-            return (
-              <tr
-                key={n}
-                {...(open ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } : {})}
-                className={cn(open && 'cursor-default outline-none hover:[&>td]:bg-[var(--page-hover)] focus-visible:[&>td]:bg-[var(--page-hover)] active:[&>td]:bg-[var(--page-pressed)]')}
-              >
-                {r.map((v, i) => <td key={i} className={cell(i)}>{v}</td>)}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /* ---------- when, and how ---------- */
 
-function Footer({ data, updatedAt }: { data: UsageSummary; updatedAt: number }) {
+function Footer({ data, costs, updatedAt }: { data: UsageSummary; costs: boolean; updatedAt: number }) {
   const t = useT();
   const locale = intlLocale();
   const day = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   const time = (ts: number) => new Date(ts).toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
   return (
-    <footer className={cn(MUTED, 'flex flex-col gap-3 px-1 pt-2 pb-6')}>
+    <footer className={cn(MUTED, 'mt-4 flex flex-col gap-3 px-[var(--st-inset)]')}>
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {data.since ? <span>{t('prefs.usage.since', { date: day(data.since) })}</span> : null}
         <span>{t('prefs.usage.updated', { time: time(updatedAt) })}</span>
@@ -362,7 +308,7 @@ function Footer({ data, updatedAt }: { data: UsageSummary; updatedAt: number }) 
           <Icon icon={ChevronDown} size={14} className="transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="mt-3 flex max-w-[72ch] flex-col gap-3 leading-[1.6]">
-          <p>{t('prefs.usage.how.cost')}</p>
+          {costs ? <p>{t('prefs.usage.how.cost')}</p> : null}
           <p>{t('prefs.usage.how.tokens')}</p>
           <p>{t('prefs.usage.how.hit')}</p>
         </div>

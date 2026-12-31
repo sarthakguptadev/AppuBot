@@ -5,7 +5,8 @@ import type { MessageSearchHit } from '@appubot/protocol';
 import { intlLocale, rosterTime, threadTitle } from '@appubot/chat-core';
 import { Search } from '../../components/ui/icons';
 import { BotAvatar, EmptyState, Icon, cn } from '../../components/ui';
-import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageFrame, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
+import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageFrame, CHAT_FRAME } from '../../components/layout/PageHeader';
+import { ComputerPicker } from '../cloud/ComputerPicker';
 import { Marked, PaletteSkeleton } from '../../components/layout/PaletteRow';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
@@ -33,7 +34,6 @@ export function SearchView() {
   const input = useRef<HTMLInputElement>(null);
   const threads = useStore((s) => s.threads);
   const bots = useStore((s) => s.bots);
-  const panelOpen = useStore((s) => s.rightOpen);
   const now = useNow();
   const text = q.trim();
   const searching = !!text && result?.query !== text;
@@ -68,8 +68,8 @@ export function SearchView() {
   const groups = useMemo(() => groupHits(result?.hits ?? []), [result]);
 
   return (
-    <PageFrame title={t('common.search')} lead={<PageHistoryNav />} computer className={chatFrame(panelOpen)}>
-      <div className={cn(PAGE_COLUMN, 'pb-2 pt-4')}>
+    <PageFrame titleHidden title={t('common.search')} className={CHAT_FRAME}>
+      <div className={cn(PAGE_COLUMN, 'search-top flex items-center gap-2 pb-2 pt-4')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />
           <input
@@ -85,6 +85,7 @@ export function SearchView() {
             className="h-full min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
         </label>
+        <ComputerPicker variant="page" className="shrink-0" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={searching || undefined}>
         <div className={PAGE_COLUMN}>
@@ -122,7 +123,7 @@ function ChatResults({ title, hits, botName, now }: { title: string; hits: Messa
         {shown.map((h) => (
           <li key={h.messageId}>
             <button type="button" onClick={() => void openMessage(h.threadId, h.messageId)} className={cn(PAGE_ROW, 'py-1.5')}>
-              <span dir="auto" className="min-w-0 flex-1 truncate text-ui leading-[17px] text-muted">
+              <span dir="auto" className="min-w-0 flex-1 truncate text-ui text-muted">
                 <span className="text-fg-2">{h.role === 'user' ? t('nav.palette.you') : botName}:</span>{' '}
                 <Marked text={h.snippet} ranges={h.ranges} />
               </span>

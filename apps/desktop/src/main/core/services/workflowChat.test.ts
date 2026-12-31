@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { newId, WORKFLOW_CHAT_RUN, type Bot, type WorkflowNode } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
@@ -81,6 +81,83 @@ describe('a workflow\'s chat', () => {
     expect(() => core.services.workflowChat.edit({ threadId: core.services.threads.chatFor(ada.id).id, botId: ada.id }, { id: a.id, edits: add })).toThrow();
     expect(() => core.services.workflowChat.edit({ threadId: r.chat.threadId!, botId: ada.id }, { id: b.id, edits: add })).toThrow();
     expect(core.services.workflows.list().find((x) => x.id === b.id)!.nodes).toEqual([]);
+  });
+
+  describe('with more people on the computer', () => {
+    const di = { role: 'owner', member: 'acc_di' };
+    const el = { role: 'owner', member: 'acc_el' };
+    let diBot: Bot;
+    let elBot: Bot;
+    const patch = (id: string, p: Partial<Bot>) => core.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? { ...b, ...p } : b)));
+    const board = (...botIds: string[]) => core.services.workflows.create({ name: 'Theirs', nodes: botIds.map((botId) => ({ ...at, id: newId('wfn'), kind: 'agent', botId, task: 'Go' }) as WorkflowNode), edges: [] });
+    /** the bot a person's words ran on, once its reply ended */
+    const ranOn = async (id: string, who: typeof di) => {
+      const r = await core.services.workflowChat.send({ id, text: 'Add a step', steps: [], attachments: [] }, who);
+      await until(() => !core.services.workflowChat.get(id).working);
+      return { bot: core.services.threads.require(r.chat.threadId!).botId, thread: r.chat.threadId! };
+    };
+
+    beforeAll(() => {
+      diBot = core.services.bots.create({ name: 'Di bot', providerId: 'codex' });
+      elBot = core.services.bots.create({ name: 'El bot', providerId: 'claude-code' });
+      patch(ada.id, { memberId: 'acc_ada' });
+      patch(diBot.id, { memberId: 'acc_di' });
+      patch(elBot.id, { memberId: 'acc_el' });
+    });
+    afterAll(() => {
+      core.ctx.store.bots.update((l) => l.filter((b) => b.id === ada.id).map(({ memberId: _m, shared: _s, ...b }) => b));
+    });
+
+    it('runs on a bot of the person who writes, each in a chat of their own', async () => {
+      const w = board();
+      expect(core.services.workflowChat.get(w.id, di).pick?.providerId).toBe('codex');
+      expect(core.services.workflowChat.get(w.id, el).pick?.providerId).toBe('claude-code');
+      const first = await ranOn(w.id, di);
+      expect(first.bot).toBe(diBot.id);
+      const other = await ranOn(w.id, el);
+      expect(other.bot).toBe(elBot.id);
+      expect(await ranOn(w.id, di)).toEqual(first);
+      core.services.workflows.delete(w.id);
+      await until(() => !core.services.threads.get(first.thread) && !core.services.threads.get(other.thread));
+    });
+
+    it('runs on a shared bot when they have none, and on nobody\'s once it isn\'t shared', async () => {
+      const cy = { role: 'owner', member: 'acc_cy' };
+      const w = board();
+      patch(elBot.id, { shared: true });
+      expect((await ranOn(w.id, cy)).bot).toBe(elBot.id);
+      expect((await ranOn(w.id, di)).bot).toBe(elBot.id);
+      patch(elBot.id, { shared: false });
+      expect((await ranOn(w.id, di)).bot).toBe(diBot.id);
+      const before = sent.length;
+      await expect(core.services.workflowChat.send({ id: w.id, text: 'hi', steps: [], attachments: [] }, cy)).rejects.toThrow('Add a bot first');
+      expect(sent).toHaveLength(before);
+    });
+
+    it('what its bot changes is the writer\'s, on a shared bot too: a model step it adds runs on theirs', async () => {
+      const w = board();
+      patch(elBot.id, { shared: true });
+      const cy = { role: 'full', member: 'acc_cy' };
+      let done = () => undefined as void;
+      runtime.reply = () => new Promise<string>((r) => { done = () => r('ok'); });
+      const { chat } = await core.services.workflowChat.send({ id: w.id, text: 'Add a step', steps: [], attachments: [] }, cy);
+      const update = vi.spyOn(core.services.workflows, 'update');
+      core.services.workflowChat.edit({ threadId: chat.threadId!, botId: elBot.id }, { id: w.id, edits: [{ op: 'add', node: { id: 'm', kind: 'llm', prompt: 'Sum up' } as never }] });
+      expect(update.mock.calls.at(-1)![3]).toBe('acc_cy');
+      update.mockRestore();
+      done();
+      runtime.reply = (text) => { sent.push(text); return 'Added it.'; };
+      await core.services.workflowChat.stopReply(w.id);
+      await until(() => !core.services.workflowChat.get(w.id).working);
+      patch(elBot.id, { shared: false });
+    });
+
+    it('takes a bot that reaches the ones on the board, where there is one', async () => {
+      patch(ada.id, { memberId: undefined });
+      const w = board(ada.id);
+      expect((await ranOn(w.id, di)).bot).toBe(ada.id);
+      patch(ada.id, { memberId: 'acc_ada' });
+    });
   });
 
   it('is the team\'s admins\' only on a team\'s computer', () => {

@@ -20,16 +20,13 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
   );
 }
 
-/** the app icon's orange, flat: the middle of the tile's top-to-bottom run (make-icon.mjs) */
-const FLAT_ORANGE = '#F28327';
-
 /**
  * The app icon drawn flat: the same rounded tile and eyes (`LogoMark`) on one solid orange, with no gloss, gradient,
  * highlight or shadow, for small places that sit among line icons (the sidebar's rail).
  */
 export function FlatLogo({ size = 40, className }: { size?: number; className?: string }) {
   return (
-    <span aria-hidden className={cn('squircle flex shrink-0 overflow-hidden rounded-[23%]', className)} style={{ width: size, height: size, background: FLAT_ORANGE }}>
+    <span aria-hidden className={cn('squircle flex shrink-0 overflow-hidden rounded-[23%]', className)} style={{ width: size, height: size, background: APP_MARK.tileColor }}>
       <LogoMark size={size} />
     </span>
   );

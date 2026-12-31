@@ -10,6 +10,7 @@ describe('the computers an account has now', () => {
       computers: [
         { id: 'c1', size: '4x8', phase: 'ready', startedAt: at, since: at + 60_000, botId: 'bot_1', botName: 'Scout', busy: true, credits: 1.42, creditsPerHour: 1.42 },
         { id: 'c2', size: '2x4', phase: 'starting', startedAt: at },
+        { id: 'c4', size: '2x4', phase: 'ready', startedAt: at, botId: 'bot_1', botName: 'Scout', number: 2 },
         { id: 'c3', size: '2x4', phase: 'none', startedAt: at, botId: 'bot_2', error: { code: 'no_credits', message: 'Your credits ran out.' } },
       ],
     };

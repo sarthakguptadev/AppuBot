@@ -52,14 +52,24 @@ export function selectedQuote(threadId: string): string {
   return inReply ? sel!.toString().trim().slice(0, QUOTE_MAX) : '';
 }
 
+/** A whole message as a quote: one longer than a quote may be ends at a word, with "…". */
+export function messageQuote(text: string): string {
+  const words = text.trim();
+  if (words.length <= QUOTE_MAX) return words;
+  const cut = words.slice(0, QUOTE_MAX - 1);
+  const end = cut.search(/\s\S*$/);
+  // no space near the end (a long link, a language written without them): cut there, never through an emoji
+  return `${(end > QUOTE_MAX * 0.8 ? cut.slice(0, end) : cut.replace(/[\uD800-\uDBFF]$/, '')).trimEnd()}…`;
+}
+
 /** Hands `text` to the composer as a quote above the next message. */
 export function sendQuote(threadId: string, text: string): void {
   window.dispatchEvent(new CustomEvent<QuoteRequest>(QUOTE_EVENT, { detail: { threadId, text } }));
   window.getSelection()?.removeAllRanges();
 }
 
-const PART = 'squircle ab-pill rounded-control flex h-7 shrink-0 items-center gap-1.5 px-2.5 text-ui font-medium tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
-const ROUND = 'grid size-7 shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+const PART = 'squircle ab-pill rounded-control flex h-control-sm shrink-0 items-center gap-1.5 px-2.5 text-ui font-medium tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+const ROUND = 'grid size-control-sm shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
 
 /** `onAsk` sends a message in this chat (false when it couldn't go). */
 export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (text: string) => Promise<boolean> | boolean }) {
@@ -169,7 +179,7 @@ export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (
         />
       )}
       {draft.trim() ? (
-        <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90">
+        <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-control-sm shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90">
           <Icon icon={ArrowUp} size={15} />
         </button>
       ) : null}

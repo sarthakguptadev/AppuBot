@@ -8,7 +8,7 @@ import { routineFoldText, routinePromptText, type RoutineFold } from '@appubot/c
 import { ChevronDown, Repeat } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from './Markdown';
-import { MessageActions } from './MessageActions';
+import { BESIDE, MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
 import { useT } from '../../lib/i18n';
 
@@ -28,21 +28,21 @@ export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: st
     <div className="chat-routine-line flex w-full flex-col items-center">
       <div className="group/msg flex max-w-full min-w-0 items-center gap-1">
         {/* the (i) on the line's left and an empty twin on its right, so the line stays centred */}
-        <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" />
+        <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" className="mb-0 self-center" />
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn(LINE, 'chat-routine-pill')} aria-label={t(open ? 'chat.routine.hidePrompt' : 'chat.routine.showPrompt', { name, time })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate font-medium text-fg-2">{name}</span>
           <span className="shrink-0 tabular-nums">· {time}</span>
           <Chevron open={open} />
         </button>
-        <span aria-hidden className="chat-routine-twin w-[52px] shrink-0" />
+        <span aria-hidden className={cn('chat-routine-twin shrink-0', BESIDE ? 'w-control-xs' : 'w-[52px]')} />
       </div>
       {open ? (
-        <div className="squircle mt-1 max-w-[80%] min-w-0 rounded-card bg-surface-2 px-3.5 py-2.5 text-copy leading-[1.6] text-fg-2">
+        <div className="squircle mt-1 max-w-[80%] min-w-0 rounded-card bg-surface-2 px-3.5 py-2.5 text-copy text-fg-2">
           <ChatMarkdown text={prompt} variant="user" />
         </div>
       ) : null}
-      {reacted ? <div className="flex h-6 items-center text-[11px] text-muted"><ReactionChip msg={msg} by="bot" botName={botName} /></div> : null}
+      {reacted ? <div className="flex h-6 items-center text-tiny text-muted"><ReactionChip msg={msg} by="bot" botName={botName} /></div> : null}
     </div>
   );
 }

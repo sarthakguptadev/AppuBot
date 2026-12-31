@@ -2,7 +2,7 @@ import { RenameBotDialog } from '../../features/bots/RenameBotDialog';
 import { FolderDialog } from '../../features/folders/FolderDialog';
 import { useRef, useState, type ReactNode } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
-import { Button, Dialog, Icon, cn } from '../ui';
+import { Button, Dialog, Icon, SettingsSize, cn } from '../ui';
 import { AlertTriangle, Info } from '../ui/icons';
 import { runConfirm } from './confirmRun';
 import { ui, useStore, type Modal } from '../../lib/store';
@@ -12,6 +12,7 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { QuitHint } from './QuitHint';
 import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
+import '../../features/billing/billingRoute';
 import { FileViewer } from '../../features/files/FileViewer';
 import { LaunchGiftDialog } from '../../features/promo/LaunchGiftDialog';
 import { StarPrompt } from '../../features/promo/StarPrompt';
@@ -30,11 +31,11 @@ const PairDialog = lazyComponent(() => import('../../features/settings/PairDialo
 const PhoneAppDialog = lazyComponent(() => import('../../features/settings/PhoneApps').then((m) => m.PhoneAppDialog));
 const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelcome').then((m) => m.CloudWelcome));
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
-const BillingHost = lazyComponent(() => import('../../features/billing/Plans').then((m) => m.BillingHost));
+const PlansHost = lazyComponent(() => import('../../features/billing/Plans').then((m) => m.PlansHost));
 const AddComputerDialog = lazyComponent(() => import('../../features/billing/AddComputer').then((m) => m.AddComputerDialog));
 
 export function preloadDialogs(): void {
-  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, BillingHost, AddComputerDialog]) void c.preload();
+  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, PlansHost, AddComputerDialog]) void c.preload();
 }
 
 /** Mounted from the first time `open` is true (its chunk loading meanwhile), and kept so it can close with its motion. */
@@ -93,9 +94,9 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
           <Icon icon={danger ? AlertTriangle : Info} size={20} />
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="text-[16px] leading-snug font-semibold tracking-ui text-fg">{shown?.title}</h2>
-          {shown?.body ? <p className="mt-1 text-copy leading-normal text-muted">{shown.body}</p> : null}
-          {error ? <p role="alert" className="mt-3 text-ui leading-snug text-danger">{error}</p> : null}
+          <h2 className="text-title font-semibold tracking-ui text-fg">{shown?.title}</h2>
+          {shown?.body ? <p className="mt-1 text-copy text-muted">{shown.body}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-ui text-danger">{error}</p> : null}
         </div>
       </div>
     </Dialog>
@@ -123,7 +124,7 @@ function QuitDialog() {
         </>
       }
     >
-      <p className="text-copy leading-relaxed text-fg-2">{quitBody(working)}</p>
+      <p className="text-copy text-fg-2">{quitBody(working)}</p>
     </Dialog>
   );
 }
@@ -131,8 +132,9 @@ function QuitDialog() {
 /** All app-level dialogs stay mounted so their exit animations play. */
 export function ModalHost() {
   const modal = useStore((s) => s.modal);
-  const billingOpen = useStore((s) => s.billingOpen);
   const plansOpen = useStore((s) => s.plans !== null);
+  // opened over Settings, a dialog takes its sizes
+  const settings = useStore((s) => s.settingsSection !== null);
   const close = ui.closeModal;
   return (
     <>
@@ -141,17 +143,19 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'skill'}><SkillDialog open={modal?.kind === 'skill'} onClose={close} botId={modal?.kind === 'skill' ? modal.botId : ''} name={modal?.kind === 'skill' ? modal.name : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'routine'}><RoutineDialog open={modal?.kind === 'routine'} onClose={close} routineId={modal?.kind === 'routine' ? modal.routineId : undefined} botId={modal?.kind === 'routine' ? modal.botId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'group'}><GroupEditorDialog open={modal?.kind === 'group'} onClose={close} groupId={modal?.kind === 'group' ? modal.groupId : undefined} withBotId={modal?.kind === 'group' ? modal.withBotId : undefined} /></OnceOpened>
-      <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>
-      <OnceOpened open={modal?.kind === 'phone-app'}><PhoneAppDialog open={modal?.kind === 'phone-app'} onClose={close} /></OnceOpened>
-      <OnceOpened open={billingOpen || plansOpen}><BillingHost /></OnceOpened>
-      <OnceOpened open={modal?.kind === 'add-computer'}><AddComputerDialog open={modal?.kind === 'add-computer'} onClose={close} /></OnceOpened>
+      <OnceOpened open={plansOpen}><PlansHost /></OnceOpened>
       <RenameBotDialog botId={modal?.kind === 'rename-bot' ? modal.botId : null} onClose={close} />
       <FolderDialog modal={modal?.kind === 'folder' ? modal : null} onClose={close} />
       <QuickSwitcher open={modal?.kind === 'quick'} onClose={close} />
-      <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
-      <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
-      <WhatsNewDialog />
+      <SettingsSize.Provider value={settings}>
+        <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>
+        <OnceOpened open={modal?.kind === 'phone-app'}><PhoneAppDialog open={modal?.kind === 'phone-app'} onClose={close} /></OnceOpened>
+        <OnceOpened open={modal?.kind === 'add-computer'}><AddComputerDialog open={modal?.kind === 'add-computer'} onClose={close} /></OnceOpened>
+        <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
+        <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
+        <WhatsNewDialog />
+      </SettingsSize.Provider>
       <LaunchGiftDialog />
       <StarPrompt />
       <ImageGallery />

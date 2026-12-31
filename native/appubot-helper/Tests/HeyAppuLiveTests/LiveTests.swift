@@ -98,13 +98,22 @@ final class LiveTests: XCTestCase {
         XCTAssertNotNil(meta["changed_rect"], "the first frame is a whole change")
         let captured = meta["captured_at"] as! Double
         XCTAssertLessThan(abs(captured - Date().timeIntervalSince1970 * 1000), 5_000)
-        // a still screen: about one frame a second, with no change
+        // a still picture: about one frame a second, with no change. The fixture's window alone, with nothing focused:
+        // macOS redraws its own menu bar a few seconds into a capture, and a system dialog can come up
+        let blurred = fixture.count
+        fixture.write("reset")
+        XCTAssertNotNil(fixture.wait(5, from: blurred) { $0["ev"] as? String == "reset" })
+        let alone = helper.count
+        try request("ha_stream_start", ["private": fixtureApp])
+        XCTAssertNotNil(event("frame", 5, after: alone, { ($0["meta"] as? [String: Any])?["private"] as? Bool == true }), "no frame of the window alone")
         Thread.sleep(forTimeInterval: 1.0)
         let still = helper.count
         Thread.sleep(forTimeInterval: 2.5)
         let beats = helper.all(from: still).filter { $0["kind"] as? String == "frame" }
         XCTAssertGreaterThanOrEqual(beats.count, 1)
         XCTAssertLessThanOrEqual(beats.count, 4)
+        let changes = beats.compactMap { ($0["meta"] as? [String: Any])?["changed_rect"] }
+        XCTAssertTrue(changes.isEmpty, "a still window changed: \(changes)")
         // a few typed characters are a change, with the rectangle where they went
         let c = try controls()
         let changed = helper.count
@@ -115,7 +124,12 @@ final class LiveTests: XCTestCase {
         guard let after = event("frame", 3, after: changed, { (($0["meta"] as? [String: Any])?["changed_rect"]) != nil }) else {
             return XCTFail("no changed frame after typing")
         }
-        XCTAssertNotNil((after["meta"] as! [String: Any])["changed_rect"])
+        let place = after["meta"] as! [String: Any], rect = place["changed_rect"] as! [String: Int]
+        let origin = place["origin"] as! [String: Any], scale = place["scale"] as! Double
+        let typed = CGRect(x: origin["x"] as! Double + Double(rect["x"]!) * scale, y: origin["y"] as! Double + Double(rect["y"]!) * scale,
+                           width: Double(rect["w"]!) * scale, height: Double(rect["h"]!) * scale)
+        XCTAssertTrue(typed.intersects(c["search"]!), "\(typed)")
+        XCTAssertLessThan(typed.height, Self.place.h / 2, "only where they went, not the whole picture")
     }
 
     // MARK: - password fields
@@ -282,6 +296,62 @@ final class LiveTests: XCTestCase {
         let other = try request("ha_stream_start", ["private": fixtureApp])
         XCTAssertNil(other["already"], "a different start starts again")
         XCTAssertNotNil(other["private"])
+    }
+
+    // MARK: - text for one field
+
+    /// The fixture's window in front at a screen point.
+    func windowId(at pt: CGPoint) throws -> Int {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for w in list where w[kCGWindowOwnerPID as String] as? Int == Int(fixture.pid) {
+            guard let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b), r.contains(pt) else { continue }
+            return w[kCGWindowNumber as String] as! Int
+        }
+        throw Failure("no window of the fixture at \(pt)")
+    }
+
+    func testTextForOneFieldGoesIntoThatFieldOnly() throws {
+        // a popover's fields are its window's to accessibility, and to the driver that lists them
+        guard let search = try controls()["search"] else { return XCTFail("the window isn't shown") }
+        let win = try windowId(at: CGPoint(x: search.midX, y: search.midY))
+        var pw = CGRect.zero, user = CGRect.zero, submit = CGRect.zero
+        func open() throws {
+            let mark = fixture.count
+            fixture.write("open_popover")
+            XCTAssertNotNil(fixture.wait(5, from: mark) { $0["ev"] as? String == "popover_open" })
+            Thread.sleep(forTimeInterval: 0.4)
+            let c = try controls()
+            guard let p = c["password"], let u = c["username"], let s = c["signin_submit"] else { throw Failure("the popover isn't shown") }
+            (pw, user, submit) = (p, u, s)
+        }
+        func at(_ x: CGFloat, _ y: CGFloat, _ more: [String: Any] = [:]) -> [String: Any] {
+            ["pid": Int(fixture.pid), "window_id": win, "x": Double(x), "y": Double(y)].merging(more) { $1 }
+        }
+        /// Presses Sign in, which closes the popover: what its fields held.
+        func signedIn() throws -> [String: Any]? {
+            let mark = fixture.count
+            try request("ha_send", ["id": "in\(mark)", "gen": 0, "mode": "background", "app": fixtureApp,
+                                    "line": ["verb": "click", "at": ["x": submit.midX, "y": submit.midY], "button": "left", "count": 1]])
+            return fixture.wait(3, from: mark) { $0["ev"] as? String == "signin" }
+        }
+        try open()
+        XCTAssertEqual(try request("window_field", at(pw.midX, pw.midY))["secure"] as? Bool, true)
+        XCTAssertEqual(try request("window_field", at(user.midX, user.midY))["secure"] as? Bool, false)
+        // not a password field, not a field at all, and a password field that isn't where it was seen
+        for (x, y) in [(user.midX, user.midY), (submit.midX, submit.midY), (pw.midX, pw.midY + 8)] {
+            XCTAssertThrowsError(try request("window_type", at(x, y, ["text": "made-up-1234", "only": "password"]))) { XCTAssertTrue("\($0)".contains("wrong_field"), "\($0)") }
+        }
+        XCTAssertThrowsError(try request("window_type", at(submit.midX, submit.midY, ["text": "made-up-1234", "only": "field"]))) { XCTAssertTrue("\($0)".contains("wrong_field"), "\($0)") }
+        let none = try signedIn()
+        XCTAssertEqual(none?["user"] as? String, "", "nothing was typed")
+        XCTAssertEqual(none?["passwordLength"] as? Int, 0, "nothing was typed")
+        Thread.sleep(forTimeInterval: 0.5)
+        try open()
+        try request("window_type", at(user.midX, user.midY, ["text": "ada", "only": "field"]))
+        try request("window_type", at(pw.midX, pw.midY, ["text": "made-up-1234", "only": "password"]))
+        let both = try signedIn()
+        XCTAssertEqual(both?["user"] as? String, "ada")
+        XCTAssertEqual(both?["passwordLength"] as? Int, 12)
     }
 
     // MARK: - scrolling

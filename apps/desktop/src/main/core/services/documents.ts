@@ -3,12 +3,13 @@
  * PowerPoint files saved in the bot's `outbox/` and handed to the user with a preview of how they look (a page the
  * chat draws, kept apart from the Files list), SQL over the user's data files, and dashboards drawn in the chat.
  */
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardParams, DataQueryParams, DocumentParams, MethodResult } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { RpcError } from '../util';
+import { userFilesOf } from '../userFiles';
 import { dashboardHtml, TILE_ROWS, TileError } from '../documents/dashboard';
 import { DataSession, resultText } from '../documents/data';
 import { writeDocx } from '../documents/docx';
@@ -59,7 +60,7 @@ export class DocumentsService {
         if (/^(https?:|data:)/i.test(src)) throw new Error('only pictures on this computer');
         const path = this.ctx.s.files.checkDeliverablePath(src.startsWith('file://') ? decodeURIComponent(src.slice(7)) : src);
         if (statSync(path).size > IMAGE_MAX) throw new Error('larger than 25 MB');
-        const data = readFileSync(path);
+        const data = userFilesOf(this.ctx.deps).readSync(path);
         const size = imageSize(data);
         if (!size) throw new Error('not a PNG, JPEG, GIF or WebP picture');
         out.set(src, { data, ...size });
@@ -71,7 +72,7 @@ export class DocumentsService {
   }
 
   private async session<T>(sources: DataQueryParams['data'], use: (s: DataSession) => Promise<T>): Promise<T> {
-    const s = await DataSession.open(sources, (p) => this.ctx.s.files.checkDeliverablePath(p));
+    const s = await DataSession.open(sources, (p) => this.ctx.s.files.checkDeliverablePath(p), userFilesOf(this.ctx.deps));
     try { return await use(s); } finally { s.close(); }
   }
 

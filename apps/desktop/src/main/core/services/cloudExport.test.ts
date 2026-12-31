@@ -2,15 +2,22 @@
  * "Download my bots": the export is a real zip (checked with the system's unzip where there is one) of the bots'
  * folder and the store, with the secrets left out, the Telegram tokens blanked, and the previous export replaced.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { crc32, redactChannels, redactEnv } from './cloudExport';
+
+/** what the disk says is free (as it is unless a test sets it) */
+const disk = vi.hoisted(() => ({ free: undefined as number | undefined }));
+vi.mock('node:fs/promises', async (real) => {
+  const fs = await real<typeof import('node:fs/promises')>();
+  return { ...fs, statfs: async (p: string) => (disk.free === undefined ? fs.statfs(p) : { blocks: 20 * 1024 ** 3, bavail: disk.free, bsize: 1 }) };
+});
 
 let core: Core;
 let root: string;
@@ -126,6 +133,21 @@ describe('the cloud export', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-disposition')).toMatch(/^attachment/);
     expect(Number(res.headers.get('content-length'))).toBe(r2.size);
+  });
+
+  it('is never begun when it would leave the disk nearly full', async () => {
+    const files = () => readdirSync(join(root, 'data', 'files')).length;
+    const bot = core.services.bots.list()[0]!;
+    writeFileSync(join(bot.workspace, 'film.bin'), Buffer.alloc(3_000_000));
+    disk.free = 1024 ** 3 + 2_900_000;
+    await expect(core.services.cloudExport.export()).rejects.toMatchObject({ code: 'no_space', message: 'Not enough free space: this needs 1.1 GB, and 1.0 GB is free.' });
+    expect(core.ctx.store.files.get().filter((f) => f.name.startsWith('appubot-export-'))).toEqual([]);
+    const left = files();
+    disk.free = 1024 ** 3 + 6_000_000;
+    expect((await core.services.cloudExport.export()).size).toBeGreaterThan(0);
+    expect(files()).toBe(left + 1);
+    disk.free = undefined;
+    rmSync(join(bot.workspace, 'film.bin'));
   });
 
   it('computes CRC-32 and blanks tokens and env values', () => {

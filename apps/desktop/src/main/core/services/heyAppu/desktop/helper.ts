@@ -15,6 +15,7 @@
  * - After each send the focused element is read and reported, tagged with the line that caused it.
  */
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import type { HeyAppuAppRef, HeyAppuElementTable, HeyAppuFrameMeta, HeyAppuPlatform, HeyAppuTolerance } from '@appubot/protocol';
 import type { Clock, FocusReport, HelperEvent, HeyAppuHelper, SendRefusal, SendRequest, SendResult } from '../contracts';
 import type { RunningApp, RunningApps } from '../private';
@@ -43,7 +44,7 @@ export interface DesktopHelperOptions {
 }
 
 interface CuaWindow { pid: number; windowId: number; bounds: ScreenRect; z: number; title?: string; app?: string }
-interface ReadTable { id: string; pid: number; windowId: number; rows: DesktopRow[] }
+interface ReadTable { id: string; pid: number; windowId: number; rows: DesktopRow[]; truncated: boolean }
 
 const MAX_EDGE = 1280;
 const JPEG_QUALITY = 70;
@@ -352,6 +353,7 @@ export class DesktopHeyAppuHelper implements HeyAppuHelper, RunningApps {
     for (const w of (await this.windows()).filter((x) => x.pid === pid)) {
       const r = await call('get_window_state', { pid, window_id: w.windowId, full_output: true, max_elements: 3_000, include_screenshot: false });
       if (!Array.isArray(r.structured?.elements)) throw new Error('the window could not be read');
+      if (r.structured.truncated === true) throw new Error('the window was not read to the end');
       for (const e of r.structured.elements) {
         const o = obj(e);
         const f = obj(o?.frame);
@@ -474,7 +476,8 @@ export class DesktopHeyAppuHelper implements HeyAppuHelper, RunningApps {
     this.origins.set(win.windowId, origin ?? { x: win.bounds.x, y: win.bounds.y });
     if (this.origins.size > 32) this.origins.delete(this.origins.keys().next().value!);
     const secure = this.secureOf.get(win.pid) ?? [];
-    return buildTable({ nodes, platform: this.platform, area, secure });
+    const table = buildTable({ nodes, platform: this.platform, area, secure });
+    return { rows: table.rows, truncated: table.truncated || r.structured?.truncated === true };
   }
 
   private areaOf(meta: HeyAppuFrameMeta): FrameArea {
@@ -493,9 +496,9 @@ export class DesktopHeyAppuHelper implements HeyAppuHelper, RunningApps {
     const read = await this.walk(win, this.areaOf(meta));
     const before = this.tables[this.tables.length - 1];
     const id = `w${++this.tableSeq}`;
-    this.tables.push({ id, pid: win.pid, windowId: win.windowId, rows: read.rows });
+    this.tables.push({ id, pid: win.pid, windowId: win.windowId, rows: read.rows, truncated: read.truncated });
     if (this.tables.length > TABLES) this.tables.shift();
-    const unchanged = !!previous && previous.app.pid === target.pid && before?.pid === win.pid && sameRows(before.rows, read.rows);
+    const unchanged = !!previous && previous.app.pid === target.pid && before?.pid === win.pid && before.truncated === read.truncated && sameRows(before.rows, read.rows);
     return {
       id, frameSeq, app: target, rows: read.rows.map((r) => r.row),
       ...(read.truncated ? { truncated: true } : {}),
@@ -698,7 +701,10 @@ export class DesktopHeyAppuHelper implements HeyAppuHelper, RunningApps {
     if (request.gen < this.stoppedGen) return { ok: false, route: 'none', refused: 'stopped', at: now() };
     const web = /^(https?:|mailto:)/i.test(target);
     const path = /^([a-z]:[\\/]|[\\/~])/i.test(target);
-    const args: Record<string, unknown> = web ? { urls: [target] } : path ? { path: target } : { name: target };
+    // Linux: Cua takes a folder or file as the name of what to open, its whole path
+    const args: Record<string, unknown> = web ? { urls: [target] }
+      : this.platform === 'linux' ? { name: path ? target.replace(/^~(?=\/|$)/, homedir()) : target }
+      : path ? { path: target } : { name: target };
     try {
       await (await this.cua())('launch_app', args);
       return { ok: true, route: request.mode === 'drive' ? 'real' : 'posted', at: now() };

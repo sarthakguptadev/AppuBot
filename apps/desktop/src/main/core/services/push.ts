@@ -3,6 +3,7 @@
  * Connect relay (`POST /push`), which sends it through Firebase Cloud Messaging. The relay only takes requests signed
  * with this computer's Connect identity (made on first use, Connect on or off: pushing needs no tunnel).
  *
+ * On a computer several people use, a notice about a bot goes to the phones of those who may use it (`seesNotice`).
  * Per phone (`pushTargets`): only those that registered (`devices.setPush`), aren't switched off here (Settings ›
  * Devices) and want this kind, all while the computer's own "Phone notifications" is on. Whether the person is at this
  * computer or has the phone open isn't weighed (2026-11-08: it dropped routines' notices for people who had just
@@ -19,6 +20,7 @@ import {
   type PushKind, type PushMessage, type PushRefusal, type PushResponse, type PushResult,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { callerOfDevice, seesNotice } from '../memberAccess';
 import type { StoredDevice } from '../store';
 import { errMsg } from '../util';
 import { t } from '../i18n';
@@ -31,6 +33,9 @@ export interface PushNotice {
   botName: string;
   botId?: string;
   threadId?: string;
+  /** the group or workflow it is about, whose bots decide who hears of it too */
+  groupId?: string;
+  workflowId?: string;
   /** with previews on: the title (the bot's name, or what the bot titled it) and the line under it */
   title: string;
   text: string;
@@ -117,7 +122,9 @@ export class PushService {
   /** One notice: queued for every phone that should hear of it now. */
   notice(n: PushNotice): void {
     if (this.stopped) return;
-    const targets = pushTargets(n, this.ctx.store.devices.get().devices, { mobileOn: this.ctx.s.settings.get().notifications.mobile });
+    const about = { ...n, botIds: n.botId ? [n.botId] : [] };
+    const devices = this.ctx.store.devices.get().devices.filter((d) => seesNotice(this.ctx, about, callerOfDevice(this.ctx, d)));
+    const targets = pushTargets(n, devices, { mobileOn: this.ctx.s.settings.get().notifications.mobile });
     if (!targets.length) return;
     const now = this.now();
     if (now < this.heldUntil) {

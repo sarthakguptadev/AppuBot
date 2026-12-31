@@ -38,7 +38,7 @@ export function CloudSignIn({ className, description }: { className?: string; de
             ? t('cloud.signIn.waiting.desc')
             : description ?? t('cloud.signIn.desc')}
         </p>
-        {error && !waiting ? <p className="selectable text-note leading-normal text-danger">{error}</p> : null}
+        {error && !waiting ? <p className="selectable text-note text-danger">{error}</p> : null}
       </div>
       <Button
         size="sm"

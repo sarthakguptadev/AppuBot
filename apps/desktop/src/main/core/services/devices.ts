@@ -235,8 +235,10 @@ export class DevicesService {
       identity: device.id,
       ...(member ? { memberId: member.id, memberEmail: member.email } : {}),
     };
+    const back = !!member && !!this.ctx.store.devices.get().removedMembers?.includes(member.id);
     // a member paired again through the backend (re-invited after a removal) is on the team again
     this.ctx.store.devices.update((f) => ({ ...f, devices: [...f.devices, dev], ...(member && f.removedMembers?.includes(member.id) ? { removedMembers: f.removedMembers.filter((x) => x !== member.id) } : {}) }));
+    if (back) this.peopleChanged();
     // the pairing ends only now that the phone is saved: ending it first would leave nothing for AppuBot Connect to
     // reach, stopping it under a phone that is pairing through it before its answer got out
     this.clearPairing();
@@ -294,6 +296,7 @@ export class DevicesService {
     }
     if (gone.length) this.ctx.log.info(`devices: a team member was removed; ${gone.length} of their device(s) revoked`);
     if (gone.length) this.ctx.s.system.cloudChanged();
+    this.peopleChanged();
     return gone.length;
   }
 
@@ -338,8 +341,18 @@ export class DevicesService {
       this.ctx.bus.emit('device.deleted', { id: d.id });
     }
     for (const d of added) this.ctx.bus.emit('device.updated', publicDevice(d, (this.online.get(d.id) ?? 0) > 0));
+    this.peopleChanged();
     this.ctx.log.info(`devices: merged the list from before a repair: ${added.length} back, ${dropped.length} gone`);
     return { added: added.length, removed: dropped.length };
+  }
+
+  /** Someone was removed or is back: what their own bots do on their own stops or goes on (memberAccess.ts `resting`). */
+  private peopleChanged(): void {
+    const s = this.ctx.s;
+    s.routines.peopleChanged();
+    s.workflows.peopleChanged();
+    void s.groups.peopleChanged().then(() => s.chat.peopleChanged()).catch((e) => this.ctx.log.warn('devices: stopping a removed member’s bots failed', String(e)));
+    void s.channels.peopleChanged().catch((e) => this.ctx.log.warn('devices: a removed member’s channels could not be stopped', String(e)));
   }
 
   /** whether a team member was removed from this computer (a pairing for them comes only through the backend again) */

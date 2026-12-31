@@ -6,7 +6,7 @@ import {
   type HttpRequestHead, type MsgKind, type WsCloseInfo, type WsOpenHead,
 } from '@appubot/protocol';
 import {
-  CLOUD_READY_TIMEOUT_MS, GatewayClient, GatewayError, RELAY_BUSY_MESSAGE, RelaySession, checkHealth, cloudDirectUrl, closeRelaySessions, directSession, directUrl, isCloudUrl, multipartBody, pathOfUrl,
+  CLOUD_READY_TIMEOUT_MS, CLOUD_SPARE_MS, GatewayClient, GatewayError, RELAY_BUSY_MESSAGE, RelaySession, checkHealth, cloudDirectUrl, closeRelaySessions, directSession, directUrl, isCloudUrl, multipartBody, pathOfUrl,
   probeHosts, relayFetch, relaySession, uploadBytes, uploadStream, type BodySource, type RelayTransport,
 } from './index';
 import { asyncCipher } from './testing/asyncCipher';
@@ -788,6 +788,44 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
       vi.useRealTimers();
     }
     expect(() => directSession({ macKey: w.macKey, WebSocketImpl: w.WebSocketImpl })).toThrow(/url, or a host and port/);
+  });
+
+  test('a cloud computer whose first connection was lost while it restarted: a second one carries the session', async () => {
+    vi.useFakeTimers();
+    try {
+      const plan: MacPlan = { direct: true, unreachable: true };
+      const w = world(plan);
+      const s = directSession({ url: 'wss://restarting.agent37.app/secure', macKey: w.macKey, WebSocketImpl: w.WebSocketImpl, idleMs: 0 });
+      await vi.advanceTimersByTimeAsync(CLOUD_SPARE_MS - 1000);
+      expect([s.state, w.transports.length]).toEqual(['connecting', 1]);
+      plan.unreachable = false; // it is back, but the first connection never hears of it
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(s.state).toBe('ready');
+      expect(w.transports.map((x) => x.readyState)).toEqual([3, 1]);
+      await vi.advanceTimersByTimeAsync(CLOUD_READY_TIMEOUT_MS * 2);
+      expect([s.state, w.transports.length]).toEqual(['ready', 2]);
+      s.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a cloud computer that takes its time to wake keeps the connection it was woken by', async () => {
+    vi.useFakeTimers();
+    try {
+      const w = world({ direct: true, unreachable: true });
+      const s = directSession({ url: 'wss://waking.agent37.app/secure', macKey: w.macKey, WebSocketImpl: w.WebSocketImpl, idleMs: 0 });
+      await vi.advanceTimersByTimeAsync(CLOUD_SPARE_MS * 3 + 1000);
+      expect(w.transports.map((x) => x.readyState)).toEqual([0, 3, 0]);
+      w.transports[0]!.readyState = 1;
+      w.transports[0]!.onopen?.({});
+      await vi.advanceTimersByTimeAsync(100);
+      expect(s.state).toBe('ready');
+      expect(w.transports.map((x) => x.readyState)).toEqual([1, 3, 3]);
+      s.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('one session per address carries everything: no handshake per request', async () => {

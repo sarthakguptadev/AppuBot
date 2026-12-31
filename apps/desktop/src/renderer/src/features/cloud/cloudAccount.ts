@@ -5,22 +5,28 @@
  * delete). The browser does the paying and signing in; the app only opens the links the Mac's core hands it.
  */
 import { create } from 'zustand';
-import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerClaim, CloudServerClaimStatus, CloudServerConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, CloudWorkspace, MethodParams, MethodResult } from '@appubot/protocol';
+import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerClaim, CloudServerClaimStatus, CloudServerConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, SandboxAccountMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, CloudWorkspace, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform';
 import { pushToast, ui } from '../../lib/store';
+import { pushDone } from '../../lib/done';
+import { APP_SPOT, pressedHere, tryingAgain } from '../../lib/said';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
-import { computerOfSlot, heldComputers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, heldComputers, ownServers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
 import { track } from '../../lib/analytics';
+import { SANDBOX_READY_WAIT_MS } from '@appubot/client';
+import { brainComputerView, loadSandbox, sandboxLink, sandboxStopped, startSandbox } from '../brain/brainSandbox';
 
-export type CloudMethod = keyof typeof CloudGatewayMethods;
+export type CloudMethod = keyof typeof CloudGatewayMethods | keyof typeof SandboxAccountMethods;
 
 /** One of the Mac's `cloudAccount.*` calls: always this Mac's own gateway, whichever computer is on screen. */
 export function cloudCall<K extends CloudMethod>(method: K, params: MethodParams<K>, opts?: CallOptions): Promise<MethodResult<K>> {
+  tryingAgain();
   return localGateway().call(method, params, opts);
 }
 
@@ -97,13 +103,14 @@ export function watchCloud(): () => void {
   return () => { offEvents(); window.removeEventListener('focus', onFocus); };
 }
 
-/** Runs one action with its button spinning; errors become a toast. */
+/** Runs one action with its button spinning; an error is said (`pushToast`). */
 async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Promise<T | undefined> {
+  const from = pressedHere();
   setBusy(key, true);
   try {
     return await fn();
   } catch (e) {
-    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error' });
+    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error', from });
     return undefined;
   } finally {
     setBusy(key, false);
@@ -134,6 +141,9 @@ export async function deleteCloudAccount(): Promise<boolean> {
   return true;
 }
 
+/** A page the account answered with, in a browser tab: in the web app from here; the desktop's core has opened it already. */
+const openInTab = async (url: string): Promise<void> => { if (IS_WEB) await native().openExternal(url); };
+
 /**
  * Opens Dodo's checkout for a plan in the browser; the return link (`appubot://cloud/checkout-done`) reads the view
  * again. A Work plan takes the team's size (`members`): the buyer becomes the team's first admin.
@@ -148,7 +158,7 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   const r = await act('checkout', t('cloud.account.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
   if (r) {
     track('checkout_started', { plan, interval: interval === 'yearly' ? 'year' : 'month', source: 'app' });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
   }
 }
 
@@ -176,7 +186,7 @@ export async function addComputer(plan: CloudPlanId, interval: CloudInterval): P
   setBusy('addComputer', true);
   try {
     const r = await cloudCall('cloudAccount.addComputer', { plan, interval });
-    await native().openExternal(r.checkoutUrl);
+    await openInTab(r.checkoutUrl);
     return true;
   } catch (e) {
     if (e instanceof GatewayError && e.code === 'plan_limit') useCloud.setState((s) => ({ addRefusedAt: heldComputers(s.view) }));
@@ -216,7 +226,7 @@ export async function cancelPlanChange(team?: string): Promise<boolean> {
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
   const r = await act(busyKey('portal', team), t('cloud.account.err.billing'), () => cloudCall('cloudAccount.portal', target(team)));
-  if (r) await native().openExternal(r.url);
+  if (r) await openInTab(r.url);
 }
 
 /** puts a computer the backend answered into the view (the person's own, or a team's) */
@@ -233,12 +243,23 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
 
 /** Wakes the computer now (refused on hold or after the plan ended: the toast says why). */
 export async function startCloud(team?: string): Promise<void> {
+  // a cloud that is its account's brain: its computer is the one on demand
+  if (brainComputerView(useCloud.getState().view, team)) { await act(busyKey('start', team), t('cloud.itself.startFailed'), () => startSandbox({}, { ...(team ? { team } : {}) })); return; }
   takeComputer(await act(busyKey('start', team), t('cloud.account.err.start'), () => cloudCall('cloudAccount.start', target(team))), team);
 }
 
-/** A 60 s signed link to the cloud's desktop (Open desktop). */
-export function desktopLink(team?: string): Promise<CloudDesktopLink | undefined> {
-  return act(busyKey('desktop', team), t('cloud.account.err.desktop'), () => cloudCall('cloudAccount.desktopLink', target(team)));
+/** A 60 s signed link to the cloud's desktop (Open desktop); `sandbox`: to one of the account's computers on demand. */
+export function desktopLink(team?: string, sandbox?: string): Promise<CloudDesktopLink | undefined> {
+  return act(busyKey('desktop', team), t('cloud.account.err.desktop'), async () => {
+    if (sandbox) return sandboxLink(sandbox);
+    if (!brainComputerView(useCloud.getState().view, team)) return cloudCall('cloudAccount.desktopLink', target(team));
+    // the computer on demand is started and waited for (client sandboxDesktop.ts); one that can't be says why on the screen itself
+    try { return await cloudCall('cloudAccount.desktopLink', target(team), { timeoutMs: SANDBOX_READY_WAIT_MS + 30_000 }); } catch (e) {
+      await loadSandbox();
+      if (sandboxStopped()) return undefined;
+      throw e;
+    }
+  });
 }
 
 /** Pairs this Mac with a cloud computer (the core does it through the backend; a team's as this person). */
@@ -260,7 +281,9 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
+    const server = serverOfSlot(team);
+    if (server) pushToast({ title: ownServers(useCloud.getState().view).find((c) => c.id === server)?.name ?? t('shared.server.own'), body: e instanceof GatewayError && e.code === 'pair_failed' ? errorMessage(e) : t('shared.server.noAnswer'), level: 'error' });
+    else pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);
@@ -268,7 +291,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
     const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info' });
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info', at: APP_SPOT, sticky: true });
   }
   await loadCloud();
   return true;
@@ -316,14 +339,14 @@ export async function loadTeam(team: string): Promise<CloudTeam | undefined> {
 export async function inviteToTeam(team: string, email: string, role: CloudTeamRole = 'member'): Promise<boolean> {
   const r = await act(busyKey('invite', team), t('cloud.account.err.invite'), () => cloudCall('cloudAccount.invite', { team, email, role }));
   takeTeam(r);
-  if (r) pushToast({ title: t('cloud.account.inviteSent'), body: t('cloud.account.inviteSent.body', { email }), level: 'success' });
+  if (r) pushDone({ title: t('cloud.account.inviteSent'), body: t('cloud.account.inviteSent.body', { email }), level: 'success' });
   return !!r;
 }
 
 export async function resendInvite(team: string, inviteId: string): Promise<void> {
   const r = await act(busyKey(`resend-${inviteId}`, team), t('cloud.account.err.resend'), () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
   takeTeam(r);
-  if (r) pushToast({ title: t('cloud.account.inviteResent'), level: 'success' });
+  if (r) pushDone({ title: t('cloud.account.inviteResent'), level: 'success' });
 }
 
 /** Admins: take an invite back; `dropSeat` also lowers the seats by one at the renewal. */
@@ -360,15 +383,14 @@ export async function renameTeam(team: string, name: string): Promise<boolean> {
 
 /** Leave a team (the last admin can't: the toast says so). */
 export async function leaveTeam(team: string): Promise<boolean> {
-  const r = await act(busyKey('leave', team), t('cloud.account.err.leave'), () => cloudCall('cloudAccount.leaveTeam', { team }));
-  if (r) await loadCloud();
-  return !!r;
+  // busy until the account is read without it: leaving isn't told as access lost (cloudClient.ts)
+  return !!(await act(busyKey('leave', team), t('cloud.account.err.leave'), async () => { const r = await cloudCall('cloudAccount.leaveTeam', { team }); await loadCloud(); return r; }));
 }
 
 /** Accept an invite addressed to this person's email: the team's computer joins the switcher. */
 export async function acceptInvite(inviteId: string): Promise<boolean> {
   const r = await act(busyKey(`accept-${inviteId}`), t('cloud.account.err.join'), () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
-  if (r) { pushToast({ title: t('cloud.account.joined', { team: r.name }), body: t('cloud.account.joined.body'), level: 'success' }); await loadCloud(); }
+  if (r) { pushDone({ title: t('cloud.account.joined', { team: r.name }), body: t('cloud.account.joined.body'), level: 'success' }); await loadCloud(); }
   return !!r;
 }
 

@@ -56,6 +56,8 @@ export function parseSnippet(marked: string): { snippet: string; ranges: { start
   return { snippet, ranges };
 }
 
+/** whether the person who asks may read a chat (a computer several people use): the Library shows them only those */
+export type SeesChat = (t: Thread) => boolean;
 const searchable = (t: Pick<Thread, 'source'> | undefined): t is Thread => !!t && t.source !== 'group';
 
 /**
@@ -342,7 +344,7 @@ export class MessageSearchService {
    * page ended, leaving out a deleted chat's and any file the computer no longer keeps (cleared in Storage). The first
    * page also counts what the other filters match, by type, for the type chips.
    */
-  library(q: LibraryFilter): { items: LibraryItem[]; cursor?: string; indexing: boolean; counts?: Partial<Record<LibraryType, number>> } {
+  library(q: LibraryFilter, sees?: SeesChat): { items: LibraryItem[]; cursor?: string; indexing: boolean; counts?: Partial<Record<LibraryType, number>> } {
     const db = this.open();
     if (!db) return { items: [], indexing: false };
     // asked before the background pass started (it waits a while after launch): it starts now
@@ -383,7 +385,7 @@ export class MessageSearchService {
       args.push(placedKeys());
     }
     const files = this.shownFiles();
-    const counts = q.cursor ? undefined : this.counts(db, where, args, files);
+    const counts = q.cursor ? undefined : this.counts(db, where, args, files, sees);
     if (q.types?.length) { where.push(`type IN (${q.types.map(() => '?').join(', ')})`); args.push(...q.types); }
     const page = db.prepare(`
       SELECT id, mid, n, k, thread, bot, mine, kind, at, part FROM shared
@@ -395,7 +397,7 @@ export class MessageSearchService {
       const rows = page.all(from.at, from.at, from.id, ...args, SHARED_BATCH);
       for (const r of rows) {
         from = { at: Number(r.at), id: Number(r.id) };
-        const item = this.itemOf(r, files, folders.placed, wf);
+        const item = this.itemOf(r, files, folders.placed, wf, sees);
         if (!item) continue;
         items.push(item);
         if (items.length >= q.limit) return { items, cursor: cursorOf(from.at, from.id), indexing: this.indexing, ...(counts ? { counts } : {}) };
@@ -405,9 +407,9 @@ export class MessageSearchService {
   }
 
   /** a row as the Library shows it; null for a gone chat's, or a file the computer no longer keeps */
-  private itemOf(r: Record<string, unknown>, files: Map<string, FileRecord>, placed: Map<string, string>, wf: Map<string, { id: string; name: string }>): LibraryItem | null {
+  private itemOf(r: Record<string, unknown>, files: Map<string, FileRecord>, placed: Map<string, string>, wf: Map<string, { id: string; name: string }>, sees?: SeesChat): LibraryItem | null {
     const t = this.ctx.store.threads.get(String(r.thread));
-    if (!searchable(t)) return null;
+    if (!searchable(t) || (sees && !sees(t))) return null;
     const part = JSON.parse(String(r.part)) as RowPart;
     const fileId = part.file?.id ?? part.fileId;
     const rec = fileId ? files.get(fileId) : undefined;
@@ -502,7 +504,7 @@ export class MessageSearchService {
   }
 
   /** each row the filters match that a page would show (a removed file's and a gone chat's are left out, as there) */
-  private eachShown(db: DatabaseSync, cols: string, where: string[], args: (string | number)[], files: Map<string, unknown>, fn: (r: Record<string, unknown>) => void): void {
+  private eachShown(db: DatabaseSync, cols: string, where: string[], args: (string | number)[], files: Map<string, unknown>, fn: (r: Record<string, unknown>) => void, sees?: SeesChat): void {
     const rows = db.prepare(`SELECT ${cols}, file, thread FROM shared ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).all(...args);
     const live = new Map<string, boolean>();
     for (const r of rows) {
@@ -510,18 +512,18 @@ export class MessageSearchService {
       if (file && !files.has(file)) continue;
       const thread = String(r.thread);
       let ok = live.get(thread);
-      if (ok === undefined) live.set(thread, ok = searchable(this.ctx.store.threads.get(thread)));
+      if (ok === undefined) { const t = this.ctx.store.threads.get(thread); live.set(thread, ok = searchable(t) && (!sees || sees(t))); }
       if (ok) fn(r);
     }
   }
 
   /** what the filters match, by type */
-  private counts(db: DatabaseSync, where: string[], args: (string | number)[], files: Map<string, unknown>): Partial<Record<LibraryType, number>> {
+  private counts(db: DatabaseSync, where: string[], args: (string | number)[], files: Map<string, unknown>, sees?: SeesChat): Partial<Record<LibraryType, number>> {
     const out: Partial<Record<LibraryType, number>> = {};
     this.eachShown(db, 'type', where, args, files, (r) => {
       const type = String(r.type) as LibraryType;
       out[type] = (out[type] ?? 0) + 1;
-    });
+    }, sees);
     return out;
   }
 
@@ -529,7 +531,7 @@ export class MessageSearchService {
    * The Library's places (`files.libraryPlaces`): every file, the recent ones, each bot's (with its newest), the bots'
    * files in no folder, and each workflow's outputs (when there are any). A workflow's output counts as a bot's only in one of its folders.
    */
-  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[]; unsorted: number; workflows?: { workflowId: string; name: string; count: number }[] } {
+  libraryPlaces(recentSince: number, sees?: SeesChat): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[]; unsorted: number; workflows?: { workflowId: string; name: string; count: number }[] } {
     const db = this.open();
     if (!db) return { total: 0, recent: 0, bots: [], unsorted: 0 };
     if (!this.passDone) void this.indexAll();
@@ -560,7 +562,7 @@ export class MessageSearchService {
       b.count++;
       b.latest = Math.max(b.latest, at);
       bots.set(id, b);
-    });
+    }, sees);
     return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest), unsorted, ...(workflows.size ? { workflows: [...workflows.values()] } : {}) };
   }
 
@@ -577,6 +579,12 @@ export class MessageSearchService {
       if (p?.type === 'image' && p.data) return { mimeType: p.mimeType, data: p.data };
     }
     throw new RpcError('not_found', 'Picture not found');
+  }
+
+  /** the chat a message's picture is in (`picture`) */
+  threadOfPicture(messageId: string, n: number): string | undefined {
+    const row = this.open()?.prepare('SELECT thread FROM shared WHERE mid = ? AND n = ? AND k = 0').get(messageId, n);
+    return row ? String(row.thread) : undefined;
   }
 
   shutdown(): void {

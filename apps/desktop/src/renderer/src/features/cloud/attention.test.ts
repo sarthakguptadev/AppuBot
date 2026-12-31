@@ -4,7 +4,7 @@
  * computer), cleared when the computer comes on screen.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CloudAccountView, CloudNotice } from '@appubot/protocol';
+import type { CloudAccountView, CloudNotice, CloudSaid } from '@appubot/protocol';
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -234,5 +234,51 @@ describe('watchAttention', () => {
     await settle();
     expect(noticeCalls).toEqual([]);
     expect(useAttention.getState().needs).toEqual({});
+  });
+
+  describe('a cloud the core is connected to', () => {
+    const view = { signedIn: true, paired: false, brain: true, brainWire: true, teams: [{ team: { id: 'acc_sam', name: 'Sam' }, computer: { state: 'stopped', noticeSeq: 0 }, paired: false, brain: true }] } as unknown as CloudAccountView;
+    const said = (over: Partial<CloudSaid> = {}): CloudSaid => ({ computer: 'cloud', id: 'ntf_1', title: 'Scout', body: 'Which one?', level: 'warning', kind: 'question', threadId: 'thr_1', ...over });
+    beforeEach(() => { useCloud.setState({ view }); });
+
+    it('one asking marks its own cloud, a shared plan’s too', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      expect(useAttention.getState().needs).toEqual({ cloud: true });
+      mac('cloudAccount.notice', said({ id: 'ntf_2', computer: 'cloud:acc_sam', groupId: 'g_1', threadId: undefined }));
+      expect(useAttention.getState().needs).toEqual({ cloud: true, 'cloud:acc_sam': true });
+    });
+
+    it('one asking marks it until that chat says something else', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      mac('cloudAccount.notice', said({ id: 'ntf_2', kind: undefined, level: 'success', threadId: 'thr_2' }));
+      expect(useAttention.getState().needs).toEqual({ cloud: true });
+      mac('cloudAccount.notice', said({ id: 'ntf_3', kind: undefined, level: 'success' }));
+      expect(useAttention.getState().needs).toEqual({});
+    });
+
+    it('a notice about no chat marks nothing', () => {
+      start();
+      mac('cloudAccount.notice', said({ kind: undefined, threadId: undefined, title: 'AppuBot' }));
+      expect(useAttention.getState().needs).toEqual({});
+    });
+
+    it('coming on screen clears its mark, and on screen it says its own', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      show('cloud');
+      expect(useAttention.getState().needs).toEqual({});
+      mac('cloudAccount.notice', said({ id: 'ntf_2' }));
+      show('local');
+      expect(useAttention.getState().needs).toEqual({});
+    });
+
+    it('signed out, nothing waits there', () => {
+      start();
+      mac('cloudAccount.notice', said());
+      useCloud.setState({ view: { signedIn: false, paired: false } as never });
+      expect(useAttention.getState().needs).toEqual({});
+    });
   });
 });

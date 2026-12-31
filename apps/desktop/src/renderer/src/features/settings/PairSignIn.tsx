@@ -15,7 +15,7 @@ export function PairSignIn({ className, card = true }: { className?: string; car
         <span className="ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent"><Icon icon={Smartphone} size={18} /></span>
         <div className="min-w-0 space-y-1">
           <div className="text-copy font-medium text-fg">{t('prefs.pair.signIn.title')}</div>
-          <p className="max-w-xl text-note leading-normal text-muted">
+          <p className="max-w-xl text-note text-muted">
             {t('prefs.pair.signIn.body', machineParams())}
           </p>
         </div>

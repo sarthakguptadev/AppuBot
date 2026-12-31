@@ -15,6 +15,7 @@ import { ChannelSchema, newId, type Channel, type FileAttachment, type MethodPar
 import { telegramFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
+import { resting } from '../memberAccess';
 import { publicDoor } from '../mode';
 import type { StoredChannel } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -183,7 +184,7 @@ export class ChannelsService {
     if (p.allowedUsers !== undefined) patch.allowedUsers = p.allowedUsers;
     const c = this.save(p.id, patch);
     const r = this.runner(p.id);
-    if (c.enabled && c.token) await r.start();
+    if (this.listens(c)) await r.start();
     else await r.stop();
     return ChannelSchema.parse(this.stored(p.id));
   }
@@ -236,11 +237,26 @@ export class ChannelsService {
     return { channel: made ?? null };
   }
 
+  /** a channel that listens: on, with a token, its bot not a removed member's */
+  private listens(c: StoredChannel): boolean { return c.enabled && !!c.token && !resting(this.ctx, this.ctx.s.bots.get(c.botId ?? '')); }
+
+  /** Someone was removed or came back: their Telegram bots, and Slack, Discord and the rest, go quiet or listen again. */
+  async peopleChanged(): Promise<void> {
+    await Promise.all([
+      ...this.all().filter((c) => c.enabled && c.token).map(async (c) => {
+        const on = this.runners.get(c.id)?.listening === true;
+        if (this.listens(c) === on) return;
+        try { await (on ? this.runner(c.id).stop() : this.runner(c.id).start()); } catch (e) { this.ctx.log.warn(`telegram ${c.id}: could not follow a change of people`, telegramErrorText(e)); }
+      }),
+      this.ctx.s.messengers.peopleChanged(),
+    ]);
+  }
+
   /** every enabled channel with a token */
   async start(): Promise<void> {
     // the bots' Slack and Discord accounts start and stop with Telegram's (here and on the cloud)
     await Promise.all([
-      ...this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()),
+      ...this.all().filter((c) => this.listens(c)).map((c) => this.runner(c.id).start()),
       this.ctx.s.messengers.start().catch((e) => this.ctx.log.warn('messengers start failed', errMsg(e))),
     ]);
   }
@@ -305,7 +321,7 @@ export class ChannelsService {
   async afterWake(why: string): Promise<void> {
     telegramAgent.destroy();
     void this.ctx.s.messengers.afterWake().catch((e) => this.ctx.log.warn(`messengers: after ${why}`, errMsg(e)));
-    await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
+    await Promise.all(this.all().filter((c) => this.listens(c)).map(async (c) => {
       const r = this.runner(c.id);
       try {
         if (r.listening) { if (publicDoor(this.ctx.deps)) await r.recheckWebhook(); }

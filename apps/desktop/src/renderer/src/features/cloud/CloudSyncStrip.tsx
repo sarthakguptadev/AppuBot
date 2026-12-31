@@ -2,8 +2,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Cloud, RotateCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
+import { ownCloudPaused } from '@appubot/chat-core';
+import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
+import { cloudWords } from './cloudWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 
@@ -16,7 +19,9 @@ export function CloudSyncStrip() {
   const t = useT();
   const link = useCloudLink();
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
-  const view = syncStripView({ ...link, late });
+  // paused by its plan: the chat says why (CloudStateNotice), and trying again can't help
+  const paused = useCloud((s) => !link.team && !!ownCloudPaused(s.view));
+  const view = paused ? null : syncStripView({ ...link, late }, cloudWords);
   return (
     <AnimatePresence initial={false}>
       {view ? (

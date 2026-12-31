@@ -16,6 +16,8 @@ const REFUSALS = new Set(['unauthorized', 'signed_out', 'brain_off', 'free_ended
 
 export interface BrainLinkDeps {
   wire: Pick<BrainWire, 'ticket'>;
+  /** a shared plan's or team's brain, by its id; absent, the person's own */
+  account?: string;
   /** the id this install goes by (the one it pairs with computers as) */
   deviceId(): string;
   hostName: string;
@@ -60,7 +62,7 @@ export class BrainLink {
       connectTimeoutMs: 20_000,
       openSocket: () => ticketSocket({
         url: async () => {
-          try { return (await this.deps.wire.ticket()).url; } catch (e) {
+          try { return (await this.deps.wire.ticket(this.deps.account)).url; } catch (e) {
             if (e instanceof RpcError && REFUSALS.has(e.code)) throw new TicketRefused(e.code, e.message);
             throw e;
           }

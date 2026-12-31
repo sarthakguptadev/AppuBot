@@ -1,11 +1,11 @@
 /**
  * DurationPicker: numbers in a row of squircle segments ("9 Hr. 30 Min.") that read as one pill until the pen is
- * pressed; then the segments spring apart, the numbers become fields, and the pen morphs into a tick that saves.
+ * pressed; then the segments spring apart, the numbers become fields, and the pen gives way to a tick that saves.
  *
  * Ported from Rare UI's `components/ui/duration-picker.tsx` (https://rareui.com).
  * Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (apps/desktop/scripts/licenses/RareUI.txt).
  *
- * The segments, their squircle clip, the gap, sway and error springs, the pen that morphs into a tick and the
+ * The segments, their squircle clip, the gap, sway and error springs, the pen that gives way to a tick and the
  * colours are Rare UI's. Changed for AppuBot: the row takes any segments (`SegmentPicker`), so the same design picks
  * a time of day and a date as well as a duration (components/ui/TimeDate.tsx): a number segment has a `min`, zero
  * padding and a placeholder, and a word segment flips between its options (AM / PM); a `sm` size sits in a form's
@@ -15,15 +15,12 @@
  * the Round look (Settings › Appearance), like the app's other fields.
  */
 import { getSvgPath } from 'figma-squircle';
-import { interpolate } from 'flubber';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity, type MotionStyle, type MotionValue } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { cn } from '../ui/cn';
+import { Check, Pencil } from '../ui/icons';
 import { t } from '../../lib/i18n';
-
-const PEN_PATH = 'M3.78181 16.3092L3 21L7.69086 20.2182C8.50544 20.0825 9.25725 19.6956 9.84119 19.1116L20.4198 8.53288C21.1934 7.75922 21.1934 6.5049 20.4197 5.73126L18.2687 3.58024C17.495 2.80658 16.2406 2.80659 15.4669 3.58027L4.88841 14.159C4.30447 14.7429 3.91757 15.4947 3.78181 16.3092Z';
-const TICK_PATH = 'M7.959 20.513L1.592 12.872L3.128 11.592L8.041 17.487L20.947 3.587L22.413 4.948L7.959 20.513Z';
 
 const GAP_SPRING = { stiffness: 200, damping: 28, mass: 1 };
 const ICON_SPRING = { stiffness: 200, damping: 28 };
@@ -32,8 +29,8 @@ const SWAY_SPRING = { stiffness: 200, damping: 24 };
 const ERROR_SPRING = { stiffness: 700, damping: 9 };
 
 const SIZES = {
-  md: { gap: 8, radius: 12, pill: 24, box: 'h-12', toggle: 'size-12', text: 'text-base', icon: 18, field: 44 },
-  sm: { gap: 6, radius: 10, pill: 18, box: 'h-9', toggle: 'size-9', text: 'text-[13.5px]', icon: 15, field: 34 },
+  md: { gap: 8, radius: 12, pill: 24, box: 'h-12', toggle: 'size-12', text: 'text-touch', icon: 18, field: 44 },
+  sm: { gap: 6, radius: 10, pill: 18, box: 'h-9', toggle: 'size-9', text: 'text-copy', icon: 15, field: 34 },
 } as const;
 export type PickerSize = keyof typeof SIZES;
 
@@ -274,13 +271,10 @@ export function SegmentPicker({
   const swayXRaw = useTransform(gapVelocity, [-70, 0, 70], [-3, 0, 3], { clamp: true });
   const swayX = useSpring(swayXRaw, SWAY_SPRING);
   const iconProgress = useSpring(defaultEditing ? 1 : 0, ICON_SPRING);
-  const iconPath = useTransform(iconProgress, [0, 1], [PEN_PATH, TICK_PATH], {
-    clamp: true,
-    mixer: (from: string, to: string) => interpolate(from, to, { maxSegmentLength: 1 }),
-  });
-  const iconStrokeWidth = useTransform(iconProgress, [0, 1], [0, 2.5], { clamp: true });
-  const iconStrokeOpacity = useTransform(iconProgress, [0, 1], [0, 1], { clamp: true });
-  const iconDashOpacity = useTransform(iconProgress, [0, 0.4], [1, 0], { clamp: true });
+  const penOpacity = useTransform(iconProgress, [0, 0.5], [1, 0], { clamp: true });
+  const penScale = useTransform(iconProgress, [0, 1], [1, 0.6], { clamp: true });
+  const tickOpacity = useTransform(iconProgress, [0.5, 1], [0, 1], { clamp: true });
+  const tickScale = useTransform(iconProgress, [0, 1], [0.6, 1], { clamp: true });
 
   const numberIds = segments.filter((s) => !isWord(s)).map((s) => s.id);
 
@@ -404,10 +398,10 @@ export function SegmentPicker({
         className={cn(SURFACE, scale.toggle, 'flex shrink-0 items-center justify-center outline-none transition-transform active:scale-90 disabled:active:scale-100')}
         button={{ type: 'button', onClick: toggleEdit, disabled, 'aria-label': isEditing ? saveLabel : editLabel, 'data-slot': 'duration-picker-toggle' } as SquircleSegmentProps['button']}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={scale.icon} height={scale.icon}>
-          <motion.path fill="#868593" stroke="#868593" strokeWidth={0} strokeLinejoin="round" strokeLinecap="round" style={{ strokeWidth: iconStrokeWidth, strokeOpacity: iconStrokeOpacity }} d={iconPath} />
-          <motion.path d="M14 6L18 10" fill="none" strokeWidth={1.5} strokeLinecap="round" className="stroke-[#F4F4F9] dark:stroke-[#262626]" style={{ opacity: iconDashOpacity }} />
-        </svg>
+        <span aria-hidden className="relative grid size-full place-items-center text-[#868593]">
+          <motion.span className="absolute grid" style={{ opacity: penOpacity, scale: penScale }}><Pencil size={scale.icon} /></motion.span>
+          <motion.span className="absolute grid" style={{ opacity: tickOpacity, scale: tickScale }}><Check size={scale.icon} /></motion.span>
+        </span>
       </SquircleSegment>
     </motion.div>
   );

@@ -14,6 +14,7 @@ import {
 import type { CoreCtx } from '../context';
 import { publicDoor } from '../mode';
 import { notFound, RpcError, todayStamp } from '../util';
+import { userFilesOf } from '../userFiles';
 import { t } from '../i18n';
 import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
@@ -573,6 +574,9 @@ export class BotsService {
     if (next.providerId !== prev.providerId) this.ctx.s.promo?.botMoved(prev, next);
     // generated files follow the profile; a CLAUDE.md/AGENTS.md the user made their own stays theirs
     this.scaffold(next, false);
+    if (next.shared && !prev.shared) this.ctx.s.threads.dropLentCommands(id);
+    // who sees a workflow with it may have changed, and one nobody sees rests
+    if (!!next.shared !== !!prev.shared || next.memberId !== prev.memberId) this.ctx.s.workflows?.peopleChanged();
     this.ctx.bus.emit('bot.updated', next);
     // its main thread goes by its name
     const main = next.name !== prev.name ? this.ctx.s.threads.mainOf(id) : undefined;
@@ -609,6 +613,7 @@ export class BotsService {
     for (const t of this.ctx.s.threads.list({ limit: 100_000 }).filter((t) => t.botId === id)) await this.ctx.s.threads.delete(t.id, { withBot: true }).catch(() => undefined);
     for (const r of this.ctx.s.routines.list().filter((r) => r.botId === id)) this.ctx.s.routines.delete(r.id);
     this.ctx.s.dashboard.forgetBot(id);
+    this.ctx.s.past?.deleted(bot);
     this.ctx.store.bots.update((l) => l.filter((b) => b.id !== id));
     this.ctx.s.memory?.forget(id);
     if (deleteWorkspace && (bot.workspace.startsWith(this.ctx.paths.botsRoot) || this.placed(bot.workspace))) rmSync(bot.workspace, { recursive: true, force: true });
@@ -714,7 +719,7 @@ export class BotsService {
         const p = join(ws, f);
         if (regenerate || !existsSync(p)) writeFileAtomic(p, instr);
         else {
-          const cur = readFileSync(p, 'utf8');
+          const cur = userFilesOf(this.ctx.deps).ownSync(p).toString('utf8');
           if (cur !== instr && cur.startsWith(GENERATED_MARK)) writeFileAtomic(p, instr);
         }
       }
@@ -729,7 +734,7 @@ export class BotsService {
 
   private readMemory(bot: Bot): string {
     const path = join(bot.workspace, MEMORY_FILE);
-    return existsSync(path) ? readFileSync(path, 'utf8') : '';
+    return existsSync(path) ? userFilesOf(this.ctx.deps).ownSync(path).toString('utf8') : '';
   }
 
   getMemory(id: string): MethodResult<'bots.memory.get'> {
@@ -767,7 +772,7 @@ export class BotsService {
   private aboutPath(): string { return join(this.ctx.paths.botsRoot, ABOUT_FILE); }
 
   private readAbout(): string {
-    try { return existsSync(this.aboutPath()) ? readFileSync(this.aboutPath(), 'utf8') : ''; } catch (e) {
+    try { return existsSync(this.aboutPath()) ? userFilesOf(this.ctx.deps).ownSync(this.aboutPath()).toString('utf8') : ''; } catch (e) {
       this.ctx.log.warn('could not read About you', String(e));
       return '';
     }

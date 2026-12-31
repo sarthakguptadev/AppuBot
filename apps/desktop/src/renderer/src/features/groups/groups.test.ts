@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Group, GroupMessage } from '@appubot/protocol';
 
 const rpcMock = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock }));
+const uploadMock = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock, gateway: () => ({ call: rpcMock }), uploadTo: uploadMock }));
 
 import { GatewayError } from '../../lib/gateway';
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
-import { loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
+import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
 
 const msg = (id: string, createdAt: number, extra: Partial<GroupMessage> = {}): GroupMessage =>
   ({ id, groupId: 'g1', from: { kind: 'bot', botId: 'b1', name: 'Ada' }, text: id, mentions: [], hop: 0, createdAt, ...extra }) as GroupMessage;
@@ -16,7 +18,9 @@ const room = () => getState().groupMessages.g1 ?? [];
 
 beforeEach(() => {
   rpcMock.mockReset();
-  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {}, toasts: [] });
+  uploadMock.mockReset();
+  resetSaid();
+  setState({ groupMessages: {}, groupLoaded: {}, groupMore: {} });
 });
 
 describe('posting to a room', () => {
@@ -32,12 +36,31 @@ describe('posting to a room', () => {
     rpcMock.mockRejectedValue(new GatewayError('denied', 'no'));
     expect(await sendGroupMessage('g1', 'g1', 'hello')).toBe(false);
     expect(room()).toEqual([]);
-    expect(getState().toasts.length).toBe(1);
+    expect(useSaid.getState().list.length).toBe(1);
   });
 
   it('sends nothing for an empty draft', async () => {
     expect(await sendGroupMessage('g1', 'g1', '   ')).toBe(false);
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('sends its files up first, then the post with them, which needs no words', async () => {
+    const files = [new File(['a'], 'a.txt', { type: 'text/plain' }), new File(['b'], 'b.pdf')];
+    uploadMock.mockImplementation(async (_c: unknown, _f: File, name: string) => ({ id: `file_${name}` }));
+    rpcMock.mockImplementation(async (_m: string, p: { clientId: string }) => msg('m1', 5, { from: { kind: 'user' }, clientId: p.clientId, text: '' }));
+    const sent = sendGroupMessage('g1', 'c2', '', files);
+    expect((getState().groupMessages.c2 ?? [])[0]?.files?.map((f) => f.name)).toEqual(['a.txt', 'b.pdf']);
+    expect(await sent).toBe(true);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(rpcMock).toHaveBeenCalledWith('groups.send', { id: 'g1', chatId: 'c2', text: '', attachments: [{ id: 'file_a.txt' }, { id: 'file_b.pdf' }], clientId: expect.any(String) });
+  });
+
+  it('posts nothing when a file can’t go up', async () => {
+    uploadMock.mockRejectedValue(new Error('Upload failed (413)'));
+    expect(await sendGroupMessage('g1', 'g1', 'look', [new File(['a'], 'a.txt')])).toBe(false);
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(room()).toEqual([]);
+    expect(useSaid.getState().list.length).toBe(1);
   });
 });
 
@@ -85,5 +108,31 @@ describe('a member’s working time', () => {
     trackGroupWork([group([])], 2000);
     trackGroupWork([group(['b2'])], 3000);
     expect(memberWorkingSince('g9', 'b2')).toBe(3000);
+  });
+});
+
+describe('deleting a group', () => {
+  const g = (id: string) => ({ id, name: id, botIds: [], working: [], createdAt: 1, updatedAt: 1 }) as unknown as Group;
+  const press = () => { deleteGroup(g('g1')); (getState().modal as unknown as { onConfirm: () => void }).onConfirm(); };
+  const ids = () => getState().groups.map((x) => x.id);
+  beforeEach(() => setState({ groups: [g('g1'), g('g2')], selectedGroupId: 'g1', mainPage: null, narrow: false }));
+
+  it('takes it and its room off the screen before the computer answers', async () => {
+    let answer = (_: unknown): void => undefined;
+    rpcMock.mockImplementation(() => new Promise((r) => { answer = r; }));
+    press();
+    expect([ids(), getState().selectedGroupId]).toEqual([['g2'], null]);
+    expect(rpcMock).toHaveBeenCalledWith('groups.delete', { id: 'g1' });
+    answer({ ok: true });
+    await new Promise((r) => setTimeout(r));
+    expect(ids()).toEqual(['g2']);
+  });
+
+  it('puts it back in its place, saying why, when the computer refuses', async () => {
+    rpcMock.mockRejectedValue(new GatewayError('denied', 'no'));
+    press();
+    await new Promise((r) => setTimeout(r));
+    expect(ids()).toEqual(['g1', 'g2']);
+    expect(useSaid.getState().list.at(-1)?.body).toBe('no');
   });
 });

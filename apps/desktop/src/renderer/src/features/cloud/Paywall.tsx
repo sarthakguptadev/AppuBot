@@ -6,6 +6,10 @@ import {
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudCatalog, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
+import {
+  Check, Cloud, Cpu, Database, Download, InfinityIcon, KeyRound, Laptop, LayoutGrid, Minus, MoonStar, Plus, Send, ShieldCheck, Smartphone, Sparkles, Tag, Users, Zap,
+  type IconComponent,
+} from '../../components/ui/icons';
 import { native } from '../../lib/native';
 import { SUPPORT_EMAIL, openSupport } from '../support/support';
 import { paywallStart } from './cloudAccount';
@@ -125,7 +129,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
               off={c.off}
               badge={c.badge?.text}
               price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} trial={c.trial} />}
-              stat={c.stat ? { big: c.stat, ...(c.statSub ? { sub: c.statSub } : {}) } : undefined}
+              stat={c.stat ? { big: c.stat } : undefined}
               after={c.after}
               cta={(
                 <button
@@ -167,13 +171,16 @@ export function ContactPill() {
 
 /* ---------- the site's controls ---------- */
 
+const PLAN_ICON: Partial<Record<PaywallIcon, IconComponent>> = {
+  send: Send, key: KeyRound, sparkle: Sparkles, shield: ShieldCheck, grid: LayoutGrid, check: Check, minus: Minus, plus: Plus, chip: Cpu, storage: Database,
+  users: Users, infinity: InfinityIcon, tag: Tag, moonSleep: MoonStar, phone: Smartphone, cloud: Cloud, laptop: Laptop, bolt: Zap, download: Download,
+};
+
 function Icon({ name, size = 16 }: { name: PaywallIcon; size?: number }) {
-  return (
-    <svg
-      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden
-      dangerouslySetInnerHTML={{ __html: paywallIconPaths(name) }}
-    />
-  );
+  const Line = PLAN_ICON[name];
+  if (Line) return <Line size={size} aria-hidden />;
+  // a brand's own mark (Claude's)
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden dangerouslySetInnerHTML={{ __html: paywallIconPaths(name) }} />;
 }
 
 /** `.seg`: a radio group pill, arrow keys and one tab stop */

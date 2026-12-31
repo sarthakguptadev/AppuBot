@@ -69,7 +69,7 @@ export type CloudStage =
   | { kind: 'making'; line: string }
   /**
    * a computer to open: the person's own first, else another; `computers` when the account has more than one to choose
-   * from. `free`: the account's cloud brain on no plan, its free week (which starts at its first message) to try
+   * from. `free`: the account's cloud brain on no plan, its free week (which starts when the app is first open there) to try
    */
   | { kind: 'ready'; team?: string; name: string; computers?: SetupComputer[]; free?: true }
   /** theirs, but it can't be opened (payment on hold, a review, a plan that ended): what to do is in Billing */
@@ -81,10 +81,12 @@ export interface SetupComputer { team?: string; name: string; label: string }
 /** Every computer the account has (the person's own, any extra ones, each team's), in the computer menu's order. */
 export function setupComputers(v: CloudAccountView | null | undefined, now = Date.now()): SetupComputer[] {
   if (!v?.signedIn) return [];
-  const all: { team?: string; name: string; view: CloudAccountView }[] = [{ name: ownComputerName(v), view: v }];
+  const all: { team?: string; name: string; view: CloudAccountView; brain?: boolean }[] = [{ name: ownComputerName(v), view: v }];
   for (const c of extraComputers(v)) all.push({ team: computerSlot(c.id), name: c.name, view: computerAsView(v, c) });
-  for (const t of v.teams ?? []) all.push({ team: t.team.id, name: computerDisplayName({ team: t.team.name }), view: teamAsView(v, t) });
-  return all.filter((c) => hasComputer(c.view)).map(({ team, name, view }) => {
+  for (const t of v.teams ?? []) all.push({ team: t.team.id, name: computerDisplayName({ team: t.team.name }), view: teamAsView(v, t), ...(t.brain ? { brain: true } : {}) });
+  return all.filter((c) => c.brain || hasComputer(c.view)).map(({ team, name, view, brain }) => {
+    // its bots run in the cloud itself: it opens whatever its old computer's state
+    if (brain) return { ...(team ? { team } : {}), name, label: '' };
     const phase = cloudPhase(view);
     return { ...(team ? { team } : {}), name, label: canWork(phase) ? '' : phaseWords(phase, view, now).label };
   });
@@ -121,17 +123,24 @@ export function cloudStage(v: CloudAccountView | null | undefined, now = Date.no
 /**
  * The account's cloud brain in place of a computer of the person's own (`CloudAccountView.brain`): nothing to make, so
  * a plan is ready at once, and an account on no plan has its free week to try; a payment on hold says so, and a free
- * week that is over shows the plans. Null where the account has no brain, or has a computer of its own (that wins).
+ * week that is over shows the plans. Someone on a shared plan or a team with no plan of their own opens that one first.
+ * Null where the account has no brain, or has a computer of its own (that wins).
  */
 function brainStage(v: CloudAccountView, now: number, brain: BrainSetup): CloudStage | null {
   if (v.brain !== true || hasComputer(v)) return null;
   const a = v.account;
   const sub = a?.subscription;
   const name = ownComputerName(v);
+  const others = setupComputers(v, now);
+  const shared = others.find((c) => c.team && !c.label);
   if (sub && a?.status !== 'ended' && a?.status !== 'deleted') {
     // a payment on hold stops the cloud, as it stops a computer (one past due still works)
-    if (sub.status === 'on_hold') { const w = phaseWords('on-hold', v, now); return { kind: 'held', label: w.label, line: w.line }; }
-    return { kind: 'ready', name };
+    if (sub.status === 'on_hold') { const w = phaseWords('on-hold', v, now); return shared ? { kind: 'ready', team: shared.team!, name: shared.name } : { kind: 'held', label: w.label, line: w.line }; }
+    return { kind: 'ready', name, ...(shared ? { computers: [{ name, label: '' }, ...others] } : {}) };
+  }
+  if (shared) {
+    const computers = [...others, ...(brain.freeEnded ? [] : [{ name, label: '' }])];
+    return { kind: 'ready', team: shared.team!, name: shared.name, ...(computers.length > 1 ? { computers } : {}) };
   }
   if (brain.freeEnded) {
     const invites = (a?.invites ?? []).filter((i) => i.expiresAt > now).map((i) => ({ id: i.id, teamName: i.teamName }));

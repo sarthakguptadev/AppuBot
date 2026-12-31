@@ -19,6 +19,7 @@ import { GatewayClient, GatewayError, uploadFile } from '@appubot/client';
 import { cloudGateway, localGateway } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { cloudFileBlob } from './cloudClient';
+import { cloudWords } from './cloudWords';
 
 /** a kept page is fetched again (while connected, at most once a run) when its last check is older than this */
 export const RECHECK_MS = 30 * 60_000;
@@ -37,7 +38,7 @@ const isUnknown = (e: unknown) => e instanceof GatewayError && e.code === 'unkno
 
 async function bringHtml(file: { id: string; name: string }): Promise<string> {
   const client = cloudGateway();
-  if (!client) throw new Error(t('cloud.files.notConnected'));
+  if (!client) throw new Error(cloudWords('cloud.files.notConnected'));
   return (await cloudFileBlob(client, file)).text();
 }
 

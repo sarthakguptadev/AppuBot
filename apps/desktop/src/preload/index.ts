@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
-import type { AppuBotDesktopApi, GlanceShape } from './api';
+import type { AppuBotDesktopApi, GlanceShape, NotchCalibration } from './api';
 
 const api: AppuBotDesktopApi = {
   getGateway: () => ipcRenderer.invoke('appubot:getGateway'),
   platform: process.platform as AppuBotDesktopApi['platform'],
   version: process.env.APPUBOT_VERSION ?? '0.1.0',
+  linkScheme: process.env.APPUBOT_LINK_SCHEME ?? 'appubot',
   openExternal: (url) => ipcRenderer.invoke('appubot:openExternal', url),
   authRelay: (req) => ipcRenderer.invoke('appubot:authRelay', req),
   authRelayCancel: (port) => ipcRenderer.invoke('appubot:authRelayCancel', port),
@@ -135,6 +136,18 @@ const api: AppuBotDesktopApi = {
     ipcRenderer.on('appubot:glancePointer', h);
     return () => ipcRenderer.off('appubot:glancePointer', h);
   },
+  onGlanceTap: (cb) => {
+    const h = () => cb();
+    ipcRenderer.on('appubot:glanceTap', h);
+    return () => ipcRenderer.off('appubot:glanceTap', h);
+  },
+  notchTaps: () => ipcRenderer.invoke('appubot:notchTaps'),
+  calibrateNotch: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, c: NotchCalibration) => cb(c);
+    ipcRenderer.on('appubot:notchCalibration', h);
+    ipcRenderer.send('appubot:notchCalibrate', true);
+    return () => { ipcRenderer.off('appubot:notchCalibration', h); ipcRenderer.send('appubot:notchCalibrate', false); };
+  },
   onHeyAppuOpen: (cb) => {
     const h = () => cb();
     ipcRenderer.on('appubot:heyAppuOpen', h);
@@ -166,7 +179,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string; draft?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

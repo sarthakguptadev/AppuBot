@@ -21,16 +21,24 @@ export interface RosterRow<B extends Bot = Bot, T extends Thread = Thread> {
   chat: T | undefined;
   /** its thread with the latest message (a Telegram chat's too): the row's preview and time */
   latest: T | undefined;
-  /** any of its threads has a reply the user hasn't seen */
+  /** its chat has a reply the user hasn't seen (`everyChat`: any of its threads) */
   unread: boolean;
+  /**
+   * its threads with something for the person, the one to open first at the front: those waiting on an answer or an
+   * approval, then those with a reply not seen yet (none the person archived); its own chat leads each, then the newest
+   */
+  calls: T[];
   presence: BotPresence;
 }
 
-/** Rows for `bots` (in order), filtered by `query` on name and job. `waiting` holds thread ids with a pending approval. */
+/**
+ * Rows for `bots` (in order), filtered by `query` on name and job. `waiting` holds thread ids with a pending approval.
+ * `everyChat`: the row is all there is of the bot in the list, so a reply in any of its threads marks it.
+ */
 export function buildRoster<B extends Bot, T extends Thread>(
   bots: readonly B[],
   threads: readonly T[],
-  opts: { unread: Readonly<Record<string, unknown>>; waiting: ReadonlySet<string>; query?: string },
+  opts: { unread: Readonly<Record<string, unknown>>; waiting: ReadonlySet<string>; query?: string; everyChat?: boolean },
 ): RosterRow<B, T>[] {
   const needle = (opts.query ?? '').trim().toLowerCase();
   return bots
@@ -43,12 +51,18 @@ export function buildRoster<B extends Bot, T extends Thread>(
         if (!shownPreview(t.lastMessagePreview)) continue;
         if (!latest || t.updatedAt > latest.updatedAt) latest = t;
       }
+      const chat = (b.mainThreadId ? threads.find((t) => t.id === b.mainThreadId) : undefined) ?? currentChat(threads, b.id);
+      const asks = (t: T): boolean => t.status === 'waiting' || opts.waiting.has(t.id);
+      const fresh = (t: T): boolean => !!opts.unread[t.id] && !t.archivedAt;
+      const calls = botThreads.filter((t) => asks(t) || fresh(t))
+        .sort((x, y) => Number(asks(y)) - Number(asks(x)) || Number(y.id === chat?.id) - Number(x.id === chat?.id) || y.updatedAt - x.updatedAt);
       return {
         bot: b,
-        chat: (b.mainThreadId ? threads.find((t) => t.id === b.mainThreadId) : undefined) ?? currentChat(threads, b.id),
+        chat,
         latest,
         // a bot with a main thread: its own chat's (its threads carry their marks in the lists); else any of its chats
-        unread: b.mainThreadId ? !!opts.unread[b.mainThreadId] : botThreads.some((t) => !!opts.unread[t.id]),
+        unread: opts.everyChat ? calls.some(fresh) : b.mainThreadId ? !!opts.unread[b.mainThreadId] : botThreads.some((t) => !!opts.unread[t.id]),
+        calls,
         presence: presenceOf(botThreads, botThreads.some((t) => opts.waiting.has(t.id))),
       };
     });

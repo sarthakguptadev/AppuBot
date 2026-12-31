@@ -9,7 +9,7 @@
 
 .rare-code[data-edit] .md-edit pre,
 .rare-code[data-edit] .md-edit textarea {
-  font-family: var(--font-mono) !important; font-size: 13px; line-height: 1.5rem; letter-spacing: 0; tab-size: 4;
+  font-family: var(--font-mono) !important; font-size: var(--text-ui); line-height: 1.5rem; letter-spacing: 0; tab-size: 4;
   white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal;
 }
 /* the lines: each its own block, its number hung in the margin so a wrapped line continues under its own words.

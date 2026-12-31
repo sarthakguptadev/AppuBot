@@ -16,13 +16,13 @@ import {
   ArrowRight, Bell, Bot as BotIcon, Brain, CalendarClock, Cloud, Download, FolderOpen, GraduationCap, Mail, MessageCircle, Mic,
   Search, Smartphone, Sparkles, Telegram, Users, X, Zap,
 } from '../../components/ui/icons';
-import { Icon, cn } from '../../components/ui';
-import { LANDING_CHIP } from './EmptyThread';
+import { Icon } from '../../components/ui';
 import { sendMessage } from '../../lib/actions';
-import { TEACH } from '../../lib/platform';
+import { IS_WEB, TEACH } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
 import { loadAppsStatus, loadConnections, useAppsUi } from '../apps/appsData';
 import { useCloudOfferEligible } from '../cloud/cloudOffer';
+import { useCloudLink } from '../cloud/cloudClient';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
@@ -31,20 +31,17 @@ import { openMarketApps } from '../marketplace/marketplaceStore';
 
 /**
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
- * under the pointer, puts it away for this run. `chip`: in an empty chat it is one of the landing's own chips, in
- * their row (a filled pill of its own over the composer's corner read as a stray button: "fix the let olive btn").
+ * under the pointer, puts it away for this run.
  * It rises in as it appears, `index` steps after the first of its row (index.css .ab-chip).
  */
-export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel, index = 0 }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string; index?: number }) {
+export function SetupPill({ icon, label, onAction, onDismiss, dismissLabel, index = 0 }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; dismissLabel?: string; index?: number }) {
   const t = useT();
   return (
     <span className="ab-chip group/pill relative inline-flex max-w-full" style={{ '--ab-i': index } as CSSProperties}>
       <button
         type="button"
         onClick={onAction}
-        className={chip
-          ? cn(LANDING_CHIP, 'max-w-full gap-2')
-          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3'}
+        className="ab-pill ab-press squircle inline-flex h-control max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3"
       >
         <Icon icon={icon} size={15} className="shrink-0 text-fg-2" />
         <span className="truncate">{label}</span>
@@ -83,12 +80,15 @@ function useFacts(bot: Bot): SuggestionFacts {
   const routines = useStore((s) => s.routines.filter((r) => r.botId === bot.id).length);
   const groups = useStore((s) => (s.groupsSupported ? s.groups.length : undefined));
   const phonePaired = useStore((s) => s.devices.some((d) => d.platform === 'ios' || d.platform === 'android'));
+  // the web app on a phone: the phone is in their hand
+  const onPhone = useStore((s) => s.narrow);
   const telegram = useStore((s) => s.channels.some((c) => (c.botId ?? firstBot) === bot.id && !!c.botUsername));
   const computerOn = useStore((s) => !!s.settings?.computer.enabled);
   const apps = useStore((s) => s.apps);
   const conn = useStore((s) => s.conn);
   const connections = useAppsUi((s) => s.connections);
   const lacks = useCloudLacks();
+  const remote = useCloudLink((s) => s.computer === 'cloud');
   const voice = useVoiceRoute().hear !== null;
   const cloudOffer = useCloudOfferEligible();
   // the apps' state is read once where no view has read it yet (Apps, Settings)
@@ -101,11 +101,12 @@ function useFacts(bot: Bot): SuggestionFacts {
   const appSlugs = useMemo(() => connected?.filter((slug) => appOn(bot, slug)), [connected, bot.appsOff]);
   if (!hydrated) return { botName: bot.name, bots, routines };
   return {
-    botName: bot.name, bots, routines, groups, phonePaired, telegram,
+    botName: bot.name, bots, routines, groups, phonePaired: phonePaired || onPhone, telegram,
     appsSignedIn: apps ? apps.configured : undefined,
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,
     computerUse: bot.computerUse && computerOn,
+    ownFiles: !IS_WEB && !remote,
     voice,
     teach: TEACH && !lacks.teach,
     cloudOffer,

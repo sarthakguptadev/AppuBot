@@ -13,6 +13,7 @@ import { native } from '../../lib/native';
 import { getState, pushToast } from '../../lib/store';
 import { featureUsed } from '../../lib/analytics';
 import { trackBotMade } from '../../lib/actions';
+import { cloudWords } from '../cloud/cloudWords';
 
 const call = rpc as unknown as BotFileRpc;
 
@@ -48,7 +49,7 @@ export async function addFromBotFile(file: BotFile, agent: BotFileAgent, slug?: 
   const s = getState();
   try {
     // a cloud computer asleep wakes first, as for a bot made in New bot
-    if (activeComputer() === 'cloud' && !(await whenCloudReady())) throw new Error(t('app.error.cloudNoAnswer'));
+    if (activeComputer() === 'cloud' && !(await whenCloudReady())) throw new Error(cloudWords('app.error.cloudNoAnswer'));
     const { bot, skipped } = await addBotFile(call, file, {
       agent,
       taken: s.bots.map((b) => b.name),

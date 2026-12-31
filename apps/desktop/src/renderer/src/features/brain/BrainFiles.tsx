@@ -7,7 +7,8 @@ import type { BrainFile, BrainFiles } from '@appubot/protocol';
 import { bytes, shortDate } from '@appubot/chat-core';
 import { ChevronLeft, Download, File, Folder } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, Skeleton, Tooltip, cn } from '../../components/ui';
-import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
+import { ROW_HOVER } from '../../components/layout/PanelChrome';
+import { PanelCard, PanelScroll } from '../../components/layout/PanelRows';
 import { native } from '../../lib/native';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { errorMessage } from '../../lib/gateway';
@@ -47,30 +48,27 @@ export function BrainFilesPanel() {
   const files = shown ? [...shown.files].sort(order) : [];
 
   return (
-    <div className="flex h-full flex-col">
-      <PanelHeader
-        className="justify-start"
-        actions={path !== '/' ? (
-          <>
-            <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('brain.files.up')} onClick={() => setPath(parentOf(path))} />
-            <span className="min-w-0 truncate text-copy font-medium text-fg" title={path}>{nameOf(path)}</span>
-          </>
-        ) : null}
-      />
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4">
-        {failed ? (
-          <EmptyState icon={Folder} title={t('brain.files.failed')} action={<Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>{t('chat.failure.retry')}</Button>} />
-        ) : !shown ? (
-          <Skeleton />
-        ) : !files.length ? (
-          <EmptyState icon={Folder} title={t('brain.files.empty')} />
-        ) : (
+    <PanelScroll>
+      {path !== '/' ? (
+        <div className="-my-1 flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('brain.files.up')} onClick={() => setPath(parentOf(path))} />
+          <span className="min-w-0 truncate text-copy font-medium text-fg" title={path}>{nameOf(path)}</span>
+        </div>
+      ) : null}
+      {failed ? (
+        <EmptyState icon={Folder} title={t('brain.files.failed')} action={<Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>{t('chat.failure.retry')}</Button>} />
+      ) : !shown ? (
+        <Skeleton />
+      ) : !files.length ? (
+        <EmptyState icon={Folder} title={t('brain.files.empty')} />
+      ) : (
+        <PanelCard list>
           <ul className="flex flex-col gap-px">
             {files.map((f) => <li key={f.name}><HomeRow f={f} path={join(path, f.name)} onOpen={setPath} /></li>)}
           </ul>
-        )}
-      </div>
-    </div>
+        </PanelCard>
+      )}
+    </PanelScroll>
   );
 }
 

@@ -17,6 +17,7 @@ let core: Core;
 let root: string;
 let bot: Bot;
 const typed: ComputerAction[] = [];
+const fields: (string | undefined)[] = [];
 const ctx = () => ({ botId: bot.id, threadId: core.services.threads.chatFor(bot.id).id });
 
 const box = {
@@ -64,8 +65,8 @@ beforeAll(async () => {
   });
   await core.start();
   bot = core.services.bots.list()[0]!;
-  const computer = core.services.computer as unknown as { typeSecret: (a: ComputerAction, t: string) => Promise<{ ok: boolean }>; windowName: () => string };
-  computer.typeSecret = async (action) => { typed.push(action); return { ok: true }; };
+  const computer = core.services.computer as unknown as { typeSecret: (a: ComputerAction, t: string, field?: string) => Promise<{ ok: boolean }>; windowName: () => string };
+  computer.typeSecret = async (action, _threadId, field) => { typed.push(action); fields.push(field); return { ok: true }; };
   computer.windowName = () => 'Safari';
 });
 
@@ -109,6 +110,7 @@ describe('password managers', () => {
     expect(await v.fill(ctx(), { id, field: 'otp', pid: 1, windowId: 2 })).toMatchObject({ ok: true, text: expect.stringContaining('one-time code') });
     expect(await v.fill(ctx(), { id, field: 'otp', pid: 1, windowId: 2 })).toMatchObject({ ok: true });
     expect(typed.slice(-2).map((a) => a.type === 'type' && a.text)).toEqual(['100001', '100002']);
+    expect(fields.slice(-3)).toEqual(['password', 'otp', 'otp']);
     expect(fieldsRead.slice(before)).toEqual(['v-work/i-github/password', 'v-work/i-github/otp', 'v-work/i-github/otp']);
   });
 

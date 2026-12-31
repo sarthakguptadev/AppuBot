@@ -142,7 +142,8 @@ export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: num
   /** the props a row's press area takes (its index among the rows) */
   const rowProps = (index: number) => ({
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.button !== 0 || e.ctrlKey || e.metaKey || press.current?.dragging) return;
+      // a finger scrolls the list
+      if (e.pointerType === 'touch' || e.button !== 0 || e.ctrlKey || e.metaKey || press.current?.dragging) return;
       const rows = latest.current.rows();
       const row = rows[index];
       const list = row?.offsetParent as HTMLElement | null;

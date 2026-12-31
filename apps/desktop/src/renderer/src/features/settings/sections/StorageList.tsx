@@ -2,7 +2,9 @@
 // check; Select all, and Delete selected, asked first with how many and how much (and what is in use). The core
 // deletes them the way their own pages do (`storage.remove`), and the summary above it updates with the answer.
 import { useEffect, useMemo, useState } from 'react';
-import { bytes, shortDate } from '@appubot/chat-core';
+import {
+  STORAGE_PAGE, STORAGE_SEARCH_FROM, bytes, firstStorageOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, shortDate, toggleAll, togglePick, type StorageOrder,
+} from '@appubot/chat-core';
 import type { StorageEntry, StoragePartId } from '@appubot/protocol';
 import { Button, Checkbox, Icon, Input, Select, Skeleton, cn } from '../../../components/ui';
 import { Search, Trash2 } from '../../../components/ui/icons';
@@ -10,10 +12,12 @@ import { confirm } from '../../../lib/actions';
 import { GatewayError, errorMessage, rpc } from '../../../lib/gateway';
 import { remember } from '../../../lib/remembered';
 import { pushToast, useStore } from '../../../lib/store';
+import { pushDone } from '../../../lib/done';
 import { t, tn, useT } from '../../../lib/i18n';
 import { listNames } from '../../transfer/transferPlan';
-import { PAGE, SEARCH_FROM, firstOrder, keepPicked, matchEntries, orderEntries, pickState, pickedOf, toggleAll, togglePick, type StorageOrder } from '../storagePick';
+import { filesDeleted } from '../../../lib/deletedFiles';
 import { SETTINGS_ROW } from './shared';
+import { pressedHere } from '../../../lib/said';
 
 /** "3 files", "1 voice model", "2 agents", "5 logs" */
 export function entryCount(part: StoragePartId, n: number): string {
@@ -36,8 +40,8 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
   const [listing, setListing] = useState<Listing>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
-  const [order, setOrder] = useState<StorageOrder>(firstOrder(part));
-  const [shownCount, setShownCount] = useState(PAGE);
+  const [order, setOrder] = useState<StorageOrder>(firstStorageOrder(part));
+  const [shownCount, setShownCount] = useState(STORAGE_PAGE);
 
   const load = async () => {
     try {
@@ -61,6 +65,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
     if (!entries || !sum?.count) return;
     const what = entryCount(part, sum.count);
     const ids = sum.entries.map((e) => e.id);
+    const from = pressedHere();
     confirm({
       title: t('prefs.storage.deleteTitle', { what, size: bytes(sum.bytes) || '0 B' }),
       body: deleteBody(part, sum),
@@ -68,10 +73,11 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
       danger: true,
       onConfirm: async () => {
         const r = await rpc('storage.remove', { part, ids }, { timeoutMs: 180_000 });
+        if (part === 'files') filesDeleted(r.removed);
         remember('storage', r.summary);
-        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}) });
-        else pushToast({ level: 'success', title: t('prefs.storage.deleted', { what }) });
         await load();
+        if (r.failed.length) pushToast({ level: 'error', title: t('prefs.storage.deleteFailed', { what: entryCount(part, r.failed.length) }), ...(r.error ? { body: r.error } : {}), from });
+        else pushDone({ level: 'success', title: t('prefs.storage.deleted', { what }) });
       },
     });
   };
@@ -94,7 +100,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
   if (!entries?.length) {
     return <div id={id} className={cn(SETTINGS_ROW, 'flex items-center text-ui text-muted')}>{t('prefs.storage.empty')}</div>;
   }
-  const searchable = part === 'files' && entries.length >= SEARCH_FROM;
+  const searchable = part === 'files' && entries.length >= STORAGE_SEARCH_FROM;
   return (
     <div id={id} className={cn(SETTINGS_ROW, 'flex flex-col gap-2')}>
       <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +118,7 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         {searchable ? (
           <div className="relative min-w-40 flex-1">
             <Icon icon={Search} size={14} className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-muted" />
-            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="h-7 w-full ps-8 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => { setQuery(e.target.value); setShownCount(STORAGE_PAGE); }} placeholder={t('prefs.storage.search')} aria-label={t('prefs.storage.search')} className="ps-9" spellCheck={false} />
           </div>
         ) : <span className="flex-1" />}
         {part === 'files' ? (
@@ -129,8 +135,8 @@ export function StorageList({ part, id }: { part: StoragePartId; id: string }) {
         </ul>
       ) : <p className="py-1 text-ui text-muted">{t('prefs.storage.noMatch')}</p>}
       {matched.length > shown.length ? (
-        <Button size="xs" variant="secondary" className="self-start" onClick={() => setShownCount((n) => n + PAGE)}>
-          {t('prefs.storage.showMore', { count: Math.min(PAGE, matched.length - shown.length) })}
+        <Button size="xs" variant="secondary" className="self-start" onClick={() => setShownCount((n) => n + STORAGE_PAGE)}>
+          {t('prefs.storage.showMore', { count: Math.min(STORAGE_PAGE, matched.length - shown.length) })}
         </Button>
       ) : null}
     </div>

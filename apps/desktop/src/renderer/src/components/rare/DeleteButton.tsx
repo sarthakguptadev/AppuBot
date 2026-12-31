@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useTransform, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { CHECK_PATH } from '../ui/icons';
 import { t, useLocale } from '../../lib/i18n';
 
 const HINGE = '3px 6px';
@@ -176,7 +177,7 @@ export function DeleteButton({ className, onConfirm, onCancel, size = 32, label 
               initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}
               transition={timing(SWAP)}
             >
-              <motion.path d="M4 12.5 9.5 18 20 7" initial={reduced ? undefined : { pathLength: 0 }} animate={reduced ? undefined : { pathLength: 1 }} transition={SETTLE} />
+              <motion.path d={CHECK_PATH} initial={reduced ? undefined : { pathLength: 0 }} animate={reduced ? undefined : { pathLength: 1 }} transition={SETTLE} />
             </motion.svg>
           ) : (
             <motion.svg
@@ -187,6 +188,7 @@ export function DeleteButton({ className, onConfirm, onCancel, size = 32, label 
               transition={timing(SWAP)}
             >
               <motion.path d={bin} />
+              <path d="M10 11v6M14 11v6" />
               <motion.g style={{ transformBox: 'view-box', transformOrigin: HINGE }} animate={{ rotate: open ? LID_OPEN : 0 }} transition={timing(LID)}>
                 <path d="M3 6h18" />
                 <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
@@ -209,7 +211,7 @@ export function DeleteButton({ className, onConfirm, onCancel, size = 32, label 
           >
             <span aria-hidden className={cn('absolute -start-1 top-1/2 z-20 h-2 w-1 -translate-y-1/2 [clip-path:polygon(100%_0,0_50%,100%_100%)]', RECESS)} />
             <Circle label={t('ui.delete.yes', { label })} edge={circle} onClick={() => resolve('deleted')}>
-              <path d="M4 12.5 9.5 18 20 7" stroke={ACCENT} />
+              <path d={CHECK_PATH} stroke={ACCENT} />
             </Circle>
             <Circle label={t('common.cancel')} edge={circle} onClick={() => resolve('kept')}>
               <path d="M6 6 18 18M18 6 6 18" />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BotAccessory, BotShape } from '@appubot/protocol';
+import { BOT_COLORS, BotAccessory, BotShape } from '@appubot/protocol';
 import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botFilterDefs, botFinish, botPointerInk, mixHex, orbTones } from './botAvatar';
-import { characterBox } from './characters';
+import { CHARACTER_PHOTO_FIGURE, bodySpan, characterBox, lowestBetween } from './characters';
 import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
@@ -26,7 +26,7 @@ describe('bot avatar', () => {
   it('paints the body in tones of its colour, with white eyes', () => {
     const look = botAvatarLook('circle', '#2E8EFF');
     expect(look.fill[1]).toBe('#2E8EFF');
-    expect(look.fill[0]).toBe(mixHex('#2E8EFF', '#ffffff', 0.34));
+    expect(look.fill[0]).toBe('#2E8EFF');
     expect(look.fill[2]).not.toBe(look.fill[1]);
     expect(look.eye).toBe('#ffffff');
     expect(mixHex('#ff0000', '#0000ff', 0.5)).toBe('#800080');
@@ -112,6 +112,37 @@ describe('bodies with moving parts', () => {
   });
 });
 
+describe('the outlines', () => {
+  /** the sharpest turn where one curve of a path hands over to the next, in degrees */
+  const corner = (d: string): number => {
+    const n = d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    const at = (i: number) => [n[i]!, n[i + 1]!] as const;
+    const heading = ([ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]) => Math.atan2(by - ay, bx - ax);
+    let most = 0;
+    // M x y, then six numbers a curve: its two handles and where it ends
+    for (let i = 2; i < n.length; i += 6) {
+      const next = i + 6 < n.length ? i + 6 : 2;
+      const turn = Math.abs(heading(at(i + 4), at(next)) - heading(at(i + 2), at(i + 4)));
+      most = Math.max(most, (Math.min(turn, 2 * Math.PI - turn) * 180) / Math.PI);
+    }
+    return most;
+  };
+
+  it('have no corner where two curves meet, on any body or part of one', () => {
+    for (const s of BotShape.options) {
+      expect(corner(BOT_BODY[s]), s).toBeLessThan(4);
+      for (const p of BOT_PARTS[s]?.parts ?? []) expect(corner(p.d), s + ' ' + p.name).toBeLessThan(4);
+    }
+  });
+
+  it('leave the space inside the curl of a drop open at 24 px', () => {
+    // the row through the curl: the tip, the space, the neck
+    const tip = bodySpan(BOT_BODY.drop, 22, 36)!;
+    const neck = bodySpan(BOT_BODY.drop, 22, 56)!;
+    expect((neck[0] - tip[1]) * 0.24).toBeGreaterThan(1.9);
+  });
+});
+
 describe('what a bot wears', () => {
   const inBox = (d: string, what: string) => {
     const box = characterBox(d)!;
@@ -143,6 +174,26 @@ describe('what a bot wears', () => {
     }
   });
 
+  it('keeps what sits on the head off the eyes, on every shape and on a character whose face is high up', () => {
+    const high = { ...CHARACTER_PHOTO_FIGURE, face: { x: 50, y: 24, s: 1 } };
+    for (const figure of [...BotShape.options, high]) {
+      for (const a of BotAccessory.options.filter((x) => x !== 'glasses' && x !== 'headphones')) {
+        const what = (typeof figure === 'string' ? figure : 'high') + ' ' + a;
+        const look = botAvatarLook(figure, '#2E8EFF', a);
+        for (const l of look.wear!.front) {
+          if (l.fill) for (const e of look.eyes) expect(lowestBetween(l.d, e.x, e.x + e.w) ?? 0, what).toBeLessThan(e.y - 1);
+          expect(characterBox(l.d)!.y0, what).toBeGreaterThan(0);
+        }
+        expect(characterBox(look.body)!.y1, what).toBeLessThan(96);
+      }
+    }
+  });
+
+  it('puts the headphones band over a crown, where it shows', () => {
+    const look = botAvatarLook('crown', '#2E8EFF', 'headphones');
+    expect(characterBox(look.wear!.back[0]!.d)!.y0).toBeLessThan(characterBox(look.body)!.y0 - 2);
+  });
+
   it('keeps the eyes in their lenses behind glasses, and the moving parts with the body', () => {
     const bare = botAvatarLook('circle', '#2E8EFF');
     const look = botAvatarLook('circle', '#2E8EFF', 'glasses');
@@ -158,6 +209,14 @@ describe('what a bot wears', () => {
     // the cap sits on the head, as wide as it, not between the ears
     const cap = characterBox(cat.wear!.front[1]!.d)!;
     expect(cap.x1 - cap.x0).toBeGreaterThan(30);
+  });
+
+  it('has its beret in the light colour on a red body, where the red one is lost, and what it wears in its own colour elsewhere', () => {
+    const beret = (color: string) => JSON.stringify(botAvatarLook('circle', color, 'beret').wear);
+    for (const c of BOT_COLORS) expect(beret(c), c).toContain('#F7E6D2');
+    // on a light sandy body the light one is lost, so it is the red one there
+    expect(beret('#F4D9B0')).toContain('#FF5A6E');
+    expect(JSON.stringify(botAvatarLook('circle', '#FFA826', 'cap').wear)).toContain('#2F6BFF');
   });
 
   it('wears nothing it does not know, and draws what it wears in the still picture', () => {

@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import { ArrowLeft, type IconComponent } from '../../components/ui/icons';
-import { Icon, Spinner, cn } from '../../components/ui';
+import { Icon, SaidHere, Spinner, cn, useSpot } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { IS_MAC, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { PHASES, phaseOf, type OnboardingStep } from './setupFlow';
@@ -29,11 +29,13 @@ export function PageDots({ index, count }: { index: number; count: number }) {
   );
 }
 
-/** The window's top: draggable, with Back, the dots (the step's stage, unless the page has its own) and an action on the right. */
+/** The window's top, with what failed on the step under it: draggable, with Back, the dots (the step's stage, unless the page has its own) and an action on the right. */
 export function TopBar({ onBack, center, right }: { onBack?: () => void; center?: ReactNode; right?: ReactNode }) {
   const t = useT();
   const step = useContext(StepContext);
+  const said = useSpot('page');
   return (
+    <>
     <div className="drag relative flex h-16 shrink-0 items-center justify-center">
       {onBack ? (
         <button
@@ -46,13 +48,15 @@ export function TopBar({ onBack, center, right }: { onBack?: () => void; center?
       {center ?? <PageDots index={PHASES.indexOf(phaseOf(step))} count={PHASES.length} />}
       {right ? <div className={cn('no-drag absolute top-3', RIGHT)}>{right}</div> : null}
     </div>
+    <SaidHere spot={said} look="strip" />
+    </>
   );
 }
 
 /** A display headline, centred. */
 export function Headline({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h1 className={cn('text-center font-display text-[40px] leading-[1.12] font-medium tracking-display text-balance text-fg', className)}>
+    <h1 className={cn('text-center font-display text-display font-medium tracking-display text-balance text-fg', className)}>
       {children}
     </h1>
   );
@@ -60,7 +64,7 @@ export function Headline({ children, className }: { children: ReactNode; classNa
 
 /** The plain line under it. */
 export function Lead({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('mx-auto max-w-[480px] text-center text-[17px] leading-[1.5] text-balance text-fg-2', className)}>{children}</p>;
+  return <p className={cn('mx-auto max-w-[480px] text-center text-lead text-balance text-fg-2', className)}>{children}</p>;
 }
 
 export interface StepAction {
@@ -83,7 +87,7 @@ export function Cta({ title, onClick, icon, mark, loading, disabled, variant = '
     <button
       type="button" onClick={onClick} disabled={off} autoFocus={autoFocus} aria-busy={loading || undefined}
       className={cn(
-        'ab-press ab-pill squircle no-drag flex h-12 w-[340px] max-w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold tracking-ui transition-colors',
+        'ab-press ab-pill squircle no-drag flex h-control-xl w-[340px] max-w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-lead font-medium tracking-ui transition-colors',
         'focus-visible:outline-none',
         disabled && !loading ? 'bg-surface-2 text-muted'
           : variant === 'ink' ? 'bg-fg text-bg hover:bg-[color-mix(in_srgb,var(--ab-fg)_86%,var(--ab-bg))]'
@@ -101,7 +105,7 @@ export function QuietButton({ title, onClick, icon, disabled }: { title: string;
   return (
     <button
       type="button" onClick={onClick} disabled={disabled}
-      className="ab-press ab-pill squircle no-drag flex h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[15px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none"
+      className="ab-press ab-pill squircle no-drag flex h-control-lg items-center justify-center gap-beside rounded-control px-pad text-copy font-medium text-fg-2 hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none"
     >
       {icon ? <Icon icon={icon} size={17} /> : null}
       {title}

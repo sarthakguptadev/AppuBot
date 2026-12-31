@@ -56,6 +56,7 @@ import type { VoiceEngine, VoiceRuntime, VoiceService } from './services/voice';
 import type { CodexCli, LiveCallService } from './services/liveCall';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
+import type { BotPastService } from './services/botPast';
 import type { MessageSearchService } from './services/messageSearch';
 import type { LibraryFoldersService } from './services/libraryFolders';
 import type { TodayDigestService } from './services/todayDigest';
@@ -87,6 +88,7 @@ import type { FreeAgentService } from './services/freeAgent';
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
+import type { UserFiles } from './userFiles';
 
 /** what a native notification came to */
 export interface NotifyResult { shown: boolean; error?: string }
@@ -247,6 +249,11 @@ export interface CoreDeps {
    * everything runs as this process's user, as on a Mac.
    */
   memberUsers?: (scope: string) => MemberUser | undefined;
+  /**
+   * Opens the files a bot or its agent names, where this process isn't the user they run as (`userFiles.ts`). Absent:
+   * this process opens them itself, as on a Mac.
+   */
+  userFiles?: UserFiles;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
   /** whether a macOS Keychain item with this service name exists (`providerProfiles.ts`'s `keychainItem`), swapped in tests */
@@ -355,6 +362,8 @@ export interface CoreDeps {
   computerBackends?: (screen?: string) => ComputerBackend[];
   /** your AppuBot computer: a display of its own per bot (`services/botScreens.ts`); absent: the bots share one screen */
   botScreens?: BotScreenHost;
+  /** your AppuBot computer where it is one bot's alone: its one screen is that bot's, so its chats take no turns on it */
+  oneBot?: boolean;
   /**
    * Live view's pictures where there is no native helper (the AppuBot Cloud computer's screen through its own VNC
    * display, `ScreenSource`); input then goes through the computer-use backend's desktop scope. Made on the first
@@ -407,6 +416,8 @@ export interface CoreDeps {
    * backend, or a fake in tests). Only read on the user's own computer, never on the cloud one.
    */
   cloudBackendUrl?: string;
+  /** where the browser sign-in comes back to: this build's own link (a dev build's isn't the installed app's); default `CLOUD_SIGNED_IN_LINK` */
+  cloudSignInReturn?: string;
   /** fetch for the AppuBot Cloud backend alone (a staging backend's, a test's fake); default `fetch` */
   cloudFetch?: typeof fetch;
   /**
@@ -492,6 +503,8 @@ export interface Services {
   memory: MemorySearchService;
   /** search across every chat's messages (`services/messageSearch.ts`) */
   search: MessageSearchService;
+  /** whose the bots that are gone were, and what they were in (`services/botPast.ts`) */
+  past: BotPastService;
   /** the Library's folders (`services/libraryFolders.ts`) */
   libraryFolders: LibraryFoldersService;
   /** the morning notification of what the bots did (`services/todayDigest.ts`) */

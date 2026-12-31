@@ -5,6 +5,8 @@
  * no-op, and the pages that offer it say so (`IS_WEB` in lib/platform.ts).
  */
 import type { AppuBotDesktopApi } from '../../../preload/api';
+import { browserTitle, readBrowser } from './browserInfo';
+import { storageIsMine } from './ownStorage';
 import { webAnalytics } from './webAnalytics';
 
 type Os = AppuBotDesktopApi['platform'];
@@ -17,18 +19,6 @@ export function browserOs(): Os {
   if (p.includes('win')) return 'win32';
   return 'linux';
 }
-
-/** "Chrome", "Safari", "Firefox", "Edge": how this browser shows in a computer's device list */
-export function browserName(): string {
-  const ua = navigator.userAgent;
-  if (/Edg\//.test(ua)) return 'Edge';
-  if (/Firefox\//.test(ua)) return 'Firefox';
-  if (/Chrome\//.test(ua)) return 'Chrome';
-  if (/Safari\//.test(ua)) return 'Safari';
-  return 'Browser';
-}
-
-const OS_NAME: Record<Os, string> = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' };
 
 /** Files picked with the browser's own dialog (`accept` from the filters), or none when it is closed. */
 export function pickWithBrowser(opts: { multiple?: boolean; accept?: string } = {}): Promise<File[]> {
@@ -50,13 +40,19 @@ export function pickWithBrowser(opts: { multiple?: boolean; accept?: string } = 
 /** the picture behind the chat, kept in this browser (localStorage can't hold a screen-sized picture: IndexedDB) */
 const PICTURE_DB = 'appubot-web';
 const PICTURE_STORE = 'kv';
+let db: Promise<IDBDatabase> | null = null;
+/** the one open database (opened again once the browser closes it) */
 function pictureDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  return (db ??= new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open(PICTURE_DB, 1);
     r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(PICTURE_STORE)) r.result.createObjectStore(PICTURE_STORE); };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error ?? new Error('IndexedDB unavailable'));
-  });
+    r.onsuccess = () => {
+      r.result.onclose = () => { db = null; };
+      r.result.onversionchange = () => { r.result.close(); db = null; };
+      resolve(r.result);
+    };
+    r.onerror = () => { db = null; reject(r.error ?? new Error('IndexedDB unavailable')); };
+  }));
 }
 export async function kvGet<T>(key: string): Promise<T | undefined> {
   const db = await pictureDb();
@@ -66,7 +62,9 @@ export async function kvGet<T>(key: string): Promise<T | undefined> {
     q.onerror = () => reject(q.error ?? new Error('read failed'));
   });
 }
+/** Keeps a value (`undefined`: forgets it); a page whose person is gone keeps nothing more. */
 export async function kvSet(key: string, value: unknown): Promise<void> {
+  if (value !== undefined && !storageIsMine()) return;
   const db = await pictureDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PICTURE_STORE, 'readwrite');
@@ -85,8 +83,52 @@ export async function kvKeys(): Promise<string[]> {
   });
 }
 
+/** the system's Reduce transparency, in the browsers that pass it on */
+const LESS_CLEAR = '(prefers-reduced-transparency: reduce)';
+
+/** the Marketplace's lists are read once in this long, however often its page opens */
+const LIST_KEPT_MS = 30 * 60_000;
+/** a list this host doesn't have (one with no site beside the app) isn't asked for again for this long */
+const LIST_MISSING_MS = 5 * 60_000;
+const lists = new Map<string, { until: number; body: Promise<unknown> }>();
+class NoSuchList extends Error {}
+
+function keptList(path: string, read: (path: string) => Promise<unknown>): Promise<unknown> {
+  const have = lists.get(path);
+  if (have && Date.now() < have.until) return have.body;
+  const entry = { until: Date.now() + LIST_KEPT_MS, body: read(path) };
+  lists.set(path, entry);
+  // a failure that may pass (offline, the site down) is asked again the next time
+  entry.body.catch((e: unknown) => { entry.until = e instanceof NoSuchList ? Date.now() + LIST_MISSING_MS : 0; });
+  return entry.body;
+}
+
 const noop = () => undefined;
 const off = () => noop;
+
+function heard<T>(): { on: (cb: (v: T) => void) => () => void; tell: (v: T) => void } {
+  const all = new Set<(v: T) => void>();
+  return { on: (cb) => { all.add(cb); return () => { all.delete(cb); }; }, tell: (v) => { for (const cb of all) cb(v); } };
+}
+
+/** The support chat (webSupport.ts), fetched the first time it is opened. */
+function support(version: string, platform: Os): Pick<AppuBotDesktopApi, 'supportPanel' | 'onSupportToggle' | 'onSupportUnread' | 'onSupportFailed'> {
+  const toggle = heard<{ open: boolean }>();
+  const unread = heard<{ count: number }>();
+  const failed = heard<{ failed: boolean }>();
+  const tell = { close: () => toggle.tell({ open: false }), unread: (count: number) => unread.tell({ count }), failed: (f: boolean) => failed.tell({ failed: f }) };
+  let chat: Promise<ReturnType<typeof import('./webSupport')['webSupport']>> | undefined;
+  return {
+    supportPanel: (s) => {
+      if (!chat && !s.open) return;
+      chat ??= import('./webSupport').then((m) => m.webSupport({ version, platform }, tell));
+      chat.then((show) => show(s), () => { chat = undefined; tell.failed(true); });
+    },
+    onSupportToggle: toggle.on,
+    onSupportUnread: unread.on,
+    onSupportFailed: failed.on,
+  };
+}
 
 let mic: 'granted' | 'denied' | 'not-asked' | 'unknown' = 'unknown';
 
@@ -98,6 +140,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     getGateway: () => Promise.reject(new Error('No local gateway in a browser')),
     platform: os,
     version,
+    linkScheme: 'appubot',
     openExternal: async (url) => {
       if (!/^(https?:|mailto:)/i.test(url)) return;
       const tab = window.open(url, '_blank');
@@ -106,10 +149,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
       const [{ pushToast }, { t }] = await Promise.all([import('../lib/store'), import('../lib/i18n')]);
       pushToast({ id: 'web-popup', title: t('web.popupBlocked'), level: 'warning', sticky: true, actions: [{ label: t('ctx.open'), primary: true, onClick: () => { window.open(url, '_blank')?.focus(); } }] });
     },
-    supportPanel: noop,
-    onSupportToggle: off,
-    onSupportUnread: off,
-    onSupportFailed: off,
+    ...support(version, os),
     showInFolder: async () => undefined,
     openNotices: async () => { window.open('https://github.com/sarthakguptadev/AppuBot/blob/main/THIRD_PARTY_NOTICES.md', '_blank', 'noopener'); return true; },
     chatPicture: async (req) => {
@@ -118,7 +158,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
         return f ? new Uint8Array(await f.arrayBuffer()) : null;
       }
       if (req.op === 'save') { await kvSet('chatPicture', req.bytes); return true; }
-      if (req.op === 'load') return (await kvGet<Uint8Array>('chatPicture').catch(() => undefined)) ?? null;
+      if (req.op === 'load') return !storageIsMine() ? null : (await kvGet<Uint8Array>('chatPicture').catch(() => undefined)) ?? null;
       await kvSet('chatPicture', undefined).catch(() => undefined);
       return true;
     },
@@ -128,11 +168,12 @@ export function createWebNative(version: string): AppuBotDesktopApi {
       const { BOT_SLUG, parseBotFile, parseDirectoryIndex, parseSkillsIndex } = await import('@appubot/protocol');
       const read = async (path: string) => {
         const res = await fetch(path, { cache: 'no-cache', credentials: 'omit' });
+        if (res.status === 404) throw new NoSuchList('HTTP 404');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<unknown>;
       };
-      if (req.kind === 'index') return parseDirectoryIndex(await read('/bots/index.json').catch(() => read('/directory/index.json')));
-      if (req.kind === 'skills') return parseSkillsIndex(await read('/skills/index.json'));
+      if (req.kind === 'index') return parseDirectoryIndex(await keptList('/bots/index.json', read).catch(() => keptList('/directory/index.json', read)));
+      if (req.kind === 'skills') return parseSkillsIndex(await keptList('/skills/index.json', read));
       const slug = String(req.slug ?? '');
       if (!BOT_SLUG.test(slug)) throw new Error('not a directory slug');
       if (req.kind === 'bot') return parseBotFile(await read(`/directory/${slug}.appubot`));
@@ -154,7 +195,16 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     windowControl: noop,
     // a browser tab has its own zoom (Interface size isn't offered there)
     zoom: { get: () => 1, set: noop },
-    windowChrome: { place: noop, tint: noop, onFullScreen: () => noop },
+    windowChrome: {
+      place: noop, tint: noop, onFullScreen: () => noop,
+      reducedTransparency: async () => window.matchMedia(LESS_CLEAR).matches,
+      onReducedTransparency: (cb) => {
+        const mq = window.matchMedia(LESS_CLEAR);
+        const h = (e: MediaQueryListEvent) => cb(e.matches);
+        mq.addEventListener('change', h);
+        return () => mq.removeEventListener('change', h);
+      },
+    },
     openTerminal: async () => undefined,
     openSystemSettings: async () => undefined,
     requestMicrophone: async () => {
@@ -171,7 +221,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
         return p.state === 'granted' ? 'granted' : p.state === 'denied' ? 'denied' : 'not-asked';
       } catch { return mic; }
     },
-    computerName: async () => `${browserName()} on ${OS_NAME[os]}`,
+    computerName: async () => browserTitle(readBrowser()),
     atComputer: async () => document.visibilityState === 'visible' && document.hasFocus(),
     relaunch: () => window.location.reload(),
     onQuitRequest: off,
@@ -197,6 +247,9 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     glanceHit: noop,
     glanceActive: noop,
     onGlancePointer: off,
+    onGlanceTap: off,
+    notchTaps: async () => ({ notch: false, missing: false }),
+    calibrateNotch: off,
     onHeyAppuOpen: off,
     onHeyAppuTalk: off,
     heyAppuTalking: noop,

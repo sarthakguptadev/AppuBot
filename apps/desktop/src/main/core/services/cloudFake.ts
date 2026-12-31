@@ -147,6 +147,11 @@ export class CloudFakeBackend {
 
   close(): void {
     if (this.o.file) unwatchFile(this.o.file);
+    this.settle();
+  }
+
+  /** What was still to happen by itself (a checkout's computer coming up) doesn't: a test that sets the state itself */
+  settle(): void {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
   }

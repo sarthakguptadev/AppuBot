@@ -7,7 +7,17 @@ export interface RemoteFileRef { computer: string; id: string; name: string; siz
  * Where the bots at the top of the screen sit: in a MacBook's notch (the camera housing's size in px, and `band`, the
  * menu bar's height the island takes when it comes out), or a pill under the top edge.
  */
-export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean }
+export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean; /** a finger's tap on it is felt */ taps?: boolean }
+
+/**
+ * Settings' Calibrate, as the Mac's helper measures it: keeping still, then so many taps and passes `done` (`next`: the
+ * next may come), then the sensitivity it `picked`, or what went wrong.
+ */
+export type NotchCalibration =
+  | { step: 'still' }
+  | { step: 'taps' | 'passes'; done: number; next: boolean }
+  | { picked: 'gentle' | 'standard' | 'firm' }
+  | { failed: 'lid' | 'dark' | 'light' | 'taps' | 'pass' | 'sensors' };
 
 /** The window's side of usage analytics (`AppuBotDesktopApi.analytics`). */
 export interface AnalyticsBridge {
@@ -28,6 +38,8 @@ export interface AppuBotDesktopApi {
   getGateway(): Promise<{ url: string; token: string; deviceId: string }>;
   platform: 'darwin' | 'win32' | 'linux';
   version: string;
+  /** the scheme of the links that open this build: `appubot`, a dev build's `appubot-dev` */
+  linkScheme: string;
   openExternal(url: string): Promise<void>;
   /**
    * An agent's sign-in run on another computer that comes back to a port there (`DeviceLogin.relay`): listens on that
@@ -71,11 +83,11 @@ export interface AppuBotDesktopApi {
   /**
    * The account's brain as a gateway (main's electron/brainWire.ts, core services/brainWire.ts): a ticket for its
    * socket (the whole address, and the id this install goes by), or one of its files, pages or an upload, fetched with
-   * this computer's session. A refusal comes back as `{ error }` with the backend's code. Absent from an older main.
+   * this computer's session; `account`: a shared plan's or team's, by its id. A refusal comes back as `{ error }` with the backend's code. Absent from an older main.
    */
   brainWire?(req:
-    | { op: 'ticket' }
-    | { op: 'fetch'; path: string; method?: 'GET' | 'POST'; body?: Uint8Array; type?: string; range?: string }): Promise<
+    | { op: 'ticket'; account?: string }
+    | { op: 'fetch'; account?: string; path: string; method?: 'GET' | 'POST'; body?: Uint8Array; type?: string; range?: string }): Promise<
     | { url: string; expiresAt: number; deviceId: string }
     | { status: number; type: string; bytes: Uint8Array }
     | { error: { code: string; message: string } }>;
@@ -182,8 +194,8 @@ export interface AppuBotDesktopApi {
   floatIgnore(ignore: boolean): void;
   /** That window has something to show, or nothing (it hides, taking no clicks). */
   floatShow(show: boolean): void;
-  /** Opens a bot, a group's room (`chatId`: which of its threads) or the new bot dialog in the main window, in front of the app in use. */
-  openInApp(to: { botId: string } | { groupId: string; chatId?: string } | { newBot: true } | { chatId: string; computer: 'cloud' }): void;
+  /** Opens a bot, a group's room (`chatId`: which of its threads) or the new bot dialog in the main window, in front of the app in use. `computer`: the bot is this computer's, put on screen first; `draft`: words for the chat's message box, not sent. */
+  openInApp(to: { botId: string; computer?: 'local'; draft?: string } | { groupId: string; chatId?: string } | { newBot: true } | { chatId: string; computer: 'cloud' }): void;
   /** the main window only: the Dashboard in a window of its own (electron/dashboardWindow.ts), or the open one brought forward */
   openDashboardWindow(): void;
   /** The push-to-talk panel is done (sent, cancelled, or left): it hides until the shortcut comes again. */
@@ -205,6 +217,12 @@ export interface AppuBotDesktopApi {
   glanceActive(active: boolean): void;
   /** Linux, which forwards no pointer moves to a click-through window: where the pointer is, in the window's px. */
   onGlancePointer(cb: (p: { x: number; y: number }) => void): () => void;
+  /** A finger tapped the MacBook's camera housing: the panel opens, or closes if it was open. */
+  onGlanceTap(cb: () => void): () => void;
+  /** A finger's tap on the notch: whether this Mac has one, and whether taps turned out not to be felt here. */
+  notchTaps(): Promise<{ notch: boolean; missing: boolean }>;
+  /** Finds how light a tap should count here; the taps open nothing meanwhile. Call what it returns to end it. */
+  calibrateNotch(cb: (c: NotchCalibration) => void): () => void;
   /** Hey Appu's open shortcut: open the island's panel with the caret in its ask box */
   onHeyAppuOpen(cb: () => void): () => void;
   /** Hey Appu's talk key went down: this island listens (held: until the keys come up; tapped: until the speech ends). */
@@ -228,7 +246,7 @@ export interface AppuBotDesktopApi {
    * on one app (`apps`: `id` its slug). The bots at the top of the screen open a bot or a group's room (`group`:
    * `groupId`, and `id` which of its threads) on the computer on screen.
    */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'group' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'group' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string; step?: string; draft?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

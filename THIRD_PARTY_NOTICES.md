@@ -345,10 +345,16 @@ SOFTWARE.
 - `app-store.svg`: Apple's "Download on the App Store" badge (black, US-UK), from https://developer.apple.com/app-store/marketing/guidelines/. App Store and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries.
 - `google-play.png`: Google's "Get it on Google Play" badge, from https://play.google.com/intl/en_us/badges/. Google Play and the Google Play logo are trademarks of Google LLC.
 
+## The browsers' logos
+
+`apps/desktop/src/renderer/src/assets/browser-logos`, shown in Settings, Devices beside each browser a person is signed in with.
+
+- `arc.svg`, `brave.svg`, `chrome.svg`, `edge.svg`, `firefox.svg`, `opera.svg`, `safari.svg`: from SVG Logos (https://github.com/gilbarbara/logos, CC0 1.0). Each is a trademark of its owner (The Browser Company, Brave Software, Google LLC, Microsoft Corporation, the Mozilla Foundation, Opera Norway AS and Apple Inc.), used only to say which browser it is.
+
 ## The README's logos
 
-`assets/readme/logos`, used in the README only (the download buttons and the Telegram section); nothing in the app uses them.
+`assets/readme/logos`, used in the README only (the download buttons and the Telegram question); nothing in the app uses them.
 
 - `tux.svg`: Tux by Larry Ewing (lewing@isc.tamu.edu), made with The GIMP. Free to use and change if you credit Larry Ewing and The GIMP. Source: https://commons.wikimedia.org/wiki/File:Tux.svg
 - `apple.svg`, `app-store.svg`, `windows.svg`, `google-play.svg`: the Apple, App Store, Windows and Google Play logos, trademarks of Apple Inc., Microsoft Corporation and Google LLC, used only to say where AppuBot can be downloaded. Sources: https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg, https://commons.wikimedia.org/wiki/File:App_Store_(iOS).svg, https://commons.wikimedia.org/wiki/File:Windows_logo_-_2021.svg, https://commons.wikimedia.org/wiki/File:Google_Play_2022_icon.svg
-- `telegram.svg`: the Telegram logo, unchanged, from Telegram's own logo pack (https://telegram.org/tour/screenshots), shown beside the README's Telegram section only. It belongs to Telegram, and AppuBot doesn't represent Telegram.
+- `telegram.svg`: the Telegram logo, unchanged, from Telegram's own logo pack (https://telegram.org/tour/screenshots), shown beside the README's Telegram question only. It belongs to Telegram, and AppuBot doesn't represent Telegram.

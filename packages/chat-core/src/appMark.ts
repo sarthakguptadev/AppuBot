@@ -12,6 +12,9 @@ export const APP_MARK = {
   /** under 24 px, bolder and on whole pixels at 16 (the menu bar glyph's, electron/trayGlyph.ts), so they stay crisp */
   eyeSmall: { w: 128, h: 256, dx: 128, cy: 512 },
   eyeColor: '#FFFFFF',
+  /** the tile drawn flat: the icon's orange (the middle of its top-to-bottom run, make-icon.mjs) and its corners */
+  tileColor: '#F28327',
+  tileRadius: 236,
 } as const;
 
 /** One eye of the mark: a rounded rectangle whose radius is half its width. */

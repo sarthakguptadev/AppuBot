@@ -5,15 +5,16 @@
  * Ported from Rare UI's `components/ui/password-input.tsx` (https://rareui.com).
  * Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (apps/desktop/scripts/licenses/RareUI.txt).
  *
- * The field, the glyphs, the eye, the meter, their colours and springs are Rare UI's. Changed for AppuBot's cards
+ * The field, the glyphs, the meter, their colours and springs are Rare UI's. Changed for AppuBot's cards
  * (features/chat/FormCard.tsx): a `sm` size beside a form's other fields; `meter="flow"` puts the strength meter in
  * the layout (Rare UI floats it under the field, which would sit on the next field of a form); `invalid` rings the
  * field; the meter is off unless asked for (a card number or an API key has no strength); autofill defaults to
  * "new-password" so the browser engine never offers to fill or save what goes into the Vault.
  */
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { Eye, EyeClosed } from '../ui/icons';
 import { t } from '../../lib/i18n';
 
 const LEVELS = [
@@ -23,26 +24,17 @@ const LEVELS = [
   { label: 'ui.password.strong', color: '#34C759' },
 ] as const;
 
-const LID_OPEN = { top: 5.5, bottom: 18.5 };
-const LID_CLOSED = { top: 17, bottom: 17 };
-const LASHES = ['M4.4 14.6 3 16.4', 'M9 16.6 8.5 19', 'M15 16.6l.5 2.4', 'M19.6 14.6l1.4 1.8'];
-
 const INSTANT: Transition = { duration: 0 };
 const SPRING: Transition = { type: 'spring', stiffness: 520, damping: 32 };
-const LID_SPRING: Transition = { type: 'spring', stiffness: 500, damping: 34 };
+const LID: Transition = { duration: 0.16, ease: 'easeOut' };
 const SWAP: Transition = { duration: 0.12, ease: 'easeOut' };
 const REVEAL: Transition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] };
 const BLINK: Transition = { duration: 1.1, times: [0, 0.5, 0.5, 1], repeat: Infinity, ease: 'linear' };
 
 const SIZES = {
-  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-base', pad: 'ps-4', left: 'start-4', toggle: 'me-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
-  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-[13px]', pad: 'ps-3', left: 'start-3', toggle: 'me-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
+  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-touch', pad: 'ps-4', left: 'start-4', toggle: 'me-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
+  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-ui', pad: 'ps-3', left: 'start-3', toggle: 'me-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
 } as const;
-
-const corner = (y: number) => 12 + (y - 12) * 0.64;
-
-const eyePath = ({ top, bottom }: { top: number; bottom: number }) =>
-  `M2 12C4 ${corner(top)} 7.5 ${top} 12 ${top}C16.5 ${top} 20 ${corner(top)} 22 12C20 ${corner(bottom)} 16.5 ${bottom} 12 ${bottom}C7.5 ${bottom} 4 ${corner(bottom)} 2 12Z`;
 
 export function passwordStrength(value: string) {
   if (!value) return 0;
@@ -63,28 +55,16 @@ function Glyph({ char, visible, reduceMotion }: { char: string; visible: boolean
   );
 }
 
-function Eye({ open, reduceMotion, className }: { open: boolean; reduceMotion: boolean; className: string }) {
-  const clipId = useId();
-  const lid = { d: eyePath(open ? LID_OPEN : LID_CLOSED) };
-  const transition = reduceMotion ? INSTANT : LID_SPRING;
-
+/** the eye, its lid coming down as the closed one takes its place */
+function Lid({ open, reduceMotion, className }: { open: boolean; reduceMotion: boolean; className: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={cn('overflow-visible', className)}>
-      <clipPath id={clipId}>
-        <motion.path initial={false} animate={lid} transition={transition} />
-      </clipPath>
-      <circle cx={12} cy={12} r={3} clipPath={`url(#${clipId})`} />
-      <motion.path initial={false} animate={lid} transition={transition} />
-      {LASHES.map((d) => (
-        <motion.path
-          key={d}
-          d={d}
-          initial={false}
-          animate={{ pathLength: open ? 0 : 1, opacity: open ? 0 : 1 }}
-          transition={reduceMotion ? INSTANT : { duration: 0.2, delay: open ? 0 : 0.08 }}
-        />
+    <span aria-hidden className="grid place-items-center">
+      {([[Eye, open], [EyeClosed, !open]] as const).map(([Mark, shown]) => (
+        <motion.span key={Mark.displayName} className="col-start-1 row-start-1" initial={false} animate={{ opacity: shown ? 1 : 0, scaleY: shown ? 1 : 0.4 }} transition={reduceMotion ? INSTANT : LID}>
+          <Mark className={className} />
+        </motion.span>
       ))}
-    </svg>
+    </span>
   );
 }
 
@@ -183,7 +163,7 @@ export function PasswordInput({
           </span>
         ))}
       </div>
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-note">
         <span className="text-black/40 dark:text-white/40">{t('ui.password.strength')}</span>
         <span aria-live="polite" className="relative flex h-4 justify-end overflow-hidden font-medium text-black/70 dark:text-white/70">
           <AnimatePresence initial={false} mode="popLayout">
@@ -287,7 +267,7 @@ export function PasswordInput({
             scale.toggle,
           )}
         >
-          <Eye open={visible} reduceMotion={reduceMotion} className={scale.eye} />
+          <Lid open={visible} reduceMotion={reduceMotion} className={scale.eye} />
         </button>
       </div>
 

@@ -2,17 +2,18 @@
 // screen to start; the bots that have it say Added). Add has the computer fetch it from its source (`skills.install`)
 // into that bot's skills.
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BookOpen, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
+import { AlertCircle, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard, Spinner } from '../../components/ui';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { pushToast, setState, upsertBy, useStore } from '../../lib/store';
+import { pushDone } from '../../lib/done';
 import { refreshSkills, useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
 import { skillKey } from '../skills/SkillsPanel';
 import { botsWithSkill, skillSheetState } from './marketplaceStore';
-import { Art, useSkillLook } from './CardArt';
+import { SkillTile } from './CardArt';
 import { featureUsed } from '../../lib/analytics';
 
 /** a computer from before `skills.install` answers this */
@@ -49,7 +50,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       const k = await rpc('skills.install', { botId: bot.id, slug: skill.slug });
       setState((s) => ({ skills: upsertBy(s.skills, k, skillKey) }));
       featureUsed('marketplace');
-      pushToast({ title: t('marketplace.added', { name: bot.name }), level: 'success' });
+      pushDone({ title: t('marketplace.added', { name: bot.name }), level: 'success' });
       onClose();
     } catch (e) {
       pushToast(tooOld(e)
@@ -71,13 +72,13 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
     body = (
       <div className="flex flex-col gap-3 pb-1">
         <div className="flex items-center gap-3.5 px-0.5 pt-1 pb-1">
-          <SkillTile slug={skill.slug} color={skill.color} />
+          <SkillTile slug={skill.slug} color={skill.color} size={56} />
           <div className="min-w-0 flex-1">
             <div dir="auto" className="truncate text-title font-semibold tracking-ui text-fg">{skill.name}</div>
             {skill.author.name ? <div dir="auto" className="truncate text-ui text-muted">{t('bots.preview.by', { name: skill.author.name })}</div> : null}
           </div>
         </div>
-        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy leading-normal">
+        <div dir="auto" className="selectable flex flex-col gap-1.5 px-0.5 text-copy">
           {skill.line ? <p className="text-fg">{skill.line}</p> : null}
           {skill.about.filter((p) => p !== skill.line).map((p, i) => <p key={i} className="text-muted">{p}</p>)}
         </div>
@@ -95,7 +96,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
                     ...(b.id === botId ? { checked: true } : {}),
                   }))}
                   trigger={(p) => (
-                    <button {...p} type="button" className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2 text-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]">
+                    <button {...p} type="button" className="ab-pill squircle flex h-control-sm min-w-0 items-center gap-1.5 rounded-full px-2 text-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]">
                       {bot ? <BotAvatar bot={bot} size={18} still /> : null}
                       <span className="truncate">{bot?.name ?? ''}</span>
                       <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
@@ -138,10 +139,4 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       <div className="min-h-[220px]">{body}</div>
     </Dialog>
   );
-}
-
-/** the skill's gradient, with a book on it */
-function SkillTile({ slug, color }: { slug: string; color: string }) {
-  const { seed, look } = useSkillLook(slug, color);
-  return <Art seed={seed} look={look} tile><Icon icon={BookOpen} size={24} className="mk-art-icon" /></Art>;
 }

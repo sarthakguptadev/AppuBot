@@ -13,7 +13,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLOUD_CACHE_MAX_CHARS, type CloudAccountView } from '@appubot/protocol';
-import { cacheKeyOfFilesDir, cloudCacheKey, cloudFilesDir, lostCloudCaches, teamOfCacheKey } from '@appubot/chat-core';
+import { cacheKeyOfFilesDir, cloudCacheKey, cloudFilesDir, lostCloudCaches, ownCloudState, teamOfCacheKey } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
@@ -116,8 +116,8 @@ export class CloudCache {
       signedIn: view.signedIn,
       read: !!view.readAt && !view.error,
       accountStatus: view.account?.status ?? null,
-      ownState: view.computer?.state ?? null,
-      teams: view.teams ? view.teams.map((t) => ({ id: t.team.id, state: t.computer?.state ?? null })) : null,
+      ownState: ownCloudState(view),
+      teams: view.teams ? view.teams.map((t) => ({ id: t.team.id, state: t.brain ? null : t.computer?.state ?? null })) : null,
       computers: view.computers ? view.computers.filter((c) => c.kind !== 'server').map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
       servers: view.servers && view.computers ? view.computers.filter((c) => c.kind === 'server').map((c) => c.id) : null,
     }, keys);

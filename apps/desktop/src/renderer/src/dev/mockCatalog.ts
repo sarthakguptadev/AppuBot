@@ -3,6 +3,7 @@
  * agent lists, each with the levels it reported, made into the catalog the way main does (protocol `agentModels`). A
  * profile lists what its agent does.
  */
+import { mockLocked } from './mockBrain';
 import { agentModels, knownModels, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
 import { MODES } from './mockIds';
 
@@ -58,6 +59,7 @@ export function mockCatalogs(providers: readonly Provider[], ids?: readonly stri
     // a signed-in Grok whose list isn't read: like main's, the models it's known to offer stand in
     if (p.id === 'grok' && p.authStatus === 'authenticated') return { providerId: p.id, models: agentModels({ providerId: p.id, rows: knownModels(p.id) }).models, modes: MODES, checkedAt: 0, refreshing: false };
     const { models, defaultModelId } = agentModels({ providerId: p.id, rows: m.models, ...(m.defaultModelId ? { startModelId: m.defaultModelId } : {}) });
-    return { providerId: p.id, models, ...(defaultModelId ? { defaultModelId } : {}), modes: p.id === 'codex' ? [] : MODES, checkedAt: Date.now(), refreshing: false, ...(m.error ? { error: m.error } : {}) };
+    const locks = mockLocked() && p.profile?.source === 'credit';
+    return { providerId: p.id, models: locks ? models.map((x) => (x.id.startsWith('claude') ? { ...x, locked: true as const } : x)) : models, ...(defaultModelId ? { defaultModelId } : {}), modes: p.id === 'codex' ? [] : MODES, checkedAt: Date.now(), refreshing: false, ...(m.error ? { error: m.error } : {}) };
   });
 }

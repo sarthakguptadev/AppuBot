@@ -18,7 +18,7 @@ import { Id, Timestamp } from './entities';
  */
 
 /** what uses credits today; an app shows a kind it doesn't know as other use */
-export const CREDIT_KINDS = ['computer', 'claude'] as const;
+export const CREDIT_KINDS = ['computer', 'claude', 'tool'] as const;
 /** an amount of credits, to two decimals */
 export const CreditAmount = z.number();
 

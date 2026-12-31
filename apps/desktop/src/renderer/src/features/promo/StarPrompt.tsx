@@ -122,14 +122,14 @@ export function StarPrompt() {
       {shown === 'thanks' ? (
         <div role="status" className="flex items-center justify-center gap-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><Icon icon={Check} size={16} /></span>
-          <p className="text-[15px] leading-snug font-semibold tracking-ui text-fg">{t('star.thanks')}</p>
+          <p className="text-lead font-semibold tracking-ui text-fg">{t('star.thanks')}</p>
         </div>
       ) : (
         <div className="flex gap-4">
           <AppLogo toolkit={{ name: 'GitHub', logo: githubLogo }} size={40} />
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="text-[16px] leading-snug font-semibold tracking-ui text-fg">{failed ? t('star.failed') : t('star.title')}</h2>
-            {shown === 'unopened' ? null : <p className="mt-1 text-copy leading-normal text-muted">{failed ? t('star.opened') : t('star.body')}</p>}
+            <h2 className="text-lead font-semibold tracking-ui text-fg">{failed ? t('star.failed') : t('star.title')}</h2>
+            {shown === 'unopened' ? null : <p className="mt-1 text-copy text-muted">{failed ? t('star.opened') : t('star.body')}</p>}
           </div>
         </div>
       )}

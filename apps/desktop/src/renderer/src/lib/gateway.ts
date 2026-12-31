@@ -2,6 +2,7 @@ import { GatewayClient, GatewayError, uploadFile, type CallOptions, type Connect
 import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
+import { tryingAgain } from './said';
 import { intlLocale } from '@appubot/chat-core';
 import { t } from './i18n';
 
@@ -20,10 +21,18 @@ export interface GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;
+  /** gets a file that was picked ready to be stored, ahead of its `upload` */
+  prepare?(file: Blob): void;
+  /** where a Dashboard card's page loads from for a frame, on a computer with a web address of its own for it; null for any other path */
+  pageUrl?(path: string, dark: boolean): string | null;
   /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
   serverFeatures?: readonly string[];
   /** what this connection may do on the computer (its hello's `role`; null before it) */
   role?: 'owner' | 'full' | 'limited' | null;
+  /** the id this window has in the computer's list of devices (null before its hello) */
+  deviceId?: string | null;
+  /** why it refused this window (`unauthorized`, `revoked`), until it connects again */
+  refusal?: string | null;
 }
 
 /** what this window reads beyond the protocol, named to every computer it connects to */
@@ -115,12 +124,19 @@ export function gateway(): GatewayLike {
 
 /** Typed RPC call. */
 export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>> {
+  tryingAgain();
   return gateway().call(method, params, opts);
 }
 
 /** Stores a file in AppuBot (`POST /api/files`, not copied into any bot's inbox): a spoken message's recording. */
 export function upload(file: Blob, name: string): Promise<FileAttachment> {
   return uploadTo(gateway(), file, name);
+}
+
+/** Files picked for a message that hasn't gone yet. */
+export function prepareUploads(files: readonly Blob[]): void {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  if (g?.prepare) for (const f of files) g.prepare(f);
 }
 
 /** Whether the computer on screen can store a file sent to it (`upload`). */
@@ -153,6 +169,15 @@ export function pageFrameUrl(path: string, dark: boolean): string | null {
   const url = localGatewayUrl(path);
   if (url) return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
   return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
+}
+
+/** Whether the computer on screen has an address of its own a frame can load its bots' pages from. */
+export const cloudFramesPages = (): boolean => active === 'cloud' && !!cloud?.pageUrl;
+
+/** Where a Dashboard card's page loads from: the computer on screen's own address for it when it has one, else as `pageFrameUrl`. */
+export function cardFrameUrl(path: string, dark: boolean): string | null {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  return g?.pageUrl?.(path, dark) ?? pageFrameUrl(path, dark);
 }
 
 /**

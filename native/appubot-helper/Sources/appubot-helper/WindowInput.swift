@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import CoreGraphics
 import ApplicationServices
+import HeyAppuCore
 
 // Input for one window while the person works in another: pointer and key events are posted to the window's own
 // process (the real pointer stays put and no app is activated), text is written into accessibility elements, and
@@ -330,32 +331,89 @@ func writeText(_ text: String, into el: AXUIElement) -> TextWrite? {
     return TextWrite(route: "value", verified: value() == whole)
 }
 
-/// window_type {pid, window_id, text, x?, y?, focus?, route?, delay_ms?}: text into the element at a point of the
+/// Text as keystrokes posted to a window's process.
+func postText(_ text: String, to win: TargetWindow, delay: Double) throws -> Int {
+    // an app only takes posted keys in a window it believes is its key window
+    if !windowIsFront(pid: win.pid, windowID: win.id) {
+        ProcessInput.setKey(true, pid: win.pid, window: win.id)
+        sleepMs(8)
+    }
+    var sent = 0
+    let total = text.count
+    for ch in text {
+        do { try Interrupt.check() } catch { throw HelperError("interrupted", "stopped: typed \(sent) of \(total) characters") }
+        if ch == "\n" || ch == "\r\n" || ch == "\r" { try pressKey(0x24, flags: [], holdMs: 5, to: win.pid) }
+        else if ch == "\t" { try pressKey(0x30, flags: [], holdMs: 5, to: win.pid) }
+        else { try postUnicode(Array(String(ch).utf16), to: win.pid) }
+        sent += 1
+        sleepMs(delay)
+    }
+    return sent
+}
+
+func isPasswordField(_ el: AXUIElement) -> Bool {
+    SecureRules.isSecure(role: axString(axAttr(el, kAXRoleAttribute)) ?? "", subrole: axString(axAttr(el, kAXSubroleAttribute)) ?? "")
+}
+
+/// window_field {pid, window_id, x, y}: the element at a point of a window: its role, and whether it is a password field.
+func cmdWindowField(_ p: Params) throws -> Any {
+    let win = try targetWindow(p)
+    guard let point = try p.xy() else { throw HelperError.invalid("window_field requires 'x' and 'y' (screen points)") }
+    guard let hit = windowElement(win, at: point) else { throw HelperError.notFound("no accessibility element of window \(win.id) at that point") }
+    let el = textEntry(around: hit)
+    guard let role = axString(axAttr(el, kAXRoleAttribute)) else { throw HelperError("unsupported", "that element does not say what it is") }
+    return ["role": role, "secure": isPasswordField(el)] as [String: Any]
+}
+
+/// How far (points) the middle of a field may be from where the caller saw it and still be the same field.
+let fieldReach: CGFloat = 4
+
+/// window_type with `only`: text for one field of one kind ("password": a password field, "field": a text field). The
+/// element in the place the caller saw it is checked, given the focus, checked again and written into, all here; where
+/// it takes no such write, keystrokes go out once it has the focus. `wrong_field`: nothing was typed.
+func typeOnlyInto(_ only: String, _ win: TargetWindow, at point: CGPoint, text: String, delay: Double) throws -> Any {
+    guard let hit = windowElement(win, at: point) else { throw HelperError("wrong_field", "there is no field at that point") }
+    let el = textEntry(around: hit)
+    func check() throws {
+        let role = axString(axAttr(el, kAXRoleAttribute)) ?? ""
+        let there = axFrameAtOnce(el).map { abs($0.midX - point.x) <= fieldReach && abs($0.midY - point.y) <= fieldReach } ?? false
+        let kind = only == "password" ? isPasswordField(el) : textEntryRoles.contains(role)
+        guard there, kind else { throw HelperError("wrong_field", "the element there is not such a field") }
+    }
+    try check()
+    if !hasFocus(el, pid: win.pid), axSettable(el, kAXFocusedAttribute) {
+        AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    }
+    try check()
+    if let done = writeText(text, into: el) { return ["route": done.route, "verified": done.verified] as [String: Any] }
+    var tries = 0
+    while !hasFocus(el, pid: win.pid), tries < 10 {
+        sleepMs(20)
+        tries += 1
+    }
+    guard hasFocus(el, pid: win.pid) else { throw HelperError("wrong_field", "the field did not take the focus") }
+    try check()
+    return ["route": "process_events", "typed_chars": try postText(text, to: win, delay: delay)] as [String: Any]
+}
+
+/// window_type {pid, window_id, text, x?, y?, focus?, route?, only?, delay_ms?}: text into the element at a point of the
 /// window, else into the window's own focused element. `route`: "accessibility" (the text is written into the
 /// element and read back) or "keys" (keystrokes posted to the process, for content that takes no such write).
+/// `only`: see typeOnlyInto.
 func cmdWindowType(_ p: Params) throws -> Any {
     let win = try targetWindow(p)
     let text = try p.reqString("text")
     let route = try p.string("route") ?? "accessibility"
     guard route == "accessibility" || route == "keys" else { throw HelperError.invalid("route must be 'accessibility' or 'keys'") }
+    let delay = try p.double("delay_ms") ?? 2
+    guard delay >= 0, delay <= 1000 else { throw HelperError.invalid("delay_ms must be 0..1000") }
+    if let only = try p.string("only") {
+        guard only == "password" || only == "field" else { throw HelperError.invalid("only must be 'password' or 'field'") }
+        guard let point = try p.xy() else { throw HelperError.invalid("only requires 'x' and 'y' (screen points)") }
+        return try typeOnlyInto(only, win, at: point, text: text, delay: delay)
+    }
     if route == "keys" {
-        let delay = try p.double("delay_ms") ?? 2
-        guard delay >= 0, delay <= 1000 else { throw HelperError.invalid("delay_ms must be 0..1000") }
-        // an app only takes posted keys in a window it believes is its key window
-        if !windowIsFront(pid: win.pid, windowID: win.id) {
-            ProcessInput.setKey(true, pid: win.pid, window: win.id)
-            sleepMs(8)
-        }
-        var sent = 0
-        let total = text.count
-        for ch in text {
-            do { try Interrupt.check() } catch { throw HelperError("interrupted", "stopped: typed \(sent) of \(total) characters") }
-            if ch == "\n" || ch == "\r\n" || ch == "\r" { try pressKey(0x24, flags: [], holdMs: 5, to: win.pid) }
-            else if ch == "\t" { try pressKey(0x30, flags: [], holdMs: 5, to: win.pid) }
-            else { try postUnicode(Array(String(ch).utf16), to: win.pid) }
-            sent += 1
-            sleepMs(delay)
-        }
+        let sent = try postText(text, to: win, delay: delay)
         return ["route": "process_events", "transport": ProcessInput.transport, "typed_chars": sent] as [String: Any]
     }
     let point = try p.xy()

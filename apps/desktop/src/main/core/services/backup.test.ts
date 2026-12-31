@@ -18,6 +18,13 @@ import { checkRole } from '../handlers';
 import { BackupFileError, OpenStream, SealStream, deriveKey, headBytes, newHead, safeRelative } from './backupFile';
 import { carriedTop, movePaths } from './backup';
 
+/** what the disk says is free (as it is unless a test sets it) */
+const disk = vi.hoisted(() => ({ free: undefined as number | undefined }));
+vi.mock('node:fs/promises', async (real) => {
+  const fs = await real<typeof import('node:fs/promises')>();
+  return { ...fs, statfs: async (p: string) => (disk.free === undefined ? fs.statfs(p) : { blocks: 20 * 1024 ** 3, bavail: disk.free, bsize: 1 }) };
+});
+
 const FAST = { N: 2 ** 10, r: 8, p: 1 };
 
 async function seal(plain: Buffer, password: string): Promise<{ file: Buffer; head: ReturnType<typeof newHead> }> {
@@ -115,6 +122,7 @@ const box = {
 const roots: string[] = [];
 const cores: Core[] = [];
 afterEach(async () => {
+  disk.free = undefined;
   for (const c of cores.splice(0)) await c.stop().catch(() => undefined);
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
@@ -179,6 +187,27 @@ describe('backups on a computer', () => {
     s.configure({ keep: 1 });
     expect(s.list()).toHaveLength(1);
     expect(readdirSync(s.folder()).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  }, 30_000);
+
+  it('is never begun, by hand or on the schedule, when it would leave the disk nearly full', async () => {
+    const root = newRoot();
+    const core = await started(root);
+    const s = core.services.backup;
+    writeFileSync(join(core.services.bots.list()[0]!.workspace, 'film.bin'), Buffer.alloc(3_000_000));
+    s.configure({ password: 'a long password', every: 'day' });
+    disk.free = 1024 ** 3 + 2_900_000;
+    const words = /^Not enough free space: this needs 1\.1 GB, and 1\.0 GB is free\.$/;
+    await expect(s.run()).rejects.toMatchObject({ code: 'no_space', message: expect.stringMatching(words) });
+    expect(s.status()).toMatchObject({ backups: [], running: false, lastError: expect.stringMatching(words) });
+    s.configure({ password: 'a long password' });
+    await (s as unknown as { tick(): Promise<void> }).tick();
+    expect(s.status()).toMatchObject({ backups: [], lastError: expect.stringMatching(words) });
+    expect(readdirSync(s.folder())).toEqual([]);
+    disk.free = 1024 ** 3 + 6_000_000;
+    expect((await s.run()).backups).toHaveLength(1);
+    // on a computer of one person the download is the backup itself, which takes no more room
+    disk.free = 0;
+    expect((await s.download(s.list()[0]!.id)).size).toBe(s.list()[0]!.size);
   }, 30_000);
 
   it('refuses a wrong password and changes nothing', async () => {

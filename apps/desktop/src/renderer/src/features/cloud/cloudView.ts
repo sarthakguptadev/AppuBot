@@ -11,15 +11,22 @@ import {
   scheduledSeatsText, seatsText, shapeText, planShapeText, catalogStorageQuota, shortDate, computerDisplayName, teamRoleText, workPrice,
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
   type PaywallCard, type PaywallKind, trialBadge,
-  cloudPhase, hasComputer, teamAsView, type CloudPhase,
+  cloudPhase, hasComputer, planAlone, planGivesText, planPaused, teamAsView, type CloudPhase,
   computerAsView, computerOfSlot, computerSlot, extraComputers, firstComputerName, serverOfSlot,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
-import { exportOnlyText, onHoldText, soldOutText } from './names';
+import { CLOUD_ITSELF, exportOnlyText, onHoldText, soldOutText } from './names';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudPhase.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
+
+/** The account's own cloud is its brain, reached as a gateway, with no computer of its own. */
+export const brainOwnView = (v: CloudAccountView | null | undefined): boolean => v?.brain === true && v.brainWire === true && !hasComputer(v);
+
+/** What the person's own cloud is called and said to be: the cloud itself, also while a payment on hold, an ended plan or a suspension stops it (the backend says no `brain` then). */
+export const cloudItself = (v: CloudAccountView | null | undefined): boolean =>
+  brainOwnView(v) || !!planPaused(v) || (cloudPhase(v) === 'suspended' && (v?.computer?.state ?? 'none') === 'none');
 
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 
@@ -41,7 +48,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       label: t('cloud.view.paymentFailed'), tone: 'warning',
       line: sub?.pastDueEndsAt ? t('cloud.view.pastDue.by', { date: shortDate(sub.pastDueEndsAt, now) }) : t('cloud.view.pastDue'),
     };
-    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
+    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now, cloudItself(v)) };
     case 'ending': return {
       label: t('cloud.view.ending'), tone: 'warning',
       line: sub ? t('cloud.view.ending.on', { date: shortDate(sub.periodEnd, now), days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }) : t('cloud.view.ending.line', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }),
@@ -50,7 +57,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       const until = c?.exportUntil ?? v?.account?.exportUntil;
       return { label: t('cloud.view.planEnded'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t('cloud.view.suspended.line') };
+    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t(cloudItself(v) ? 'cloud.itself.suspended' : 'cloud.view.suspended.line') };
     case 'failed': return { label: t('cloud.view.slow'), tone: 'warning', line: c?.message ?? t('cloud.view.slow.line') };
     case 'deleted': return { label: t('cloud.view.deleted'), tone: 'neutral', line: t('cloud.view.deleted.line') };
   }
@@ -70,7 +77,7 @@ export function computerMenuStatus(v: CloudAccountView | null | undefined): { wa
 export interface PlanCard {
   /** "Pro · Monthly" */
   title: string;
-  /** "4 vCPU · 8 GB RAM · 20 GB disk" */
+  /** "4 vCPU · 8 GB RAM · 20 GB disk"; with no computer behind the plan, what it gives (`planGivesText`) */
   shape: string;
   /** the instance's own size when it differs from the plan's (a downgrade keeps a larger disk), else '' */
   actualShape: string;
@@ -90,7 +97,8 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   if (!sub) return null;
   const plan = v?.computer?.plan;
   const name = plan?.name ?? planName(v, sub.plan);
-  const shape = plan?.shape ? planShapeText(plan.shape, catalogStorageQuota(v?.catalog, plan.id)) : '';
+  const alone = planAlone(v);
+  const shape = alone ? planGivesText(v?.catalog, sub.plan) : plan?.shape ? planShapeText(plan.shape, catalogStorageQuota(v?.catalog, plan.id)) : '';
   const actual = v?.computer?.computer?.shape;
   const differs = !!actual && !!plan?.shape && (actual.cpu !== plan.shape.cpu || actual.memory !== plan.shape.memory || actual.disk !== plan.shape.disk);
   const attention = phase === 'on-hold' || phase === 'past-due';
@@ -125,10 +133,11 @@ export function pickerPlans(v: CloudAccountView | null | undefined, interval: Cl
 /** `background`: the bots always work on the computer's real screen there (it is theirs), so no "Work in the background" */
 export interface CloudLacks { voice: boolean; power: boolean; permissions: boolean; teach: boolean; agentCursor: boolean; vaultCards: boolean; background: boolean }
 export const NOTHING_LACKING: CloudLacks = { voice: false, power: false, permissions: false, teach: false, agentCursor: false, vaultCards: false, background: false };
-export function cloudLacks(system: Pick<SystemInfo, 'cloud'> | null | undefined): CloudLacks {
-  if (!system?.cloud) return NOTHING_LACKING;
+export function cloudLacks(system: Pick<SystemInfo, 'cloud'> & { platform?: string } | null | undefined): CloudLacks {
+  // the account's cloud brain names itself by its platform: its computer on demand is a cloud computer too
+  if (!system?.cloud && system?.platform !== 'cloud') return NOTHING_LACKING;
   // teach mode records through its screen (live view / Open desktop), so it stays where there is one: a server shows none
-  return { voice: true, power: true, permissions: true, teach: system.cloud.host === 'self', agentCursor: true, vaultCards: true, background: true };
+  return { voice: true, power: true, permissions: true, teach: system.cloud?.host === 'self', agentCursor: true, vaultCards: true, background: true };
 }
 
 /**
@@ -212,7 +221,7 @@ export function teamCard(v: CloudAccountView, t: CloudTeamView, now = Date.now()
     seats: team.seats ? seatsText(team.used, team.seats) : '',
     role: teamRoleText(team.role),
     price: price ? priceText(price) : card?.price ?? '',
-    shape: work ? shapeText(work.shape) : card?.shape ?? '',
+    shape: work && !planAlone(tv) ? shapeText(work.shape) : card?.shape ?? '',
     billing: card?.billing ?? '',
     scheduled,
     attention: card?.attention ?? false,
@@ -248,10 +257,10 @@ export function seatCheck(team: CloudTeam, seats: number, plans: readonly CloudW
   return { ok: true, reason: '' };
 }
 
-/** The teams whose shared computer exists: each one's view, for the switcher and Settings. */
+/** The teams whose shared computer exists, or whose bots run in the cloud itself: each one's view, for the switcher and Settings. */
 export function teamsWithComputer(v: CloudAccountView | null | undefined): CloudTeamView[] {
   if (!v?.signedIn) return [];
-  return (v.teams ?? []).filter((t) => hasComputer(teamAsView(v, t)));
+  return (v.teams ?? []).filter((t) => t.brain || hasComputer(teamAsView(v, t)));
 }
 
 /**
@@ -263,10 +272,11 @@ export interface CloudTarget { team?: string; teamName?: string; name: string; w
 
 /**
  * The person's own computer's label: "Sarthak’s Cloud Computer" from their account's name, else "My Cloud Computer";
- * the name it was given where the account lists more computers (chat-core `firstComputerName`).
+ * the name it was given where the account lists more computers (chat-core `firstComputerName`). "AppuBot Cloud" where
+ * the person's bots have no computer of their own.
  */
 export function ownComputerName(v: CloudAccountView | null | undefined): string {
-  return firstComputerName(v);
+  return cloudItself(v) ? CLOUD_ITSELF : firstComputerName(v);
 }
 
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */
@@ -274,7 +284,8 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
   if (!v) return [];
   const out: CloudTarget[] = [];
   // the account's cloud brain stands in for the person's own cloud computer while its switch is on (features/brain)
-  const own = computerMenuStatus(v) ?? (v.signedIn && v.brain === true ? { warn: false } : null);
+  const paused = planPaused(v);
+  const own = computerMenuStatus(v) ?? (v.signedIn && (v.brain === true || paused) ? { warn: paused === 'on-hold' } : null);
   const teams = teamsWithComputer(v);
   if (own) out.push({ name: ownComputerName(v), ...own });
   for (const c of extraComputers(v)) {
@@ -283,7 +294,7 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
   }
   for (const t of teams) {
     const tv = teamAsView(v, t);
-    const st = computerMenuStatus(tv);
+    const st = t.brain ? { warn: false } : computerMenuStatus(tv);
     if (st) out.push({ team: t.team.id, teamName: t.team.name, name: computerDisplayName({ team: t.team.name }), ...st });
   }
   return out;
@@ -291,8 +302,8 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
 
 /** What the switcher's button says for the computer on screen. */
 export function targetName(v: CloudAccountView | null | undefined, team: string | undefined): string {
-  const extra = computerOfSlot(team);
-  if (extra) return extraComputers(v).find((c) => c.id === extra)?.name ?? ownComputerName(v);
+  const extra = computerOfSlot(team) ?? serverOfSlot(team);
+  if (extra) return v?.computers?.find((c) => c.id === extra)?.name ?? ownComputerName(v);
   if (team) {
     const t = v?.teams?.find((x) => x.team.id === team);
     return computerDisplayName({ team: t?.team.name });

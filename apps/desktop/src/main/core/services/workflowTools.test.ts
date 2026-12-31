@@ -118,11 +118,11 @@ describe('a bot changing a workflow', () => {
 
   it('reads one in full: its steps as JSON, its bots and a step that can\'t run', () => {
     const w = core.services.workflows.create({ name: 'Broken', nodes: [{ id: 'wfs_b', kind: 'agent', botId: 'bot_gone', task: 'x', x: 0, y: 0, retries: 0, onFail: 'stop' }] });
-    const { text } = core.services.workflowTools.get(w.id);
+    const { text } = core.services.workflowTools.get(ctx(), w.id);
     expect(text).toContain('- Broken (id');
     expect(text).toContain('(wfs_b) can\'t run');
     expect(text).toContain('"botId": "bot_gone"');
-    expect(core.services.workflowTools.list().text).toContain('- Broken (id');
+    expect(core.services.workflowTools.list(ctx()).text).toContain('- Broken (id');
   });
 });
 
@@ -142,7 +142,7 @@ describe('a bot running a workflow', () => {
     const r = await done;
     expect(r.text).toMatch(/Run #2 of Ping/);
     await expect.poll(() => core.services.workflows.runs(w.id)[0]!.status).toBe('done');
-    const runs = core.services.workflowTools.runs(w.id).text;
+    const runs = core.services.workflowTools.runs(ctx(), w.id).text;
     expect(runs).toMatch(/#2 done \(by hand\)/);
     expect(runs).toContain('sent: Got tea');
   });

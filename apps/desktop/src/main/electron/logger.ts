@@ -3,6 +3,9 @@ import { appendFile } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from '../core/util';
 
+/** what the app was started from may close its end (a terminal shut): the lines go on in the file, and nothing is thrown */
+for (const out of [process.stdout, process.stderr]) out.on('error', () => undefined);
+
 export function fileLogger(logsDir: string, debug = false): Logger {
   const file = (): string => join(logsDir, `appubot-${new Date().toISOString().slice(0, 10)}.log`);
   const write = (level: string, msg: string, meta?: unknown): void => {

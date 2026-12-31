@@ -12,6 +12,7 @@ import { Cron } from 'croner';
 import { RoutineSchema, newId, type Message, type MethodParams, type Routine, type RoutineRun, type Thread } from '@appubot/protocol';
 import { skippedRoutinesText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { hasTeam, resting } from '../memberAccess';
 import type { StoredRoutineRun } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
@@ -109,7 +110,7 @@ export class RoutinesService {
     const now = o.now ?? Date.now();
     for (const r of this.list()) {
       this.schedule(r);
-      if (!r.enabled) continue;
+      if (!r.enabled || this.rests(r)) continue;
       const prev = lastDueOf(r, now);
       if (prev === null || (r.lastRunAt ?? 0) >= prev) continue;
       // asked for: once, however long ago (a routine made after that time has nothing to catch up)
@@ -135,7 +136,7 @@ export class RoutinesService {
     this.jobs.get(r.id)?.stop();
     this.jobs.delete(r.id);
     let nextRunAt: number | undefined;
-    if (r.enabled && this.started && (r.once == null || r.once > Date.now())) {
+    if (r.enabled && this.started && !this.rests(r) && (r.once == null || r.once > Date.now())) {
       try {
         const opts = { protect: true, catch: (e: unknown) => this.ctx.log.error(`routine ${r.name} failed`, errMsg(e)), ...(r.timeZone && r.once == null ? { timezone: r.timeZone } : {}) };
         const job = new Cron(r.once != null ? new Date(r.once) : r.schedule, opts, () => this.due(r.id));
@@ -150,6 +151,16 @@ export class RoutinesService {
       this.save(r, false);
     }
     return r;
+  }
+
+  /** its bot is a removed member's: it runs again when they are back */
+  private rests(r: Routine): boolean { return resting(this.ctx, this.ctx.s.bots.get(r.botId)); }
+
+  /** Someone was removed or came back: what is scheduled follows. */
+  peopleChanged(): void {
+    if (!this.started) return;
+    for (const r of this.list()) if (this.jobs.has(r.id) === this.rests(r)) { this.clearWait(r.id); this.schedule(r); }
+    this.announceNextRun();
   }
 
   /** A routine's time came (croner): it runs, unless its model is at its usage limit (then it waits or is skipped). */
@@ -214,6 +225,7 @@ export class RoutinesService {
   /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). */
   async run(id: string, o: { due?: boolean } = {}): Promise<Thread> {
     const r = this.require(id);
+    if (this.rests(r)) return this.ctx.s.threads.chatFor(r.botId);
     // the cloud computer is paused (payment on hold): the run is skipped and listed once it is back
     if (!this.ctx.s.system.cloudWorking()) {
       const list = this.skipped.get(r.botId) ?? [];
@@ -323,11 +335,13 @@ export class RoutinesService {
 
   /**
    * The computer is working again (the payment went through): each bot with skipped runs gets one system message in its chat listing them, and the user one
-   * notification; the list is cleared. Nothing when nothing was skipped.
+   * notification (one per bot where several people use the computer, so each hears of their own); the list is cleared. Nothing when nothing was skipped.
    */
   reportSkipped(): void {
     if (!this.skipped.size) return;
+    const tell = (names: string[], botId?: string) => this.ctx.s.notifications.notify({ title: t('notify.routines.skippedTitle'), body: skippedRoutinesText(names), level: 'warning', ...(botId ? { botIds: [botId] } : {}) });
     const all: string[] = [];
+    const team = hasTeam(this.ctx);
     for (const [botId, list] of this.skipped) {
       const names = list.map((s) => s.name);
       all.push(...names);
@@ -335,9 +349,10 @@ export class RoutinesService {
         const thread = this.ctx.s.threads.chatFor(botId);
         this.ctx.s.chat.appendPart(thread.id, { type: 'system', text: skippedRoutinesText(names), level: 'warning' });
       } catch (e) { this.ctx.log.warn(`listing ${botId}'s skipped routines failed`, errMsg(e)); }
+      if (team) tell(names, botId);
     }
     this.skipped.clear();
-    this.ctx.s.notifications.notify({ title: t('notify.routines.skippedTitle'), body: skippedRoutinesText(all), level: 'warning' });
+    if (!team) tell(all);
   }
 
   stop(): void {

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { PhoneAppCodes } from '../PhoneApps';
-import { Check, Globe, Laptop, MonitorSmartphone, Pencil, QrCode, Smartphone, Terminal, X, type LucideIcon } from '../../../components/ui/icons';
+import { Globe, Laptop, MonitorSmartphone, Pencil, QrCode, Smartphone, Terminal, type LucideIcon } from '../../../components/ui/icons';
 import type { ConnectStatus, Device, NetRoute } from '@appubot/protocol';
-import { Badge, Button, EmptyState, Icon, Input, StatusDot, Switch, cn, type BadgeTone } from '../../../components/ui';
+import { Badge, Button, EmptyState, Icon, StatusDot, Switch, cn, type BadgeTone } from '../../../components/ui';
 import { call, confirm } from '../../../lib/actions';
 import { optimisticCall } from '../../../lib/optimistic';
 import { timeAgo } from '@appubot/chat-core';
@@ -14,6 +14,12 @@ import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow,
 import { TailscaleGuide } from '../TailscaleGuide';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
+import { DeviceDetail, WorkDevicesGroup } from '../../devices/WorkDevices';
+import { useDevicesCloud, useDevicesPage } from '../../devices/devicesPage';
+import { DeviceNameForm, setDeviceNotifications } from '../../devices/deviceRow';
+import { SignedInGroup } from '../../devices/SignedIn';
+import { cloudGateway } from '../../../lib/gateway';
+import { OwnServersGroup, ServerDetail } from '../../devices/OwnServers';
 
 const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
   ios: Smartphone, android: Smartphone, desktop: Laptop, web: Globe, cli: Terminal,
@@ -30,18 +36,6 @@ const ROLE: Record<Device['role'], { label: string; tone: BadgeTone }> = {
 function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; now: number }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(d.name);
-
-  const save = async () => {
-    const next = name.trim();
-    if (!next || next === d.name) { setEditing(false); setName(d.name); return; }
-    // the new name shows at once; a refusal puts the old one back
-    setEditing(false);
-    const res = await optimisticCall('devices.rename', { id: d.id, name: next }, [{ kind: 'patch', coll: 'devices', id: d.id, fields: { name: next } }], {
-      errorTitle: t('prefs.devices.renameFailed'), answered: (x) => ({ coll: 'devices', entity: x }),
-    });
-    if (!res) setName(d.name);
-  };
 
   const revoke = () =>
     confirm({
@@ -59,11 +53,6 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
   const phone = d.platform === 'ios' || d.platform === 'android';
   const pushSetUp = d.pushOn !== undefined || !!d.pushOff;
   const mobileOn = useStore((s) => s.settings?.notifications.mobile ?? true);
-  const setNotifications = (on: boolean) => {
-    void optimisticCall('devices.setNotifications', { id: d.id, on }, [{ kind: 'patch', coll: 'devices', id: d.id, fields: { pushOn: on, pushOff: on ? undefined : true } }], {
-      errorTitle: t('prefs.devices.notificationsFailed'), answered: (x) => ({ coll: 'devices', entity: x }),
-    });
-  };
 
   const seen = d.online ? t('prefs.devices.onlineNow') : d.lastSeenAt ? (timeAgo(d.lastSeenAt, now) === t('shared.time.now') ? t('prefs.devices.seenNow') : t('prefs.devices.seen', { ago: timeAgo(d.lastSeenAt, now) })) : t('prefs.devices.never');
   const meta = [d.tailscaleUser, d.lastIp].filter(Boolean).join(' · ');
@@ -73,42 +62,41 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <div className="relative ab-pill squircle flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
         <Icon icon={PLATFORM_ICON[d.platform] ?? MonitorSmartphone} size={18} />
-        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute -end-0.5 -bottom-0.5 size-2.5 ring-2 ring-[var(--ab-bg)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
+        <StatusDot tone={d.online ? 'online' : 'idle'} className="absolute end-0 bottom-0 size-2.5 ring-2 ring-[var(--st-card)]" title={d.online ? t('prefs.devices.online') : t('prefs.devices.offline')} />
       </div>
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-            <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-8 max-w-64 text-copy" aria-label={t('prefs.devices.name')} />
-            <Button type="submit" size="icon-sm" variant="ghost" icon={Check} aria-label={t('prefs.devices.saveName')} />
-            <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('common.cancel')} onClick={() => { setEditing(false); setName(d.name); }} />
-          </form>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{d.name}</span>
-            <Badge tone={ROLE[d.role].tone}>{t(ROLE[d.role].label)}</Badge>
-            {self ? <Badge tone="neutral">{t('prefs.devices.thisMachine', machineParams())}</Badge> : null}
+      {/* where the name and the buttons don't fit side by side, the buttons go under it */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_200px]">
+          {editing ? (
+            <DeviceNameForm device={d} onDone={() => setEditing(false)} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{d.name}</span>
+              <Badge tone={ROLE[d.role].tone}>{t(ROLE[d.role].label)}</Badge>
+              {self ? <Badge tone="neutral">{t('prefs.devices.thisMachine', machineParams())}</Badge> : null}
+            </div>
+          )}
+          <div className={cn('mt-0.5 flex flex-wrap items-center gap-x-2', SETTINGS_ROW_DESCRIPTION)}>
+            <span>{seen}</span>
+            {via ? <span title={d.route === 'lan' ? t('prefs.devices.via.lan.title', machineParams()) : t('prefs.devices.via.tailscale.title')}>{via}</span> : null}
+            {d.appVersion && !self ? <span title={t('prefs.devices.version.title')}>AppuBot {d.appVersion}</span> : null}
+            {meta ? <span className="selectable font-mono text-note">{meta}</span> : null}
+            {phone && !self && !pushSetUp ? <span title={t('prefs.devices.noPush.title')}>{t('prefs.devices.noPush')}</span> : null}
           </div>
-        )}
-        <div className={cn('mt-0.5 flex flex-wrap items-center gap-x-2', SETTINGS_ROW_DESCRIPTION)}>
-          <span>{seen}</span>
-          {via ? <span title={d.route === 'lan' ? t('prefs.devices.via.lan.title', machineParams()) : t('prefs.devices.via.tailscale.title')}>{via}</span> : null}
-          {d.appVersion && !self ? <span title={t('prefs.devices.version.title')}>AppuBot {d.appVersion}</span> : null}
-          {meta ? <span className="selectable font-mono text-note">{meta}</span> : null}
-          {phone && !self && !pushSetUp ? <span title={t('prefs.devices.noPush.title')}>{t('prefs.devices.noPush')}</span> : null}
         </div>
+        {!editing ? (
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {phone && !self && pushSetUp ? (
+              <label className="me-2 flex items-center gap-2 text-ui text-fg-2" title={mobileOn ? t('prefs.devices.push.title') : t('prefs.devices.push.off')}>
+                {t('general.notifications')}
+                <Switch label={t('prefs.devices.push.label', { name: d.name })} checked={!d.pushOff && mobileOn} disabled={!mobileOn} onChange={(on) => setDeviceNotifications(d, on)} />
+              </label>
+            ) : null}
+            <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={t('prefs.devices.rename', { name: d.name })} title={t('common.rename')} onClick={() => setEditing(true)} />
+            {!self ? <Button size="sm" variant="danger" onClick={revoke}>{t('prefs.devices.revoke')}</Button> : null}
+          </div>
+        ) : null}
       </div>
-      {!editing ? (
-        <div className="flex shrink-0 items-center gap-1">
-          {phone && !self && pushSetUp ? (
-            <label className="me-2 flex items-center gap-2 text-ui text-fg-2" title={mobileOn ? t('prefs.devices.push.title') : t('prefs.devices.push.off')}>
-              {t('general.notifications')}
-              <Switch label={t('prefs.devices.push.label', { name: d.name })} checked={!d.pushOff && mobileOn} disabled={!mobileOn} onChange={(on) => void setNotifications(on)} />
-            </label>
-          ) : null}
-          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={t('prefs.devices.rename', { name: d.name })} title={t('common.rename')} onClick={() => { setName(d.name); setEditing(true); }} />
-          {!self ? <Button size="sm" variant="danger" onClick={revoke}>{t('prefs.devices.revoke')}</Button> : null}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -201,6 +189,12 @@ export function DevicesSection() {
   const computer = useThisComputer();
   const now = useNow(30_000);
   const [selfId, setSelfId] = useState<string | null>(null);
+  // the devices bots work on, above the places signed in
+  const forBots = useDevicesPage();
+  const cloudItself = useDevicesCloud();
+  const [opened, setOpened] = useState<string | null>(null);
+  const [server, setServer] = useState<string | null>(null);
+  const back = useCallback(() => { setOpened(null); setServer(null); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -213,28 +207,34 @@ export function DevicesSection() {
   );
   const others = sorted.filter((d) => d.id !== selfId);
 
+  if (opened) return <DeviceDetail id={opened} onBack={back} onOpen={setOpened} />;
+  if (server) return <ServerDetail id={server} onBack={back} />;
+
   return (
     <div className="space-y-6">
-      <SettingsGroup
-        title={t('prefs.devices.paired')}
-        action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
-      >
-        {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
-        {!others.length ? (
-          <EmptyState
-            icon={Smartphone}
-            title={t('prefs.devices.none')}
-            body={computer.remote ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
-            action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
-          />
-        ) : null}
-        {!others.length ? (
-          <div className="flex flex-col items-center gap-1 px-4 pt-3 pb-4">
-            <div className="text-note text-muted">{t('prefs.devices.getApp')}</div>
-            <PhoneAppCodes size={64} />
-          </div>
-        ) : null}
-      </SettingsGroup>
+      {forBots ? <><WorkDevicesGroup onOpen={setOpened} /><OwnServersGroup onOpen={setServer} /></> : null}
+      {cloudItself ? <SignedInGroup selfId={cloudGateway()?.deviceId ?? null} now={now} /> : (
+        <SettingsGroup
+          title={t('prefs.devices.paired')}
+          action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
+        >
+          {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
+          {!others.length ? (
+            <EmptyState
+              icon={Smartphone}
+              title={t('prefs.devices.none')}
+              body={computer.remote ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
+              action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
+            />
+          ) : null}
+          {!others.length ? (
+            <div className="flex flex-col items-center gap-1 px-4 pt-3 pb-4">
+              <div className="text-note text-muted">{t('prefs.devices.getApp')}</div>
+              <PhoneAppCodes size={64} />
+            </div>
+          ) : null}
+        </SettingsGroup>
+      )}
       {computer.remote ? null : <ConnectionGroup />}
     </div>
   );

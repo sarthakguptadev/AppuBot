@@ -7,35 +7,25 @@
 // Markdown and a visual can show the source, text can wrap its lines, and words can be copied.
 import { useCallback, useEffect, useState } from 'react';
 export { viewerKind, type ViewerKind } from './viewerKind';
-import { create } from 'zustand';
 import type { FileAttachment } from '@appubot/protocol';
 import { parseCsv, fileTitle } from '@appubot/chat-core';
 import { viewerKind, type ViewerKind } from './viewerKind';
-import { Check, Code, Copy, Download, ExternalLink, FolderSearch, MessageCircle, WrapText } from '../../components/ui/icons';
-import { Button, Dialog, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { AlertCircle, Check, Code, Copy, Download, ExternalLink, FolderSearch, MessageCircle, WrapText } from '../../components/ui/icons';
+import { Button, Dialog, EmptyState, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
-import { dismissToast, pushToast } from '../../lib/store';
+import { pushToast } from '../../lib/store';
 import { ChatMarkdown } from '../chat/Markdown';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { PageViewerBody } from '../chat/PagePart';
 import { goToChat, type ChatRef } from '../library/library';
+import { closeFileViewer, useFileViewer } from './openedFile';
+export { closeFileViewer, useFileViewer };
 import { ClipPlayer } from './ClipPlayer';
-import { downloadRemoteFile, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
+import { downloadRemoteFile, useOpenedFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { t as tr, useT } from '../../lib/i18n';
-
-/**
- * `chat`: the message it was shared in, opened from a page of many chats' files (the Library): Go to chat. `page`: shown
- * in the Library's place rather than as a dialog; `from`: what opened it, focused again on close.
- */
-export const useFileViewer = create<{ file: FileAttachment | null; chat?: ChatRef; page?: boolean; from?: HTMLElement | null }>(() => ({ file: null }));
-export const closeFileViewer = (): void => {
-  const from = useFileViewer.getState().from;
-  useFileViewer.setState({ file: null, chat: undefined, page: undefined, from: undefined });
-  if (from) requestAnimationFrame(() => { if (from.isConnected) from.focus(); });
-};
 
 /** Open a file: in the app where the app can show it, else in its own app. */
 export function openInApp(f: FileAttachment, chat?: ChatRef, o?: { page?: boolean; from?: HTMLElement | null }): void {
@@ -48,36 +38,40 @@ const ROWS_MAX = 500;
 /** how long Copy shows it's done */
 const COPIED_MS = 1500;
 
-/** A text file's words, read from where its picture would come from ('' while a remote computer's is on its way). */
-function useText(src: string, on: boolean, attempt: number): { text: string | null; failed: boolean } {
+/** A file's bytes: a remote computer's are here already, this one's come from its address. */
+const read = (src: string, blob: Blob | null): Promise<Blob> =>
+  blob ? Promise.resolve(blob) : fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))));
+
+/** A text file's words (`src` is '' while a remote computer's file is on its way). */
+function useText(src: string, blob: Blob | null, on: boolean, attempt: number): { text: string | null; failed: boolean } {
   const [state, setState] = useState<{ text: string | null; failed: boolean }>({ text: null, failed: false });
   useEffect(() => {
     if (!on || !src) return;
     let alive = true;
     setState({ text: null, failed: false });
-    fetch(src).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).then(
+    read(src, blob).then((b) => b.text()).then(
       (text) => { if (alive) setState({ text, failed: false }); },
       () => { if (alive) setState({ text: null, failed: true }); },
     );
     return () => { alive = false; };
-  }, [src, on, attempt]);
+  }, [src, blob, on, attempt]);
   return state;
 }
 
 /** A PDF as a local address the window's own PDF reader can show (null while it is read; 'failed'). */
-function usePdf(src: string, attempt: number): string | null | 'failed' {
+function usePdf(src: string, blob: Blob | null, attempt: number): string | null | 'failed' {
   const [url, setUrl] = useState<string | null | 'failed'>(null);
   useEffect(() => {
     if (!src) return;
     let alive = true;
     let made = '';
     setUrl(null);
-    fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(
+    read(src, blob).then(
       (b) => { if (!alive) return; made = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); setUrl(made); },
       () => { if (alive) setUrl('failed'); },
     );
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [src, attempt]);
+  }, [src, blob, attempt]);
   return url;
 }
 
@@ -109,14 +103,12 @@ export function useViewer(file: FileAttachment | null) {
   const [wrap, setWrap] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const id = file?.id;
-  useEffect(() => { setRaw(false); setText(null); setAttempt(0); }, [id]);
-  const onFailed = useCallback(() => {
-    if (!file) return;
-    const toast = `viewer-failed-${file.id}`;
-    pushToast({ id: toast, level: 'error', title: tr('files.viewer.openFailed', { name: fileTitle(file) }), actions: [{ label: tr('files.viewer.retry'), primary: true, onClick: () => { dismissToast(toast); setAttempt((n) => n + 1); } }] });
-  }, [file]);
-  return { raw, setRaw, wrap, setWrap, text, setText, attempt, onFailed };
+  useEffect(() => { setRaw(false); setText(null); setAttempt(0); setFailed(false); }, [id]);
+  const retry = useCallback(() => { setFailed(false); setAttempt((n) => n + 1); }, []);
+  const onFailed = useCallback(() => setFailed(true), []);
+  return { raw, setRaw, wrap, setWrap, text, setText, attempt, failed, retry, onFailed };
 }
 export type ViewerState = ReturnType<typeof useViewer>;
 
@@ -153,19 +145,18 @@ export function ViewerTools({ kind, v, className }: { kind: ViewerKind; v: Viewe
 /** the viewer's body; `box`: its size (a dialog's most, or the page's whole panel) */
 export function ViewerBody({ f, kind, v, box }: { f: FileAttachment; kind: ViewerKind; v: ViewerState; box: string }) {
   const t = useT();
-  const src = useFileSrc(f);
   const words = kind === 'markdown' || kind === 'table' || kind === 'text' || (kind === 'page' && v.raw);
-  const { text, failed } = useText(src, words, v.attempt);
-  const pdf = usePdf(kind === 'pdf' ? src : '', v.attempt);
+  const { src, blob, failed: missing } = useOpenedFile(f, { on: kind !== 'page' || v.raw, bytes: words || kind === 'pdf', attempt: v.attempt });
+  const { text, failed } = useText(src, blob, words, v.attempt);
+  const pdf = usePdf(kind === 'pdf' ? src : '', blob, v.attempt);
   const { setText, onFailed } = v;
   useEffect(() => { setText(words ? text : null); }, [text, words, setText]);
-  const broken = failed || pdf === 'failed';
+  const broken = missing || failed || pdf === 'failed';
   useEffect(() => { if (broken) onFailed(); }, [broken, onFailed]);
-  const plain = (s: string) => <pre className={cn('selectable overflow-auto px-5 py-4 font-mono text-[12.5px] leading-[1.55] text-fg', v.wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre', box)}>{s}</pre>;
+  const plain = (s: string) => <pre className={cn('selectable overflow-auto px-5 py-4 font-mono text-ui text-fg', v.wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre', box)}>{s}</pre>;
   if (kind === 'page' && !v.raw) return <PageViewerBody file={f} title={fileTitle(f)} />;
-  // the toast says so, with Try again
-  if (broken) return <div className={cn('flex-1', box)} />;
-  // a remote computer's file that isn't here yet (a big one comes only when asked for)
+  if (broken || v.failed) return <EmptyState icon={AlertCircle} title={t('files.viewer.openFailed', { name: fileTitle(f) })} action={<Button size="sm" onClick={v.retry}>{t('files.viewer.retry')}</Button>} className={cn('min-h-60', box)} />;
+  // a remote computer's file on its way
   if (!src || (words && text === null) || (kind === 'pdf' && pdf === null)) {
     return <div className="flex h-60 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>;
   }
@@ -193,8 +184,8 @@ export function FileViewer() {
       onClose={closeFileViewer}
       size="xl"
       title={file ? fileTitle(file) : ''}
-      headerAction={kind ? <div className="-mt-1 flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-8 place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
-      bodyClassName="p-0!"
+      headerAction={kind ? <div className="flex items-center gap-1"><ViewerTools kind={kind} v={v} className="grid size-control place-items-center rounded-full text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg" /></div> : null}
+      bodyClassName="overflow-y-auto p-0! [scrollbar-gutter:auto]"
       footer={file ? (
         <>
           {chat ? <Button size="sm" variant="ghost" icon={MessageCircle} onClick={() => void goToChat(chat)}>{t('library.goToChat')}</Button> : null}

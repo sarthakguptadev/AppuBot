@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
 import { onLocaleChange } from '@appubot/chat-core';
 import { createAgentRuntime } from '@appubot/agent-runtime';
-import { computerUseSupported } from '@appubot/protocol';
+import { CLOUD_SIGNED_IN_LINK, computerUseSupported } from '@appubot/protocol';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
@@ -23,7 +23,7 @@ import { agentCursorSupported, createAgentCursorHost } from './electron/agentCur
 import { createControlBarHost } from './electron/controlBar';
 import { decodeAudio } from './electron/audioDecode';
 import { ANALYTICS, VERSION_POLICY_URL, createAppUpdaterHost } from './electron/appUpdater';
-import { registerDeepLinks } from './electron/deeplinks';
+import { ownLink, registerDeepLinks, schemePlan } from './electron/deeplinks';
 import { setCloudLinksCore } from './electron/cloudLinks';
 import { createInputWatchHost } from './electron/inputWatch';
 import { openExternalSafe, openInTerminal, registerIpc } from './electron/ipc';
@@ -79,6 +79,9 @@ if (process.platform === 'win32') app.setAppUserModelId(BUNDLE_ID);
 /** macOS permissions whose stale entry was already dropped this run (requestCuaPermissions) */
 const tccReset = new Set<'accessibility' | 'screenRecording'>();
 process.env.APPUBOT_VERSION = app.getVersion();
+/** the scheme of the links this build answers (deeplinks.ts); the preload hands it to the window */
+const LINK_SCHEME = schemePlan(app.isPackaged, process.platform).scheme;
+process.env.APPUBOT_LINK_SCHEME = LINK_SCHEME;
 // An isolated instance (dev harness) gets its own Electron profile, and with it its own single-instance lock.
 if (process.env.APPUBOT_DATA_DIR) app.setPath('userData', join(process.env.APPUBOT_DATA_DIR, 'electron'));
 
@@ -329,6 +332,7 @@ async function main(): Promise<void> {
     // dev only: a fake AppuBot Cloud backend in this process, never in the packaged app
     ...(!app.isPackaged && process.env.APPUBOT_CLOUD_FAKE ? { cloudFake: { state: process.env.APPUBOT_CLOUD_FAKE } } : {}),
     ...(process.env.APPUBOT_CLOUD_URL ? { cloudBackendUrl: process.env.APPUBOT_CLOUD_URL } : {}),
+    cloudSignInReturn: ownLink(CLOUD_SIGNED_IN_LINK, LINK_SCHEME),
     // pairing a phone and AppuBot Connect need this computer signed in to AppuBot (dev scripts that pair without an
     // account: APPUBOT_PAIR_WITHOUT_ACCOUNT=1, never in the packaged app)
     accountRequired: app.isPackaged || process.env.APPUBOT_PAIR_WITHOUT_ACCOUNT !== '1',

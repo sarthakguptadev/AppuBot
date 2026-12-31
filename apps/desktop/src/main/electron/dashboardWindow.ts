@@ -15,6 +15,8 @@ let board: BrowserWindow | null = null;
 
 /** the page's 38px header: the system's window buttons sit in it (Windows, Linux) */
 const HEADER = 38;
+/** the middle of that bar's words, where macOS's traffic lights go */
+export const DASHBOARD_LIGHTS = 21;
 export const DASHBOARD_WINDOW = { width: 1180, height: 780, minWidth: 900, minHeight: 480 } as const;
 
 export function dashboardWindow(): BrowserWindow | null { return board && !board.isDestroyed() ? board : null; }
@@ -53,7 +55,7 @@ export function openDashboardWindow(): BrowserWindow {
     ...(process.platform === 'darwin'
       ? {
         titleBarStyle: 'hiddenInset' as const,
-        trafficLightPosition: windowButtonsAt(),
+        trafficLightPosition: windowButtonsAt(1, DASHBOARD_LIGHTS),
         vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {

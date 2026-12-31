@@ -9,6 +9,7 @@ import { create } from 'zustand';
 import { Copy } from './icons';
 import { MenuPanel, type MenuItems } from './Menu';
 import { isEditable, menuPoint, mergeSections, placeAt, takeContextMenu } from './contextMenuEvents';
+import { watchLongPress } from './longPress';
 import { shortcut } from '../../lib/platform';
 import { t } from '../../lib/i18n';
 
@@ -50,9 +51,11 @@ export function ContextMenuHost() {
     };
     const close = () => closeContextMenu();
     window.addEventListener('contextmenu', onContext);
+    const noPress = watchLongPress();
     window.addEventListener('blur', close);
     window.addEventListener('resize', close);
     return () => {
+      noPress();
       window.removeEventListener('contextmenu', onContext);
       window.removeEventListener('blur', close);
       window.removeEventListener('resize', close);

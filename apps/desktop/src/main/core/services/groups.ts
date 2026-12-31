@@ -20,6 +20,7 @@ import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_
 import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+import { resting } from '../memberAccess';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
@@ -62,7 +63,10 @@ export class GroupsService {
       // a bot that is gone leaves its groups
       if (ev.event === 'bot.deleted') {
         const { id } = ev.payload as { id: string };
-        for (const g of this.list()) if (g.botIds.includes(id)) this.save({ ...g, botIds: g.botIds.filter((b) => b !== id), ...(g.leadId === id ? { leadId: undefined } : {}), updatedAt: Date.now() });
+        for (const g of this.list()) if (g.botIds.includes(id)) {
+          this.ctx.s.past?.leftGroup(g.id, [id]);
+          this.save({ ...g, botIds: g.botIds.filter((b) => b !== id), ...(g.leadId === id ? { leadId: undefined } : {}), updatedAt: Date.now() });
+        }
         // its turns, running or waiting, go with it, so the rooms carry on
         const rooms = new Set<string>();
         for (const [k, p] of [...this.pending.entries()]) if (p.botId === id) { this.pending.delete(k); rooms.add(p.groupId); this.setWorking(p.groupId, id, false); }
@@ -142,6 +146,7 @@ export class GroupsService {
       if (patch.modelId !== undefined) { if (patch.modelId) next.modelId = patch.modelId; else delete next.modelId; }
       if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
     }
+    this.ctx.s.past?.leftGroup(g.id, g.botIds.filter((b) => !botIds.includes(b)));
     // a bot that left keeps its thread for the group (history), but no longer works on it
     return this.save(next);
   }
@@ -157,6 +162,7 @@ export class GroupsService {
       try { rmSync(this.path(g.id, c.id), { force: true }); } catch { /* ignore */ }
     }
     this.ctx.store.groups.update((l) => l.filter((x) => x.id !== g.id));
+    this.ctx.s.past?.forgetGroup(g.id);
     this.ctx.bus.emit('group.removed', { id });
     return { ok: true };
   }
@@ -175,6 +181,12 @@ export class GroupsService {
       this.files.set(chatId, f);
     }
     return f;
+  }
+
+  /** every bot that wrote in a group, in any of its threads */
+  writers(id: string): string[] {
+    const g = this.require(id);
+    return [...new Set(groupChats(g).flatMap((c) => this.file(g.id, c.id).get()).flatMap((m) => (m.from.kind === 'bot' && m.from.botId ? [m.from.botId] : [])))];
   }
 
   history(id: string, o: { chatId?: string; before?: number; limit?: number } = {}): { messages: GroupMessage[]; hasMore: boolean } {
@@ -623,6 +635,11 @@ export class GroupsService {
     const chatIds = [...new Set(mine.map(([, p]) => p.chatId))];
     if (mine.length || queued) for (const c of chatIds.length ? chatIds : [currentGroupChat(g).id]) this.note(this.require(id), c, t('telegram.reply.stopped'));
     return { ok: true };
+  }
+
+  /** Someone was removed: the groups with a bot of theirs nobody else uses go quiet. */
+  async peopleChanged(): Promise<void> {
+    for (const g of this.list()) if (g.botIds.some((id) => resting(this.ctx, this.ctx.s.bots.get(id)))) await this.stop(g.id);
   }
 
   /** Whether a thread is a bot's thread for a group (the apps show it with the group's name). */

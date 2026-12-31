@@ -12,6 +12,8 @@ import { PROTOCOL_VERSION } from '@appubot/protocol';
 
 const localCalls: { method: string; params: unknown }[] = [];
 const wireAsks: Record<string, unknown>[] = [];
+const loads: boolean[] = [];
+let fileAnswer: { status: number; code: string } | null = null;
 let ticketAnswer: Record<string, unknown> = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
 
 vi.mock('../../lib/native', () => ({
@@ -20,6 +22,7 @@ vi.mock('../../lib/native', () => ({
     brainWire: async (req: Record<string, unknown>) => {
       wireAsks.push(req);
       if (req.op === 'ticket') return ticketAnswer;
+      if (req.op === 'fetch' && fileAnswer) return { status: fileAnswer.status, type: 'application/json', bytes: new TextEncoder().encode(JSON.stringify({ error: { code: fileAnswer.code } })) };
       if (req.op === 'fetch') return { status: 200, type: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]) };
       return { error: { code: 'bad_request', message: 'no' } };
     },
@@ -46,8 +49,10 @@ vi.mock('../../lib/gateway', async (orig) => {
 });
 vi.mock('./cloudAccount', async (orig) => {
   const real = await orig<typeof import('./cloudAccount')>();
-  return { ...real, loadCloud: async () => real.useCloud.getState().view, cloudConnection: async () => null, pairCloud: async () => false };
+  return { ...real, loadCloud: async (refresh?: boolean) => { loads.push(refresh === true); return real.useCloud.getState().view; }, cloudConnection: async () => null, pairCloud: async () => false };
 });
+
+const helloBot = { id: 'b1', name: 'Ada', providerId: 'appubot', shape: 'circle', color: '#000', workspace: '', effort: 'medium', fast: false, computerUse: false, pinned: false, appsOff: [], autoApprove: false };
 
 /** the brain's socket, played by the test */
 class FakeSocket {
@@ -64,16 +69,21 @@ class FakeSocket {
   hello() {
     this.onmessage?.({ data: JSON.stringify({
       type: 'hello', ok: true, serverVersion: 'cloud', protocolVersion: PROTOCOL_VERSION, deviceId: 'dev_mac1', role: 'owner', seq: 3, bootId: 'b', features: ['batch', 'brain'],
-      snapshot: { bots: [{ id: 'b1', name: 'Ada', providerId: 'appubot', shape: 'circle', color: '#000', workspace: '', effort: 'medium', fast: false, computerUse: false, pinned: false, appsOff: [], autoApprove: false }], threads: [], providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
+      snapshot: { bots: [helloBot], threads: [], providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
     }) });
   }
 }
 (globalThis as { WebSocket?: unknown }).WebSocket = FakeSocket;
 
+import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { cloudFileBlob, forgetCloud, switchComputer, useCloudLink } from './cloudClient';
+import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
+import { fileBytes } from './remoteFiles';
+import { applyEvent } from '../../lib/events';
+import { useDeletedFiles } from '../../lib/deletedFiles';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -120,6 +130,37 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     expect(wireAsks).toContainEqual(expect.objectContaining({ op: 'fetch', path: '/files/f_2?download=1' }));
   });
 
+  it('a file in its chats is read from its gateway, a shared plan’s from that plan’s, with no pairing', async () => {
+    const file = (id: string) => ({ id, name: 'Page.jpg', url: `/files/${id}`, size: 4 });
+    useCloud.setState({ view: { ...shared, brain: true, brainWire: true } as never, supported: true });
+    for (const [team, id] of [[undefined, 'f_own'], ['acc_sam', 'f_sam']] as const) {
+      await switchComputer('cloud', team);
+      await tick(); await tick();
+      FakeSocket.all.at(-1)!.hello();
+      expect([...await fileBytes(file(id))]).toEqual([137, 80, 78, 71]);
+      expect(wireAsks).toContainEqual({ op: 'fetch', ...(team ? { account: team } : {}), path: `/files/${id}?download=1`, method: 'GET' });
+    }
+  });
+
+  it('a file it says was deleted is known as that cloud’s deleted one; one that only can’t be had is not', async () => {
+    useCloud.setState({ view: { ...shared, brain: true, brainWire: true } as never, supported: true });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    const known = () => [...useDeletedFiles.getState().files];
+    const ask = async (id: string, status: number, code: string) => { fileAnswer = { status, code }; await expect(fileBytes({ id, name: 'a.png', url: `/files/${id}` })).rejects.toThrow(); };
+    await ask('f_soon', 404, 'not_found');
+    await ask('f_shut', 403, 'forbidden');
+    await ask('f_down', 502, 'internal');
+    expect(known()).toEqual([]);
+    await ask('f_gone', 404, 'deleted');
+    await expect(cloudFileBlob(gateway(), { id: 'f_page', name: 'a.html' })).rejects.toThrow();
+    applyEvent('files.deleted', { ids: ['f_told', 'f_gone'] });
+    expect(known()).toEqual(['team-acc_sam:f_gone', 'team-acc_sam:f_page', 'team-acc_sam:f_told']);
+    fileAnswer = null;
+  });
+
   it('its copy is saved as a computer’s is when the window leaves it', async () => {
     useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
     await switchComputer('cloud');
@@ -142,11 +183,187 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     ticketAnswer = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
   });
 
+  it('its payment on hold: it still comes on screen, asks once, and connects by itself when the plan is back', async () => {
+    const account = (status: string) => ({ id: 'acc', email: 'a@b.c', status: status === 'on_hold' ? 'on_hold' : 'active', subscription: { status, plan: 'pro' } });
+    ticketAnswer = { error: { code: 'brain_off', message: 'The cloud brain isn’t on.' } };
+    useCloud.setState({ view: { signedIn: true, paired: false, readAt: 1, account: account('on_hold'), computer: { state: 'none', noticeSeq: 0 } } as never, supported: true });
+    await switchComputer('cloud');
+    expect(useCloudLink.getState().computer).toBe('cloud');
+    await tick(); await tick();
+    expect(useCloudLink.getState()).toMatchObject({ conn: 'unauthorized', ready: false });
+    expect(wireAsks.filter((a) => a.op === 'ticket')).toHaveLength(1);
+    ticketAnswer = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
+    useCloud.setState({ view: { signedIn: true, paired: false, readAt: 2, account: account('active'), computer: { state: 'none', noticeSeq: 0 }, brain: true, brainWire: true } as never });
+    await tick(); await tick();
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    expect(useCloudLink.getState()).toMatchObject({ ready: true, conn: 'connected' });
+  });
+
+  const shared = { signedIn: true, paired: false, readAt: 1, teams: [{ team: { id: 'acc_sam', name: 'Sam' }, computer: { state: 'stopped', noticeSeq: 0 }, paired: true, brain: true }] };
+
+  describe('the first time it is on screen here', () => {
+    const own = { signedIn: true, paired: false, brain: true, brainWire: true };
+    const kept = new Map<string, string>();
+    const before = (globalThis as { localStorage?: unknown }).localStorage;
+    beforeEach(() => {
+      kept.clear();
+      (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } };
+      setState({ modal: null });
+    });
+    afterEach(() => { (globalThis as { localStorage?: unknown }).localStorage = before; setState({ modal: null }); });
+
+    it('it is welcomed, and never again', async () => {
+      useCloud.setState({ view: own as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+      setState({ modal: null });
+      await switchComputer('local');
+      await switchComputer('cloud');
+      expect(getState().modal).toBeNull();
+    });
+
+    it('a shared plan’s is welcomed by its name, on its own', async () => {
+      useCloud.setState({ view: { ...shared, ...own } as never, supported: true });
+      await switchComputer('cloud');
+      setState({ modal: null });
+      await switchComputer('cloud', 'acc_sam');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome', teamName: 'Sam' });
+    });
+
+    it('one stopped by its payment waits until it works', async () => {
+      useCloud.setState({ view: { ...own, account: { id: 'acc', email: 'a@b.c', status: 'on_hold', subscription: { status: 'on_hold', plan: 'pro' } }, computer: { state: 'none', noticeSeq: 0 } } as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toBeNull();
+      await switchComputer('local');
+      useCloud.setState({ view: own as never, supported: true });
+      await switchComputer('cloud');
+      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
+    });
+  });
+
+  it('a shared plan’s cloud: a ticket and files naming its account, no pairing, kept under its own copy', async () => {
+    useCloud.setState({ view: shared as never, supported: true });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: 'acc_sam' });
+    expect(wireAsks[0]).toEqual({ op: 'ticket', account: 'acc_sam' });
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
+    await cloudFileBlob(gateway(), { id: 'f_2', name: 'a.png' });
+    expect(wireAsks).toContainEqual(expect.objectContaining({ op: 'fetch', account: 'acc_sam', path: '/files/f_2?download=1' }));
+    // its computer on demand is asked for by its account, and its credits over its own connection
+    expect(localCalls).toContainEqual({ method: 'cloudAccount.sandbox', params: { team: 'acc_sam' } });
+    expect(localCalls.some((c) => c.method === 'cloudAccount.credits')).toBe(false);
+    expect(FakeSocket.all.at(-1)!.sent).toContainEqual(expect.objectContaining({ method: 'credits.get' }));
+    await switchComputer('local');
+    expect(localCalls).toContainEqual({ method: 'cloudAccount.cacheSet', params: expect.objectContaining({ team: 'acc_sam' }) });
+  });
+
+  it('the person’s own cloud and a shared plan’s are two: each switch opens a socket with its own ticket', async () => {
+    useCloud.setState({ view: { ...shared, brain: true, brainWire: true } as never, supported: true });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    await switchComputer('cloud');
+    await tick(); await tick();
+    expect(wireAsks.filter((a) => a.op === 'ticket')).toEqual([{ op: 'ticket', account: 'acc_sam' }, { op: 'ticket' }]);
+    expect(useCloudLink.getState().team).toBeUndefined();
+    expect(FakeSocket.all[0]!.readyState).toBe(3);
+  });
+
+  it('taken off the plan while its cloud is on screen: the account is asked why, it is said, and the window goes back', async () => {
+    useCloud.setState({ view: shared as never, supported: true, busy: {} });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    const off = watchCloudCopies();
+    loads.length = 0;
+    resetSaid();
+    FakeSocket.all.at(-1)!.onmessage?.({ data: JSON.stringify({ type: 'hello', ok: false, code: 'revoked', error: 'You’re no longer on this account.' }) });
+    await tick();
+    expect(loads).toEqual([true]);
+    useCloud.setState({ view: { signedIn: true, paired: false, readAt: 2, teams: [] } as never });
+    await tick();
+    expect(activeComputer()).toBe('local');
+    expect(useSaid.getState().list.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
+    // its plan ended (still listed, its bots no longer in the cloud): the same
+    useCloud.setState({ view: shared as never });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    useCloud.setState({ view: { ...shared, readAt: 3, teams: [{ ...shared.teams[0], brain: undefined }] } as never });
+    await tick();
+    expect(activeComputer()).toBe('local');
+    // with a plan of their own: on to its cloud
+    const own = { ...shared, brain: true, brainWire: true, account: { id: 'acc', email: 'a@b.co', createdAt: 0, signupsOpen: true, subscription: { status: 'active', plan: 'pro' } } };
+    useCloud.setState({ view: own as never });
+    await switchComputer('cloud', 'acc_sam');
+    await tick(); await tick();
+    useCloud.setState({ view: { ...own, readAt: 4, teams: [] } as never });
+    await tick(); await tick();
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: undefined });
+    off();
+  });
+
   it('without the gateway, the brain’s own frames as before: no ticket is asked for', async () => {
     useCloud.setState({ view: { signedIn: true, paired: false, brain: true } as never, supported: true });
     await switchComputer('cloud');
     await tick(); await tick();
     expect(wireAsks).toHaveLength(0);
     expect(FakeSocket.all).toHaveLength(0);
+  });
+});
+
+describe('the brain connected before the window asks for it', () => {
+  const view = () => useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+
+  it('is the window’s own client, one socket, with its hello and what came since', async () => {
+    const up = openBrainEarly();
+    await tick(); await tick();
+    const ws = FakeSocket.all.at(-1)!;
+    ws.hello();
+    expect(await up).toBe(true);
+    ws.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'bot.updated', seq: 4, payload: { ...helloBot, id: 'b2', name: 'Bo' } }) });
+    expect(getState().bots).toEqual([]);
+    view();
+    await switchComputer('cloud');
+    await tick();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(wireAsks.filter((a) => a.op === 'ticket')).toHaveLength(1);
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', ready: true, conn: 'connected' });
+    expect(getState().conn).toBe('connected');
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada', 'Bo']);
+  });
+
+  it('still on its way when the window takes it: the hello fills the window as it comes', async () => {
+    const up = openBrainEarly();
+    view();
+    await switchComputer('cloud');
+    await tick(); await tick();
+    expect(getState().bots).toEqual([]);
+    FakeSocket.all.at(-1)!.hello();
+    expect(await up).toBe(true);
+    await tick();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
+  });
+
+  it('refused, or not wanted after all, it is closed and the window opens its own', async () => {
+    ticketAnswer = { error: { code: 'brain_off', message: 'off', status: 403 } };
+    expect(await openBrainEarly()).toBe(false);
+    ticketAnswer = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
+    void openBrainEarly();
+    await tick(); await tick();
+    const first = FakeSocket.all.at(-1)!;
+    closeBrainEarly();
+    expect(first.readyState).toBe(3);
+    view();
+    await switchComputer('cloud');
+    await tick(); await tick();
+    expect(FakeSocket.all.at(-1)).not.toBe(first);
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
   });
 });

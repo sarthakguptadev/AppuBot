@@ -1,6 +1,6 @@
 // What each kind of Dashboard card shows inside its frame (DashboardView.tsx draws the frame).
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
-import { Link01Icon } from '@hugeicons/core-free-icons';
+import { Link } from 'lucide';
 import { DashboardChartSchema, chartFromText, type DashboardCard } from '@appubot/protocol';
 import { Check } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
@@ -9,6 +9,7 @@ import { fileUrl } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { Chart, ChartGuard } from '../../components/charts/charts';
 import { formatNumber } from './dashboardLayout';
+import { BlankBody } from './blankBody';
 import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
 
@@ -16,7 +17,7 @@ export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
     case 'number': return <NumberBody data={card.data} />;
     case 'chart': return <ChartGuard><Chart data={card.data} title={card.title} tall={card.h > 1} /></ChartGuard>;
-    case 'note': return <NoteBody text={card.data.text} />;
+    case 'note': return card.data.blank ? <BlankBody text={card.data.text} blank={card.data.blank} /> : <NoteBody text={card.data.text} />;
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;
     case 'progress': return <ProgressBody data={card.data} />;
@@ -33,7 +34,7 @@ export function CardBody({ card }: { card: DashboardCard }) {
   }
 }
 
-const LINK_MARK = { '--dash-link-mark': `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'>${(Link01Icon as unknown as [string, { d: string }][]).map(([, a]) => `<path d='${a.d}'/>`).join('')}</svg>`)}")` } as CSSProperties;
+const LINK_MARK = { '--dash-link-mark': `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'>${Link.map(([, a]) => `<path d='${a.d}'/>`).join('')}</svg>`)}")` } as CSSProperties;
 
 /** a note in the chat's Markdown, cut off at the card's foot; a picture in it is a link to it, never drawn */
 function NoteBody({ text }: { text: string }) {
@@ -59,15 +60,17 @@ function NumberBody({ data }: { data: Extract<DashboardCard, { kind: 'number' }>
   const caption = data.caption ?? data.change;
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <span dir="auto" className="w-full truncate text-[18px] leading-[1.1] font-semibold tabular-nums text-fg">{data.unit ? `${value} ${data.unit}` : value}</span>
-      {caption ? <p dir="auto" className="w-full text-[12px] leading-4 break-words text-fg-2">{caption}</p> : null}
+      <span dir="auto" className="w-full truncate text-title font-semibold tabular-nums text-fg">{data.unit ? `${value} ${data.unit}` : value}</span>
+      {caption ? <p dir="auto" className="w-full text-note break-words text-fg-2">{caption}</p> : null}
     </div>
   );
 }
 
+const FIGURE = /^[+\-−]?\p{Sc}?[\d.,]+\s?(%|\p{Sc}|[KMB])?$/u;
+
 function TableBody({ data }: { data: Extract<DashboardCard, { kind: 'table' }>['data'] }) {
-  // a column of numbers lines up at its end, its heading too
-  const numeric = data.columns.map((_, j) => data.rows.length > 0 && data.rows.every((r) => typeof r[j] === 'number' || r[j] === undefined));
+  // a column of numbers (money and percents written out too) lines up at its end, its heading too
+  const numeric = data.columns.map((_, j) => data.rows.length > 0 && data.rows.every((r) => typeof r[j] === 'number' || r[j] === undefined || FIGURE.test(r[j])));
   return (
     <div className="dash-scroll -mx-1 h-full overflow-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
@@ -142,7 +145,7 @@ function ImageBody({ data }: { data: Extract<DashboardCard, { kind: 'image' }>['
   return (
     <img
       src={fileUrl(data.url)} alt={data.alt ?? ''} draggable={false}
-      className={cn('squircle h-full w-full rounded-[12px]', data.fit === 'contain' ? 'object-contain' : 'object-cover')}
+      className={cn('squircle h-full w-full rounded-[var(--dash-r-in)]', data.fit === 'contain' ? 'object-contain' : 'object-cover')}
     />
   );
 }

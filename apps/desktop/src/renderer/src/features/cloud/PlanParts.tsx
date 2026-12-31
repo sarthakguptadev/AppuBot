@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle, Cloud, Laptop, Info, Server } from '../../components/ui/icons';
 import { teamTint } from '@appubot/chat-core';
-import { Icon, LogoMark, SETTINGS_CARD, cn } from '../../components/ui';
+import { Icon, LogoMark, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, cn } from '../../components/ui';
 
 /*
- * The pieces the Billing popup and Settings › Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
+ * The pieces Settings › Billing and Settings › Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
  * a card per plan): every computer has a tile (a cloud for a cloud computer, your own on the quiet
  * fill, a team's tinted with its colour; a laptop for this Mac), a team itself AppuBot's mark on its colour, every plan is a card (a coloured band when something needs
  * the person, the head with the tile, name, badges and one action, then a strip of facts with meters), and plain
@@ -75,7 +75,7 @@ export function MacTile({ size = 40 }: { size?: number }) {
 
 /** A small square for a row's icon (payments, invoices, start a team). */
 export function RowIcon({ children }: { children: ReactNode }) {
-  return <span aria-hidden className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
+  return <span aria-hidden className="ab-pill flex size-[32px] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">{children}</span>;
 }
 
 export type BandTone = 'danger' | 'warning' | 'neutral';
@@ -88,7 +88,7 @@ const BAND: Record<BandTone, string> = {
 /** The coloured line across a plan card's top when something needs the person, with its one fix. */
 export function Band({ tone, children, action }: { tone: BandTone; children: ReactNode; action?: ReactNode }) {
   return (
-    <div role={tone === 'neutral' ? undefined : 'alert'} className={cn('flex items-center gap-2.5 px-4 py-2.5 text-copy leading-5', BAND[tone])}>
+    <div role={tone === 'neutral' ? undefined : 'alert'} className={cn('flex items-center gap-2.5 px-4 py-2.5 text-copy', BAND[tone])}>
       <Icon icon={tone === 'neutral' ? Info : AlertTriangle} size={15} className="shrink-0" />
       <span className="min-w-0 flex-1">{children}</span>
       {action ? <span className="shrink-0">{action}</span> : null}
@@ -111,13 +111,13 @@ export interface Fact {
 export function Facts({ items }: { items: Fact[] }) {
   if (!items.length) return null;
   return (
-    <div className={cn('grid border-t border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]', COLS[Math.min(items.length, 4)])}>
+    <div className={cn('plan-facts grid border-t border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]', COLS[Math.min(items.length, 4)])}>
       {items.map((f) => (
         <div key={f.label} className="min-w-0 px-4 py-3 not-first:border-s not-first:border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]">
-          <p className="text-note leading-4 text-muted">{f.label}</p>
-          <p className={cn('mt-1 truncate text-copy leading-5 font-semibold tabular-nums', f.tone === 'danger' ? 'text-danger' : f.tone === 'warning' ? 'text-warning' : 'text-fg')}>{f.value}</p>
+          <p className="text-note text-muted">{f.label}</p>
+          <p className={cn('mt-1 truncate text-copy font-medium tabular-nums', f.tone === 'danger' ? 'text-danger' : f.tone === 'warning' ? 'text-warning' : 'text-fg')}>{f.value}</p>
           {f.meter !== undefined ? <Meter value={f.meter} accent={f.accent} className="mt-2" /> : null}
-          {f.sub ? <div className="mt-1 text-note leading-4 text-muted tabular-nums">{f.sub}</div> : null}
+          {f.sub ? <div className="mt-1 text-note text-muted tabular-nums">{f.sub}</div> : null}
         </div>
       ))}
     </div>
@@ -141,32 +141,32 @@ export function PlanCardBox({ id, band, tile, title, badges, line, actions, fact
   band?: ReactNode; tile: ReactNode; title: ReactNode; badges?: ReactNode; line?: ReactNode; actions?: ReactNode; facts?: Fact[]; children?: ReactNode; className?: string;
 }) {
   return (
-    <article id={id} className={cn(SETTINGS_CARD, '@container', id && 'scroll-mt-4', className)}>
+    <section id={id} className={cn(SETTINGS_CARD, '@container', id && 'scroll-mt-4', className)}>
       {band}
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
           {tile}
           <div className="min-w-0">
-            <h3 className="flex flex-wrap items-center gap-2 text-lead leading-5 font-semibold text-fg">{title}{badges}</h3>
-            {line ? <p className="mt-0.5 text-copy leading-5 text-muted">{line}</p> : null}
+            <h3 className="flex flex-wrap items-center gap-2 text-lead font-semibold text-fg">{title}{badges}</h3>
+            {line ? <p className="mt-0.5 text-copy text-muted">{line}</p> : null}
           </div>
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
       {facts?.length ? <Facts items={facts} /> : null}
       {children}
-    </article>
+    </section>
   );
 }
 
 /** A plain row that links somewhere: an icon or tile, a title and a line, its action at the right. */
 export function LinkRow({ lead, title, description, action }: { lead: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       {lead}
       <div className="min-w-0 flex-1">
-        <p className="text-copy leading-5 font-medium text-fg">{title}</p>
-        {description ? <p className="text-ui leading-5 text-muted">{description}</p> : null}
+        <p className={SETTINGS_ROW_TITLE}>{title}</p>
+        {description ? <p className={SETTINGS_ROW_DESCRIPTION}>{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>

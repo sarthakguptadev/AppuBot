@@ -186,7 +186,7 @@ describe('the cloud notice counter', () => {
     const ctx = {
       deps: { cloud: { publicUrl: '', controlToken: '', backendUrl: '', backendToken: '', maxLiveSessions: 3 }, nativeNotify: async () => ({ shown: false, error: 'headless' }) },
       bus: { emit: (_: string, p: { title: string }) => { inApp.push(p.title); } },
-      s: { settings: { get: () => ({ notifications: { desktop: true } }) }, threads: { get: () => undefined }, push: { notice: (n: unknown) => pushed.push(n) } },
+      s: { settings: { get: () => ({ notifications: { desktop: true } }) }, threads: { get: () => undefined }, bots: { get: () => undefined }, push: { notice: (n: unknown) => pushed.push(n) } },
       log: { warn: () => undefined, info: () => undefined },
     } as unknown as CoreCtx;
     const cloud = new NotificationsService(ctx);

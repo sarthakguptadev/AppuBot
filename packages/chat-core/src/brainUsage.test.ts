@@ -16,17 +16,16 @@ function free(o: { endsIn?: number; messages?: number; storage?: number; compute
 }
 
 describe('brainMeters', () => {
-  it('a free plan: the week, the computer, storage and both message caps', () => {
+  it('a free plan: the week and storage; messages and computer time are never counted', () => {
     const m = brainMeters(free(), NOW);
-    expect(m.map((x) => x.id)).toEqual(['freeWeek', 'computer', 'storage', 'messages', 'ai']);
-    expect(m.find((x) => x.id === 'computer')).toMatchObject({ used: 25 * 60_000, cap: 60 * 60_000 });
+    expect(m.map((x) => x.id)).toEqual(['freeWeek', 'storage']);
     expect(m.find((x) => x.id === 'storage')).toMatchObject({ left: 80, tone: 'ok' });
   });
-  it('a paid plan has no week or counted computer time', () => {
+  it('a paid plan has no week', () => {
     const s = free();
     s.plan = 'pro';
     s.caps = { ...s.caps!, cloudEndsAt: null, computerMsLeft: null, aiMessagesPerDay: null };
-    expect(brainMeters(s, NOW).map((x) => x.id)).toEqual(['storage', 'messages']);
+    expect(brainMeters(s, NOW).map((x) => x.id)).toEqual(['storage']);
   });
   it('nothing while the brain is off', () => {
     expect(brainMeters({ enabled: false, plan: null, caps: null, usage: null, home: null }, NOW)).toEqual([]);
@@ -43,9 +42,13 @@ describe('brainOffer', () => {
     expect(brainOffer({ status: free({ endsIn: -1 }) }, NOW)).toEqual({ kind: 'ended' });
     expect(brainOffer({ status: free(), error: 'free_ended' }, NOW)).toEqual({ kind: 'ended' });
   });
+  it('a plan chosen since ends the notice about the week before it', () => {
+    const notice = { v: 1, code: 'free_ended', at: NOW } as never;
+    expect(brainOffer({ status: free(), notice }, NOW)).toEqual({ kind: 'ended' });
+    expect(brainOffer({ status: { ...free(), plan: 'starter' }, notice, error: 'free_ended' }, NOW)).toBeNull();
+  });
   it('a cap used up comes before the week ending', () => {
-    expect(brainOffer({ status: free({ messages: 50, endsIn: DAY }) }, NOW)).toEqual({ kind: 'limit', limit: 'messages' });
-    expect(brainOffer({ status: free({ storage: 200 * MB }) }, NOW)).toEqual({ kind: 'limit', limit: 'storage' });
-    expect(brainOffer({ status: free({ computerLeft: 0 }) }, NOW)).toEqual({ kind: 'limit', limit: 'computer' });
+    expect(brainOffer({ status: free({ storage: 200 * MB, endsIn: DAY }) }, NOW)).toEqual({ kind: 'limit', limit: 'storage' });
+    expect(brainOffer({ status: free({ messages: 50 }) }, NOW)).toBeNull();
   });
 });

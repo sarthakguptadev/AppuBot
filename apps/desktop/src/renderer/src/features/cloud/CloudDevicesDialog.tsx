@@ -68,21 +68,24 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
       size="md"
       title={t('cloud.devices.title', { thisMachine })}
       description={list ? devicesFullLine(list.devices.length, list.max, computer, thisMachine) : undefined}
-      footer={<Button variant="ghost" onClick={ui.closeModal}>{t('cloud.devices.notNow')}</Button>}
+      step={failed ? 'failed' : !list ? 'reading' : rows.length ? 'list' : 'none'}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={ui.closeModal}>{t('cloud.devices.notNow')}</Button>
+          {failed ? <Button variant="primary" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
+            : list && !rows.length ? <Button variant="primary" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button> : null}
+        </>
+      )}
     >
       {failed ? (
-        <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">{m?.message}</p>
-          <p className="text-ui leading-relaxed text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
-          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
+        <div className="space-y-1">
+          <p className="text-copy text-fg-2">{m?.message}</p>
+          <p role="alert" className="text-ui text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
         </div>
       ) : !list ? (
         <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> {t('cloud.devices.reading')}</div>
       ) : rows.length === 0 ? (
-        <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">{t('cloud.devices.none')}</p>
-          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button>
-        </div>
+        <p className="text-copy text-fg-2">{t('cloud.devices.none')}</p>
       ) : (
         <SettingsCard>
           {rows.map((d) => (
@@ -91,7 +94,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
                 <Icon icon={d.kind === 'phone' ? Smartphone : Laptop} size={18} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-copy font-semibold tracking-ui text-fg">{d.name}</div>
+                <div className="truncate text-copy font-medium tracking-ui text-fg">{d.name}</div>
                 <div className={cn('text-ui', d.stale ? 'text-warning' : 'text-muted')}>{d.seen}</div>
               </div>
               <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>{t('cloud.devices.remove')}</Button>

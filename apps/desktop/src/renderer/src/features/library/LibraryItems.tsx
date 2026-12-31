@@ -121,12 +121,28 @@ export function useItemSrc(i: LibraryItem): string {
   return i.file ? fileSrc : kept;
 }
 
-/** pictures' and clips' shapes (width over height), by item, as they load: the mosaic lays them out by these */
-const aspects = new Map<string, number>();
+const ASPECTS_KEY = 'appubot:library-shapes';
+const ASPECTS_KEPT = 300;
+function keptAspects(): [string, number][] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(ASPECTS_KEY) ?? '[]');
+    return Array.isArray(kept) ? kept.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === 'string' && x[1] > 0) : [];
+  } catch { return []; }
+}
+let keepTimer: ReturnType<typeof setTimeout> | undefined;
+function keepAspects(): void {
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(() => { try { localStorage.setItem(ASPECTS_KEY, JSON.stringify([...aspects].slice(-ASPECTS_KEPT))); } catch { /* full: read again the next time */ } }, 500);
+}
+
+/** pictures' and clips' shapes (width over height), by item, as they load: the mosaic lays them out by these, and the last ones are kept on this device so its tiles stand still the next time */
+const aspects = new Map<string, number>(keptAspects());
 const aspectOf = (key: string): number => Math.min(ASPECT_MAX, Math.max(ASPECT_MIN, aspects.get(key) ?? ASPECT_GUESS));
 function noteAspect(key: string, w: number, h: number, changed?: () => void): void {
-  if (!w || !h || aspects.get(key) === w / h) return;
-  aspects.set(key, w / h);
+  const shape = Math.round((w / h) * 1000) / 1000;
+  if (!shape || !Number.isFinite(shape) || aspects.get(key) === shape) return;
+  aspects.set(key, shape);
+  keepAspects();
   changed?.();
 }
 
@@ -166,7 +182,7 @@ export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 40 | 4
 
 /** a tile's edge: a hairline that darkens under the pointer */
 function Edge() {
-  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--page-card-ring)] group-hover/tile:shadow-[inset_0_0_0_1px_var(--page-ring-strong)]" />;
+  return <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] border-(length:--ab-hair) border-[var(--ab-hairline)] group-hover/tile:border-[color-mix(in_srgb,var(--page-fg)_18%,transparent)]" />;
 }
 
 /** the actions a file has, in its ⋯ menu */

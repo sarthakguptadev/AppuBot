@@ -23,6 +23,11 @@ export function brainGatewaySocketUrl(backendUrl: string, ticket: string): strin
   return `${brainGatewayBase(backendUrl).replace(/^http/, 'ws')}/ws?ticket=${encodeURIComponent(ticket)}`;
 }
 
+/** One of the brain's paths, for another account's brain (a shared plan's or a team's) when one is named; with none, the person's own. */
+export function brainPathFor(path: string, account?: string): string {
+  return account ? `${path}${path.includes('?') ? '&' : '?'}account=${encodeURIComponent(account)}` : path;
+}
+
 /** A ticket's refusal the person has to act on: the client is told `unauthorized` with it and stops retrying. */
 export class TicketRefused extends Error {
   constructor(readonly code: string, message: string) { super(message); }

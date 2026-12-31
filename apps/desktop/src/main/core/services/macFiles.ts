@@ -20,7 +20,7 @@
  * outside these tools. While a computer is linked the bots' instructions say so (`linkedName`).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, extname, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { GatewayError, relaySession, type RelayResponse, type RelayTransportCtor } from '@appubot/client';
@@ -34,6 +34,7 @@ import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
+import { userFilesOf } from '../userFiles';
 import { safeName } from './files';
 import { inside } from './macLink';
 import { t } from '../i18n';
@@ -159,7 +160,7 @@ export class MacFilesService {
       const st = await stat(real);
       if (!st.isFile()) throw new RpcError('invalid_params', `${typed} isn’t a file.`);
       if (st.size > MAC_FILE_MAX_BYTES) throw new RpcError('too_large', `That file is ${bytes(st.size)}: larger than the ${bytes(MAC_FILE_MAX_BYTES)} a bot may save at once.`);
-      body = await readFile(real);
+      body = await userFilesOf(this.ctx.deps).read(real);
     }
     // asked first: a computer from before, or a folder that is read-only, is said without sending the file; and an
     // answered request lets the channel stream stay, however long a big file then takes to arrive

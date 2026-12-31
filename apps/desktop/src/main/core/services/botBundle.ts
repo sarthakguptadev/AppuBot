@@ -19,8 +19,10 @@ import { inflateRawSync } from 'node:zlib';
 import { basename, dirname, join, normalize, sep } from 'node:path';
 import { BotBundleManifestSchema, BotSchema, LEVEL_MODE_ID, approvalLevel, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { onTeam } from '../memberAccess';
 import type { FileRecord } from '../store';
 import { errMsg, RpcError } from '../util';
+import { userFilesOf } from '../userFiles';
 import { EXCLUDED_BOT_DIRS, ZipWriter, walk } from './cloudExport';
 import { safeName } from './files';
 import { parseSkillMd, renderSkillMd } from './skills';
@@ -182,7 +184,7 @@ export class BotBundleService {
         'Left out on purpose: agent keys and logins, the Vault, connected apps’ tokens, Telegram tokens.', '',
       ].join('\n')));
       await zip.finish();
-      const rec: FileRecord = { id, name, mimeType: 'application/zip', size: statSync(storedPath).size, url: `/files/${id}`, storedPath, createdAt: Date.now() };
+      const rec: FileRecord = { id, name, mimeType: 'application/zip', size: statSync(storedPath).size, url: `/files/${id}`, storedPath, createdAt: Date.now(), ...(bot.memberId || onTeam(this.ctx) ? { person: bot.memberId ?? '' } : {}) };
       this.ctx.store.files.update((l) => [...l, rec]);
       this.ctx.store.files.flush();
       const att = this.ctx.s.files.toAttachment(rec);
@@ -256,7 +258,7 @@ export class BotBundleService {
         try { real = realpathSync(join(root, name)); if (!statSync(real).isDirectory()) continue; } catch { continue; }
         const md = join(real, 'SKILL.md');
         let raw: string;
-        try { raw = readFileSync(md, 'utf8'); } catch { continue; }
+        try { raw = userFilesOf(this.ctx.deps).ownSync(md).toString('utf8'); } catch { continue; }
         let files = 0, bytes = 0;
         for (const f of walk(real, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)))) { files++; bytes += f.st.size; if (bytes > SHARED_SKILL_MAX) break; }
         if (bytes > SHARED_SKILL_MAX) continue;
@@ -271,7 +273,7 @@ export class BotBundleService {
   sharedSkill(name: string): SharedSkillText {
     const found = this.sharedSkillDirs().find((x) => x.skill.name === name);
     if (!found) throw new RpcError('not_found', t('main.botBundle.noSkill', { name }));
-    const p = parseSkillMd(readFileSync(join(found.dir, 'SKILL.md'), 'utf8'));
+    const p = parseSkillMd(userFilesOf(this.ctx.deps).ownSync(join(found.dir, 'SKILL.md')).toString('utf8'));
     return { name, description: p.description || name, body: p.body.trim(), files: found.skill.files };
   }
 

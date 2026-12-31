@@ -27,12 +27,8 @@ describe('the sidebar’s cloud card', () => {
   });
 });
 
-describe('the plans step and the plans’ note', () => {
-  it('sell bots in the cloud, not a computer of their own', () => {
-    expect(EN_AREAS.cloud['onboarding.plans.body']).toBe('On every plan your bots work in the cloud, day and night. Change or cancel any time.');
-    expect(EN_AREAS.cloud['cloud.view.note.personal']).toBe('Paid plans run your bots in the cloud 24/7, even when your laptop is closed.');
-  });
-  it.each(LOCALES.map((l) => l.code))('%s: on a plan with Usage Credits, the ready screen promises no Claude', (code) => {
+describe('the ready screen', () => {
+  it.each(LOCALES.map((l) => l.code))('%s: on a plan with Usage Credits, it promises no Claude', (code) => {
     const words = code === 'en' ? EN_AREAS.cloud : TRANSLATION_AREAS.cloud[code];
     expect(words?.['onboarding.cloud.readyBodyCredits']).toBeTruthy();
     expect(words?.['onboarding.cloud.readyBodyCredits']).not.toContain('Claude');

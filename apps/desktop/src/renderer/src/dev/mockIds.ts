@@ -32,6 +32,8 @@ export const IDS = {
   appuMidJob: 'th_appu_midjob',
   /** `?thread=handoff`: tasks handed to Ledger with @Ledger in a chat with Appu (by the user, then by Appu), Ledger's answers in its name */
   appuHandoff: 'th_appu_handoff',
+  /** `?thread=report`: a finished expense report, then a clean-up waiting for your OK (the README's picture) */
+  appuReport: 'th_appu_report',
   /** Ledger's one thread */
   ledgerChat: 'th_ledger',
   /** a Telegram chat with Ledger (stays a conversation of its own) */

@@ -151,6 +151,11 @@ const DIRECT_READY_TIMEOUT_MS = 5000;
  * checkpoint can't be restored (up to a few minutes): the connection waits that long for the first byte
  */
 export const CLOUD_READY_TIMEOUT_MS = 180_000;
+/**
+ * a connection begun while the computer restarts can be lost on the way with nothing said, and would be waited on for
+ * all of that time though the computer is back: after this long (then twice, four times that) another goes beside it
+ */
+export const CLOUD_SPARE_MS = 20_000;
 const OPEN_TIMEOUT_MS = 10_000;
 const IDLE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -227,6 +232,14 @@ export function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** Close a transport nobody listens to any more. */
+function hangUp(ws: RelayTransport): void {
+  // `onerror` stays: closing a socket that is still connecting raises an 'error' on it, and with `ws` (the desktop
+  // and server apps) one nobody handles is thrown, which ends the process
+  ws.onmessage = ws.onclose = ws.onopen = null;
+  try { ws.close(1000); } catch { /* ignore */ }
+}
+
 export class RelaySession {
   state: 'connecting' | 'ready' | 'closed' = 'connecting';
   /** why it closed (null while open, or closed by `close()` before anything failed) */
@@ -241,6 +254,9 @@ export class RelaySession {
   readonly directUrl: string | null;
   private readonly words: Words;
   private ws: RelayTransport | null = null;
+  /** a cloud computer's second connection, dialled while the first has no answer: it takes over if it opens */
+  private spare: RelayTransport | null = null;
+  private spareTimer: ReturnType<typeof setTimeout> | null = null;
   private relayJoined = false;
   /** a socket was made, and whether it opened (DNS, TLS and the upgrade went through: a failure from then on isn't the address's) */
   private dialled = false;
@@ -418,16 +434,22 @@ export class RelaySession {
       this.fail(new GatewayError('connect_failed', `${this.words.unreachable}: ${e instanceof Error ? e.message : String(e)}`));
       return;
     }
-    this.ws = ws;
     this.dialled = true;
-    ws.binaryType = 'arraybuffer';
     this.arm(this.readyTimeoutMs, this.words.noAnswer);
+    this.listen(ws);
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.reached = true;
       // straight to the Mac there is no relay to put us through: the hello goes as soon as the socket is open
       if (this.directUrl && !this.relayJoined) this.joined();
     };
+    if (this.opts.cloud) this.spareAfter(CLOUD_SPARE_MS);
+  }
+
+  /** This transport is the session's: what it brings and its end. */
+  private listen(ws: RelayTransport) {
+    this.ws = ws;
+    ws.binaryType = 'arraybuffer';
     ws.onmessage = (ev: { data: unknown }) => { this.reached = true; this.onData(ev.data); };
     ws.onerror = () => { /* onclose follows */ };
     ws.onclose = (ev: { code?: number; reason?: string }) => {
@@ -440,6 +462,47 @@ export class RelaySession {
       else if (ev?.code === CLOSE_TRY_AGAIN && !this.directUrl) this.fail(new GatewayError('busy', RELAY_BUSY_MESSAGE));
       else this.fail(new GatewayError('connect_failed', `Couldn’t reach your computer ${this.words.via}${reason ? ` (${reason})` : ''}`));
     };
+  }
+
+  /**
+   * A cloud computer that hasn't answered by then is dialled again beside the first connection, which stays: it may be
+   * the one held while the computer wakes. The one that opens carries the session on, within the same wait.
+   */
+  private spareAfter(ms: number) {
+    this.spareTimer = setTimeout(() => {
+      this.spareTimer = null;
+      if (this.state !== 'connecting') return;
+      this.dropSpare();
+      const WS = this.opts.WebSocketImpl ?? (globalThis as unknown as { WebSocket: RelayTransportCtor }).WebSocket;
+      try {
+        const ws = this.spare = new WS(this.directUrl!);
+        ws.onerror = () => { /* onclose follows */ };
+        ws.onclose = () => { if (this.spare === ws) this.spare = null; };
+        ws.onopen = () => {
+          if (this.spare !== ws || this.state !== 'connecting' || this.finishing) return;
+          const old = this.ws;
+          this.spare = null;
+          this.handshake?.abandon();
+          this.listen(ws);
+          if (old) hangUp(old);
+          this.reached = true;
+          this.hello();
+        };
+      } catch { /* the first connection is still waited on */ }
+      this.spareAfter(ms * 2);
+    }, ms);
+  }
+
+  private endSpare() {
+    if (this.spareTimer) clearTimeout(this.spareTimer);
+    this.spareTimer = null;
+    this.dropSpare();
+  }
+
+  private dropSpare() {
+    const ws = this.spare;
+    this.spare = null;
+    if (ws) hangUp(ws);
   }
 
   private arm(ms: number, message: string) {
@@ -525,21 +588,26 @@ export class RelaySession {
 
   /** The relay put us through to the Mac (or the direct socket opened): say hello, then wait for its READY. */
   private joined() {
+    if (this.hello()) this.arm(this.readyTimeoutMs, `Your computer didn’t answer ${this.words.via}`);
+  }
+
+  private hello(): boolean {
     this.relayJoined = true;
     this.handshake = phoneHandshake(this.macKey, channelCipher());
     try {
       this.ws?.send(this.handshake.hello);
     } catch (e) {
       this.fail(new GatewayError('connect_failed', `Couldn’t reach your computer ${this.words.via}: ${String(e)}`));
-      return;
+      return false;
     }
-    this.arm(this.readyTimeoutMs, `Your computer didn’t answer ${this.words.via}`);
+    return true;
   }
 
   private becomeReady() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.state = 'ready';
+    this.endSpare();
     this.everReady = true;
     this.resolveReady();
     for (const s of [...this.waiting]) this.startSocket(s);
@@ -755,10 +823,8 @@ export class RelaySession {
     this.outbox.clear();
     const ws = this.ws;
     this.ws = null;
-    if (ws) {
-      ws.onmessage = ws.onclose = ws.onerror = ws.onopen = null;
-      try { ws.close(1000); } catch { /* ignore */ }
-    }
+    if (ws) hangUp(ws);
+    this.endSpare();
     this.rejectReady(err);
     const reqs = [...this.requests.values()];
     this.requests.clear();

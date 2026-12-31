@@ -1,5 +1,5 @@
 /** Skills: <workspace>/.claude/skills/<name>/SKILL.md with YAML frontmatter (name, description). */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import {
@@ -8,6 +8,7 @@ import {
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError } from '../util';
+import { userFilesOf, type UserFiles } from '../userFiles';
 import { writeFileAtomic } from '../store';
 
 const TAUGHT_MARKER = '.appubot-taught';
@@ -19,9 +20,9 @@ let shippedByFolder: Map<string, MarketSkill> | null = null;
  * The Marketplace skill a folder holds: the one its marker names, or, for one added before the marker was written, a
  * skill of the shipped list with that folder name whose licence file came along (what `install` always wrote).
  */
-function marketplaceOf(dir: string, name: string): string | undefined {
+function marketplaceOf(files: UserFiles, dir: string, name: string): string | undefined {
   try {
-    const slug = (JSON.parse(readFileSync(join(dir, MARKETPLACE_MARKER), 'utf8')) as { slug?: unknown }).slug;
+    const slug = (JSON.parse(files.ownSync(join(dir, MARKETPLACE_MARKER)).toString('utf8')) as { slug?: unknown }).slug;
     if (typeof slug === 'string' && SKILL_SLUG.test(slug)) return slug;
   } catch { /* none, or unreadable */ }
   shippedByFolder ??= new Map(bundledSkillsIndex().skills.map((k) => [k.folder, k]));
@@ -86,10 +87,11 @@ export class SkillsService {
     const dir = join(this.dir(bot), name);
     const file = join(dir, 'SKILL.md');
     if (!existsSync(file)) return undefined;
-    const raw = readFileSync(file, 'utf8');
+    const files = userFilesOf(this.ctx.deps);
+    const raw = files.ownSync(file).toString('utf8');
     const p = parseSkillMd(raw);
     const taught = existsSync(join(dir, TAUGHT_MARKER));
-    const marketplace = taught ? undefined : marketplaceOf(dir, name);
+    const marketplace = taught ? undefined : marketplaceOf(files, dir, name);
     return {
       name, description: p.description, path: file,
       source: taught ? 'taught' : 'user',

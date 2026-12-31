@@ -27,8 +27,19 @@ export function approvalTitle(title: string, rawInput?: unknown): string {
   return action ? upperFirst(action) : title;
 }
 
-/** The end of "<bot> wants to …": "run a command", "edit invoice.ts", "use your computer (click …)". */
-export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput' | 'purchase'>): string {
+type Asked = Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput' | 'purchase' | 'device'>;
+
+/** The end of "<bot> wants to …": "run a command", "run a command on Studio", "edit invoice.ts", "use your computer (click …)". */
+export function wantsTo(req: Asked): string {
+  const { device } = req;
+  if (!device) return doing(req);
+  const end = ` on ${device}`;
+  const title = req.title.endsWith(end) ? req.title.slice(0, -end.length) : req.title;
+  if (req.kind === 'computer' && !req.purchase) return t('shared.approval.computerOn', { device, action: lowerFirst(title) });
+  return t('shared.approval.on', { device, action: doing({ ...req, title }) });
+}
+
+function doing(req: Asked): string {
   // a press that spends money (the purchase gate): "press “Place order”"
   if (req.purchase) return t('shared.approval.purchase', { label: purchaseLabel(req) });
   const diff = req.content.find((c) => c.type === 'diff');

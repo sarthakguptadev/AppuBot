@@ -538,6 +538,20 @@ function handoffThread(id: string): Message[] {
   ];
 }
 
+/** `?thread=report`: a job done and its PDF, then a clean-up whose command waits for your OK */
+function reportThread(id: string): Message[] {
+  const path = `${APPU_WS}/reports/expenses-2026-10.pdf`;
+  return [
+    msg('m_rep_1', id, 'user', ago(16 * MIN), [text('Make the October expense report from the receipts in Downloads.')]),
+    msg('m_rep_2', id, 'agent', ago(12 * MIN), [
+      text('Your **October expense report** is ready: 38 receipts, $846 in all. Software was the biggest at $508.'),
+      { type: 'file', file: { id: 'f_report_pdf', name: 'expenses-2026-10.pdf', mimeType: 'application/pdf', size: 62_874, url: '/files/f_report_pdf', path } },
+    ]),
+    msg('m_rep_3', id, 'user', ago(2 * MIN), [text('Perfect. Now clear those receipts out of Downloads.')]),
+    msg('m_rep_4', id, 'agent', ago(MIN), [text('All 38 are filed with the report, so I can delete the folder.')]),
+  ];
+}
+
 function workThread(id: string): Message[] {
   const t0 = ago(14 * MIN);
   let k = 0;
@@ -678,6 +692,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     [IDS.appuMedia]: mediaThread(IDS.appuMedia),
     [IDS.appuRoutines]: routinesThread(IDS.appuRoutines),
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
+    ...(opts.thread === 'report' ? { [IDS.appuReport]: reportThread(IDS.appuReport) } : {}),
     ...(opts.thread === 'docs' ? { [IDS.appuDocs]: docsThread(IDS.appuDocs) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
@@ -735,6 +750,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
       msg('m_gst_2', ledger, 'agent', ago(5 * HOUR) + 50_000, [
         text('September GSTR-1 is ready to review:\n\n| | Taxable value | IGST | CGST + SGST |\n| --- | ---: | ---: | ---: |\n| B2B (9 invoices) | ₹8,40,000 | ₹64,800 | ₹86,400 |\n| Exports (2) | ₹3,10,000 | - | - |\n\nFiling is due **11 Oct**.'),
       ]),
+      ...(opts.groupsFilm ? [msg('m_led_film', ledger, 'agent', ago(HOUR), [text('October’s books are closed. The report is in your files.')])] : []),
     ],
     [IDS.expenses]: [
       msg('m_exp_1', IDS.expenses, 'user', ago(2 * DAY + 3 * HOUR), [text('categorise oct expenses pls')], { via: 'channel' }),

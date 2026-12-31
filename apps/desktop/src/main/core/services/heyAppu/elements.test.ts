@@ -70,6 +70,9 @@ describe('rendering for the planner', () => {
       '</app-elements>',
     ]);
     expect(renderTable(table('e', 1, []))).toContain('(no elements)');
+    const cut = renderTable(table('c', 1, [], { truncated: true }));
+    expect(cut).toContain('(more elements not listed)');
+    expect(cut).not.toContain('(no elements)');
   });
   it('takes out format characters, line breaks, quotes\' power and the fence from app text', () => {
     expect(cleanAppText('De\u200Blete\u202E all')).toBe('Delete all');

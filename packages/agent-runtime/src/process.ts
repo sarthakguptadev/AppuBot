@@ -61,9 +61,11 @@ import {
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
 import { capturedUrl, quirksFor } from './quirks';
+import { freeLimitRefusal, freeLimitWait } from './openCodeLimit';
 import { elicitationFields } from './elicitation';
 import type {
   CreateSessionOptions,
+  Hands,
   McpServer,
   PermissionAsk,
   PromptBlock,
@@ -92,6 +94,8 @@ export interface SpawnSpec {
   runAs?: RunAs;
   /** the agent's terminals start through this launcher too (`RuntimeOptions.apart`) */
   launcher?: string;
+  /** where an OpenCode 1 says what it waits for (`openCodeLimit.ts`) */
+  statusPort?: number;
 }
 
 export interface AgentSessionEvents {
@@ -257,6 +261,8 @@ export class AgentSession {
     private readonly opts: CreateSessionOptions,
     private readonly hooks: RuntimeHooks,
     private readonly events: AgentSessionEvents,
+    /** where its commands and files are, when not here */
+    private readonly hands?: Hands,
   ) {
     this.approvals = !hasPermissionModes(spec.id);
     this.flavor = acpModelFlavor(spec);
@@ -282,6 +288,7 @@ export class AgentSession {
       env: spawnSpec.env,
       ...(spawnSpec.runAs ? { runAs: spawnSpec.runAs } : {}),
       ...(spawnSpec.launcher ? { launcher: spawnSpec.launcher } : {}),
+      ...(this.hands ? { hands: this.hands } : {}),
       onOutput: (terminalId, chunk) => {
         this.assembler.appendTerminalOutput(terminalId, chunk);
         this.emitOp({ op: 'terminal_output', terminalId, chunk });
@@ -431,7 +438,7 @@ export class AgentSession {
       const mcpServers = toAcpMcpServers(this.opts.mcpServers ?? [], init.agentCapabilities?.mcpCapabilities, (msg) => this.hooks.log('warn', `[${this.spec.id}] ${msg}`));
 
       // what this agent's sessions start with beyond plain ACP (Claude Code: its model catalog)
-      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings, this.opts.floorHook);
+      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings, this.opts.floorHook, this.hands?.start?.claudeOptions);
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;
@@ -921,7 +928,8 @@ export class AgentSession {
   }
 
   private async readTextFile(params: ReadTextFileRequest): Promise<ReadTextFileResponse> {
-    const text = await readFile(params.path, 'utf8');
+    const files = this.hands ?? this.hooks.files;
+    const text = files ? await files.readText(params.path) : await readFile(params.path, 'utf8');
     if (params.line == null && params.limit == null) return { content: text };
     const lines = text.split('\n');
     const start = Math.max(0, (params.line ?? 1) - 1);
@@ -930,6 +938,8 @@ export class AgentSession {
   }
 
   private async writeTextFile(params: WriteTextFileRequest): Promise<WriteTextFileResponse> {
+    const files = this.hands ?? this.hooks.files;
+    if (files) { await files.writeText(params.path, params.content); return {}; }
     await mkdir(dirname(params.path), { recursive: true });
     await writeFile(params.path, params.content, 'utf8');
     return {};
@@ -958,8 +968,18 @@ export class AgentSession {
       );
     });
     exited.catch(() => undefined);
+    const over = new AbortController();
+    let limit: unknown;
     try {
-      const res = await Promise.race([this.conn!.prompt({ sessionId: this.info.id, prompt: toAcpBlocks(blocks) }), exited]);
+      const asked = this.conn!.prompt({ sessionId: this.info.id, prompt: toAcpBlocks(blocks) });
+      const waits = this.spawnSpec.statusPort ? [freeLimitWait(this.spawnSpec.statusPort, this.info.id, over.signal)] : [];
+      const res = await Promise.race([asked, exited, ...waits.map((w) => w.catch(async (e: unknown) => {
+        // it would wait for hours: the prompt ends here (its `cancelled` is not the answer), and the session takes the next one
+        limit = e;
+        await this.cancel();
+        return asked;
+      }))]);
+      if (limit) throw limit;
       const result: PromptResult = { stopReason: res.stopReason };
       if (res.usage) {
         result.usage = { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens, totalTokens: res.usage.totalTokens };
@@ -979,6 +999,8 @@ export class AgentSession {
         if (this.closing) throw new AgentProcessError('Session closed');
       }
       if (this.authUrl) throw this.loginNeeded(err);
+      limit ??= freeLimitRefusal(err);
+      if (limit) throw limit;
       if (this.promptCancelled && !(err instanceof AgentProcessError)) {
         // Some agents reject the prompt instead of resolving with `cancelled`.
         this.hooks.log('debug', `[${this.spec.id}] prompt rejected after cancel: ${errorMessage(err)}`);
@@ -986,6 +1008,7 @@ export class AgentSession {
       }
       throw err;
     } finally {
+      over.abort();
       if (this.info.state === 'prompting') {
         this.info.state = 'ready';
         this.emitState();
@@ -1293,6 +1316,7 @@ export class AgentSession {
       await Promise.race([this.exitPromise, new Promise((r) => setTimeout(r, 4000))]);
       clearTimeout(timer);
     }
+    this.hands?.close?.();
     this.info.state = 'closed';
     if (emit) this.emitState();
   }
@@ -1307,6 +1331,7 @@ export class AgentSession {
     this.exited = true;
     this.resolveExit({ code, signal });
     this.terminals.releaseAll();
+    this.hands?.close?.();
     for (const c of [...this.pendingPermissionCancels]) c();
     if (!this.closing && this.info.state !== 'closed') {
       this.info.state = 'error';

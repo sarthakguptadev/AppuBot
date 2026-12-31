@@ -8,7 +8,7 @@ import type { FileAttachment } from '@appubot/protocol';
 import { bytes, fileTitle } from '@appubot/chat-core';
 import { Download, ExternalLink, FolderOpen, MessageCircle, X } from '../../components/ui/icons';
 import { Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
@@ -48,7 +48,6 @@ export function FilePage() {
   return (
     <PageFrame
       className={LIB_ROOT}
-      lead={<PageHistoryNav back={closeFileViewer} />}
       titleRef={title}
       title={(
         <span className="flex min-w-0 items-center gap-2">

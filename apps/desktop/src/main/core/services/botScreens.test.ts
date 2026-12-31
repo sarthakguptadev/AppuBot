@@ -176,6 +176,25 @@ describe('bots’ own screens', () => {
     expect(c.services.computer.status().screens).toEqual([expect.objectContaining({ botId: ada.botId, state: 'on' })]);
   });
 
+  it('hears from outside that the turn of a chat that runs elsewhere is over: a step that waits for the person stops, and the screen may sleep', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const c = await start(world, fakeHost());
+    const ada = botWithThread(c, 'Ada');
+    const { screens } = c.services;
+    await act(c, ada.threadId, 'a');
+    const mine = screens.get(ada.botId)!;
+    mine.takeControl({ key: 'vnc:1', name: 'Sam', via: 'desktop' });
+    const held = act(c, ada.threadId, 'b').then(() => 'done', (e: Error) => e.message);
+    await until(() => !!mine.status().waits?.length);
+    screens.turnEnded(ada.threadId);
+    expect(await held).toBe('Stopped: the turn ended.');
+    expect(world.acts).toHaveLength(1);
+    mine.releaseControl('vnc:1');
+    screens.sleepMs = 1000;
+    await screens.sweep(Date.now() + 5000);
+    expect(screens.get(ada.botId)).toBeUndefined();
+  });
+
   it('sleeps a screen unused for a while (not while watched), and wakes it with the next step', async () => {
     const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
     const host = fakeHost();

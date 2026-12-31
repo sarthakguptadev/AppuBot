@@ -35,6 +35,12 @@ describe('a computer\'s rows under All', () => {
     expect(asleepNow(mac, view('asleep'))).toBe(false);
   });
 
+  it('a plan with no computer behind it dims its rows only while its payment is on hold', () => {
+    const alone = (status: string, brain?: true) => ({ signedIn: true, readAt: 1, account: { id: 'acc', email: 'a@b.c', subscription: { status } }, computer: { state: 'none' }, ...(brain ? { brain, brainWire: true } : {}) }) as unknown as CloudAccountView;
+    expect(rowOutOfReach(cloud, alone('active', true))).toBeNull();
+    expect(rowOutOfReach(cloud, alone('on_hold'))).toBe('Payment on hold');
+  });
+
   it('one that can\'t answer still dims its rows', () => {
     expect(rowOutOfReach(cloud, view('on-hold'))).toBeTruthy();
     expect(rowOutOfReach({ ...cloud, key: 'server:s', server: 'offline' }, view('running'))).toBeTruthy();

@@ -23,7 +23,7 @@
  */
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import {
-  DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
+  DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, PAID_TOOLS_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
   type ComputerAction, type ComputerFrame, type EventName, type EventPayload, type FileAttachment, type MethodName,
   type MethodParams, type MethodResult, type Message, type Part, type Snapshot, type Thread,
 } from '@appubot/protocol';
@@ -44,7 +44,8 @@ import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
-import { mockPlanAsked, mockStartOnBrain } from './mockBrain';
+import { mockHasTools } from './mockTools';
+import { mockLocked, mockPlanAsked, mockStartOnBrain } from './mockBrain';
 import { openPlan } from '../features/brain/planStore';
 import { brainOn } from '../features/brain/brainStore';
 import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
@@ -87,7 +88,7 @@ export class MockGateway implements GatewayLike {
     const r = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('role');
     return r === 'full' || r === 'limited' ? r : 'owner';
   }
-  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
+  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, ...(mockHasTools() ? [PAID_TOOLS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;
@@ -97,6 +98,7 @@ export class MockGateway implements GatewayLike {
     this.messages = seed.messages;
     this.handlers = createHandlers(this);
     if (this.cloud) this.becomeCloud(opts.hostName);
+    if (mockLocked()) this.db.providers = this.db.providers.map((p) => (p.id === 'opencode' || p.profile?.source === 'credit' ? p : { ...p, locked: true }));
     // the renderer bench (apps/desktop/bench): `?long=600` puts a long history before Appu's main chat, `?bench=1`
     // adds window.__appubotBench
     const q = new URLSearchParams(location.search);
@@ -338,6 +340,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.thread === 'media') void openThread(IDS.appuMedia);
     if (this.opts.thread === 'routines') void openThread(IDS.appuRoutines);
     if (this.opts.thread === 'work') void openThread(IDS.appuWork);
+    if (this.opts.thread === 'report') void openThread(IDS.appuReport);
     if (this.opts.thread === 'failed') void openThread(IDS.appuFailed);
     if (this.opts.thread === 'backup') void openThread(IDS.appuBackup);
     if (this.opts.thread === 'docs') void openThread(IDS.appuDocs);
@@ -354,7 +357,8 @@ export class MockGateway implements GatewayLike {
     if (this.opts.threadList) { ui.markUnread(IDS.appuScreens); ui.markUnread(IDS.appuGoa); }
     if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
-    if (this.opts.main) ui.openPage(this.opts.main, this.opts.search);
+    if (this.opts.main === 'usage') ui.openSettings('usage');
+    else if (this.opts.main) ui.openPage(this.opts.main, this.opts.search);
   }
 
   /* ---------- helpers used by handlers / simulations ---------- */

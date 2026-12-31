@@ -3,35 +3,41 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, ownThread, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
-import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, cn } from '../../components/ui';
+import { Bell, MonitorSmartphone, ShieldQuestion } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, SaidHere, cn, useSpot } from '../../components/ui';
 import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
+import { useHeldFor } from '../../lib/connectionQuiet';
+import { useVisible } from '../../lib/hooks';
+import { IS_WEB } from '../../lib/platform';
 import { rpc } from '../../lib/gateway';
-import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
+import { selectSelectedBot, selectSelectedThread, ui, upsertThreads, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { HeldBar } from './HeldBar';
 import { LimitNotice, useLimitNotice } from './LimitNotice';
 import { GoalBar } from './GoalBar';
 import { ChatHeader } from './ChatHeader';
-import { PageTop, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
+import { PageTop, PageHistoryNav, CHAT_FRAME } from '../../components/layout/PageHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
 import { turnOnNotifications, useNotificationsBlocked } from '../notifications/access';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { EmptyThread } from './EmptyThread';
+import { FirstBot } from './FirstBot';
 import { StartProblem } from './StartProblem';
 import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
 import { VoiceDownloadNotice, useVoiceDownload } from '../voice/DownloadNotice';
 import { Transcript } from './Transcript';
+import { useSponsored } from './SponsoredCard';
 import { useDockHeight } from './dockHeight';
 import { SetupPill, SuggestionPills } from './Suggestions';
 import { ThreadSearch } from './ThreadSearch';
 import { QuoteSelection } from './QuoteSelection';
 import { useDropZone } from './DropZone';
 import { CloudStateNotice, useCloudNoticeKind } from '../cloud/CloudStateNotice';
-import { BrainChatNotice, BrainOfferNotice, useBrainOnScreen, useBrainWireOffer } from '../brain/BrainChatNotice';
+import { PausedCloud, pausedTitle, usePausedCloud } from '../cloud/CloudPane';
+import { BrainChatNotice, BrainOfferNotice, CreditsOutNotice, useBrainOnScreen, useBrainWireOffer, useCreditsOut, useFirstWords } from '../brain/BrainChatNotice';
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -73,12 +79,12 @@ const dismissedNotices = new Set<'computer' | 'notifications'>();
  * macOS: the bot uses the computer but Accessibility or Screen Recording isn't granted (onboarding's step was skipped,
  * or a new build lost the grant). The pill opens Settings › Permissions, where each one is named with its state.
  */
-function ComputerAccessPill({ botName, onDismiss, chip, index }: { botName: string; onDismiss: () => void; chip?: boolean; index?: number }) {
+function ComputerAccessPill({ botName, onDismiss, index }: { botName: string; onDismiss: () => void; index?: number }) {
   const t = useT();
   useRecheckOnFocus();
   return (
     <SetupPill
-      chip={chip} index={index}
+      index={index}
       icon={MonitorSmartphone} label={t('chat.setup.computerAccess', { name: botName, machine: machineParams().machine })}
       onAction={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))} onDismiss={onDismiss}
     />
@@ -86,13 +92,19 @@ function ComputerAccessPill({ botName, onDismiss, chip, index }: { botName: stri
 }
 
 /** The OS hides AppuBot's notifications: the user won't hear when a bot finishes, needs approval or asks something. */
-function NotificationsPill({ onDismiss, chip, index }: { onDismiss: () => void; chip?: boolean; index?: number }) {
+function NotificationsPill({ onDismiss, index }: { onDismiss: () => void; index?: number }) {
   const t = useT();
-  return <SetupPill chip={chip} index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+  return <SetupPill index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+}
+
+/** the top of the card with no chat in it: back and forward, in a narrow window; else the window's row of tabs has them (TabRow.tsx) */
+function EmptyTop({ title }: { title: string }) {
+  const narrow = useStore((s) => s.narrow);
+  return !narrow ? <h1 className="sr-only">{title}</h1> : <PageTop title={title} lead={<PageHistoryNav />} />;
 }
 
 /**
- * The chat card: header strip, the thread on screen (or the bot's landing before that thread has a message), and the
+ * The chat card: header strip, the thread on screen (its bot at work on the first message while it has none), and the
  * composer with that thread's approvals docked on it. Turns go to the thread on screen; approvals from the bot's
  * other threads show as a notice that opens them.
  */
@@ -100,7 +112,6 @@ export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const overPicture = useChatBackgroundOn();
-  const panelOpen = useStore((s) => s.rightOpen);
   // every chat's tab closed while bots or rooms remain: none is open, rather than the first bot's welcome
   const anyChat = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
   const thread = useStore(selectSelectedThread);
@@ -132,10 +143,12 @@ export function ThreadView() {
   const voiceDownload = useVoiceDownload();
   // on the cloud computer: waking, payment on hold, plan ended (features/cloud)
   const cloudNotice = useCloudNoticeKind();
+  const cloudPaused = usePausedCloud();
   const brainScreen = useBrainOnScreen();
   // the brain over its gateway: the prompt to choose a plan (its chats are an ordinary computer's)
   const wireOffer = useBrainWireOffer();
   const creditOut = useCreditExhausted(thread?.providerId);
+  const creditsOut = useCreditsOut(thread?.providerId);
   // Claude Code still setting itself up on the cloud computer (its first start)
   const claudeSetup = !!useClaudeSetup(thread?.providerId ?? bot?.providerId);
   // the chat's model at its usage limit, or going on credits (LimitNotice.tsx); a dismissed one draws again without it
@@ -153,6 +166,8 @@ export function ThreadView() {
     const c = s.convo[thread.id];
     return !!c && c.loaded && c.ids.length === 0;
   });
+  // nobody has written in it, known before its messages are read: the list has no last message of it
+  const unwritten = useStore((s) => !!thread && !s.convo[thread.id]?.ids.length && (!!s.convo[thread.id]?.loaded || !thread.lastMessagePreview));
   // the chat's last message is a reply that has finished (or there is none yet)
   const lastSettled = useStore((s) => {
     if (!thread) return true;
@@ -194,6 +209,12 @@ export function ThreadView() {
   // returns it as it is. Once per thread a run, and only for the bot's current thread: on an older empty one it would
   // start another.
   const connected = useStore((s) => s.conn === 'connected' && s.hydrated);
+  const lost = useHeldFor(!connected);
+  // a tab opened behind another waits until it is looked at: a chat opened there would start a free week unseen
+  const seen = useVisible() || !IS_WEB;
+  const greets = useFirstWords(thread?.providerId || bot?.providerId);
+  /** the chats whose opening was answered: a greeting is on its way then only if the bot is at work */
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const opened = useRef(new Set<string>());
   /** the chat whose opening the computer refused (its key): the landing says so, with Try again */
   const [openFailed, setOpenFailed] = useState<string | null>(null);
@@ -204,7 +225,7 @@ export function ThreadView() {
   // the bot's own chat: its main thread, else (an older computer) the one it's on now
   const isCurrent = useStore((s) => { const main = bot?.mainThreadId; return !!botId && (!threadId || (main ? main === threadId : currentChat(s.threads, botId)?.id === threadId)); });
   useEffect(() => {
-    if (!botId || !connected || !idle || !isCurrent || !(isEmpty || !threadId)) return;
+    if (!botId || !connected || !seen || !greets || !idle || !isCurrent || !(isEmpty || !threadId)) return;
     // a thread still on its way to the computer (New thread just pressed) is opened by that very call
     if (threadId?.startsWith('local:')) return;
     const key = threadId ?? `bot:${botId}`;
@@ -212,11 +233,14 @@ export function ThreadView() {
     opened.current.add(key);
     setOpenFailed((k) => (k === key ? null : k));
     // refused or cut off: asked again (when the connection is back, or with Try again); a refusal is said on the landing
-    void rpc('threads.start', { botId }).catch((e: unknown) => {
+    void rpc('threads.start', { botId }).then((made) => {
+      upsertThreads([made]);
+      setAnswered((a) => new Set([...a, key, made.id]));
+    }).catch((e: unknown) => {
       opened.current.delete(key);
       if (!connectionDropped(e)) setOpenFailed(key);
     });
-  }, [botId, threadId, connected, idle, isCurrent, isEmpty, openTries]);
+  }, [botId, threadId, connected, seen, greets, idle, isCurrent, isEmpty, openTries]);
   const openProblem = openFailed && openFailed === (threadId ?? `bot:${botId}`) ? (
     <div role="alert" className="flex flex-col items-center gap-3 text-center">
       <span className="text-ui text-muted">{t('app.error.openThread')}</span>
@@ -226,11 +250,22 @@ export function ThreadView() {
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
   const dock = useDockHeight();
+  const said = useSpot('chat', threadId ?? `bot:${botId ?? ''}`);
+  const sponsored = useSponsored(thread, bot);
 
+  // no chat open on a cloud its plan has paused: that, not an empty page or a first bot to make
+  if (!bot && cloudPaused) {
+    return (
+      <div className={CHAT_FRAME}>
+        <EmptyTop title={t(pausedTitle(cloudPaused))} />
+        <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden"><PausedCloud /></div>
+      </div>
+    );
+  }
   if (!bot && anyChat) {
     return (
-      <div className={chatFrame(panelOpen)}>
-        <PageTop title={t('chat.tabs.none')} titleHidden lead={<PageHistoryNav />} />
+      <div className={CHAT_FRAME}>
+        <EmptyTop title={t('chat.tabs.none')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
           <EmptyState className="flex-1 pb-20" title={t('chat.tabs.none')} />
         </div>
@@ -239,42 +274,35 @@ export function ThreadView() {
   }
   if (!bot) {
     return (
-      <div className={chatFrame(panelOpen)}>
-        <PageTop title={t('chat.firstBot.title')} titleHidden lead={<PageHistoryNav />} />
+      <div className={CHAT_FRAME}>
+        <EmptyTop title={t('chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-          <EmptyState
-            className="flex-1 pb-20"
-            title={t('chat.firstBot.title')}
-            body={t('chat.firstBot.body', machineParams())}
-            action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{t('chat.firstBot.new')}</Button>}
-          />
+          <FirstBot />
         </div>
       </div>
     );
   }
 
   // an empty chat whose agent can't start says why and what fixes it, never the bot's avatar alone (StartProblem.tsx)
-  const startProblemShown = !!startProblem(thread, bot, providers);
+  const problem = startProblem(thread, bot, providers) ? <StartProblem thread={thread} bot={bot} /> : openProblem;
+  // the bot writes the first message: at work from the chat's first moment until that lands, or until it won't come
+  // (nothing started, it failed, no connection for a while)
+  const opening = !!thread && unwritten && !problem && !lost && (thread.status === 'running'
+    || (greets && idle && (thread.id.startsWith('local:') || (isCurrent && !answered.has(thread.id)))));
   // what the system still has to allow, as pills under the latest message: only under a reply that has finished
   // (never under the working row, a reply still streaming or your own message waiting for one), and only while
   // nothing else is being said
-  const quiet = lastSettled && thread?.status !== 'running' && !docked.length && !elsewhere.length && !cloudNotice && !creditOut && !claudeSetup && voiceDownload === null;
-  // an empty chat has no message to sit under: there they are chips of the landing's own row, after its suggestions
-  const landingSetup = quiet && (showAccess || showNotifications) ? (
-    <>
-      {showAccess ? <ComputerAccessPill chip botName={bot.name} onDismiss={() => dismiss('computer')} /> : null}
-      {showNotifications ? <NotificationsPill chip index={showAccess ? 1 : 0} onDismiss={() => dismiss('notifications')} /> : null}
-    </>
-  ) : null;
+  const quiet = lastSettled && thread?.status !== 'running' && !docked.length && !elsewhere.length && !cloudNotice && !creditOut && !creditsOut && !claudeSetup && voiceDownload === null;
   // under a finished reply, after those: the bot's own follow-ups for it, then a random few things to try next, from
-  // what this person hasn't done yet (chat-core suggestions.ts); never in a chat with no reply yet (the landing has its
-  // own) or one waiting on an answer
+  // what this person hasn't done yet (chat-core suggestions.ts); never in one waiting on an answer. A chat whose bot
+  // writes no first message has them where that message would be, unless nothing can be sent there now
   const room = 5 - (showAccess ? 1 : 0) - (showNotifications ? 1 : 0);
-  const footer = quiet && thread && lastId && thread.status !== 'waiting' ? (
+  const pillsFor = lastId || (isEmpty && !opening && wireOffer?.kind !== 'ended' ? thread?.id : undefined);
+  const footer = quiet && thread && pillsFor && thread.status !== 'waiting' ? (
     <div className="flex flex-wrap gap-2">
       {showAccess ? <ComputerAccessPill botName={bot.name} onDismiss={() => dismiss('computer')} /> : null}
       {showNotifications ? <NotificationsPill index={showAccess ? 1 : 0} onDismiss={() => dismiss('notifications')} /> : null}
-      <SuggestionPills bot={bot} threadId={thread.id} seed={lastId} room={room} followUps={followUps} from={5 - room} />
+      <SuggestionPills bot={bot} threadId={thread.id} seed={pillsFor} room={room} followUps={followUps} from={5 - room} />
     </div>
   ) : null;
 
@@ -285,9 +313,9 @@ export function ThreadView() {
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the bot's header
     // `chat-identity-frame`: no bar over the chat, only the bot floating at its top (ChatHeader, chatIdentity.css)
-    <div className={cn(chatFrame(panelOpen), 'chat-float chat-identity-frame')}>
+    <div {...said.here} className={cn(CHAT_FRAME, 'chat-float chat-identity-frame bot-accent')} style={botAccentVars(bot.color) as React.CSSProperties}>
     <ChatHeader bot={bot} thread={thread} />
-    <div className={cn('page-panel chat-wallpaper bot-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    <div className={cn('page-panel chat-wallpaper relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat
           card, so every animated element in every message on screen drew again with it (bench/renderer.mjs: ~1000
@@ -311,12 +339,9 @@ export function ThreadView() {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }}
           >
-            {/* no landing: the bot opens every thread itself (`openEmpty` above), so an empty one is only a moment */}
-            {isEmpty || !thread ? (
-              <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : openProblem} />
-            ) : (
+            {isEmpty && problem ? <EmptyThread key={thread?.id ?? bot.id}>{problem}</EmptyThread> : !thread ? <div className="flex-1" /> : (
               <>
-                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
+                <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} opening={opening} footer={footer} sponsored={quiet ? sponsored : null} />
                 <ThreadSearch threadId={thread.id} />
                 <QuoteSelection threadId={thread.id} onAsk={ask} />
               </>
@@ -333,6 +358,7 @@ export function ThreadView() {
                     brainScreen ? <BrainChatNotice key="brain" chatId={thread?.id} />
                       : wireOffer ? <BrainOfferNotice key={`offer-${wireOffer.kind}`} offer={wireOffer} />
                       : cloudNotice ? <CloudStateNotice key={`cloud-${cloudNotice}`} />
+                      : creditsOut ? <CreditsOutNotice key="credits" />
                       : creditOut ? <CreditNotice key="credit" providerId={thread?.providerId} />
                       : limitNotice ? <LimitNotice key={`limit-${limitNotice.key}`} state={limitNotice} onDismiss={limitDismissed} />
                       : claudeSetup ? <ClaudeSetupNotice key="claude-setup" providerId={thread?.providerId ?? bot?.providerId} />
@@ -343,6 +369,7 @@ export function ThreadView() {
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} from={dockedFrom} keys={dockedFrom === undefined} /> : null}
                   {thread?.held && !docked.length ? <HeldBar key={`held-${thread.held.messageId}`} thread={thread} held={thread.held} bot={bot} /> : null}
                 </AnimatePresence>
+                <SaidHere spot={said} look="bar" />
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
               </div>
             </div>

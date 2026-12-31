@@ -47,7 +47,7 @@ export function KeyboardSection() {
   const [recording, setRecording] = useState<KeyCommand | null>(null);
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('prefs.keys.changeable')}>
+      <SettingsGroup title={t('settings.page.keyboard')}>
         {KEY_COMMANDS.map((c) => (
           <SettingRow key={c.id} title={names.command[c.id]}>
             {commandKeys(c.id) !== c.keys && recording !== c.id ? (
@@ -108,7 +108,7 @@ function KeyRecorder({ id, name, names, recording, onRecording }: {
         onClick={() => onRecording(!recording)}
         onBlur={() => { if (recording) onRecording(false); }}
         className={cn(
-          'ab-pill flex h-7 min-w-16 items-center justify-end rounded-full px-1.5 tabular-nums hover:bg-[var(--st-button)]',
+          'ab-pill flex h-control-sm min-w-16 items-center justify-end rounded-full px-1.5 tabular-nums hover:bg-[var(--st-button)]',
           recording && 'bg-[var(--st-button)] px-3',
           clash && 'outline-1 -outline-offset-1 outline-danger',
         )}

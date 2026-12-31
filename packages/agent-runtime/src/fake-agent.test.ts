@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
-import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type McpServer, type PermissionAsk, type SessionInfo, type TurnOp } from './index';
+import { AgentAuthError, AgentBusyError, createAgentRuntime, type AgentFiles, type AgentRuntime, type ElicitationAnswer, type ElicitationAsk, type Hands, type McpServer, type PermissionAsk, type SessionInfo, type TurnOp } from './index';
 
 const FAKE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../test/fake-agent.mjs');
 
@@ -40,7 +40,7 @@ describe('runtime against fake ACP agent', () => {
   // retried: Windows may hold the folder of a process that just ended for a moment longer
   afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
-  function makeRuntime(env: Record<string, string> = {}, secrets?: Record<string, string>): AgentRuntime {
+  function makeRuntime(env: Record<string, string> = {}, secrets?: Record<string, string>, hands?: Hands, files?: AgentFiles): AgentRuntime {
     ops = [];
     states = [];
     asks = [];
@@ -55,6 +55,8 @@ describe('runtime against fake ACP agent', () => {
         onSessionState: (info) => states.push(info),
         log: (_level, msg) => logs.push(msg),
         ...(secrets ? { secretEnv: (id: string) => (id === 'fake' ? secrets : undefined) } : {}),
+        ...(hands ? { hands: (o) => (o.cwd === dir ? hands : undefined) } : {}),
+        ...(files ? { files } : {}),
       },
     });
     rt.setProviders([{ id: 'fake', name: 'Fake', command: '$node', args: [FAKE], env }]);
@@ -248,6 +250,101 @@ describe('runtime against fake ACP agent', () => {
     await runtime.prompt(info.id, [{ type: 'text', text: 'fs' }]);
     expect(readFileSync(join(dir, 'note.txt'), 'utf8')).toBe('line1\nline2\nline3');
     expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'read:line2')).toBe(true);
+  }, 30000);
+
+  it('has the agent’s commands and files on another computer when the host says so', async () => {
+    const files = new Map<string, string>();
+    const ran: unknown[] = [];
+    let killed = 0;
+    const hands: Hands = {
+      run(c) {
+        ran.push(c);
+        let out: (chunk: string) => void = () => undefined;
+        let exit: (code: number | null, signal: string | null) => void = () => undefined;
+        // `wait` runs until it is stopped
+        if (c.command !== 'wait') setTimeout(() => { out('from '); out('afar\n'); exit(0, null); }, 5);
+        return { onOutput: (fn) => { out = fn; }, onExit: (fn) => { exit = fn; }, kill: () => { killed++; exit(null, 'SIGTERM'); } };
+      },
+      readText: async (path) => { const t = files.get(path); if (t === undefined) throw new Error('No such file.'); return t; },
+      writeText: async (path, text) => { files.set(path, text); },
+    };
+    runtime = makeRuntime({ OWN: 'the agent’s' }, undefined, hands);
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    ops = [];
+    await runtime.prompt(info.id, [{ type: 'text', text: 'terminal' }]);
+    // none of this process's variables go along
+    expect(ran).toEqual([{ command: 'echo hi', args: [], cwd: dir, env: {} }]);
+    expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'exit=0 out=from afar')).toBe(true);
+    rmSync(join(dir, 'note.txt'), { force: true });
+    ops = [];
+    await runtime.prompt(info.id, [{ type: 'text', text: 'fs' }]);
+    expect([...files]).toEqual([[`${dir}/note.txt`, 'line1\nline2\nline3']]);
+    expect(existsSync(join(dir, 'note.txt'))).toBe(false);
+    expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'read:line2')).toBe(true);
+    // one still running ends with its session
+    void runtime.prompt(info.id, [{ type: 'text', text: 'term:wait' }]).catch(() => undefined);
+    await waitFor(() => ran.length === 2);
+    await runtime.closeSession(info.id);
+    expect(killed).toBe(1);
+  }, 30000);
+
+  it('has the agent’s files opened by the host when it says how, and its commands run here', async () => {
+    const asked: string[] = [];
+    const files: AgentFiles = {
+      readText: async (path) => { asked.push(`read ${path}`); return readFileSync(path, 'utf8'); },
+      writeText: async (path, text) => { asked.push(`write ${path}`); writeFileSync(path, text); },
+    };
+    runtime = makeRuntime({}, undefined, undefined, files);
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    ops = [];
+    await runtime.prompt(info.id, [{ type: 'text', text: 'fs' }]);
+    expect(asked).toEqual([`write ${dir}/note.txt`, `read ${dir}/note.txt`]);
+    expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'read:line2')).toBe(true);
+    ops = [];
+    await runtime.prompt(info.id, [{ type: 'text', text: 'terminal' }]);
+    expect(ops.some((o) => o.op.op === 'delta' && o.op.delta === 'exit=0 out=hi')).toBe(true);
+  }, 30000);
+
+  it('starts an agent the way the other computer’s host wants it, and says when it is gone', async () => {
+    let closed = 0;
+    const nothing = { onOutput: () => undefined, onExit: () => undefined, kill: () => undefined };
+    const hands: Hands = {
+      run: () => nothing, readText: async () => '', writeText: async () => undefined,
+      start: { env: { PLACE: 'there' }, args: (own) => [...own, '--there'], mcpServers: (own) => own.map((m) => ({ type: 'http', name: m.name, url: 'http://127.0.0.1:1/x', headers: {} })) },
+      close: () => { closed++; },
+    };
+    runtime = makeRuntime({ FAKE_MCP_HTTP: '1', PLACE: 'here' }, undefined, hands);
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir, mcpServers: [{ name: 'appubot', command: 'node', args: [], env: {} }] });
+    ops = [];
+    await runtime.prompt(info.id, [{ type: 'text', text: 'env:PLACE' }]);
+    await runtime.prompt(info.id, [{ type: 'text', text: 'mcp' }]);
+    const said = ops.flatMap((o) => (o.op.op === 'delta' ? [o.op.delta] : [])).join('');
+    expect(said).toMatch(/^there\[/);
+    expect(JSON.parse(said.slice('there'.length))).toEqual([{ type: 'http', name: 'appubot', url: 'http://127.0.0.1:1/x', headers: [] }]);
+    expect(logs.some((l) => l.includes('starting agent') && l.endsWith('--there'))).toBe(true);
+    expect(closed).toBe(0);
+    await runtime.closeSession(info.id);
+    expect(closed).toBeGreaterThan(0);
+  }, 30000);
+
+  it.skipIf(process.platform === 'win32')('ends an OpenCode 1 prompt that only waits for its free limit, and the session takes the next one', async () => {
+    // OpenCode 1 as far as this goes: its version, and a server on `--port` whose status says what it waits for
+    const bin = join(dir, 'opencode1.mjs');
+    writeFileSync(bin, `#!${process.execPath}
+import { createServer } from 'node:http';
+if (process.argv.includes('--version')) { console.log('1.19.6'); process.exit(0); }
+const status = { type: 'retry', attempt: 1, next: Date.now() + 3600_000, action: { reason: 'free_tier_limit' } };
+const ids = [0, 1, 2].map((n) => \`fake-\${process.pid}-\${n}\`);
+createServer((_, res) => res.end(JSON.stringify(Object.fromEntries(ids.map((id) => [id, status]))))).listen(Number(process.argv[process.argv.indexOf('--port') + 1]), '127.0.0.1');
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`, { mode: 0o755 });
+    runtime = makeRuntime();
+    runtime.setProviders([{ id: 'opencode', name: 'OpenCode', command: bin, args: ['acp'], env: {} }]);
+    expect((await runtime.detectProviders(['opencode']))[0]).toMatchObject({ version: expect.stringContaining('1.19.6') });
+    const info = await runtime.createSession({ providerId: 'opencode', cwd: dir });
+    await expect(runtime.prompt(info.id, [{ type: 'text', text: 'cancel-me' }])).rejects.toThrow(/^Free usage limit reached, resets at /);
+    expect(runtime.getSession(info.id)!.state).toBe('ready');
+    expect(await runtime.prompt(info.id, [{ type: 'text', text: 'hello' }])).toMatchObject({ stopReason: 'end_turn' });
   }, 30000);
 
   it('cancels an in-flight prompt and rejects concurrent prompts as busy', async () => {

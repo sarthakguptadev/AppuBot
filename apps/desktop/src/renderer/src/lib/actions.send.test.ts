@@ -18,8 +18,9 @@ vi.mock('./gateway', async (orig) => {
 });
 
 import { GatewayError } from './gateway';
+import { resetSaid, useSaid } from './said';
 import { getState, mergeConversation, setState, touchConversation } from './store';
-import { answerQuestion, loadConversation, questionWaitingIn, sendMessage, usePendingAnswers } from './actions';
+import { answerQuestion, call, loadConversation, questionWaitingIn, sendMessage, usePendingAnswers } from './actions';
 
 const asking = (threadId: string): Message => ({
   id: 'a1', threadId, role: 'agent', status: 'streaming', via: 'desktop', createdAt: 10, updatedAt: 10,
@@ -77,5 +78,16 @@ describe('a chat whose history can\'t be had', () => {
     await loadConversation('t2');
     expect(getState().convo.t2).toMatchObject({ loaded: true, ids: ['m1'] });
     expect(getState().convo.t2?.failed).toBeFalsy();
+  });
+});
+
+describe('a refusal of what the plan doesn’t have', () => {
+  it('opens the plans, with no error toast', async () => {
+    resetSaid();
+    setState({ plans: null });
+    answer = async () => { throw new GatewayError('plan_required', 'AI plans come with a paid plan.'); };
+    expect(await call('providers.authenticate', { id: 'codex' })).toBeUndefined();
+    expect(getState().plans).toEqual({ kind: 'auto' });
+    expect(useSaid.getState().list).toEqual([]);
   });
 });

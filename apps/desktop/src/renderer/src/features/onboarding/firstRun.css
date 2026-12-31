@@ -1,0 +1,46 @@
+/* The first run (FirstRun.tsx). Appu is the launch's own logo (web.html's `.appu`), standing where that one stood, so he
+   never leaves the screen: under the launch, in the welcome, and on to his place over the rail. Everything here is a
+   transform, an opacity or a clip, as transitions, so each can turn back halfway. */
+/* its one button is his colour */
+.fr { position: fixed; inset: 0; z-index: 89; --ab-accent: #F28327; --color-accent: #F28327; --ab-accent-strong: #D9701A; --color-accent-strong: #D9701A; }
+.fr[data-going] { pointer-events: none; }
+.fr-cover { position: absolute; inset: 0; background: var(--ab-content); clip-path: inset(0 0 0 0 round 0); transition: clip-path 580ms cubic-bezier(.45, .1, .25, 1), opacity 300ms ease-out 200ms; }
+.fr[data-going] .fr-cover { opacity: 0; }
+
+.fr-pose { position: absolute; inset: 0; pointer-events: none; transition: transform 640ms cubic-bezier(.23, 1, .32, 1), opacity 240ms ease-out; }
+.fr[data-going] .fr-pose { transition: transform 580ms cubic-bezier(.45, .1, .25, 1), opacity 240ms ease-out; }
+/* he is here already: the launch's logo made the entrance */
+.fr-pose .appu .appu-in { animation: none; }
+/* and it doesn't fade off him: he is under it, in the same place */
+html:has(.fr) #start[data-in] { display: none; }
+.fr-gaze { transition: transform 260ms cubic-bezier(.23, 1, .32, 1); }
+/* awake he is round, as in his chat; on his way home he is the app's logo again */
+.fr[data-awake] .appu-body { border-radius: 50%; }
+.fr-pose .appu-body { transition: border-radius 640ms cubic-bezier(.23, 1, .32, 1); }
+.fr-lean, .fr-perk, .fr-eyes, .fr-smile { position: absolute; inset: 0; }
+.fr-lean { transition: transform 420ms cubic-bezier(.23, 1, .32, 1); }
+.fr-perk { transition: transform 340ms cubic-bezier(.34, 1.56, .64, 1); }
+.fr-eyes, .fr-smile { transition: opacity 110ms ease-out, transform 180ms cubic-bezier(.23, 1, .32, 1); }
+.fr-smile { opacity: 0; transform: translateY(4%); }
+/* the keys are on it (he looks at it too) */
+.fr-go ~ button:focus-visible { background: var(--ab-surface-2); color: var(--ab-fg); }
+/* the way in is under the pointer: up on his toes, and glad; pressed, down with it */
+.fr:has(.fr-go button:enabled:hover) .fr-perk { transform: translateY(-5px) scale(1.05); }
+.fr:has(.fr-go button:enabled:hover) .fr-eyes { opacity: 0; transform: scaleY(.6); }
+.fr:has(.fr-go button:enabled:hover) .fr-smile { opacity: 1; transform: none; }
+.fr:has(.fr-go button:enabled:active) .fr-perk { transform: translateY(1px) scale(1.05, .95); transition-duration: 120ms; }
+.fr[data-home] .appu-body { border-radius: calc(100% * 8 / 28); transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1); }
+html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
+
+/* the words: the line leads, what is under it follows closer and closer together; leaving, all at once */
+.fr-word { opacity: 0; transform: translateY(8px); transition: opacity 160ms ease-out, transform 160ms ease-out; }
+.fr-in .fr-word { opacity: 1; transform: none; transition: opacity 520ms cubic-bezier(.23, 1, .32, 1) var(--at, 0ms), transform 520ms cubic-bezier(.23, 1, .32, 1) var(--at, 0ms); }
+.fr-line { transform: translateY(14px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-pose, .fr[data-going] .fr-pose { transition: opacity 180ms ease-out; }
+  .fr-cover { transition: opacity 180ms ease-out; }
+  .fr-word, .fr-in .fr-word { transform: none; transition: opacity 180ms ease-out; }
+  .fr-gaze, .fr-lean, .fr-perk { transform: none !important; }
+  .fr-pose .appu-body, .fr-eyes, .fr-smile { transition: none; }
+}

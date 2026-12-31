@@ -13,6 +13,7 @@
 import { newId, type Message, type Part, type Thread } from '@appubot/protocol';
 import { HANDOFF_HOPS_MAX, HANDOFF_PAUSED_NOTE, handoffContext, handoffNext, renderHandoffBack, renderHandoffPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { botMayReach } from '../memberAccess';
 import type { FileRecord } from '../store';
 import { errMsg } from '../util';
 import { t } from '../i18n';
@@ -64,7 +65,11 @@ export class HandoffService {
     this.pending.clear();
   }
 
-  private bots(): GroupBot[] { return this.ctx.s.bots.list().map((b) => ({ id: b.id, name: b.name, chief: b.chief })); }
+  /** the bots a chat's own bot may hand to (`botMayReach`), itself included */
+  private bots(chatBotId: string): GroupBot[] {
+    const me = this.ctx.s.bots.get(chatBotId);
+    return this.ctx.s.bots.list().filter((b) => !me || b.id === me.id || botMayReach(this.ctx, me, b)).map((b) => ({ id: b.id, name: b.name, chief: b.chief }));
+  }
 
   /**
    * The user's message in a bot's chat (`chat.send`, already stored): the other bots it names take it. Null when it
@@ -74,7 +79,7 @@ export class HandoffService {
   fromUser(thread: Thread, msg: Message, o: { images: { mimeType: string; data: string }[]; attachments: FileRecord[] }): { replyId: string; chatBot: boolean } | null {
     if (!isChat(thread) || !this.ctx.s.system.cloudWorking()) return null;
     const text = msg.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
-    const step = handoffNext({ text, from: 'user', chatBotId: thread.botId, bots: this.bots(), hop: 0 });
+    const step = handoffNext({ text, from: 'user', chatBotId: thread.botId, bots: this.bots(thread.botId), hop: 0 });
     if (!step.to.length) return null;
     const ids = step.to.map((b) => this.handOff(thread, b, { from: 'user', text, hop: 1, askedByChatBot: false, before: msg.id, via: msg.via, images: o.images, attachments: o.attachments }));
     return { replyId: ids[0]!, chatBot: step.chatBot };
@@ -203,7 +208,7 @@ export class HandoffService {
   /** A bot's message in a chat (`hop` deep), passed on to the bots it names, or back to the chat's own bot. */
   private route(thread: Thread, from: GroupBot, text: string, hop: number, askedByChatBot: boolean): void {
     const so = this.sinceUser(thread.id);
-    const step = handoffNext({ text, from: from.id, chatBotId: thread.botId, bots: this.bots(), hop: Math.max(hop, so.bots), askedByChatBot });
+    const step = handoffNext({ text, from: from.id, chatBotId: thread.botId, bots: this.bots(thread.botId), hop: Math.max(hop, so.bots), askedByChatBot });
     if (step.paused) { if (!so.paused) this.ctx.s.chat.appendPart(thread.id, { type: 'system', text: HANDOFF_PAUSED_NOTE, level: 'info' }); return; }
     // the bots still to go before the cap: a message naming more than that hands to the first of them
     for (const to of step.to.slice(0, Math.max(1, HANDOFF_HOPS_MAX - so.bots))) this.handOff(thread, to, { from, text, hop: hop + 1, askedByChatBot: from.id === thread.botId });

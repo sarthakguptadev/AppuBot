@@ -8,9 +8,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download, MessageCircle, X } from '../../components/ui/icons';
-import { Icon, Tooltip, cn, useModalPresence } from '../../components/ui';
+import { Icon, SaidHere, Tooltip, cn, useModalPresence, useSpot } from '../../components/ui';
 import { closeGallery, goGallery, stepGallery, useGallery, type Gallery, type GalleryRect } from './imageGallery';
 import { FIT, PAN_STEP, ZOOM_TAP, clampView, swipeStep, wheelScale, zoomAt, type Point, type View } from './galleryZoom';
+import { blobUrl, bytesAt, dropBlobUrl, isSmall, readable } from '../../lib/blobUrl';
 import { copyImage } from './copyImage';
 import { browserSave } from '../cloud/remoteFiles';
 import { pushToast } from '../../lib/store';
@@ -26,7 +27,7 @@ const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.is
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** a 36px circle on the viewer's wash: its controls */
-const ROUND = 'no-drag grid size-9 shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+const ROUND = 'no-drag grid size-control-lg shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const SIDE = 'no-drag absolute top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-content)_80%,transparent)] text-fg shadow-[0_0_0_1px_var(--ab-hairline)] outline-none hover:bg-[var(--ab-content)]';
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/heic': 'heic' };
@@ -37,7 +38,7 @@ const saveName = (title: string | undefined, type: string): string => {
 
 async function savePicture(src: string, title?: string): Promise<void> {
   try {
-    const blob = await (await fetch(src)).blob();
+    const blob = await bytesAt(src);
     browserSave(new Uint8Array(await blob.arrayBuffer()), saveName(title, blob.type), blob.type || undefined);
   } catch {
     pushToast({ level: 'error', title: tr('chat.gallery.saveFailed') });
@@ -61,9 +62,29 @@ function over(el: Element, to: GalleryRect): string {
   return `translate(${to.x + to.width / 2 - (r.x + r.width / 2)}px, ${to.y + to.height / 2 - (r.y + r.height / 2)}px) scale(${k})`;
 }
 
+/** The whole picture behind one shown from its small copy, once it is here and decoded; until then the copy itself. */
+function useWhole(src: string): string {
+  const [whole, setWhole] = useState<{ of: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!isSmall(src)) return;
+    let made = '';
+    let gone = false;
+    void bytesAt(src).then(async (blob) => {
+      if (gone) return;
+      made = blobUrl(blob);
+      const ready = new Image();
+      ready.src = made;
+      await ready.decode();
+      if (!gone) setWhole({ of: src, url: made });
+    }).catch(() => undefined);
+    return () => { gone = true; if (made) dropBlobUrl(made); };
+  }, [src]);
+  return whole?.of === src ? whole.url : src;
+}
+
 export function ImageGallery() {
   const open = useGallery((s) => s.gallery);
-  useModalPresence(!!open);
+  useModalPresence(!!open, closeGallery);
   if (!open || typeof document === 'undefined') return null;
   return createPortal(<Viewer gallery={open} />, document.body);
 }
@@ -82,7 +103,11 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   const { images, index } = gallery;
   const item = images[index]!;
   const count = images.length;
+  // another website's picture, which a browser may only show: its address is copied, and there is nothing to save
+  const mayRead = readable(item.src);
+  const copyLabel = t(copied ? 'chat.gallery.copied' : mayRead ? 'chat.gallery.copy' : 'ctx.copyLink');
   const chat = parseChatAttr(item.chat ?? null);
+  const shown = useWhole(item.src);
 
   const fit = useCallback((v: View): View => {
     const i = img.current;
@@ -110,11 +135,11 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   }, [item.src]);
 
   const copy = useCallback(() => {
-    void copyImage(item.src).then(
+    void (mayRead ? copyImage(item.src) : navigator.clipboard.writeText(item.src)).then(
       () => { setCopied(true); setTimeout(() => setCopied(false), COPIED_MS); },
       () => pushToast({ title: tr('ctx.copyFailed'), level: 'error' }),
     );
-  }, [item.src]);
+  }, [item.src, mayRead]);
 
   // focus moves in, stays in, and goes back to where it was (the thumbnail) on close
   useEffect(() => {
@@ -176,7 +201,15 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   /** grows out of the thumbnail it opened from, once */
   const onLoad = () => {
     const el = img.current;
-    if (grown.current || !el) return;
+    const box = stage.current;
+    if (!el || !box) return;
+    // a small copy takes the room the whole picture will
+    if (isSmall(shown)) {
+      const pad = getComputedStyle(box);
+      const room = { w: box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight), h: box.clientHeight - 16 };
+      el.style.width = `${Math.floor(el.naturalWidth * Math.min(room.w / el.naturalWidth, room.h / el.naturalHeight))}px`;
+    } else el.style.width = '';
+    if (grown.current) return;
     grown.current = true;
     if (!gallery.from || reduced()) return;
     el.animate([{ transform: over(el, gallery.from), opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: MORPH_MS, easing: 'cubic-bezier(.22,1,.36,1)' });
@@ -226,10 +259,11 @@ function Viewer({ gallery }: { gallery: Gallery }) {
   };
 
   const name = item.title ?? t('chat.gallery.viewer');
+  const said = useSpot('layer');
   const chrome = { initial: { opacity: 0, scale: 0.96 }, animate: { opacity: 1, scale: 1 }, transition: { duration: 0.2, ease: EASE_OUT } } as const;
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col text-fg outline-none select-none">
+    <div ref={root} {...said.here} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col text-fg outline-none select-none">
       <div data-viewer-chrome className="ab-scrim absolute inset-0 bg-[color-mix(in_srgb,var(--ab-content)_97%,transparent)]" />
       <motion.div {...chrome} data-viewer-chrome className="relative grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-3">
         <span />
@@ -239,13 +273,14 @@ function Viewer({ gallery }: { gallery: Gallery }) {
         </div>
         <div className="flex items-center justify-end gap-1">
           {chat ? <Tooltip label={t('library.goToChat')}><button type="button" aria-label={t('library.goToChat')} onClick={() => void goToChat(chat)} className={ROUND}><Icon icon={MessageCircle} size={18} /></button></Tooltip> : null}
-          <Tooltip label={t('chat.media.download')}><button type="button" aria-label={t('chat.media.download')} onClick={() => void savePicture(item.src, item.title)} className={ROUND}><Icon icon={Download} size={18} /></button></Tooltip>
-          <Tooltip label={copied ? t('chat.gallery.copied') : t('chat.gallery.copy')}>
-            <button type="button" aria-label={copied ? t('chat.gallery.copied') : t('chat.gallery.copy')} onClick={copy} className={ROUND}><Icon icon={copied ? Check : Copy} size={18} /></button>
+          {mayRead ? <Tooltip label={t('chat.media.download')}><button type="button" aria-label={t('chat.media.download')} onClick={() => void savePicture(item.src, item.title)} className={ROUND}><Icon icon={Download} size={18} /></button></Tooltip> : null}
+          <Tooltip label={copyLabel}>
+            <button type="button" aria-label={copyLabel} onClick={copy} className={ROUND}><Icon icon={copied ? Check : Copy} size={18} /></button>
           </Tooltip>
           <Tooltip label={t('common.close')}><button type="button" aria-label={t('common.close')} onClick={close} className={ROUND}><Icon icon={X} size={18} /></button></Tooltip>
         </div>
       </motion.div>
+      <div className="relative shrink-0"><SaidHere spot={said} look="strip" /></div>
       <div
         ref={stage}
         onPointerDown={onPointerDown}
@@ -258,7 +293,7 @@ function Viewer({ gallery }: { gallery: Gallery }) {
         <img
           ref={img}
           key={item.src}
-          src={item.src}
+          src={shown}
           alt={item.title ?? ''}
           draggable={false}
           onLoad={onLoad}

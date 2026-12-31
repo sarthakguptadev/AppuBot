@@ -14,24 +14,29 @@
  * AppuBot (`CoreDeps.relaunch`); the next start puts it in place before anything reads the data
  * (`applyPendingRestore`), moving what it replaces to `before-restore/` (one such copy, the last restore's).
  */
-import { cpSync, createReadStream, createWriteStream, existsSync, linkSync, copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, type Stats } from 'node:fs';
+import { cpSync, createReadStream, createWriteStream, existsSync, linkSync, copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, writeFileSync, type Stats } from 'node:fs';
 import { basename, isAbsolute, join, sep } from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import { BACKUP_EXT, BACKUP_KEEP_DEFAULT, newId, type BackupEvery, type BackupFile, type BackupStatus, type FileAttachment, type MethodParams } from '@appubot/protocol';
 import type { CorePaths, CoreCtx } from '../context';
 import { SYSTEM_FILES } from '../context';
+import { mayUse, onTeam, personFor, type Caller } from '../memberAccess';
 import { JsonFile, isStoreSidecar, type FileRecord } from '../store';
 import { errMsg, RpcError, type Logger } from '../util';
 import { t } from '../i18n';
 import { EXCLUDED_BOT_DIRS, EXCLUDED_DATA_DIRS, EXCLUDED_DATA_FILES, walk } from './cloudExport';
+import { withRoom } from './diskRoom';
+import { partialCopy } from './partialCopy';
 import { BackupFileError, END_RECORD, OpenStream, SealStream, UnpackStream, deriveKey, headBytes, newHead, readHead, recordHead } from './backupFile';
 
 const CONFIG = 'backup.json';
 const STAGING = 'restore-staging';
 const BEFORE = 'before-restore';
 const READY = 'ready.json';
+/** where a backup is unpacked while one person's part of it is packed for them */
+const COPYING = 'backup-copy';
 const MANIFEST = 'manifest.json';
 const DAY = 24 * 3600_000;
 const EVERY_MS: Record<Exclude<BackupEvery, 'off'>, number> = { day: DAY, week: 7 * DAY };
@@ -43,7 +48,7 @@ const TICK_MS = 10 * 60_000;
 const FIRST_TICK_MS = 2 * 60_000;
 
 /** the folders of the data folder a backup leaves out, besides the export's: its own, and what a restore keeps aside */
-const SKIP_DIRS: ReadonlySet<string> = new Set([...EXCLUDED_DATA_DIRS, 'backups', STAGING, BEFORE, 'cloud-files']);
+const SKIP_DIRS: ReadonlySet<string> = new Set([...EXCLUDED_DATA_DIRS, 'backups', STAGING, BEFORE, COPYING, 'cloud-files']);
 /** the files left out: the export's (but the Vault, which goes in sealed), this computer's own, and the backups' settings */
 const SKIP_FILES: ReadonlySet<string> = new Set([...[...EXCLUDED_DATA_FILES].filter((f) => f !== 'vault.json'), ...SYSTEM_FILES, CONFIG, 'cloud-credit.json']);
 /** what Chromium keeps beside AppuBot's own files in the desktop's data folder (in use while the app runs): never touched */
@@ -70,7 +75,10 @@ interface Config {
   lastTryAt?: number;
   lastError?: string;
 }
-interface Manifest { v: 1; createdAt: number; dataDir: string; botsRoot: string; filesDir: string; files: number }
+/** `partial`: one person's part of a computer several people use (`BackupService.download`), not all of it */
+interface Manifest { v: 1; createdAt: number; dataDir: string; botsRoot: string; filesDir: string; files: number; partial?: boolean }
+/** a file to go in a backup: as it is on disk, or `text` in its place */
+interface Packed { abs: string; rel: string; mode: number; size: number; text?: Buffer }
 
 export class BackupService {
   private config: JsonFile<Config>;
@@ -80,6 +88,8 @@ export class BackupService {
 
   constructor(private ctx: CoreCtx) {
     this.config = new JsonFile<Config>(join(ctx.paths.dataDir, CONFIG), () => ({ every: 'off', keep: BACKUP_KEEP_DEFAULT }), 150, ctx.log, undefined, 0o600);
+    // what a crash left unpacked
+    try { rmSync(join(ctx.paths.dataDir, COPYING), { recursive: true, force: true }); } catch (e) { ctx.log.warn('backup: what a download left unpacked could not be removed', errMsg(e)); }
   }
 
   start(): void {
@@ -151,6 +161,7 @@ export class BackupService {
       }, (e) => {
         this.ctx.log.error('backup failed', errMsg(e));
         this.config.update((c) => ({ ...c, lastTryAt: Date.now(), lastError: errMsg(e) }));
+        if (e instanceof RpcError) throw e;
         throw new RpcError('internal', t('main.backup.failed', { error: errMsg(e) }));
       })
       .finally(() => { this.running = null; this.config.flush(); this.changed(); })
@@ -165,12 +176,17 @@ export class BackupService {
     return this.changed();
   }
 
-  /** A backup as one of this computer's files (a link to it where the disk allows, else a copy), the previous one replaced. */
-  download(id: string): FileAttachment {
+  /**
+   * A backup as one of this computer's files (a link to it where the disk allows, else a copy), the previous one replaced.
+   * On a computer several people use, a copy of it with what the one who asks may use (`partialCopy`), sealed with the
+   * same password; the whole backup stays on the computer, to restore from.
+   */
+  async download(id: string, caller: Caller = { role: 'owner' }): Promise<FileAttachment> {
     const src = this.pathOf(id);
     const { filesDir } = this.ctx.paths;
+    const person = personFor(caller);
     for (const rec of this.ctx.store.files.get()) {
-      if (rec.name.endsWith(BACKUP_EXT) && !rec.threadId) {
+      if (rec.name.endsWith(BACKUP_EXT) && !rec.threadId && (person === undefined || rec.person === undefined || rec.person === person)) {
         try { rmSync(join(filesDir, rec.id), { recursive: true, force: true }); } catch { /* gone */ }
         this.ctx.store.files.update((l) => l.filter((f) => f.id !== rec.id));
       }
@@ -178,8 +194,14 @@ export class BackupService {
     const fid = newId('file');
     const storedPath = join(filesDir, fid, id);
     mkdirSync(join(filesDir, fid), { recursive: true });
-    try { linkSync(src, storedPath); } catch { copyFileSync(src, storedPath); }
-    const rec: FileRecord = { id: fid, name: id, mimeType: 'application/octet-stream', size: statSync(storedPath).size, url: `/files/${fid}`, storedPath, createdAt: Date.now() };
+    if (person !== undefined) {
+      try { await this.copyFor(caller, src, storedPath, fid); } catch (e) { rmSync(join(filesDir, fid), { recursive: true, force: true }); throw backupError(e); }
+    } else {
+      try { linkSync(src, storedPath); } catch {
+        try { await withRoom(filesDir, statSync(src).size, async () => copyFileSync(src, storedPath)); } catch (e) { rmSync(join(filesDir, fid), { recursive: true, force: true }); throw backupError(e); }
+      }
+    }
+    const rec: FileRecord = { id: fid, name: id, mimeType: 'application/octet-stream', size: statSync(storedPath).size, url: `/files/${fid}`, storedPath, createdAt: Date.now(), ...(person !== undefined ? { person } : {}) };
     this.ctx.store.files.update((l) => [...l, rec]);
     this.ctx.store.files.flush();
     return this.ctx.s.files.toAttachment(rec);
@@ -189,7 +211,7 @@ export class BackupService {
    * Checks and unpacks a backup beside the data, then restarts AppuBot to put it in place. A wrong password, another
    * kind of file or a damaged one changes nothing.
    */
-  async restore(p: MethodParams<'backup.restore'>): Promise<{ restarting: boolean }> {
+  async restore(p: MethodParams<'backup.restore'>, caller: Caller = { role: 'owner' }): Promise<{ restarting: boolean }> {
     const relaunch = this.ctx.deps.relaunch;
     if (!relaunch) throw new RpcError('unsupported', t('main.backup.cantRestore'));
     let src: string;
@@ -208,6 +230,7 @@ export class BackupService {
       const files = await unpack(src, p.password, staging);
       const manifest = JSON.parse(readFileSync(join(staging, MANIFEST), 'utf8')) as Manifest;
       if (manifest?.v !== 1) throw new BackupFileError('notBackup', 'no manifest');
+      if (manifest.partial && this.wouldRemoveOthers(staging, caller)) throw new RpcError('forbidden', t('main.backup.partial'));
       writeFileSync(join(staging, READY), JSON.stringify({ at: Date.now(), files }));
     } catch (e) {
       rmSync(staging, { recursive: true, force: true });
@@ -231,13 +254,65 @@ export class BackupService {
     const createdAt = Date.now();
     const dir = this.folder();
     mkdirSync(dir, { recursive: true });
-    const head = newHead({ createdAt, auto, computer: this.ctx.deps.hostName, app: this.ctx.deps.version });
+    const name = this.freeName(createdAt);
+    const files = this.collect().map((f): Packed => ({ abs: f.abs, rel: f.rel, mode: f.st.mode, size: f.st.size }));
+    await withRoom(dir, files.reduce((n, f) => n + f.size, 0), () =>
+      this.pack(password, join(dir, name), join(dir, `.${name}.tmp`), { createdAt, auto }, { v: 1, createdAt, dataDir: paths.dataDir, botsRoot: paths.botsRoot, filesDir: paths.filesDir, files: files.length }, files));
+    this.ctx.log.info(`backup: ${name} made, ${files.length} files`);
+  }
+
+  /** The part of the backup at `src` that `caller` may have, packed again at `to`. It is unpacked beside the data meanwhile. */
+  private async copyFor(caller: Caller, src: string, to: string, id: string): Promise<void> {
+    const kept = this.config.get().password;
+    if (!kept) throw new RpcError('invalid_params', t('main.backup.noPassword'));
+    const password = this.open(kept);
+    // all of it unpacked, and the part packed again, which is no larger than the backup
+    await withRoom(this.ctx.paths.dataDir, await unpackedSize(src, password) + statSync(src).size, () => this.copyPart(caller, password, src, to, id));
+  }
+
+  private async copyPart(caller: Caller, password: string, src: string, to: string, id: string): Promise<void> {
+    const root = join(this.ctx.paths.dataDir, COPYING, id);
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(root, { recursive: true, mode: 0o700 });
+    try {
+      const held = await unpack(src, password, root);
+      const manifest = JSON.parse(readFileSync(join(root, MANIFEST), 'utf8')) as Manifest;
+      const part = partialCopy(this.ctx, join(root, 'data'), caller);
+      const files: Packed[] = [];
+      const there = [...walk(root, () => true)];
+      if (there.length !== held) throw new Error('unpacked files went missing');
+      for (const f of there) {
+        const [top, ...rest] = f.rel.split('/');
+        const rel = rest.join('/');
+        // the Vault in it is the computer's own account's
+        const mine = top === 'bots' ? part.bots(rel) : top === 'data' ? (rel === 'vault.json' ? caller.account === true : part.data(rel)) : false;
+        if (!mine) continue;
+        const text = typeof mine === 'object' ? Buffer.from(mine.text) : undefined;
+        files.push({ abs: f.abs, rel: f.rel, mode: f.st.mode, size: text ? text.length : f.st.size, ...(text ? { text } : {}) });
+      }
+      const { head } = readHead(src);
+      await this.pack(password, to, join(root, 'packed.tmp'), { createdAt: head.createdAt, auto: !!head.auto }, { ...manifest, files: files.length, partial: true }, files);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      try { rmdirSync(join(this.ctx.paths.dataDir, COPYING)); } catch { /* another download is being made */ }
+    }
+  }
+
+  /** Whether putting back the one person's part unpacked in `staging` would take someone else's private bot off this computer. */
+  private wouldRemoveOthers(staging: string, caller: Caller): boolean {
+    if (!onTeam(this.ctx)) return false;
+    const bots = JSON.parse(readFileSync(join(staging, 'data', 'bots.json'), 'utf8')) as { id: string }[];
+    return this.ctx.s.bots.list().some((b) => !mayUse(b, caller) && !bots.some((x) => x.id === b.id));
+  }
+
+  /**
+   * Seals `files` with `password` into the file `to`, by way of `tmp`. What bots change meanwhile is padded; one person's
+   * part is of files nothing else touches, so there a file that is gone or short fails it.
+   */
+  private async pack(password: string, to: string, tmp: string, about: { createdAt: number; auto: boolean }, manifest: Manifest, files: Packed[]): Promise<void> {
+    const head = newHead({ ...about, computer: this.ctx.deps.hostName, app: this.ctx.deps.version });
     const aad = headBytes(head);
     const key = await deriveKey(password, head.kdf);
-    const name = this.freeName(createdAt);
-    const tmp = join(dir, `.${name}.tmp`);
-    const files = this.collect();
-    const manifest: Manifest = { v: 1, createdAt, dataDir: paths.dataDir, botsRoot: paths.botsRoot, filesDir: paths.filesDir, files: files.length };
     const vaultOpen = (text: string) => this.openVault(text);
     async function* records(): AsyncGenerator<Buffer> {
       const m = Buffer.from(JSON.stringify(manifest, null, 2));
@@ -246,14 +321,15 @@ export class BackupService {
       for (const f of files) {
         if (basename(f.abs) === 'vault.json') {
           let text: Buffer;
-          try { text = Buffer.from(vaultOpen(readFileSync(f.abs, 'utf8'))); } catch { continue; }
+          try { text = Buffer.from(vaultOpen(readFileSync(f.abs, 'utf8'))); } catch (e) { if (manifest.partial) throw e; continue; }
           yield recordHead(f.rel, 0o600, text.length);
           yield text;
           continue;
         }
-        yield recordHead(f.rel, f.st.mode, f.st.size);
+        yield recordHead(f.rel, f.mode, f.size);
+        if (f.text) { yield f.text; continue; }
         // exactly the size said (a file that shrank meanwhile is padded, one that grew is cut there)
-        let left = f.st.size;
+        let left = f.size;
         if (left > 0) {
           try {
             for await (const chunk of createReadStream(f.abs, { start: 0, end: left - 1 })) {
@@ -263,18 +339,18 @@ export class BackupService {
             }
           } catch { /* gone or unreadable: padded below */ }
         }
+        if (left > 0 && manifest.partial) throw new Error(`${f.rel} went missing`);
         if (left > 0) yield Buffer.alloc(left);
       }
       yield END_RECORD;
     }
     try {
       await pipeline(Readable.from(records()), createGzip({ level: 6 }), new SealStream(key, aad, head), createWriteStream(tmp, { mode: 0o600 }));
-      renameSync(tmp, join(dir, name));
+      renameSync(tmp, to);
     } catch (e) {
       rmSync(tmp, { force: true });
       throw e;
     }
-    this.ctx.log.info(`backup: ${name} made, ${files.length} files`);
   }
 
   /** Every file a backup carries: the bots' folder (`bots/`) and AppuBot's own data (`data/`). */
@@ -372,12 +448,23 @@ export class BackupService {
 
 /** Opens and unpacks a backup into `root`; how many files it held. */
 export async function unpack(src: string, password: string, root: string): Promise<number> {
-  const { head, aad, offset } = readHead(src);
-  const key = await deriveKey(password, head.kdf);
   mkdirSync(root, { recursive: true });
   const out = new UnpackStream(root);
-  await pipeline(createReadStream(src, { start: offset, highWaterMark: 1024 * 1024 }), new OpenStream(key, aad, head), createGunzip(), out);
+  await openInto(src, password, out);
   return out.files;
+}
+
+/** The room a backup takes unpacked, read through without writing any of it. */
+async function unpackedSize(src: string, password: string): Promise<number> {
+  let size = 0;
+  await openInto(src, password, new Writable({ write: (chunk: Buffer, _enc, cb) => { size += chunk.length; cb(); } }));
+  return size;
+}
+
+async function openInto(src: string, password: string, out: Writable): Promise<void> {
+  const { head, aad, offset } = readHead(src);
+  const key = await deriveKey(password, head.kdf);
+  await pipeline(createReadStream(src, { start: offset, highWaterMark: 1024 * 1024 }), new OpenStream(key, aad, head), createGunzip(), out);
 }
 
 function backupError(e: unknown): RpcError {

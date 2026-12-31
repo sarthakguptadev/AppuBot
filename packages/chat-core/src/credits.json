@@ -238,10 +238,10 @@
   },
   {
     "kind": "asset",
-    "name": "Hugeicons",
-    "by": "Hugeicons",
-    "url": "https://hugeicons.com",
-    "used": "The icons across both apps (its free set)."
+    "name": "Lucide",
+    "by": "Lucide Icons and Contributors",
+    "url": "https://lucide.dev",
+    "used": "The apps' icons."
   },
   {
     "kind": "asset",

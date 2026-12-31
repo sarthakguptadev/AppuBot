@@ -22,7 +22,7 @@
  *   (or still has its own connection open: cloudClient `heldComputer`, whose events the list follows already).
  */
 import { PRESENCE_EVERY_MS, WATCH_CALLS_FEATURE, WATCH_FEATURE, type CloudAccountView, type MethodName } from '@appubot/protocol';
-import { viewOfSlot } from '@appubot/chat-core';
+import { onBrain, viewOfSlot } from '@appubot/chat-core';
 import type { GatewayLike } from '../../lib/gateway';
 import { isSideView } from '../../lib/store';
 import { cloudConnection, loadCloud, useCloud } from './cloudAccount';
@@ -80,6 +80,8 @@ export function watchTargets(o: { computers: readonly WatchCandidate[]; view: Cl
       out.push({ key: c.key, ...(c.team ? { team: c.team } : {}), server: true });
       continue;
     }
+    // no computer to watch: its bots run in the cloud itself
+    if (onBrain(o.view, c.team)) continue;
     const cloud = cloudOf(o.view, c.team);
     if (!cloud || cloud.state !== 'running' || cloud.revision === undefined || cloud.revision <= WATCHLESS_THROUGH) continue;
     if (o.memory.lacking.has(c.key) && o.memory.lacking.get(c.key) === cloud.revision) continue;

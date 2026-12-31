@@ -4,9 +4,12 @@
  * each bot's level, the person's Allow for one at `ask` (asked in the chat on the other), and Stop.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WebSocket } from 'ws';
+import { RelaySession } from '@appubot/client';
+import { fromBase64Url } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
 import { FakeRelay } from '../testing/fakeRelay';
@@ -121,6 +124,37 @@ describe('a bot from another computer', () => {
     ask.mockResolvedValueOnce({ answer: 'Don’t allow' });
     await expect(cloud.services.macFiles.agentControl(ctx, { kind: 'screenshot' })).rejects.toThrow(/didn't allow/);
     expect(ask.mock.calls.at(-1)![2]).toEqual(['Allow for this chat', 'Don’t allow']);
+  }, SHELL_MS);
+
+  it('ends a command the other computer takes back, for that call alone', async () => {
+    const { mac, linkId, bot, home } = await linked();
+    mac.services.desktopControl.setLevel(linkId, bot.id, bot.name, 'full');
+    const { token } = await mac.services.macLink.create('Another');
+    const id = mac.services.macLink.status().links.at(-1)!.id;
+    mac.services.desktopControl.setLevel(id, bot.id, bot.name, 'full');
+    const info = mac.services.connect.connectInfo()!;
+    const session = new RelaySession({ connectId: info.connectId, macKey: fromBase64Url(info.connectKey)!, relayUrl: relays[0]!.url, WebSocketImpl: WebSocket as never });
+    const ask = (command: string, signal?: AbortSignal) => session.request({ method: 'POST', path: '/api/link/control', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } }, Buffer.from(JSON.stringify({ bot: { id: bot.id, name: bot.name }, op: { kind: 'run', command } })), { signal });
+    const stop = new AbortController();
+    const mark = join(home, 'still-running');
+    const long = ask(process.platform === 'win32' ? `Start-Sleep 5; New-Item '${mark}'` : `sleep 5; touch '${mark}'`, stop.signal);
+    await until(() => !!mac.services.desktopControl.status().active?.busy);
+    stop.abort();
+    await expect(long).rejects.toThrow(/Aborted/);
+    await until(() => !mac.services.desktopControl.status().active?.busy, 4000);
+    // others may go on: nobody pressed Stop here
+    expect(mac.services.desktopControl.status().paused).toBe(false);
+    expect((await ask('echo next')).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 5500));
+    expect(existsSync(mark)).toBe(false);
+    session.close();
+  }, SHELL_MS);
+
+  it('refuses a command no level allows, at full too', async () => {
+    const { mac, cloud, linkId, bot, ctx, home, bar } = await linked();
+    mac.services.desktopControl.setLevel(linkId, bot.id, bot.name, 'full');
+    for (const command of ['rm -rf ~', `rm -rf ${home}`]) await expect(cloud.services.macFiles.agentControl(ctx, { kind: 'run', command })).rejects.toThrow(/never allows this command/);
+    expect(bar.show).not.toHaveBeenCalled();
   }, SHELL_MS);
 
   it('is ended by Stop, and every bot is refused until the person resumes', async () => {

@@ -16,9 +16,9 @@ import { screenComputerKey, switchComputer, useCloudLink } from './cloudClient';
 import { computerList, pickComputer, type ComputerEntry } from './computers';
 import { shownFilter, useComputerFilter } from './computerFilter';
 
-/** Settings pages that are the account's or this app's own (one for every computer) */
-const NOT_ONE_COMPUTER: readonly SettingsPageId[] = ['account', 'appearance', 'about'];
-/** the pages that are the computer on screen's (Usage adds every computer's up) */
+/** Settings pages that are the account's or this app's own (one for every computer; Usage adds every computer's up) */
+const NOT_ONE_COMPUTER: readonly SettingsPageId[] = ['account', 'usage', 'billing', 'appearance', 'about'];
+/** the pages that are the computer on screen's */
 const ONE_COMPUTER_PAGES: readonly MainPage[] = ['search', 'dashboard', 'library', 'planning', 'workflows', 'marketplace'];
 
 /** A Settings page that is one computer's (its picker shows while every computer's bots do). */
@@ -31,11 +31,11 @@ export function allShown(filter: string | null, computers: readonly Pick<Compute
   return computers.length > 1 && shownFilter(filter, computers) === null;
 }
 
-/** `allShown` outside React: the computers as the sidebar lists them (this Mac with them) */
+/** `allShown` outside React: the computers as the sidebar lists them (this Mac with them, except in the web app) */
 export function allShownNow(): boolean {
   const { view, supported } = useCloud.getState();
   const { computer, team } = useCloudLink.getState();
-  return allShown(useComputerFilter.getState().key, computerList({ view, supported, computer, team, macName: '', listsMac: true }).computers);
+  return allShown(useComputerFilter.getState().key, computerList({ view, supported, computer, team, macName: '', listsMac: !IS_WEB }).computers);
 }
 
 /** where to go back to once Settings and the page close: the computer this Mac stood in for, and this Mac's place then */

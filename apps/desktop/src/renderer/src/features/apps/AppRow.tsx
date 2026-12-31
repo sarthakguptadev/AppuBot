@@ -6,16 +6,17 @@ import { useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 import { useT } from '../../lib/i18n';
 
-/** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
-export function AppLogo({ toolkit, size = 40 }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number }) {
+/** A logo tile (40px in a row, 56 in its sheet): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. `square` keeps its rounded corners in the Round look. */
+export function AppLogo({ toolkit, size = 40, square = false }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number; square?: boolean }) {
   const [broken, setBroken] = useState(false);
   const logo = toolkit.logo && !broken ? toolkit.logo : null;
   return (
     <span
-      style={{ width: size, height: size, '--tile-r': `${size / 4}px` } as CSSProperties}
+      style={{ width: size, height: size, '--tile-r': `${size / 4}px`, '--tile-k': Math.max(1, size / 40) } as CSSProperties}
       className={cn(
-        'ab-pill flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
-        logo ? 'bg-white' : 'bg-surface-2 text-lead font-medium text-fg-2',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
+        square ? 'squircle' : 'ab-pill',
+        logo ? 'bg-white' : 'bg-surface-2 text-[length:calc(var(--text-lead)*var(--tile-k))] font-medium text-fg-2',
       )}
     >
       {logo ? (
@@ -39,14 +40,22 @@ export function AppLogoStack({ toolkits, ring, max = 4 }: { toolkits: Pick<AppTo
 }
 
 const PILL =
-  'ab-press ab-pill squircle no-drag inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-semibold tracking-ui text-fg ' +
+  'ab-press ab-pill squircle no-drag inline-flex h-control shrink-0 items-center justify-center gap-1.5 rounded-[9px] bg-surface-2 px-3.5 text-ui font-medium tracking-ui text-fg ' +
   'hover:bg-surface-3 focus-visible:outline-none';
+
+/** The button at the end of a Marketplace row: as wide as its place, which every row has the same */
+export const ROW_BUTTON =
+  'mk-btn ab-press ab-pill squircle no-drag relative inline-flex h-control-sm w-full shrink-0 items-center justify-center gap-1 rounded-control-sm bg-surface-2 px-pad-sm text-ui font-medium tracking-ui whitespace-nowrap ' +
+  'hover:bg-surface-3 aria-expanded:bg-surface-3 focus-visible:bg-surface-3 focus-visible:outline-none';
+/** what it is once the item is there */
+export const ROW_ADDED = `${ROW_BUTTON} text-muted hover:text-fg`;
 
 /**
  * The row's right side: Add / Connect, a spinner while signing in, or "Added" (with Add another account and Disconnect
- * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green.
+ * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green; `pill` is a
+ * Marketplace row's button.
  */
-export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean }) {
+export function AppAction({ toolkit: t, conns, listed = false, pill = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean; pill?: boolean }) {
   const tr = useT();
   const pending = useStore((s) => !!s.apps?.pending.includes(t.slug));
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
@@ -58,7 +67,7 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
   if (pending || starting || signingIn) {
     return (
       <Tooltip label={pending || signingIn ? tr('apps.row.finishSignIn') : tr('apps.conn.connecting')}>
-        <button type="button" aria-label={tr('apps.row.connecting', { name: t.name })} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
+        <button type="button" aria-label={tr('apps.row.connecting', { name: t.name })} className={pill ? ROW_BUTTON : cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
           <Spinner size={13} />
         </button>
       </Tooltip>
@@ -77,16 +86,16 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
           <button
             {...p}
             type="button"
-            className={cn(
-              'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
+            className={pill ? ROW_ADDED : cn(
+              'ab-pill squircle no-drag group/added inline-flex h-control shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none',
               // the word ends at the row's edge, like the pills above and below it
               listed ? '-me-2 font-medium text-success' : 'text-muted hover:text-fg',
             )}
           >
-            {listed ? null : <Icon icon={Check} size={14} />}
+            {listed || pill ? null : <Icon icon={Check} size={14} />}
             {listed ? tr('apps.row.connected') : tr('apps.row.added')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
-            <Icon icon={ChevronDown} size={12} className={listed ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
+            <Icon icon={ChevronDown} size={12} className={listed || pill ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
           </button>
         )}
       />
@@ -96,7 +105,7 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
   if (t.authKind === 'none' && !isDirectApp(t.slug)) {
     return (
       <Tooltip label={tr('apps.row.noSignIn')}>
-        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />{tr('apps.row.ready')}</span>
+        <span className={cn('inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted', pill && 'w-full justify-center')}>{pill ? null : <Icon icon={Check} size={14} />}{tr('apps.row.ready')}</span>
       </Tooltip>
     );
   }
@@ -110,8 +119,8 @@ export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppC
     <div className="flex min-w-0 items-center gap-3 py-2">
       <AppLogo toolkit={t} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
-        <div className="truncate text-copy leading-[18px] text-muted" title={t.description}>{t.description || t.slug}</div>
+        <div className="truncate text-copy font-medium text-fg">{t.name}</div>
+        <div className="truncate text-copy text-muted" title={t.description}>{t.description || t.slug}</div>
       </div>
       <AppAction toolkit={t} conns={conns} />
     </div>

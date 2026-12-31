@@ -1,6 +1,6 @@
 // A scrolling list's fades: whichever end has more to scroll to fades out under a short mask, so the list reads as
 // going on rather than being cut off. The list's own scrollbar is hidden where this is used.
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 export interface ScrollEdges { top: boolean; bottom: boolean }
 
@@ -21,14 +21,18 @@ export function fadeMask(e: ScrollEdges, size = 18): string | undefined {
 
 /**
  * The fades of one scroller, kept up as it scrolls and as it or its content changes size. Pass the returned ref to
- * the scroller and `fadeStyle(edges)` as its style.
+ * the scroller and `fadeStyle(edges)` as its style. The scroller's `--ab-bar` is the width its scrollbar takes now, for an
+ * end padding that gives that much up, so what is in it keeps its edge with and without one.
  */
 export function useScrollEdges(): [(el: HTMLElement | null) => void, ScrollEdges] {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NONE);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!el) { setEdges(NONE); return; }
+    let bar = 0;
     const read = () => {
+      const taken = el.offsetWidth - el.clientWidth;
+      if (taken !== bar) { bar = taken; el.style.setProperty('--ab-bar', `${taken}px`); }
       const next = edgesOf(el);
       setEdges((was) => (was.top === next.top && was.bottom === next.bottom ? was : next));
     };
