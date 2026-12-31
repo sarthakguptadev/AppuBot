@@ -10,11 +10,12 @@
  * no React.
  *
  * A card, as the site draws it: its name and badge, the price, the button, one big figure (how much AI it gives next
- * to the first plan of its row, `AI_TIMES`, or its Usage Credits a month where the catalog says them, `gives`), "Everything in Pro, and:", then its rows in groups under small headings.
+ * to the first plan of its row, `AI_TIMES`, or next to the plan before it where the catalog says its credits, `gives`),
+ * "Everything in Pro, and:", then its rows in groups under small headings.
  */
 import type { CloudCatalog, CloudInterval, CloudPlanGives, CloudPrice, CloudShape, CloudWorkCatalogPlan } from '@appubot/protocol';
 import { CloudPlanId, CLOUD_CREDIT_BOOST, CLOUD_INCLUDED_MEMBERS, CLOUD_SEATS_MAX, CLOUD_TEAM_MEMBERS, cloudCreditIncludedUsd, cloudPlanSeats } from '@appubot/protocol';
-import { fitsMembers, groupThousands, moneyText, planStorageGb, upToMembersText, workPrice, YEARLY_SAVING } from './cloud';
+import { fitsMembers, moneyText, planStorageGb, upToMembersText, workPrice, YEARLY_SAVING } from './cloud';
 import { joinList } from './format';
 import { t, tn } from './i18n';
 import { PROVIDER_MARKS } from './providers';
@@ -52,10 +53,12 @@ export interface PaywallCard {
   off: boolean;
   /** what its (disabled) button says while `off`: "Up to 5 members" */
   offText?: string;
-  /** the big figure: how much AI it gives next to the first plan of its row ("2.5×"; absent on a plan no longer offered), or its Usage Credits ("500") */
+  /** the big figure: how much AI it gives next to the first plan of its row ("2.5×"; absent on a plan no longer offered), or next to the plan before it where the catalog says credits */
   stat?: string;
-  /** the small line under the figure ("Usage Credits a month") */
+  /** the small line under the figure ("Base usage", "Starter’s usage") */
   statSub?: string;
+  /** the plan the figure is a multiple of ("Starter"; absent on the first) */
+  statOf?: string;
   /** "Everything in Starter, and:" (absent on the first Work card) */
   after?: string;
   /** what the computer is and what the plan gives, as the website's cards say it */
@@ -200,12 +203,24 @@ const computerRows = (s: CloudShape, first: boolean, quotaBytes?: number): PlanR
   ...(first ? [{ icon: 'moonSleep' as const, text: t('shared.plan.sleeps') }, { icon: 'infinity' as const, text: t('shared.plan.noHourLimits') }] : []),
 ];
 /**
- * What a plan gives where its bots run in the cloud with computers on demand (the catalog's `gives`): its credits as the
- * figure, then the files, the computers at once and what the credits pay for. The first card adds what every plan has.
- * A plan with no credits (0) says nothing of them.
+ * A plan's figure where the catalog says its credits: how many times the credits of the plan before it in its row, in
+ * steps of a half and never rounded up ("1×", "2.5×", "2×"), and what it is a multiple of. A plan before it with no
+ * credits is passed over; a plan with none has no figure.
  */
-const cloudCard = (g: CloudPlanGives, s: CloudShape, first: boolean, people: PlanRow[], quotaBytes?: number): Pick<PaywallCard, 'stat' | 'statSub' | 'groups'> => ({
-  ...(g.credits > 0 ? { stat: groupThousands(String(g.credits)), statSub: t('shared.plan.creditsMonth') } : {}),
+function usageStat(row: ReadonlyArray<{ name: string; gives?: CloudPlanGives | undefined }>, i: number): Pick<PaywallCard, 'stat' | 'statSub' | 'statOf'> {
+  const credits = row[i]?.gives?.credits ?? 0;
+  if (credits <= 0) return {};
+  const before = row.slice(0, i).reverse().find((p) => (p.gives?.credits ?? 0) > 0);
+  if (!before) return { stat: '1×', statSub: t('shared.plan.usageBase') };
+  const times = Math.floor((credits * 2) / before.gives!.credits) / 2;
+  return times > 0 ? { stat: `${times}×`, statSub: t('shared.plan.usageOf', { name: before.name }), statOf: before.name } : {};
+}
+/**
+ * What a plan gives where its bots run in the cloud with computers on demand (the catalog's `gives`): the files, the
+ * computers at once and what the credits pay for. The first card adds what every plan has. A plan with no credits (0)
+ * says nothing of them.
+ */
+const cloudCard = (g: CloudPlanGives, s: CloudShape, first: boolean, people: PlanRow[], quotaBytes?: number): Pick<PaywallCard, 'groups'> => ({
   groups: [
     {
       title: 'AppuBot Cloud',
@@ -256,7 +271,7 @@ export function personalPaywall(catalog: CloudCatalog | null | undefined, interv
       off: false,
       ...(stat && !p.gives ? { stat } : {}),
       after: afterText(plans[i - 1]?.name ?? FREE_CARD.name),
-      ...(p.gives ? cloudCard(p.gives, p.shape, i === 0, people, p.storageQuotaBytes) : { groups: [
+      ...(p.gives ? { ...usageStat(plans, i), ...cloudCard(p.gives, p.shape, i === 0, people, p.storageQuotaBytes) } : { groups: [
         { title: t('shared.plan.group.computer'), rows: [...people, ...computerRows(p.shape, i === 0, p.storageQuotaBytes)] },
         {
           title: t('shared.plan.group.ai'),
@@ -310,7 +325,7 @@ export function workPaywall(catalog: CloudCatalog | null | undefined, interval: 
       highlight: best, off,
       ...(off ? { offText: upToMembersText(p.maxMembers) } : {}),
       ...(best ? { badge: { text: paywallBadge('bestValue'), tone: 'accent' as const } } : {}),
-      ...(card ? (card.stat && card.statSub ? { stat: card.stat, statSub: card.statSub } : {}) : stat ? { stat } : {}),
+      ...(card ? usageStat(plans, i) : stat ? { stat } : {}),
       ...(before ? { after: afterText(before.name) } : {}),
       groups: [
         ...(card ? card.groups : [{ title: t('shared.plan.group.computer'), rows: computerRows(p.shape, !before) },
