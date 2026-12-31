@@ -5,8 +5,8 @@
  */
 import { create } from 'zustand';
 import { TicketRefused } from '@appubot/client';
-import type { Bot, ExportableBot } from '@appubot/protocol';
-import { cloudGateway, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
+import type { Bot, ExportableBot, Group } from '@appubot/protocol';
+import { activeComputer, cloudGateway, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { getState } from '../../lib/store';
 import { brainTransport } from '../brain/brainWire';
@@ -18,10 +18,12 @@ import { setBroughtBack } from '../cloud/oneList';
 import { useRosters } from '../cloud/rosters';
 import { CLOUD_FIRST, takeBack, type BotsOut, type MadeFile } from './backRun';
 import type { Side } from './bringRun';
+import { openCame } from './openCame';
 
 export interface BackItem { key: string; name: string; bot?: Bot; character?: ExportableBot['character']; status: 'waiting' | 'running' | 'done' | 'failed'; part: number; why?: string }
-export interface Back { phase: 'ready' | 'running' | 'finished' | 'failed'; items: BackItem[]; error?: string }
-export const useBack = create<Back>()(() => ({ phase: 'ready', items: [] }));
+/** `groups`: the ones that come with their bots, to be shown with them */
+export interface Back { phase: 'ready' | 'running' | 'finished' | 'failed'; items: BackItem[]; groups: Group[]; error?: string }
+export const useBack = create<Back>()(() => ({ phase: 'ready', items: [], groups: [] }));
 
 export const backRunning = (): boolean => useBack.getState().phase === 'running';
 const sideOf = (g: GatewayLike): Side => ({ call: (m, p, o) => g.call(m, p, o) });
@@ -33,7 +35,7 @@ export function readBack(): void {
   const link = useCloudLink.getState();
   const r = link.computer === 'cloud' && !link.team ? getState() : useRosters.getState().lists.cloud;
   const talked = new Set((r?.threads ?? []).filter((x) => x.lastMessagePreview).map((x) => x.botId));
-  useBack.setState({ phase: 'ready', error: undefined, items: (r?.bots ?? []).filter((b) => b.id !== CLOUD_FIRST || talked.has(b.id)).map((bot) => ({ key: bot.id, name: bot.name, bot, status: 'waiting', part: 0 })) });
+  useBack.setState({ phase: 'ready', error: undefined, groups: (r?.groups ?? []).filter((g) => g.botIds.length), items: (r?.bots ?? []).filter((b) => b.id !== CLOUD_FIRST || talked.has(b.id)).map((bot) => ({ key: bot.id, name: bot.name, bot, status: 'waiting', part: 0 })) });
 }
 
 /**
@@ -67,6 +69,7 @@ async function carry(file: MadeFile, onPart: (part: number) => void): Promise<st
 export async function runBack(): Promise<void> {
   if (backRunning()) return;
   const account = useCloud.getState().view?.account?.id ?? '';
+  const open = getState().selectedBotId;
   useBack.setState((s) => ({ phase: 'running', error: undefined, items: s.items.map((i) => ({ ...i, status: 'running', part: 0.05, why: undefined })) }));
   try {
     const cloud = await cloudNow();
@@ -79,6 +82,8 @@ export async function runBack(): Promise<void> {
     if (taken.every((x) => x.away)) {
       setBroughtBack(account);
       if (cloudGateway() && useCloudLink.getState().computer === 'cloud') await switchComputer('local').catch(() => undefined);
+      const to = (taken.find((x) => x.from === open) ?? taken[0])?.away?.id;
+      if (to && activeComputer() === 'local') await openCame(to);
     }
     useBack.setState({ phase: 'finished' });
   } catch (e) {
