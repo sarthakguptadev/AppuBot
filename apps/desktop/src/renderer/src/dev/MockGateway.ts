@@ -23,7 +23,7 @@
  */
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import {
-  DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
+  DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, PAID_TOOLS_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
   type ComputerAction, type ComputerFrame, type EventName, type EventPayload, type FileAttachment, type MethodName,
   type MethodParams, type MethodResult, type Message, type Part, type Snapshot, type Thread,
 } from '@appubot/protocol';
@@ -44,6 +44,7 @@ import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
+import { mockHasTools } from './mockTools';
 import { mockLocked, mockPlanAsked, mockStartOnBrain } from './mockBrain';
 import { openPlan } from '../features/brain/planStore';
 import { brainOn } from '../features/brain/brainStore';
@@ -87,7 +88,7 @@ export class MockGateway implements GatewayLike {
     const r = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('role');
     return r === 'full' || r === 'limited' ? r : 'owner';
   }
-  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
+  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, DUPLICATE_FEATURE, DELETE_MESSAGE_FEATURE, ...(mockHasTools() ? [PAID_TOOLS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;

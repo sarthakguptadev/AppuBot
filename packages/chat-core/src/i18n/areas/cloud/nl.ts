@@ -908,6 +908,7 @@ export default {
   'credits.amount_one': '{count} credit',
   'credits.amount_other': '{count} credits',
   'credits.entry.use': 'Overig',
+  'credits.entry.tool': 'Tools',
   'credits.entry.month': 'Credits van de maand',
   'credits.entry.free': 'Gratis credit',
   'credits.entry.bought': 'Gekochte credits',

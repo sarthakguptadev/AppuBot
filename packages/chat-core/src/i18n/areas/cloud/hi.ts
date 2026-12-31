@@ -908,6 +908,7 @@ export default {
   'credits.amount_one': '{count} क्रेडिट',
   'credits.amount_other': '{count} क्रेडिट',
   'credits.entry.use': 'अन्य',
+  'credits.entry.tool': 'टूल',
   'credits.entry.month': 'महीने के क्रेडिट',
   'credits.entry.free': 'मुफ़्त क्रेडिट',
   'credits.entry.bought': 'खरीदे हुए क्रेडिट',

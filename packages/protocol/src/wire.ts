@@ -20,6 +20,7 @@ import { BrowserEvents, BrowserMethods } from './browser';
 import { SandboxEvents } from './sandbox';
 import { SandboxAccountMethods } from './sandboxAccount';
 import { CreditsEvents, CreditsMethods } from './credits';
+import { PaidToolsEvents, PaidToolsMethods } from './paidTools';
 import { WorkDeviceEvents, WorkDeviceMethods } from './workDevices';
 import { HeyAppuEvents, HeyAppuMethods } from './heyAppu';
 import { BackupEvents, BackupMethods } from './backup';
@@ -1417,6 +1418,7 @@ export const Methods = {
   ...BrainGatewayMethods,
   /* a cloud account's Usage Credits (credits.ts) */
   ...CreditsMethods,
+  ...PaidToolsMethods,
 
   /* the devices a cloud account's bots can work on (workDevices.ts) */
   ...WorkDeviceMethods,
@@ -1559,6 +1561,7 @@ export const Events = {
   ...SandboxEvents,
   /* a cloud account's Usage Credits (credits.ts) */
   ...CreditsEvents,
+  ...PaidToolsEvents,
   /* the devices a cloud account's bots can work on (workDevices.ts) */
   ...WorkDeviceEvents,
 } as const;

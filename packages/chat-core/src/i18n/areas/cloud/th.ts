@@ -882,6 +882,7 @@ export default {
   'credits.col': 'เครดิต',
   'credits.amount_other': '{count} เครดิต',
   'credits.entry.use': 'อื่นๆ',
+  'credits.entry.tool': 'เครื่องมือ',
   'credits.entry.month': 'เครดิตประจำเดือน',
   'credits.entry.free': 'เครดิตฟรี',
   'credits.entry.bought': 'เครดิตที่ซื้อ',

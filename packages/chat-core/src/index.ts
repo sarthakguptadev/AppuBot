@@ -100,6 +100,7 @@ export * from './rosterFolders';
 export * from './brainChat';
 export * from './brainUsage';
 export * from './usageCredits';
+export * from './paidTools';
 export * from './usageCards';
 export * from './sandboxComputers';
 export * from './workDevices';

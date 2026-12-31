@@ -882,6 +882,7 @@ export default {
   'credits.col': '크레딧',
   'credits.amount_other': '크레딧 {count}',
   'credits.entry.use': '기타',
+  'credits.entry.tool': '도구',
   'credits.entry.month': '월간 크레딧',
   'credits.entry.free': '무료 크레딧',
   'credits.entry.bought': '구매한 크레딧',

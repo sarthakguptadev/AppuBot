@@ -166,7 +166,7 @@ export function AppItem({ toolkit: a }: { toolkit: AppToolkit }) {
 }
 
 /** the next page once the end of the list scrolls near, and a button for it too */
-function More({ loading, onMore }: { loading: boolean; onMore: () => void }) {
+export function More({ loading, onMore }: { loading: boolean; onMore: () => void }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

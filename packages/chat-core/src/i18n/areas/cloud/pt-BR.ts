@@ -908,6 +908,7 @@ export default {
   'credits.amount_one': '{count} crédito',
   'credits.amount_other': '{count} créditos',
   'credits.entry.use': 'Outros',
+  'credits.entry.tool': 'Ferramentas',
   'credits.entry.month': 'Créditos do mês',
   'credits.entry.free': 'Crédito grátis',
   'credits.entry.bought': 'Créditos comprados',

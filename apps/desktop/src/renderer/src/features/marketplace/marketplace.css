@@ -53,6 +53,7 @@ html:not([dir='rtl']) :is(.mk-name, .mk-line):dir(rtl) { text-align: left; }
 html[dir='rtl'] :is(.mk-name, .mk-line):dir(ltr) { text-align: right; }
 .mk-name { font-weight: 500; letter-spacing: var(--page-tight); }
 .mk-line { color: var(--ab-muted); }
+.mk-whole { white-space: normal; }
 /* the button's place: one width in every row, the longest word's in the app's language (ActionSizer) */
 .mk-act { display: flex; width: calc(var(--mk-act, 84px) + var(--mk-in)); flex: none; align-items: center; padding-inline-end: var(--mk-in); }
 .mk-act > * { flex: 1; }

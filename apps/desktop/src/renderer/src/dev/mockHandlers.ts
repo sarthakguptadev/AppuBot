@@ -22,6 +22,7 @@ import { GROUP_ID, mockGroupMessages, newThreadFor, planningState } from './mock
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
 import { createAppsHandlers } from './mockApps';
+import { createToolsHandlers } from './mockTools';
 import { createConnectorHandlers } from './mockConnectors';
 import { createVoiceHandlers } from './mockVoice';
 import { createStorageHandlers } from './mockStorage';
@@ -981,6 +982,7 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- apps (Composio) ---------- */
     ...createAppsHandlers(g),
+    ...createToolsHandlers(g),
     ...createConnectorHandlers(g),
     ...createVoiceHandlers(g),
     ...createBrowserHandlers(g),

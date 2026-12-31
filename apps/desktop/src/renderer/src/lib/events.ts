@@ -9,6 +9,7 @@ import { filesDeleted } from './deletedFiles';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
+import { toolsUpdated } from '../features/marketplace/toolsData';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { LONG_TURN_MS, playBotAct } from './botActs';
 import { APP_SPOT } from './said';
@@ -367,6 +368,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'apps.updated':
       setState({ apps: payload as P<'apps.updated'> });
+      return;
+    case 'tools.updated':
+      toolsUpdated((payload as P<'tools.updated'>).added);
       return;
     /* custom connectors: Settings › Apps keeps them while it shows them (features/apps/connectorsData) */
     case 'connectors.updated':

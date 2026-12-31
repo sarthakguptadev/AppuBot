@@ -105,8 +105,8 @@ export function ActionSizer({ of }: { of: RefObject<HTMLDivElement | null> }) {
   );
 }
 
-/** an item: its picture, name and one line; the row opens its sheet. The button at its end is always there: Add by default. */
-export function ItemRow({ name, line, tile, onOpen, action }: { name: string; line: string; tile: ReactNode; onOpen: () => void; action?: ReactNode }) {
+/** an item: its picture, name and one line (`whole`: never cut short, it goes on below); the row opens its sheet. The button at its end is always there: Add by default. */
+export function ItemRow({ name, line, whole, tile, onOpen, action }: { name: string; line: string; whole?: boolean; tile: ReactNode; onOpen: () => void; action?: ReactNode }) {
   const t = useT();
   return (
     <article className="mk-row squircle">
@@ -114,7 +114,7 @@ export function ItemRow({ name, line, tile, onOpen, action }: { name: string; li
         <span className="mk-tile" aria-hidden>{tile}</span>
         <span className="mk-text">
           <span dir="auto" className="mk-name">{name}</span>
-          <span dir="auto" className="mk-line">{line}</span>
+          <span dir="auto" className={whole ? 'mk-line mk-whole' : 'mk-line'}>{line}</span>
         </span>
       </button>
       <div className="mk-act">

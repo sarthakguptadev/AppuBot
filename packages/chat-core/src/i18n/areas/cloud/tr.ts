@@ -908,6 +908,7 @@ export default {
   'credits.amount_one': '{count} kredi',
   'credits.amount_other': '{count} kredi',
   'credits.entry.use': 'Diğer',
+  'credits.entry.tool': 'Araçlar',
   'credits.entry.month': 'Aylık krediler',
   'credits.entry.free': 'Ücretsiz kredi',
   'credits.entry.bought': 'Satın alınan krediler',

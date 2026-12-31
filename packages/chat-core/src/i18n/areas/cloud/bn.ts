@@ -908,6 +908,7 @@ export default {
   'credits.amount_one': '{count} ক্রেডিট',
   'credits.amount_other': '{count} ক্রেডিট',
   'credits.entry.use': 'অন্যান্য',
+  'credits.entry.tool': 'টুল',
   'credits.entry.month': 'মাসের ক্রেডিট',
   'credits.entry.free': 'ফ্রি ক্রেডিট',
   'credits.entry.bought': 'কেনা ক্রেডিট',

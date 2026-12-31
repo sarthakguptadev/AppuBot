@@ -70,7 +70,7 @@ export function creditsOutText(c: Credits, now = Date.now()): { title: string; d
 /** What a line says: what used them (or what they were), the bot it was for, and a computer's size and time. */
 export function creditEntryText(e: CreditEntry): { title: string; bot?: string; detail?: string } {
   if (e.type !== 'use') return { title: t(`credits.entry.${e.type}`) };
-  const title = e.kind === 'computer' ? t('brain.meter.computer') : e.model ? `${e.kind === 'claude' ? 'Claude ' : ''}${modelDisplayName(e.model)}` : e.kind === 'claude' ? 'Claude' : t('credits.entry.use');
+  const title = e.kind === 'computer' ? t('brain.meter.computer') : e.kind === 'tool' ? t('credits.entry.tool') : e.model ? `${e.kind === 'claude' ? 'Claude ' : ''}${modelDisplayName(e.model)}` : e.kind === 'claude' ? 'Claude' : t('credits.entry.use');
   const detail = [
     ...(e.computer ? [shapeShort(e.computer)] : []),
     ...(e.kind === 'computer' && e.until !== undefined && e.until > e.at ? [formatClockDuration(Math.max(1, Math.floor((e.until - e.at) / 60_000)) * 60_000)] : []),
