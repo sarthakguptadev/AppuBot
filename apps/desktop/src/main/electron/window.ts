@@ -26,7 +26,7 @@ export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? 
  * The window's top strip, its row of tabs (px at 100%): the window buttons are centred in it on every system. The
  * renderer's row is as tall (`.tab-row`, tabRow.css): change them together.
  */
-const TOP_STRIP = 48;
+const TOP_STRIP = 52;
 /**
  * Windows and Linux: minimize / maximize / close drawn by the system over the page's top-right corner, as tall as the
  * row of tabs (the renderer keeps that corner clear: --wco-right in index.css), on the theme's page colour until the

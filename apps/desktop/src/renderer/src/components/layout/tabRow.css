@@ -1,8 +1,9 @@
-/* The row of open tabs over every page (TabRow.tsx), on the frame's own tone: 48px high, its buttons' room as wide as
-   the rail and the list (so the first tab starts where the page beside the list does; the
-   buttons stand at its end, 8px before the tabs, or beside the mark over the rail with the list folded), then the tabs, 268px by one control (32px) and
-   8px apart until there is no room, and +. Under it the page is one rounded card, the side panel inside it. */
-.tab-row { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 48px; padding-inline-end: 8px; }
+/* The row of open tabs over every page (TabRow.tsx), on the frame's own tone: 52px high (main's electron/window.ts
+   `TOP_STRIP`), as the rail under the mark is wide, so the mark has 12px on every side. Its buttons' room is as wide as
+   the rail and the list (so the first tab starts where the page beside the list does; the buttons stand at its end, 8px
+   before the tabs, or beside the mark over the rail with the list folded), then the tabs, 268px by one control (32px)
+   and 8px apart until there is no room, and +. Under it the page is one rounded card, the side panel inside it. */
+.tab-row { position: relative; z-index: 1; display: flex; flex: none; align-items: center; height: 52px; padding-inline-end: 8px; }
 .tab-row-start { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 8px; }
 .tab-row-start[data-folded] { min-width: max-content; padding-left: 52px; }
 .tab-row-logo { position: absolute; inset-block: 0; left: 0; display: grid; place-items: center; }
