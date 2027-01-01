@@ -5,9 +5,10 @@ import { MachineAlertsService, freshAlertState, machineAlertsDue } from './machi
 import { MachineLoad } from './machineLoad';
 
 const GB = 1024 ** 3;
-/** the system this runs on, as the tests say: its name, its memory, and what vm_stat answers (null: it fails) */
+/** the system this runs on, as the tests say: its name, its memory, its disk (91% full), and what vm_stat answers (null: it fails) */
 const sys = vi.hoisted(() => ({ platform: 'linux', total: 0, free: 0, vmStat: null as string | null }));
 vi.mock('node:os', async (orig) => ({ ...(await orig<typeof import('node:os')>()), platform: () => sys.platform, totalmem: () => sys.total, freemem: () => sys.free }));
+vi.mock('node:fs/promises', async (orig) => ({ ...(await orig<typeof import('node:fs/promises')>()), statfs: () => Promise.resolve({ blocks: 100, bavail: 9, bsize: GB }) }));
 vi.mock('node:child_process', async (orig) => ({
   ...(await orig<typeof import('node:child_process')>()),
   execFile: (_file: string, _opts: unknown, done: (err: Error | null, out: string) => void) => { done(sys.vmStat === null ? new Error('timed out') : null, sys.vmStat ?? ''); },
@@ -65,9 +66,9 @@ describe('the warnings', () => {
     const a = service(levels);
     await checks(a.service, 3);
     expect(a.said).toEqual([{ title: 'This computer’s memory (RAM) is 97% full', body: 'Close apps you don’t need here. You can turn this warning off in Settings › Notifications.', machine: { part: 'memory', percent: 97 } }]);
-    const d = service({ cpu: 0, memory: 0, disk: 1 });
+    const d = service({ cpu: 0, memory: 0, disk: 90 });
     await checks(d.service, 1);
-    expect(d.said).toEqual([{ title: expect.stringMatching(/^This computer’s disk is \d+% full$/) as string, body: 'Free up some space here. You can turn this warning off in Settings › Notifications.', machine: { part: 'disk', percent: expect.any(Number) as number } }]);
+    expect(d.said).toEqual([{ title: 'This computer’s disk is 91% full', body: 'Free up some space here. You can turn this warning off in Settings › Notifications.', machine: { part: 'disk', percent: 91 } }]);
   });
 
   it('on a cloud computer or a server, shown in a window elsewhere, name that computer', async () => {
