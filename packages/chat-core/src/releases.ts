@@ -23,6 +23,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Your bots can live in the cloud, so they keep working while your computer is off. When a job needs a computer, the bot starts one, and you can watch its screen and take over. Sign in with a free account and your first 7 days in the cloud are free, with no card. After that, plans start at $19 a month, with Usage Credits for AppuBot AI and for cloud computers. The app on your own computer stays free.',
       },
       {
+        id: 'bring-your-bots',
+        icon: 'bot',
+        title: 'Bring your bots to the cloud',
+        summary: 'One press brings your bots to the cloud with their chats and files, or back to your computer.',
+        description: 'On the new cloud your bots are one list. One press brings the bots on your computer there, with their chats and files, and you can bring them back to your computer the same way.',
+      },
+      {
         id: 'tabs',
         icon: 'chat',
         title: 'A row of tabs, and one list of bots',
