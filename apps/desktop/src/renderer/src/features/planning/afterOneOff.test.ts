@@ -24,7 +24,7 @@ it('a page shown again has the time it is now, not the time it was left at', asy
   vi.useFakeTimers({ now: 1_000_000 });
   let now = 0;
   const Page = () => { now = useNow(60_000); return null; };
-  const draw = (mode: 'visible' | 'hidden') => act(async () => { root.render(createElement(Activity, { mode }, createElement(Page))); });
+  const draw = (mode: 'visible' | 'hidden') => act(async () => { root.render(createElement(Activity, { mode, children: createElement(Page) })); });
   await draw('visible');
   await draw('hidden');
   vi.setSystemTime(9_000_000);
