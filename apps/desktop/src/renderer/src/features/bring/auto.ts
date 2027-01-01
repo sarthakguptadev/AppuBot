@@ -199,7 +199,8 @@ export async function look(): Promise<void> {
     // a group or a workflow whose bots all went before it could
     const loose = [...groups.map((g: Group) => g.botIds), ...workflows.map(botsOf)].some((ids) => ids.length > 0 && ids.every((id) => there.has(id)));
     again = open.some((b) => used.has(b.id));
-    if (!loose && !open.some((b) => !used.has(b.id))) {
+    // what came before this launch is told with the ones still to go, never as all there is
+    if (!loose && !open.some((b) => !used.has(b.id)) && !(first && was.length && again)) {
       if (first && was.length) useBring.setState({ phase: 'finished', auto: true, items: was, paused: [], error: undefined });
       looked = account();
       if (was.some(quietYet) && connects < CONNECT_TRIES && useBring.getState().auto) {

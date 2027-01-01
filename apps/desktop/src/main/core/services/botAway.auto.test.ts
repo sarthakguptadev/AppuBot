@@ -171,6 +171,25 @@ describe('on a plan, without being asked', () => {
     a.off();
   });
 
+  it('after a restart with one still at work, it doesn’t say they are all in', async () => {
+    const w = await world();
+    const bo = w.mac.services.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
+    const th = w.mac.services.threads.create({ botId: bo.id });
+    w.mac.services.threads.update(th.id, { status: 'waiting' } as never);
+    wire(w);
+    const a = await app();
+    await a.look();
+    expect(names(a.result()!.items)).toEqual({ Ada: 'done', Bo: 'later' });
+    a.off();
+    const b = await app();
+    await b.look();
+    expect(names(b.result()!.items)).toEqual({ Ada: 'done', Bo: 'later' });
+    w.mac.services.threads.update(th.id, { status: 'idle' } as never);
+    await b.look();
+    expect(names(b.result()!.items)).toEqual({ Ada: 'done', Bo: 'done' });
+    b.off();
+  });
+
   it('a bot on Telegram goes on answering from here while the cloud can’t connect it, and says so once', async () => {
     const w = await world();
     const bo = w.mac.services.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
