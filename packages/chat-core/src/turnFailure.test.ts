@@ -40,6 +40,12 @@ describe('a failed turn, as something to act on', () => {
     expect(turnFailure('fetch failed', { botName: 'Olive', stopReason: 'end_turn' }).kind).toBe('network');
   });
 
+  it('a plan bought since: says so, and the message can go again', () => {
+    expect(turnFailure('Your free credit is used up.', { botName: 'Appu', asked: true, stopReason: 'plan_required', planOn: true })).toMatchObject({ kind: 'plan', title: 'Your plan is on', body: '', fixes: ['retry'] });
+    // any other failure is what it was
+    expect(turnFailure('fetch failed', { botName: 'Appu', asked: true, planOn: true }).kind).toBe('network');
+  });
+
   it('a plan notice says what is used up', () => {
     const words = 'Your free credit is used up. Choose a plan for more.';
     expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: words, detail: '', fixes: ['plans', 'model'] });

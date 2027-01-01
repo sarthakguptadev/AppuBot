@@ -380,6 +380,7 @@ export default {
   'shared.turn.stopped.title': '{agent} stopte voordat het klaar was',
   'shared.turn.stopped.body': 'Het begint opnieuw bij je volgende bericht.',
   'shared.turn.plan.title': 'Neem een abonnement om met {bot} te chatten',
+  'shared.turn.plan.on': 'Je abonnement is actief',
   'shared.turn.other.title': '{bot} kon het niet afmaken',
   'shared.turn.other.body': 'Er ging onderweg iets mis.',
   'shared.approval.run': 'een opdracht uitvoeren',

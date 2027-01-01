@@ -480,6 +480,7 @@ export default {
   'shared.turn.stopped.title': 'توقف {agent} قبل أن ينتهي',
   'shared.turn.stopped.body': 'يبدأ من جديد مع رسالتك التالية.',
   'shared.turn.plan.title': 'انضم إلى خطة للدردشة مع {bot}',
+  'shared.turn.plan.on': 'خطتك مفعّلة',
   'shared.turn.other.title': 'لم يتمكن {bot} من الإنهاء',
   'shared.turn.other.body': 'حدث خطأ في الطريق.',
   'shared.approval.run': 'تشغيل أمر',

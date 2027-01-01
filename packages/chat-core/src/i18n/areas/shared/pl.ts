@@ -430,6 +430,7 @@ export default {
   'shared.turn.stopped.title': '{agent} zatrzymał się przed końcem',
   'shared.turn.stopped.body': 'Zacznie od nowa przy twojej następnej wiadomości.',
   'shared.turn.plan.title': 'Dołącz do planu, aby rozmawiać z: {bot}',
+  'shared.turn.plan.on': 'Twój plan jest aktywny',
   'shared.turn.other.title': '{bot} nie mógł skończyć',
   'shared.turn.other.body': 'Coś poszło nie tak po drodze.',
   'shared.approval.run': 'uruchomić polecenie',

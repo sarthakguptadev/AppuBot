@@ -355,6 +355,7 @@ export default {
   'shared.turn.stopped.title': '{agent} berhenti sebelum selesai',
   'shared.turn.stopped.body': 'Akan mulai lagi dengan pesan Anda berikutnya.',
   'shared.turn.plan.title': 'Ikuti paket untuk mengobrol dengan {bot}',
+  'shared.turn.plan.on': 'Paket Anda aktif',
   'shared.turn.other.title': '{bot} tidak bisa menyelesaikan',
   'shared.turn.other.body': 'Ada yang salah di tengah jalan.',
   'shared.approval.run': 'menjalankan perintah',

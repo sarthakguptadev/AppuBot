@@ -6,7 +6,7 @@
 // only while its message is the chat's latest (once the chat moves on it leaves), and never for a session the app
 // closed itself ("Session closed").
 import { useState } from 'react';
-import type { Message, Provider, Thread } from '@appubot/protocol';
+import { PLAN_REQUIRED, type Message, type Provider, type Thread } from '@appubot/protocol';
 import { agentDisplayName, turnFailure, type FailureFix, type TurnFailure } from '@appubot/chat-core';
 import { AlertTriangle, Cloud, LogIn, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon, contextMenu } from '../../components/ui';
@@ -18,6 +18,8 @@ import { resendOf } from './resend';
 import { useT } from '../../lib/i18n';
 import { copyText } from './copyImage';
 import { useCloudStart } from '../onboarding/cloudStart';
+import { useCredits } from '../brain/credits';
+import { useSharedBrain } from '../brain/BrainChatNotice';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((x) => x.id === msg.threadId));
@@ -38,8 +40,10 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   });
   const latest = useStore((s) => { const c = s.convo[msg.threadId]; return !!c && c.ids[c.ids.length - 1] === msg.id; });
   const [busy, setBusy] = useState(false);
+  // only Free is ever asked for a plan, so a month of credits means one was bought since
+  const planOn = !!useCredits(useSharedBrain())?.month && msg.stopReason === PLAN_REQUIRED;
   // its bot's chats carry on: a try again starts a fresh session (the computer's), never a new chat
-  const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked, fresh: true, stopReason: msg.stopReason });
+  const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked, fresh: true, stopReason: msg.stopReason, planOn });
   const fixes: FailureFix[] = latest && thread ? f.fixes : [];
   // the same message once more, its pictures and files too; always a message (never the answer to a question)
   const retry = async () => {

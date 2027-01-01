@@ -380,6 +380,7 @@ export default {
   'shared.turn.stopped.title': '{agent} s’est arrêté avant de finir',
   'shared.turn.stopped.body': 'Il reprend à votre prochain message.',
   'shared.turn.plan.title': 'Prenez un forfait pour discuter avec {bot}',
+  'shared.turn.plan.on': 'Votre forfait est actif',
   'shared.turn.other.title': '{bot} n’a pas pu terminer',
   'shared.turn.other.body': 'Un problème est survenu en cours de route.',
   'shared.approval.run': 'exécuter une commande',

@@ -430,6 +430,7 @@ export default {
   'shared.turn.stopped.title': '{agent} остановился, не закончив',
   'shared.turn.stopped.body': 'Он начнёт заново с вашим следующим сообщением.',
   'shared.turn.plan.title': 'Подключите план, чтобы общаться с {bot}',
+  'shared.turn.plan.on': 'Ваш план подключён',
   'shared.turn.other.title': '{bot} не смог закончить',
   'shared.turn.other.body': 'Что-то пошло не так по пути.',
   'shared.approval.run': 'выполнить команду',

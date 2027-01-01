@@ -380,6 +380,7 @@ export default {
   'shared.turn.stopped.title': '{agent} শেষ করার আগেই থেমে গেছে',
   'shared.turn.stopped.body': 'আপনার পরের বার্তায় এটি আবার শুরু হবে।',
   'shared.turn.plan.title': '{bot}-এর সঙ্গে চ্যাট করতে একটি প্ল্যানে যোগ দিন',
+  'shared.turn.plan.on': 'আপনার প্ল্যান চালু হয়েছে',
   'shared.turn.other.title': '{bot} শেষ করতে পারেনি',
   'shared.turn.other.body': 'মাঝপথে কিছু ভুল হয়েছে।',
   'shared.approval.run': 'একটি কমান্ড চালাতে',

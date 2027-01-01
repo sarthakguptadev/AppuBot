@@ -355,6 +355,7 @@ export default {
   'shared.turn.stopped.title': '{agent} หยุดก่อนทำเสร็จ',
   'shared.turn.stopped.body': 'จะเริ่มใหม่เมื่อคุณส่งข้อความถัดไป',
   'shared.turn.plan.title': 'สมัครแพ็กเกจเพื่อแชทกับ {bot}',
+  'shared.turn.plan.on': 'แพ็กเกจของคุณใช้งานได้แล้ว',
   'shared.turn.other.title': '{bot} ทำไม่เสร็จ',
   'shared.turn.other.body': 'เกิดข้อผิดพลาดระหว่างทาง',
   'shared.approval.run': 'เรียกใช้คำสั่ง',

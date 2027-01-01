@@ -36,6 +36,8 @@ type PagePart = Extract<Part, { type: 'page' }>;
 const MIN_H = 56;
 /** a page not measured yet opens this tall */
 const FIRST_H = 240;
+/** a page still loading after this long is shown as it is */
+const SHOW_FRAME_MS = 1_500;
 /** a page shows whole up to this tall (only a very long one scrolls inside its card) */
 const MAX_H = 1600;
 /** a page may ask to open a link at most this often (it can't open anything by itself) */
@@ -144,9 +146,11 @@ function newFrame(src: string, title: string, page?: { id: string; html: string 
   f.referrerPolicy = 'no-referrer';
   f.loading = 'lazy';
   f.className = 'block w-full border-0 bg-transparent';
-  // Safari draws an empty frame white until its page is in
+  // Safari draws an empty frame white until its page is in; one that takes long shows as far as it got
   f.style.opacity = '0';
-  f.addEventListener('load', () => { f.style.opacity = ''; }, { once: true });
+  const show = () => { f.style.opacity = ''; };
+  f.addEventListener('load', show, { once: true });
+  setTimeout(show, SHOW_FRAME_MS);
   if (page) fillFrame(f, page);
   f.src = src;
   return f;

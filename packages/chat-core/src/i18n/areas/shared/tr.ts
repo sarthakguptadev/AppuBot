@@ -380,6 +380,7 @@ export default {
   'shared.turn.stopped.title': '{agent} bitirmeden durdu',
   'shared.turn.stopped.body': 'Bir sonraki mesajınızla yeniden başlar.',
   'shared.turn.plan.title': '{bot} ile sohbet etmek için bir plana katılın',
+  'shared.turn.plan.on': 'Planınız etkin',
   'shared.turn.other.title': '{bot} bitiremedi',
   'shared.turn.other.body': 'Yolda bir şeyler ters gitti.',
   'shared.approval.run': 'bir komut çalıştırmak',

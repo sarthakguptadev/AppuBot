@@ -355,6 +355,7 @@ export default {
   'shared.turn.stopped.title': '{agent} dừng trước khi xong',
   'shared.turn.stopped.body': 'Nó sẽ bắt đầu lại với tin nhắn tiếp theo của bạn.',
   'shared.turn.plan.title': 'Tham gia một gói để trò chuyện với {bot}',
+  'shared.turn.plan.on': 'Gói của bạn đã hoạt động',
   'shared.turn.other.title': '{bot} không thể hoàn thành',
   'shared.turn.other.body': 'Đã có sự cố giữa chừng.',
   'shared.approval.run': 'chạy một lệnh',

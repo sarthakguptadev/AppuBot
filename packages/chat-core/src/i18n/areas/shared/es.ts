@@ -380,6 +380,7 @@ export default {
   'shared.turn.stopped.title': '{agent} se detuvo antes de terminar',
   'shared.turn.stopped.body': 'Vuelve a empezar con tu próximo mensaje.',
   'shared.turn.plan.title': 'Únete a un plan para chatear con {bot}',
+  'shared.turn.plan.on': 'Tu plan está activo',
   'shared.turn.other.title': '{bot} no pudo terminar',
   'shared.turn.other.body': 'Algo salió mal por el camino.',
   'shared.approval.run': 'ejecutar un comando',
