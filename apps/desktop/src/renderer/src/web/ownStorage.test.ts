@@ -16,7 +16,7 @@ const page = async (person: string | null) => {
   return import('./ownStorage');
 };
 const PERSONS = ['appubot:tabs:cloud:', 'appubot:drafts', 'appubot:lastComputer', 'appubot:library-shapes', 'appubot.pageHeights', 'appubot:palette:picks:v1:cloud', 'appubot:unread:v1', 'appubot:analytics:account', 'appubot:web:support:acc_1', 'appubot:something-new'];
-const BROWSERS = ['appubot:app-theme', 'appubot:listWidth', 'appubot.sidebarFolded', 'appubot.railPins', 'appubot:language', 'appubot:web:deviceId', 'appubot:marketplace:add', 'appubot:analytics:id', 'appubot:analytics:opened', 'did', '__clerk_db_jwt'];
+const BROWSERS = ['appubot:app-theme', 'appubot:listWidth', 'appubot.sidebarFolded', 'appubot.railPins', 'appubot:language', 'appubot:web:deviceId', 'appubot:marketplace:add', 'appubot:analytics:id', 'appubot:analytics:opened', 'did', '__other'];
 const keys = () => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].sort();
 
 beforeEach(() => {
