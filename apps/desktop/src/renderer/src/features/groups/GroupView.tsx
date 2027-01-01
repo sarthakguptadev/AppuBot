@@ -220,7 +220,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
         {first ? <div className="mb-1 max-w-full truncate ps-1 text-note font-medium" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
-        <div className="flex max-w-full min-w-0 items-center gap-1.5">
+        <div className="flex w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
           </div>

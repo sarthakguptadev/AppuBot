@@ -23,6 +23,10 @@ describe('the chat column', () => {
     expect(BUBBLE_CORNERS.last).toContain('rounded-ss-[4px]');
   });
 
+  it('measures that 58% from the whole column in a group too, so a short reply never breaks inside a word', () => {
+    expect(read('features/groups/GroupView.tsx')).toMatch(/<div className="flex w-full [^"]*">\s*<div className=\{cn\(REPLY_BUBBLE/);
+  });
+
   it('sets chat text in the system face', () => {
     expect(read('index.css')).toMatch(/\.chat-markdown \{ font-family: var\(--font-chat\); \}/);
   });
