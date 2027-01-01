@@ -632,7 +632,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.finishSignIn': () => { state = signedInto(); view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.deleteAccount': async () => { await new Promise((r) => setTimeout(r, 900)); move('signed-out'); return { ok: true as const }; },
-    'cloudAccount.setSponsored': (p) => { view = { ...view, sponsoredOff: p.on ? undefined : true }; g.emit('cloudAccount.updated', view); return { ok: true as const }; },
+    'cloudAccount.setSponsored': (p) => { view = { ...view, sponsored: p.on ? 'on' : 'off' }; g.emit('cloudAccount.updated', view); return { ok: true as const }; },
     'cloudAccount.checkout': (p) => {
       // Work plans aren't sold any more: the backend refuses their checkout (apps/cloud `workNotSold`)
       if (workPlan(p.plan)) throw new GatewayError('conflict', 'Work plans aren’t sold any more. Pro takes 2 people and Ultra 5; for more, write to sarthak@appubot.com.');

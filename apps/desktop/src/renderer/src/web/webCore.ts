@@ -367,7 +367,7 @@ export class WebCore implements GatewayLike {
         this.kept = false;
         const view = this.publish({
           account: o.account, computer: o.computer, teams: this.takeTeams(o), computers: this.takeComputers(o.computers), servers: o.servers, workspace: o.workspace,
-          brain: brain ? true : undefined, brainWire: wire === true ? true : undefined, sponsoredOff: o.sponsoredOff, error: undefined, readAt: Date.now(),
+          brain: brain ? true : undefined, brainWire: wire === true ? true : undefined, sponsored: o.sponsored, error: undefined, readAt: Date.now(),
         });
         void this.dropGoneServers();
         if (first) void forgetKept(o.account.id);
@@ -587,7 +587,7 @@ export class WebCore implements GatewayLike {
       const r = await this.act(() => this.api.setSponsored(p.on));
       // a read under way may have been answered before the change: what it says is put right
       await this.reading;
-      this.publish({ sponsoredOff: p.on ? undefined : true });
+      this.publish({ sponsored: p.on ? 'on' : 'off' });
       return r;
     },
     'cloudAccount.checkout': (p) => this.buy(() => this.api.checkout(p)),

@@ -930,8 +930,8 @@ export const CloudOverviewSchema = z.object({
   brain: z.boolean().optional().catch(undefined),
   /** the account has the cloud brain, and its plan (on hold, or over while its data is kept) has stopped it: no `brain` then. Absent: not, or a backend from before it */
   brainHeld: z.boolean().optional().catch(undefined),
-  /** the person turned the web app's sponsored cards off (`POST /v1/account/sponsored`). Absent: they haven't, or there are none */
-  sponsoredOff: z.boolean().optional().catch(undefined),
+  /** the web app's sponsored cards: on for this account, or turned off by the person (`POST /v1/account/sponsored`). Absent: it gets none (on a plan, or nobody does) */
+  sponsored: z.enum(['on', 'off']).optional().catch(undefined),
 });
 export type CloudOverview = z.infer<typeof CloudOverviewSchema>;
 
@@ -1176,8 +1176,8 @@ export const CloudAccountViewSchema = z.object({
    * reaches it with the gateway client it uses for a computer, in place of `brain.*`. Absent: not (yet).
    */
   brainWire: z.boolean().optional().catch(undefined),
-  /** the person turned the web app's sponsored cards off (`CloudOverview.sponsoredOff`, as last read); only the web app says it */
-  sponsoredOff: z.boolean().optional().catch(undefined),
+  /** the web app's sponsored cards (`CloudOverview.sponsored`, as last read); only the web app says it */
+  sponsored: z.enum(['on', 'off']).optional().catch(undefined),
 });
 export type CloudAccountView = z.infer<typeof CloudAccountViewSchema>;
 export type CloudTeamView = NonNullable<CloudAccountView['teams']>[number];

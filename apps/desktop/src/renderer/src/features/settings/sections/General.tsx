@@ -14,8 +14,7 @@ import { native } from '../../../lib/native';
 import { shortcutLabel } from '../../floating/shortcut';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { useMacRowsShown } from '../../cloud/ComputerPicker';
-import { SPONSORED_PAGE } from '../../chat/sponsoredPage';
-import { setSponsored, useSponsoredOn } from '../../chat/sponsoredSwitch';
+import { setSponsored, useSponsoredOn, useSponsoredSwitch } from '../../chat/sponsoredSwitch';
 
 /**
  * Settings › General's interface language: Automatic (the system's language, named) or one of ours by its own name. A
@@ -35,12 +34,13 @@ function LanguageRow() {
   );
 }
 
-/** Sponsored cards under answers, where the page has them (the web app); held off by a browser that sends Global Privacy Control. */
+/** Sponsored cards under answers, where the person can get them (the web app, on Free); held off by a browser that sends Global Privacy Control. */
 function SponsoredRow() {
   const t = useT();
+  const page = useSponsoredSwitch();
   const on = useSponsoredOn();
-  if (!SPONSORED_PAGE) return null;
-  const held = SPONSORED_PAGE.why === 'private';
+  if (!page) return null;
+  const held = page.why === 'private';
   return (
     <SettingRow title={t('prefs.sponsored')} description={t(held ? 'prefs.sponsored.private' : 'prefs.sponsored.desc')}>
       <Switch label={t('prefs.sponsored')} checked={on} disabled={held} onChange={(next) => void setSponsored(next)} />

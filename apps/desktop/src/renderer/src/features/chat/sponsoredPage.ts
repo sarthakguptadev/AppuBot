@@ -20,11 +20,14 @@ export const SPONSORED_PAGE: SponsoredPage | null = IS_WEB && typeof document !=
   ? readSponsoredPage(document.querySelector?.<HTMLMetaElement>('meta[name="appubot-sponsored"]')?.content, (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true)
   : null;
 
-/**
- * Whether cards are on. `off`: what the account says, once it was read on this page (before that, the page's own word);
- * `asked`: what the person just asked for, until it is kept.
- */
-export function sponsoredOn(page: SponsoredPage | null, off: boolean | undefined, asked: boolean | null): boolean {
-  if (!page || page.why === 'private') return false;
-  return asked ?? (off === undefined ? page.why === 'on' : !off);
+/** what the account says of cards, once read on this page: `none`, it gets none (the person is on a plan); undefined: not read yet */
+export type SponsoredSaid = 'on' | 'off' | 'none' | undefined;
+
+/** Whether there are cards to turn on and off: the page's word, until the account says there are none any more (a plan bought meanwhile). */
+export const sponsoredOffered = (page: SponsoredPage | null, said: SponsoredSaid): page is SponsoredPage => !!page && said !== 'none';
+
+/** Whether cards are on. `asked`: what the person just asked for, until it is kept. */
+export function sponsoredOn(page: SponsoredPage | null, said: SponsoredSaid, asked: boolean | null): boolean {
+  if (!sponsoredOffered(page, said) || page.why === 'private') return false;
+  return asked ?? (said ?? page.why) === 'on';
 }

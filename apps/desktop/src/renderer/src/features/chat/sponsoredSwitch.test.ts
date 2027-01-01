@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSponsoredPage, sponsoredOn } from './sponsoredPage';
+import { readSponsoredPage, sponsoredOffered, sponsoredOn } from './sponsoredPage';
 
 const kept: boolean[] = [];
 let answer: () => Promise<unknown> = async () => ({ ok: true });
@@ -27,13 +27,20 @@ describe('whether cards are on', () => {
     expect(sponsoredOn(on, undefined, null)).toBe(true);
     expect(sponsoredOn(off, undefined, null)).toBe(false);
     // turned off on another device while this page was open
-    expect(sponsoredOn(on, true, null)).toBe(false);
-    expect(sponsoredOn(off, false, null)).toBe(true);
-    expect(sponsoredOn(on, false, false)).toBe(false);
-    expect(sponsoredOn(off, true, true)).toBe(true);
+    expect(sponsoredOn(on, 'off', null)).toBe(false);
+    expect(sponsoredOn(off, 'on', null)).toBe(true);
+    expect(sponsoredOn(on, 'on', false)).toBe(false);
+    expect(sponsoredOn(off, 'off', true)).toBe(true);
   });
   it('is never yes with Global Privacy Control, or where the page has none', () => {
-    for (const page of [held, null]) expect(sponsoredOn(page, false, true)).toBe(false);
+    for (const page of [held, null]) expect(sponsoredOn(page, 'on', true)).toBe(false);
+  });
+  it('a plan bought while the page is open ends them, and the switch with them', () => {
+    expect(sponsoredOffered(on, undefined)).toBe(true);
+    expect(sponsoredOffered(on, 'on')).toBe(true);
+    expect(sponsoredOffered(off, 'off')).toBe(true);
+    for (const asked of [null, true]) expect(sponsoredOn(on, 'none', asked)).toBe(false);
+    for (const page of [on, off, held, null]) expect(sponsoredOffered(page, 'none')).toBe(false);
   });
 });
 
