@@ -8,13 +8,13 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
-import { Icon, contextMenu } from '../../components/ui';
+import { Icon, cn, contextMenu } from '../../components/ui';
 import { sentMenuItems } from './chatMenus';
-import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core';
+import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLimit, sendLook, splitFileLines } from '@appubot/chat-core';
 import { useBotFill } from '../../lib/botFill';
 import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
-import { useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { ChatMarkdown } from './Markdown';
@@ -30,6 +30,7 @@ import { editUnsent } from './editSend';
 import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
 import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage';
 import { cloudWords } from '../cloud/cloudWords';
+import { useOwnStatus } from '../brain/webBrainStatus';
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -64,6 +65,8 @@ function fileSending(q: QueuedSend, i: number): string {
 /** Under a message still on its way (lib/outbox.ts): a small clock once it has waited a second, or "Not sent". */
 function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'failed' }) {
   useT();
+  const status = useOwnStatus();
+  const limit = look === 'failed' && q.key !== MAC_KEY ? sendLimit(q.code, q.key === 'own' ? status : null) : null;
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
@@ -74,8 +77,10 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
   }
   return (
     <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-tiny text-danger" role="alert" title={q.error}>
-      <Icon icon={AlertCircle} size={12} />{t('chat.send.notSent')}
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{t('chat.failure.retry')}</button>
+      <Icon icon={AlertCircle} size={12} className="shrink-0" />{t('chat.send.notSent')}
+      {limit ? <span className="min-w-0 text-muted">{limit.text}</span> : null}
+      {limit?.plans ? <button type="button" className="shrink-0 font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => ui.openPlans()}>{t('billing.choosePlan')}</button> : null}
+      {!limit || limit.retry ? <button type="button" className={cn('shrink-0 underline-offset-2 hover:underline', limit?.plans ? 'text-muted' : 'font-medium text-fg-2')} onClick={() => retrySend(q.localId)}>{t('chat.failure.retry')}</button> : null}
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{t('chat.send.edit')}</button>
       <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => discardSend(q.localId)}>{t('common.delete')}</button>
     </div>

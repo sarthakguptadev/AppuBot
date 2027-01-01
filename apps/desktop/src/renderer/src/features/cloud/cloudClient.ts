@@ -29,7 +29,7 @@ import { macName } from '../../lib/macName';
 import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
 import { IS_WEB } from '../../lib/platform';
 import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
-import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
+import type { BrainNotice, CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudItself, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
@@ -43,7 +43,7 @@ import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 import { BrainGateway, isBrainClient } from '../brain/brainGateway';
-import { brainOn } from '../brain/brainStore';
+import { brainOn, takeNotice } from '../brain/brainStore';
 import { brainTransport, brainWireClient, brainWireOn, isBrainWireClient } from '../brain/brainWire';
 import { withSandboxLive } from '../brain/sandboxLive';
 import { brainComputerView, computerOfBot, followSandbox, sandboxReady, useSandbox } from '../brain/brainSandbox';
@@ -357,6 +357,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
         setState((st) => ({ convo: Object.fromEntries(Object.entries(st.convo).map(([k, v]) => [k, v.loaded ? { ...v, loaded: false, loading: false } : v])) }));
       }
       applyEvent(event, payload);
+      if (!team && (event as string) === 'brain.notice') takeNotice(payload as BrainNotice);
       // messages waiting for the computer go now
       if (hello) pumpOutbox();
     }),

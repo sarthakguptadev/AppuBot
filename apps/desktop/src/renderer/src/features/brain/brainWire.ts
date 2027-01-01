@@ -16,7 +16,7 @@
 import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
 import type { DeviceBrowser, DeviceIdentity, FileAttachment, MethodParams } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
-import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
+import { CLIENT_FEATURES, GatewayError, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { macName } from '../../lib/macName';
 import { IS_WEB } from '../../lib/platform';
@@ -249,7 +249,10 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
       form.append('file', file, name);
       const req = new Request('https://brain.invalid/api/files', { method: 'POST', body: form });
       const r = await t.fetch(o.bundle ? '/api/files?bundle=1' : '/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
-      if (!r.ok) throw new Error(`Upload failed (${r.status})`);
+      if (!r.ok) {
+        const { error } = (await r.json().catch(() => null) ?? {}) as { error?: { code?: string; message?: string } };
+        throw new GatewayError(error?.code ?? 'upload_failed', error?.message ?? `Upload failed (${r.status})`);
+      }
       const kept = (await r.json()) as FileAttachment;
       if (picture) sent(kept.id, new Uint8Array(await file.arrayBuffer()), file.type);
       return kept;
