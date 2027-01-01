@@ -15,7 +15,7 @@ const kept = vi.hoisted(() => {
 const sides = vi.hoisted(() => ({ here: null as never, cloud: null as never, carry: null as never, screen: 'local', opened: [] as string[], calls: [] as string[] }));
 vi.mock('../../../renderer/src/lib/platform', async (real) => ({ ...(await real<object>()), IS_WEB: false }));
 vi.mock('../../../renderer/src/lib/gateway', async (real) => ({ ...(await real<object>()), localGateway: () => sides.here, activeComputer: () => sides.screen }));
-vi.mock('../../../renderer/src/features/cloud/cloudClient', async (real) => ({ ...(await real<object>()), cloudClientReady: async () => sides.cloud, switchComputer: async (to: string) => { sides.screen = to; } }));
+vi.mock('../../../renderer/src/features/cloud/cloudClient', async (real) => ({ ...(await real<object>()), cloudClientReady: async () => sides.cloud, whileCarrying: (run: () => Promise<unknown>) => run(), switchComputer: async (to: string) => { sides.screen = to; } }));
 vi.mock('../../../renderer/src/features/bring/openCame', () => ({ openCame: async (id: string) => { sides.opened.push(id); } }));
 vi.mock('../../../renderer/src/features/bring/back', async (real) => ({ ...(await real<object>()), cloudNow: async () => sides.cloud }));
 vi.mock('../../../renderer/src/features/transfer/transferIo', () => ({

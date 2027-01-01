@@ -79,7 +79,7 @@ class FakeSocket {
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { cloudClientReady, cloudFileBlob, forgetCloud, networkChanged, reopenLastComputer, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { whileCarrying, cloudClientReady, cloudFileBlob, forgetCloud, networkChanged, reopenLastComputer, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
 import { botsHomeNow } from './oneList';
@@ -339,6 +339,22 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       await switchComputer('cloud', 'acc_sam');
       expect(getState().modal).toEqual({ kind: 'cloud-welcome', teamName: 'Sam' });
     });
+  });
+
+  it('bots are carried over a connection of its own, which the cloud coming on screen doesn’t cut', async () => {
+    useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+    const open = setInterval(() => { for (const ws of FakeSocket.all) if (ws.readyState === 1 && ws.sent.some((m) => m.type === 'connect') && !('said' in ws)) { Object.assign(ws, { said: true }); ws.hello(); } }, 1);
+    try {
+      await whileCarrying(async () => {
+        const client = await cloudClientReady();
+        const own = FakeSocket.all.at(-1)!;
+        await switchComputer('cloud');
+        await tick();
+        expect(await cloudClientReady()).toBe(client);
+        expect([own.readyState, client.state]).toEqual([1, 'connected']);
+      });
+      expect(FakeSocket.all.filter((ws) => ws.readyState === 1)).toHaveLength(1);
+    } finally { clearInterval(open); }
   });
 
   it('a shared plan’s cloud: a ticket and files naming its account, no pairing, kept under its own copy', async () => {

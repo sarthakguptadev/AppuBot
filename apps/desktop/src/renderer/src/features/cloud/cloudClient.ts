@@ -1122,12 +1122,28 @@ async function openLaunchComputer(): Promise<void> {
   await switchComputer('cloud', target.team);
 }
 
+/** the connection bots are carried over (`whileCarrying`) */
+let carrying: GatewayLike | null = null;
+/**
+ * Runs a move of this computer's bots to the person's cloud over a connection of its own: the window's starts over
+ * whenever its cloud comes on screen, and closes once nobody looks at it, which would cut the move short.
+ */
+export async function whileCarrying<T>(run: () => Promise<T>): Promise<T> {
+  if (carrying || MOCK || !wireOn()) return run();
+  // the window's own too, so its list follows the bots as they arrive
+  await cloudClientReady();
+  const client = brainWireClient(brainTransport());
+  carrying = client;
+  try { return await run(); } finally { carrying = null; client.close(); }
+}
+
 /**
  * A connected client for a cloud computer (the person's own, or a team's) without putting it on screen: carrying a
  * bot over needs both computers at once. The computer wakes for it; the connection closes again after the idle
  * window like any look at the cloud.
  */
 export async function cloudClientReady(team?: string): Promise<GatewayLike> {
+  if (!team && carrying) { await connected(carrying); return carrying; }
   // another cloud computer is on screen: its client stays the window's, this one gets its own
   if (activeComputer() === 'cloud' && made && !madeFor(team)) return sideClient(team);
   const client = await ensureClient(team);

@@ -14,7 +14,7 @@ import { t } from '../../lib/i18n';
 import { getState, ui } from '../../lib/store';
 import { useBrain } from '../brain/brainStore';
 import { useCloud } from '../cloud/cloudAccount';
-import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
+import { cloudClientReady, switchComputer, whileCarrying } from '../cloud/cloudClient';
 import { CLOUD_ITSELF } from '../cloud/names';
 import { keepHere, oneListOn, realBots, setBroughtBack } from '../cloud/oneList';
 import { transferIo } from '../transfer/transferIo';
@@ -150,39 +150,7 @@ export async function runBring(auto?: AutoRun): Promise<void> {
   const later = (i: BringItem, busy = false): void => patch(i.key, { status: 'waiting', part: 0, later: true, why: busy ? t('bring.back.busy', { name: i.name }) : undefined });
   useBring.setState((s) => ({ phase: 'running', auto: !!auto, paused: [], items: s.items.map((i) => (skips(i) ? i : { ...i, status: 'waiting', part: 0, why: undefined, later: undefined })) }));
   try {
-    const src = localGateway();
-    const dst = await cloudClientReady();
-    takenBy((await dst.call('system.info', {})).transfer);
-    const io = await transferIo({ target: CLOUD_ITSELF, macGroups: now.items.flatMap((i) => (i.group ? [i.group] : [])), routinesOn: false });
-    const ports: MovePorts = { here: side(src), cloud: side(dst), account: myAccount(), carry: io.carry, copyName, routineStays: (name) => t('bring.routineStays', { name }) };
-    const limit = transferLimit(takes);
-    let room = storageLeft();
-    for (const item of now.items) {
-      if (item.kind !== 'bot' || skips(item)) continue;
-      if (auto && await auto.inUse(item.id)) { later(item, true); continue; }
-      patch(item.key, { status: 'running', part: 0.05 });
-      // the bundle lies in the storage beside what is unpacked from it until it is done
-      const most = room === null ? limit : Math.min(limit, Math.floor(room / 2));
-      if (most < 512 * 1024) { patch(item.key, { status: 'stays', why: t('bring.noRoom') }); continue; }
-      let spare = Math.floor(most / 4);
-      const sharedSkills = [...from.sharedSkills].sort((a, b) => a.bytes - b.bytes).filter((k) => k.bytes <= SKILL_MAX && (spare -= k.bytes) >= 0).map((k) => k.name);
-      try {
-        const r = await moveBot(ports, { id: item.id, name: item.name }, { fit: { bytes: most, ...(takes?.fileMax ? { file: takes.fileMax } : {}) }, sharedSkills, step: (part) => patch(item.key, { part }) });
-        if (room !== null) room = Math.max(0, room - r.bytes);
-        const agent = await notSignedIn(dst, r.bot.providerId);
-        setBroughtBack('');
-        patch(item.key, { status: 'done', part: 1, to: r.away.to, ...(r.left ? { left: r.left } : {}), ...(r.bot.name !== item.name ? { named: r.bot.name } : {}), ...(agent ? { agent } : {}) });
-        if (auto && r.away.to) {
-          await auto.came(item.id, r.away.to);
-          await connectAll(item.key);
-        }
-      } catch (e) {
-        if (auto && codeOf(e) !== 'too_large' && (isBusy(e) || !(await reached(dst)) || auto.again(item.id))) { later(item, isBusy(e)); continue; }
-        patch(item.key, { status: codeOf(e) === 'too_large' ? 'stays' : 'failed', why: errorMessage(e) });
-      }
-    }
-    await bringRooms(io, dst, auto);
-    await bringWorkflows(src, dst, !!auto);
+    await whileCarrying(() => carry(from, now.items, { skips, later, auto }));
   } catch (e) {
     if (auto) useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'waiting', part: 0, later: true } : i)) }));
     const why = errorMessage(e);
@@ -193,6 +161,43 @@ export async function runBring(auto?: AutoRun): Promise<void> {
   if (left && !realBots(left).length && activeComputer() === 'local' && !auto?.away()) await goThere().catch(() => undefined);
   useBring.setState({ phase: 'finished' });
   void finishBring();
+}
+
+/** The run itself: the bots one at a time, then the groups and the workflows. */
+async function carry(from: Exportable, all: readonly BringItem[], { skips, later, auto }: { skips: (i: BringItem) => boolean; later: (i: BringItem, busy?: boolean) => void; auto: AutoRun | undefined }): Promise<void> {
+  const src = localGateway();
+  const dst = await cloudClientReady();
+  takenBy((await dst.call('system.info', {})).transfer);
+  const io = await transferIo({ target: CLOUD_ITSELF, macGroups: all.flatMap((i) => (i.group ? [i.group] : [])), routinesOn: false });
+  const ports: MovePorts = { here: side(src), cloud: side(dst), account: myAccount(), carry: io.carry, copyName, routineStays: (name) => t('bring.routineStays', { name }) };
+  const limit = transferLimit(takes);
+  let room = storageLeft();
+  for (const item of all) {
+    if (item.kind !== 'bot' || skips(item)) continue;
+    if (auto && await auto.inUse(item.id)) { later(item, true); continue; }
+    patch(item.key, { status: 'running', part: 0.05 });
+    // the bundle lies in the storage beside what is unpacked from it until it is done
+    const most = room === null ? limit : Math.min(limit, Math.floor(room / 2));
+    if (most < 512 * 1024) { patch(item.key, { status: 'stays', why: t('bring.noRoom') }); continue; }
+    let spare = Math.floor(most / 4);
+    const sharedSkills = [...from.sharedSkills].sort((a, b) => a.bytes - b.bytes).filter((k) => k.bytes <= SKILL_MAX && (spare -= k.bytes) >= 0).map((k) => k.name);
+    try {
+      const r = await moveBot(ports, { id: item.id, name: item.name }, { fit: { bytes: most, ...(takes?.fileMax ? { file: takes.fileMax } : {}) }, sharedSkills, step: (part) => patch(item.key, { part }) });
+      if (room !== null) room = Math.max(0, room - r.bytes);
+      const agent = await notSignedIn(dst, r.bot.providerId);
+      setBroughtBack('');
+      patch(item.key, { status: 'done', part: 1, to: r.away.to, ...(r.left ? { left: r.left } : {}), ...(r.bot.name !== item.name ? { named: r.bot.name } : {}), ...(agent ? { agent } : {}) });
+      if (auto && r.away.to) {
+        await auto.came(item.id, r.away.to);
+        await connectAll(item.key);
+      }
+    } catch (e) {
+      if (auto && codeOf(e) !== 'too_large' && (isBusy(e) || !(await reached(dst)) || auto.again(item.id))) { later(item, isBusy(e)); continue; }
+      patch(item.key, { status: codeOf(e) === 'too_large' ? 'stays' : 'failed', why: errorMessage(e) });
+    }
+  }
+  await bringRooms(io, dst, auto);
+  await bringWorkflows(src, dst, !!auto);
 }
 
 /** The cloud on screen, on the bot that was open here, or the first that came. */
