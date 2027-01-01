@@ -1257,6 +1257,15 @@ export const RoutineRunSchema = z.object({
   manual: z.boolean().optional(),
 });
 export type RoutineRun = z.infer<typeof RoutineRunSchema>;
+/**
+ * A routine's run that was due while the person's own computer couldn't make it: `at` is its time, `found` when the
+ * app saw it, `ranAt` when it ran after all (none: it didn't).
+ */
+export const MissedRunSchema = z.object({
+  routineId: Id, botId: Id, name: z.string(), at: Timestamp, found: Timestamp, ranAt: Timestamp.optional(),
+  why: z.enum(['off', 'asleep', 'closed']).catch('closed'),
+});
+export type MissedRun = z.infer<typeof MissedRunSchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**
@@ -1899,6 +1908,8 @@ export const SystemInfoSchema = z.object({
   promo: PromoStatusSchema.optional(),
   /** phones, chat apps and other computers work with this one on a paid plan, and there is none (absent otherwise) */
   reach: z.literal('plan').optional(),
+  /** routines that didn't run, or ran late, since the app on this computer started (absent: none, and on a cloud computer) */
+  missedRuns: z.array(MissedRunSchema).optional(),
   /** what it takes in a transfer (absent from computers that predate it: see `transferLimit`) */
   transfer: TransferTakesSchema.optional(),
   /** it keeps a group's pin (`groups.update {pinned}`): absent from computers that predate it, where the apps don't offer Pin */

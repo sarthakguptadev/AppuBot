@@ -362,6 +362,8 @@ export interface CoreDeps {
    * `unlock-screen`); returns the unsubscribe. AppuBot Connect checks its relay socket then (`ConnectService.nudge`).
    */
   onWake?: (fn: (why: string) => void) => () => void;
+  /** the computer is shutting down, restarting or logging out, and ends the app with it */
+  systemStopping?: () => boolean;
   /** override computer backends (tests; `screen`: a bot's own screen, `botScreens`); default: [Cua, Native] */
   computerBackends?: (screen?: string) => ComputerBackend[];
   /** your AppuBot computer: a display of its own per bot (`services/botScreens.ts`); absent: the bots share one screen */

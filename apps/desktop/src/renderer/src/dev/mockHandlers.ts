@@ -32,7 +32,7 @@ import { createHeyAppuRecordHandlers } from './mockHeyAppuRecords';
 import { createLiveCallHandlers } from './mockLiveCall';
 import { createCharacterHandlers } from './mockCharacters';
 import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf, mockWire } from './mockCloud';
-import { createBrainHandlers } from './mockBrain';
+import { createBrainHandlers, mockWeekBegins } from './mockBrain';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimitHistory, mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
@@ -1080,7 +1080,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const registered = !!d.pushOn || !!d.pushOff;
       return putDevice({ ...d, ...(registered ? { pushOn: p.on } : {}), pushOff: p.on ? undefined : true });
     },
-    'devices.presence': () => OK,
+    'devices.presence': (p) => { if (p.desk && p.foreground) mockWeekBegins(); return OK; },
     'pairing.start': (p) => {
       const hosts: PairingInfo['hosts'] = [
         { host: TS_IP, port: PORT, kind: 'tailscale' },

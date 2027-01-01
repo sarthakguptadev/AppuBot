@@ -352,6 +352,7 @@ async function main(): Promise<void> {
     // Chromium reads there) misses input to native Wayland apps: there it doesn't wait
     ...(process.platform !== 'linux' || !linuxSessionProblem(process.env) ? { systemIdleMs: () => powerMonitor.getSystemIdleTime() * 1000 } : {}),
     screenLocked: () => powerMonitor.getSystemIdleState(1) === 'locked',
+    systemStopping: systemQuitting,
     // waking up or unlocking: AppuBot Connect checks its relay socket at once (it may have died while asleep)
     onWake: (fn) => {
       const resume = (): void => fn('woke from sleep');

@@ -7,13 +7,16 @@
  * so the backend starts it a few minutes before a run (`CloudPresence`), a run whose minute passed while the computer
  * was asleep or starting is caught up on start (croner only schedules forward), and while the backend says the
  * computer is paused (`SystemService.cloudState`: payment on hold) runs are skipped and listed in one notice when it is back.
+ * On a person's own computer, what didn't run (or ran late) while it was off, asleep or AppuBot was closed is kept for
+ * this run of the app (`missedRuns`, `SystemInfo.missedRuns`): the desktop says it once, with the cloud beside it.
  */
+import { uptime } from 'node:os';
 import { Cron } from 'croner';
-import { RoutineSchema, newId, type Message, type MethodParams, type Routine, type RoutineRun, type Thread } from '@appubot/protocol';
+import { RoutineSchema, newId, type Message, type MethodParams, type MissedRun, type Routine, type RoutineRun, type Thread } from '@appubot/protocol';
 import { skippedRoutinesText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { hasTeam, resting } from '../memberAccess';
-import type { StoredRoutineRun } from '../store';
+import type { AppRun, StoredRoutineRun } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -36,6 +39,18 @@ const LIMIT_RETRY_MS = 15 * 60_000;
 
 /** A run whose time passed this recently before the service started is run at once (a cold wake can miss its minute). */
 export const CATCH_UP_MS = 10 * 60_000;
+
+/** a run this long after its time ran late, and is said to have */
+export const LATE_MS = 2 * 60_000;
+
+/**
+ * Why a run due at `at` was missed while AppuBot wasn't running. `off` only where the computer was: it started after
+ * `at`, and the app before it (`last`) was ended with the computer, or had no end of its own (a power cut). Else
+ * AppuBot was closed, which is true either way.
+ */
+export function whyMissed(at: number, bootedAt: number, last: AppRun | null): 'off' | 'closed' {
+  return last && at < bootedAt && (last.stoppedAt === undefined || !!last.bySystem) ? 'off' : 'closed';
+}
 
 /** A zone the clock knows, or a refusal. */
 export function validateZone(zone: string): void {
@@ -87,6 +102,8 @@ export class RoutinesService {
   /** runs waiting for a model's usage limit to reset, by routine */
   private waits = new Map<string, ReturnType<typeof setTimeout>>();
   private offCloud: (() => void) | null = null;
+  /** each routine's last missed or late run since the app started, by routine (a person's own computer) */
+  private missed = new Map<string, Omit<MissedRun, 'name'>>();
 
   constructor(private ctx: CoreCtx) {}
 
@@ -104,8 +121,11 @@ export class RoutinesService {
    * runs now too, since a computer asleep or starting at its minute missed croner's tick. Otherwise a laptop opened in
    * the morning doesn't replay last night's runs.
    */
-  start(o: { catchUp?: boolean; now?: number } = {}): void {
+  start(o: { catchUp?: boolean; now?: number; bootedAt?: number } = {}): void {
     this.started = true;
+    const last = this.ctx.store.appRun.get();
+    this.ctx.store.appRun.set({ startedAt: Date.now() });
+    const bootedAt = o.bootedAt ?? Date.now() - uptime() * 1000;
     const catchUp = o.catchUp ?? !!this.ctx.deps.cloud;
     const now = o.now ?? Date.now();
     for (const r of this.list()) {
@@ -115,9 +135,15 @@ export class RoutinesService {
       if (prev === null || (r.lastRunAt ?? 0) >= prev) continue;
       // asked for: once, however long ago (a routine made after that time has nothing to catch up)
       const ask = (r.onMissed ?? (r.once != null ? 'once' : 'skip')) === 'once' && r.createdAt <= prev;
-      if (!ask && (!catchUp || now - prev > CATCH_UP_MS)) continue;
+      // the app had planned it and wasn't there (a run it skipped itself, for a limit, moved the plan on)
+      const away = !this.ctx.deps.cloud && r.nextRunAt !== undefined && r.nextRunAt <= now ? { routineId: r.id, botId: r.botId, at: prev, found: now, why: whyMissed(prev, bootedAt, last) } : null;
+      if (!ask && (!catchUp || now - prev > CATCH_UP_MS)) {
+        if (away) this.missed.set(r.id, away);
+        continue;
+      }
       this.ctx.log.info(`routine ${r.name}: its ${new Date(prev).toISOString()} run was missed while this computer was down; running it now`);
-      void this.run(r.id, { due: true }).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
+      const began = Date.now();
+      void this.run(r.id, { due: true }).then(() => { if (away) this.noteLate(away, began); }).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
     }
     this.announceNextRun();
     // the computer is back (the cloud): the skipped runs are listed, and the schedule goes on
@@ -139,7 +165,7 @@ export class RoutinesService {
     if (r.enabled && this.started && !this.rests(r) && (r.once == null || r.once > Date.now())) {
       try {
         const opts = { protect: true, catch: (e: unknown) => this.ctx.log.error(`routine ${r.name} failed`, errMsg(e)), ...(r.timeZone && r.once == null ? { timezone: r.timeZone } : {}) };
-        const job = new Cron(r.once != null ? new Date(r.once) : r.schedule, opts, () => this.due(r.id));
+        const job = new Cron(r.once != null ? new Date(r.once) : r.schedule, opts, () => this.onTime(r.id));
         this.jobs.set(r.id, job);
         nextRunAt = job.nextRun()?.getTime();
       } catch (e) {
@@ -166,7 +192,29 @@ export class RoutinesService {
     this.announceNextRun();
   }
 
-  /** A routine's time came (croner): it runs, unless its model is at its usage limit (then it waits or is skipped). */
+  /** croner's call: a computer that slept through the minute makes it when it wakes */
+  private onTime(id: string): void {
+    const r = this.require(id);
+    const began = Date.now();
+    void this.run(id, { due: true })
+      .then(() => { if (!this.ctx.deps.cloud && r.nextRunAt !== undefined) this.noteLate({ routineId: id, botId: r.botId, at: r.nextRunAt, found: began, why: 'asleep' }, began); })
+      .catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
+  }
+
+  /** A run that began at `began` instead of its time: kept, where it did run (not waiting for a limit) and that was late. */
+  private noteLate(m: Omit<MissedRun, 'name' | 'ranAt'>, began: number): void {
+    const ranAt = this.list().find((x) => x.id === m.routineId)?.lastRunAt ?? 0;
+    if (ranAt < began || m.found - m.at < LATE_MS) return;
+    this.missed.set(m.routineId, { ...m, ranAt });
+    this.ctx.bus.emit('system.updated', this.ctx.s.system.info());
+  }
+
+  /** What was missed or ran late since the app started, of the routines that are still here. */
+  missedRuns(): MissedRun[] {
+    return this.list().flatMap((r) => { const m = this.missed.get(r.id); return m && !this.rests(r) ? [{ ...m, name: r.name }] : []; });
+  }
+
+  /** A routine's time came: it runs, unless its model is at its usage limit (then it waits or is skipped). */
   due(id: string): void {
     void this.run(id, { due: true }).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
   }
@@ -254,6 +302,8 @@ export class RoutinesService {
         const at = Math.max(now + 60_000, (limited.until ?? now + LIMIT_RETRY_MS) + 60_000);
         this.clearWait(r.id);
         this.waits.set(r.id, setTimeout(() => { this.waits.delete(r.id); this.due(r.id); }, at - now));
+        // its time came and the app was here: the plan goes on, so a later start doesn't take it for a missed one
+        if (r.once == null) this.save({ ...r, nextRunAt: this.jobs.get(r.id)?.nextRun()?.getTime() });
         this.ctx.log.info(`routine ${r.name} waits for its model's usage limit to reset (${new Date(at).toISOString()})`);
         return this.ctx.s.threads.chatFor(r.botId);
       }
@@ -278,6 +328,8 @@ export class RoutinesService {
       next = this.schedule({ ...next, enabled: false });
     }
     this.save({ ...next, nextRunAt: done ? undefined : this.jobs.get(r.id)?.nextRun()?.getTime() });
+    // it has run since (Run now, or its next time): nothing is missing any more
+    if (ran.lastRunAt && this.missed.delete(r.id)) this.ctx.bus.emit('system.updated', this.ctx.s.system.info());
     this.announceNextRun();
   }
 
@@ -363,6 +415,7 @@ export class RoutinesService {
     this.jobs.clear();
     for (const w of this.waits.values()) clearTimeout(w);
     this.waits.clear();
+    if (this.started) this.ctx.store.appRun.update((a) => ({ startedAt: a?.startedAt ?? Date.now(), stoppedAt: Date.now(), ...(this.ctx.deps.systemStopping?.() ? { bySystem: true } : {}) }));
     this.started = false;
     this.offCloud?.();
     this.offCloud = null;

@@ -2,7 +2,7 @@ import { arch, homedir, platform } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BotAccessory, BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo } from '@appubot/protocol';
+import { BotAccessory, BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type MissedRun, type PromoStatus, type SystemInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { headless, publicDoor, relayReached } from '../mode';
@@ -172,6 +172,7 @@ export class SystemService {
       update: this.ctx.s.appUpdate.status(),
       ...(headless(this.ctx.deps) ? { cloud: this.cloudInfo() } : {}),
       ...(this.promoInfo()),
+      ...(this.missedInfo()),
       ...(this.ctx.s.reach?.open() === false ? { reach: 'plan' as const } : {}),
       // what a transfer may send here: the gateway's uploads and the channel's request bodies, the smaller
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
@@ -192,6 +193,12 @@ export class SystemService {
   private promoInfo(): { promo?: PromoStatus } {
     const promo = this.ctx.s.promo?.status();
     return promo ? { promo } : {};
+  }
+
+  /** `SystemInfo.missedRuns`, where there are any */
+  private missedInfo(): { missedRuns?: MissedRun[] } {
+    const missed = this.ctx.s.routines?.missedRuns() ?? [];
+    return missed.length ? { missedRuns: missed } : {};
   }
 
   async openPath(p: string): Promise<{ ok: true }> {

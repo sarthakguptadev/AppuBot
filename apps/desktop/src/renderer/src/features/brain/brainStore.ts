@@ -70,7 +70,7 @@ export async function loadBrain(refresh = false): Promise<BrainView | null> {
 }
 
 /** A free account whose week hasn't begun, as last read. */
-export const weekAhead = (s: BrainStatus | null | undefined): boolean => s?.plan === 'free' && s.caps?.cloudEndsAt === null;
+export const weekAhead = (s: Pick<BrainStatus, 'plan' | 'caps'> | null | undefined): boolean => s?.plan === 'free' && s.caps?.cloudEndsAt === null;
 /** when a free plan with no end date yet is read again: its week may have started since the last read */
 export const WEEK_READS_MS = [300, 1_000, 3_000, 30_000];
 const WEEK_AGAIN_MS = 300_000;

@@ -640,6 +640,9 @@ function parseMessages(raw: unknown): Message[] {
 /** A routine's run as kept: its reply's id tells how it went; `skipped` while the computer was paused. */
 export interface StoredRoutineRun { routineId: string; botId: string; at: number; threadId?: string; messageId?: string; skipped?: boolean; manual?: boolean }
 
+/** The app's last run: no `stoppedAt` while it goes on, or where nothing ended it (a power cut); `bySystem`: it ended with the computer. */
+export interface AppRun { startedAt: number; stoppedAt?: number; bySystem?: boolean }
+
 /** The Library's folders in order, which folder each file is in (by its item's key), and how many changes there were. */
 export interface LibraryFoldersFile { rev: number; folders: LibraryFolder[]; placed: Record<string, string> }
 
@@ -650,6 +653,8 @@ export class Store {
   routines: JsonFile<Routine[]>;
   /** each routine run's start, chat and reply (the newest `ROUTINE_RUNS_KEPT`) */
   routineRuns: JsonFile<StoredRoutineRun[]>;
+  /** null before the first run that kept one */
+  appRun: JsonFile<AppRun | null>;
   groups: JsonFile<Group[]>;
   providers: JsonFile<ProviderSpec[]>;
   channels: JsonFile<StoredChannel[]>;
@@ -691,6 +696,7 @@ export class Store {
     this.devices = new JsonFile<DevicesFile>(join(systemDir, 'devices.json'), () => ({ devices: [], revoked: [] }), 150, log, undefined, 0o600);
     this.routines = new JsonFile<Routine[]>(f('routines.json'), () => [], 150, log);
     this.routineRuns = new JsonFile<StoredRoutineRun[]>(f('routine-runs.json'), () => [], 500, log, (raw) => (Array.isArray(raw) ? raw : []));
+    this.appRun = new JsonFile<AppRun | null>(f('app-run.json'), () => null, 150, log);
     // groups of bots; nobody is working on a room when the app starts
     this.groups = new JsonFile<Group[]>(f('groups.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).flatMap((g: unknown) => {
       const p = GroupSchema.safeParse(g);
@@ -718,7 +724,7 @@ export class Store {
   }
 
   flush(): void {
-    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.groups, this.providers, this.channels, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
+    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.appRun, this.groups, this.providers, this.channels, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
     this.threads.flush();
   }
 }
