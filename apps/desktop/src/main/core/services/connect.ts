@@ -285,8 +285,11 @@ export class ConnectService {
   /** Signing in or out of AppuBot on this computer starts or stops the relay (`wanted`). */
   accountChanged(signedIn: boolean): void {
     this.pass = null;
-    if (signedIn) void this.start('signed in');
-    else if (this.running && !this.wanted()) void this.stop('signed out');
+    if (signedIn) { void this.start('signed in'); void this.ctx.s.reach?.look(true); }
+    else {
+      this.ctx.s.reach?.signedOut();
+      if (this.running && !this.wanted()) void this.stop('signed out');
+    }
   }
 
   /**
@@ -301,7 +304,7 @@ export class ConnectService {
     if (kept && kept.expiresAt - Date.now() > CONNECT_TICKET_RENEW_MS) return Promise.resolve(kept.ticket);
     this.passing ??= (this.ctx.s.cloudAccount?.connectTicket(id.edPublic) ?? Promise.resolve(null))
       .then((r) => {
-        if (r) this.pass = { key, ticket: r.ticket, expiresAt: r.expiresAt };
+        if (r) { this.pass = { key, ticket: r.ticket, expiresAt: r.expiresAt }; this.ctx.s.reach?.got(r.ticket); }
         return r?.ticket ?? (kept && kept.expiresAt > Date.now() ? kept.ticket : null);
       })
       .finally(() => { this.passing = null; });

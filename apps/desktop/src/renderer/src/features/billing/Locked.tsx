@@ -14,6 +14,13 @@ export function LockedButton({ className, ...rest }: Omit<ButtonProps, 'icon' | 
 /** Whether the account's plan has no AI of the person's own (their keys, model servers and agents): its agents come locked. */
 export const useOwnAiLocked = (): boolean => useStore((s) => s.providers.some((p) => p.locked));
 
+/** Phones, chat apps and other computers come with a plan for the computer on screen, and there is none (`SystemInfo.reach`). */
+export const useReachLocked = (): boolean => useStore((s) => s.system?.reach === 'plan');
+/** in a locked row's switch's place: the lock, which opens the plans */
+export function LockedSwitch({ label }: { label: string }) {
+  return <Button size="icon-sm" variant="ghost" icon={Lock} aria-label={label} className="text-muted" onClick={() => ui.openPlans()} />;
+}
+
 /** beside a locked row's name */
 export const LockedMark = ({ size = 13 }: { size?: number }) => <Icon icon={Lock} size={size} className="shrink-0 text-muted" />;
 

@@ -1021,6 +1021,8 @@ export default {
   'shared.plan.free.telegram': 'خط Telegram إلى كل بوت',
   'shared.plan.free.routines': 'الروتينات ووضع التعليم والذاكرة',
   'shared.plan.free.apps': 'تطبيقات Mac وWindows وLinux والهاتف',
+  'shared.plan.free.desktopApps': 'تطبيقات Mac وWindows وLinux',
+  'shared.plan.reach': 'AppuBot على هاتفك وعلى الويب وفي تطبيقات الدردشة',
   'shared.plan.custom.price': 'لنتحدث',
   'shared.plan.custom.sub': 'سعر مخصص لفريقك',
   'shared.plan.custom.talk': 'تحدّث إلينا',

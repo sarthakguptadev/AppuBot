@@ -27,9 +27,10 @@ export function pathOf(step: OnboardingStep): SetupPath | null {
 /**
  * The steps of one path, in order. `offer`: the cloud computer can be had here (else there is no choice to make and
  * setup is this computer's alone). `permissions`: this computer has a permissions step (computer use exists on it).
+ * `phones`: false where they come with a plan this person doesn't have.
  */
-export function stepsFor(path: SetupPath | null, o: { offer: boolean; permissions: boolean }): OnboardingStep[] {
-  const local: OnboardingStep[] = ['agents', ...(o.permissions ? ['permissions' as const] : []), 'pair', 'follow', 'done'];
+export function stepsFor(path: SetupPath | null, o: { offer: boolean; permissions: boolean; phones?: boolean }): OnboardingStep[] {
+  const local: OnboardingStep[] = ['agents', ...(o.permissions ? ['permissions' as const] : []), ...(o.phones === false ? [] : ['pair' as const]), 'follow', 'done'];
   if (!o.offer) return [...INTRO_STEPS, ...local];
   return [...INTRO_STEPS, 'computer', ...(path === 'cloud' ? CLOUD_STEPS : local)];
 }

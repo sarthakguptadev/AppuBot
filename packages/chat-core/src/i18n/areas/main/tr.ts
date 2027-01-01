@@ -622,6 +622,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect bu bilgisayardan zamanında yanıt alamadı. Denemeye devam edecek.',
   'main.connect.badKey': 'AppuBot Connect bu bilgisayarın anahtarını kabul etmedi. Ayarlar › Cihazlar’dan yeni bir anahtar deneyin.',
   'main.connect.ticketRequired': 'AppuBot Connect, bu bilgisayarda AppuBot oturumunun açık olmasını istiyor. Yeniden oturum açın; denemeye devam edecek.',
+  'main.reach.plan': 'Telefonlar, sohbet uygulamaları ve diğer bilgisayarlar ücretli planla gelir.',
   'main.connect.replaced': 'Bu AppuBot Connect kimliğini başka bir bilgisayar kullanıyor, bu yüzden telefonlar bunun yerine ona ulaşıyor. AppuBot verilerini başka bir bilgisayara kopyaladıysanız, birinde Ayarlar › Cihazlar’dan yeni bir anahtar oluşturun. 5 dakika sonra yeniden denenecek.',
   'main.connect.tooManyHosts': 'Bu ağda şu anda çok fazla bilgisayar AppuBot Connect kullanıyor. Birkaç dakika sonra yeniden denenecek.',
   'main.connect.refused': 'AppuBot Connect şu anda bu ağdan daha fazla bilgisayar kabul etmiyor. Kısa süre sonra yeniden deneyecek.',

@@ -619,6 +619,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect không nhận được phản hồi từ máy tính này kịp thời. Nó sẽ tiếp tục thử.',
   'main.connect.badKey': 'AppuBot Connect không chấp nhận khóa của máy tính này. Hãy thử khóa mới trong Cài đặt › Thiết bị.',
   'main.connect.ticketRequired': 'AppuBot Connect cần máy tính này đăng nhập AppuBot. Hãy đăng nhập lại; nó sẽ tiếp tục thử.',
+  'main.reach.plan': 'Điện thoại, ứng dụng trò chuyện và máy tính khác có trong gói trả phí.',
   'main.connect.replaced': 'Một máy tính khác đang dùng danh tính AppuBot Connect này, nên điện thoại sẽ kết nối tới máy đó. Nếu bạn đã sao chép dữ liệu AppuBot sang máy tính khác, hãy tạo khóa mới trên một trong hai máy trong Cài đặt › Thiết bị. Sẽ thử lại sau 5 phút.',
   'main.connect.tooManyHosts': 'Hiện có quá nhiều máy tính trong mạng này đang dùng AppuBot Connect. Sẽ thử lại sau vài phút.',
   'main.connect.refused': 'AppuBot Connect hiện không nhận thêm máy tính từ mạng này. Sẽ thử lại ngay sau đây.',

@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': 'Một kênh Telegram tới mỗi bot',
   'shared.plan.free.routines': 'Thói quen, chế độ dạy và bộ nhớ',
   'shared.plan.free.apps': 'Ứng dụng cho Mac, Windows, Linux và điện thoại',
+  'shared.plan.free.desktopApps': 'Ứng dụng cho Mac, Windows và Linux',
+  'shared.plan.reach': 'AppuBot trên điện thoại, trên web và trong ứng dụng trò chuyện',
   'shared.plan.custom.price': 'Hãy trao đổi',
   'shared.plan.custom.sub': 'Giá dành cho nhóm của bạn',
   'shared.plan.custom.talk': 'Liên hệ chúng tôi',

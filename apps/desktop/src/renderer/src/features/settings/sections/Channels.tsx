@@ -16,6 +16,7 @@ import { t, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsEmptyState, SettingsGroup } from './shared';
 import { track } from '../../../lib/analytics';
+import { LockedButton, LockedSwitch, useReachLocked } from '../../billing/Locked';
 
 /*
  * Settings › Channels: every bot's own accounts on the chat services (Telegram, Slack, Discord, WhatsApp, iMessage). Each bot is a group
@@ -152,6 +153,7 @@ function ChannelHeader({ kind, sub, error, live, badge, waiting, open, onToggle,
   switchProps: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void };
 }) {
   const t = useT();
+  const locked = useReachLocked();
   return (
     <div id={anchor} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
       <button
@@ -166,13 +168,13 @@ function ChannelHeader({ kind, sub, error, live, badge, waiting, open, onToggle,
           <span className="flex flex-wrap items-center gap-2">
             <span className={SETTINGS_ROW_TITLE}>{NAMES[kind]}</span>
             {waiting ? <span title={t('prefs.channels.requests')}><Badge tone="accent">{waiting}</Badge></span> : null}
-            {error ? null : badge}
+            {error || locked ? null : badge}
           </span>
-          {error ? <span className="selectable mt-0.5 block text-copy text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
+          {locked ? <span className={cn('mt-0.5 block', SETTINGS_ROW_DESCRIPTION)}>{t('shared.server.paidPlan')}</span> : error ? <span className="selectable mt-0.5 block text-copy text-danger">{error}</span> : sub ? <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{sub}</span> : null}
         </span>
         <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} />
       </button>
-      <Switch {...switchProps} />
+      {locked ? <LockedSwitch label={switchProps.label} /> : <Switch {...switchProps} />}
     </div>
   );
 }
@@ -428,6 +430,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
   const [busy, setBusy] = useState(false);
   const signingIn = !m.signedIn && (!!m.qr || !!m.pairingCode || m.status === 'connecting');
   const asked = useRef(false);
+  const locked = useReachLocked();
 
   const signIn = async (next: { phone?: string } = {}, nextMode = mode) => {
     setBusy(true);
@@ -437,10 +440,10 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
 
   // opening a channel that isn't linked shows its QR code at once
   useEffect(() => {
-    if (!open || m.signedIn || byPhone || signingIn || m.error || asked.current) return;
+    if (!open || locked || m.signedIn || byPhone || signingIn || m.error || asked.current) return;
     asked.current = true;
     void signIn();
-  }, [open, m.signedIn, byPhone, signingIn, m.error]);
+  }, [open, locked, m.signedIn, byPhone, signingIn, m.error]);
 
   const setMode = (next: WhatsappMode) => {
     if (next === mode) return;
@@ -634,6 +637,7 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
   bot: Bot; telegram?: Channel; messengers: Messenger[]; first: boolean; open: Set<string>; toggle: (id: string) => void;
 }) {
   const t = useT();
+  const locked = useReachLocked();
   const has = (k: Kind) => (k === 'telegram' ? !!telegram : messengers.some((m) => m.kind === k));
   // iMessage only where the computer has it (one from before doesn't)
   const missing = KINDS.filter((k) => !has(k) && (k !== 'imessage' || serverHas(IMESSAGE_FEATURE)));
@@ -655,13 +659,13 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
       <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
         <BotAvatar bot={bot} size={32} still />
         <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1 truncate')}>{bot.name}</h3>
-        {missing.length ? (
+        {!missing.length ? null : locked ? <LockedButton size="sm" variant="secondary">{t('prefs.channels.add')}</LockedButton> : (
           <Menu
             className="min-w-[180px]"
             trigger={(p) => <Button {...p} size="sm" variant="secondary" icon={Plus}>{t('prefs.channels.add')}</Button>}
             items={missing.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, onSelect: () => void add(k) }))}
           />
-        ) : null}
+        )}
       </div>
       {telegram ? <TelegramChannel bot={bot} channel={telegram} first={first} open={open.has(telegram.id)} onToggle={() => toggle(telegram.id)} /> : null}
       {messengers.map((m) => (m.kind === 'whatsapp'

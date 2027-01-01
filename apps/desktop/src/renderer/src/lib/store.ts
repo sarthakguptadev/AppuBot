@@ -908,7 +908,11 @@ export const ui = {
     setState({ agentSignIn: null });
     return true;
   },
-  openModal(modal: Modal): void { setState({ modal }); },
+  openModal(modal: Modal): void {
+    // a phone for a computer whose phones come with a plan
+    if (modal.kind === 'pair' && getState().system?.reach === 'plan') return ui.openPlans();
+    setState({ modal });
+  },
   closeModal(): void { setState({ modal: null }); },
 };
 

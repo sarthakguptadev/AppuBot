@@ -515,6 +515,10 @@ export class CloudAccountService {
     this.pushFits();
     // the brain is followed only on this Mac's own account, never on a cloud computer
     if (!this.ctx.deps.cloud) {
+      if ('readAt' in next || next.catalog) {
+        const { account, computers, teams } = this.view;
+        this.ctx.s.reach?.accountRead({ ...(next.catalog ? { ruled: next.catalog.reachPlan === true } : {}), plan: JSON.stringify([account?.plan, account?.status, computers?.map((c) => [c.id, c.status]), teams?.map((x) => x.team.id)]) });
+      }
       const on = this.view.signedIn && this.view.brain === true;
       this.brain.follow(on, on && this.view.brainWire === true, this.view.signedIn && !!this.view.teams?.some((t) => t.brain));
       if ('readAt' in next) this.brain.planIs(JSON.stringify([this.view.account?.plan, this.view.account?.subscription?.status]));

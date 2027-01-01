@@ -623,6 +623,7 @@ export const en = {
   'main.connect.challengeTimeout': 'AppuBot Connect didn’t hear back from this computer in time. It will keep trying.',
   'main.connect.badKey': 'AppuBot Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
   'main.connect.ticketRequired': 'AppuBot Connect needs this computer signed in to AppuBot. Sign in again; it will keep trying.',
+  'main.reach.plan': 'Phones, chat apps and other computers come with a paid plan.',
   'main.connect.replaced': 'Another computer is using this AppuBot Connect identity, so phones reach that one instead. If you copied AppuBot’s data to another computer, make a new key on one of them in Settings › Devices. Trying again in 5 minutes.',
   'main.connect.tooManyHosts': 'Too many computers on this network are using AppuBot Connect right now. Trying again in a few minutes.',
   'main.connect.refused': 'AppuBot Connect isn’t taking more computers from this network right now. It will try again shortly.',

@@ -619,6 +619,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect はこのコンピューターから時間内に応答を受け取れませんでした。接続を試み続けます。',
   'main.connect.badKey': 'AppuBot Connect がこのコンピューターのキーを受け付けませんでした。設定 › デバイスで新しいキーを試してください。',
   'main.connect.ticketRequired': 'AppuBot Connect を使うには、このコンピューターで AppuBot にサインインする必要があります。もう一度サインインしてください。接続は試み続けます。',
+  'main.reach.plan': 'スマホ、チャットアプリ、ほかのコンピュータは有料プランに含まれます。',
   'main.connect.replaced': '別のコンピューターがこの AppuBot Connect の ID を使っているため、スマートフォンはそちらにつながります。AppuBot のデータを別のコンピューターにコピーした場合は、どちらかで設定 › デバイスから新しいキーを作成してください。5 分後に再試行します。',
   'main.connect.tooManyHosts': 'このネットワークで AppuBot Connect を使っているコンピューターが多すぎます。数分後に再試行します。',
   'main.connect.refused': 'AppuBot Connect は現在、このネットワークからのコンピューターをこれ以上受け付けていません。まもなく再試行します。',

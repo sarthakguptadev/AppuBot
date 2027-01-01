@@ -9,6 +9,7 @@ import { rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
+import { LockedSwitch, useReachLocked } from '../../billing/Locked';
 import { API_DOCS_URL, API_KEYS_TITLE, API_MCP_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, InfoRow, SectionLoading, SettingRow, SettingsError, SettingsGroup } from './shared';
 
@@ -70,6 +71,7 @@ export function ApiSection() {
       if (s) setStatus(s);
     },
   });
+  const locked = useReachLocked();
   const set = async (p: { mcp?: boolean; tailscale?: boolean }) => {
     setBusy(true);
     const s = await call('api.set', p, { errorTitle: t('prefs.api.failed') });
@@ -88,8 +90,8 @@ export function ApiSection() {
       >
         {bots.map((b) => <BotKeyRow key={b.id} bot={b} hint={hints.get(b.id)} onCreate={() => void create(b)} onRevoke={() => revoke(b)} />)}
         <InfoRow label={t('prefs.api.address')} mono>{status.url}</InfoRow>
-        <SettingRow title={t('prefs.api.tailscale')} description={t('prefs.api.tailscale.desc')}>
-          <Switch checked={status.tailscale} disabled={busy} onChange={(v) => void set({ tailscale: v })} label={t('prefs.api.tailscale')} />
+        <SettingRow title={t('prefs.api.tailscale')} description={t(locked ? 'shared.server.paidPlan' : 'prefs.api.tailscale.desc')}>
+          {locked ? <LockedSwitch label={t('prefs.api.tailscale')} /> : <Switch checked={status.tailscale} disabled={busy} onChange={(v) => void set({ tailscale: v })} label={t('prefs.api.tailscale')} />}
         </SettingRow>
       </SettingsGroup>
       <SettingsGroup title={API_MCP_TITLE}>

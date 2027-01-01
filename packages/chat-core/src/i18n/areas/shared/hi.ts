@@ -805,6 +805,8 @@ export default {
   'shared.plan.free.telegram': 'हर बॉट से Telegram पर बात',
   'shared.plan.free.routines': 'रूटीन, सिखाने का मोड और मेमोरी',
   'shared.plan.free.apps': 'Mac, Windows, Linux और फ़ोन ऐप',
+  'shared.plan.free.desktopApps': 'Mac, Windows और Linux ऐप',
+  'shared.plan.reach': 'फ़ोन, वेब और चैट ऐप पर AppuBot',
   'shared.plan.custom.price': 'बात करते हैं',
   'shared.plan.custom.sub': 'आपकी टीम के हिसाब से कीमत',
   'shared.plan.custom.talk': 'हमसे बात करें',

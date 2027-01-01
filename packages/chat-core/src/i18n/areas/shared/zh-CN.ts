@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': '每个机器人都有 Telegram 通道',
   'shared.plan.free.routines': '例行任务、教学模式和记忆',
   'shared.plan.free.apps': 'Mac、Windows、Linux 和手机应用',
+  'shared.plan.free.desktopApps': 'Mac、Windows 和 Linux 应用',
+  'shared.plan.reach': '在手机、网页和聊天应用中使用 AppuBot',
   'shared.plan.custom.price': '聊聊吧',
   'shared.plan.custom.sub': '按你的团队定价',
   'shared.plan.custom.talk': '联系我们',

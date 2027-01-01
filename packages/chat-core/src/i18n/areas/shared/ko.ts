@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': '모든 봇에 Telegram 연결',
   'shared.plan.free.routines': '루틴, 가르치기 모드, 메모리',
   'shared.plan.free.apps': 'Mac, Windows, Linux, 휴대폰 앱',
+  'shared.plan.free.desktopApps': 'Mac, Windows, Linux 앱',
+  'shared.plan.reach': '휴대폰, 웹, 채팅 앱에서 쓰는 AppuBot',
   'shared.plan.custom.price': '상담하기',
   'shared.plan.custom.sub': '팀에 맞춘 가격',
   'shared.plan.custom.talk': '문의하기',

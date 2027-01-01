@@ -239,7 +239,7 @@ export class MessengersService {
       patch.pending = prev.pending.filter((r) => !seen.has(r.id));
     }
     this.save(p.id, patch);
-    if (signIn) await this.restart(p.id, false, signIn);
+    if (signIn) { this.ctx.s.reach.require(); await this.restart(p.id, false, signIn); }
     else if (assigned || (p.tokens && prev.kind !== 'imessage') || p.enabled !== undefined || patch.mode !== undefined) await this.restart(p.id);
     return this.wire(this.require(p.id));
   }
@@ -284,6 +284,7 @@ export class MessengersService {
    * finishes it; a device signing in for a computer that isn't its own names its return address and opens \`url\`.
    */
   async signIn(p: MethodParams<'messengers.signIn'>): Promise<{ url?: string }> {
+    this.ctx.s.reach.require();
     const m = this.require(p.id);
     if (m.kind !== 'imessage') throw new RpcError('invalid_params', t('main.messengers.notFound'));
     if (p.redirectUri !== undefined && !isImessageReturn(p.redirectUri)) throw new RpcError('invalid_params', t('messengers.imessage.badReturn'));
@@ -313,8 +314,8 @@ export class MessengersService {
 
   /* --------------------------------------------------------- connecting */
 
-  /** its bot is a removed member's: it connects again when they are back */
-  private rests(m: StoredMessenger): boolean { return resting(this.ctx, this.ctx.s.bots.get(m.botId ?? '')); }
+  /** its bot is a removed member's, or chat apps are locked here (reach.ts): it connects again when they are back or open */
+  private rests(m: StoredMessenger): boolean { return !this.ctx.s.reach.open() || resting(this.ctx, this.ctx.s.bots.get(m.botId ?? '')); }
   private connects(m: StoredMessenger): boolean { return m.enabled && this.signedIn(m) && !this.rests(m); }
 
   /** Someone was removed or came back: their bots' accounts disconnect or connect again. */

@@ -20,6 +20,7 @@ import { FollowStep } from './FollowStep';
 import { HeardStep } from './HeardStep';
 import { analyticsAgent } from '@appubot/chat-core/analytics';
 import { track } from '../../lib/analytics';
+import { useReachLocked } from '../billing/Locked';
 import { PairStep } from './PairStep';
 import { PermissionsStep } from './PermissionsStep';
 import { PlansStep, type PlanPick } from './PlansStep';
@@ -79,7 +80,8 @@ export function Onboarding({ onBegun }: {
   const [pick, setPick] = useState<PlanPick | null>(PREVIEW_PICK);
   // the step on screen stays in the list, so the account arriving never pulls it away
   const offer = cloudOffered(supported, view) || step === 'computer' || pathOf(step) === 'cloud';
-  const steps = useMemo(() => stepsFor(pathOf(step), { offer, permissions: COMPUTER_USE }), [step, offer]);
+  const phones = !useReachLocked() || step === 'pair';
+  const steps = useMemo(() => stepsFor(pathOf(step), { offer, permissions: COMPUTER_USE, phones }), [step, offer, phones]);
   // a new install starts on this version's notes: only later updates are announced
   useEffect(markWhatsNewSeen, []);
   useEffect(() => { try { localStorage.setItem(STEP_KEY, step); } catch { /* no storage */ } }, [step]);

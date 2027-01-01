@@ -21,6 +21,7 @@ describe('first-run setup', () => {
     // the cloud computer needs none of this computer's setup
     expect(stepsFor('cloud', o)).toEqual(['welcome', 'tour', 'demo', 'heard', 'computer', 'plans', 'cloud']);
     expect(stepsFor('local', { offer: true, permissions: false })).not.toContain('permissions');
+    expect(stepsFor('local', { ...o, phones: false })).toEqual(['welcome', 'tour', 'demo', 'heard', 'computer', 'agents', 'permissions', 'follow', 'done']);
     // nothing to choose where the cloud computer can't be had; the welcome, slides and demo stay
     expect(stepsFor(null, { offer: false, permissions: true })).toEqual(['welcome', 'tour', 'demo', 'heard', 'agents', 'permissions', 'pair', 'follow', 'done']);
   });

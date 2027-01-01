@@ -622,6 +622,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect hoorde niet op tijd terug van deze computer. Het blijft het proberen.',
   'main.connect.badKey': 'AppuBot Connect accepteerde de sleutel van deze computer niet. Probeer een nieuwe sleutel via Instellingen › Apparaten.',
   'main.connect.ticketRequired': 'AppuBot Connect heeft deze computer aangemeld bij AppuBot nodig. Meld je opnieuw aan; het blijft het proberen.',
+  'main.reach.plan': 'Telefoons, chatapps en andere computers horen bij een betaald abonnement.',
   'main.connect.replaced': 'Een andere computer gebruikt deze AppuBot Connect-identiteit, dus telefoons bereiken die in plaats van deze. Heb je de gegevens van AppuBot naar een andere computer gekopieerd, maak dan op een van beide een nieuwe sleutel via Instellingen › Apparaten. Over 5 minuten opnieuw proberen.',
   'main.connect.tooManyHosts': 'Te veel computers op dit netwerk gebruiken nu AppuBot Connect. Over een paar minuten opnieuw proberen.',
   'main.connect.refused': 'AppuBot Connect neemt nu geen computers meer aan van dit netwerk. Het probeert het zo opnieuw.',

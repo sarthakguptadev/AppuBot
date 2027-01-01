@@ -34,6 +34,7 @@ import { chatStepKey, goHistory, historyButton, historyKey, stepChat } from './c
 import { IS_MAC } from '../../lib/platform';
 import { useRemembered } from '../../lib/remembered';
 import { CloudPane } from '../../features/cloud/CloudPane';
+import { PlanScreen, usePlanScreen } from '../../features/cloud/PlanScreen';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
 import { MoveBotDialog } from '../../features/bots/MoveBotDialog';
@@ -279,6 +280,8 @@ export function MainLayout() {
   const view = !narrow ? undefined : mainPage || cloudWaiting ? 'page' : picked ? 'chat' : anyHere || anyAway ? 'list' : 'page';
 
   const said = useSpot('app', 'window');
+  const planScreen = usePlanScreen();
+  if (planScreen) return <><PlanScreen /><StartDone /><SettingsHost /><SupportWidget /></>;
 
   const shell = (
     <div className={cn('app-shell flex min-h-0 flex-1', narrow && 'flex-col-reverse')} data-view={view}>

@@ -1897,6 +1897,8 @@ export const SystemInfoSchema = z.object({
   cloud: CloudInfoSchema.optional(),
   /** the free Claude day, while there is something to show (absent otherwise, and from computers that predate it) */
   promo: PromoStatusSchema.optional(),
+  /** phones, chat apps and other computers work with this one on a paid plan, and there is none (absent otherwise) */
+  reach: z.literal('plan').optional(),
   /** what it takes in a transfer (absent from computers that predate it: see `transferLimit`) */
   transfer: TransferTakesSchema.optional(),
   /** it keeps a group's pin (`groups.update {pinned}`): absent from computers that predate it, where the apps don't offer Pin */

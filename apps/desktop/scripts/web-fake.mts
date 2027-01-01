@@ -7,6 +7,7 @@
  * Then `APPUBOT_WEB_BACKEND=http://127.0.0.1:8799 pnpm dev:web` and open http://localhost:5199/app.
  * `FAKE_BRAIN=1` makes the account's cloud its brain, answering the computer's protocol at `/v1/brain/gw` (the plain
  * socket with a ticket, its files and uploads), relayed to the same core, so the web app's cloud slot runs on the brain.
+ * `FAKE_WEEK=over` with it: the person's free week has ended (`none`: they can't have one; `FAKE_REACH=plan`: and phones and the web come with a plan).
  * `FAKE_SANDBOXES=1` with it: the account has several computers on demand, one for each bot.
  * `FAKE_DEVICES=<n>` with it: the account's bots can work on n devices (Settings › Devices; 0: none yet, `FAKE_DEVICES_PLAN=free`:
  * none can be made; not given: the cloud doesn't name them), made, woken and deleted here. The rates are made up (`FAKE_DEVICE_RATES=cpu,memory,disk` for others).
@@ -34,6 +35,9 @@ const PORT = Number(process.env.FAKE_PORT ?? 8799);
 const SHARED = process.env.FAKE_SHARED === '1';
 const OWN_BRAIN = process.env.FAKE_BRAIN === '1';
 const BRAIN = OWN_BRAIN || SHARED;
+const WEEK_OVER = process.env.FAKE_WEEK === 'over';
+const NO_WEEK = process.env.FAKE_WEEK === 'none';
+const REACH = process.env.FAKE_REACH === 'plan' ? { reach: 'plan' as const, ...(NO_WEEK ? { week: 'none' as const } : {}) } : {};
 const COOKIE = 'appubot_web_fake';
 const root = mkdtempSync(join(tmpdir(), 'appubot-web-fake-'));
 const cloud: CloudDeps = { publicUrl: '', controlToken: 'fake', backendUrl: 'http://127.0.0.1:1', backendToken: 'fake', maxLiveSessions: 3 };
@@ -58,6 +62,7 @@ const now = Date.now();
 const account = { id: 'acct_fake', email: 'you@example.com', name: 'You', createdAt: now - 86_400_000, status: 'active' as const, plan: 'pro' as const, interval: 'monthly' as const, region: 'us' as const, subscription: { status: 'active' as const, plan: 'pro' as const, interval: 'monthly' as const, periodStart: now - 86_400_000, periodEnd: now + 29 * 86_400_000, cancelAtPeriodEnd: false }, signupsOpen: true, emailVerified: true, teams: [] };
 const sam = { id: 'acct_sam', name: 'Sam', role: 'member' as const, members: 2, workspace: true };
 if (SHARED && !OWN_BRAIN) for (const k of ['status', 'plan', 'interval', 'subscription'] as const) delete (account as Partial<typeof account>)[k];
+if (WEEK_OVER || NO_WEEK) for (const k of ['status', 'plan', 'interval', 'subscription'] as const) delete (account as Partial<typeof account>)[k];
 if (SHARED) (account.teams as unknown[]).push(sam);
 /** the account an ask names, refused where that cloud isn't this person's to open */
 let shared = SHARED;
@@ -106,6 +111,7 @@ const server = createServer((req, res) => {
       const asked = JSON.parse(await new Promise<string>((ok) => { let b = ''; req.on('data', (c: Buffer) => { b += c; }); req.on('end', () => ok(b)); }) || '{}') as { account?: string };
       const no = refused(asked.account);
       if (no) return json(res, 403, { error: { code: no, message: 'You can’t reach that account’s cloud.' } });
+      if (WEEK_OVER && !asked.account) return json(res, 403, { error: { code: 'free_ended', message: 'Choose a plan to keep your bots running in the cloud.' } });
       const ticket = randomBytes(18).toString('base64url');
       tickets.set(ticket, { until: Date.now() + 60_000, shared: !!asked.account });
       return json(res, 200, { ticket, expiresAt: Date.now() + 60_000 });
@@ -113,7 +119,7 @@ const server = createServer((req, res) => {
     // the brain's plan and usage (Settings › Usage's cloud card): a free week four days from its end
     if (BRAIN && path === '/v1/brain' && req.method === 'GET') {
       const MB = 1024 * 1024;
-      return json(res, 200, { enabled: true, plan: 'free', caps: { messagesPerDay: null, aiMessagesPerDay: null, historyDays: 7, brainStorageBytes: 20 * MB, storageBytes: 200 * MB, versions: 1, uploadMaxBytes: 10 * MB, computer: { cpu: 2, memory: 4096 }, computerMsLeft: 35 * 60_000, cloudEndsAt: Date.now() + 4.6 * 86_400_000, channels: true }, usage: { messagesToday: 0, aiMessagesToday: 0, storageBytes: 46 * MB, brainStorageBytes: 3 * MB, computerMsUsed: 25 * 60_000 }, home: null });
+      return json(res, 200, { enabled: true, plan: 'free', caps: { messagesPerDay: null, aiMessagesPerDay: null, historyDays: 7, brainStorageBytes: 20 * MB, storageBytes: 200 * MB, versions: 1, uploadMaxBytes: 10 * MB, computer: { cpu: 2, memory: 4096 }, computerMsLeft: 35 * 60_000, cloudEndsAt: NO_WEEK ? null : Date.now() + (WEEK_OVER ? -1 : 4.6) * 86_400_000, channels: true }, usage: { messagesToday: 0, aiMessagesToday: 0, storageBytes: 46 * MB, brainStorageBytes: 3 * MB, computerMsUsed: 25 * 60_000 }, home: null, ...REACH });
     }
     // Usage Credits (protocol credits.ts): Free's one, part used
     if (BRAIN && path === '/v1/credits' && req.method === 'GET') return json(res, 200, { left: 0.62, level: 'ok', month: null, bought: 0, restricted: [{ left: 0.62, total: 1, kinds: ['computer'] }] });

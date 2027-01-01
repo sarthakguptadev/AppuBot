@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': 'すべてのボットに Telegram の窓口',
   'shared.plan.free.routines': 'ルーティン、ティーチモード、メモリ',
   'shared.plan.free.apps': 'Mac、Windows、Linux、スマートフォン用アプリ',
+  'shared.plan.free.desktopApps': 'Mac、Windows、Linux 用アプリ',
+  'shared.plan.reach': 'スマホ、ウェブ、チャットアプリで使える AppuBot',
   'shared.plan.custom.price': 'ご相談ください',
   'shared.plan.custom.sub': 'チームに合わせた料金',
   'shared.plan.custom.talk': 'お問い合わせ',

@@ -941,6 +941,9 @@ export const en = {
   'shared.plan.free.telegram': 'A Telegram line to every bot',
   'shared.plan.free.routines': 'Routines, teach mode and memory',
   'shared.plan.free.apps': 'Mac, Windows, Linux and phone apps',
+  'shared.plan.free.desktopApps': 'Mac, Windows and Linux apps',
+  // the first paid card's first row
+  'shared.plan.reach': 'AppuBot on your phone, on the web and in chat apps',
   // the Custom card (its price is a phrase)
   'shared.plan.custom.price': 'Let\'s talk',
   'shared.plan.custom.sub': 'Priced for your team',

@@ -19,6 +19,7 @@ import { useDevicesCloud, useDevicesPage } from '../../devices/devicesPage';
 import { DeviceNameForm, setDeviceNotifications } from '../../devices/deviceRow';
 import { SignedInGroup } from '../../devices/SignedIn';
 import { cloudGateway } from '../../../lib/gateway';
+import { LockedButton, LockedSwitch, useReachLocked } from '../../billing/Locked';
 import { OwnServersGroup, ServerDetail } from '../../devices/OwnServers';
 
 const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
@@ -57,6 +58,7 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
   const seen = d.online ? t('prefs.devices.onlineNow') : d.lastSeenAt ? (timeAgo(d.lastSeenAt, now) === t('shared.time.now') ? t('prefs.devices.seenNow') : t('prefs.devices.seen', { ago: timeAgo(d.lastSeenAt, now) })) : t('prefs.devices.never');
   const meta = [d.tailscaleUser, d.lastIp].filter(Boolean).join(' · ');
   const via = d.route && d.route !== 'local' ? routeText(d.route, d.online) : null;
+  const locked = useReachLocked() && !self;
 
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
@@ -77,8 +79,8 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
             </div>
           )}
           <div className={cn('mt-0.5 flex flex-wrap items-center gap-x-2', SETTINGS_ROW_DESCRIPTION)}>
-            <span>{seen}</span>
-            {via ? <span title={d.route === 'lan' ? t('prefs.devices.via.lan.title', machineParams()) : t('prefs.devices.via.tailscale.title')}>{via}</span> : null}
+            <span>{locked ? t('shared.server.paidPlan') : seen}</span>
+            {via && !locked ? <span title={d.route === 'lan' ? t('prefs.devices.via.lan.title', machineParams()) : t('prefs.devices.via.tailscale.title')}>{via}</span> : null}
             {d.appVersion && !self ? <span title={t('prefs.devices.version.title')}>AppuBot {d.appVersion}</span> : null}
             {meta ? <span className="selectable font-mono text-note">{meta}</span> : null}
             {phone && !self && !pushSetUp ? <span title={t('prefs.devices.noPush.title')}>{t('prefs.devices.noPush')}</span> : null}
@@ -120,6 +122,7 @@ function ConnectRow() {
   const enabled = useStore((s) => s.settings?.connect.enabled ?? true);
   const status = useStore((s) => s.system?.connect);
   const paired = useStore((s) => s.devices.length > 0);
+  const locked = useReachLocked();
   const [busy, setBusy] = useState(false);
   const setOn = async (on: boolean) => {
     setBusy(true);
@@ -144,13 +147,13 @@ function ConnectRow() {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className={SETTINGS_ROW_TITLE}>AppuBot Connect</h3>
-          {label ? <Badge tone={tone}>{label}</Badge> : null}
+          {label && !locked ? <Badge tone={tone}>{label}</Badge> : null}
         </div>
-        <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{connectDescription(status, enabled, paired)}</p>
+        <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{locked ? t('shared.server.paidPlan') : connectDescription(status, enabled, paired)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {enabled && status?.connectId && status.state !== 'off' ? <Button size="xs" variant="ghost" onClick={reset}>{t('prefs.devices.newKey')}</Button> : null}
-        <Switch label="AppuBot Connect" checked={enabled} disabled={busy} onChange={(on) => void setOn(on)} />
+        {locked ? <LockedSwitch label="AppuBot Connect" /> : <Switch label="AppuBot Connect" checked={enabled} disabled={busy} onChange={(on) => void setOn(on)} />}
       </div>
     </div>
   );
@@ -160,6 +163,7 @@ function ConnectRow() {
 function ConnectionGroup() {
   const t = useT();
   const gateway = useStore((s) => s.settings?.gateway);
+  const locked = useReachLocked();
   if (!gateway) return null;
   return (
     <SettingsGroup
@@ -168,16 +172,16 @@ function ConnectionGroup() {
       <ConnectRow />
       <SettingRow
         title={t('prefs.devices.sameWifi')}
-        description={t('prefs.devices.sameWifi.desc', machineParams())}
+        description={locked ? t('shared.server.paidPlan') : t('prefs.devices.sameWifi.desc', machineParams())}
       >
-        <Switch
+        {locked ? <LockedSwitch label={t('prefs.devices.sameWifi')} /> : <Switch
           label={t('prefs.devices.sameWifi')}
           checked={gateway.allowLan}
           disabled={gateway.bind !== 'tailscale'}
           onChange={(allowLan) => void updateSettings({ gateway: { ...gateway, allowLan } })}
-        />
+        />}
       </SettingRow>
-      <TailscaleGuide onPair={() => ui.openModal({ kind: 'pair' })} />
+      {locked ? null : <TailscaleGuide onPair={() => ui.openModal({ kind: 'pair' })} />}
     </SettingsGroup>
   );
 }
@@ -192,6 +196,7 @@ export function DevicesSection() {
   // the devices bots work on, above the places signed in
   const forBots = useDevicesPage();
   const cloudItself = useDevicesCloud();
+  const locked = useReachLocked();
   const [opened, setOpened] = useState<string | null>(null);
   const [server, setServer] = useState<string | null>(null);
   const back = useCallback(() => { setOpened(null); setServer(null); }, []);
@@ -216,18 +221,18 @@ export function DevicesSection() {
       {cloudItself ? <SignedInGroup selfId={cloudGateway()?.deviceId ?? null} now={now} /> : (
         <SettingsGroup
           title={t('prefs.devices.paired')}
-          action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
+          action={locked ? <LockedButton size="xs" variant="outline">{t('prefs.pair.title')}</LockedButton> : <Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
         >
           {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}
           {!others.length ? (
             <EmptyState
               icon={Smartphone}
               title={t('prefs.devices.none')}
-              body={computer.remote ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
-              action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
+              body={locked ? t('shared.server.paidPlan') : computer.remote ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
+              action={computer.remote || locked ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
             />
           ) : null}
-          {!others.length ? (
+          {!others.length && !locked ? (
             <div className="flex flex-col items-center gap-1 px-4 pt-3 pb-4">
               <div className="text-note text-muted">{t('prefs.devices.getApp')}</div>
               <PhoneAppCodes size={64} />

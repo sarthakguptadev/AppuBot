@@ -79,6 +79,7 @@ export class DevicesService {
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
       throw new RpcError('sign_in_required', t('main.devices.signInFirst', machineParams()));
     }
+    this.ctx.s.reach.require();
     const p = this.ctx.auth.startPairing(ttlSec);
     if (o.member && !publicDoor(this.ctx.deps)) throw new RpcError('forbidden', t('main.devices.memberCloudOnly'));
     this.pairingRole = o.role ?? 'full';

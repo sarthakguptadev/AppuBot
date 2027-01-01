@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': 'ช่องทาง Telegram ถึงบอททุกตัว',
   'shared.plan.free.routines': 'รูทีน โหมดสอน และความจำ',
   'shared.plan.free.apps': 'แอปสำหรับ Mac, Windows, Linux และโทรศัพท์',
+  'shared.plan.free.desktopApps': 'แอปสำหรับ Mac, Windows และ Linux',
+  'shared.plan.reach': 'AppuBot บนโทรศัพท์ บนเว็บ และในแอปแชต',
   'shared.plan.custom.price': 'มาคุยกัน',
   'shared.plan.custom.sub': 'ราคาสำหรับทีมของคุณ',
   'shared.plan.custom.talk': 'คุยกับเรา',

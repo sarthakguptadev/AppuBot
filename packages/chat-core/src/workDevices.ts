@@ -26,6 +26,7 @@ export const deviceState = (state: WorkDevice['state']): string => t(`devices.st
 /** What a person must know of one and its state doesn't say: why it didn't start, when what is on it is deleted. */
 export function deviceNote(d: WorkDevice, now = Date.now()): string | undefined {
   const { held } = d;
+  if (held?.why === 'plan' && d.kind === 'laptop') return t('shared.server.paidPlan');
   if (held) return held.deletesAt === undefined ? t(`devices.kept.${held.why}`) : t(`devices.held.${held.why}`, { date: shortDate(held.deletesAt, now) });
   return d.error?.message;
 }

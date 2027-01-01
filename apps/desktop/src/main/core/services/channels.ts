@@ -211,6 +211,7 @@ export class ChannelsService {
    * reason. The bot gets the channel (its @handle and pairing code) to tell the user how to reach it.
    */
   async request(a: AgentContext, p: MethodParams<'agent.telegram.request'>): Promise<MethodResult<'agent.telegram.request'>> {
+    this.ctx.s.reach.require();
     const bot = this.ctx.s.bots.require(a.botId);
     const own = () => this.all().find((c) => c.botId === bot.id);
     const running = own();
@@ -237,10 +238,10 @@ export class ChannelsService {
     return { channel: made ?? null };
   }
 
-  /** a channel that listens: on, with a token, its bot not a removed member's */
-  private listens(c: StoredChannel): boolean { return c.enabled && !!c.token && !resting(this.ctx, this.ctx.s.bots.get(c.botId ?? '')); }
+  /** a channel that listens: on, with a token, its bot not a removed member's, and chat apps open to this computer (reach.ts) */
+  private listens(c: StoredChannel): boolean { return c.enabled && !!c.token && this.ctx.s.reach.open() && !resting(this.ctx, this.ctx.s.bots.get(c.botId ?? '')); }
 
-  /** Someone was removed or came back: their Telegram bots, and Slack, Discord and the rest, go quiet or listen again. */
+  /** Someone was removed or came back, or chat apps were locked or opened (reach.ts): their Telegram bots, and Slack, Discord and the rest, go quiet or listen again. */
   async peopleChanged(): Promise<void> {
     await Promise.all([
       ...this.all().filter((c) => c.enabled && c.token).map(async (c) => {

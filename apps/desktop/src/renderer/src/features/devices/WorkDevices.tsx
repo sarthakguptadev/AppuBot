@@ -129,7 +129,7 @@ export function DeviceDetail({ id, onBack, onOpen }: { id: string; onBack: () =>
   const power = d.state === 'on' && !d.busy ? <Button size="sm" variant="secondary" icon={Moon} loading={busy} onClick={() => void act(() => sleepDevice(id))}>{t('devices.sleep')}</Button>
     : d.state === 'asleep' ? <Button size="sm" variant="secondary" icon={Sun} loading={busy} onClick={() => void act(() => wakeDevice(id))}>{t('devices.wake')}</Button>
     : null;
-  const actions = !stays ? null
+  const actions = !stays ? (d.held ? <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.seePlans')}</Button> : null)
     : d.state === 'failed' ? <Button size="sm" variant="primary" icon={RotateCw} loading={busy} disabled={!d.shape} onClick={retry}>{t('cloud.tryAgain')}</Button>
     : d.held ? <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.seePlans')}</Button>
     : <>{power}<Button size="sm" variant="primary" onClick={(e) => openCloudDesktop(team, { sandbox: id, from: e.currentTarget.getBoundingClientRect() })}>{t('devices.openScreen')}</Button></>;

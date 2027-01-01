@@ -333,6 +333,8 @@ async function main(): Promise<void> {
     ...(!app.isPackaged && process.env.APPUBOT_CLOUD_FAKE ? { cloudFake: { state: process.env.APPUBOT_CLOUD_FAKE } } : {}),
     ...(process.env.APPUBOT_CLOUD_URL ? { cloudBackendUrl: process.env.APPUBOT_CLOUD_URL } : {}),
     cloudSignInReturn: ownLink(CLOUD_SIGNED_IN_LINK, LINK_SCHEME),
+    // dev only: another account service's public key for passes (staging's)
+    ...(!app.isPackaged && process.env.APPUBOT_PASS_KEY ? { reach: { passKey: process.env.APPUBOT_PASS_KEY } } : {}),
     // pairing a phone and AppuBot Connect need this computer signed in to AppuBot (dev scripts that pair without an
     // account: APPUBOT_PAIR_WITHOUT_ACCOUNT=1, never in the packaged app)
     accountRequired: app.isPackaged || process.env.APPUBOT_PAIR_WITHOUT_ACCOUNT !== '1',

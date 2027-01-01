@@ -126,6 +126,10 @@ export const BrainStatusSchema = z.object({
   usage: BrainUsageSchema.nullable(),
   /** the last saved home, if any: what the Files view shows */
   home: z.object({ version: z.number().int(), savedAt: z.number().int(), bytes: z.number().int() }).nullable(),
+  /** phones and the web come with a plan, and this person is on none */
+  reach: z.literal('plan').optional().catch(undefined),
+  /** beside `reach`: this person had no free week and can't start one */
+  week: z.literal('none').optional().catch(undefined),
   /** the free week is over and what the bots keep is still there, to take back to a computer: deleted soon after this */
   keptUntil: z.number().int().optional(),
 });

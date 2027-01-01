@@ -458,6 +458,8 @@ export const CloudCatalogSchema = z.object({
    * Absent or false: as before (a backend from before, or the switch off).
    */
   requireSignIn: z.boolean().optional().catch(undefined),
+  /** a person's own computer is reached by phones, chat apps and other computers on a paid plan. Absent: on any */
+  reachPlan: z.boolean().optional().catch(undefined),
 });
 export type CloudCatalog = z.infer<typeof CloudCatalogSchema>;
 /**

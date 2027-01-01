@@ -85,6 +85,7 @@ import type { LoginsService, LoginScope } from './services/logins';
 import type { CreditService } from './services/credit';
 import type { AgentSetupService } from './services/agentSetup';
 import type { PromoService } from './services/promo';
+import type { ReachService } from './services/reach';
 import type { FreeAgentService } from './services/freeAgent';
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
@@ -223,6 +224,8 @@ export interface CoreDeps {
   fetch?: typeof fetch;
   /** AppuBot Connect's service URL and connector (tests) */
   connect?: ConnectDeps;
+  /** tests, and builds run from source: the account service's public key for passes (`services/reach.ts`), and its clock */
+  reach?: { passKey?: string; now?: () => number; lookMs?: number };
   /**
    * Pairing a phone and AppuBot Connect need this computer signed in to AppuBot (`cloudAccount.isSignedIn`):
    * `pairing.start` refuses `sign_in_required` and the relay isn't dialled while signed out. Set by the app; off in tests
@@ -473,6 +476,8 @@ export interface Services {
   agentSetup: AgentSetupService;
   /** the free Claude day on a person's own computer (`services/promo.ts`) */
   promo: PromoService;
+  /** whether phones, chat apps and other computers work with this one (`services/reach.ts`) */
+  reach: ReachService;
   /** OpenCode, the agent that needs no account: installed, switched on and made the default where it should be (`services/freeAgent.ts`) */
   freeAgent: FreeAgentService;
   files: FilesService;

@@ -805,6 +805,8 @@ export default {
   'shared.plan.free.telegram': 'Her bota bir Telegram hattı',
   'shared.plan.free.routines': 'Rutinler, öğretme modu ve bellek',
   'shared.plan.free.apps': 'Mac, Windows, Linux ve telefon uygulamaları',
+  'shared.plan.free.desktopApps': 'Mac, Windows ve Linux uygulamaları',
+  'shared.plan.reach': 'Telefonda, web’de ve sohbet uygulamalarında AppuBot',
   'shared.plan.custom.price': 'Konuşalım',
   'shared.plan.custom.sub': 'Ekibinize göre fiyatlandırılır',
   'shared.plan.custom.talk': 'Bizimle konuşun',

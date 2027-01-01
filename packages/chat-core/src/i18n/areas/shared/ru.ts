@@ -912,6 +912,8 @@ export default {
   'shared.plan.free.telegram': 'Линия в Telegram к каждому боту',
   'shared.plan.free.routines': 'Рутины, режим обучения и память',
   'shared.plan.free.apps': 'Приложения для Mac, Windows, Linux и телефона',
+  'shared.plan.free.desktopApps': 'Приложения для Mac, Windows и Linux',
+  'shared.plan.reach': 'AppuBot на телефоне, в вебе и в мессенджерах',
   'shared.plan.custom.price': 'Давайте обсудим',
   'shared.plan.custom.sub': 'Цена для вашей команды',
   'shared.plan.custom.talk': 'Связаться с нами',

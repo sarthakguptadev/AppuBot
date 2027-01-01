@@ -619,6 +619,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect가 이 컴퓨터의 응답을 제시간에 받지 못했습니다. 계속 시도합니다.',
   'main.connect.badKey': 'AppuBot Connect가 이 컴퓨터의 키를 받지 않았습니다. 설정 › 기기에서 새 키를 시도하세요.',
   'main.connect.ticketRequired': 'AppuBot Connect를 쓰려면 이 컴퓨터가 AppuBot에 로그인되어 있어야 합니다. 다시 로그인하세요. 계속 시도합니다.',
+  'main.reach.plan': '휴대폰, 채팅 앱, 다른 컴퓨터는 유료 요금제에 포함돼요.',
   'main.connect.replaced': '다른 컴퓨터가 이 AppuBot Connect ID를 쓰고 있어 휴대폰이 그 컴퓨터에 연결됩니다. AppuBot 데이터를 다른 컴퓨터로 복사했다면 둘 중 하나의 설정 › 기기에서 새 키를 만드세요. 5분 후 다시 시도합니다.',
   'main.connect.tooManyHosts': '지금 이 네트워크에서 AppuBot Connect를 쓰는 컴퓨터가 너무 많습니다. 몇 분 후 다시 시도합니다.',
   'main.connect.refused': '지금은 AppuBot Connect가 이 네트워크의 컴퓨터를 더 받지 않습니다. 곧 다시 시도합니다.',

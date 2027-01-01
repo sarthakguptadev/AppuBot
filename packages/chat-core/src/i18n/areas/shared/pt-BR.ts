@@ -805,6 +805,8 @@ export default {
   'shared.plan.free.telegram': 'Uma linha no Telegram com cada bot',
   'shared.plan.free.routines': 'Rotinas, modo ensinar e memória',
   'shared.plan.free.apps': 'Apps para Mac, Windows, Linux e celular',
+  'shared.plan.free.desktopApps': 'Apps para Mac, Windows e Linux',
+  'shared.plan.reach': 'AppuBot no celular, na web e em apps de chat',
   'shared.plan.custom.price': 'Vamos conversar',
   'shared.plan.custom.sub': 'Preço sob medida para sua equipe',
   'shared.plan.custom.talk': 'Fale com a gente',

@@ -21,6 +21,7 @@ import { sendMessage } from '../../lib/actions';
 import { IS_WEB, TEACH } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
 import { loadAppsStatus, loadConnections, useAppsUi } from '../apps/appsData';
+import { useReachLocked } from '../billing/Locked';
 import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -83,6 +84,8 @@ function useFacts(bot: Bot): SuggestionFacts {
   // the web app on a phone: the phone is in their hand
   const onPhone = useStore((s) => s.narrow);
   const telegram = useStore((s) => s.channels.some((c) => (c.botId ?? firstBot) === bot.id && !!c.botUsername));
+  // both come with a plan this person doesn't have: neither is suggested
+  const reachLocked = useReachLocked();
   const computerOn = useStore((s) => !!s.settings?.computer.enabled);
   const apps = useStore((s) => s.apps);
   const conn = useStore((s) => s.conn);
@@ -101,7 +104,7 @@ function useFacts(bot: Bot): SuggestionFacts {
   const appSlugs = useMemo(() => connected?.filter((slug) => appOn(bot, slug)), [connected, bot.appsOff]);
   if (!hydrated) return { botName: bot.name, bots, routines };
   return {
-    botName: bot.name, bots, routines, groups, phonePaired: phonePaired || onPhone, telegram,
+    botName: bot.name, bots, routines, groups, ...(reachLocked ? {} : { phonePaired: phonePaired || onPhone, telegram }),
     appsSignedIn: apps ? apps.configured : undefined,
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,

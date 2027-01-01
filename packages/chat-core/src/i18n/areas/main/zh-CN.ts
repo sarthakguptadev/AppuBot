@@ -619,6 +619,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect 没有及时收到这台电脑的回应。它会持续尝试。',
   'main.connect.badKey': 'AppuBot Connect 不接受这台电脑的密钥。请在“设置 › 设备”中试试新密钥。',
   'main.connect.ticketRequired': 'AppuBot Connect 需要这台电脑登录 AppuBot。请重新登录；它会持续尝试。',
+  'main.reach.plan': '手机、聊天应用和其他电脑包含在付费方案中。',
   'main.connect.replaced': '另一台电脑正在使用这个 AppuBot Connect 身份，因此手机会连到那台电脑。如果你把 AppuBot 的数据复制到了另一台电脑，请在其中一台的“设置 › 设备”中生成新密钥。5 分钟后重试。',
   'main.connect.tooManyHosts': '此网络中使用 AppuBot Connect 的电脑太多了。几分钟后重试。',
   'main.connect.refused': 'AppuBot Connect 目前不再接受来自此网络的电脑。稍后会再试。',

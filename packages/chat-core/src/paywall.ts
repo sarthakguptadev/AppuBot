@@ -246,7 +246,7 @@ function priceLines(monthly: CloudPrice | undefined, shown: CloudPrice, interval
  * The personal plans the catalog sells at an interval, as the website's cards (Pro is the popular one). A retired plan
  * (`RETIRED_PLANS`) shows only as `keep`, the person's own plan. `boost`: the included Claude's (`creditRowText`).
  * `seats`: each card says how many people its workspace takes ("Up to 2 users"; not for one more computer, which is
- * its buyer's alone).
+ * its buyer's alone). Where phones, the web and chat apps come with a plan (`reachPlan`), the first card opens with them.
  */
 export function personalPaywall(catalog: CloudCatalog | null | undefined, interval: CloudInterval, keep?: CloudPlanId | null, boost = CLOUD_CREDIT_BOOST, seats = true): PaywallCard[] {
   const plans = (catalog?.plans ?? []).filter((p) => p[interval] && (p.id === keep || !RETIRED_PLANS.includes(p.id)));
@@ -254,7 +254,10 @@ export function personalPaywall(catalog: CloudCatalog | null | undefined, interv
     const shown = p[interval]!;
     const popular = p.id === 'pro' && plans.length > 1;
     const stat = AI_TIMES[p.id];
-    const people = seats ? [{ icon: 'users' as const, text: planSeatsText(p.seats ?? cloudPlanSeats(p.id)) }] : [];
+    const people: PlanRow[] = seats ? [
+      ...(i === 0 && catalog?.reachPlan ? [{ icon: 'phone' as const, text: t('shared.plan.reach') }] : []),
+      { icon: 'users', text: planSeatsText(p.seats ?? cloudPlanSeats(p.id)) },
+    ] : [];
     return {
       id: p.id, name: p.name, price: shown.display, per: per(interval), ...priceLines(p.monthly, shown, interval),
       highlight: popular,
@@ -519,9 +522,10 @@ export const FREE_CARD = {
   ] as PlanGroup[],
 } as const;
 
-/** `FREE_CARD` in the interface's language (the constant stays English), with the free days in the cloud where the catalog has them: a plan of one's own is for one's own computer there */
-export function freeCard(catalog?: Pick<CloudCatalog, 'freeCloud'> | null): typeof FREE_CARD {
+/** `FREE_CARD` in the interface's language (the constant stays English), with the free days in the cloud where the catalog has them: a plan of one's own is for one's own computer there. Where phones and chat apps come with a paid plan (`reachPlan`), it promises neither */
+export function freeCard(catalog?: Pick<CloudCatalog, 'freeCloud' | 'reachPlan'> | null): typeof FREE_CARD {
   const cloud = catalog?.freeCloud;
+  const mine = catalog?.reachPlan ? (['unlimited', 'computerUse', 'routines', 'desktopApps'] as const) : (['unlimited', 'computerUse', 'telegram', 'routines', 'apps'] as const);
   return {
     name: FREE_CARD.name,
     price: FREE_CARD.price,
@@ -531,7 +535,7 @@ export function freeCard(catalog?: Pick<CloudCatalog, 'freeCloud'> | null): type
       {
         title: t('shared.plan.free.group'),
         rows: [
-          ...(['unlimited', 'computerUse', 'telegram', 'routines', 'apps'] as const).map((k) => ({ icon: 'check' as const, text: t(`shared.plan.free.${k}`) })),
+          ...mine.map((k) => ({ icon: 'check' as const, text: t(`shared.plan.free.${k}`) })),
           ...(cloud ? [{ icon: 'check', text: ownPlansUseLine() }] : []),
         ],
       },

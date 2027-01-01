@@ -41,6 +41,7 @@ import { LoginsService } from './services/logins';
 import { CreditService } from './services/credit';
 import { AgentSetupService } from './services/agentSetup';
 import { PromoService } from './services/promo';
+import { ReachService } from './services/reach';
 import { FreeAgentService } from './services/freeAgent';
 import { JsonFile } from './store';
 import { FilesService } from './services/files';
@@ -159,6 +160,8 @@ export function createCore(deps: CoreDeps): Core {
   s.credit = new CreditService(ctx);
   s.agentSetup = new AgentSetupService(ctx);
   s.promo = new PromoService(ctx);
+  s.reach = new ReachService(ctx);
+  s.reach.onChange((open) => { gateway.reachChanged(); if (!open) s.devices.cancelPairing(); if (!deps.quiet) void s.channels.peopleChanged(); });
   s.freeAgent = new FreeAgentService(ctx);
   s.composio = new ComposioService(ctx);
   // a team member's connected apps live in their own file (`LoginsService`); made on first use, flushed with the rest
@@ -263,6 +266,7 @@ export function createCore(deps: CoreDeps): Core {
       // Hey Appu: only on a Mac with the helper, while it's on in Settings
       offHeyAppu = runHeyAppu(ctx, () => heyAppuModelsFor(ctx), () => heyAppuRecordsFor(ctx));
       traceMark('core:voice-routines');
+      s.reach.start();
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
       // after a sleep its relay socket may look open and be long dead: checked at once
@@ -318,6 +322,7 @@ export function createCore(deps: CoreDeps): Core {
       s.providerUpdates.stop();
       s.agentSetup.stop();
       s.promo.stop();
+      s.reach.stop();
       s.freeAgent.stop();
       s.appUpdate.stop();
       s.storage.stop();

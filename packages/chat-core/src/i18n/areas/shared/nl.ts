@@ -805,6 +805,8 @@ export default {
   'shared.plan.free.telegram': 'Een Telegram-lijn naar elke bot',
   'shared.plan.free.routines': 'Routines, leermodus en geheugen',
   'shared.plan.free.apps': 'Apps voor Mac, Windows, Linux en telefoon',
+  'shared.plan.free.desktopApps': 'Apps voor Mac, Windows en Linux',
+  'shared.plan.reach': 'AppuBot op je telefoon, op het web en in chatapps',
   'shared.plan.custom.price': 'Laten we praten',
   'shared.plan.custom.sub': 'Geprijsd voor je team',
   'shared.plan.custom.talk': 'Neem contact op',

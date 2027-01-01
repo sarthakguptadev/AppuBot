@@ -751,6 +751,8 @@ export default {
   'shared.plan.free.telegram': 'Jalur Telegram ke setiap bot',
   'shared.plan.free.routines': 'Rutinitas, mode ajar, dan memori',
   'shared.plan.free.apps': 'Aplikasi Mac, Windows, Linux, dan ponsel',
+  'shared.plan.free.desktopApps': 'Aplikasi Mac, Windows, dan Linux',
+  'shared.plan.reach': 'AppuBot di ponsel, di web, dan di aplikasi chat',
   'shared.plan.custom.price': 'Mari bicara',
   'shared.plan.custom.sub': 'Harga untuk tim Anda',
   'shared.plan.custom.talk': 'Hubungi kami',

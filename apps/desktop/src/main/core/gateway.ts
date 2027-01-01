@@ -334,6 +334,11 @@ export class Gateway {
    * admitted whenever the relay runs, whatever the settings.
    */
   async checkPeer(rawIp: string | undefined, headers: Record<string, string | string[] | undefined> = {}): Promise<PeerCheck> {
+    const r = await this.peerOf(rawIp, headers);
+    // anything but this computer itself (and a cloud computer's own door) comes with a plan (reach.ts)
+    return r.ok && r.route !== 'local' && r.route !== 'cloud' && !this.ctx.s.reach.open() ? { ok: false, reason: t('main.reach.plan') } : r;
+  }
+  private async peerOf(rawIp: string | undefined, headers: Record<string, string | string[] | undefined>): Promise<PeerCheck> {
     const ip = normalizeIp(rawIp);
     const via = headers[CONNECT_PEER_HEADER];
     const direct = headers[SECURE_PEER_HEADER];
@@ -412,19 +417,22 @@ export class Gateway {
    * Local-network peers lose the connection at once when the owner turns allowLan off (their channel sockets too), and
    * Connect peers when AppuBot Connect goes off.
    */
+  /** phones and other computers were locked out, or let in again (reach.ts) */
+  reachChanged(): void { this.dropDisallowed(); }
   private dropDisallowed(): void {
     const g = this.ctx.s.settings.get().gateway;
     const server = this.relayReached;
     // on a server `bind` says nothing about the relay's phones (it listens on loopback whatever the setting)
-    const connectOn = this.connectAdmitted() && (server || g.bind !== 'loopback');
+    const open = this.ctx.s.reach.open();
+    const connectOn = open && this.connectAdmitted() && (server || g.bind !== 'loopback');
     for (const c of this.conns) {
-      if (c.route === 'local' || c.route === 'cloud' || (c.route === 'connect' ? connectOn : peerPolicy(c.ip, g, false, server).ok)) continue;
+      if (c.route === 'local' || c.route === 'cloud' || (c.route === 'connect' ? connectOn : open && peerPolicy(c.ip, g, false, server).ok)) continue;
       this.conns.delete(c);
       if (c.isPairedDevice && !c.watch) this.ctx.s.devices.setOnline(c.deviceId, false);
       try { c.ws.close(1008, 'not allowed from this network'); } catch { /* ignore */ }
     }
     if (this.publicDoor) return;
-    for (const [ws, s] of this.secure) if (g.bind === 'loopback' || !peerPolicy(s.ip, g, false, server).ok) ws.terminate();
+    for (const [ws, s] of this.secure) if (!open || g.bind === 'loopback' || !peerPolicy(s.ip, g, false, server).ok) ws.terminate();
   }
 
   /* ------------------------------------------------------------------ HTTP */

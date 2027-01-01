@@ -615,6 +615,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect no recibió respuesta de este ordenador a tiempo. Seguirá intentándolo.',
   'main.connect.badKey': 'AppuBot Connect no aceptó la clave de este ordenador. Prueba con una clave nueva en Ajustes › Dispositivos.',
   'main.connect.ticketRequired': 'AppuBot Connect necesita que este ordenador tenga la sesión de AppuBot iniciada. Vuelve a iniciar sesión; seguirá intentándolo.',
+  'main.reach.plan': 'Los teléfonos, las apps de chat y otros ordenadores vienen con un plan de pago.',
   'main.connect.replaced': 'Otro ordenador está usando esta identidad de AppuBot Connect, así que los teléfonos llegan a ese. Si copiaste los datos de AppuBot a otro ordenador, crea una clave nueva en uno de ellos en Ajustes › Dispositivos. Se volverá a intentar en 5 minutos.',
   'main.connect.tooManyHosts': 'Demasiados ordenadores de esta red están usando AppuBot Connect ahora mismo. Se volverá a intentar en unos minutos.',
   'main.connect.refused': 'AppuBot Connect no admite más ordenadores de esta red ahora mismo. Lo volverá a intentar en breve.',

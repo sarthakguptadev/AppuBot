@@ -172,6 +172,7 @@ export class SystemService {
       update: this.ctx.s.appUpdate.status(),
       ...(headless(this.ctx.deps) ? { cloud: this.cloudInfo() } : {}),
       ...(this.promoInfo()),
+      ...(this.ctx.s.reach?.open() === false ? { reach: 'plan' as const } : {}),
       // what a transfer may send here: the gateway's uploads and the channel's request bodies, the smaller
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
       groupPins: true,

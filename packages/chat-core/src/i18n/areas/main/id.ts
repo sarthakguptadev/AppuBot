@@ -619,6 +619,7 @@ export default {
   'main.connect.challengeTimeout': 'AppuBot Connect tidak menerima balasan dari komputer ini tepat waktu. AppuBot akan terus mencoba.',
   'main.connect.badKey': 'AppuBot Connect tidak menerima kunci komputer ini. Coba kunci baru di Pengaturan › Perangkat.',
   'main.connect.ticketRequired': 'AppuBot Connect memerlukan komputer ini masuk ke AppuBot. Masuk lagi; AppuBot akan terus mencoba.',
+  'main.reach.plan': 'Ponsel, aplikasi chat, dan komputer lain tersedia di paket berbayar.',
   'main.connect.replaced': 'Komputer lain sedang memakai identitas AppuBot Connect ini, jadi ponsel terhubung ke komputer itu. Jika Anda menyalin data AppuBot ke komputer lain, buat kunci baru di salah satunya di Pengaturan › Perangkat. Mencoba lagi dalam 5 menit.',
   'main.connect.tooManyHosts': 'Terlalu banyak komputer di jaringan ini yang sedang memakai AppuBot Connect. Mencoba lagi dalam beberapa menit.',
   'main.connect.refused': 'AppuBot Connect sedang tidak menerima komputer lain dari jaringan ini. Akan dicoba lagi sebentar lagi.',
