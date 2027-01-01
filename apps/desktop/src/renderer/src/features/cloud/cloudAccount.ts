@@ -141,6 +141,11 @@ export async function deleteCloudAccount(): Promise<boolean> {
   return true;
 }
 
+/** Sponsored cards on or off for the account (features/chat/sponsoredSwitch.ts). */
+export function saveSponsored(on: boolean): Promise<unknown> {
+  return act('sponsored', t('prefs.general.lid.changeFailed'), () => cloudCall('cloudAccount.setSponsored', { on }));
+}
+
 /** A page the account answered with, in a browser tab: in the web app from here; the desktop's core has opened it already. */
 const openInTab = async (url: string): Promise<void> => { if (IS_WEB) await native().openExternal(url); };
 

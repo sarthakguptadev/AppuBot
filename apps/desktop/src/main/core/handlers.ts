@@ -809,6 +809,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.finishSignIn': (p) => s.cloudAccount.finishSignIn(p),
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
     'cloudAccount.deleteAccount': () => s.cloudAccount.deleteAccount(),
+    'cloudAccount.setSponsored': (p) => s.cloudAccount.setSponsored(p.on),
     'cloudAccount.checkout': (p) => s.cloudAccount.checkout(p),
     'cloudAccount.addComputer': (p) => s.cloudAccount.addComputer(p),
     'cloudAccount.renameComputer': (p) => s.cloudAccount.renameComputer(p.computer, p.name),

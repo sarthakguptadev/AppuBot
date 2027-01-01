@@ -867,6 +867,9 @@ export class CloudAccountService {
     return { ok: true };
   }
 
+  /** Sponsored cards on or off for the account: they show only in the web app. */
+  async setSponsored(on: boolean): Promise<{ ok: true }> { this.signedIn(); return this.call(() => this.api.setSponsored(on)); }
+
   /** the backend answered 401: the session is gone (expired, revoked) */
   private sessionRefused(): void {
     if (!this.account) return;
