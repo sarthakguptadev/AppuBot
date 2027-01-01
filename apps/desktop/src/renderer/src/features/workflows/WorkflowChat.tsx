@@ -395,11 +395,15 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
     const ro = new ResizeObserver(place);
     ro.observe(stage);
     ro.observe(el);
-    const tools = stage.querySelector('[data-wf-tools]');
-    if (tools) ro.observe(tools);
     place();
     return () => { ro.disconnect(); latest.current.onPlace({ shift: 0, lifted: false, compact: false, cover: 0 }); };
   }, [place]);
+  // the bars, each time they come back: the zoom bar too grows, by a button once there is something to tidy
+  useEffect(() => {
+    const ro = new ResizeObserver(place);
+    for (const bar of latest.current.s.stage()?.querySelectorAll('[data-wf-tools], [data-wf-zoom]') ?? []) ro.observe(bar);
+    return () => ro.disconnect();
+  }, [place, bottomBar]);
   useLayoutEffect(place, [place, bottomBar, s.open]);
   useLayoutEffect(() => { morph.enter(panel.current); return () => morph.stop(panel.current); }, [morph]);
 
