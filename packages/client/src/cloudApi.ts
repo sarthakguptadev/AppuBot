@@ -231,6 +231,8 @@ export class CloudApi {
   changePlan(req: CloudPlanChangeRequest, team?: CloudScope): Promise<CloudPlanChangeResponse> { return this.call('POST', `${scope(team)}/billing/change-plan`, CloudPlanChangeResponseSchema, req); }
   /** call a scheduled downgrade off */
   cancelPlanChange(team?: CloudScope): Promise<{ ok: true }> { return this.call('POST', `${scope(team)}/billing/change-plan/cancel`, okSchema, {}); }
+  /** a plan set to end goes on after all; nothing is charged until the renewal */
+  keepPlan(team?: CloudScope): Promise<{ ok: true }> { return this.call('POST', `${scope(team)}/billing/keep-plan`, okSchema, {}); }
 
   // --- more computers on one account ---
   /** a hosted checkout for one more computer of the person's own (a personal plan; `name` is what it is called) */

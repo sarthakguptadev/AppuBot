@@ -489,8 +489,8 @@ export const en = {
   'cloud.view.onHold': 'Payment on hold',
   'cloud.view.ending': 'Ending',
   // {days} is a number of days in words, like “30 days”
-  'cloud.view.ending.on': 'Your plan ends on {date}. Your bots and files are kept for {days} after that, then deleted. Keep your plan in Manage billing.',
-  'cloud.view.ending.line': 'Your plan ends. Your bots and files are kept for {days} after that, then deleted. Keep your plan in Manage billing.',
+  'cloud.view.ending.on': 'Your plan ends on {date}. Your bots and files are kept for {days} after that, then deleted. Keep your plan in Billing.',
+  'cloud.view.ending.line': 'Your plan ends. Your bots and files are kept for {days} after that, then deleted. Keep your plan in Billing.',
   'cloud.view.planEnded': 'Plan ended',
   'cloud.view.suspended': 'Suspended',
   'cloud.view.suspended.line': 'Your AppuBot computer was stopped for a review. Write to sarthak@appubot.com and we’ll sort it out.',

@@ -1260,6 +1260,8 @@ export const CloudGatewayMethods = {
   'cloudAccount.changePlan': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangeResponseSchema },
   /** call a scheduled downgrade off */
   'cloudAccount.cancelPlanChange': { params: z.object(Target), result: ok },
+  /** a plan set to end goes on after all (a team's: admins only) */
+  'cloudAccount.keepPlan': { params: z.object(Target), result: ok },
   /** pair this Mac to a cloud computer through the backend, then over `/secure` (a team's: as this person) */
   'cloudAccount.pair': { params: z.object(Target), result: z.object({ paired: z.literal(true), deviceId: z.string(), replaced: z.array(CloudPairedDeviceSchema).optional() }) },
   /**

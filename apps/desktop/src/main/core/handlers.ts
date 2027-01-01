@@ -818,6 +818,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(onOf(p)),
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(onOf(p)),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(on(p)),
+    'cloudAccount.keepPlan': (p) => s.cloudAccount.keepPlan(on(p)),
     'cloudAccount.pair': (p) => s.cloudAccount.pair(on(p)),
     'cloudAccount.devices': (p) => s.cloudAccount.devices(on(p)),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, on(p)),

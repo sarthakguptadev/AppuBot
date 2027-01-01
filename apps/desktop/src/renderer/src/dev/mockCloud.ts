@@ -52,7 +52,7 @@ import type { MockGateway } from './MockGateway';
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.deleteAccount' | 'cloudAccount.setSponsored' | 'cloudAccount.checkout'
   | 'cloudAccount.addComputer' | 'cloudAccount.renameComputer'
-  | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
+  | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange' | 'cloudAccount.keepPlan'
   | 'cloudAccount.pair' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.credits' | 'cloudAccount.creditsHistory'
   | 'cloudAccount.sandbox' | 'cloudAccount.sandboxComputers' | 'cloudAccount.sandboxStart' | 'cloudAccount.sandboxStop' | 'cloudAccount.sandboxScreen'
@@ -699,6 +699,13 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.cancelPlanChange': (p) => {
       if (p.computer) { needComputer(p.computer).scheduled = null; g.later(refresh, 200); return { ok: true as const }; }
       if (p.team) { const t = needAdmin(p.team); put(t, { ...t.team, subscription: { ...t.team.subscription!, scheduledChange: undefined } }); g.later(refresh, 200); return { ok: true as const }; } scheduledTo = null; if (state === 'scheduled') state = 'asleep'; g.later(refresh, 300); return { ok: true as const }; },
+    'cloudAccount.keepPlan': (p) => {
+      if (p.computer) needComputer(p.computer).phase = 'running';
+      else if (p.team) { const t = needAdmin(p.team); put(t, { ...t.team, subscription: { ...t.team.subscription!, cancelAtPeriodEnd: false } }); }
+      else if (state === 'ending') state = 'running';
+      g.later(refresh, 200);
+      return { ok: true as const };
+    },
     'cloudAccount.serverClaim': () => {
       const servers = serversDb();
       if (!servers) throw new GatewayError('not_found', 'No such route.');

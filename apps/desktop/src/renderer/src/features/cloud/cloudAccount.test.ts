@@ -36,7 +36,7 @@ vi.mock('../../lib/gateway', async (orig) => {
   };
 });
 
-import { addComputer, buyCloud, cancelPlanChange, deleteCloudAccount, openBilling, renameComputer, signOutOfCloud, target, useCloud } from './cloudAccount';
+import { addComputer, buyCloud, cancelPlanChange, deleteCloudAccount, keepPlan, openBilling, renameComputer, signOutOfCloud, target, useCloud } from './cloudAccount';
 
 const checkouts = () => calls.filter((c) => c.method === 'cloudAccount.checkout').map((c) => c.params);
 const signedIn = { signedIn: true } as CloudAccountView;
@@ -151,6 +151,15 @@ describe('one more computer of the person\'s own', () => {
       { method: 'cloudAccount.portal', params: { computer: 'ws_1' } },
       { method: 'cloudAccount.cancelPlanChange', params: { computer: 'ws_1' } },
       { method: 'cloudAccount.renameComputer', params: { computer: 'ws_1', name: 'Research' } },
+    ]);
+    calls.length = 0;
+    await keepPlan('c:ws_1');
+    await keepPlan('team_acme');
+    await keepPlan();
+    expect(calls.filter((c) => c.method !== 'cloudAccount.status')).toEqual([
+      { method: 'cloudAccount.keepPlan', params: { computer: 'ws_1' } },
+      { method: 'cloudAccount.keepPlan', params: { team: 'team_acme' } },
+      { method: 'cloudAccount.keepPlan', params: {} },
     ]);
   });
 });

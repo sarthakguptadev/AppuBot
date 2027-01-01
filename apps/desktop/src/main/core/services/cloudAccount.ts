@@ -1001,6 +1001,13 @@ export class CloudAccountService {
     return { ok: true };
   }
 
+  /** A plan set to end goes on after all; the view follows. */
+  async keepPlan(team?: string): Promise<{ ok: true }> {
+    await this.call(() => this.api.keepPlan(this.on(team)));
+    void this.refresh().catch(() => undefined);
+    return { ok: true };
+  }
+
   /** The customer portal (invoices, card, cancel at period end), opened in the browser; a failed payment made good there is waited for as a checkout's is. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
     const r = await this.call(() => this.api.portal(this.on(team)));

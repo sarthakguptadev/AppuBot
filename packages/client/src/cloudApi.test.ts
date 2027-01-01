@@ -74,6 +74,17 @@ describe('CloudApi: one of the person’s computers by its id', () => {
     ]);
   });
 
+  it('keeps a plan set to end: the person’s own, one more computer’s, a team’s', async () => {
+    const calls: string[] = [];
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method} ${new URL(String(input)).pathname}`);
+      return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof globalThis.fetch;
+    const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch });
+    for (const on of [undefined, { computer: 'computer_2' }, 'team_1']) expect(await api.keepPlan(on)).toEqual({ ok: true });
+    expect(calls).toEqual(['POST /v1/billing/keep-plan', 'POST /v1/computers/computer_2/billing/keep-plan', 'POST /v1/teams/team_1/billing/keep-plan']);
+  });
+
   it('buys one more, reads it and renames it', async () => {
     const r = recorder();
     expect(await r.api.addComputer({ plan: 'pro', interval: 'monthly', name: 'Work' })).toEqual({ checkoutUrl: 'https://pay.example.com/x', sessionId: 'cks_1' });

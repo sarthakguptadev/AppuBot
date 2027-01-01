@@ -550,6 +550,11 @@ export class CloudFakeBackend {
       this.o.onChange?.();
       return this.json(200, { ok: true });
     }
+    if (path === '/billing/keep-plan' && method === 'POST') {
+      if (this.state === 'cancelling') this.state = 'running';
+      this.o.onChange?.();
+      return this.json(200, { ok: true });
+    }
     return this.error(404, 'not_found', 'No such route.');
   }
 

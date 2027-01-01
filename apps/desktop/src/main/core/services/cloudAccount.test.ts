@@ -208,6 +208,15 @@ describe('the cloud account', () => {
     await acc.cancelPlanChange();
     expect((await acc.status(true)).account?.subscription?.scheduledChange).toBeUndefined();
     expect((await acc.accountPage()).url).toBe('https://cloud.test/account');
+    // a plan set to end is kept in place: no billing page is opened
+    fake.set('cancelling');
+    expect((await acc.status(true)).account?.subscription?.cancelAtPeriodEnd).toBe(true);
+    const before = fake.requests.length;
+    expect(await acc.keepPlan()).toEqual({ ok: true });
+    const posts = fake.requests.slice(before).filter((r) => r.method === 'POST').map((r) => r.path);
+    expect(posts).toContain('/billing/keep-plan');
+    expect(posts).not.toContain('/billing/portal');
+    expect((await acc.status(true)).account).toMatchObject({ status: 'active', subscription: { cancelAtPeriodEnd: false } });
     fake.set('asleep');
     expect((await acc.start()).state).toBe('waking');
     // an ended plan's computer stays stopped: nothing starts it for a download

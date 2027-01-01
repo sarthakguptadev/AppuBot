@@ -228,7 +228,14 @@ export async function cancelPlanChange(team?: string): Promise<boolean> {
   return !!r;
 }
 
-/** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
+/** A plan set to end goes on after all: it renews as before, and nothing is charged until then. */
+export async function keepPlan(team?: string): Promise<boolean> {
+  const r = await act(busyKey('keepPlan', team), t('cloud.account.err.keepPlan'), () => cloudCall('cloudAccount.keepPlan', target(team)));
+  if (r) await loadCloud();
+  return !!r;
+}
+
+/** The customer portal: card, invoices, cancel the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
   const r = await act(busyKey('portal', team), t('cloud.account.err.billing'), () => cloudCall('cloudAccount.portal', target(team)));
   if (r) await openInTab(r.url);
