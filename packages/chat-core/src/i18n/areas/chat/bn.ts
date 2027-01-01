@@ -120,6 +120,7 @@ export default {
   'chat.message.copyReply': 'উত্তর কপি করুন',
   'chat.message.copyMessage': 'মেসেজ কপি করুন',
   'chat.media.openImage': 'ছবি খুলুন',
+  'chat.media.openImageOf': '{total}টির মধ্যে {n} নম্বর ছবি খুলুন',
   'chat.media.unavailable': 'ছবি পাওয়া যাচ্ছে না',
   'chat.media.open': 'খুলুন',
   'chat.media.download': 'ডাউনলোড করুন',

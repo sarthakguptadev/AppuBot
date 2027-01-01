@@ -120,6 +120,7 @@ export default {
   'chat.message.copyReply': 'Yanıtı kopyala',
   'chat.message.copyMessage': 'Mesajı kopyala',
   'chat.media.openImage': 'Görseli aç',
+  'chat.media.openImageOf': 'Görseli aç ({n} / {total})',
   'chat.media.unavailable': 'Resim kullanılamıyor',
   'chat.media.open': 'Aç',
   'chat.media.download': 'İndir',

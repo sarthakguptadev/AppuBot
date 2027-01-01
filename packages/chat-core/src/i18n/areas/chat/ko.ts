@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': '답장 복사',
   'chat.message.copyMessage': '메시지 복사',
   'chat.media.openImage': '이미지 열기',
+  'chat.media.openImageOf': '{total}개 중 {n}번째 이미지 열기',
   'chat.media.unavailable': '사진을 표시할 수 없음',
   'chat.media.open': '열기',
   'chat.media.download': '다운로드',

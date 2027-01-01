@@ -29,6 +29,7 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { machineParams, t, useT } from '../../lib/i18n';
+import { imageOpenLabel } from './imageLabel';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { DocumentCard } from './PagePart';
 
@@ -64,12 +65,12 @@ export function ImageBox({ pictures }: { pictures: Picture[] }) {
   if (pictures.length === 1) return <PictureCell picture={pictures[0]!} single />;
   return (
     <div className="grid w-[360px] max-w-full grid-cols-2 gap-0.5 overflow-hidden rounded-[16px] squircle">
-      {pictures.map((p, i) => <PictureCell key={'file' in p ? p.file.id : i} picture={p} wide={i === 0 && pictures.length % 2 === 1} />)}
+      {pictures.map((p, i) => <PictureCell key={'file' in p ? p.file.id : i} picture={p} wide={i === 0 && pictures.length % 2 === 1} label={imageOpenLabel(pictures.length, i)} />)}
     </div>
   );
 }
 
-function PictureCell({ picture, single, wide }: { picture: Picture; single?: boolean; wide?: boolean }) {
+function PictureCell({ picture, single, wide, label }: { picture: Picture; single?: boolean; wide?: boolean; label?: string }) {
   // a cloud computer's files come through its channel: re-render once their bytes are here
   useT();
   useCloudFiles((s) => s.rev);
@@ -131,7 +132,7 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
           <span className="text-note">{t('chat.media.unavailable')}</span>
         </span>
       ) : src ? (
-        <button type="button" aria-label={t('chat.media.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none">
+        <button type="button" aria-label={label ?? imageOpenLabel(1)} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none">
           <RevealImg src={src} alt={file?.name ?? ''} onError={() => setBroken(src)} />
         </button>
       ) : null}

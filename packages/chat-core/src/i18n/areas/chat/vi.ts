@@ -118,6 +118,7 @@ export default {
   'chat.message.copyReply': 'Sao chép câu trả lời',
   'chat.message.copyMessage': 'Sao chép tin nhắn',
   'chat.media.openImage': 'Mở ảnh',
+  'chat.media.openImageOf': 'Mở ảnh {n}/{total}',
   'chat.media.unavailable': 'Ảnh không khả dụng',
   'chat.media.open': 'Mở',
   'chat.media.download': 'Tải về',
