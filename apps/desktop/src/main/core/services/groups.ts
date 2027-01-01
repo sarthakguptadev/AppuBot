@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
+import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, groupReplyText, joinGroupMessages, mentionedBots, renderGroupPrompt, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { resting } from '../memberAccess';
@@ -495,9 +495,9 @@ export class GroupsService {
     const name = bot?.name ?? t('main.groups.aBot');
     try {
       if (status === 'cancelled') return;
-      const text = replyTextOf(reply);
       if (status === 'error') { this.note(g, p.chatId, reply.error ? t('main.groups.couldntAnswerWith', { name, error: reply.error }) : t('main.groups.couldntAnswer', { name })); return; }
-      if (isNoReply(text)) return;
+      const text = groupReplyText(reply, this.members(g));
+      if (!text) return;
       this.post(g, p.chatId, { kind: 'bot', botId: p.botId, name }, text, p.hop + 1);
     } finally {
       // the next member's turn; with a goal on and nothing left to do, the lead is sent on
