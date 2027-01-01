@@ -109,6 +109,8 @@ const BotAwayFields = z.object({
   routines: z.array(z.object({ name: z.string(), schedule: z.string(), once: z.number().optional(), owed: z.boolean().optional() })),
   /** the messengers it answered on here, silent now: their sign-ins stay on this computer */
   channels: z.array(z.object({ id: z.string(), kind: z.string(), handle: z.string().optional() })),
+  /** a group that went without these of its bots, which stayed: each joins it again once, wherever the two meet */
+  without: z.array(z.string()).optional(),
 });
 export type BotAway = z.infer<typeof BotAwayFields>;
 /** its type by name: spelled out in each of its calls, `Methods` (wire.ts) is more than the compiler can write */

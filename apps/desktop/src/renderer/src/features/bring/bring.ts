@@ -197,6 +197,7 @@ async function carry(from: Exportable, all: readonly BringItem[], { skips, later
     }
   }
   await bringRooms(io, dst, auto);
+  await joinRooms(dst);
   await bringWorkflows(src, dst, !!auto);
 }
 
@@ -245,6 +246,21 @@ async function bringRooms(io: Awaited<ReturnType<typeof transferIo>>, dst: Gatew
     if (end.status !== 'done' || !end.groupId) { patch(item.key, { status: 'failed', why: end.error }); continue; }
     await localGateway().call('bots.away.done', { id: g.id, to: end.groupId, account: myAccount() });
     patch(item.key, { status: 'done', part: 1, ...(without.length ? { without } : {}) });
+  }
+}
+
+/** A bot that came after its group had gone without it joins it there. */
+async function joinRooms(dst: GatewayLike): Promise<void> {
+  const went = (await localGateway().call('bots.away.list', {})).filter((a) => a.without?.length && a.to && a.account === myAccount());
+  if (!went.length) return;
+  const there = await thereNow();
+  const groups = await dst.call('groups.list', {});
+  for (const a of went) {
+    const came = a.without!.flatMap((id) => there.get(id) ?? []);
+    if (!came.length) continue;
+    const g = groups.find((x) => x.id === a.to);
+    if (g && came.some((id) => !g.botIds.includes(id))) await dst.call('groups.update', { id: g.id, patch: { botIds: [...new Set([...g.botIds, ...came])].slice(0, 20) } });
+    await localGateway().call('bots.away.done', { id: a.id, to: a.to!, account: a.account });
   }
 }
 

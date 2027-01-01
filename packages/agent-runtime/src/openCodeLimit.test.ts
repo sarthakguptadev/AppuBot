@@ -6,12 +6,14 @@ import { freeLimitError, freeLimitRefusal, freeLimitWait, openCodeStatusPort } f
 let server: Server | undefined;
 afterEach(() => { server?.close(); server = undefined; });
 
-/** OpenCode 1's local server, saying these in turn (the last one stays) */
+/** OpenCode 1's local server, saying these in turn (the last one stays) of the chats that began in /was; of any other folder it says nothing */
 async function serve(...says: unknown[]): Promise<{ port: number; asked: () => number }> {
   let n = 0;
   server = createServer((req, res) => {
-    expect(req.url).toBe('/session/status');
     res.setHeader('content-type', 'application/json');
+    if (req.url === '/session/ses_a') { res.end(JSON.stringify({ id: 'ses_a', directory: '/was' })); return; }
+    expect(req.url).toMatch(/^\/session\/status/);
+    if (req.url !== '/session/status?directory=%2Fwas') { res.end('{}'); return; }
     res.end(JSON.stringify(says[Math.min(n++, says.length - 1)]));
   });
   await new Promise<void>((r) => { server!.listen(0, '127.0.0.1', r); });

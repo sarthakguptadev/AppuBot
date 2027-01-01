@@ -36,9 +36,12 @@ export function freeLimitRefusal(err: unknown, now = Date.now()): Error | undefi
 /** Rejects once OpenCode 1 waits for its free limit to reset; never settles otherwise, and stops at `signal`. */
 export function freeLimitWait(port: number, sessionId: string, signal: AbortSignal, everyMs = POLL_MS): Promise<never> {
   return new Promise((_, reject) => {
+    // it keeps a chat's wait under the folder the chat began in, which the bot may have left since
+    let folder: string | undefined;
     const look = async (): Promise<void> => {
       try {
-        const res = await fetch(`http://127.0.0.1:${port}/session/status`, { signal });
+        folder ??= ((await (await fetch(`http://127.0.0.1:${port}/session/${sessionId}`, { signal })).json()) as { directory?: string }).directory ?? '';
+        const res = await fetch(`http://127.0.0.1:${port}/session/status${folder && `?directory=${encodeURIComponent(folder)}`}`, { signal });
         const s = res.ok ? ((await res.json()) as Record<string, { type?: string; next?: number; action?: { reason?: string } } | undefined>)[sessionId] : undefined;
         if (s?.type === 'retry' && s.action?.reason === 'free_tier_limit') { reject(freeLimitError(s.next)); return; }
       } catch { /* not up yet, or an older one: it says nothing, as before */ }

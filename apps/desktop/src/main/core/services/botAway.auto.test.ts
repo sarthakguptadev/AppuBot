@@ -23,6 +23,7 @@ vi.mock('../../../renderer/src/features/transfer/transferIo', () => ({
     const cloud = sides.cloud as { call: (m: string, p: unknown) => Promise<never> };
     return {
       carry: sides.carry,
+      cloudBots: async () => ((await cloud.call('bots.list', {})) as { id: string; name: string }[]),
       cloudGroups: async () => ((await cloud.call('groups.list', {})) as { id: string; name: string }[]),
       createGroup: async (p: unknown) => cloud.call('groups.create', p),
       setGroupModel: async () => undefined, macRoom: async () => [], restoreRoom: async () => undefined,
@@ -340,5 +341,33 @@ describe('on a plan, without being asked', () => {
     expect([sides.screen, sides.opened[0]]).toEqual(['cloud', ada.id]);
     expect(w.cloud.services.threads.list({ botId: ada.id }).map((x): string => drafts.get(`thread:${x.id}`))).toContain('half a');
     a.off();
+  });
+
+  for (const first of ['Ada', 'Bo']) it(`a group whose ${first} could go first has both there, whichever way they went`, async () => {
+    const w = await world();
+    wire(w);
+    const s = w.mac.services;
+    const bo = s.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
+    s.groups.create({ name: 'Crew', botIds: [w.bot.id, bo.id] });
+    // the other one's messenger can't be connected there yet, so it stays and the group goes without it
+    const c = s.channels.add({ botId: first === 'Ada' ? bo.id : w.bot.id });
+    s.channels.save(c.id, { token: '123456:abcdefghijklmnopqrstuvwxyz0123456', enabled: true, allowedUsers: ['7'] });
+    const crew = () => w.cloud.services.groups.list().map((g) => g.botIds.map((id) => w.cloud.services.bots.require(id).name).sort());
+    const a = await app();
+    await a.look();
+    expect([there(w), crew()]).toEqual([[first], [[first]]]);
+    a.off();
+    messengers = ['telegram'];
+    const b = await app();
+    await b.look();
+    expect([there(w).sort(), crew()]).toEqual([['Ada', 'Bo'], [['Ada', 'Bo']]]);
+    // one the person takes out there isn't put back
+    const g = w.cloud.services.groups.list()[0]!;
+    w.cloud.services.groups.update(g.id, { botIds: [g.botIds[0]!] });
+    b.off();
+    const d = await app();
+    await d.look();
+    expect(crew()[0]).toHaveLength(1);
+    d.off();
   });
 });

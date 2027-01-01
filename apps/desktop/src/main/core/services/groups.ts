@@ -154,6 +154,15 @@ export class GroupsService {
     return this.save(next);
   }
 
+  /** These bots came back as new ones (old id to new): their place in the group, its lead and what they wrote in it are the new one's. */
+  swapBots(id: string, as: ReadonlyMap<string, string>): void {
+    const g = this.require(id);
+    if (!g.botIds.some((b) => as.has(b))) return;
+    const now = (b: string): string => as.get(b) ?? b;
+    for (const c of groupChats(g)) this.file(g.id, c.id).update((l) => l.map((m) => ({ ...m, from: { ...m.from, ...(m.from.botId ? { botId: now(m.from.botId) } : {}) }, mentions: m.mentions.map(now) })));
+    this.save({ ...g, botIds: [...new Set(g.botIds.map(now))], ...(g.leadId ? { leadId: now(g.leadId) } : {}) });
+  }
+
   async delete(id: string): Promise<{ ok: true }> {
     const g = this.require(id);
     this.waiting.delete(id);

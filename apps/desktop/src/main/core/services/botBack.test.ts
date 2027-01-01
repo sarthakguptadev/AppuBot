@@ -221,3 +221,83 @@ describe('the bots come back to this computer', () => {
     expect(listed(mac, 'bots.list', mac.services.bots.list()).filter((b) => b.name === 'Ada')).toEqual([]);
   });
 });
+
+describe('a group keeps all of its bots', () => {
+  const send = (w: World, bot: { id: string; name: string }) => moveBot({ here: side(w.mac), cloud: side(w.cloud), account: 'acc', carry: async (f) => ({ id: carryFile(w.mac, w.cloud, f.id) }), copyName: (n) => `${n} 2`, routineStays: (n) => n }, bot);
+  const crew = (c: Core) => listed(c, 'groups.list', c.services.groups.list()).filter((g) => g.name === 'Crew').map((g) => c.services.groups.require(g.id));
+  const who = (c: Core) => crew(c).map((g) => g.botIds.map((id) => c.services.away.hidden(id) ? 'hidden' : c.services.bots.require(id).name).sort());
+  const named = (c: Core, name: string) => (listed(c, 'bots.list', c.services.bots.list())).find((b) => b.name === name)!;
+  /** Ada and Bo here in a group that talked, and a workflow of both */
+  async function pair(): Promise<World & { bo: { id: string; name: string } }> {
+    const root = newRoot();
+    const mac = await core(join(root, 'mac'));
+    const cloud = await core(join(root, 'cloud'), true);
+    const bot = seed(mac);
+    const s = mac.services;
+    const { id, name } = s.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
+    const g = s.groups.create({ name: 'Crew', botIds: [bot.id, id], leadId: bot.id });
+    s.groups.restore({ id: g.id, chats: [{ title: 'Plans', createdAt: 1, messages: [{ from: { kind: 'bot', botId: bot.id, name: 'Ada' }, text: 'hello', createdAt: 2 }, { from: { kind: 'bot', botId: id, name: 'Bo' }, text: 'hi', createdAt: 3 }] }] });
+    s.workflows.create({ name: 'Flow', enabled: false, nodes: [{ id: 'n1', kind: 'agent', x: 0, y: 0, botId: bot.id, task: 'Go' }, { id: 'n2', kind: 'agent', x: 1, y: 0, botId: id, task: 'Go' }], edges: [] });
+    return { root, mac, cloud, bot, bo: { id, name } };
+  }
+
+  for (const first of ['Ada', 'Bo']) it(`that stayed here while ${first} went and came back`, async () => {
+    const w = await pair();
+    await send(w, first === 'Ada' ? w.bot : w.bo);
+    await takeBack(ports(w).p);
+    expect(who(w.mac)).toEqual([['Ada', 'Bo']]);
+    const [ada, bo] = [named(w.mac, 'Ada').id, named(w.mac, 'Bo').id];
+    const g = crew(w.mac)[0]!;
+    expect(g.leadId).toBe(ada);
+    expect(w.mac.services.groups.history(g.id, { limit: 9 }).messages.map((m) => m.from.botId)).toEqual([ada, bo]);
+    expect(w.mac.services.workflows.list().find((x) => x.name === 'Flow')!.nodes.map((n) => 'botId' in n && n.botId)).toEqual([ada, bo]);
+    // and once more, the other one this time
+    await send(w, named(w.mac, first === 'Ada' ? 'Bo' : 'Ada'));
+    await takeBack(ports(w).p);
+    expect(who(w.mac)).toEqual([['Ada', 'Bo']]);
+    expect(crew(w.mac)[0]!.leadId).toBe(named(w.mac, 'Ada').id);
+  });
+
+  it('that went without one of them: it is whole again when it comes back', async () => {
+    const w = await pair();
+    const s = w.mac.services;
+    const g = crew(w.mac)[0]!;
+    await send(w, w.bo);
+    const to = w.cloud.services.groups.create({ name: 'Crew', botIds: [named(w.cloud, 'Bo').id] }).id;
+    await side(w.mac).call('bots.away.done', { id: g.id, to, account: 'acc' });
+    expect(who(w.mac)).toEqual([]);
+    await takeBack(ports(w).p);
+    expect(who(w.mac)).toEqual([['Ada', 'Bo']]);
+    expect(crew(w.mac)[0]!.leadId).toBe(w.bot.id);
+    // one the person took out of it later stays out
+    s.groups.update(crew(w.mac)[0]!.id, { botIds: [named(w.mac, 'Bo').id], leadId: '' });
+    w.mac.ctx.store.flush();
+    const again = await reopen(w);
+    expect(who(again.mac)).toEqual([['Bo']]);
+  });
+
+  it('that lost one in an earlier version: put right as the app starts, and only then', async () => {
+    const w = await pair();
+    const s = w.mac.services;
+    await send(w, w.bot);
+    const g = crew(w.mac)[0]!;
+    await takeBack(ports(w).p);
+    // as 2027.101.2 left it: the group names the one that went
+    w.mac.ctx.store.groups.update((l) => l.map((x) => (x.id === g.id ? { ...x, botIds: [w.bot.id, w.bo.id], leadId: w.bot.id } : x)));
+    s.groups.flush();
+    w.mac.ctx.store.flush();
+    expect(who(w.mac)).toEqual([['Bo', 'hidden']]);
+    const again = await reopen(w);
+    expect(who(again.mac)).toEqual([['Ada', 'Bo']]);
+    expect(crew(again.mac)[0]!.leadId).toBe(named(again.mac, 'Ada').id);
+  });
+
+  it('one that is in the cloud still isn’t taken for another bot of its name here', async () => {
+    const w = await pair();
+    await send(w, w.bot);
+    w.mac.services.bots.create({ name: 'Ada', providerId: 'claude-code', instructions: 'x' });
+    w.mac.ctx.store.flush();
+    const again = await reopen(w);
+    expect(crew(again.mac)[0]!.botIds).toEqual([w.bot.id, w.bo.id]);
+  });
+});

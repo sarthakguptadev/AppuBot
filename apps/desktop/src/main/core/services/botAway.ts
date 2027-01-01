@@ -59,6 +59,41 @@ export class BotAwayService {
   start(): void {
     for (const a of this.list()) if (a.state === 'coming' && a.half) void this.discard(a).catch((e) => this.ctx.log.warn('half a bot could not be removed', errMsg(e)));
     for (const a of this.freed.splice(0)) this.catchUp(a);
+    try { this.mendGroups(); } catch (e) { this.ctx.log.warn('groups could not be looked over', errMsg(e)); }
+  }
+
+  /**
+   * From before groups kept their bots on the way (2027.101.1 and .2): one that stayed here while its bot went and came
+   * back still names the one that went. The two are the same bot by its name and when its chats began.
+   */
+  private mendGroups(): void {
+    const s = this.ctx.s;
+    const chats = (id: string): number[] => s.threads.list({ botId: id, limit: 100_000 }).filter((x) => x.source !== 'group').map((x) => x.createdAt);
+    const as = new Map<string, string>();
+    for (const a of this.list()) {
+      const went = a.state === 'away' ? s.bots.get(a.id) : undefined;
+      if (!went) continue;
+      const began = new Set(chats(a.id));
+      const now = s.bots.list().filter((b) => b.name === went.name && b.createdAt > went.createdAt && !['coming', 'moving'].includes(this.find(b.id)?.state ?? '') && chats(b.id).some((at) => began.has(at)));
+      if (now.length) as.set(a.id, now.reduce((x, y) => (y.createdAt > x.createdAt ? y : x)).id);
+    }
+    this.swap(as);
+    for (const a of this.list()) if (a.state === 'away' && !a.without && this.stayed(a.id).length) this.put({ ...a, without: this.stayed(a.id) });
+  }
+  /** Bots that came back as new ones (old id to new), in the groups and workflows that had stayed here. */
+  private swap(as: ReadonlyMap<string, string>): void {
+    const s = this.ctx.s;
+    if (!as.size) return;
+    for (const g of s.groups.list()) if (!this.silent(g.id)) s.groups.swapBots(g.id, as);
+    for (const w of s.workflows.list()) {
+      if (this.silent(w.id) || !w.nodes.some((n) => 'botId' in n && n.botId && as.has(n.botId))) continue;
+      try { s.workflows.update(w.id, { nodes: w.nodes.map((n) => ('botId' in n && n.botId && as.has(n.botId) ? { ...n, botId: as.get(n.botId)! } : n)) }); }
+      catch (e) { this.ctx.log.warn('a workflow could not take its bot back', errMsg(e)); }
+    }
+  }
+  /** the bots of a group that are this computer's still */
+  private stayed(groupId: string): string[] {
+    return (this.ctx.s.groups.list().find((g) => g.id === groupId)?.botIds ?? []).filter((id) => !this.silent(id) && !!this.ctx.s.bots.get(id));
   }
 
   async hold(p: MethodParams<'bots.away.hold'>): Promise<BotAway> {
@@ -111,14 +146,15 @@ export class BotAwayService {
   done(p: MethodParams<'bots.away.done'>): BotAway {
     const a = this.find(p.id);
     if (a) {
-      if (a.state === 'away') return a;
+      // a group said again: one that had stayed has joined it there
+      if (a.state === 'away') return a.without ? this.put({ ...a, without: a.without.filter((id) => !this.silent(id)) }) : a;
       if (a.state !== 'switching') throw new RpcError('conflict', t('main.away.ended'));
       return this.put({ ...a, state: 'away' });
     }
     // a group or a workflow: nothing of it runs without its bots, so it goes in one step
     const name = this.ctx.s.groups.list().find((g) => g.id === p.id)?.name ?? this.ctx.s.workflows.list().find((w) => w.id === p.id)?.name;
     if (name === undefined) throw notFound('Bot', p.id);
-    const next = this.put({ id: p.id, name, state: 'away', account: p.account, to: p.to, at: Date.now(), routines: [], channels: [] });
+    const next = this.put({ id: p.id, name, state: 'away', account: p.account, to: p.to, at: Date.now(), routines: [], channels: [], without: this.stayed(p.id) });
     this.outOfSight(next);
     return next;
   }
@@ -233,6 +269,19 @@ export class BotAwayService {
     if (p.decide) { this.decide(p.account); return this.list().filter((a) => a.state === 'coming' && a.account === p.account); }
     const since = p.since ?? Date.now();
     const coming = this.list().filter((a) => a.state === 'coming' && !a.half && a.account === p.account);
+    const went = (a: BotAway): BotAway | undefined => this.list().find((x) => x.state === 'away' && x.to === a.from);
+    // a group that stayed has its bots again, and one that comes back has those that stayed
+    const as = new Map(coming.flatMap((a) => { const x = went(a); return x && s.bots.get(x.id) && s.bots.get(a.id) ? [[x.id, a.id] as const] : []; }));
+    this.swap(as);
+    for (const a of coming) {
+      const g = s.groups.list().find((x) => x.id === a.id);
+      const x = g && went(a);
+      const join = (x?.without ?? []).flatMap((id) => as.get(id) ?? (s.bots.get(id) && !this.silent(id) ? [id] : [])).filter((id) => !g!.botIds.includes(id));
+      if (!join.length) continue;
+      const lead = s.groups.require(x!.id).leadId;
+      s.groups.update(a.id, { botIds: [...g!.botIds, ...join], ...(lead && join.includes(as.get(lead) ?? lead) ? { leadId: as.get(lead) ?? lead } : {}) });
+      this.put({ ...x!, without: [] });
+    }
     for (const a of coming) {
       // the one it was before it went: its folder's files that stayed here, and the messengers it answered on
       const before = this.list().find((x) => x.state === 'away' && x.to === a.from && s.bots.get(x.id));

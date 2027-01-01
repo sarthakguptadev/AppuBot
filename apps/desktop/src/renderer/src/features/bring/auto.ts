@@ -196,8 +196,8 @@ export async function look(): Promise<void> {
     const there = new Set(moved.filter(isThere).map((a) => a.id));
     const open = realBots(bots).filter((b) => !kept.has(b.id) && !settled.has(b.id));
     const used = open.length ? await botsInUse() : new Set<string>();
-    // a group or a workflow whose bots all went before it could
-    const loose = [...groups.map((g: Group) => g.botIds), ...workflows.map(botsOf)].some((ids) => ids.length > 0 && ids.every((id) => there.has(id)));
+    // a group or a workflow whose bots all went before it could, or a bot whose group is there without it
+    const loose = moved.some((a) => a.without?.some((id) => there.has(id))) || [...groups.map((g: Group) => g.botIds), ...workflows.map(botsOf)].some((ids) => ids.length > 0 && ids.every((id) => there.has(id)));
     again = open.some((b) => used.has(b.id));
     // what came before this launch is told with the ones still to go, never as all there is
     if (!loose && !open.some((b) => !used.has(b.id)) && !(first && was.length && again)) {
