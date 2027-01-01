@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BackupModelSchema, NotifyAboutSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  BackupModelSchema, MachineAlertSchema, NotifyAboutSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, RegistryUnavailableAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DeviceBrowserSchema, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
@@ -1582,7 +1582,7 @@ export const Events = {
    * approval). `botIds`: the bots it is about besides its chat's or group's (a workflow run's, a messenger's).
    */
   /** `about`: what a bot's notice is about, where the computer says it (each app leaves out the kinds switched off in it) */
-  'notification': z.object({ id: Id, title: z.string(), body: z.string(), person: z.string().optional(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), workflowStep: z.string().max(80).optional(), botIds: z.array(Id).optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), about: NotifyAboutSchema.optional().catch(undefined), ts: Timestamp }),
+  'notification': z.object({ id: Id, title: z.string(), body: z.string(), person: z.string().optional(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), workflowStep: z.string().max(80).optional(), botIds: z.array(Id).optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), about: NotifyAboutSchema.optional().catch(undefined), machine: MachineAlertSchema.optional().catch(undefined), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
   ...BrainGatewayEvents,

@@ -1443,6 +1443,9 @@ export const MachineAlertsSchema = z.object({
   disk: z.number().int().min(0).max(100).default(MACHINE_ALERTS.disk),
 });
 export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
+/** which of them a notice warns of, and how full it is */
+export const MachineAlertSchema = z.object({ part: z.enum(['cpu', 'memory', 'disk']), percent: z.number().int().min(0).max(100) });
+export type MachineAlert = z.infer<typeof MachineAlertSchema>;
 
 export const SettingsSchema = z.object({
   /**

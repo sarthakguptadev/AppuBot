@@ -10,7 +10,7 @@ import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
 import { toolsUpdated } from '../features/marketplace/toolsData';
-import { endsNothingNewRun } from '@appubot/chat-core';
+import { endsNothingNewRun, machineAlertOf, machineAlertText, type WhoseComputer } from '@appubot/chat-core';
 import { LONG_TURN_MS, playBotAct } from './botActs';
 import { APP_SPOT } from './said';
 
@@ -29,6 +29,10 @@ export function onTurnDone(fn: (threadId: string, botId: string | undefined, sta
   turnListeners.add(fn);
   return () => { turnListeners.delete(fn); };
 }
+
+let whoseComputer = (): WhoseComputer | null => 'here';
+/** Who says whose computer is on screen (`lib/boot.ts` sets it: the cloud's client knows, and it loads this file). */
+export function setWhoseComputer(fn: () => WhoseComputer | null): void { whoseComputer = fn; }
 
 const folderListeners = new Set<() => void>();
 /** The Library's folders changed on this computer, here or elsewhere (`features/library/useFolders.ts`). */
@@ -450,7 +454,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       // a workflow has its own, with the marks on their rows and tabs; a warning that belongs to none of them is the strip
       // over the page
       if (!n.workflowId && !n.threadId && !n.groupId && (n.level === 'error' || n.level === 'warning')) {
-        pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, at: APP_SPOT });
+        // a computer's warning about itself names the computer: the one on screen may be in the cloud
+        const alert = machineAlertOf(n);
+        const whose = alert && whoseComputer();
+        pushToast({ id: n.id, title: n.title, body: n.body, ...(alert && whose ? machineAlertText(alert.part, alert.percent, whose) : {}), level: n.level, at: APP_SPOT });
         warned = { id: n.id, ts: n.ts };
       }
       return;

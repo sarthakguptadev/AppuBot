@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { applyEvent } from './events';
+import { applyEvent, setWhoseComputer } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
 import { watchBrain } from '../features/brain/brainStore';
 import { watchPlanNotices } from '../features/brain/planStore';
 import { macAway } from '../features/cloud/rosters';
+import { whoseComputer } from '../features/cloud/thisComputer';
 import { getState, isSideView, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
 import { t } from './i18n';
+
+setWhoseComputer(whoseComputer);
 
 /** Create the gateway client, wire every event into the store, and connect. */
 export function useGatewayBoot(): { error?: string } {
