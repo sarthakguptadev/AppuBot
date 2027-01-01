@@ -2,7 +2,7 @@
   "name": "@appubot/desktop",
   "version": "2026.11.01",
   "private": true,
-  "description": "AppuBot desktop — your laptop's AI agent (ACP agents + computer use), controlled from your phone over Tailscale.",
+  "description": "AI teammates that work in the apps on your own computer",
   "main": "./out/main/index.js",
   "desktopName": "appubot.desktop",
   "author": "AppuBot",
