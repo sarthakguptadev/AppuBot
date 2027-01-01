@@ -766,6 +766,7 @@ export default {
   'shared.plan.seatsOne': '1 位用户',
   'shared.plan.seatsUpTo': '最多 {count} 位用户',
   'shared.plan.creditsFor': '点数用于支付云端电脑和 AI',
+  'shared.plan.usageCredits': '用量点数',
   'shared.plan.computersAtOnce_other': '同时运行 {count} 台云端电脑',
   'shared.plan.noMessageLimits': '消息数量不限',
   'shared.plan.free.cloudDays_other': '云端使用 {count} 天',

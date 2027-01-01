@@ -1036,6 +1036,7 @@ export default {
   'shared.plan.seatsOne': 'مستخدم واحد',
   'shared.plan.seatsUpTo': 'حتى {count} مستخدمين',
   'shared.plan.creditsFor': 'يغطي الرصيد أجهزة الكمبيوتر السحابية والذكاء الاصطناعي',
+  'shared.plan.usageCredits': 'رصيد الاستخدام',
   'shared.plan.computersAtOnce_zero': '{count} كمبيوتر سحابي في وقت واحد',
   'shared.plan.computersAtOnce_one': 'كمبيوتر سحابي واحد ({count}) في وقت واحد',
   'shared.plan.computersAtOnce_two': 'كمبيوتران سحابيان ({count}) في وقت واحد',

@@ -927,6 +927,7 @@ export default {
   'shared.plan.seatsOne': '1 użytkownik',
   'shared.plan.seatsUpTo': 'Do {count} użytkowników',
   'shared.plan.creditsFor': 'Kredyty opłacają komputery w chmurze i AI',
+  'shared.plan.usageCredits': 'Kredyty użycia',
   'shared.plan.computersAtOnce_one': '{count} komputer w chmurze naraz',
   'shared.plan.computersAtOnce_few': '{count} komputery w chmurze naraz',
   'shared.plan.computersAtOnce_many': '{count} komputerów w chmurze naraz',

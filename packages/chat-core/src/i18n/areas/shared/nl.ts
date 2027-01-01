@@ -820,6 +820,7 @@ export default {
   'shared.plan.seatsOne': '1 gebruiker',
   'shared.plan.seatsUpTo': 'Tot {count} gebruikers',
   'shared.plan.creditsFor': 'Tegoed betaalt voor cloudcomputers en AI',
+  'shared.plan.usageCredits': 'Gebruikstegoed',
   'shared.plan.computersAtOnce_one': '{count} cloudcomputer tegelijk',
   'shared.plan.computersAtOnce_other': '{count} cloudcomputers tegelijk',
   'shared.plan.noMessageLimits': 'Geen berichtenlimiet',

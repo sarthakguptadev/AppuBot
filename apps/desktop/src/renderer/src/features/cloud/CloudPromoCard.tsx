@@ -22,6 +22,7 @@ import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { useCloudOfferEligible } from './cloudOffer';
+import { useMissed } from '../missed/MissedCard';
 import { useBotsHome } from './oneList';
 import './cloudPromo.css';
 
@@ -109,7 +110,9 @@ export function CloudPromoCard() {
   };
   // their bots are in the cloud already (the free week): what comes after it has its own notice
   const inCloud = useBotsHome() === 'account';
-  const shows = !inCloud && cloudPromoShows({ eligible, loaded, snoozedUntil, now });
+  // a missed routine's card says why, in its place
+  const missed = useMissed() !== null;
+  const shows = !inCloud && !missed && cloudPromoShows({ eligible, loaded, snoozedUntil, now });
   // the bots cheer each time the pointer comes onto the card
   const [cheer, setCheer] = useState(0);
   return (

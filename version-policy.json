@@ -1,5 +1,9 @@
 {
-  "minVersion": "2026.1220.1",
+  "minVersion": "2027.101.1",
   "message": "A new AppuBot is ready. Update to keep using your bots.",
-  "updatedAt": "2026-12-21T08:25:41.760Z"
+  "phone": {
+    "minVersion": "2027.101.2",
+    "message": "A new AppuBot is ready. Close the app and open it again. If it still asks, update it from the store."
+  },
+  "updatedAt": "2027-01-01T15:39:45.098Z"
 }

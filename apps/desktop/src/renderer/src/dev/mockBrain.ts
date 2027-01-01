@@ -1,7 +1,7 @@
 /**
  * Dev-only: the account's cloud brain for the mock gateway. `&brain=<state>` turns the account's switch on
  * (`CloudAccountView.brain`) with that plan: `free` (the free week, day 3), `ending` (its last two days), `ended` (over:
- * cloud chat stopped), `limit` (its storage used up) or `pro`. `&on=brain` opens on the cloud's bots once the
+ * cloud chat stopped), `ahead` (not begun: the cloud hearing its person is here starts it), `limit` (its storage used up) or `pro`. `&on=brain` opens on the cloud's bots once the
  * Mac follows the brain. A message gets a streamed answer; the first chat has a task running on a cloud computer.
  * The cloud plans: ChatGPT connected, Copilot needing a new sign-in, Claude, Grok and Cursor to sign in (a Grok sign-in
  * shows its link and code and waits); every one is locked but on `pro`. `&plan=<id>` opens Settings › Agents › Add at one.
@@ -30,13 +30,18 @@ export const mockLocked = (): boolean => q().get('locked') === '1';
 /** `&plan=<id>`: Settings › Agents › Add opens at that cloud plan */
 export const mockPlanAsked = (): PlanId | null => { const p = q().get('plan'); return p === 'chatgpt' || p === 'claude' || p === 'copilot' || p === 'grok' || p === 'cursor' ? p : null; };
 
+/** `&brain=ahead`: the free week begins once the cloud hears its person is here */
+let begun = false;
+export const mockWeekBegins = (): void => { begun = true; };
+
 function status(state: string, now: number): BrainStatus {
   const free = state !== 'pro';
+  const ahead = state === 'ahead' && !begun;
   return {
     enabled: true,
     plan: free ? 'free' : 'pro',
     caps: free
-      ? { messagesPerDay: null, aiMessagesPerDay: null, historyDays: 7, brainStorageBytes: 20 * MB, storageBytes: 200 * MB, versions: 1, uploadMaxBytes: 10 * MB, computer: { cpu: 2, memory: 4096 }, computerMsLeft: 35 * MIN, cloudEndsAt: now + (state === 'ending' ? 1.4 * DAY : state === 'ended' ? -HOUR : 4.6 * DAY), channels: true }
+      ? { messagesPerDay: null, aiMessagesPerDay: null, historyDays: 7, brainStorageBytes: 20 * MB, storageBytes: 200 * MB, versions: 1, uploadMaxBytes: 10 * MB, computer: { cpu: 2, memory: 4096 }, computerMsLeft: 35 * MIN, cloudEndsAt: ahead ? null : now + (state === 'ending' ? 1.4 * DAY : state === 'ended' ? -HOUR : 4.6 * DAY), channels: true }
       : { messagesPerDay: null, aiMessagesPerDay: null, historyDays: null, brainStorageBytes: 2 * GB, storageBytes: 20 * GB, versions: 7, uploadMaxBytes: 500 * MB, computer: { cpu: 4, memory: 8192 }, computerMsLeft: null, cloudEndsAt: null, channels: true },
     usage: { messagesToday: 0, aiMessagesToday: 0, storageBytes: state === 'limit' ? 200 * MB : free ? 46 * MB : 1.7 * GB, brainStorageBytes: 3 * MB, computerMsUsed: 25 * MIN },
     ...(state === 'ended' ? { keptUntil: now + 23 * HOUR } : {}),

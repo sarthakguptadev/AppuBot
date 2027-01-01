@@ -766,6 +766,7 @@ export default {
   'shared.plan.seatsOne': '사용자 1명',
   'shared.plan.seatsUpTo': '최대 {count}명의 사용자',
   'shared.plan.creditsFor': '크레딧은 클라우드 컴퓨터와 AI에 쓰입니다',
+  'shared.plan.usageCredits': '사용 크레딧',
   'shared.plan.computersAtOnce_other': '클라우드 컴퓨터 동시 {count}대',
   'shared.plan.noMessageLimits': '메시지 제한 없음',
   'shared.plan.free.cloudDays_other': '클라우드 {count}일',

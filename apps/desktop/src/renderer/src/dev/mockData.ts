@@ -7,7 +7,7 @@ import {
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread, type ThreadHold,
-  type Group, type GroupMessage,
+  type Group, type GroupMessage, type MissedRun,
   BotAccessory, BotShape,
 } from '@appubot/protocol';
 import type { RightTab, SettingsSection } from '../lib/store';
@@ -405,6 +405,17 @@ export const planningState = (): 'empty' | 'loading' | 'error' | undefined => {
 /** a one-off `days` from today at `hour`, with its minute as a cron */
 const onceIn = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return { once: d.getTime(), schedule: `0 ${hour} ${d.getDate()} ${d.getMonth() + 1} *` }; };
 
+/** `&missed=1|3|late|asleep`: routines this computer didn't run (one, three) or ran late (the card at the foot of the bots list; with `&brain=ahead&wire=1`) */
+function mockMissed(): { missedRuns?: MissedRun[] } {
+  const how = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('missed');
+  if (!how) return {};
+  const at = new Date(); at.setHours(9, 0, 0, 0);
+  const ran = new Date(); ran.setHours(11, 40, 0, 0);
+  const late = how === 'late' || how === 'asleep';
+  const run = (r: Routine): MissedRun => ({ routineId: r.id, botId: r.botId, name: r.name, at: at.getTime(), found: Date.now() - 1000, why: how === 'asleep' ? 'asleep' : 'off', ...(late ? { ranAt: ran.getTime() } : {}) });
+  return { missedRuns: routines.slice(0, how === '3' ? 3 : 1).map(run) };
+}
+
 const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
@@ -689,7 +700,7 @@ export function buildSeed(opts: MockOptions): Seed {
       computer,
       settings,
       // `&reach=plan`: phones, chat apps and other computers come with a plan
-      system: { ...system, uptimeSec: system.uptimeSec, ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('reach') === 'plan' ? { reach: 'plan' as const } : {}), ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
+      system: { ...system, uptimeSec: system.uptimeSec, ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('reach') === 'plan' ? { reach: 'plan' as const } : {}), ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...mockMissed(), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
       devices: devices.map((d) => ({ ...d })),
       // `?planning=empty|loading|error`: Planning with no routines, still reading them, or unable to
       routines: planningState() ? [] : routines.map((r) => ({ ...r })),

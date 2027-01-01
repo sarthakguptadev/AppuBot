@@ -19,6 +19,7 @@ import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { HeardCard } from '../../features/onboarding/HeardCard';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
+import { MissedCard } from '../../features/missed/MissedCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
 import { FreeWeekLine } from '../../features/brain/FreeWeekLine';
 import gmailLogo from '../../assets/app-logos/gmail.svg';
@@ -960,6 +961,7 @@ export function Sidebar() {
         <BringCard />
         <WhatsNewCard />
         <HeardCard />
+        <MissedCard />
         <CloudPromoCard />
         <UpdateRow />
         <ConnectApps />

@@ -927,6 +927,7 @@ export default {
   'shared.plan.seatsOne': '1 користувач',
   'shared.plan.seatsUpTo': 'До {count} користувачів',
   'shared.plan.creditsFor': 'Кредити оплачують хмарні комп’ютери та ШІ',
+  'shared.plan.usageCredits': 'Кредити використання',
   'shared.plan.computersAtOnce_one': '{count} хмарний комп’ютер одночасно',
   'shared.plan.computersAtOnce_few': '{count} хмарні комп’ютери одночасно',
   'shared.plan.computersAtOnce_many': '{count} хмарних комп’ютерів одночасно',

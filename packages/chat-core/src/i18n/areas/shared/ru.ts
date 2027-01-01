@@ -927,6 +927,7 @@ export default {
   'shared.plan.seatsOne': '1 пользователь',
   'shared.plan.seatsUpTo': 'До {count} пользователей',
   'shared.plan.creditsFor': 'Кредиты оплачивают облачные компьютеры и ИИ',
+  'shared.plan.usageCredits': 'Кредиты использования',
   'shared.plan.computersAtOnce_one': '{count} облачный компьютер одновременно',
   'shared.plan.computersAtOnce_few': '{count} облачных компьютера одновременно',
   'shared.plan.computersAtOnce_many': '{count} облачных компьютеров одновременно',

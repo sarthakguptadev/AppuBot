@@ -766,6 +766,7 @@ export default {
   'shared.plan.seatsOne': '1 pengguna',
   'shared.plan.seatsUpTo': 'Hingga {count} pengguna',
   'shared.plan.creditsFor': 'Kredit membayar komputer cloud dan AI',
+  'shared.plan.usageCredits': 'Kredit Penggunaan',
   'shared.plan.computersAtOnce_other': '{count} komputer cloud sekaligus',
   'shared.plan.noMessageLimits': 'Tanpa batas pesan',
   'shared.plan.free.cloudDays_other': '{count} hari di cloud',

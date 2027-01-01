@@ -540,6 +540,18 @@ export const en = {
   'cloud.view.bonus.used': '{used} of {budget} used',
   'cloud.view.bonus.resets': 'Resets {date}',
   'cloud.view.bonus.sharedResets': 'Shared by the team · resets {date}',
+  // a routine that didn’t run, or ran late, because this computer was off ({name}: the routine’s)
+  'missed.skipped_one': '{count} routine didn’t run',
+  'missed.skipped_other': '{count} routines didn’t run',
+  'missed.late_one': '{count} routine ran late',
+  'missed.late_other': '{count} routines ran late',
+  'missed.one': '{name} didn’t run',
+  'missed.oneLate': '{name} ran late at {time}',
+  'missed.off': 'Your computer was off',
+  'missed.closed': 'AppuBot was closed',
+  'missed.asleep': 'Your computer was asleep',
+  'missed.run': 'Run in the cloud',
+  'missed.never': 'Don’t show again',
   // Bring your bots: the bots of this computer go to the account ({machine} is Mac, PC or computer)
   'bring.title': 'Bring your bots to the cloud',
   'bring.stays': 'Their chats and files come too. Passwords and sign-ins stay on this {machine}.',

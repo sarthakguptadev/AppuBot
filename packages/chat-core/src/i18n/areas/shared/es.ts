@@ -820,6 +820,7 @@ export default {
   'shared.plan.seatsOne': '1 usuario',
   'shared.plan.seatsUpTo': 'Hasta {count} usuarios',
   'shared.plan.creditsFor': 'Los créditos pagan los ordenadores en la nube y la IA',
+  'shared.plan.usageCredits': 'Créditos de uso',
   'shared.plan.computersAtOnce_one': '{count} ordenador en la nube a la vez',
   'shared.plan.computersAtOnce_other': '{count} ordenadores en la nube a la vez',
   'shared.plan.noMessageLimits': 'Sin límite de mensajes',

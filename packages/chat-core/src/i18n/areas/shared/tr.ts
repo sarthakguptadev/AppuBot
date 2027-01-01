@@ -820,6 +820,7 @@ export default {
   'shared.plan.seatsOne': '1 kullanıcı',
   'shared.plan.seatsUpTo': '{count} kullanıcıya kadar',
   'shared.plan.creditsFor': 'Krediler bulut bilgisayarlarını ve yapay zekâyı karşılar',
+  'shared.plan.usageCredits': 'Kullanım Kredileri',
   'shared.plan.computersAtOnce_one': 'Aynı anda {count} bulut bilgisayarı',
   'shared.plan.computersAtOnce_other': 'Aynı anda {count} bulut bilgisayarı',
   'shared.plan.noMessageLimits': 'Mesaj sınırı yok',

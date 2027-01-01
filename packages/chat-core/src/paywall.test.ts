@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudCatalog, CloudShape } from '@appubot/protocol';
 import { AI_TIMES, CREDIT_BONUS_NOTE, FREE_CARD, CUSTOM_CARD, PAYWALL_BREAKPOINTS, freeCard, paywallCss, paywallView, planHasTrial, startFor, stepPeople, trialBadge, trialCtaYour, trialDaysOf, trialNote, trialPlanNames, trialPriceLine, trialPriceOf, trialThen, trialTry } from './paywall';
-import { addTranslations, setLocale } from './i18n';
+import { LOCALES, addTranslations, setLocale } from './i18n';
 import { TRANSLATIONS } from './i18n/translations';
 
 const price = (cents: number, interval: 'month' | 'year') => ({ amount: cents, currency: 'USD', display: `$${(cents / 100).toLocaleString('en-US')}`, interval, taxInclusive: false });
@@ -300,6 +300,21 @@ describe('plans with Usage Credits', () => {
       [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude or Grok plan']]],
       [['AppuBot Cloud', ['Up to 5 users', '80 GB storage', '5 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude or Grok plan']]],
     ]);
+  });
+
+  it('say what the big figure is of: Usage Credits, or AI where the catalog has no credits', () => {
+    const subs = (catalog: CloudCatalog) => paywallView(catalog, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 1 }).cells.map((c) => c.statSub);
+    expect(subs(NEW)).toEqual(['Usage Credits', 'Usage Credits', 'Usage Credits']);
+    expect(subs(CATALOG)).toEqual(['AI', 'AI', 'AI']);
+    // no figure, no line
+    expect(subs({ ...NEW, plans: NEW.plans.map((p, i) => ({ ...p, gives: { ...p.gives!, credits: i ? 500 : 0 } })) })[0]).toBeUndefined();
+    addTranslations(TRANSLATIONS);
+    try {
+      for (const { code } of LOCALES.filter((l) => l.code !== 'en')) {
+        setLocale(code, false);
+        for (const sub of subs(NEW)) expect(sub, code).not.toMatch(/Usage Credits|shared\.|^$/);
+      }
+    } finally { setLocale('en', false); }
   });
 
   it('the figure follows the catalog’s credits, in halves and never rounded up, against the smallest plan of its row that has any', () => {
