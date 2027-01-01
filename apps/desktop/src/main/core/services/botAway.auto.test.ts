@@ -343,6 +343,20 @@ describe('on a plan, without being asked', () => {
     a.off();
   });
 
+  it('what came is no longer told once the bots are back here', async () => {
+    const w = await world();
+    wire(w);
+    const a = await app();
+    await a.look();
+    expect(names(a.result()!.items)).toEqual({ Ada: 'done' });
+    const { useBack } = await load('features/bring/back');
+    useBack.setState({ phase: 'running' });
+    expect(a.result()).not.toBeNull();
+    useBack.setState({ phase: 'finished' });
+    expect([a.result(), kept.has('appubot.bringResult')]).toEqual([null, false]);
+    a.off();
+  });
+
   for (const first of ['Ada', 'Bo']) it(`a group whose ${first} could go first has both there, whichever way they went`, async () => {
     const w = await world();
     wire(w);

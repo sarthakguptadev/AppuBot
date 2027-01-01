@@ -18,7 +18,7 @@ import { drafts } from '../chat/drafts';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
 import { keptHere, planTakesBack, plansTakeBots, realBots } from '../cloud/oneList';
-import { backRunning } from './back';
+import { backRunning, useBack } from './back';
 import { botsOf, connectAll, finishBring, notConnectable, readBring, readTakes, runBring, useBring, type AutoRun, type Bring, type BringItem } from './bring';
 import { isThere } from './bringRun';
 import { CHANNEL_NAMES } from './notes';
@@ -246,6 +246,8 @@ export function watchAuto(): () => void {
   const off = [
     useCloud.subscribe((s) => { planTakesBack(s.view); check(); }),
     useBring.subscribe((s) => { keep(s); check(); }),
+    // they are here again: what had come there is no longer so
+    useBack.subscribe((s, p) => { if (s.phase === 'finished' && p.phase !== 'finished') putAwayResult(); }),
     useStore.subscribe((s, p) => {
       if (s.modal !== p.modal || s.hydrated !== p.hydrated) check();
       if (s.bots !== p.bots && on && !busy && activeComputer() === 'local' && realBots(s.bots).some((b) => !settled.has(b.id) && !p.bots.some((x) => x.id === b.id))) later();
