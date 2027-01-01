@@ -16,7 +16,7 @@ import { useBrain } from '../brain/brainStore';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer, whileCarrying } from '../cloud/cloudClient';
 import { CLOUD_ITSELF } from '../cloud/names';
-import { keepHere, oneListOn, realBots, setBroughtBack } from '../cloud/oneList';
+import { keepHere, oneListOn, planOnHold, realBots, setBroughtBack } from '../cloud/oneList';
 import { transferIo } from '../transfer/transferIo';
 import { copyName, initialState, runItem, type GroupPlanItem, type ItemState } from '../transfer/transferPlan';
 import { backRunning, cloudNow, useBack } from './back';
@@ -152,9 +152,9 @@ export async function runBring(auto?: AutoRun): Promise<void> {
   try {
     await whileCarrying(() => carry(from, now.items, { skips, later, auto }));
   } catch (e) {
-    if (auto) useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'waiting', part: 0, later: true } : i)) }));
-    const why = errorMessage(e);
-    useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'failed', why } : i)) }));
+    // by itself it tries again: what hasn't gone waits, and nothing went wrong to say
+    const rest: Partial<BringItem> = auto ? { status: 'waiting', part: 0, later: true } : { status: 'failed', why: errorMessage(e) };
+    useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, ...rest } : i)) }));
   }
   // nothing of theirs is left here: the cloud comes on screen behind this one, so closing it shows the bots
   const left = await localGateway().call('bots.list', {}).catch(() => null);
@@ -336,7 +336,7 @@ export function finishBring(tries = 0): Promise<void> {
       const cloud = mine.some((a) => a.state !== 'away') ? await cloudNow() : null;
       if (mine.some((a) => a.state === 'coming' || a.state === 'back')) {
         await finishBack({ here: side(src), cloud, account });
-        if (mine.some((a) => a.state === 'coming')) { setBroughtBack(account); keepHere(account, mine.filter((a) => a.state === 'coming' || a.state === 'back').map((a) => a.id)); }
+        if (mine.some((a) => a.state === 'coming')) { setBroughtBack(account); if (planOnHold(useCloud.getState().view)) keepHere(account, mine.filter((a) => a.state === 'coming' || a.state === 'back').map((a) => a.id)); }
       }
       // a cloud that has stopped runs nothing: the rest waits until it is back (`watchBring`)
       open = !!cloud && (await finishMoves({ here: side(src), cloud, account })) > 0;

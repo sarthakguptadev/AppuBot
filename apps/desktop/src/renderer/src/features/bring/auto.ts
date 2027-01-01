@@ -6,7 +6,8 @@
  * It waits for what is in hand: a bot at work or waiting for an answer, and the chat the person is in. What stays and
  * why is settled before anything moves: a bot that answers on a messenger the cloud can't connect with what is saved
  * here keeps answering from this computer, and so do the bots of a running workflow it is part of. Bots the person
- * brought back themselves (`keptHere`) are left alone. One cut short is finished, or done again, at the next start.
+ * brought back while this plan was on hold (`keptHere`) are left alone; a plan that started later takes them too. One
+ * cut short is finished, or done again, at the next start.
  */
 import { create } from 'zustand';
 import type { Group, Workflow } from '@appubot/protocol';
@@ -16,7 +17,7 @@ import { getState, ui, useStore } from '../../lib/store';
 import { drafts } from '../chat/drafts';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
-import { keptHere, plansTakeBots, realBots } from '../cloud/oneList';
+import { keptHere, planTakesBack, plansTakeBots, realBots } from '../cloud/oneList';
 import { backRunning } from './back';
 import { botsOf, connectAll, finishBring, notConnectable, readBring, readTakes, runBring, useBring, type AutoRun, type Bring, type BringItem } from './bring';
 import { isThere } from './bringRun';
@@ -184,7 +185,6 @@ function later(ms = LOOK_MS): void {
 export async function look(): Promise<void> {
   if (busy || !may()) return;
   const kept = keptHere(account());
-  if (!kept) return;
   busy = true;
   let again = false;
   try {
@@ -239,11 +239,12 @@ export async function look(): Promise<void> {
 
 /** For the window's life. */
 export function watchAuto(): () => void {
+  planTakesBack(useCloud.getState().view);
   let on = may();
   if (on) later();
   const check = (): void => { const now = may(); if (now && !on) later(); on = now; };
   const off = [
-    useCloud.subscribe(check),
+    useCloud.subscribe((s) => { planTakesBack(s.view); check(); }),
     useBring.subscribe((s) => { keep(s); check(); }),
     useStore.subscribe((s, p) => {
       if (s.modal !== p.modal || s.hydrated !== p.hydrated) check();

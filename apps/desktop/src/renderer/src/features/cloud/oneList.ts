@@ -31,18 +31,29 @@ export function setBroughtBack(account: string): void {
 }
 
 const KEPT_KEY = 'appubot.botsKept';
-/** the bots the person brought back to this computer, by their ids here: a plan never takes them by itself again */
+/** the bots the person brought back to this computer while their plan was on hold, by their ids here: that plan doesn't take them by itself again */
 const kept = (): { account?: string; ids?: string[] } => { try { return JSON.parse(localStorage.getItem(KEPT_KEY) ?? '{}') as { account?: string; ids?: string[] }; } catch { return {}; } };
 export function keepHere(account: string, ids: readonly string[]): void {
   if (!ids.length) return;
   const had = kept();
   try { localStorage.setItem(KEPT_KEY, JSON.stringify({ account, ids: [...new Set([...(had.account === account ? had.ids ?? [] : []), ...ids])] })); } catch { /* no storage */ }
 }
-/** Which of this computer's bots stay for that reason. Brought back by a version that didn't say which: all of them (`null`). */
-export function keptHere(account: string): ReadonlySet<string> | null {
+/** Which of this computer's bots stay for that reason. */
+export function keptHere(account: string): ReadonlySet<string> {
   const k = kept();
-  if (k.account === account) return new Set(k.ids);
-  return useBroughtBack.getState().account === account ? null : new Set();
+  return new Set(k.account === account ? k.ids : []);
+}
+/** A plan of their own waits for a payment: its bots can be brought back, and it is the same plan once it is paid. */
+export const planOnHold = (view: CloudAccountView | null | undefined): boolean => view?.account?.subscription?.status === 'on_hold';
+/**
+ * Bots are brought back where no plan runs the cloud, so a plan that works now started after it and takes them too. Only
+ * the one that was on hold then leaves them here, until it is over. Asked whenever the account changes.
+ */
+export function planTakesBack(view: CloudAccountView | null | undefined): void {
+  const account = view?.signedIn ? view.account?.id : undefined;
+  if (!account) return;
+  if (!ownPlanWorks(view) && !planOnHold(view) && kept().account === account) { try { localStorage.removeItem(KEPT_KEY); } catch { /* no storage */ } }
+  if (plansTakeBots(view) && !keptHere(account).size && useBroughtBack.getState().account === account) setBroughtBack('');
 }
 
 /**

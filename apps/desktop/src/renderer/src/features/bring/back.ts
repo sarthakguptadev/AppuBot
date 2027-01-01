@@ -14,7 +14,7 @@ import { uploadTo } from '../bots/MoveBotDialog';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { fileInParts } from '../cloud/fileParts';
-import { keepHere, setBroughtBack } from '../cloud/oneList';
+import { keepHere, planOnHold, setBroughtBack } from '../cloud/oneList';
 import { useRosters } from '../cloud/rosters';
 import { CLOUD_FIRST, takeBack, type BotsOut, type MadeFile } from './backRun';
 import type { Side } from './bringRun';
@@ -69,6 +69,7 @@ async function carry(file: MadeFile, onPart: (part: number) => void): Promise<st
 export async function runBack(): Promise<void> {
   if (backRunning()) return;
   const account = useCloud.getState().view?.account?.id ?? '';
+  const onHold = planOnHold(useCloud.getState().view);
   const open = getState().selectedBotId;
   useBack.setState((s) => ({ phase: 'running', error: undefined, items: s.items.map((i) => ({ ...i, status: 'running', part: 0.05, why: undefined })) }));
   try {
@@ -78,7 +79,7 @@ export async function runBack(): Promise<void> {
       if (useBack.getState().items.every((i) => i.key !== x.from)) useBack.setState((s) => ({ items: [...s.items, { key: x.from, name: x.name, status: 'failed', part: 0 }] }));
       patch(x.from, x.away ? { status: 'done', part: 1 } : { status: 'failed', ...(x.why ? { why: x.why } : {}) });
     }
-    keepHere(account, taken.flatMap((x) => (x.away ? [x.away.id] : [])));
+    if (onHold) keepHere(account, taken.flatMap((x) => (x.away ? [x.away.id] : [])));
     // one that couldn't come is still the account's, and so is the list
     if (taken.every((x) => x.away)) {
       setBroughtBack(account);

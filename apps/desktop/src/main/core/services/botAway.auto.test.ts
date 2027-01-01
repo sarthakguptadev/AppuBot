@@ -73,7 +73,7 @@ async function app(v: object = view()) {
   const offs: (() => void)[] = [bring.watchBring(), auto.watchAuto()];
   const off = (): void => { for (const f of offs) f(); };
   const result = (): { items: Item[] } | null => auto.useBringResult.getState().result;
-  return { look: auto.look as () => Promise<void>, putAway: auto.putAwayResult as () => void, result, off, setState: store.setState };
+  return { look: auto.look as () => Promise<void>, putAway: auto.putAwayResult as () => void, result, off, setState: store.setState, setView: (x: object): void => cloud.useCloud.setState({ view: x as never }) };
 }
 const there = (w: World): string[] => w.cloud.services.bots.list().map((b) => b.name).filter((n) => n === 'Ada' || n.startsWith('Ada') || n === 'Bo');
 const names = (items: readonly { name: string; status: string; later?: boolean }[]) => Object.fromEntries(items.map((i) => [i.name, i.later ? 'later' : i.status]));
@@ -263,7 +263,7 @@ describe('on a plan, without being asked', () => {
     expect(names(sortOut([bot(bo.id, 'Bo'), bot(w.bot.id, 'Ada')], { ...none, used: new Set([bo.id]), workflows: flow(true) }))).toEqual({ Ada: 'later', Bo: 'later' });
   });
 
-  it('leaves the bots the person brought back, and takes the ones made since', async () => {
+  it('leaves the bots brought back while on this plan, and takes the ones made since', async () => {
     const w = await world();
     wire(w);
     w.mac.services.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
@@ -272,14 +272,54 @@ describe('on a plan, without being asked', () => {
     await a.look();
     expect(there(w)).toEqual(['Bo']);
     a.off();
-    // brought back by a version that kept no list: all of them stay
-    kept.clear();
+  });
+
+  it('a plan that starts after they were brought back takes them too', async () => {
+    const w = await world();
+    wire(w);
+    // the free week ended and they came back; then the person paid
     kept.set('appubot.botsHere', 'acc');
-    w.mac.services.bots.create({ name: 'Ada 2', providerId: 'claude-code', instructions: 'x' });
-    const b = await app();
-    await b.look();
-    expect(there(w)).toEqual(['Bo']);
-    b.off();
+    const a = await app(view({}, null));
+    await a.look();
+    expect([there(w), kept.get('appubot.botsHere')]).toEqual([[], 'acc']);
+    a.setView(view());
+    await a.look();
+    expect([there(w), kept.has('appubot.botsHere')]).toEqual([['Ada'], false]);
+    a.off();
+  });
+
+  it('brought back while a plan was on hold: they stay once it is paid, and go with a plan that starts after that one is over', async () => {
+    const w = await world();
+    wire(w);
+    kept.set('appubot.botsHere', 'acc');
+    kept.set('appubot.botsKept', JSON.stringify({ account: 'acc', ids: [w.bot.id] }));
+    const a = await app(view({}, { ...plan, status: 'on_hold' }));
+    a.setView(view());
+    await a.look();
+    expect(there(w)).toEqual([]);
+    a.setView(view({}, null));
+    a.setView(view());
+    await a.look();
+    expect(there(w)).toEqual(['Ada']);
+    a.off();
+  });
+
+  it('the cloud lost at the start of a later run: what came is told, and the next one waits, without an error', async () => {
+    const w = await world();
+    wire(w);
+    const a = await app();
+    await a.look();
+    w.mac.services.bots.create({ name: 'Bo', providerId: 'claude-code', instructions: 'x' });
+    // it answers what it takes (asked twice), and is gone as the run starts
+    let asked = 0;
+    cut = () => (asked++ < 2 ? undefined : 'gone');
+    await a.look();
+    expect(names(a.result()!.items)).toEqual({ Ada: 'done', Bo: 'later' });
+    expect(a.result()!.items.find((i) => i.name === 'Bo')!.why).toBeUndefined();
+    cut = null;
+    await a.look();
+    expect(names(a.result()!.items)).toEqual({ Ada: 'done', Bo: 'done' });
+    a.off();
   });
 
   it('the chat in front waits while it is in hand, then opens there with what was typed', async () => {

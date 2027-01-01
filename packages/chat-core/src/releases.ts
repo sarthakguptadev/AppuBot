@@ -12,6 +12,40 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.101.2',
+    headline: 'On a plan, your bots move to the cloud by themselves',
+    features: [
+      {
+        id: 'bots-move',
+        icon: 'cloud',
+        title: 'Your bots move to the cloud by themselves',
+        summary: 'On a plan, the bots on your computer go to the cloud while you keep working.',
+        description: 'On a plan, the bots on your computer move to the cloud by themselves, with their chats, files and routines, while you keep working. Bots you brought back to your computer before the plan started go too. A bot in the middle of something goes when it is done, and one the cloud can’t take yet stays on your computer and says why. Passwords and sign-ins stay on your computer, and so do the originals, switched off.',
+      },
+      {
+        id: 'missed-routine',
+        icon: 'routine',
+        title: 'When a routine didn’t run',
+        summary: 'If your computer was off at a routine’s time, AppuBot tells you once and offers the cloud.',
+        description: 'If your computer was off or asleep, or AppuBot was closed, when a routine was due, a small card says so once, at most once a day. Its button has your bots work in the cloud instead, and “Don’t show again” turns it off.',
+      },
+      {
+        id: 'one-list',
+        icon: 'bot',
+        title: 'One list of bots',
+        summary: 'On the new cloud, all your bots are in one list, even if you still have your earlier cloud computer.',
+        description: 'If you moved to the new AppuBot Cloud and still have your earlier cloud computer, all your bots are in one list now. The computer itself is in Settings › Account.',
+      },
+      {
+        id: 'usage-credits',
+        icon: 'card',
+        title: 'Plans say what you get more of',
+        summary: 'The big figure on each plan, like 2.5×, now says what it counts: Usage Credits.',
+        description: 'The big figure on each plan, like 2.5×, now says what it counts: Usage Credits, for AppuBot AI and for cloud computers.',
+      },
+    ],
+  },
+  {
     version: '2027.101.1',
     headline: 'The new AppuBot Cloud, tabs, and a new look for your bots',
     features: [
