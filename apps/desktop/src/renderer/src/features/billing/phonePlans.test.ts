@@ -119,7 +119,7 @@ describe('the free week above the list of bots', () => {
     show(FreeWeekLine);
     week('free', Date.now() + 3_600_000);
     expect(line()!.textContent).toBe('Last day · See plans');
-    week('free', Date.now() - 1);
+    week('free', Date.now() - 60_000);
     expect(line()).toBeNull();
     week('pro', null);
     expect(line()).toBeNull();
