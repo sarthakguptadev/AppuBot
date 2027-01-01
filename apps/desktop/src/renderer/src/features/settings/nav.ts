@@ -8,6 +8,7 @@ import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
 import { aboutYouHere } from './aboutYouHere';
+import { SPONSORED_PAGE } from '../chat/sponsoredPage';
 
 /*
  * Settings taxonomy shared by the sidebar nav, the page header and the settings search.
@@ -352,6 +353,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', soundsTitle, 'prefs.kw.sounds'),
   entry('appearance', shapeTitle, 'prefs.kw.shape'),
   entry('general', key('general.language.title'), 'prefs.kw.language'),
+  ...(SPONSORED_PAGE ? [entry('general', key('prefs.sponsored'), 'prefs.kw.sponsored')] : []),
   entry('general', keepAwakeTitle, 'prefs.kw.keepAwake'),
   entry('general', key('general.lid'), 'prefs.kw.lid'),
   entry('notifications', key('general.desktopNotifications'), 'prefs.kw.desktopNotifications'),

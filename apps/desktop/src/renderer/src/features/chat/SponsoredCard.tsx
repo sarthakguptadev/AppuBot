@@ -1,14 +1,15 @@
 // A sponsored card under the chat's newest reply, in the web app, where the server that serves the page has it set up
-// (its `<meta name="appubot-sponsored">`; without it nothing here runs). The card and the ad network's script run in a
-// frame of no origin: they can't reach the app, and get one thing from it, the person's own last message
-// (sponsored.ts). The frame says how tall its card is; until then, and for good when no ad comes, it takes no room.
+// (sponsoredPage.ts; without it nothing here runs) and the person hasn't turned them off (sponsoredSwitch.ts). The card
+// and the ad network's script run in a frame of no origin: they can't reach the app, and get one thing from it, the
+// person's own last message (sponsored.ts). The frame says how tall its card is; until then, and for good when no ad comes, it takes no room.
 import { useEffect, useRef, useState } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
-import { IS_WEB } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { useIsDark } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 import { sponsoredAsk } from './sponsored';
+import { SPONSORED_PAGE } from './sponsoredPage';
+import { useSponsoredOn } from './sponsoredSwitch';
 
 /** the frame's own room round the card, for its shadow (the server's document) */
 const EDGE = 2;
@@ -18,11 +19,7 @@ const MAX_H = 420;
 const JAR_ENTRIES = 5;
 const JAR_CHARS = 1000;
 
-const frameSrc = (): string | null => {
-  const at = IS_WEB && typeof document !== 'undefined' ? document.querySelector?.<HTMLMetaElement>('meta[name="appubot-sponsored"]')?.content : undefined;
-  return at && /^\/v1\/[\w/-]+(\?v=[\w-]+)?$/.test(at) ? `/app${at}` : null;
-};
-const SRC = frameSrc();
+const SRC = SPONSORED_PAGE?.src ?? null;
 
 /** replies a card was asked for: once each, also when their chat is opened again */
 const asked = new Set<string>();
@@ -40,8 +37,11 @@ let jar: [string, string][] = [];
 export function useSponsored(thread: Thread | undefined, bot: Bot | undefined): { id: string; question: string } | null {
   const conv = useStore((s) => (SRC && thread ? s.convo[thread.id] : undefined));
   const bots = useStore((s) => s.bots);
+  const on = useSponsoredOn();
   const before = useRef<{ threadId: string; last: string | undefined } | null>(null);
-  if (!SRC || !thread || !bot || !conv?.loaded) return null;
+  // turned on again, only replies from then on count
+  if (!on) before.current = null;
+  if (!SRC || !on || !thread || !bot || !conv?.loaded) return null;
   if (before.current?.threadId !== thread.id) {
     const last = conv.ids[conv.ids.length - 1];
     before.current = { threadId: thread.id, last: last && conv.byId[last]?.status !== 'streaming' ? last : undefined };

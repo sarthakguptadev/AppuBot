@@ -14,6 +14,8 @@ import { native } from '../../../lib/native';
 import { shortcutLabel } from '../../floating/shortcut';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { useMacRowsShown } from '../../cloud/ComputerPicker';
+import { SPONSORED_PAGE } from '../../chat/sponsoredPage';
+import { setSponsored, useSponsoredOn } from '../../chat/sponsoredSwitch';
 
 /**
  * Settings › General's interface language: Automatic (the system's language, named) or one of ours by its own name. A
@@ -29,6 +31,19 @@ function LanguageRow() {
         <option value="auto">{t('general.language.auto', { name: auto.native })}</option>
         {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
       </Select>
+    </SettingRow>
+  );
+}
+
+/** Sponsored cards under answers, where the page has them (the web app); held off by a browser that sends Global Privacy Control. */
+function SponsoredRow() {
+  const t = useT();
+  const on = useSponsoredOn();
+  if (!SPONSORED_PAGE) return null;
+  const held = SPONSORED_PAGE.why === 'private';
+  return (
+    <SettingRow title={t('prefs.sponsored')} description={t(held ? 'prefs.sponsored.private' : 'prefs.sponsored.desc')}>
+      <Switch label={t('prefs.sponsored')} checked={on} disabled={held} onChange={(next) => void setSponsored(next)} />
     </SettingRow>
   );
 }
@@ -114,6 +129,7 @@ export function GeneralSection() {
       {/* the page's first card, under its title: the app's language, then how it starts and stays up */}
       <SettingsGroup>
         <LanguageRow />
+        <SponsoredRow />
         {/* opening at login is this app's own, also with an AppuBot computer on screen (it used to be hidden there,
             so someone who works only in the cloud couldn't change it) */}
         {mac ? <StartupRow remote={computer.remote} /> : null}
