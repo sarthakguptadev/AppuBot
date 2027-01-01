@@ -820,6 +820,7 @@ export default {
   'shared.plan.seatsOne': '1 জন ব্যবহারকারী',
   'shared.plan.seatsUpTo': 'সর্বোচ্চ {count} জন ব্যবহারকারী',
   'shared.plan.creditsFor': 'ক্রেডিট দিয়ে ক্লাউড কম্পিউটার ও AI-এর খরচ মেটে',
+  'shared.plan.usageCredits': 'ব্যবহারের ক্রেডিট',
   'shared.plan.computersAtOnce_one': 'একসঙ্গে {count}টি ক্লাউড কম্পিউটার',
   'shared.plan.computersAtOnce_other': 'একসঙ্গে {count}টি ক্লাউড কম্পিউটার',
   'shared.plan.noMessageLimits': 'মেসেজের কোনো সীমা নেই',

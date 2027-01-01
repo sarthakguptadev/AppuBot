@@ -132,7 +132,12 @@ function PlanRow({ plan, on, onPick }: { plan: PhonePlan; on: boolean; onPick: (
       {on ? (
         <span className="flex flex-col gap-[7px] ps-[34px] pb-0.5">
           {plan.note ? <span className="text-copy text-muted">{plan.note}</span> : null}
-          {plan.stat ? <span className="text-display font-semibold tracking-[-.5px] text-fg">{plan.stat}</span> : null}
+          {plan.stat ? (
+            <span className="flex flex-col">
+              <span className="text-display font-semibold tracking-[-.5px] text-fg">{plan.stat}</span>
+              {plan.statSub ? <span className="text-copy text-muted">{plan.statSub}</span> : null}
+            </span>
+          ) : null}
           {plan.after ? <span className="text-copy font-medium text-fg">{plan.after}</span> : null}
           {plan.lines.map((l) => (
             <span key={l.icon + l.text} className="flex items-center gap-[9px] text-copy text-fg-2">

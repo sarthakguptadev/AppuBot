@@ -766,6 +766,7 @@ export default {
   'shared.plan.seatsOne': 'ユーザー1人',
   'shared.plan.seatsUpTo': '最大{count}人のユーザー',
   'shared.plan.creditsFor': 'クレジットはクラウドコンピュータとAIに使えます',
+  'shared.plan.usageCredits': '利用クレジット',
   'shared.plan.computersAtOnce_other': 'クラウドコンピュータを同時に{count}台',
   'shared.plan.noMessageLimits': 'メッセージ数の制限なし',
   'shared.plan.free.cloudDays_other': 'クラウドを{count}日間',

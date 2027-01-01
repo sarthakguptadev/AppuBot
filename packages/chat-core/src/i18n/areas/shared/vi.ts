@@ -766,6 +766,7 @@ export default {
   'shared.plan.seatsOne': '1 người dùng',
   'shared.plan.seatsUpTo': 'Tối đa {count} người dùng',
   'shared.plan.creditsFor': 'Tín dụng trả cho máy tính đám mây và AI',
+  'shared.plan.usageCredits': 'Tín dụng sử dụng',
   'shared.plan.computersAtOnce_other': '{count} máy tính đám mây cùng lúc',
   'shared.plan.noMessageLimits': 'Không giới hạn tin nhắn',
   'shared.plan.free.cloudDays_other': '{count} ngày trên đám mây',

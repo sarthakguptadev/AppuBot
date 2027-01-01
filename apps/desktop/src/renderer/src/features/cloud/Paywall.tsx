@@ -125,7 +125,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
               off={c.off}
               badge={c.badge?.text}
               price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} trial={c.trial} />}
-              stat={c.stat ? { big: c.stat } : undefined}
+              stat={c.stat ? { big: c.stat, sub: c.statSub } : undefined}
               after={c.after}
               cta={(
                 <button
@@ -236,7 +236,7 @@ function Price({ price, per, struck, sub, trial }: { price: string; per?: string
 /** A plan as the site draws it: name and badge, price, button, the big figure, "Everything in …, and:", the rows in groups. */
 function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: {
   name: string; badge?: string | undefined; highlight?: boolean; off?: boolean;
-  price: ReactNode; cta: ReactNode; stat?: { big: string; sub?: string } | undefined; after?: string | undefined; groups: readonly PlanGroup[];
+  price: ReactNode; cta: ReactNode; stat?: { big: string; sub?: string | undefined } | undefined; after?: string | undefined; groups: readonly PlanGroup[];
 }) {
   const t = useT();
   return (

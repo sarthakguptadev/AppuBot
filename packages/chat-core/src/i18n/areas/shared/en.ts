@@ -960,6 +960,8 @@ export const en = {
   'shared.plan.seatsUpTo': 'Up to {count} users',
   // a plan card where bots work in the cloud
   'shared.plan.creditsFor': 'Credits pay for cloud computers and AI',
+  // under a plan card's big "2.5×": what it is 2.5 times of
+  'shared.plan.usageCredits': 'Usage Credits',
   'shared.plan.computersAtOnce_one': '{count} cloud computer at once',
   'shared.plan.computersAtOnce_other': '{count} cloud computers at once',
   'shared.plan.noMessageLimits': 'No message limits',

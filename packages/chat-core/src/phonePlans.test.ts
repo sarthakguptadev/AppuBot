@@ -155,6 +155,14 @@ describe('the free week, above the list of bots', () => {
   });
 });
 
+describe('a picked plan’s figure', () => {
+  it('has what it is of under it', () => {
+    const gives = (credits: number) => ({ credits, computers: 2 });
+    const catalog = { ...CATALOG, plans: CATALOG.plans.filter((p) => p.id !== 'max').map((p, i) => ({ ...p, gives: gives([200, 500, 1000][i]!) })) } as unknown as CloudCatalog;
+    expect(phonePaywall(catalog, 'monthly').plans.map((p) => [p.stat, p.statSub])).toEqual([['1×', 'Usage Credits'], ['2.5×', 'Usage Credits'], ['5×', 'Usage Credits']]);
+  });
+});
+
 describe('the terms under the button', () => {
   it('end in one full stop, also where the word for a month is cut short with its own', () => {
     addTranslations(TRANSLATIONS);

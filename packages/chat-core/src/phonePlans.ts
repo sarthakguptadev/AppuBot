@@ -36,6 +36,8 @@ export interface PhonePlan {
   trial?: TrialPriceLine;
   /** the shared card's big figure: how much AI it gives next to Starter ("2.5×") */
   stat?: string;
+  /** what it is of, under it: "Usage Credits" */
+  statSub?: string;
   /** "Everything in Starter, and:" */
   after?: string;
   /** what the picked plan opens to: its computer, how many bots work at once, how it sleeps, the included Claude, your own AI plan */
@@ -101,6 +103,7 @@ export function phonePaywall(catalog: CloudCatalog | null | undefined, interval:
     ...(c.badge ? { badge: c.badge.text } : {}),
     ...(c.trial ? { trial: c.trial } : {}),
     ...(c.stat ? { stat: c.stat } : {}),
+    ...(c.statSub ? { statSub: c.statSub } : {}),
     ...(c.after ? { after: c.after } : {}),
     lines: planLines(c.groups),
     ...(current ? { change: { label: c.button.label, disabled: c.button.disabled } } : {}),
