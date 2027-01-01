@@ -11,3 +11,4 @@ export { BrainClient, BrainApiError, type BrainClientEvents, type BrainClientOpt
 export { PlansClient, PlansApiError, planSignInEnded, type PlansClientOptions } from './plansClient';
 export { BRAIN_GATEWAY_PATH, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type TicketSocketOptions } from './brainSocket';
 export { SANDBOX_POLL_MS, SANDBOX_READY_WAIT_MS, sandboxDesktopLink, type SandboxDesktopOps } from './sandboxDesktop';
+export { FilePace, filePace, refusedResponse, type FilePaceOptions, type Refused, type SharedStarts } from './filePace';
