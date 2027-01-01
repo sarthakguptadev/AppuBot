@@ -9,6 +9,7 @@ import { activeComputer, localGateway } from '../../lib/gateway';
 import { machineParams, useT } from '../../lib/i18n';
 import { getState, setState, useStore, type AppState } from '../../lib/store';
 import { flightMoves, whenStarted } from '../../web/startScreen';
+import { useBrain, weekAhead } from '../brain/brainStore';
 import { loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { markCloudWelcomed } from '../cloud/CloudWelcome';
@@ -151,13 +152,15 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   /* ---------- out: the app is under it ---------- */
   const here = useCloudLink((s) => s.computer === 'local' || s.ready || s.cached);
   const chat = useStore(chatIsIn);
+  // opening the app starts the free week, which says whose bots the list shows
+  const ahead = useBrain((s) => weekAhead(s.view?.status));
   useEffect(() => {
     if (!leaving || going) return undefined;
-    if (here && chat) { setGoing(true); return undefined; }
+    if (here && chat && !ahead) { setGoing(true); return undefined; }
     // the app has its own words for a chat or a cloud that takes long
     const timer = setTimeout(() => setGoing(true), here ? CHAT_WAIT_MS : ENTER_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [leaving, going, here, chat]);
+  }, [leaving, going, here, chat, ahead]);
 
   const root = useRef<HTMLDivElement>(null);
   const cover = useRef<HTMLDivElement>(null);
