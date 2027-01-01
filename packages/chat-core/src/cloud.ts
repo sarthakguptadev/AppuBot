@@ -151,9 +151,9 @@ export function shortDate(ts: number, now = Date.now(), locale?: string): string
 // The computer's state
 
 /** how long a computer stopped on hold (a payment that didn't go through) is kept before it is deleted (the backend's `retention.keepDays`) */
-export const CLOUD_KEEP_DAYS = 1;
+export const CLOUD_KEEP_DAYS = 7;
 /** how long a computer stopped by an ended plan is kept before it is deleted (the backend's `retention.endedKeepDays`) */
-export const CLOUD_ENDED_KEEP_DAYS = 1;
+export const CLOUD_ENDED_KEEP_DAYS = 7;
 /** "one day", "7 days" */
 export const keepDaysText = (days: number): string => tn('shared.cloud.keepDays', days);
 
