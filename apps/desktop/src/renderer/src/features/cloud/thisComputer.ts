@@ -4,7 +4,7 @@
  * team's "Acme Cloud Computer" (chat-core `computerDisplayName`). Settings pages
  * and dialogs that say where something is kept or runs read it, so a cloud computer's pages never say "this Mac".
  */
-import { computerDisplayName, computerOfSlot, getLocale, serverOfSlot, viewOfSlot } from '@appubot/chat-core';
+import { computerDisplayName, computerOfSlot, getLocale, serverOfSlot, viewOfSlot, type WhoseComputer } from '@appubot/chat-core';
 import { THIS_MACHINE } from '../../lib/platform';
 import { cloudItself } from './cloudView';
 import { useCloud } from './cloudAccount';
@@ -44,6 +44,19 @@ export function useThisComputer(): ThisComputer {
   const teamName = useCloud((s) => (team && !extra ? s.view?.teams?.find((t) => t.team.id === team)?.team.name ?? t('cloud.thisComputer.theTeam') : undefined));
   const itself = useCloud((s) => !team && cloudItself(s.view));
   return thisComputer(remote, remote ? teamName : undefined, remote ? named : undefined, itself);
+}
+
+/**
+ * Whose computer the one on screen is, for its own warnings (chat-core `machineAlertText`); null for a server the
+ * account doesn't list (not read yet, or removed), which has no name here.
+ */
+export function whoseComputer(): WhoseComputer | null {
+  const { computer, team } = useCloudLink.getState();
+  if (computer !== 'cloud') return 'here';
+  const { view } = useCloud.getState();
+  const extra = computerOfSlot(team) ?? serverOfSlot(team);
+  const name = extra ? view?.computers?.find((c) => c.id === extra)?.name : team ? computerDisplayName({ team: view?.teams?.find((x) => x.team.id === team)?.team.name }) : undefined;
+  return name ? { name } : serverOfSlot(team) ? null : 'cloud';
 }
 
 /**

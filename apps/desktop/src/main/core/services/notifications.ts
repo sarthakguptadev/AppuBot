@@ -1,4 +1,4 @@
-import { newId, WORKFLOW_CHAT_RUN, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
+import { newId, WORKFLOW_CHAT_RUN, type MachineAlert, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
 import { noticeOwners } from '../memberAccess';
 import { RpcError } from '../util';
@@ -34,6 +34,8 @@ export interface NotifyOptions {
   person?: string;
   /** what a bot's notice is about: a kind switched off in Settings leaves it out of the OS's notifications */
   about?: NotifyAbout;
+  /** the computer's warning about itself (services/machineAlerts.ts): a window elsewhere says whose computer it is */
+  machine?: MachineAlert;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }
@@ -84,7 +86,7 @@ export class NotificationsService {
     const o = this.onBoard(given);
     // the event keeps the thread a workflow's notice is about: a phone on the live link opens it there (this window
     // opens the workflow instead, by `workflowId`)
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', ...(o.person !== undefined ? { person: o.person } : {}), threadId: o.computer ? undefined : given.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.botIds?.length ? { botIds: o.botIds } : {}), ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', ...(o.person !== undefined ? { person: o.person } : {}), threadId: o.computer ? undefined : given.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.botIds?.length ? { botIds: o.botIds } : {}), ...(o.kind ? { kind: o.kind } : {}), ...(o.machine ? { machine: o.machine } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {

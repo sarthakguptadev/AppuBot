@@ -69,6 +69,7 @@ export * from './botSharing';
 export * from './cloudRepair';
 export * from './cloudCache';
 export * from './cloudPhase';
+export * from './machineAlert';
 export * from './serverSignal';
 export * from './usageActivity';
 export * from './screenControl';

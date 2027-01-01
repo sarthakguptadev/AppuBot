@@ -43,12 +43,22 @@ const SAMPLE_MS = 250;
 /** who reads: the Usage page's meter (every few seconds while open) or the alerts (once a minute), each with its own span */
 export type LoadReader = 'meter' | 'alerts';
 
+/** what was really measured: no memory when macOS didn't say (vm_stat failed or took too long) */
+export type MeasuredLoad = Omit<SystemLoad, 'memory'> & { memory?: SystemLoad['memory'] };
+
 export class MachineLoad {
   private last = new Map<LoadReader, CpuTimes>();
 
   constructor(private dataDir: string) {}
 
-  async read(reader: LoadReader = 'meter'): Promise<SystemLoad> {
+  /** For the meter, which always shows a figure: without vm_stat, what isn't free, which counts a Mac's caches as used. */
+  async read(): Promise<SystemLoad> {
+    const load = await this.measure('meter');
+    const total = totalmem();
+    return { ...load, memory: load.memory ?? { used: total - freemem(), total } };
+  }
+
+  async measure(reader: LoadReader): Promise<MeasuredLoad> {
     let prev = this.last.get(reader);
     if (!prev) {
       prev = cpuTimes();
@@ -57,13 +67,12 @@ export class MachineLoad {
     const now = cpuTimes();
     this.last.set(reader, now);
     const total = totalmem();
-    const mac = platform() === 'darwin' ? vmStatUsed(await vmStat()) : undefined;
-    const used = Math.min(total, mac ?? total - freemem());
+    const used = platform() === 'darwin' ? vmStatUsed(await vmStat()) : total - freemem();
     const disk = await statfs(this.dataDir).then((s) => ({ total: s.blocks * s.bsize, free: s.bavail * s.bsize })).catch(() => null);
     return {
       cpu: busyShare(prev, now),
       cores: Math.max(1, cpus().length),
-      memory: { used, total },
+      ...(used !== undefined ? { memory: { used: Math.min(total, used), total } } : {}),
       ...(disk && disk.total > 0 ? { disk: { used: Math.max(0, disk.total - disk.free), total: disk.total } } : {}),
     };
   }
