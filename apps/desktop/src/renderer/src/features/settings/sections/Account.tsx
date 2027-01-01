@@ -264,7 +264,7 @@ export function AccountSignOut() {
   if (!signedIn) return null;
   return (
     <SettingsCard>
-      <SettingRow title={t('cloud.account.signOut')} description={t('cloud.account.signOut.desc', machineParams())}>
+      <SettingRow title={t('cloud.account.signOut')} description={IS_WEB ? undefined : t('cloud.account.signOut.desc', machineParams())}>
         <Button size="sm" variant="secondary" icon={LogOut} loading={busy} onClick={async () => { if (await signOutOfCloud()) forgetCloud(); }}>{t('cloud.account.signOut')}</Button>
       </SettingRow>
       {canDelete ? (

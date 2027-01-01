@@ -144,6 +144,9 @@ function newFrame(src: string, title: string, page?: { id: string; html: string 
   f.referrerPolicy = 'no-referrer';
   f.loading = 'lazy';
   f.className = 'block w-full border-0 bg-transparent';
+  // Safari draws an empty frame white until its page is in
+  f.style.opacity = '0';
+  f.addEventListener('load', () => { f.style.opacity = ''; }, { once: true });
   if (page) fillFrame(f, page);
   f.src = src;
   return f;
