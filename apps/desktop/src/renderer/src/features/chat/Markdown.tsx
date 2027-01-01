@@ -259,7 +259,7 @@ const components: Components = {
   h5: ({ node, children }) => <h5 dir={blockDirection(node)}>{children}</h5>,
   h6: ({ node, children }) => <h6 dir={blockDirection(node)}>{children}</h6>,
   ul: ({ node, children }) => <ul dir={blockDirection(node)}>{children}</ul>,
-  ol: ({ node, children }) => <ol dir={blockDirection(node)}>{children}</ol>,
+  ol: ({ node, children, start }) => <ol dir={blockDirection(node)} start={start}>{children}</ol>,
   li: ({ node, children }) => <li dir={blockDirection(node)}>{children}</li>,
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)

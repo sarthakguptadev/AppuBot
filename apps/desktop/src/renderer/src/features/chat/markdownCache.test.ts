@@ -26,4 +26,10 @@ describe('markdownTree', () => {
     // maths off: the plain tree
     expect(renderToStaticMarkup(markdownTree(text, false))).not.toContain('katex');
   });
+
+  it('keeps the number a list starts at: an answer of "8." reads 8', () => {
+    expect(renderToStaticMarkup(markdownTree('8.', false))).toContain('start="8"');
+    expect(renderToStaticMarkup(markdownTree('3. Third\n4. Fourth', false))).toContain('start="3"');
+    expect(renderToStaticMarkup(markdownTree('1. First', false))).not.toContain('start=');
+  });
 });
