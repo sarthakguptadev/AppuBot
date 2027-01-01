@@ -510,6 +510,65 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       off();
     });
 
+    it('taken back to the computer it was on: the window goes back with it, on the same chat, and what was typed meanwhile goes out there', async () => {
+      const old = oldComputer();
+      const calls: [string, Record<string, unknown>][] = [];
+      old.call = (async (m: string, p: Record<string, unknown>) => { calls.push([m, p]); return m === 'chat.send' ? { userMessage: { id: 'm1', threadId: p.threadId, role: 'user', text: p.text, parts: [], createdAt: 9 }, agentMessageId: 'r1' } : {}; }) as never;
+      setCloudClientFactory(() => old as never);
+      useCloud.setState({ view: { ...after, readAt: 1 } as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      const ws = await arrives();
+      setState({ selectedBotId: 'b1', selectedThreadId: 'new_2', threadPick: { b1: 'new_2' } });
+      const off = watchCloudCopies();
+      ws.close();
+      enqueueSend({ botId: 'b1', threadId: 'new_2', text: 'are you there?', images: [] });
+      useCloud.setState({ view: { ...before, readAt: 2 } as never });
+      await vi.waitFor(() => expect(old.state).toBe('connected'));
+      expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: undefined, ready: true });
+      expect(getState()).toMatchObject({ selectedBotId: 'b1', selectedThreadId: 'old_2', threadPick: { b1: 'old_2' } });
+      await vi.waitFor(() => expect(calls.filter(([m]) => m === 'chat.send').map(([, p]) => p)).toMatchObject([{ threadId: 'old_2', text: 'are you there?' }]));
+      off();
+    });
+
+    it('in the new cloud, nothing but the account’s own word sends it to a computer', async () => {
+      const old = oldComputer();
+      let made = 0;
+      setCloudClientFactory(() => { made += 1; return old as never; });
+      useCloud.setState({ view: { ...after, readAt: 1 } as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      const ws = await arrives();
+      const off = watchCloudCopies();
+      const stays = async (view: object) => { useCloud.setState({ view: view as never }); await tick(); await tick(); expect(made).toBe(0); };
+      // still connected to the new cloud, whatever one reading says
+      await stays({ ...before, readAt: 2 });
+      ws.close();
+      // the backend out of reach: what it said last, with the error; or nothing read yet
+      await stays({ ...after, readAt: 2, error: 'no answer' });
+      await stays({ ...before, readAt: 2, error: 'no answer' });
+      await stays({ ...before, readAt: undefined });
+      // the new cloud not said, and no computer to go to: one who never had one, or whose own moved away
+      await stays({ ...after, readAt: 3, brain: undefined, brainWire: undefined });
+      // the gateway not answering while the new cloud is on, and a plan on hold
+      await stays({ ...before, readAt: 4, brain: true });
+      await stays({ ...before, readAt: 5, brainHeld: true });
+      expect(old.state).toBe('idle');
+      off();
+    });
+
+    it('on a computer, never in the new cloud: reading the account changes nothing', async () => {
+      const old = oldComputer();
+      let made = 0;
+      setCloudClientFactory(() => { made += 1; return old as never; });
+      useCloud.setState({ view: before as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      const off = watchCloudCopies();
+      old.say('reconnecting');
+      for (const view of [{ ...before, readAt: 2 }, { ...before, readAt: 2, error: 'no answer' }, { ...before, readAt: 3 }]) { useCloud.setState({ view: view as never }); await tick(); await tick(); }
+      expect(made).toBe(1);
+      expect(wireAsks).toEqual([]);
+      off();
+    });
+
     it('opened after the move on the copy saved before it: the message kept with that copy is in the chat there', async () => {
       const kept = { localId: 'local:1', key: 'own', botId: 'b1', threadId: 'old_1', text: 'are you there?', images: [], sentAt: 3, state: 'failed', error: 'No such chat.' };
       setState({ bots: [helloBot] as never, threads: [chat('old_1', 1)] as never, threadPick: { b1: 'old_1' }, selectedBotId: 'b1' });

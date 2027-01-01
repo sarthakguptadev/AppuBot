@@ -354,7 +354,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       if (activeComputer() !== 'cloud') { followRoster(key, event, payload); return; }
       const hello = (event as string) === 'hello';
       // before `ready`: nothing goes out to a chat by the id it had on the computer that moved
-      const moved = hello && !team && 'wire' in info ? movedChats((payload as Snapshot).threads).flatMap(([from, to]) => rethreadSends(from, to)) : [];
+      const moved = hello && !team && !('brain' in info) ? movedChats((payload as Snapshot).threads).flatMap(([from, to]) => rethreadSends(from, to)) : [];
       if (hello) {
         useCloudLink.setState({ ready: true, error: undefined });
         // what was loaded from the copy (or before a drop) asks for its newest page again
@@ -396,7 +396,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
 }
 
 /**
- * The chats shown here from the person's own computer that moved to the new cloud, by the ids they have there: the same
+ * The chats shown here from before the person's own cloud moved (to the new cloud, or back), by the ids they have there: the same
  * bot's, made at the same moment. The chat picked and the words in its composer go along; what waits to be sent is the caller's.
  */
 function movedChats(now: Snapshot['threads']): [string, string][] {
@@ -682,6 +682,10 @@ export function loadRosters(computers: readonly { key: string; kind: 'local' | '
 }
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
+/** The account, as read from the backend just now, runs on a computer of its own and not in the new cloud. */
+const backOnComputer = (v: ReturnType<typeof useCloud.getState>['view']): boolean =>
+  !!v?.readAt && !v.error && v.brain !== true && v.brainHeld !== true && !brainWireOn() && hasComputer(v) && canWork(cloudPhase(v));
+
 export function watchCloudCopies(): () => void {
   const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.remembered, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
   let prev = watched(getState());
@@ -697,8 +701,12 @@ export function watchCloudCopies(): () => void {
     pruneCopies(st.view, before.view);
     // the web app opened on the account as it was the last time: their own cloud is reached another way since
     if (IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && st.view?.readAt && !st.view.error && ('wire' in made.info) !== brainWireOn()) { forgetCloud(); void openLaunchComputer(); }
-    // their own computer, on screen here, moved to the new cloud: its address answers nothing any more, so the window goes over to it
-    if (!IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && brainWireOn() && !isBrainWireClient(made.client) && !isBrainClient(made.client) && !useCloudLink.getState().switching) void switchToBrainWire(placeKey('cloud'), 'cloud');
+    if (!IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && !useCloudLink.getState().switching) {
+      // their own computer, on screen here, moved to the new cloud: its address answers nothing any more, so the window goes over to it
+      if (brainWireOn() && !isBrainWireClient(made.client) && !isBrainClient(made.client)) void switchToBrainWire(placeKey('cloud'), 'cloud');
+      // and taken back to the computer it was on: only once the account, read well, has that computer and no new cloud, and the new cloud is gone from here
+      else if (isBrainWireClient(made.client) && made.client.state !== 'connected' && backOnComputer(st.view)) void switchComputer('cloud', undefined, { again: true });
+    }
     // paid while the web app had only the notice to show (CloudPane `usePausedCloud`): their cloud opens now
     if (IS_WEB && reopened && ownCloudPaused(before.view) && !ownCloudPaused(st.view)) void openLaunchComputer();
   });
@@ -726,13 +734,13 @@ setOutboxLink({
 
 /**
  * Shows this Mac's bots or the cloud's. The cloud's client connects (waking the computer) and its hello refills the
- * store; this Mac's reconnects for a fresh hello.
+ * store; this Mac's reconnects for a fresh hello. `again`: the cloud on screen once more, as the account says it is reached now.
  */
-export async function switchComputer(to: ComputerId, team?: string): Promise<void> {
+export async function switchComputer(to: ComputerId, team?: string, o: { again?: boolean } = {}): Promise<void> {
   const from = activeComputer();
   const fromTeam = useCloudLink.getState().team;
   const fromKey = placeKey(from, fromTeam);
-  if (to === from && (to === 'local' || fromTeam === team)) {
+  if (!o.again && to === from && (to === 'local' || fromTeam === team)) {
     // Try again on a cloud that didn't answer
     if (to === 'cloud' && made && (made.client.state === 'closed' || made.client.state === 'idle' || made.client.state === 'incompatible')) {
       useCloudLink.setState({ error: undefined });
@@ -779,11 +787,12 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       // local read too once paired), so both are here in a few milliseconds. The computer on screen stays the one the
       // window talks to until then, and for good when this fails.
       let info: ClientInfo | null;
-      [info, copy] = await Promise.all([madeFor(team) ? null : connectionFor(team), readCopy(team)]);
-      client = made && madeFor(team) ? made.client : info ? takeClient(team, info) : await ensureClient(team);
+      [info, copy] = await Promise.all([madeFor(team) && !o.again ? null : connectionFor(team), readCopy(team)]);
+      client = made && madeFor(team) && !o.again ? made.client : info ? takeClient(team, info) : await ensureClient(team);
     } catch (e) {
       useCloudLink.setState({ switching: false });
-      if (e instanceof SaidAlready) return;
+      // nobody asked for it: the next reading of the account tries again
+      if (e instanceof SaidAlready || o.again) return;
       pushToast({ title: teamOfSlot(team) ? t('cloud.view.openFailedTeam') : cloudWords('cloud.view.openFailed', undefined, team ?? null), body: errorMessage(e), level: 'error' });
       return;
     }
