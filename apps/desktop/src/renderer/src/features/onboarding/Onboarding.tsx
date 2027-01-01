@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { cloudCacheKey, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
-import { machineParams, t, useT } from '../../lib/i18n';
+import { t, useT } from '../../lib/i18n';
 import { COMPUTER_USE } from '../../lib/platform';
 import { getState, setState } from '../../lib/store';
 import { signInToCloud, useCloud } from '../cloud/cloudAccount';
@@ -28,7 +28,7 @@ import { STEP_KEY } from './setupStep';
 import { TourStep } from './TourStep';
 import { StepContext } from './ui';
 import { Welcome } from './Welcome';
-import { cheapestMonthly, cloudPriceLine, promiseLine } from './offer';
+import { cheapestMonthly, cloudPriceLine } from './offer';
 import { EASE_OUT } from '../../lib/motion';
 
 export type { OnboardingStep };
@@ -54,8 +54,8 @@ const SLIDE = {
 };
 
 /**
- * First-run setup, one step at a time. What AppuBot does first, before anything is asked: the welcome (what is free
- * and what is paid, the bots to play with), three slides and a demo bot. Then where the bots work (`ComputerStep`):
+ * First-run setup, one step at a time. What AppuBot does first, before anything is asked: the welcome (the tagline
+ * and the bots to play with), three slides and a demo bot. Then where the bots work (`ComputerStep`):
  * a cloud computer (the plans, the browser's sign-in and checkout, the computer being made, then the app opens on it)
  * or this computer, free (the AI its bots run on, permissions, a phone, X, done). Back on every step, the stage dots
  * at the top, the main action in the same place at the bottom. Finishing on this computer saves `onboarded`, which
@@ -144,7 +144,7 @@ export function Onboarding({ onBegun }: {
           key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit"
           className="flex min-h-0 flex-1 flex-col"
         >
-          {step === 'welcome' ? <Welcome offer={promiseLine(machineParams().machine, cheapest, offer)} onNext={next} onSignIn={view?.signedIn ? undefined : signIn} /> : null}
+          {step === 'welcome' ? <Welcome onNext={next} onSignIn={view?.signedIn ? undefined : signIn} /> : null}
           {step === 'tour' ? <TourStep onNext={next} onSkip={skip} onBack={back} /> : null}
           {step === 'demo' ? <DemoStep onNext={next} onBack={back} /> : null}
           {step === 'heard' ? <HeardStep onNext={next} onSkip={skip} onBack={back} /> : null}
