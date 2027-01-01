@@ -5,7 +5,7 @@
  * before it had one. `history` still
  * reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, messagePreview, newId, unreadMark, type Bot, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
+import { ThreadSchema, chatPreview, messagePreview, newId, unreadMark, type Bot, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle, isGoing } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -310,8 +310,7 @@ export class ThreadsService {
       this.store.removeMessage(threadId, mark.id);
       this.ctx.bus.emit('message.deleted', { threadId, messageId: mark.id });
     }
-    const last = [...this.store.getMessages(threadId)].reverse().find((m) => !(m.role === 'user' && m.via === 'routine') && messagePreview(m));
-    const preview = last ? messagePreview(last) : '';
+    const preview = chatPreview(this.store.getMessages(threadId));
     if (thread.lastMessagePreview !== preview) this.update(threadId, { lastMessagePreview: preview }, false);
     this.ctx.s.chat.forgetSession(threadId);
     return { ok: true };

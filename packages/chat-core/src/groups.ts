@@ -3,32 +3,10 @@
  * message names (@Name), who answers it, the words a bot gets with a message from another bot or a group, and how
  * a bot's reply is read back. The computer (`GroupsService`, `AgentBridgeService`) and both apps use these.
  */
-import { GROUP_HOPS_MAX, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
+import { GROUP_HOPS_MAX, isNoReply, withoutNoReply, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
 import { t } from './i18n';
 
-export { GROUP_HOPS_MAX };
-
-/**
- * The word as a model writes it: NO_REPLY or no-reply in any case, or NO REPLY in capitals. Never the plain words
- * "no reply", which a sentence may well say ("the bank sent no reply").
- */
-const WORD = '(?:[Nn][Oo][_-][Rr][Ee][Pp][Ll][Yy]|NO ?REPLY)';
-/** the word alone on a line, however it is dressed: `NO_REPLY`, **NO_REPLY**, "NO_REPLY.", (NO REPLY) */
-const NO_REPLY_ALONE = new RegExp(`^\\W*${WORD}\\W*$`);
-const NO_REPLY_LEADS = new RegExp(`^\\W*${WORD}\\b[\\s.:;,!\`*_"')\\]-]*`);
-const NO_REPLY_ENDS = new RegExp(`[\\s\`*_"'(\\[-]*\\b${WORD}\\W*$`);
-/**
- * A reply without the word: a line that is only it goes, and so does one that leads or ends the text. Nothing a
- * person reads may ever carry it (a model asked for it once keeps saying it, and dresses it differently each time).
- */
-export function withoutNoReply(text: string): string {
-  return text.split('\n').filter((line) => !NO_REPLY_ALONE.test(line)).join('\n')
-    .replace(NO_REPLY_LEADS, '')
-    .replace(NO_REPLY_ENDS, '')
-    .trim();
-}
-/** The whole reply is the word, or nothing. */
-export const isNoReply = (text: string): boolean => withoutNoReply(text) === '';
+export { GROUP_HOPS_MAX, isNoReply, withoutNoReply };
 
 /** Reactions that say something went wrong: answered with thanks for telling, never mirrored back. */
 const UNHAPPY_REACTIONS = new Set(['👎', '😕', '🙁', '☹️', '😞', '😢', '😭', '😡', '😠', '🤔', '😬', '💔']);

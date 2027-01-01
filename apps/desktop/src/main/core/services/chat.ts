@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, unreadStop, type ApprovalLevel } from '@appubot/protocol';
+import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, sessionClosed, stripCitations, unreadStop, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Provider, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, approvalTitle, asksFirst, backupsOf, holdTime, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, failureLine, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -1401,14 +1401,16 @@ export class ChatService {
     threads.flush(run.threadId);
     const bot = this.ctx.s.bots.get(thread.botId);
     const failed = error ? this.failureLine(bot, thread.providerId, error) : '';
-    const preview = (!nothingNew && messagePreview(msg)) || (error ? t('main.chat.errorPreview', { error: failed }) : thread.lastMessagePreview);
+    // cut off by the app itself (a quit, an update): not a failure to tell about, and the chat keeps its last words
+    const closed = sessionClosed(error);
+    const preview = (!nothingNew && messagePreview(msg)) || (error && !closed ? t('main.chat.errorPreview', { error: failed }) : thread.lastMessagePreview);
     threads.update(run.threadId, { status: error ? 'error' : 'idle', lastMessagePreview: preview.slice(0, 200) });
     if (error) void this.ctx.s.providers.refreshQuiet(thread.providerId);
 
     const via = run.job?.via ?? 'desktop';
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
-    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
+    if (bot && status !== 'cancelled' && !closed && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
       const body = error ? failed : (messagePreview(msg) || t('notify.push.done'));
       this.ctx.s.notifications.notify({
         title: bot.name,

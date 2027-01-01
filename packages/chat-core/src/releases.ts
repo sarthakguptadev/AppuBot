@@ -122,19 +122,6 @@ export const RELEASES: readonly ReleaseNotes[] = [
     ],
   },
   {
-    version: '2026.1220.1',
-    headline: 'Starter and Pro start for $1',
-    features: [
-      {
-        id: 'start-for-1',
-        icon: 'cloud',
-        title: 'Starter and Pro start for $1',
-        summary: 'A cloud computer on Starter or Pro starts with 3 days for $1. Ultra is paid in full from the first day.',
-        description: 'The plan cards say it up front: Starter and Pro show $1 for 3 days, then their monthly price, and their button reads Start for $1. Ultra shows its full price and has no trial. Plans already running keep the terms they started on.',
-      },
-    ],
-  },
-  {
     version: '2026.1218.2',
     headline: 'AppuBot\'s new look on film, quicker pages and three new bot shapes',
     features: [

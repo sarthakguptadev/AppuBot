@@ -12,7 +12,7 @@
 import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, LibraryFolder, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, LEVEL_MODE_ID, BotSchema, LibraryFolderSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, LEVEL_MODE_ID, BotSchema, LibraryFolderSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, chatPreview, creditModelAllowed, shownPreview, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, isOldThreadLine, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
@@ -343,6 +343,8 @@ export class ThreadStore {
       if (p.success) this.byId.set(p.data.id, withOfferedModes({ ...p.data, lastMessagePreview: stripCitations(p.data.lastMessagePreview) }));
     }
     if (!hadIndex) this.rebuildIndex();
+    // a line an earlier version saved that says nothing to a person (shownPreview): the last message that does
+    for (const t of this.byId.values()) if (t.lastMessagePreview && !shownPreview(t.lastMessagePreview)) t.lastMessagePreview = chatPreview(this.getMessages(t.id));
   }
 
   private rebuildIndex(): void {

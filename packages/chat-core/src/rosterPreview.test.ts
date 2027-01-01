@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messagePreview, type Message } from '@appubot/protocol';
+import { chatPreview, messagePreview, type Message } from '@appubot/protocol';
 import { rosterPreview } from './roster';
 
 const msg = (parts: Message['parts']): Message => ({ id: 'm', threadId: 't', role: 'agent', parts, status: 'complete', createdAt: 1, updatedAt: 1 } as Message);
@@ -27,5 +27,19 @@ describe('previews never name a tool', () => {
     expect(rosterPreview({ job: 'Keeps my inbox tidy' }, { lastMessagePreview: '⚙ ToolSearch' }, null)).toBe('Keeps my inbox tidy');
     expect(rosterPreview({ job: '' }, { lastMessagePreview: '⚙ ToolSearch' }, 'working')).toBe('Working…');
     expect(rosterPreview({ job: '' }, { lastMessagePreview: 'Done ⚙' }, null)).toBe('Done ⚙');
+  });
+  it('a bot’s NO_REPLY, and an answer cut off by a quit, are never its words', () => {
+    const text = (t: string) => ({ type: 'text', text: t }) as never;
+    expect(messagePreview(msg([text('NO_REPLY')]))).toBe('');
+    expect(messagePreview(msg([text('The rent is paid.'), text('**NO_REPLY**')]))).toBe('The rent is paid.');
+    expect(messagePreview({ ...msg([text('NO_REPLY')]), role: 'user' } as Message)).toBe('NO_REPLY');
+    for (const saved of ['NO_REPLY', 'Error: Session closed', '오류: Session closed', 'Session closed'])
+      expect(rosterPreview({ job: 'Keeps my accounts' }, { lastMessagePreview: saved }, null), saved).toBe('Keeps my accounts');
+    for (const said of ['The bank sent no reply.', 'I saw “session closed” in the log.', 'Error: Out of credits'])
+      expect(rosterPreview({ job: '' }, { lastMessagePreview: said }, null)).toBe(said);
+    // the chat's line is its last message that has one, never a routine's prompt
+    const prompt = { ...msg([text('Check the bank')]), role: 'user', via: 'routine' } as Message;
+    expect(chatPreview([msg([text('The rent is paid.')]), prompt, msg([text('NO_REPLY')])])).toBe('The rent is paid.');
+    expect(chatPreview([prompt])).toBe('');
   });
 });

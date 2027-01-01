@@ -1,6 +1,7 @@
 import type { Bot, Message, Part, Thread } from './entities';
 import { offeredModels } from './cloud';
 import { stripCitations } from './citations';
+import { withoutNoReply } from './noReply';
 
 /**
  * How much of a bot's memory (MEMORY.md) a new agent session's first prompt carries, in characters: its top lines and
@@ -120,9 +121,15 @@ export function stripMarkdown(md: string): string {
 
 /**
  * A thread's saved preview as people read it: one a computer from before saved for a turn that only ran a tool
- * ("⚙ ToolSearch") reads as none, so a list shows the reply before it or the bot's job, never a tool's name.
+ * ("⚙ ToolSearch") reads as none, so a list shows the reply before it or the bot's job, never a tool's name. So does
+ * one of an answer the app itself cut off, in any language ("Error: Session closed"), and a bot's "NO_REPLY".
  */
-export const shownPreview = (preview: string | undefined): string => (preview && !preview.startsWith('⚙ ') ? stripCitations(preview) : '');
+export const shownPreview = (preview: string | undefined): string =>
+  (preview && !preview.startsWith('⚙ ') && !SESSION_CLOSED_LINE.test(preview) ? withoutNoReply(stripCitations(preview)) : '');
+
+/** An answer that ended because the app closed its session (a quit, a restart, an update), not because it failed. */
+export const sessionClosed = (error: string | undefined): boolean => /^session closed\b/i.test((error ?? '').trim());
+const SESSION_CLOSED_LINE = /(?:^|[:：]\s*)session closed[.。]?$/i;
 
 /**
  * A message's words for its line. A bot's reply is read by what it ended on (its text after the last tool call), not
@@ -130,7 +137,8 @@ export const shownPreview = (preview: string | undefined): string => (preview &&
  * ended on a tool call is read by the last thing it wrote; one that only sent messages, by those.
  */
 function previewWords(msg: Message): string {
-  const texts = (parts: Part[], said: boolean): string[] => parts.flatMap((p) => (p.type === 'text' && !!p.said === said && p.text.trim() ? [p.text] : []));
+  const read = msg.role === 'agent' ? withoutNoReply : (text: string): string => text.trim();
+  const texts = (parts: Part[], said: boolean): string[] => parts.flatMap((p) => (p.type === 'text' && !!p.said === said && read(p.text) ? [read(p.text)] : []));
   let lastTool = -1;
   if (msg.role === 'agent') msg.parts.forEach((p, i) => { if (p.type === 'tool_call') lastTool = i; });
   const written = texts(msg.parts.slice(0, lastTool + 1), false);
@@ -146,6 +154,16 @@ export function messagePreview(msg: Message, max = 120): string {
   const page = msg.parts.find((p) => p.type === 'page') as Extract<Part, { type: 'page' }> | undefined;
   if (page) return `▦ ${page.title}`;
   if (msg.parts.some((p) => p.type === 'voice')) return '🎙 Voice message';
+  return '';
+}
+
+/** A chat's line in lists: its last message that has one. A routine's prompt never is it (its reply is). */
+export function chatPreview(messages: readonly Message[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    const line = m.role === 'user' && m.via === 'routine' ? '' : messagePreview(m);
+    if (line) return line;
+  }
   return '';
 }
 
