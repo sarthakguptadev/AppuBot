@@ -1,5 +1,5 @@
 /**
- * Sign-in before anything else: while the backend asks for it (the catalog's `requireSignIn`, docs/cloud/CLERK.md) and
+ * Sign-in before anything else: while the backend asks for it (the catalog's `requireSignIn`) and
  * nobody is signed in on this computer, the window shows its sign-in screen (SignInGate.tsx) in place of setup or the
  * app. Off (the field absent: the switch off, or a backend from before), nothing changes. Someone signed in never sees
  * it. The last answer is kept, so a launch that can't reach the backend still asks once the switch was seen on.
