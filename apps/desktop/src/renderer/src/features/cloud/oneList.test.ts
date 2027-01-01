@@ -36,7 +36,7 @@ describe('the way back to this computer', () => {
   const DAY = 86_400_000;
   const week = { ...NEW, account: { id: 'acc' } } as unknown as CloudAccountView;
   const paid = { ...NEW, account: { id: 'acc', subscription: { status: 'active' } } } as unknown as CloudAccountView;
-  const held = { signedIn: true, computer: { state: 'none' }, account: { id: 'acc', status: 'on_hold', subscription: { status: 'on_hold' } } } as unknown as CloudAccountView;
+  const held = { signedIn: true, brainHeld: true, computer: { state: 'none' }, account: { id: 'acc', status: 'on_hold', subscription: { status: 'on_hold' } } } as unknown as CloudAccountView;
   const ends = (at: number, keptUntil?: number) => ({ caps: { cloudEndsAt: at }, ...(keptUntil ? { keptUntil } : {}) }) as never;
 
   it('is there in the free week, and after it only while the cloud still has the bots', () => {
@@ -50,6 +50,7 @@ describe('the way back to this computer', () => {
     expect(mayBringBack(week, { caps: null } as never, '', NOW)).toBe(false);
   });
   it('is never there on a backend without the new cloud', () => {
+    expect(mayBringBack({ ...held, brainHeld: undefined }, null, '', NOW)).toBe(false);
     expect(mayBringBack({ signedIn: true, account: { id: 'acc' }, computer: { state: 'running' } } as unknown as CloudAccountView, ends(NOW + DAY), '', NOW)).toBe(false);
   });
   it('once they are back they live here, until a plan runs the cloud or another account signs in', () => {

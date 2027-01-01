@@ -734,7 +734,7 @@ export class CloudAccountService {
       const { account, computer } = o;
       const teams = this.takeTeams(account.teams?.map((t) => t.id) ?? [], o.teams, o.failedTeams ?? []);
       const computers = this.takeComputers(o.computers, !!o.servers);
-      const next: Partial<CloudAccountView> = { account, computer, teams, computers, servers: o.servers, workspace: o.workspace, brain: o.brain === true ? true : undefined, error: undefined, readAt: Date.now() };
+      const next: Partial<CloudAccountView> = { account, computer, teams, computers, servers: o.servers, workspace: o.workspace, brain: o.brain === true ? true : undefined, brainHeld: o.brainHeld === true ? true : undefined, error: undefined, readAt: Date.now() };
       Object.assign(next, await this.catalogIfStale());
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;

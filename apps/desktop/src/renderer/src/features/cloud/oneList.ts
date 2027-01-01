@@ -16,8 +16,8 @@ import { useCloud } from './cloudAccount';
 import { brainOwnView } from './cloudView';
 import type { ComputerEntry } from './computers';
 
-/** The new cloud is on for this account (never guessed: the account says so; a plan that stopped it says it too), in the desktop app. */
-export const oneListOn = (view: CloudAccountView | null | undefined): boolean => !IS_WEB && (brainOwnView(view) || !!planPaused(view));
+/** The new cloud is on for this account (never guessed: the account says so, also of one its plan has stopped), in the desktop app. */
+export const oneListOn = (view: CloudAccountView | null | undefined): boolean => !IS_WEB && (brainOwnView(view) || (view?.brainHeld === true && !!planPaused(view)));
 
 const BACK_KEY = 'appubot.botsHere';
 /** the account whose bots the person brought back to this computer: they are here until they are brought again, or a plan runs their cloud */
