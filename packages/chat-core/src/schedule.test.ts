@@ -13,6 +13,11 @@ describe('routine schedules', () => {
     expect(cronToHuman('0 18 * * 1,3,5')).toMatch(/^Mon, Wed and Fri at /);
   });
 
+  it('reads a step of one as every minute or every hour', () => {
+    expect(cronToHuman('*/1 * * * *')).toBe('Every minute');
+    expect(cronToHuman('0 */1 * * *')).toBe('Every hour');
+  });
+
   it('says hour windows, yearly dates and one-offs in words', () => {
     expect(cronToHuman('0 9-17/2 * * 1-5')).toMatch(/^Every 2 hours, 9.*–5.*, weekdays$/);
     expect(cronToHuman('30 8-20 * * 0,6')).toMatch(/^Every hour at :30, 8.*–8.*, Sat and Sun$/);
