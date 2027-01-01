@@ -835,9 +835,9 @@ export const en = {
   'shared.paywall.badge.trial': 'Trial',
   'shared.paywall.creditBonusNote': 'How much AI each plan includes can change; we tell you before it does.',
   'shared.paywall.ownPlans': 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan',
-  'shared.paywall.ownPlansCloud': 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan',
+  'shared.paywall.ownPlansCloud': 'Or use your ChatGPT or Grok plan',
   'shared.paywall.ownPlansUse': 'Uses your own ChatGPT, Claude, Google AI or SuperGrok plan',
-  'shared.paywall.ownPlansCloudUse': 'Uses your own ChatGPT, Claude, Grok, Copilot or Cursor plan',
+  'shared.paywall.ownPlansCloudUse': 'Uses your own ChatGPT or Grok plan',
   // {amount}: US dollars, a number; keep the $ before it
   'shared.paywall.creditRow': '${amount} of Claude a month included',
   'shared.paywall.creditRowShared': '${amount} of Claude a month included, shared',

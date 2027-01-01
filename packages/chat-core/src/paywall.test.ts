@@ -296,9 +296,9 @@ describe('plans with Usage Credits', () => {
     const v = paywallView(NEW, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 1 });
     expect(v.cells.map((c) => [c.name, c.stat])).toEqual([['Starter', '1×'], ['Pro', '2.5×'], ['Ultra', '5×']]);
     expect(v.cells.map((c) => c.groups.map((g) => [g.title, g.rows.map((r) => r.text)]))).toEqual([
-      [['AppuBot Cloud', ['1 user', '12 GB storage', '2 cloud computers at once', 'No message limits']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
-      [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
-      [['AppuBot Cloud', ['Up to 5 users', '80 GB storage', '5 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT, Claude, Grok, Copilot or Cursor plan']]],
+      [['AppuBot Cloud', ['1 user', '12 GB storage', '2 cloud computers at once', 'No message limits']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT or Grok plan']]],
+      [['AppuBot Cloud', ['Up to 2 users', '20 GB storage', '3 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT or Grok plan']]],
+      [['AppuBot Cloud', ['Up to 5 users', '80 GB storage', '5 cloud computers at once']], ['AI', ['Credits pay for cloud computers and AI', 'Or use your ChatGPT or Grok plan']]],
     ]);
   });
 
@@ -335,7 +335,7 @@ describe('plans with Usage Credits', () => {
       expect(c.stat).toBeUndefined();
       expect(texts(c).join(' ')).not.toMatch(/redit|of Claude a month|vCPU/);
     }
-    expect(v.cells[0]!.groups.slice(0, 2).map((g) => g.rows.map((r) => r.text))).toEqual([['20 GB storage', '3 cloud computers at once', 'No message limits'], ['Uses your own ChatGPT, Claude, Grok, Copilot or Cursor plan']]);
+    expect(v.cells[0]!.groups.slice(0, 2).map((g) => g.rows.map((r) => r.text))).toEqual([['20 GB storage', '3 cloud computers at once', 'No message limits'], ['Uses your own ChatGPT or Grok plan']]);
   });
 
   it('Free adds its days and its credit in the cloud; without them it is the card as before', () => {
