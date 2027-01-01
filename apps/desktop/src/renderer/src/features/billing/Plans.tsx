@@ -14,7 +14,7 @@ import { cloudPhase, extraComputers, hasPersonalPlan, ownComputerName, planMove,
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
 import { changeWords, type Pending } from './Billing';
-import { plansFor, plansToBilling, type PlansShown } from './billingRoute';
+import { plansBought, plansFor, plansToBilling, type PlansShown } from './billingRoute';
 
 /*
  * The Plans screen: choosing a plan takes the whole window (the window's own buttons stay usable), over Billing or
@@ -31,11 +31,18 @@ export function PlansHost() {
   const view = useCloud((s) => s.view);
   const now = useNow();
   const away = !!plans && plansToBilling(view, plans, onBilling, now);
-  const shown = plans && !away ? plansFor(view, plans, now) : null;
+  const asked = plans && !away ? plansFor(view, plans, now) : null;
+  // which opening it is, and whether that one showed plans to buy
+  const opening = useRef<{ plans: typeof plans; buying: boolean }>({ plans: null, buying: false });
+  if (opening.current.plans !== plans) opening.current = { plans, buying: false };
+  if (asked?.kind === 'buy') opening.current.buying = true;
+  const bought = plansBought(opening.current.buying, asked);
+  const shown = bought ? null : asked;
   // the last plans shown stay while the screen fades out
   const last = useRef<PlansShown | null>(null);
   if (shown) last.current = shown;
   useEffect(() => { if (away) { ui.closePlans(); ui.openBilling(); } }, [away]);
+  useEffect(() => { if (bought) ui.closePlans(); }, [bought]);
   return <PlansScreen shown={shown ?? last.current} open={!!shown} onClose={ui.closePlans} />;
 }
 

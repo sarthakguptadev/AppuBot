@@ -6,7 +6,7 @@
  * socket's address, refused with the backend's code; and a gateway that goes away puts the brain's own frames back.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore, type Core } from '../app';
@@ -136,6 +136,8 @@ describe('the brain’s gateway on the Mac’s account', () => {
     const v = await mac.services.cloudAccount.refresh();
     expect(v.brainWire).toBe(true);
     expect(mac.services.cloudAccount.brain.wired).toBe(true);
+    // the next launch opens on it at once
+    expect(JSON.parse((JSON.parse(readFileSync(join(root, 'mac', 'data', 'cloud-view.json'), 'utf8')) as { data: string }).data)).toMatchObject({ brainWire: true });
     // this core's own link to the gateway (the menu bar's and Hey Appu's cloud bots) is held too
     expect(mac.services.cloudAccount.link.on).toBe(true);
   });

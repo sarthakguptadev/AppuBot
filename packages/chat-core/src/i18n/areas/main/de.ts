@@ -658,6 +658,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Melde dich zuerst bei AppuBot an.',
   'main.cloudAccount.manageElsewhere': 'Verwalte dein AppuBot-Konto in AppuBot auf deinem Handy oder Computer.',
   'main.cloudAccount.signInFailed': 'Die Anmeldung bei AppuBot wurde nicht abgeschlossen: {error}',
+  'main.cloudAccount.unfinished': 'Die Anmeldung wurde nicht abgeschlossen. Versuche es noch einmal.',
   'main.cloudAccount.tooLong': 'Die Anmeldung hat zu lange gedauert. Starte sie unter Einstellungen › Konto neu.',
   'main.cloudAccount.notOurs': 'Diese Anmeldung hat nicht dieser Computer gestartet.',
   'main.cloudAccount.sessionEnded': 'Deine AppuBot-Sitzung ist abgelaufen. Melde dich unter Einstellungen › Konto erneut an.',

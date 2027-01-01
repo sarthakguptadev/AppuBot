@@ -55,6 +55,8 @@ export interface QueuedSend {
   sentAt: number;
   state: SendState;
   error?: string;
+  /** the refusal's code: what a plan's limit refused says so, with the way to the plans */
+  code?: string;
 }
 
 /* ---------- pure ---------- */
@@ -220,7 +222,7 @@ export function retrySend(localId: string): void {
   const q = useOutbox.getState().sends[localId];
   if (!q) return;
   waitingSince.delete(localId);
-  const next: QueuedSend = { ...q, state: 'queued', error: undefined, sentAt: Date.now() };
+  const next: QueuedSend = { ...q, state: 'queued', error: undefined, code: undefined, sentAt: Date.now() };
   patch(localId, next);
   chat?.place(next);
   onScreen()?.link.wake();
@@ -251,9 +253,9 @@ export function absorbSent(localId: string): void {
   patch(localId, null);
 }
 
-function markFailed(q: QueuedSend, error: string): void {
+function markFailed(q: QueuedSend, error: string, code?: string): void {
   waitingSince.delete(q.localId);
-  patch(q.localId, { state: 'failed', error });
+  patch(q.localId, { state: 'failed', error, code });
   const now = useOutbox.getState().sends[q.localId];
   if (now) chat?.fail?.(now);
 }
@@ -338,7 +340,7 @@ export function pumpOutbox(now = Date.now()): void {
           const latest = useOutbox.getState().sends[cur.localId];
           if (!latest) continue;
           if (transient(e)) { patch(cur.localId, { state: 'queued' }); dropped = true; break; }
-          markFailed(latest, errorMessage(e));
+          markFailed(latest, errorMessage(e), e instanceof GatewayError ? e.code : undefined);
         }
       }
     } finally {

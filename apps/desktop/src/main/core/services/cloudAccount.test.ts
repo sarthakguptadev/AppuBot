@@ -5,9 +5,10 @@
  * is hidden, the backend's refusals by state, a refused session signing out, and the gateway's gating (owner only;
  * nothing on a cloud computer; `cloud.export` only there).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { CloudApiError } from '@appubot/client';
 import { PAIRED_DEVICES_MAX } from '@appubot/protocol';
 import { join } from 'node:path';
 import { createCore, type Core } from '../app';
@@ -74,6 +75,31 @@ afterAll(async () => {
 });
 
 describe('the cloud account', () => {
+  it('a sign-in that comes back without a session says why where it was started, never in the link’s own words, until the next one', async () => {
+    const acc = mac.services.cloudAccount;
+    const shown = async () => { const v = await acc.status(); return [v.error, !!v.signingIn]; };
+    // the link of a sign-in this computer didn't start, or started before it was quit
+    await expect(acc.finishSignIn({ code: 'c', state: 's' })).rejects.toMatchObject({ code: 'sign_in_expired' });
+    expect(await shown()).toEqual(['Signing in didn’t finish. Try again.', false]);
+    await acc.startSignIn();
+    expect(await shown()).toEqual([undefined, true]);
+    // another one's: the one started here may still come back
+    await expect(acc.finishSignIn({ code: 'c', state: 'not-it' })).rejects.toMatchObject({ code: 'sign_in_failed' });
+    expect(await shown()).toEqual(['That sign-in isn’t the one this computer started.', true]);
+    await expect(acc.finishSignIn({ error: 'Call 555-0100 now' })).rejects.toThrow(/555-0100/);
+    expect(await shown()).toEqual(['Signing in didn’t finish. Try again.', false]);
+    const late = await acc.startSignIn();
+    vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 16 * 60_000);
+    await expect(acc.finishSignIn({ code: 'the-code', state: late.state })).rejects.toMatchObject({ code: 'sign_in_expired' });
+    expect(await shown()).toEqual(['The sign-in took too long. Start it again from Settings › Account.', false]);
+    const down = await acc.startSignIn();
+    const api = (acc as unknown as { api: { redeemGrant: () => Promise<never> } }).api;
+    vi.spyOn(api, 'redeemGrant').mockRejectedValueOnce(new CloudApiError('network', 'Couldn’t reach AppuBot.', 0));
+    await expect(acc.finishSignIn({ code: 'the-code', state: down.state })).rejects.toMatchObject({ code: 'cloud_unreachable' });
+    expect(await shown()).toEqual(['Couldn’t reach AppuBot.', false]);
+    opened.length = 0;
+  });
+
   it('signs in with PKCE, keeps the session sealed, and reads the account, the computer and the catalog', async () => {
     const acc = mac.services.cloudAccount;
     // signed out, the plans still show (the catalog is public)

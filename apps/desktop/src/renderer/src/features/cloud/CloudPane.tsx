@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { lostWhy } from '@appubot/client';
 import type { CloudRepairKind } from '@appubot/protocol';
 import { fixOffer, fixText, ownCloudPaused, onBrain, repairOptions, serverOfSlot, unreachableFixes, type MessageKey } from '@appubot/chat-core';
 import { Cloud, CreditCard, Laptop, RefreshCw, RotateCw, Server, Settings, Wrench } from '../../components/ui/icons';
@@ -65,7 +66,7 @@ export function CloudPane() {
           </h2>
           <p className="text-copy text-muted">
             {failed
-              ? link.error ?? (server || brain ? t('cloud.pane.noAnswer') : words.line ?? t('cloud.pane.noAnswer'))
+              ? lostWhy(link.error) ?? (server || brain ? t('cloud.pane.noAnswer') : words.line ?? t('cloud.pane.noAnswer'))
               : t('cloud.pane.pickUp')}
           </p>
         </div>

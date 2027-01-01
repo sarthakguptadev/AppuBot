@@ -16,7 +16,7 @@ import { useMayBringBack } from '../cloud/oneList';
 import { brainCall, useBrain, useBrainOn } from './brainStore';
 import { useBrainWireOn } from './brainWire';
 import { useCredits } from './credits';
-import { useWebBrainStatus } from './webBrainStatus';
+import { useOwnStatus } from './webBrainStatus';
 
 /**
  * The account's cloud brain is the computer on screen through its own frames (`brainGateway.ts`). Over its gateway
@@ -79,8 +79,7 @@ export function BrainTaskBar({ task }: { task: BrainTask }) {
 
 /** The prompt to choose a plan the cloud's chat shows now, or null. */
 export function useBrainOffer(): BrainOffer | null {
-  const web = useWebBrainStatus((s) => s.status);
-  const status = useBrain((s) => s.view?.status ?? null) ?? web;
+  const status = useOwnStatus();
   const error = useBrain((s) => s.view?.error);
   const notice = useBrain((s) => s.notice);
   const now = useNow(60_000);

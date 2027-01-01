@@ -144,9 +144,11 @@
 /* Windows and Linux: the system's window buttons sit over the window's top-right corner (titleBarOverlay in
    electron/window.ts); --wco-right is their width, which the row under them keeps clear. 0 on macOS, whose
    traffic lights are at the top left. Outside Electron (browser preview) the fallback is Windows' 3 × 46px. */
-:root { --wco-right: 0px; }
+:root { --wco-right: 0px; --sheet-gap: 24px; }
 html[data-platform="win32"], html[data-platform="linux"] {
   --wco-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)));
+  /* a tall sheet stays under those buttons, which are drawn over whatever it has there: its own Close */
+  --sheet-gap: calc(env(titlebar-area-height, 48px) + 8px);
 }
 
 @utility drag { -webkit-app-region: drag; }

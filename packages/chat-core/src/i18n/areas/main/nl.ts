@@ -668,6 +668,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Meld je eerst aan bij AppuBot.',
   'main.cloudAccount.manageElsewhere': 'Beheer je AppuBot-account vanuit AppuBot op je telefoon of computer.',
   'main.cloudAccount.signInFailed': 'Aanmelden bij AppuBot is niet afgerond: {error}',
+  'main.cloudAccount.unfinished': 'Aanmelden is niet afgerond. Probeer het opnieuw.',
   'main.cloudAccount.tooLong': 'De aanmelding duurde te lang. Begin opnieuw via Instellingen › Account.',
   'main.cloudAccount.notOurs': 'Dat is niet de aanmelding die deze computer startte.',
   'main.cloudAccount.sessionEnded': 'Je AppuBot-sessie is verlopen. Meld je opnieuw aan via Instellingen › Account.',

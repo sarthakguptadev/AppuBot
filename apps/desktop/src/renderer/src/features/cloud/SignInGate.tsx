@@ -35,6 +35,7 @@ export function SignInGate() {
     const timer = setTimeout(() => setClicked(false), 5 * 60_000);
     return () => clearTimeout(timer);
   }, [clicked]);
+  useEffect(() => { if (error) setClicked(false); }, [error]);
   const go = async (signup?: boolean) => { if (await signInToCloud(signup ? { signup } : {})) setClicked(true); };
 
   return (
@@ -46,7 +47,7 @@ export function SignInGate() {
         <motion.div {...rise(0.08, 8)}>
           <Headline>{waiting ? t('cloud.signIn.waiting') : t('cloud.signIn.title')}</Headline>
         </motion.div>
-        {error && !waiting ? <p className="selectable mt-3 max-w-[420px] text-copy text-danger">{error}</p> : null}
+        {error ? <p className="selectable mt-3 max-w-[420px] text-copy text-danger">{error}</p> : null}
         <motion.div {...rise(0.16, 8)} className="mt-8 flex flex-col items-center gap-1 [@media(max-height:640px)]:mt-5">
           <Cta title={waiting ? t('cloud.signIn.openAgain') : t('cloud.signIn.button')} icon={LogIn} loading={busy} onClick={() => void go()} autoFocus />
           <QuietButton title={t('ctx.createAccount')} onClick={() => void go(true)} disabled={busy} />

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { cloudText, fixText, repairOptions, unreachableFixes } from '@appubot/chat-core';
+import { cloudText, fixText, repairOptions, unreachableFixes, type LimitLine } from '@appubot/chat-core';
 import { Cloud, Maximize2, Moon, RefreshCw, RotateCw, Wrench } from '../../components/ui/icons';
 import { Button, Icon, Spinner, cn } from '../../components/ui';
 import { t as translate, useT } from '../../lib/i18n';
-import { useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { startCloud, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { cloudPhase, viewOfSlot, type CloudPhase } from './cloudView';
@@ -12,7 +12,7 @@ import { ScreenSurface, openCloudDesktop, useScreenTitle } from './DesktopView';
 import { RepairDialog } from './FixComputer';
 import { releaseScreen, retryScreen, useCloudDesktop, useScreen, wantScreen } from './screenSession';
 import { mayStream, screenCard, type ScreenCard, type ScreenPhase } from './screenView';
-import { computerOfBot, sandboxScreenState, useBrainComputer, useSandbox } from '../brain/brainSandbox';
+import { computerOfBot, sandboxScreenState, useBrainComputer, useSandbox, useSandboxLimit } from '../brain/brainSandbox';
 import { SandboxList } from '../brain/SandboxList';
 
 /*
@@ -55,6 +55,7 @@ export function ComputerPanel() {
   const sandbox = list ? mine ?? { phase: 'none' as const } : one;
   const sandboxId = mine?.id;
   const state = own ? sandboxScreenState(sandbox, link.conn, link.error) : { cloud: cloudPhase(view), conn: link.conn, linkError: link.error, stopped: undefined };
+  const limit = useSandboxLimit(sandboxId);
   const phase = useScreen((s) => s.phase);
   const why = useScreen((s) => s.why);
   const fb = useScreen((s) => s.fb);
@@ -132,7 +133,7 @@ export function ComputerPanel() {
               <span className="ab-pill squircle flex items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur"><Spinner size={11} /> {t('common.reconnecting')}</span>
             </span>
           ) : null}
-          {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} onWake={wake} onRetry={tryAgain} /> : null}
+          {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} limit={card.kind === 'unreachable' ? limit : null} onWake={wake} onRetry={tryAgain} /> : null}
         </div>
 
         <SandboxList />
@@ -152,7 +153,7 @@ export function ComputerPanel() {
 }
 
 /** what the card says while there's no live picture (over the card's own button: only the action takes clicks) */
-function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => void; onRetry: () => void }) {
+function CardState({ card, limit, onWake, onRetry }: { card: ScreenCard; limit: LimitLine | null; onWake: () => void; onRetry: () => void }) {
   const t = useT();
   const busy = card.kind === 'waking' || card.kind === 'connecting';
   return (
@@ -160,11 +161,16 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
       <span className="ab-pill squircle flex size-9 items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] text-fg-2">
         {busy ? <Spinner size={16} /> : <Icon icon={card.kind === 'asleep' ? Moon : card.kind === 'unreachable' ? Cloud : RotateCw} size={17} />}
       </span>
-      <span className="max-w-[280px] text-copy font-medium text-fg-2">{card.title}</span>
+      <span className="max-w-[280px] text-copy font-medium text-fg-2">{limit?.text ?? card.title}</span>
       {card.line ? <span className="line-clamp-2 max-w-[260px] text-note text-muted">{card.line}</span> : null}
       {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>{t('cloud.panel.wake')}</Button> : null}
       {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>{t('cloud.panel.keepWatching')}</Button> : null}
-      {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
+      {card.kind === 'unreachable' ? (
+        <span className="pointer-events-auto mt-1 flex flex-wrap justify-center gap-2">
+          {!limit || limit.retry ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
+          {limit?.plans ? <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.choosePlan')}</Button> : null}
+        </span>
+      ) : null}
     </span>
   );
 }

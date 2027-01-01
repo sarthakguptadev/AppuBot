@@ -42,7 +42,7 @@ class FakeSocket {
   onerror: ((e: unknown) => void) | null = null;
   onclose: ((e: { code: number; reason: string }) => void) | null = null;
   constructor() { FakeSocket.all.push(this); queueMicrotask(() => { this.readyState = 1; this.onopen?.({}); }); }
-  send(d: string) {
+  send(d: string) { if (d === 'ping') { queueMicrotask(() => this.onmessage?.({ data: 'pong' })); return; }
     const f = JSON.parse(d) as { type: string; id?: string; method?: string; params?: { foreground: boolean } };
     if (f.type === 'connect') {
       const say = { type: 'hello', ok: true, serverVersion: 'cloud', protocolVersion: PROTOCOL_VERSION, deviceId: 'd', role: 'owner', seq: 1, bootId: 'b', features: ['brain'], snapshot: { bots: [], threads: [], providers: [], pendingPermissions: [], computer: null, settings: {}, system: {}, devices: [], routines: [], channels: [], skills: [] } };

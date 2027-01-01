@@ -30,7 +30,7 @@ import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
 import { useNetwork } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
-import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
+import type { BrainNotice, CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudItself, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
@@ -44,7 +44,7 @@ import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 import { BrainGateway, isBrainClient } from '../brain/brainGateway';
-import { brainOn } from '../brain/brainStore';
+import { brainOn, readWeekStart, takeNotice } from '../brain/brainStore';
 import { brainTransport, brainWireClient, brainWireOn, isBrainWireClient } from '../brain/brainWire';
 import { withSandboxLive } from '../brain/sandboxLive';
 import { brainComputerView, computerOfBot, followSandbox, sandboxReady, useSandbox } from '../brain/brainSandbox';
@@ -358,6 +358,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
         setState((st) => ({ convo: Object.fromEntries(Object.entries(st.convo).map(([k, v]) => [k, v.loaded ? { ...v, loaded: false, loading: false } : v])) }));
       }
       applyEvent(event, payload);
+      if (!team && (event as string) === 'brain.notice') takeNotice(payload as BrainNotice);
       // messages waiting for the computer go now
       if (hello) pumpOutbox();
     }),
@@ -447,7 +448,7 @@ function sayPresence(back = false): void {
     if (presenceClient !== client || client.state !== 'connected') return;
     if (IS_WEB && !at && saidAway && !back) return;
     saidAway = !at;
-    client.call('devices.presence', { foreground: at, desk: true }, back ? { timeoutMs: ALIVE_MS } : undefined).catch((e: unknown) => {
+    client.call('devices.presence', { foreground: at, desk: true }, back ? { timeoutMs: ALIVE_MS } : undefined).then(() => { if (at && isBrainWireClient(client)) readWeekStart(); }).catch((e: unknown) => {
       if (back && e instanceof GatewayError && e.code === 'timeout' && presenceClient === client) { client.close(); client.connect(); }
     });
   });
@@ -1023,6 +1024,12 @@ export function watchClient(info: ClientInfo): GatewayLike {
   return factory ? factory(info) : makeClient(info, { watch: true });
 }
 
+/** The same for a cloud whose bots run in the cloud itself: its own connection, which asks nothing. */
+export function watchBrainClient(team?: string): GatewayLike {
+  if (MOCK && factory) return factory({ hostName: 'AppuBot Cloud', ...(team ? { team } : {}) } as ClientInfo);
+  return brainWireClient(brainTransport(team), team ? { account: team } : {});
+}
+
 /** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
 export function heldComputer(): string | null {
   return made && made.client.state !== 'idle' && made.client.state !== 'closed' ? placeKey('cloud', made.info.team) : null;
@@ -1088,12 +1095,24 @@ export async function reopenLastComputer(): Promise<void> {
   }
 }
 
+/** Resolves once the person's own cloud answers, or turns out not to be there, or after LAUNCH_WAIT_MS. */
+function wireAnswered(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (): void => { clearTimeout(timer); off(); resolve(); };
+    const timer = setTimeout(done, LAUNCH_WAIT_MS);
+    const off = useCloud.subscribe((st) => { if (brainWireOn() || st.view?.brain !== true) done(); });
+  });
+}
+
 async function openLaunchComputer(): Promise<void> {
   let saved: string | null = null;
   try { saved = localStorage.getItem(LAST_COMPUTER_KEY); } catch { /* no storage */ }
   if (activeComputer() !== 'local') return;
-  const view = useCloud.getState().view ?? await loadCloud();
+  let view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
+  // their own cloud is still being asked whether it answers: this computer's bots never show for a moment first, nor
+  // does the chat of its first one open and have it say hello
+  if (!IS_WEB && saved === 'cloud' && view.brain === true && !brainWireOn()) { await wireAnswered(); view = useCloud.getState().view; }
   const target = launchCloud(view, saved, { web: IS_WEB, wire: brainWireOn() });
   if (!target) return;
   // nothing in the way: the person hasn't gone anywhere yet in the moments this took

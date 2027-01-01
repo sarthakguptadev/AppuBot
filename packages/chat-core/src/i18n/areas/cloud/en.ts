@@ -590,6 +590,7 @@ export const en = {
   'bring.back.failed': 'Your bots couldn’t come back',
   'bring.back.stayed': '{name} is still in the cloud',
   'bring.back.busy': '{name} is in the middle of something',
+  'bring.back.asks': '{name} is waiting for your answer',
   // the first visit to a cloud computer
   'cloud.welcome.aria': 'Your cloud computer',
   'cloud.welcome.step': 'Step {at} of {of}',
@@ -1103,6 +1104,11 @@ export const en = {
   'brain.offer.endedWhy': 'Choose a plan to use AppuBot Cloud.',
   'brain.offer.ending': 'Your free week ends in {days}',
   'brain.offer.storage': 'Your cloud storage is full',
+  'brain.offer.chats': 'Your chat storage is full',
+  'brain.offer.computerCredit': 'Your free computer credit is used up',
+  'brain.offer.computerDay': 'Free computers are used up for today',
+  'brain.offer.computers': 'Your plan can’t run more computers at once',
+  'brain.offer.fileMax': 'Files can be up to {size} on your plan',
   'brain.offer.credits': 'Your free credit is used up',
   // Usage Credits (chat-core usageCredits.ts, features/brain/CreditsCard.tsx)
   'credits.title': 'Usage Credits',
