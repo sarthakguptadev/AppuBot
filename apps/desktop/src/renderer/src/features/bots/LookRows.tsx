@@ -3,7 +3,7 @@
  * its colour, each one row across the picker's whole width.
  */
 import { useMemo } from 'react';
-import { BOT_COLORS, type BotAccessory } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, type BotAccessory } from '@appubot/protocol';
 import { botAvatarLook, type BotFigure } from '@appubot/chat-core';
 import { cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -51,7 +51,7 @@ export function ColourRow({ value, onChange }: { value: string; onChange: (color
   const t = useT();
   return (
     <div role="radiogroup" aria-label={t('bots.look.colour')} className="flex w-full shrink-0 items-center justify-between">
-      {BOT_COLORS.map((c) => {
+      {BOT_COLORS.map((c, i) => {
         const on = value.toLowerCase() === c.toLowerCase();
         return (
           <button
@@ -59,7 +59,7 @@ export function ColourRow({ value, onChange }: { value: string; onChange: (color
             type="button"
             role="radio"
             aria-checked={on}
-            aria-label={t('bots.look.colourValue', { color: c })}
+            aria-label={t('bots.look.colourValue', { color: BOT_COLOR_NAMES[i] ?? c })}
             onClick={() => onChange(c)}
             className="ab-press flex h-8 w-8 min-w-0 items-center justify-center rounded-full outline-none"
           >
