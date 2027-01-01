@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
 import type { ComputerEntry } from './computers';
-import { botsHome, listedBots, mayBringBack, oneListOn, oneListed } from './oneList';
+import { botsHome, listedBots, mayBring, mayBringBack, oneListOn, oneListPlaces, oneListed } from './oneList';
 
 const mac = (o: Partial<ComputerEntry> = {}) => ({ key: 'local', kind: 'local', name: 'This Mac', current: false, pending: false, ...o }) as ComputerEntry;
 const cloud = (o: Partial<ComputerEntry> = {}) => ({ key: 'cloud', kind: 'cloud', name: 'AppuBot Cloud', current: true, pending: false, ...o }) as ComputerEntry;
@@ -22,6 +22,22 @@ describe('one list of bots', () => {
     expect(oneListOn(null)).toBe(false);
     expect(oneListOn({ signedIn: true } as CloudAccountView)).toBe(false);
     expect(botsHome({ signedIn: true } as CloudAccountView, Date.now())).toBe('here');
+  });
+  it('is on where the account has the new cloud and still one of today’s computers, and off where it only has that computer', () => {
+    const computer = { state: 'running', computer: { id: 'vm' }, noticeSeq: 0 };
+    const paid = { id: 'acc', status: 'active', subscription: { status: 'active', plan: 'pro' } };
+    const both = { ...NEW, account: paid, computer } as unknown as CloudAccountView;
+    expect(oneListOn(both)).toBe(true);
+    expect(botsHome(both, null)).toBe('account');
+    expect(mayBring(both, null)).toBe(true);
+    expect(oneListed(both, [mac(), cloud()], { home: 'account', botsHere: false }).map((c) => c.key)).toEqual(['cloud']);
+    // no computers button, unless a server of theirs is a place apart
+    expect(oneListPlaces(both, [mac(), cloud()])).toEqual([]);
+    expect(oneListPlaces(both, [mac(), cloud(), cloud({ key: 'server:x', team: 's:x', server: 'online', current: false })]).map((c) => c.key)).toEqual(['cloud', 'server:x']);
+    const only = { signedIn: true, account: paid, computer } as unknown as CloudAccountView;
+    expect(oneListOn(only)).toBe(false);
+    expect(botsHome(only, null)).toBe('here');
+    expect(mayBring(only, null)).toBe(false);
   });
   it('has this computer only while it holds bots of the person’s own', () => {
     const keys = (botsHere: boolean, home: 'account' | 'here') => oneListed(NEW, [mac(), cloud()], { home, botsHere }).map((c) => c.key);

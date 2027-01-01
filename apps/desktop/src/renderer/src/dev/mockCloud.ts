@@ -255,8 +255,8 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
     ...(listed ? { computers: listed } : {}),
     ...(servers ? { servers: { slots: serverSlots(), used: servers.length } } : {}),
     ...(mockBrainState() ? { brain: true } : {}),
-    // `&wire=1`: the new cloud, its bots in the account itself with no computer behind them
-    ...(mockBrainState() && mockWire() ? { brainWire: true, computer: { state: 'none' as const, noticeSeq: 0 } } : {}),
+    // `&wire=1`: the new cloud, its bots in the account itself with no computer behind them (`&old=1`: with one of today's computers still there)
+    ...(mockBrainState() && mockWire() ? { brainWire: true, ...(q().get('old') === '1' ? {} : { computer: { state: 'none' as const, noticeSeq: 0 } }) } : {}),
   };
 }
 

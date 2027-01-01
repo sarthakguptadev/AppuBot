@@ -13,11 +13,14 @@ import type { BrainStatus, CloudAccountView } from '@appubot/protocol';
 import { IS_WEB } from '../../lib/platform';
 import { useBrain } from '../brain/brainStore';
 import { useCloud } from './cloudAccount';
-import { brainOwnView } from './cloudView';
 import type { ComputerEntry } from './computers';
 
-/** The new cloud is on for this account (never guessed: the account says so, also of one its plan has stopped), in the desktop app. */
-export const oneListOn = (view: CloudAccountView | null | undefined): boolean => !IS_WEB && (brainOwnView(view) || (view?.brainHeld === true && !!planPaused(view)));
+/**
+ * The new cloud is on for this account (never guessed: the account says so, also of one its plan has stopped), in the
+ * desktop app. So too where it still has one of today's computers: its bots are the new cloud's all the same, and the
+ * computer itself is in Settings › Account. An account that is only on such a computer has no `brain`.
+ */
+export const oneListOn = (view: CloudAccountView | null | undefined): boolean => !IS_WEB && ((view?.brain === true && view.brainWire === true) || (view?.brainHeld === true && !!planPaused(view)));
 
 const BACK_KEY = 'appubot.botsHere';
 /** the account whose bots the person brought back to this computer: they are here until they are brought again, or a plan runs their cloud */
