@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { LIBRARY_MOVE_MAX, changeFolders, newId, type LibraryFolderChange, type LibraryFolders, type LibraryItem, type MethodResult } from '@appubot/protocol';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { onLibraryFolders } from '../../lib/events';
+import { useDeletedFiles } from '../../lib/deletedFiles';
 import { remember } from '../../lib/remembered';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
@@ -154,6 +155,15 @@ export function useFolders(o: {
     read();
     return onLibraryFolders(() => { read(); live.current.onChanged(); });
   }, [o.connected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a file deleted, here or elsewhere: the folder it was in counts one less
+  const deleted = useDeletedFiles((s) => s.files);
+  const counted = useRef(deleted);
+  useEffect(() => {
+    if (counted.current === deleted) return;
+    counted.current = deleted;
+    if (live.current.connected) read();
+  }, [deleted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useMemo(() => shown?.folders.map((f) => ({ ...f, count: 0, peek: [], ...shown.stats[f.id] })) ?? null, [shown]);
   const byId = useMemo(() => new Map((list ?? []).map((f) => [f.id, f])), [list]);

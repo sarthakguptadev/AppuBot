@@ -404,12 +404,13 @@ export function BotPicker({ open, onClose, anchor, label, bots, counts, align, o
   const names = useBotNames();
   const hits = bots.filter((b) => (names.get(b.id) ?? b.name).toLowerCase().includes(q.trim().toLowerCase()));
   const close = () => { onClose(); setQ(''); };
+  const choose = (id: string) => { close(); onPick(id); };
   return (
     <Popover open={open} onClose={close} anchor={anchor} align={align} label={label} className="w-[260px] p-1.5">
-      <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('library.findBot')} aria-label={t('library.findBot')} className="mb-1" />
+      <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && hits[0]) { e.preventDefault(); choose(hits[0].id); } }} placeholder={t('library.findBot')} aria-label={t('library.findBot')} className="mb-1" />
       <div className="max-h-[300px] overflow-y-auto">
         {hits.map((b) => (
-          <button key={b.id} type="button" onClick={() => { close(); onPick(b.id); }} className={cn(MENU_ITEM, 'text-fg', ROW_HOVER, ROW_PRESS)}>
+          <button key={b.id} type="button" onClick={() => choose(b.id)} className={cn(MENU_ITEM, 'text-fg', ROW_HOVER, ROW_PRESS)}>
             <BotAvatar bot={b} size={16} still />
             <span className="min-w-0 flex-1 truncate">{names.get(b.id) ?? b.name}</span>
             {counts?.get(b.id) ? <span className="text-ui text-muted tabular-nums">{counts.get(b.id)}</span> : null}
