@@ -69,6 +69,8 @@ export function localGateway(): GatewayLike {
   if (!client) throw new GatewayError('not_connected', 'Gateway not initialised');
   return client;
 }
+/** This run of the app on this computer: another one each time it starts, the same for a window opened again. */
+export const localRun = (): string | null => (client instanceof GatewayClient ? client.bootId : null);
 /** The cloud computer's client while there is one (made on first use, closed when not looked at). */
 export function cloudGateway(): GatewayLike | null { return cloud; }
 export function setCloudGateway(c: GatewayLike | null): void {

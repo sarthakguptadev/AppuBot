@@ -32,7 +32,10 @@
  * dev build took it. The sign-ins a build starts ask to come back in its own scheme too (`ownLink`), so a dev build's
  * never ends in the installed app beside it.
  */
-import { resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { app } from 'electron';
 import { marketplaceLink } from '@appubot/protocol';
 import { handleCloudLink } from './cloudLinks';
@@ -201,6 +204,35 @@ function linkInArgv(argv: string[], scheme: string): string | null {
   return null;
 }
 
+/** the AppImage's own entry, so that it never stands in for an installed AppuBot's `appubot.desktop` */
+const APPIMAGE_ENTRY = 'appubot-appimage.desktop';
+
+/** The desktop entry that hands `appubot://` links to the AppImage at `path`. */
+export const appImageEntry = (path: string): string => [
+  '[Desktop Entry]', 'Type=Application', 'Name=AppuBot',
+  // the entry's own quoting: a path may have spaces, and % begins a field of its own
+  `Exec="${path.replace(/[\\"`$]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}" %u`,
+  'NoDisplay=true', `MimeType=x-scheme-handler/${APP_SCHEME};`, '',
+].join('\n');
+
+/**
+ * An AppImage installs nothing, so no desktop entry says it answers `appubot://` and a browser could never hand a
+ * sign-in back to it: it writes one for itself, again when it was moved or updated under another name.
+ */
+export function claimForAppImage(path: string, log: (msg: string) => void, data = process.env.XDG_DATA_HOME || join(homedir(), '.local/share')): void {
+  const dir = join(data, 'applications');
+  const file = join(dir, APPIMAGE_ENTRY);
+  const entry = appImageEntry(path);
+  try {
+    let had = '';
+    try { had = readFileSync(file, 'utf8'); } catch { /* the first time */ }
+    if (had !== entry) { mkdirSync(dir, { recursive: true }); writeFileSync(file, entry); }
+  } catch (e) { log(`deep links: no entry for the AppImage: ${e instanceof Error ? e.message : String(e)}`); return; }
+  execFile('update-desktop-database', [dir], () => {
+    execFile('xdg-mime', ['default', APPIMAGE_ENTRY, `x-scheme-handler/${APP_SCHEME}`], (e) => log(`deep links: ${APP_SCHEME}:// for the AppImage: ${e ? 'failed' : 'done'}`));
+  });
+}
+
 export function registerDeepLinks(log: (msg: string) => void): void {
   const plan = schemePlan(app.isPackaged, process.platform);
   // a dev build is Electron running the app's folder: Windows starts it with that folder and the link
@@ -210,7 +242,9 @@ export function registerDeepLinks(log: (msg: string) => void): void {
     const done = dev ? app.removeAsDefaultProtocolClient(plan.release, dev.path, dev.args) : app.removeAsDefaultProtocolClient(plan.release);
     log(`deep links: ${plan.release}:// given back: ${done ? 'done' : 'failed'}`);
   }
-  if (plan.claim && !isHandler(plan.scheme)) {
+  const appImage = plan.claim && process.platform === 'linux' ? process.env.APPIMAGE : undefined;
+  if (appImage) claimForAppImage(appImage, log);
+  else if (plan.claim && !isHandler(plan.scheme)) {
     const done = dev ? app.setAsDefaultProtocolClient(plan.scheme, dev.path, dev.args) : app.setAsDefaultProtocolClient(plan.scheme);
     log(`deep links: ${plan.scheme}:// taken: ${done ? 'done' : 'failed'}`);
   }

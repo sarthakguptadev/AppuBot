@@ -356,6 +356,8 @@ export default {
   'cloud.signIn.desc': 'Через Google, Apple или email, в браузере. Ботам на этом компьютере аккаунт не нужен.',
   'cloud.signIn.openAgain': 'Открыть снова',
   'cloud.signIn.button': 'Войти',
+  'cloud.signIn.here': 'Теперь AppuBot нужен бесплатный аккаунт. Ваши боты и чаты на этом компьютере и останутся на нём.',
+  'cloud.signIn.skip': 'Продолжить без входа',
   'cloud.stateNotice.onHold': 'Платёж приостановлен',
   'cloud.stateNotice.pastDue': 'Последний платёж не прошёл',
   'cloud.stateNotice.pastDue.detail': 'Ваш компьютер AppuBot пока работает. Обновите карту, чтобы так и оставалось.',

@@ -4,6 +4,8 @@ import { siteUrl } from '@appubot/protocol';
 /** the site's terms and privacy policy (setup's welcome links them) */
 export const TERMS_URL = siteUrl('/terms');
 export const PRIVACY_URL = siteUrl('/privacy');
+/** the site's page to write to us */
+export const CONTACT_URL = siteUrl('/contact');
 
 /** AppuBot's X account (the same as the website's). */
 export const X_HANDLE = '@appudotbot';

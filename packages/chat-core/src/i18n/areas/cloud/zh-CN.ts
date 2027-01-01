@@ -323,6 +323,8 @@ export default {
   'cloud.signIn.desc': '在浏览器中使用 Google、Apple 或邮箱登录。这台电脑上的机器人无需账户。',
   'cloud.signIn.openAgain': '再次打开',
   'cloud.signIn.button': '登录',
+  'cloud.signIn.here': 'AppuBot 现在需要一个免费账户。你的机器人和聊天都在这台电脑上，并会一直保留。',
+  'cloud.signIn.skip': '不登录，继续使用',
   'cloud.stateNotice.onHold': '付款已暂停',
   'cloud.stateNotice.pastDue': '上次付款未成功',
   'cloud.stateNotice.pastDue.detail': '你的 AppuBot 电脑目前仍在工作。请更新银行卡以保持运行。',

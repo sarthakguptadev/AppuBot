@@ -9,9 +9,11 @@ const h = vi.hoisted(() => ({
   handlers: new Set<string>(),
   taken: [] as string[],
   given: [] as string[],
+  ran: [] as string[],
   listeners: new Map<string, (...args: unknown[]) => void>(),
 }));
 
+vi.mock('node:child_process', async (real) => ({ ...(await real<object>()), execFile: (file: string, args: string[], done: (e: null) => void) => { h.ran.push([file, ...args].join(' ')); done(null); } }));
 vi.mock('electron', () => ({
   app: {
     isReady: () => h.ready,
@@ -274,5 +276,26 @@ describe('registering the scheme', async () => {
     h.listeners.get('second-instance')!({}, ['AppuBot.exe', '--flag', 'appubot://marketplace/add?skill=pdf']);
     h.listeners.get('second-instance')!({}, ['AppuBot.exe', 'appubot-dev://marketplace/add?skill=pdf']);
     expect(h.sent).toEqual([{ channel: 'appubot:navigate', payload: { to: 'marketplace', id: 'skill:pdf' } }]);
+  });
+});
+
+describe('an AppImage', async () => {
+  const { appImageEntry, claimForAppImage } = await import('./deeplinks');
+  it('writes the entry that hands its links back to it, and again once it has moved', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const data = mkdtempSync(join(tmpdir(), 'appimage-'));
+    const entry = () => readFileSync(join(data, 'applications/appubot-appimage.desktop'), 'utf8');
+    claimForAppImage('/home/me/AppuBot-x86_64.AppImage', () => undefined, data);
+    expect(entry()).toContain('Exec="/home/me/AppuBot-x86_64.AppImage" %u\n');
+    expect(entry()).toContain('MimeType=x-scheme-handler/appubot;\n');
+    expect(h.ran).toEqual([`update-desktop-database ${join(data, 'applications')}`, 'xdg-mime default appubot-appimage.desktop x-scheme-handler/appubot']);
+    claimForAppImage('/home/me/My apps/AppuBot.AppImage', () => undefined, data);
+    expect(entry()).toContain('Exec="/home/me/My apps/AppuBot.AppImage" %u\n');
+    rmSync(data, { recursive: true });
+  });
+  it('quotes what a path may have in it', () => {
+    expect(appImageEntry('/a/100%/$b "c"')).toContain('Exec="/a/100%%/\\\\$b \\\\"c\\\\"" %u');
   });
 });

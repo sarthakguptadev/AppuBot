@@ -334,6 +334,8 @@ export default {
   'cloud.signIn.desc': 'Con Google, Apple o tu correo, en tu navegador. Los bots de este ordenador nunca necesitan cuenta.',
   'cloud.signIn.openAgain': 'Abrir otra vez',
   'cloud.signIn.button': 'Iniciar sesión',
+  'cloud.signIn.here': 'AppuBot ahora necesita una cuenta gratuita. Tus bots y chats están en este ordenador y se quedan en él.',
+  'cloud.signIn.skip': 'Seguir sin iniciar sesión',
   'cloud.stateNotice.onHold': 'Pago retenido',
   'cloud.stateNotice.pastDue': 'El último pago no se completó',
   'cloud.stateNotice.pastDue.detail': 'Tu ordenador AppuBot sigue funcionando por ahora. Actualiza tu tarjeta para que siga así.',

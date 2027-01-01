@@ -412,6 +412,8 @@ export const en = {
   'cloud.signIn.desc': 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.',
   'cloud.signIn.openAgain': 'Open again',
   'cloud.signIn.button': 'Sign in',
+  'cloud.signIn.here': 'AppuBot now needs a free account. Your bots and chats are on this computer and stay there.',
+  'cloud.signIn.skip': 'Go on without signing in',
   // the notice above the cloud chat’s composer
   'cloud.stateNotice.onHold': 'Payment on hold',
   'cloud.stateNotice.pastDue': 'The last payment didn’t go through',

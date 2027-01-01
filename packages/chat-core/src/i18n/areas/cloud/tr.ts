@@ -334,6 +334,8 @@ export default {
   'cloud.signIn.desc': 'Tarayıcınızda Google, Apple ya da e-postanızla. Bu bilgisayardaki botlar hiçbir zaman hesap gerektirmez.',
   'cloud.signIn.openAgain': 'Yeniden aç',
   'cloud.signIn.button': 'Oturum aç',
+  'cloud.signIn.here': 'AppuBot artık ücretsiz bir hesap gerektiriyor. Botlarınız ve sohbetleriniz bu bilgisayarda ve burada kalır.',
+  'cloud.signIn.skip': 'Oturum açmadan devam et',
   'cloud.stateNotice.onHold': 'Ödeme askıda',
   'cloud.stateNotice.pastDue': 'Son ödeme geçmedi',
   'cloud.stateNotice.pastDue.detail': 'AppuBot bilgisayarınız şimdilik çalışmaya devam ediyor. Böyle kalması için kartınızı güncelleyin.',

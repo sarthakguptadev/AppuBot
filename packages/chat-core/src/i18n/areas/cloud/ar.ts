@@ -378,6 +378,8 @@ export default {
   'cloud.signIn.desc': 'باستخدام Google أو Apple أو بريدك الإلكتروني، في متصفحك. البوتات على هذا الكمبيوتر لا تحتاج إلى حساب أبدًا.',
   'cloud.signIn.openAgain': 'فتح مجددًا',
   'cloud.signIn.button': 'تسجيل الدخول',
+  'cloud.signIn.here': 'يحتاج AppuBot الآن إلى حساب مجاني. بوتاتك ومحادثاتك على هذا الكمبيوتر وستبقى عليه.',
+  'cloud.signIn.skip': 'المتابعة بدون تسجيل الدخول',
   'cloud.stateNotice.onHold': 'الدفع معلّق',
   'cloud.stateNotice.pastDue': 'لم تتم الدفعة الأخيرة',
   'cloud.stateNotice.pastDue.detail': 'يواصل كمبيوتر AppuBot الخاص بك العمل حاليًا. حدّث بطاقتك ليبقى كذلك.',

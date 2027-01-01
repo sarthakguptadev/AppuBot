@@ -323,6 +323,8 @@ export default {
   'cloud.signIn.desc': 'Dengan Google, Apple, atau email Anda, di browser. Bot di komputer ini tidak pernah butuh akun.',
   'cloud.signIn.openAgain': 'Buka lagi',
   'cloud.signIn.button': 'Masuk',
+  'cloud.signIn.here': 'AppuBot kini memerlukan akun gratis. Bot dan obrolan Anda ada di komputer ini dan tetap di sini.',
+  'cloud.signIn.skip': 'Lanjutkan tanpa masuk',
   'cloud.stateNotice.onHold': 'Pembayaran ditahan',
   'cloud.stateNotice.pastDue': 'Pembayaran terakhir tidak berhasil',
   'cloud.stateNotice.pastDue.detail': 'Komputer AppuBot Anda tetap bekerja untuk saat ini. Perbarui kartu Anda agar tetap begitu.',

@@ -323,6 +323,8 @@ export default {
   'cloud.signIn.desc': 'Bằng Google, Apple hoặc email của bạn, trong trình duyệt. Bot trên máy tính này không bao giờ cần tài khoản.',
   'cloud.signIn.openAgain': 'Mở lại',
   'cloud.signIn.button': 'Đăng nhập',
+  'cloud.signIn.here': 'AppuBot giờ cần một tài khoản miễn phí. Bot và cuộc trò chuyện của bạn nằm trên máy tính này và vẫn ở đó.',
+  'cloud.signIn.skip': 'Tiếp tục mà không đăng nhập',
   'cloud.stateNotice.onHold': 'Thanh toán bị tạm giữ',
   'cloud.stateNotice.pastDue': 'Lần thanh toán gần nhất không thành công',
   'cloud.stateNotice.pastDue.detail': 'Máy tính AppuBot của bạn vẫn đang làm việc. Hãy cập nhật thẻ để giữ nguyên như vậy.',

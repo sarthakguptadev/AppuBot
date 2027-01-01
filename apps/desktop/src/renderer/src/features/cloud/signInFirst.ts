@@ -3,9 +3,15 @@
  * nobody is signed in on this computer, the window shows its sign-in screen (SignInGate.tsx) in place of setup or the
  * app. Off (the field absent: the switch off, or a backend from before), nothing changes. Someone signed in never sees
  * it. The last answer is kept, so a launch that can't reach the backend still asks once the switch was seen on.
+ *
+ * Someone who already uses the app on this computer is never taken from what is on screen: a run of the app that
+ * opened stays open until it ends, and the next one asks. Only logging out asks at once. With the backend out of
+ * reach there is no signing in, so the screen also lets them on for this run.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
 import type { CloudAccountView } from '@appubot/protocol';
+import { localRun } from '../../lib/gateway';
 import { IS_WEB } from '../../lib/platform';
 import { useCloud } from './cloudAccount';
 
@@ -44,6 +50,17 @@ function readRemembered(): boolean {
   try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
 }
 
+const RUN_KEY = 'appubot:openRun';
+/** the run of the app that is open to someone signed out (kept: its window may be closed and opened again) */
+const useOpenRun = create<{ run: string | null }>()(() => ({ run: (() => { try { return localStorage.getItem(RUN_KEY); } catch { return null; } })() }));
+function openRun(run: string | null): void {
+  if (useOpenRun.getState().run === run) return;
+  useOpenRun.setState({ run });
+  try { if (run) localStorage.setItem(RUN_KEY, run); else localStorage.removeItem(RUN_KEY); } catch { /* no storage: for this window */ }
+}
+/** Go on without signing in, until the app is started again. */
+export const openForNow = (): void => openRun(localRun());
+
 let gated = false;
 /** the sign-in screen is up: links and menu items that would open something wait (App.tsx) */
 export const signInGated = (): boolean => gated;
@@ -66,7 +83,19 @@ export function useSignInGate(hydrated: boolean, onboarded: boolean): GateState 
     setRemembered(said);
     try { if (said) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* no storage */ }
   }, [said]);
-  const state = gateState({ asks: BUILD_ASKS_SIGN_IN, supported, view, remembered, onboarded, waited });
+  const asked = gateState({ asks: BUILD_ASKS_SIGN_IN, supported, view, remembered, onboarded, waited });
+  const run = hydrated ? localRun() : null;
+  const open = useOpenRun((s) => !!run && s.run === run);
+  const was = useRef(false);
+  const signedIn = !!view?.signedIn;
+  // logged out by the person (a session that ended by itself says why): asked now
+  const loggedOut = was.current && !!view && !signedIn && !view.error;
+  useEffect(() => {
+    was.current = signedIn;
+    if (loggedOut) openRun(null);
+    else if (onboarded && run && asked === 'open') openRun(run);
+  }, [asked, loggedOut, onboarded, run, signedIn]);
+  const state = asked === 'sign-in' && open && !loggedOut ? 'open' : asked;
   gated = state !== 'open';
   return state;
 }

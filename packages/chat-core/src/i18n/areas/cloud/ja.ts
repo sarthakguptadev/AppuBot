@@ -323,6 +323,8 @@ export default {
   'cloud.signIn.desc': 'ブラウザで、Google、Apple、またはメールアドレスを使います。このコンピュータのボットにアカウントは必要ありません。',
   'cloud.signIn.openAgain': 'もう一度開く',
   'cloud.signIn.button': 'サインイン',
+  'cloud.signIn.here': 'AppuBot には無料のアカウントが必要になりました。ボットとチャットはこのコンピュータにあり、そのまま残ります。',
+  'cloud.signIn.skip': 'サインインせずに続ける',
   'cloud.stateNotice.onHold': '支払い保留中',
   'cloud.stateNotice.pastDue': '前回の支払いが完了しませんでした',
   'cloud.stateNotice.pastDue.detail': 'AppuBotコンピュータは今のところ動作を続けています。このまま使い続けるにはカードを更新してください。',

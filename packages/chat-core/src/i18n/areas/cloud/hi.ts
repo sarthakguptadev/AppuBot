@@ -334,6 +334,8 @@ export default {
   'cloud.signIn.desc': 'अपने ब्राउज़र में Google, Apple या अपने ईमेल से। इस कंप्यूटर के बॉट को कभी खाते की ज़रूरत नहीं होती।',
   'cloud.signIn.openAgain': 'फिर से खोलें',
   'cloud.signIn.button': 'साइन इन करें',
+  'cloud.signIn.here': 'AppuBot के लिए अब एक मुफ़्त खाता चाहिए। आपके बॉट और चैट इसी कंप्यूटर पर हैं और यहीं रहेंगे।',
+  'cloud.signIn.skip': 'साइन इन किए बिना जारी रखें',
   'cloud.stateNotice.onHold': 'भुगतान होल्ड पर',
   'cloud.stateNotice.pastDue': 'पिछला भुगतान नहीं हो पाया',
   'cloud.stateNotice.pastDue.detail': 'आपका AppuBot कंप्यूटर अभी काम कर रहा है। इसे ऐसे ही चलता रखने के लिए अपना कार्ड अपडेट करें।',

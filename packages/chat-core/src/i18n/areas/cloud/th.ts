@@ -323,6 +323,8 @@ export default {
   'cloud.signIn.desc': 'ด้วย Google, Apple หรืออีเมลของคุณ ในเบราว์เซอร์ บอทบนคอมพิวเตอร์เครื่องนี้ไม่ต้องใช้บัญชี',
   'cloud.signIn.openAgain': 'เปิดอีกครั้ง',
   'cloud.signIn.button': 'ลงชื่อเข้าใช้',
+  'cloud.signIn.here': 'ตอนนี้ AppuBot ต้องใช้บัญชีฟรี บอทและแชทของคุณอยู่บนคอมพิวเตอร์เครื่องนี้และจะยังอยู่ที่นี่',
+  'cloud.signIn.skip': 'ใช้ต่อโดยไม่ลงชื่อเข้าใช้',
   'cloud.stateNotice.onHold': 'การชำระเงินถูกระงับ',
   'cloud.stateNotice.pastDue': 'การชำระเงินครั้งล่าสุดไม่สำเร็จ',
   'cloud.stateNotice.pastDue.detail': 'คอมพิวเตอร์ AppuBot ของคุณยังทำงานอยู่ในตอนนี้ อัปเดตบัตรเพื่อให้เป็นอย่างนี้ต่อไป',
