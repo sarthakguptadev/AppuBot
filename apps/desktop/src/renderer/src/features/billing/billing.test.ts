@@ -283,6 +283,17 @@ describe('Billing', async () => {
       expect(plansBought(true, { kind: 'buy' })).toBe(false);
     });
 
+    it('a plan that ended, with no subscription left on the account, says until when its bots and files are kept', async () => {
+      const base = await mockView('no-plan');
+      cloudState.view = { ...base, teams: [], computer: undefined, account: { ...base.account!, status: 'ended', plan: 'starter', subscription: undefined, exportUntil: Date.now() + 86_400_000 } } as never;
+      const html = draw(createElement(BillingView));
+      expect(html).toMatch(/kept until .+ then deleted/);
+      expect(html).toContain('Ended');
+      expect(html).not.toContain('This computer');
+      find(/^See plans$/).click();
+      expect(getState().plans).toEqual({ kind: 'auto' });
+    });
+
     it('Manage billing and Cancel plan open the billing page', async () => {
       cloudState.view = { ...(await mockView('running')), teams: [] };
       draw(createElement(BillingView));
