@@ -13,6 +13,8 @@ export interface FilePaceOptions {
   windowMs?: number;
   /** how long to wait after a refusal that doesn't say */
   blockedMs?: number;
+  /** the longest wait after a refusal, whatever it says */
+  longestMs?: number;
   /** how many times one is tried */
   tries?: number;
   now?: () => number;
@@ -22,13 +24,14 @@ export interface FilePaceOptions {
 export interface SharedStarts { read(): number[]; write(starts: number[]): void }
 
 /** An answer that says the address asked too often: how long to wait (0: it doesn't say), or null for any other answer. */
-export type Refused<T> = (answer: { value: T } | { error: unknown }) => number | null;
+export type Refused<T> = (answer: { value: T } | { error: unknown }) => number | null | Promise<number | null>;
 
 export class FilePace {
   private readonly atOnce: number;
   private readonly most: number;
   private readonly windowMs: number;
   private readonly blockedMs: number;
+  private readonly longestMs: number;
   private readonly tries: number;
   private readonly now: () => number;
   private waiting: Array<() => void> = [];
@@ -43,6 +46,7 @@ export class FilePace {
     this.most = o.most ?? 30;
     this.windowMs = o.windowMs ?? 10_000;
     this.blockedMs = o.blockedMs ?? 11_000;
+    this.longestMs = o.longestMs ?? 15_000;
     this.tries = o.tries ?? 4;
     this.now = o.now ?? Date.now;
   }
@@ -55,9 +59,9 @@ export class FilePace {
       await this.turn();
       let answer: { value: T } | { error: unknown };
       try { answer = { value: await ask() }; } catch (error) { answer = { error }; }
+      const wait = await refused(answer);
       this.going--;
-      const wait = refused(answer);
-      if (wait !== null) this.blockedUntil = Math.max(this.blockedUntil, this.now() + (wait || this.blockedMs));
+      if (wait !== null) this.blockedUntil = Math.max(this.blockedUntil, this.now() + Math.min(wait || this.blockedMs, this.longestMs));
       this.next();
       if (wait !== null && left > 1) continue;
       if ('error' in answer) throw answer.error;
@@ -87,5 +91,12 @@ export class FilePace {
 /** one for the whole app: the limit is the address's, whichever account's files are asked for */
 export const filePace = new FilePace();
 
-/** A fetch's answer, as `FilePace.run` reads it. */
-export const refusedResponse: Refused<Response> = (a) => ('value' in a && a.value.status === 429 ? (Number(a.value.headers.get('retry-after')) || 0) * 1000 : null);
+/**
+ * A fetch's answer, as `FilePace.run` reads it. Only the address being shut out counts: a 429 of the cloud's own, such
+ * as too many uploads this hour (`{ error: { code, message } }`), is for the person to read and holds nothing else up.
+ */
+export const refusedResponse: Refused<Response> = async (a) => {
+  if (!('value' in a) || a.value.status !== 429) return null;
+  const said = await a.value.clone().json().catch(() => null) as { error?: { code?: unknown } } | null;
+  return typeof said?.error?.code === 'string' ? null : (Number(a.value.headers.get('retry-after')) || 0) * 1000;
+};

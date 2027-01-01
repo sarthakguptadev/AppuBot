@@ -72,6 +72,30 @@ describe('the pace of the cloud’s files', () => {
     await expect(pace.run(async () => { throw new Error('offline'); }, refusedResponse)).rejects.toThrow('offline');
   });
 
+  test('the cloud’s own 429 comes back at once, as it was, and holds nothing else up', async () => {
+    const pace = new FilePace({ atOnce: 1 });
+    let asked = 0;
+    const own = { error: { code: 'rate_limited', message: 'You’ve uploaded a lot of files this hour. Try again in 60 minutes.' } };
+    const upload = pace.run(async () => { asked++; return Response.json(own, { status: 429, headers: { 'retry-after': '3600' } }); }, refusedResponse);
+    const picture = pace.run(async () => new Response('picture'), refusedResponse);
+    await vi.advanceTimersByTimeAsync(0);
+    const answer = await upload;
+    expect(answer.status).toBe(429);
+    expect(await answer.json()).toEqual(own);
+    expect(asked).toBe(1);
+    expect(await (await picture).text()).toBe('picture');
+  });
+
+  test('an address shut out waits and is asked again, never longer than a little while', async () => {
+    const pace = new FilePace();
+    const answers = [new Response('error code: 1015', { status: 429, headers: { 'retry-after': '3600' } }), new Response('picture')];
+    const got = pace.run(async () => answers.shift()!, refusedResponse).then((r) => r.text());
+    await vi.advanceTimersByTimeAsync(14_900);
+    expect(answers).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await got).toBe('picture');
+  });
+
   test('a page opened again, and another tab, count what was asked before', async () => {
     const { s, ask } = cloud();
     let kept: number[] = [];
