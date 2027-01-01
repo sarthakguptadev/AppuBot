@@ -409,7 +409,7 @@ export const en = {
   'cloud.signIn.waiting': 'Finish signing in in your browser',
   'cloud.signIn.title': 'Sign in to AppuBot',
   'cloud.signIn.waiting.desc': 'Continue with Google, Apple or your email there. AppuBot comes back here by itself.',
-  'cloud.signIn.desc': 'With Google, Apple or your email, in your browser.',
+  'cloud.signIn.desc': 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.',
   'cloud.signIn.openAgain': 'Open again',
   'cloud.signIn.button': 'Sign in',
   // the notice above the cloud chat’s composer
@@ -847,7 +847,7 @@ export const en = {
   // a tag beside the demo bot’s name
   'onboarding.demo.tag': 'Demo',
   'onboarding.demo.working': 'Working',
-  'onboarding.demo.noAccount': 'Free on your computer',
+  'onboarding.demo.noAccount': 'No account needed',
   'onboarding.demo.note': 'This is a demo. The replies are written in advance and nothing leaves this {machine}. Real bots work on this {machine} or on a cloud computer.',
   'onboarding.demo.askAria': 'Ask: {ask}',
   'onboarding.demo.placeholder': 'Message {name} (demo)',
