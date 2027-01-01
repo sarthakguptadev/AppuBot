@@ -326,8 +326,6 @@ export default {
   'cloud.paywall.more': 'একজন বেশি',
   'cloud.paywall.billing': 'বিলিং',
   'cloud.paywall.planAria': '{name} প্ল্যান',
-  'cloud.paywall.currentPlan': 'বর্তমান প্ল্যান',
-  'cloud.paywall.yourPlan': 'আপনার প্ল্যান',
   'cloud.signIn.waiting': 'আপনার ব্রাউজারে সাইন ইন শেষ করুন',
   'cloud.signIn.title': 'AppuBot-এ সাইন ইন করুন',
   'cloud.signIn.waiting.desc': 'সেখানে Google, Apple বা আপনার ইমেইল দিয়ে চালিয়ে যান। AppuBot নিজে থেকেই এখানে ফিরে আসে।',

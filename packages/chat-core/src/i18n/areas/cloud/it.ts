@@ -326,8 +326,6 @@ export default {
   'cloud.paywall.more': 'Una persona in più',
   'cloud.paywall.billing': 'Fatturazione',
   'cloud.paywall.planAria': 'Piano {name}',
-  'cloud.paywall.currentPlan': 'Piano attuale',
-  'cloud.paywall.yourPlan': 'Il tuo piano',
   'cloud.signIn.waiting': 'Completa l’accesso nel browser',
   'cloud.signIn.title': 'Accedi ad AppuBot',
   'cloud.signIn.waiting.desc': 'Continua lì con Google, Apple o la tua email. AppuBot torna qui da solo.',

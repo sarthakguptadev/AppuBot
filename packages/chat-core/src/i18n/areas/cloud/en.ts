@@ -402,9 +402,6 @@ export const en = {
   'cloud.paywall.billing': 'Billing',
   // a plan card’s label for screen readers; {name} is the plan’s name, like “Pro”
   'cloud.paywall.planAria': '{name} plan',
-  'cloud.paywall.currentPlan': 'Current plan',
-  // the Free card’s button
-  'cloud.paywall.yourPlan': 'Your plan',
   // sign in (Settings › Account and Billing)
   'cloud.signIn.waiting': 'Finish signing in in your browser',
   'cloud.signIn.title': 'Sign in to AppuBot',

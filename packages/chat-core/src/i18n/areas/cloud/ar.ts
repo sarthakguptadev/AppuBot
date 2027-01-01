@@ -370,8 +370,6 @@ export default {
   'cloud.paywall.more': 'شخص إضافي',
   'cloud.paywall.billing': 'الفوترة',
   'cloud.paywall.planAria': 'خطة {name}',
-  'cloud.paywall.currentPlan': 'الخطة الحالية',
-  'cloud.paywall.yourPlan': 'خطتك',
   'cloud.signIn.waiting': 'أكمل تسجيل الدخول في متصفحك',
   'cloud.signIn.title': 'تسجيل الدخول إلى AppuBot',
   'cloud.signIn.waiting.desc': 'تابع باستخدام Google أو Apple أو بريدك الإلكتروني هناك. يعود AppuBot إلى هنا تلقائيًا.',

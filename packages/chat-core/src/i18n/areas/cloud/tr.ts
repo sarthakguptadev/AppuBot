@@ -326,8 +326,6 @@ export default {
   'cloud.paywall.more': 'Bir kişi fazla',
   'cloud.paywall.billing': 'Faturalandırma',
   'cloud.paywall.planAria': '{name} planı',
-  'cloud.paywall.currentPlan': 'Mevcut plan',
-  'cloud.paywall.yourPlan': 'Planınız',
   'cloud.signIn.waiting': 'Oturum açmayı tarayıcınızda tamamlayın',
   'cloud.signIn.title': 'AppuBot’ta oturum açın',
   'cloud.signIn.waiting.desc': 'Orada Google, Apple ya da e-postanızla devam edin. AppuBot buraya kendiliğinden döner.',

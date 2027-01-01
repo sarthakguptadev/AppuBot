@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': 'Thêm một người',
   'cloud.paywall.billing': 'Thanh toán',
   'cloud.paywall.planAria': 'Gói {name}',
-  'cloud.paywall.currentPlan': 'Gói hiện tại',
-  'cloud.paywall.yourPlan': 'Gói của bạn',
   'cloud.signIn.waiting': 'Hoàn tất đăng nhập trong trình duyệt',
   'cloud.signIn.title': 'Đăng nhập vào AppuBot',
   'cloud.signIn.waiting.desc': 'Tiếp tục bằng Google, Apple hoặc email của bạn ở đó. AppuBot sẽ tự quay lại đây.',

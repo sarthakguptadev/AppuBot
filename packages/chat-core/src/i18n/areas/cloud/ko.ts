@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': '1명 늘리기',
   'cloud.paywall.billing': '결제 주기',
   'cloud.paywall.planAria': '{name} 요금제',
-  'cloud.paywall.currentPlan': '현재 요금제',
-  'cloud.paywall.yourPlan': '내 요금제',
   'cloud.signIn.waiting': '브라우저에서 로그인을 마치세요',
   'cloud.signIn.title': 'AppuBot에 로그인',
   'cloud.signIn.waiting.desc': '그곳에서 Google, Apple 또는 이메일로 계속하세요. AppuBot이 자동으로 여기로 돌아옵니다.',

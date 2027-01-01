@@ -14,8 +14,8 @@ import { StepShell } from './StepShell';
 export interface PlanPick { plan: CloudPlanId; interval: CloudInterval; members?: number }
 
 /**
- * Setup's plans: the one paywall (features/cloud/Paywall.tsx, the site's cards), with its Free card as the way on
- * with this computer. Picking a plan signs in first where needed and opens its checkout in the browser (`buyCloud`);
+ * Setup's plans: the one paywall (features/cloud/Paywall.tsx, the site's cards), with the way on with this computer as
+ * the button under them. Picking a plan signs in first where needed and opens its checkout in the browser (`buyCloud`);
  * the next screen follows it from there. A team's invitation is answered here too.
  */
 export function PlansStep({ stage, onPicked, onOwn, onBack }: {
@@ -74,7 +74,6 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
           soldOut={cloudPhase(view) === 'sold-out'}
           loadingId={asking && (busy.checkout || busy.signIn) ? asking : null}
           onPick={(c, interval, members) => void pick(c.id as CloudPlanId, interval, members)}
-          onFree={onOwn} freeLabel={own}
         />
       ) : (
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">

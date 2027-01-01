@@ -1,10 +1,10 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  cloudText, contactPill, customCard, freeCard, paywallIntervalLabel, paywallKindLabel,
+  cloudText, contactPill, customCard, paywallIntervalLabel, paywallKindLabel,
   clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
   type CurrentPlan, type PaywallMode, type PaywallCell, type PaywallIcon, type PaywallKind, type PlanGroup, type TrialPriceLine,
 } from '@appubot/chat-core';
-import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudCatalog, type CloudInterval } from '@appubot/protocol';
+import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
 import {
   Check, Cloud, Cpu, Database, Download, InfinityIcon, KeyRound, Laptop, LayoutGrid, Minus, MoonStar, Plus, Send, ShieldCheck, Smartphone, Sparkles, Tag, Users, Zap,
@@ -21,7 +21,7 @@ import { soldOutText } from './names';
  * chat-core `paywall.ts` exactly as the backend's account page draws them (`paywallView` for the cells, `paywallCss`
  * for the site's classes, colours, type and breakpoints, Geist as the site sets it). The control row (Personal | Work
  * at the left; "− 1 person +", whose steps across 1 and 2 switch Personal and Work, and Monthly | Yearly "2 months
- * free" at the right), then the cards in one row: Free first on Personal, Custom last on Work, Pro's or Scale's with
+ * free" at the right), then the cards in one row: the plans one can buy (the site's Free card isn't here: nobody picks it in the app), Custom last on Work, Pro's or Scale's with
  * the stronger edge and the filled button; each with its price, its big AI figure, "Everything in …, and:" and its
  * rows in groups. Every price is the backend's catalog. On a plan with the trial (`CloudCatalog.trialPlans`), a first
  * plan's card leads with "$1 for 3 days, then $19/mo" and its button reads "Start for $1" (a free trial's: "Start
@@ -52,7 +52,7 @@ const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-di
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
 .pw[data-center] .pw-controls{justify-content:center}`;
 
-export function PlanCards({ view, choice, layout = 'row', centered, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, extra }: {
+export function PlanCards({ view, choice, layout = 'row', centered, mode, current, soldOut, blocked, loadingId, onPick, extra }: {
   view: CloudAccountView;
   choice: PlanChoice;
   /** `row`: one row at every width, shrinking (first-run setup); `site`: laid out as the site's /pricing lays them out, the whole row
@@ -61,7 +61,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
   /** the controls centred over the cards (the Plans screen) */
   centered?: boolean;
   /**
-   * `buy`: no plan yet (the Personal | Work switch, Free first); `personal`: changing one's own plan; `team`: a team's
+   * `buy`: no plan yet (the Personal | Work switch); `personal`: changing one's own plan; `team`: a team's
    * (the stepper is its seats); `add`: one more computer for someone with a plan (the personal plans, each button
    * "Add Starter", no trial)
    */
@@ -72,9 +72,6 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
   blocked?: string;
   loadingId?: string | null;
   onPick: (card: PaywallCell, interval: CloudInterval, members: number) => void;
-  /** first-run setup: the Free card's button goes on with this computer (`freeLabel`); elsewhere it only says "Your plan" */
-  onFree?: () => void;
-  freeLabel?: string;
   /** one more card after the plans' (Add a computer's Your own server: `OfferCell`) */
   extra?: ReactNode;
 }) {
@@ -119,8 +116,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
       </div>
 
       <div className="pw-grid">
-        <div className="pw-cols" data-cols={Math.min(4, v.columns + (extra ? 1 : 0))}>
-          {v.free ? <FreeCell catalog={view.catalog} onPick={onFree} label={freeLabel} /> : null}
+        <div className="pw-cols" data-cols={Math.min(4, v.cells.length + (v.custom ? 1 : 0) + (extra ? 1 : 0))}>
           {v.cells.map((c) => (
             <Cell
               key={c.id}
@@ -289,21 +285,6 @@ export function OfferCards({ children }: { children: ReactNode }) {
       <style>{STYLE}</style>
       <div className="pw-grid"><div className="pw-cols max-w-[320px]" data-cols={1}>{children}</div></div>
     </div>
-  );
-}
-
-/** Free, the first card of the Personal row: bots on this computer, on the AI plan you already have. The person's plan until they pick another. */
-function FreeCell({ catalog, onPick, label }: { catalog: CloudCatalog | undefined; onPick?: (() => void) | undefined; label?: string | undefined }) {
-  const t = useT();
-  const free = freeCard(catalog);
-  return (
-    <Cell
-      name={free.name}
-      badge={t('cloud.paywall.currentPlan')}
-      price={<Price price={free.price} per={free.per} sub={free.sub} />}
-      cta={<button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : t('cloud.paywall.yourPlan')}</button>}
-      groups={free.groups}
-    />
   );
 }
 

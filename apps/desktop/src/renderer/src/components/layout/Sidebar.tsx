@@ -20,6 +20,7 @@ import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { HeardCard } from '../../features/onboarding/HeardCard';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
+import { FreeWeekLine } from '../../features/brain/FreeWeekLine';
 import gmailLogo from '../../assets/app-logos/gmail.svg';
 import slackLogo from '../../assets/app-logos/slack.svg';
 import notionLogo from '../../assets/app-logos/notion.svg';
@@ -910,6 +911,8 @@ export function Sidebar() {
           {/* + opens a menu: a new bot or a new group (a group still starts from a bot's menu too, Make a group) */}
           <NewMenu />
         </div>
+
+        {narrow && tab === 'bots' ? <FreeWeekLine /> : null}
 
         {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (

@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': 'Tambah satu orang',
   'cloud.paywall.billing': 'Tagihan',
   'cloud.paywall.planAria': 'Paket {name}',
-  'cloud.paywall.currentPlan': 'Paket saat ini',
-  'cloud.paywall.yourPlan': 'Paket Anda',
   'cloud.signIn.waiting': 'Selesaikan proses masuk di browser Anda',
   'cloud.signIn.title': 'Masuk ke AppuBot',
   'cloud.signIn.waiting.desc': 'Lanjutkan dengan Google, Apple, atau email Anda di sana. AppuBot kembali ke sini dengan sendirinya.',

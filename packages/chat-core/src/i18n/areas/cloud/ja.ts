@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': '1人増やす',
   'cloud.paywall.billing': '支払いサイクル',
   'cloud.paywall.planAria': '{name}プラン',
-  'cloud.paywall.currentPlan': '現在のプラン',
-  'cloud.paywall.yourPlan': 'あなたのプラン',
   'cloud.signIn.waiting': 'ブラウザでサインインを完了してください',
   'cloud.signIn.title': 'AppuBotにサインイン',
   'cloud.signIn.waiting.desc': 'そこでGoogle、Apple、またはメールアドレスで続行してください。AppuBotは自動でここに戻ります。',

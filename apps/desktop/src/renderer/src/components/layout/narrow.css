@@ -101,6 +101,10 @@ html[data-narrow] .team-row > :nth-child(4) { grid-area: 1 / 3; }
 html[data-narrow] .team-row > :nth-child(4) button { position: relative; }
 html[data-narrow] .team-row > :nth-child(4) button::after { content: ''; position: absolute; inset: -8px; }
 
+/* Choose a plan: the phone app's page, its ✕ under the notch and its button over the home bar */
+.phone-plans-top { height: calc(54px + env(safe-area-inset-top, 0px)); padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
+.phone-plans-foot { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 16px) + 2px); }
+
 /* the rail pages: the full width under the notch */
 html[data-narrow] .page-frame > .page-panel { margin: 0; border-radius: 0; box-shadow: none; }
 html[data-narrow] .app-main { padding: 0; }

@@ -32,7 +32,7 @@ const meter = (id: BrainMeterId, used: number, cap: number): BrainMeter => {
 };
 
 /** Whole days left of the free week (1 on its last day, 0 once it ended); null on a paid plan. */
-export function brainDaysLeft(status: BrainStatus | null | undefined, now = Date.now()): number | null {
+export function brainDaysLeft(status: Pick<BrainStatus, 'caps'> | null | undefined, now = Date.now()): number | null {
   const end = status?.caps?.cloudEndsAt;
   if (end === null || end === undefined) return null;
   return Math.max(0, Math.ceil((end - now) / DAY));

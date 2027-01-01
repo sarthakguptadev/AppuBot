@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': 'เพิ่มหนึ่งคน',
   'cloud.paywall.billing': 'การเรียกเก็บเงิน',
   'cloud.paywall.planAria': 'แพ็กเกจ {name}',
-  'cloud.paywall.currentPlan': 'แพ็กเกจปัจจุบัน',
-  'cloud.paywall.yourPlan': 'แพ็กเกจของคุณ',
   'cloud.signIn.waiting': 'ลงชื่อเข้าใช้ให้เสร็จในเบราว์เซอร์',
   'cloud.signIn.title': 'ลงชื่อเข้าใช้ AppuBot',
   'cloud.signIn.waiting.desc': 'ดำเนินการต่อด้วย Google, Apple หรืออีเมลของคุณที่นั่น AppuBot จะกลับมาที่นี่เอง',

@@ -4,12 +4,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { CloudAccountView, CloudInterval } from '@appubot/protocol';
 import { computerDisplayName, computerSlot, peopleText } from '@appubot/chat-core';
 import { X } from '../../components/ui/icons';
-import { Button, Dialog, SaidHere, useModalPresence, useSpot } from '../../components/ui';
+import { Button, Dialog, Icon, SaidHere, useModalPresence, useSpot } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { buyCloud, changePlan, previewPlanChange, useCloud } from '../cloud/cloudAccount';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
+import { PhonePlans } from './PhonePlans';
 import { cloudPhase, extraComputers, hasPersonalPlan, ownComputerName, planMove, planMoveLabel, type PaywallCard } from '../cloud/cloudView';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
@@ -21,7 +22,7 @@ import { plansBought, plansFor, plansToBilling, type PlansShown } from './billin
  * whatever is on screen, and closes (its ×, Esc) back to it. A title and one line, Monthly | Yearly, the plan cards
  * centred and the "more people" pill under them. Every way to buy or change a plan opens it (`ui.openPlans`); Billing,
  * a page of Settings, keeps the plans one has, payments and invoices, and `ui.openBilling` opens this instead when there
- * is nothing else in it (billingRoute.ts).
+ * is nothing else in it (billingRoute.ts). In a phone's browser (`narrow`) it is the phone app's page: PhonePlans.tsx.
  */
 
 /** The Plans screen, as the store asks for it (ModalHost); where Billing is what there is to see, Settings opens on it. */
@@ -53,6 +54,7 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
   const t = useT();
   const isTop = useModalPresence(open, onClose);
   const said = useSpot('layer');
+  const narrow = useStore((s) => s.narrow);
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef({ isTop, onClose });
   keys.current = { isTop, onClose };
@@ -95,15 +97,19 @@ export function PlansScreen({ shown, open, onClose }: { shown: PlansShown | null
           exit={{ opacity: 0, scale: 0.985, transition: { duration: 0.16, ease: [0.23, 1, 0.32, 1] } }}
         >
           {/* the window's own buttons stay clear: macOS's at the left, Windows' and Linux's at the right (--wco-right) */}
-          <div className="drag relative h-14 shrink-0">
-            <div className="absolute top-3 right-[calc(14px+var(--wco-right))]">
-              <Button variant="ghost" size="icon" icon={X} className="no-drag" aria-label={t('common.close')} onClick={onClose} />
+          {narrow ? (
+            <div className="phone-plans-top flex shrink-0 items-center px-4">
+              <button type="button" aria-label={t('common.close')} onClick={onClose} className="ab-press grid size-[46px] place-items-center rounded-full bg-surface text-fg shadow-raised outline-none focus-visible:bg-surface-3"><Icon icon={X} size={21} /></button>
             </div>
-          </div>
+          ) : (
+            <div className="drag relative h-14 shrink-0">
+              <div className="absolute top-3 right-[calc(14px+var(--wco-right))]">
+                <Button variant="ghost" size="icon" icon={X} className="no-drag" aria-label={t('common.close')} onClick={onClose} />
+              </div>
+            </div>
+          )}
           <SaidHere spot={said} look="strip" />
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 sm:px-10">
-            <PlansBody shown={shown} onDone={onClose} />
-          </div>
+          <PlansBody shown={shown} onDone={onClose} />
         </motion.div>
       ) : null}
     </AnimatePresence>,
@@ -124,13 +130,21 @@ export function PlansBody({ shown, onDone }: { shown: PlansShown; onDone: () => 
   const t = useT();
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
+  const narrow = useStore((s) => s.narrow);
+  const ready = supported !== false && !!view && shown.kind !== 'loading';
   useCloudRefresh();
   let inner;
   if (supported === false) inner = <><Heading title={t('billing.choosePlan')} /><SettingsEmptyState className="mt-8">{t('billing.updateApp')}</SettingsEmptyState></>;
   else if (!view || shown.kind === 'loading') inner = <><Heading title={t('billing.choosePlan')} /><div className="mt-8"><SectionLoading /></div></>;
   else if (shown.kind === 'buy') inner = <BuyPlans view={view} />;
   else inner = <ChangePlans view={view} shown={shown} onDone={onDone} />;
-  return <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 pt-1 pb-12 [@media(max-height:720px)]:gap-5">{inner}</div>;
+  // (a team's plan is priced by its seats, which the phone's page has no place for: its cards)
+  if (narrow && ready && shown.kind !== 'team') return inner;
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 sm:px-10">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 pt-1 pb-12 [@media(max-height:720px)]:gap-5">{inner}</div>
+    </div>
+  );
 }
 
 /** A first plan: the trial on each card, its checkout in the browser (signing in first where needed). */
@@ -142,11 +156,13 @@ function BuyPlans({ view }: { view: CloudAccountView }) {
   const phase = cloudPhase(view);
   // a plan that ended starts again; else a first plan
   const again = view.signedIn && hasPersonalPlan(view) && !!view.account?.subscription;
-  const buy = async (c: PaywallCard, interval: CloudInterval, members: number) => {
+  const narrow = useStore((s) => s.narrow);
+  const buy = async (c: Pick<PaywallCard, 'id'>, interval: CloudInterval, members?: number) => {
     setBuying(c.id);
     await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined);
     setBuying(null);
   };
+  if (narrow) return <PhonePlans view={view} choice={choice} soldOut={phase === 'sold-out'} loading={!!buying && !!busy.checkout} onPick={(p, i) => void buy(p, i)} />;
   return (
     <>
       <Heading title={again ? t('billing.startAgain') : t('billing.choosePlan')} line={t('billing.ownComputer.desc')} />
@@ -161,6 +177,7 @@ function BuyPlans({ view }: { view: CloudAccountView }) {
 function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: Exclude<PlansShown, { kind: 'buy' | 'loading' }>; onDone: () => void }) {
   const t = useT();
   const now = useNow();
+  const narrow = useStore((s) => s.narrow);
   const busy = useCloud((s) => s.busy);
   const sub = view.account?.subscription;
   const entry = shown.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === shown.team) : undefined;
@@ -178,7 +195,7 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
   const used = entry?.team.used ?? 0;
   const blocked = entry && choice.members < used ? t('billing.chooser.blocked', { people: peopleText(used), team: entry.team.name }) : undefined;
 
-  const pick = async (c: PaywallCard, interval: CloudInterval, members: number) => {
+  const pick = async (c: Pick<PaywallCard, 'id' | 'name'>, interval: CloudInterval, members: number) => {
     if (!current) { setAsking(c.id); await buyCloud(c.id, interval, members); setAsking(null); return; }
     const team = entry?.team.id;
     // whose plan changes: a team's, one more computer's of the person's own (its slot), or their first's
@@ -201,6 +218,7 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
 
   return (
     <>
+      {narrow && personal ? <PhonePlans view={view} choice={choice} current={current} title={line ?? title} loading={!!asking} onPick={(p, i) => void pick(p, i, choice.members)} /> : <>
       <Heading title={title} {...(line ? { line } : {})} />
       {view.catalog ? (
         <PlanCards
@@ -215,6 +233,7 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
           onPick={(c, i, m) => void pick(c, i, m)}
         />
       ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}
+      </>}
       <Dialog
         open={!!pending}
         onClose={() => { if (!changing) setPending(null); }}

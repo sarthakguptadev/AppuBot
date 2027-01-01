@@ -315,8 +315,6 @@ export default {
   'cloud.paywall.more': '增加一人',
   'cloud.paywall.billing': '计费周期',
   'cloud.paywall.planAria': '{name} 套餐',
-  'cloud.paywall.currentPlan': '当前套餐',
-  'cloud.paywall.yourPlan': '你的套餐',
   'cloud.signIn.waiting': '在浏览器中完成登录',
   'cloud.signIn.title': '登录 AppuBot',
   'cloud.signIn.waiting.desc': '在那里使用 Google、Apple 或邮箱继续。AppuBot 会自动回到这里。',

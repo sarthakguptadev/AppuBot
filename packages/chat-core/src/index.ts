@@ -73,6 +73,7 @@ export * from './serverSignal';
 export * from './usageActivity';
 export * from './screenControl';
 export * from './paywall';
+export * from './phonePlans';
 export * from './choiceSync';
 export * from './sendQueue';
 export * from './optimistic';
