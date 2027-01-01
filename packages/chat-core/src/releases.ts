@@ -12,6 +12,40 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.102.1',
+    headline: 'Groups keep all their bots, and a cancelled plan is kept with one press',
+    features: [
+      {
+        id: 'groups-whole',
+        icon: 'users',
+        title: 'Groups keep all their bots',
+        summary: 'A bot that goes to the cloud or comes back keeps its place in its groups.',
+        description: 'When one bot of a group moves to the cloud or back to your computer, it keeps its place in the group. Groups on your computer that had lost a bot this way get it back when AppuBot starts.',
+      },
+      {
+        id: 'keep-my-plan',
+        icon: 'card',
+        title: 'Keep my plan, with one press',
+        summary: 'Changed your mind after cancelling? Keep my plan in Settings › Billing does it on the spot.',
+        description: 'Cancelled your plan and changed your mind? Keep my plan in Settings › Billing now keeps it with one press, without opening the billing page.',
+      },
+      {
+        id: 'moved-while-open',
+        icon: 'cloud',
+        title: 'No restart when you get the new cloud',
+        summary: 'If your account gets the new cloud while AppuBot is open, your bots are there without a restart.',
+        description: 'If your account moves to the new AppuBot Cloud while AppuBot is open, the app goes with it, on the same chat, and messages you typed meanwhile are kept and sent. Before, it said it couldn’t reach the cloud until you opened it again.',
+      },
+      {
+        id: 'last-words',
+        icon: 'chat',
+        title: 'The list shows what was really said',
+        summary: 'Each chat in your list shows its last real message.',
+        description: 'Each chat in your list of bots shows its last real message, never a note like “Session closed”. And when OpenCode is out of free use, the chat says so instead of working without end.',
+      },
+    ],
+  },
+  {
     version: '2027.101.2',
     headline: 'On a plan, your bots move to the cloud by themselves',
     features: [
