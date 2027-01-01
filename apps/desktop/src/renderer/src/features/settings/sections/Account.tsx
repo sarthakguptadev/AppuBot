@@ -17,6 +17,7 @@ import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, ServerTile } from '../../cloud/PlanParts';
 import { RemoveServerDialog } from '../../cloud/RemoveServer';
 import { FixComputerGroup } from '../../cloud/FixComputer';
+import { useBotsHome } from '../../cloud/oneList';
 import { brainOwnView, cloudPhase, computerAsView, extraComputers, hasComputer, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 import { useComputers } from '../../cloud/ComputerMenu';
 import { nothingToPick } from '../../cloud/ComputerPicker';
@@ -260,11 +261,13 @@ export function AccountSignOut() {
   const signedIn = useCloud((s) => !!s.view?.signedIn);
   const canDelete = useCloud((s) => !!s.view?.account?.canDelete);
   const busy = useCloud((s) => !!s.busy.signOut);
+  // "Your bots stay here": not where they are the account's
+  const inCloud = useBotsHome() === 'account';
   const [asking, setAsking] = useState(false);
   if (!signedIn) return null;
   return (
     <SettingsCard>
-      <SettingRow title={t('cloud.account.signOut')} description={IS_WEB ? undefined : t('cloud.account.signOut.desc', machineParams())}>
+      <SettingRow title={t('cloud.account.signOut')} description={IS_WEB || inCloud ? undefined : t('cloud.account.signOut.desc', machineParams())}>
         <Button size="sm" variant="secondary" icon={LogOut} loading={busy} onClick={async () => { if (await signOutOfCloud()) forgetCloud(); }}>{t('cloud.account.signOut')}</Button>
       </SettingRow>
       {canDelete ? (
