@@ -510,6 +510,15 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       off();
     });
 
+    /** the new cloud refuses the window: the account's isn't on */
+    const refused = async (ws: FakeSocket) => {
+      const was = ticketAnswer;
+      ticketAnswer = { error: { code: 'brain_off', message: 'off' } };
+      ws.close();
+      await vi.waitFor(() => expect(useCloudLink.getState().conn).toBe('unauthorized'), { timeout: 4_000 });
+      ticketAnswer = was;
+    };
+
     it('taken back to the computer it was on: the window goes back with it, on the same chat, and what was typed meanwhile goes out there', async () => {
       const old = oldComputer();
       const calls: [string, Record<string, unknown>][] = [];
@@ -520,7 +529,7 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       const ws = await arrives();
       setState({ selectedBotId: 'b1', selectedThreadId: 'new_2', threadPick: { b1: 'new_2' } });
       const off = watchCloudCopies();
-      ws.close();
+      await refused(ws);
       enqueueSend({ botId: 'b1', threadId: 'new_2', text: 'are you there?', images: [] });
       useCloud.setState({ view: { ...before, readAt: 2 } as never });
       await vi.waitFor(() => expect(old.state).toBe('connected'));
@@ -539,9 +548,12 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       const ws = await arrives();
       const off = watchCloudCopies();
       const stays = async (view: object) => { useCloud.setState({ view: view as never }); await tick(); await tick(); expect(made).toBe(0); };
-      // still connected to the new cloud, whatever one reading says
+      // the new cloud hasn't refused it, whatever one reading says: connected, and closed while nobody looked
       await stays({ ...before, readAt: 2 });
       ws.close();
+      await stays({ ...before, readAt: 2 });
+      await tick(); await tick();
+      await refused(FakeSocket.all.at(-1)!);
       // the backend out of reach: what it said last, with the error; or nothing read yet
       await stays({ ...after, readAt: 2, error: 'no answer' });
       await stays({ ...before, readAt: 2, error: 'no answer' });

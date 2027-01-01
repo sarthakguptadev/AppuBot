@@ -681,11 +681,11 @@ export function loadRosters(computers: readonly { key: string; kind: 'local' | '
   }
 }
 
-/** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
 /** The account, as read from the backend just now, runs on a computer of its own and not in the new cloud. */
 const backOnComputer = (v: ReturnType<typeof useCloud.getState>['view']): boolean =>
   !!v?.readAt && !v.error && v.brain !== true && v.brainHeld !== true && !brainWireOn() && hasComputer(v) && canWork(cloudPhase(v));
 
+/** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
 export function watchCloudCopies(): () => void {
   const watched = (st: AppState) => [st.bots, st.threads, st.convo, st.remembered, st.routines, st.skills, st.channels, st.providers, st.settings, st.system, st.devices, st.files, st.characters, st.voice, st.limits, st.selectedBotId, st.threadPick];
   let prev = watched(getState());
@@ -704,8 +704,8 @@ export function watchCloudCopies(): () => void {
     if (!IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && !useCloudLink.getState().switching) {
       // their own computer, on screen here, moved to the new cloud: its address answers nothing any more, so the window goes over to it
       if (brainWireOn() && !isBrainWireClient(made.client) && !isBrainClient(made.client)) void switchToBrainWire(placeKey('cloud'), 'cloud');
-      // and taken back to the computer it was on: only once the account, read well, has that computer and no new cloud, and the new cloud is gone from here
-      else if (isBrainWireClient(made.client) && made.client.state !== 'connected' && backOnComputer(st.view)) void switchComputer('cloud', undefined, { again: true });
+      // and taken back to the computer it was on: only once the account, read well, has that computer and no new cloud, and the new cloud itself refused this window
+      else if (isBrainWireClient(made.client) && made.client.state === 'unauthorized' && backOnComputer(st.view)) void switchComputer('cloud', undefined, { again: true });
     }
     // paid while the web app had only the notice to show (CloudPane `usePausedCloud`): their cloud opens now
     if (IS_WEB && reopened && ownCloudPaused(before.view) && !ownCloudPaused(st.view)) void openLaunchComputer();
