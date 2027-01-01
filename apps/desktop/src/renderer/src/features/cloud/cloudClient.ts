@@ -1000,6 +1000,12 @@ export function watchClient(info: ClientInfo): GatewayLike {
   return factory ? factory(info) : makeClient(info, { watch: true });
 }
 
+/** The same for a cloud whose bots run in the cloud itself: its own connection, which asks nothing. */
+export function watchBrainClient(team?: string): GatewayLike {
+  if (MOCK && factory) return factory({ hostName: 'AppuBot Cloud', ...(team ? { team } : {}) } as ClientInfo);
+  return brainWireClient(brainTransport(team), team ? { account: team } : {});
+}
+
 /** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
 export function heldComputer(): string | null {
   return made && made.client.state !== 'idle' && made.client.state !== 'closed' ? placeKey('cloud', made.info.team) : null;
