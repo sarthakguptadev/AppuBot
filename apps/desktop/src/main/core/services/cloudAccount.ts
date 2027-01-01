@@ -509,7 +509,9 @@ export class CloudAccountService {
     if (json !== this.lastSent) { this.lastSent = json; this.ctx.bus.emit('cloudAccount.updated', this.view); }
     // a fresh read (or a sign-out) may say a computer isn't the person's any more: its saved chats go with it
     if ('readAt' in next || !this.view.signedIn) this.cache.prune(this.view);
-    if (next.readAt) { this.restored = false; this.saveLastView(); }
+    if (next.readAt) this.restored = false;
+    // the next launch opens on the cloud at once where its gateway is known to answer
+    if (next.readAt || (next.brainWire && !this.restored)) this.saveLastView();
     this.pushFits();
     // the brain is followed only on this Mac's own account, never on a cloud computer
     if (!this.ctx.deps.cloud) {

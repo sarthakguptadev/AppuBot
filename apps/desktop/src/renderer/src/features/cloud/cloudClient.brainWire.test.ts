@@ -79,7 +79,7 @@ class FakeSocket {
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { cloudClientReady, cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { cloudClientReady, cloudFileBlob, forgetCloud, reopenLastComputer, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
 import { botsHomeNow } from './oneList';
@@ -136,6 +136,19 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     ws.onmessage?.({ data: JSON.stringify({ type: 'res', id: said.id, ok: true, result: { ok: true } }) });
     await vi.waitFor(() => expect(botsHomeNow()).toBe('account'), { timeout: 4_000 });
     expect(reads()).toEqual([{ method: 'brain.view', params: { refresh: true } }, { method: 'brain.view', params: { refresh: true } }]);
+  });
+
+  it('a launch that last ended on it waits for the gateway’s answer, rather than showing this computer first', async () => {
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => (k === 'appubot:lastComputer' ? 'cloud' : null), setItem() {}, removeItem() {} };
+    useCloudLink.setState({ placing: true });
+    useCloud.setState({ view: { signedIn: true, paired: false, brain: true } as never, supported: true });
+    const launched = reopenLastComputer();
+    await tick(); await tick();
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'local', placing: true });
+    useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never });
+    await launched;
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', placing: false });
+    delete (globalThis as { localStorage?: unknown }).localStorage;
   });
 
   it('connected before it was on screen (bots brought there): what it holds now is asked again', async () => {
