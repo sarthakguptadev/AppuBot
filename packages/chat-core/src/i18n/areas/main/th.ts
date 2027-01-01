@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': 'ลงชื่อเข้าใช้ AppuBot ก่อน',
   'main.cloudAccount.manageElsewhere': 'จัดการบัญชี AppuBot ของคุณจาก AppuBot บนโทรศัพท์หรือคอมพิวเตอร์ของคุณ',
   'main.cloudAccount.signInFailed': 'การลงชื่อเข้าใช้ AppuBot ไม่เสร็จสมบูรณ์: {error}',
+  'main.cloudAccount.unfinished': 'การลงชื่อเข้าใช้ไม่เสร็จสมบูรณ์ ลองอีกครั้ง',
   'main.cloudAccount.tooLong': 'การลงชื่อเข้าใช้ใช้เวลานานเกินไป เริ่มใหม่จาก การตั้งค่า › บัญชี',
   'main.cloudAccount.notOurs': 'การลงชื่อเข้าใช้นั้นไม่ใช่รายการที่คอมพิวเตอร์เครื่องนี้เริ่มไว้',
   'main.cloudAccount.sessionEnded': 'เซสชัน AppuBot ของคุณสิ้นสุดแล้ว ลงชื่อเข้าใช้อีกครั้งจาก การตั้งค่า › บัญชี',

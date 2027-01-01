@@ -67,6 +67,7 @@ export class BrainLink {
             throw e;
           }
         },
+        ping: true,
         open: this.deps.openSocket ?? ((url) => new WebSocket(url, { handshakeTimeout: 15_000 }) as unknown as WebSocketLike),
       }),
       log: (...a: unknown[]) => this.deps.log.debug('cloud brain link:', ...a),

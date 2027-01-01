@@ -29,7 +29,7 @@ import { forgetShown } from '../../lib/imageCache';
 import { markDeleted, saysDeleted, useDeletedFiles } from '../../lib/deletedFiles';
 import { cloudWords } from './cloudWords';
 import { webKeep } from '../../lib/webKeep';
-import { smallPicture } from './pictures';
+import { PACK_FROM, smallPicture } from './pictures';
 
 export { progressLabel } from './remoteFileCore';
 
@@ -146,6 +146,8 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     },
   } satisfies Partial<RemoteFileDeps> : {}),
   giveSmall: (ref, bytes, mimeType) => {
+    // the account keeps no small copy of a picture this small
+    if (bytes.length <= PACK_FROM) return;
     const team = teamOf(ref);
     making = making.then(async () => {
       if (!onBrain(useCloud.getState().view, team)) return;

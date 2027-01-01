@@ -66,6 +66,17 @@ describe('which computers are followed', () => {
     expect(targets([cloud('server:s1', 's:s1', { server: 'online' })], account(null), { memory: { ...none, lacking: new Map([['server:s1', null]]) } })).toEqual([]);
   });
 
+  it('a cloud whose bots run in the cloud itself, the person\'s own or one shared with them, whatever its computer', () => {
+    const view = { ...account(null, { team_a: { state: 'none' } }), brain: true, brainWire: true } as CloudAccountView;
+    view.teams![0]!.brain = true;
+    expect(targets([cloud('cloud'), cloud('cloud:team_a', 'team_a', { current: true })], view)).toEqual(['cloud']);
+    expect(targets([cloud('cloud', undefined, { current: true }), cloud('cloud:team_a', 'team_a')], view)).toEqual(['cloud:team_a']);
+    // dropped: again after its wait, with no newer read of the account
+    const memory = { ...none, droppedAt: new Map([['cloud', NOW]]) };
+    expect(targets([cloud('cloud')], view, { memory, now: NOW + REOPEN_MS[0]! - 1 })).toEqual([]);
+    expect(targets([cloud('cloud')], view, { memory, now: NOW + REOPEN_MS[0]! })).toEqual(['cloud']);
+  });
+
   it('at most WATCH_MAX, in the list\'s order', () => {
     const teams = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`t${i}`, { state: 'running', version: 31 }]));
     const list = [local, ...Object.keys(teams).map((id) => cloud(`cloud:${id}`, id))];
@@ -125,6 +136,7 @@ class FakeComputer implements GatewayLike {
 }
 
 let made: FakeComputer[] = [];
+let brains: (string | undefined)[] = [];
 let fresh: CloudAccountView | null;
 let now = NOW;
 const flush = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -133,12 +145,14 @@ const thread = (id: string, botId: string, extra: Record<string, unknown> = {}) 
 
 beforeEach(() => {
   made = [];
+  brains = [];
   now = NOW;
   doc.visibilityState = 'visible';
   useRosters.setState({ lists: {} });
   setWatchDeps({
     connection: async (team) => ({ publicUrl: 'https://x.agent37.app', token: 't', key: 'k', deviceId: 'd', hostName: 'Cloud', ...(team ? { team } : {}) } as never),
     client: () => { const c = new FakeComputer(); made.push(c); return c; },
+    brainClient: (team) => { const c = new FakeComputer(); made.push(c); brains.push(team); return c; },
     freshView: async () => { if (fresh) useCloud.setState({ view: fresh }); return fresh; },
     held: () => null,
     now: () => now,
@@ -170,6 +184,20 @@ describe('a watch connection', () => {
     expect(useRosters.getState().lists.cloud!.asks).toEqual([]);
     c.emit('message.completed', { threadId: 't1', messageId: 'm1', status: 'complete' });
     expect(getState().unread.t1).toBe('m1');
+  });
+
+  it('someone on a shared plan keeps the bots of their own cloud listed: it is followed with nothing asked of it', async () => {
+    const view = { ...account(null, { team_a: { state: 'none' } }), brain: true, brainWire: true } as CloudAccountView;
+    view.teams![0]!.brain = true;
+    useCloud.setState({ view });
+    watchAll([cloud('cloud'), cloud('cloud:team_a', 'team_a', { current: true })]);
+    await flush();
+    expect(brains).toEqual([undefined]);
+    // (the cloud names no `watch`; saying the person is there would throw here)
+    made[0]!.hello(['batch', 'brain'], { bots: [bot('appu', 'AppuBot')], threads: [thread('t1', 'appu')] as never });
+    expect(useRosters.getState().lists.cloud).toMatchObject({ live: true, bots: [{ id: 'appu' }] });
+    made[0]!.emit('bot.updated', bot('ada'));
+    expect(useRosters.getState().lists.cloud!.bots.map((b) => b.id)).toEqual(['appu', 'ada']);
   });
 
   it('closes when the computer sleeps, and its list stays as it was last', async () => {

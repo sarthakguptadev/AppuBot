@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': '먼저 AppuBot에 로그인하세요.',
   'main.cloudAccount.manageElsewhere': 'AppuBot 계정은 휴대폰이나 컴퓨터의 AppuBot에서 관리하세요.',
   'main.cloudAccount.signInFailed': 'AppuBot 로그인이 끝나지 않았습니다: {error}',
+  'main.cloudAccount.unfinished': '로그인이 끝나지 않았습니다. 다시 시도하세요.',
   'main.cloudAccount.tooLong': '로그인이 너무 오래 걸렸습니다. 설정 › 계정에서 다시 시작하세요.',
   'main.cloudAccount.notOurs': '그 로그인은 이 컴퓨터가 시작한 것이 아닙니다.',
   'main.cloudAccount.sessionEnded': 'AppuBot 세션이 끝났습니다. 설정 › 계정에서 다시 로그인하세요.',

@@ -6,6 +6,10 @@
  * real socket. A refusal of the ticket (signed out, the brain off, the free week over) is said the way a computer
  * refuses a device, as a hello that isn't ok, so the client stops retrying until it is asked to; anything else (the
  * network) closes the socket and the client retries as it does for a computer.
+ *
+ * A connection can die without a word (the network gone, a computer back from sleep), and a socket on it reads as open
+ * for many minutes. With `ping`, one that hears nothing for `QUIET_MS` asks `ping`, which the backend answers `pong`
+ * by itself; no word within `ANSWER_MS` closes it, so the client says so and connects again.
  */
 import { GatewayError } from './errors';
 import type { WebSocketLike } from './relaySession';
@@ -38,7 +42,18 @@ export interface TicketSocketOptions {
   url(): Promise<string>;
   /** opens the real socket (default: the platform's WebSocket) */
   open?(url: string): WebSocketLike;
+  /** the other side answers `ping` with `pong` (the brain's gateway; a computer's own doesn't): a silent connection is noticed */
+  ping?: boolean;
 }
+
+/** nothing heard for this long: ask whether anyone is there */
+const QUIET_MS = 20_000;
+/** something sent after this long without a word asks at once: someone waits for the answer */
+const SENT_QUIET_MS = 5_000;
+/** how long the answer may take */
+const ANSWER_MS = 15_000;
+/** and what was sent before the question goes up first: its time at a slow connection's pace (a picture) */
+const SLOW_BYTES_PER_MS = 16;
 
 type Handler = ((ev: any) => void) | null;
 
@@ -53,24 +68,61 @@ class TicketSocket implements WebSocketLike {
   onclose: Handler = null;
   private real: WebSocketLike | null = null;
   private ended = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private asking = false;
+  /** it has answered a `ping` before: only then does silence mean it is gone */
+  private answers = false;
+  private heardAt = 0;
+  private sentBytes = 0;
 
   constructor(private o: TicketSocketOptions) {
     void this.start();
   }
 
   get readyState(): number {
-    if (this.real) return this.real.readyState;
+    if (this.real && !this.ended) return this.real.readyState;
     return this.ended ? CLOSED : CONNECTING;
   }
 
   send(data: string): void {
     if (!this.real || this.real.readyState !== OPEN) throw new Error('WebSocket is not open');
     this.real.send(data);
+    this.sentBytes += data.length;
+    if (this.heardAt && !this.asking && Date.now() - this.heardAt > SENT_QUIET_MS) this.ask();
+  }
+
+  private heard(): void {
+    clearTimeout(this.timer);
+    this.asking = false;
+    this.heardAt = Date.now();
+    this.sentBytes = 0;
+    this.timer = setTimeout(() => this.ask(), QUIET_MS);
+  }
+
+  private ask(): void {
+    clearTimeout(this.timer);
+    if (this.real?.readyState !== OPEN) return;
+    this.asking = true;
+    this.timer = setTimeout(() => this.unanswered(), ANSWER_MS + this.sentBytes / SLOW_BYTES_PER_MS);
+    this.real.send('ping');
+  }
+
+  private unanswered(): void {
+    const ws = this.real;
+    if (!ws || this.ended) return;
+    if (!this.answers) { this.heard(); return; }
+    this.ended = true;
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    // Node's socket throws an error nobody listens for
+    ws.onerror = () => undefined;
+    try { ws.close(4000, 'no answer'); } catch { /* gone */ }
+    this.onclose?.({ code: 4000, reason: '' });
   }
 
   close(code?: number, reason?: string): void {
-    if (this.real) { this.real.close(code, reason); return; }
+    clearTimeout(this.timer);
     if (this.ended) return;
+    if (this.real) { this.real.close(code, reason); return; }
     this.ended = true;
     // a socket closed before its ticket came: closed as a browser's would be, on a later tick
     queueMicrotask(() => this.onclose?.({ code: code ?? 1000, reason: reason ?? '' }));
@@ -104,10 +156,19 @@ class TicketSocket implements WebSocketLike {
       return;
     }
     this.real = ws;
-    ws.onopen = (ev: unknown) => this.onopen?.(ev);
-    ws.onmessage = (ev: unknown) => this.onmessage?.(ev);
+    ws.onopen = (ev: unknown) => {
+      this.onopen?.(ev);
+      if (this.o.ping) { this.heard(); this.ask(); }
+    };
+    ws.onmessage = (ev: { data?: unknown }) => {
+      if (this.o.ping) {
+        this.heard();
+        if (ev.data === 'pong') { this.answers = true; return; }
+      }
+      this.onmessage?.(ev);
+    };
     ws.onerror = (ev: unknown) => this.onerror?.(ev);
-    ws.onclose = (ev: unknown) => { this.ended = true; this.onclose?.(ev); };
+    ws.onclose = (ev: unknown) => { clearTimeout(this.timer); this.ended = true; this.onclose?.(ev); };
   }
 }
 

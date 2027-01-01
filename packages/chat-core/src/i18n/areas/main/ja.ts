@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': 'まず AppuBot にサインインしてください。',
   'main.cloudAccount.manageElsewhere': 'AppuBot アカウントは、スマートフォンかコンピューターの AppuBot から管理してください。',
   'main.cloudAccount.signInFailed': 'AppuBot へのサインインが完了しませんでした: {error}',
+  'main.cloudAccount.unfinished': 'サインインが完了しませんでした。もう一度お試しください。',
   'main.cloudAccount.tooLong': 'サインインに時間がかかりすぎました。設定 › アカウントからもう一度始めてください。',
   'main.cloudAccount.notOurs': 'そのサインインはこのコンピューターが始めたものではありません。',
   'main.cloudAccount.sessionEnded': 'AppuBot のセッションが終了しました。設定 › アカウントからもう一度サインインしてください。',

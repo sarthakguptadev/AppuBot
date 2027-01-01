@@ -510,7 +510,7 @@ export function AddDialog({ registry, edit, plan, onClose }: { registry: Registr
       onClose={onClose}
       size="md"
       step={step.kind}
-      {...(step.kind === 'list' ? { className: 'h-[min(680px,calc(100vh-48px))]', bodyClassName: 'flex flex-col' } : {})}
+      {...(step.kind === 'list' ? { className: 'h-[min(680px,calc(100vh-2*var(--sheet-gap)))]', bodyClassName: 'flex flex-col' } : {})}
       title={
         back ? (
           <span className="flex items-center gap-2">

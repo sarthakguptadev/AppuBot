@@ -275,6 +275,25 @@ describe('Billing', async () => {
       expect(calls.buyCloud).not.toHaveBeenCalled();
     });
 
+    it('the Plans screen is done once the plan picked on it is bought, and stays open to change one', async () => {
+      const { plansBought } = await import('./billingRoute');
+      const view = { ...(await mockView('running')), teams: [] } as never;
+      expect(plansBought(true, plansFor(view, { kind: 'auto' }))).toBe(true);
+      expect(plansBought(false, plansFor(view, { kind: 'auto' }))).toBe(false);
+      expect(plansBought(true, { kind: 'buy' })).toBe(false);
+    });
+
+    it('a plan that ended, with no subscription left on the account, says until when its bots and files are kept', async () => {
+      const base = await mockView('no-plan');
+      cloudState.view = { ...base, teams: [], computer: undefined, account: { ...base.account!, status: 'ended', plan: 'starter', subscription: undefined, exportUntil: Date.now() + 86_400_000 } } as never;
+      const html = draw(createElement(BillingView));
+      expect(html).toMatch(/kept until .+ then deleted/);
+      expect(html).toContain('Ended');
+      expect(html).not.toContain('This computer');
+      find(/^See plans$/).click();
+      expect(getState().plans).toEqual({ kind: 'auto' });
+    });
+
     it('Manage billing and Cancel plan open the billing page', async () => {
       cloudState.view = { ...(await mockView('running')), teams: [] };
       draw(createElement(BillingView));

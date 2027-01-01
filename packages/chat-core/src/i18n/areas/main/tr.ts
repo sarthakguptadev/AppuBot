@@ -668,6 +668,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Önce AppuBot’ta oturum açın.',
   'main.cloudAccount.manageElsewhere': 'AppuBot hesabınızı telefonunuzdaki veya bilgisayarınızdaki AppuBot’tan yönetin.',
   'main.cloudAccount.signInFailed': 'AppuBot’ta oturum açma tamamlanmadı: {error}',
+  'main.cloudAccount.unfinished': 'Oturum açma tamamlanmadı. Tekrar deneyin.',
   'main.cloudAccount.tooLong': 'Oturum açma çok uzun sürdü. Ayarlar › Hesap’tan yeniden başlatın.',
   'main.cloudAccount.notOurs': 'Bu, bu bilgisayarın başlattığı oturum açma değil.',
   'main.cloudAccount.sessionEnded': 'AppuBot oturumunuz sona erdi. Ayarlar › Hesap’tan yeniden oturum açın.',

@@ -95,6 +95,15 @@ describe('the bots come back to this computer', () => {
     expect(calls.findIndex((c) => /^cloud .*(update|configure|delete)/.test(c))).toBeGreaterThan(calls.indexOf('here bots.away.takeRooms'));
   });
 
+  it('one that waits for an answer is said to, not that it is at work', async () => {
+    const w = await there();
+    const { p } = ports(w);
+    const cloud = p.cloud!;
+    const at = (status: string): BackPorts => ({ ...p, busy: (name, asks) => `${name} ${asks ? 'asks' : 'works'}`, cloud: { call: (async (m: MethodName, a: never, o: never) => { const r = await cloud.call(m, a, o); return m === 'threads.list' ? (r as object[]).map((x) => ({ ...x, status, botId: w.bot.id })) : r; }) as typeof cloud.call } });
+    await expect(takeBack(at('waiting'))).rejects.toThrow('Ada asks');
+    await expect(takeBack(at('running'))).rejects.toThrow('Ada works');
+  });
+
   it('a chat that ended in an error, or of a bot no longer there, is not at work; one that runs is, by name', async () => {
     const w = await there();
     const { p } = ports(w);

@@ -15,6 +15,8 @@ export interface GatewayLike {
   snapshot: Snapshot | null;
   connect(): void;
   close(): void;
+  /** drops the socket and connects again now, without waiting out the time between tries */
+  reconnectNow?(): void;
   call<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>>;
   onAny(fn: (event: EventName, payload: unknown, seq: number) => void): () => void;
   onState(fn: (s: ConnectionState, err?: string) => void): () => void;

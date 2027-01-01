@@ -13,10 +13,10 @@
  * Until it is on, nothing here runs: the brain's own frames (`brainGateway.ts`, `brainStore.ts`) carry the cloud's
  * chats as before.
  */
-import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, ticketSocket, type WebSocketLike } from '@appubot/client';
+import { GatewayClient, TicketRefused, brainGatewayBase, brainGatewaySocketUrl, brainPathFor, filePace, refusedResponse, ticketSocket, type WebSocketLike } from '@appubot/client';
 import type { DeviceBrowser, DeviceIdentity, FileAttachment, MethodParams } from '@appubot/protocol';
 import { onBrain } from '@appubot/chat-core';
-import { CLIENT_FEATURES, type GatewayLike } from '../../lib/gateway';
+import { CLIENT_FEATURES, GatewayError, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { macName } from '../../lib/macName';
 import { IS_WEB } from '../../lib/platform';
@@ -42,9 +42,12 @@ export interface BrainWireTransport {
   deviceId(): string;
   /** what this window is called there, and the browser it is in (the desktop's: this computer's name) */
   describe?(): { name: string; browser?: DeviceBrowser };
-  /** one of the gateway's own paths (`/files/<id>`, `/pages/<id>`, `/api/files`) with the session */
+  /** one of the gateway's own paths (`/files/<id>`, `/pages/<id>`, `/api/files`) with the session, in its turn (`filePace`) */
   fetch: typeof fetch;
 }
+
+/** a fetch that waits its turn among the cloud's files */
+const inTurn = (ask: typeof fetch): typeof fetch => (input, init) => filePace.run(() => ask(input, init), refusedResponse);
 
 const pathOf = (input: RequestInfo | URL): string => {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -70,7 +73,7 @@ export function desktopTransport(account?: string): BrainWireTransport {
       device = r.deviceId;
       return r.url;
     },
-    fetch: async (input, init) => {
+    fetch: inTurn(async (input, init) => {
       const method = (init?.method ?? 'GET').toUpperCase() === 'POST' ? 'POST' as const : 'GET' as const;
       const headers = new Headers(init?.headers);
       let body: Uint8Array | undefined;
@@ -84,7 +87,7 @@ export function desktopTransport(account?: string): BrainWireTransport {
       if ('error' in r) return new Response(JSON.stringify({ error: r.error }), { status: r.error.code === 'too_large' ? 413 : r.error.code === 'bad_path' ? 400 : 502, headers: { 'content-type': 'application/json' } });
       if (!('bytes' in r)) return new Response(null, { status: 502 });
       return new Response(r.bytes.byteLength ? (r.bytes as BlobPart as BodyInit) : null, { status: r.status, headers: { 'content-type': r.type } });
-    },
+    }),
   };
 }
 
@@ -125,7 +128,7 @@ export function webTransport(o: { origin: string; base: string; header: string; 
       if (r.status === 401 || r.status === 403) throw new TicketRefused(code, message);
       throw new Error(message);
     },
-    fetch: (input, init) => send(`${brainGatewayBase(backend)}${brainPathFor(pathOf(input), o.account)}`, init),
+    fetch: inTurn((input, init) => send(`${brainGatewayBase(backend)}${brainPathFor(pathOf(input), o.account)}`, init)),
   };
 }
 
@@ -142,7 +145,22 @@ export async function webWireAnswers(o: { origin: string; base: string; header: 
 const made = new Map<string, BrainWireTransport>();
 let webMade: ((account?: string) => BrainWireTransport) | null = null;
 /** the web build's transport (web/webCore.ts sets it: it knows the page's base and device) */
-export function setWebBrainTransport(fn: (account?: string) => BrainWireTransport): void { webMade = fn; made.clear(); }
+export function setWebBrainTransport(fn: (account?: string) => BrainWireTransport): void {
+  webMade = fn;
+  made.clear();
+  filePace.share(tabStarts);
+}
+const STARTS_KEY = 'appubot.fileStarts';
+/** the browser's tabs, and a page opened again, count their file requests together: the cloud's limit is for all of them */
+const tabStarts = {
+  read: (): number[] => {
+    try {
+      const v = JSON.parse(localStorage.getItem(STARTS_KEY) ?? '[]') as unknown;
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'number') : [];
+    } catch { return []; }
+  },
+  write: (starts: number[]): void => { try { localStorage.setItem(STARTS_KEY, JSON.stringify(starts)); } catch { /* no storage: each tab counts its own */ } },
+};
 export function brainTransport(account?: string): BrainWireTransport {
   const have = made.get(account ?? '');
   if (have) return have;
@@ -220,6 +238,7 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
         return url;
       },
       ...(t.open ? { open: t.open } : {}),
+      ping: true,
     }),
     log: (...args: unknown[]) => console.warn('[brain]', ...args),
   });
@@ -249,7 +268,10 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
       form.append('file', file, name);
       const req = new Request('https://brain.invalid/api/files', { method: 'POST', body: form });
       const r = await t.fetch(o.bundle ? '/api/files?bundle=1' : '/api/files', { method: 'POST', body: await req.blob(), headers: { 'content-type': req.headers.get('content-type') ?? 'multipart/form-data' } });
-      if (!r.ok) throw new Error(`Upload failed (${r.status})`);
+      if (!r.ok) {
+        const { error } = (await r.json().catch(() => null) ?? {}) as { error?: { code?: string; message?: string } };
+        throw new GatewayError(error?.code ?? 'upload_failed', error?.message ?? `Upload failed (${r.status})`);
+      }
       const kept = (await r.json()) as FileAttachment;
       if (picture) sent(kept.id, new Uint8Array(await file.arrayBuffer()), file.type);
       return kept;

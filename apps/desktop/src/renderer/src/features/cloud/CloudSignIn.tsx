@@ -27,7 +27,7 @@ export function CloudSignIn({ className, description }: { className?: string; de
     return () => clearTimeout(timer);
   }, [clicked]);
   const signedIn = useCloud((s) => !!s.view?.signedIn);
-  useEffect(() => { if (signedIn) setWaiting(false); }, [signedIn]);
+  useEffect(() => { if (signedIn || error) setWaiting(false); }, [signedIn, error]);
 
   return (
     <div id={ANCHOR} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8', className)}>
@@ -38,7 +38,7 @@ export function CloudSignIn({ className, description }: { className?: string; de
             ? t('cloud.signIn.waiting.desc')
             : description ?? t('cloud.signIn.desc')}
         </p>
-        {error && !waiting ? <p className="selectable text-note text-danger">{error}</p> : null}
+        {error ? <p className="selectable text-note text-danger">{error}</p> : null}
       </div>
       <Button
         size="sm"

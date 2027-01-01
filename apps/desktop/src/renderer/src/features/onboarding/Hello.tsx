@@ -43,13 +43,13 @@ function Words({ shown, phase, busy, error, onStart, onRetry, onLocal, freeDays 
   // Enter goes in, from the moment the words are there
   const go = useRef<HTMLDivElement>(null);
   useEffect(() => { if (shown) go.current?.querySelector('button')?.focus({ preventScroll: true }); }, [shown, phase]);
-  const said = phase === 'offline' ? t('onboarding.first.offline') : phase === 'browser' ? t('cloud.signIn.waiting') : error || (freeDays ? t('onboarding.first.week', { days: freeDays }) : null);
+  const said = phase === 'offline' ? t('onboarding.first.offline') : error || (phase === 'browser' ? t('cloud.signIn.waiting') : freeDays ? t('onboarding.first.week', { days: freeDays }) : null);
   return (
     <div className={cn('absolute inset-0', shown && 'fr-in')} inert={!shown}>
       <div className="absolute inset-x-0 top-[calc(50%-14px)] flex flex-col items-center px-10 text-center">
         <div className="fr-word fr-line"><Headline className="max-w-[820px]">{t('onboarding.first.line')}</Headline></div>
         {/* its room is always there, so nothing under it moves when it speaks */}
-        <p role="status" className={cn('fr-word mt-3 flex min-h-6 max-w-[520px] items-center text-copy', error && phase === 'idle' ? 'selectable text-danger' : 'text-fg-2')} style={at(60)}>{said}</p>
+        <p role="status" className={cn('fr-word mt-3 flex min-h-6 max-w-[520px] items-center text-copy', error && phase !== 'offline' ? 'selectable text-danger' : 'text-fg-2')} style={at(60)}>{said}</p>
         <div className="fr-word mt-7 flex w-full flex-col items-center gap-2" style={at(90)}>
           <div ref={go} className="fr-go flex w-full justify-center">
             {phase === 'offline'

@@ -21,4 +21,7 @@ describe('the line under the first screen’s tagline', () => {
       expect(said).not.toBe(WEEK);
     }
   });
+  it('says what went wrong also while another sign-in is still out in the browser', () => {
+    expect(line({ phase: 'browser', error: 'Sign-in failed' })).toBe('Sign-in failed');
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BrainStatus } from '@appubot/protocol';
-import { brainDaysLeft, brainMeters, brainOffer } from './brainUsage';
+import { LIMIT_OFFER_MS, brainDaysLeft, brainMeters, brainOffer, computerLimitLine, sendLimit } from './brainUsage';
 
 const NOW = 1_800_000_000_000;
 const DAY = 86_400_000;
@@ -50,5 +50,46 @@ describe('brainOffer', () => {
   it('a cap used up comes before the week ending', () => {
     expect(brainOffer({ status: free({ storage: 200 * MB, endsIn: DAY }) }, NOW)).toEqual({ kind: 'limit', limit: 'storage' });
     expect(brainOffer({ status: free({ messages: 50 }) }, NOW)).toBeNull();
+  });
+});
+
+describe('a computer a limit kept from starting', () => {
+  const notice = (creditsLeft?: number, at = NOW) => ({ code: 'limit' as const, at, limit: 'computer' as const, ...(creditsLeft === undefined ? {} : { creditsLeft }) });
+  const on = (plan: BrainStatus['plan']): BrainStatus => ({ ...free(), plan, caps: { ...free().caps!, cloudEndsAt: null } });
+  it('asks for a plan for a while, and says which limit it was', () => {
+    expect(brainOffer({ status: free(), notice: notice() }, NOW)).toEqual({ kind: 'limit', limit: 'computers' });
+    expect(brainOffer({ status: free(), notice: notice(0) }, NOW)).toEqual({ kind: 'limit', limit: 'computerCredit' });
+    expect(brainOffer({ status: free(), notice: notice(0) }, NOW + LIMIT_OFFER_MS + 1)).toBeNull();
+  });
+  it('asks nothing a bigger plan doesn’t help with: the biggest one, or a paid plan’s credits', () => {
+    expect(brainOffer({ status: on('pro'), notice: notice() }, NOW)).toEqual({ kind: 'limit', limit: 'computers' });
+    expect(brainOffer({ status: on('pro'), notice: notice(0) }, NOW)).toBeNull();
+    expect(brainOffer({ status: on('ultra'), notice: notice() }, NOW)).toBeNull();
+  });
+  it('the day’s free computers used up for everyone is said as that', () => {
+    expect(brainOffer({ status: free(), notice: { ...notice(0), day: true } }, NOW)).toEqual({ kind: 'limit', limit: 'computerDay' });
+    expect(computerLimitLine({ code: 'no_credits', day: true }, free(), NOW)).toEqual({ text: 'Free computers are used up for today', plans: true, retry: true });
+  });
+  it('the computer’s own card: Try again only where it can work', () => {
+    expect(computerLimitLine({ code: 'no_credits' }, free(), NOW)).toEqual({ text: 'Your free computer credit is used up', plans: true, retry: false });
+    expect(computerLimitLine({ code: 'limit' }, free(), NOW)).toMatchObject({ plans: true, retry: true });
+    expect(computerLimitLine({ code: 'limit' }, free({ endsIn: -1 }), NOW)).toEqual({ text: 'Your free week has ended', plans: true, retry: false });
+    expect(computerLimitLine({ code: 'failed' }, free(), NOW)).toBeNull();
+    expect(computerLimitLine({ code: 'no_credits' }, on('pro'), NOW)).toBeNull();
+  });
+});
+
+describe('a message a limit kept from going out', () => {
+  it('says which limit, with a plan where a bigger one helps', () => {
+    expect(sendLimit('too_large', free())).toEqual({ text: 'Files can be up to 10 MB on your plan', plans: true, retry: false });
+    expect(sendLimit('storage_full', free())).toMatchObject({ plans: true, retry: true });
+    expect(sendLimit('limit', free())).toEqual({ text: 'Your chat storage is full', plans: true, retry: true });
+    expect(sendLimit('limit', { ...free(), plan: 'ultra' })).toMatchObject({ plans: false });
+    expect(sendLimit('storage_full', null)).toMatchObject({ plans: false });
+  });
+  it('leaves any other refusal as it is', () => {
+    expect(sendLimit('internal', free())).toBeNull();
+    expect(sendLimit(undefined, free())).toBeNull();
+    expect(sendLimit('too_large', null)).toBeNull();
   });
 });

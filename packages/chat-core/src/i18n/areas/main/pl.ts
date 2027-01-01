@@ -680,6 +680,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Najpierw zaloguj się do AppuBot.',
   'main.cloudAccount.manageElsewhere': 'Zarządzaj kontem AppuBot z AppuBot na telefonie lub komputerze.',
   'main.cloudAccount.signInFailed': 'Logowanie do AppuBot nie zostało dokończone: {error}',
+  'main.cloudAccount.unfinished': 'Logowanie nie zostało dokończone. Spróbuj ponownie.',
   'main.cloudAccount.tooLong': 'Logowanie trwało zbyt długo. Rozpocznij je ponownie w Ustawienia › Konto.',
   'main.cloudAccount.notOurs': 'To nie jest logowanie, które rozpoczął ten komputer.',
   'main.cloudAccount.sessionEnded': 'Twoja sesja AppuBot wygasła. Zaloguj się ponownie w Ustawienia › Konto.',

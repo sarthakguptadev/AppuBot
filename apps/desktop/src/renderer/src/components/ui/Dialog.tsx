@@ -69,7 +69,7 @@ export const MODAL_SURFACE =
 export const DIALOG_BACKDROP = 'bg-[var(--ab-scrim)]';
 export const DIALOG_SURFACE = `${MODAL_SURFACE} ab-on-sheet`;
 
-const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-48px))]' } as const;
+const sizes = { sm: 'w-[400px]', md: 'w-[520px]', lg: 'w-[720px]', xl: 'w-[min(1040px,calc(100vw-48px))] h-[min(720px,calc(100vh-2*var(--sheet-gap)))]' } as const;
 
 type Size = { w: number; h: number };
 const RESIZE_MS = 220;
@@ -216,7 +216,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
         aria-label={title ? undefined : label}
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
-        className={cn(DIALOG_SURFACE, !instant && 'ab-sheet', 'no-drag relative flex max-h-[calc(100vh-48px)] flex-col overflow-hidden outline-none', sizes[size], className)}
+        className={cn(DIALOG_SURFACE, !instant && 'ab-sheet', 'no-drag relative flex max-h-[calc(100vh-2*var(--sheet-gap))] flex-col overflow-hidden outline-none', sizes[size], className)}
       >
         {title || !hideClose ? (
           // Settings' page header, a step down: Back, the title and Close on one line, the arrow and the cross drawn on the

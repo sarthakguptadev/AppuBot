@@ -17,6 +17,7 @@
  * one computer-use chat of several megabytes (80 messages of snapshots ran to 8 M characters, twice the whole copy's
  * budget, and stopped every chat from being saved: every bot then opened to a spinner) never keeps the rest out.
  */
+import { lostWhy } from '@appubot/client';
 import type { ComputerStatus, Message, Part, ToolContent, Thread } from '@appubot/protocol';
 import type { ToolCallPart } from '@appubot/chat-core';
 import type { AppState, Conversation } from '../../lib/store';
@@ -247,5 +248,6 @@ export function keepInMemory(s: AppState): Partial<AppState> {
 export function syncStripView(l: { computer: 'local' | 'cloud'; cached: boolean; ready: boolean; conn: string; error?: string; late?: boolean }, say: (key: 'cloud.strip.error' | 'cloud.strip.late', params?: Record<string, string>) => string = t): { text: string } | null {
   if (l.computer !== 'cloud' || !l.cached || l.ready) return null;
   if (!l.late && l.conn !== 'unauthorized' && l.conn !== 'incompatible') return null;
-  return { text: l.error ? say('cloud.strip.error', { error: l.error }) : say('cloud.strip.late') };
+  const why = lostWhy(l.error);
+  return { text: why ? say('cloud.strip.error', { error: why }) : say('cloud.strip.late') };
 }

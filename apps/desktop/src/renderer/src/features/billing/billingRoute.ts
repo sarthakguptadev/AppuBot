@@ -62,6 +62,9 @@ export function billingPlans(view: CloudAccountView | null, target?: string, now
 }
 setBillingPlans((target) => billingPlans(useCloud.getState().view, target));
 
+/** A plan was bought on the Plans screen: it opened on plans to buy, and the account now has one to change. */
+export const plansBought = (buying: boolean, shown: PlansShown | null): boolean => buying && (shown?.kind === 'own' || shown?.kind === 'team');
+
 /**
  * The Plans screen gives way to Billing: none can be picked (a payment to fix), or the plan just bought there shows on
  * the account and Billing is what was asked for (`onBilling`: its page is under the screen).

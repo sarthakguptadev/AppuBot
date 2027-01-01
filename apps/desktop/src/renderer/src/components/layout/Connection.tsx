@@ -4,14 +4,14 @@ import { Button, Icon, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
-import { useHeldFor } from '../../lib/connectionQuiet';
+import { CONNECT_QUIET_MS, NO_NETWORK_QUIET_MS, useHeldFor, useNetwork } from '../../lib/connectionQuiet';
 import { useT } from '../../lib/i18n';
 import { cloudWords } from '../../features/cloud/cloudWords';
 import { startLogo, startShown } from '../../web/startScreen';
 import { StartDone, StartSlow, StartWords } from './StartScreen';
 
 /**
- * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s (lib/connectionQuiet.ts): a
+ * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s, or 2 s with no network (lib/connectionQuiet.ts): a
  * drop, the Mac waking or a cloud computer waking reconnect by themselves, and the chat stays usable meanwhile.
  */
 export function ReconnectBanner() {
@@ -20,7 +20,8 @@ export function ReconnectBanner() {
   // a cloud computer's saved copy waiting on its first word: its own strip says so (CloudSyncStrip)
   const copyWaiting = useCloudLink((s) => s.computer === 'cloud' && s.cached && !s.ready);
   const t = useT();
-  const late = useHeldFor(conn === 'reconnecting');
+  const noNetwork = useNetwork((s) => s.gone) && onCloud;
+  const late = useHeldFor(conn === 'reconnecting', noNetwork ? NO_NETWORK_QUIET_MS : CONNECT_QUIET_MS);
   const show = late && !copyWaiting;
   return (
     <AnimatePresence initial={false}>
