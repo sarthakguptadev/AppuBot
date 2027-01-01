@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 
 /**
  * How long the app keeps quiet about a connection that isn't up. Opening the app, switching computer, a dropped
@@ -9,6 +10,11 @@ import { useEffect, useState } from 'react';
  * same.
  */
 export const CONNECT_QUIET_MS = 30_000;
+/** and while this computer has no network at all: long enough for a change of Wi-Fi to say nothing */
+export const NO_NETWORK_QUIET_MS = 2000;
+
+/** the browser engine says there is no network (features/cloud/cloudClient.ts hears it) */
+export const useNetwork = create<{ gone: boolean }>()(() => ({ gone: false }));
 
 /** `on` has held for `ms` (false again as soon as it stops) */
 export function useHeldFor(on: boolean, ms = CONNECT_QUIET_MS): boolean {

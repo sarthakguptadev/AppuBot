@@ -27,6 +27,7 @@ import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
 import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
+import { useNetwork } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
@@ -924,6 +925,22 @@ function reopenIfOnScreen(): void {
   if (activeComputer() === 'cloud' && made && (made.client.state === 'closed' || made.client.state === 'idle')) made.client.connect();
 }
 
+/** how long the cloud may take to answer once the network is said to be gone */
+const NETWORK_CHECK_MS = 2500;
+/**
+ * The network went or came back. Gone: the cloud's socket would go on saying connected for minutes, and a message sent
+ * meanwhile would look as if the bot had it, so it is asked for a sign of life and dropped without one. (Asked, not cut:
+ * a network the engine doesn't count may still reach it.) Back: the next try is now.
+ */
+export function networkChanged(gone: boolean): void {
+  useNetwork.setState({ gone });
+  const c = made?.client;
+  if (!c) return;
+  if (!gone) { if (c.state === 'reconnecting') c.reconnectNow?.(); return; }
+  if (c.state !== 'connected') return;
+  c.call('system.ping', {}, { timeoutMs: NETWORK_CHECK_MS }).catch(() => { if (made?.client === c && c.state === 'connected') c.reconnectNow?.(); });
+}
+
 /**
  * Keeps the cloud's connection to what the user sees: a hidden window closes it at once (the web app's to the brain
  * IDLE_CLOSE_MS later, the brain told at once that the person left); coming back to the cloud
@@ -964,7 +981,12 @@ export function watchCloudVisibility(): () => void {
     lookedNow();
     reopenIfOnScreen();
   };
+  const onOnline = () => networkChanged(false);
+  const onOffline = () => networkChanged(true);
+  if (navigator.onLine === false) onOffline();
   document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
   window.addEventListener('pagehide', onLeave);
   window.addEventListener('focus', onFocus);
   window.addEventListener('blur', onBlur);
@@ -972,6 +994,7 @@ export function watchCloudVisibility(): () => void {
   window.addEventListener('keydown', onInput, true);
   return () => {
     document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('pagehide', onLeave);
+    window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline);
     window.removeEventListener('focus', onFocus);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('pointerdown', onInput, true);

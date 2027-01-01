@@ -78,9 +78,10 @@ class FakeSocket {
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { cloudClientReady, cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { cloudClientReady, cloudFileBlob, forgetCloud, networkChanged, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
+import { useNetwork } from '../../lib/connectionQuiet';
 import { fileBytes } from './remoteFiles';
 import { applyEvent } from '../../lib/events';
 import { useDeletedFiles } from '../../lib/deletedFiles';
@@ -130,6 +131,55 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     FakeSocket.all.at(-1)!.hello();
     await tick();
     expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', ready: true, conn: 'connected' });
+  });
+
+  describe('the network going and coming back', () => {
+    const connected = async () => {
+      useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+      await switchComputer('cloud');
+      await tick(); await tick();
+      const ws = FakeSocket.all.at(-1)!;
+      ws.hello();
+      await tick();
+      return ws;
+    };
+    afterEach(() => { useNetwork.setState({ gone: false }); vi.useRealTimers(); });
+
+    it('gone: a socket that gives no sign of life is dropped within seconds, and the window says it isn’t connected', async () => {
+      const ws = await connected();
+      vi.useFakeTimers();
+      networkChanged(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(ws.sent.at(-1)).toMatchObject({ method: 'system.ping' });
+      expect(useCloudLink.getState().conn).toBe('connected');
+      await vi.advanceTimersByTimeAsync(2600);
+      expect(ws.readyState).toBe(3);
+      expect(useCloudLink.getState().conn).not.toBe('connected');
+      expect(useNetwork.getState().gone).toBe(true);
+    });
+
+    it('said to be gone, but the cloud answers: the connection stays', async () => {
+      const ws = await connected();
+      vi.useFakeTimers();
+      networkChanged(true);
+      await vi.advanceTimersByTimeAsync(10);
+      ws.onmessage?.({ data: JSON.stringify({ type: 'res', id: ws.sent.at(-1)!.id, ok: true, result: { pong: true, ts: 1 } }) });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(useCloudLink.getState().conn).toBe('connected');
+      expect(FakeSocket.all.at(-1)).toBe(ws);
+    });
+
+    it('back: the next try is now, not once the wait is over', async () => {
+      const ws = await connected();
+      vi.useFakeTimers();
+      ws.onclose?.({ code: 1006, reason: '' });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(useCloudLink.getState().conn).toBe('reconnecting');
+      const before = FakeSocket.all.length;
+      networkChanged(false);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(FakeSocket.all.length).toBe(before + 1);
+    });
   });
 
   it('its files come back as blobs through the core, never a URL with a session on it', async () => {

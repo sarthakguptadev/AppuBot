@@ -231,7 +231,8 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
 }) {
   const t = useT();
   const attach = async () => {
-    if (onBlobs) { pickBrowserFiles(onBlobs); return; }
+    // (the menu gives the focus back to +, where Enter would open it again: it goes to the words, and sends)
+    if (onBlobs) { pickBrowserFiles((picked) => { onBlobs(picked); focus.current?.focus(); }); return; }
     const picked = await native().pickFiles({ multiple: true });
     if (picked.length) onFiles(picked);
     focus.current?.focus();
