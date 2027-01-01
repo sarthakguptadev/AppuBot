@@ -33,6 +33,7 @@ import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnS
 import type { BrainNotice, CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudItself, cloudPhase } from './cloudView';
+import { moveDraft } from '../chat/drafts';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
 import { cloudCacheKey, computerDisplayName, computerOfSlot, extraComputers, hasComputer, launchCloud, lostCloudCaches, onBrain, ownCloudPaused, ownCloudState, ownPlanWorks, ownServers, planPaused, savedCloudComputer, serverOf, serverOfSlot, serverState, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
@@ -42,7 +43,7 @@ import { loadMacRemembered, readRemembered, type RememberedMap } from '../../lib
 import { oneListOn } from './oneList';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
-import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
+import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, rethreadSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 import { BrainGateway, isBrainClient } from '../brain/brainGateway';
 import { brainOn, readWeekStart, takeNotice } from '../brain/brainStore';
 import { brainTransport, brainWireClient, brainWireOn, isBrainWireClient } from '../brain/brainWire';
@@ -352,12 +353,15 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
       // off screen and still open (the hold's last minutes): its list in the sidebar follows it (rosters.ts)
       if (activeComputer() !== 'cloud') { followRoster(key, event, payload); return; }
       const hello = (event as string) === 'hello';
+      // before `ready`: nothing goes out to a chat by the id it had on the computer that moved
+      const moved = hello && !team && 'wire' in info ? movedChats((payload as Snapshot).threads).flatMap(([from, to]) => rethreadSends(from, to)) : [];
       if (hello) {
         useCloudLink.setState({ ready: true, error: undefined });
         // what was loaded from the copy (or before a drop) asks for its newest page again
         setState((st) => ({ convo: Object.fromEntries(Object.entries(st.convo).map(([k, v]) => [k, v.loaded ? { ...v, loaded: false, loading: false } : v])) }));
       }
       applyEvent(event, payload);
+      restoreSends(moved);
       if (!team && (event as string) === 'brain.notice') takeNotice(payload as BrainNotice);
       // messages waiting for the computer go now
       if (hello) pumpOutbox();
@@ -389,6 +393,24 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
   made = { info, client, offs, fetch: fetches.get(client) ?? null };
   setCloudGateway(client);
   return client;
+}
+
+/**
+ * The chats shown here from the person's own computer that moved to the new cloud, by the ids they have there: the same
+ * bot's, made at the same moment. The chat picked and the words in its composer go along; what waits to be sent is the caller's.
+ */
+function movedChats(now: Snapshot['threads']): [string, string][] {
+  const moved: [string, string][] = [];
+  for (const old of getState().threads) {
+    if (now.some((x) => x.id === old.id)) continue;
+    const to = now.find((x) => x.botId === old.botId && x.createdAt === old.createdAt);
+    if (!to) continue;
+    moved.push([old.id, to.id]);
+    moveDraft(`thread:${old.id}`, `thread:${to.id}`);
+  }
+  const ids = new Map(moved);
+  if (moved.length) setState((st) => ({ threadPick: Object.fromEntries(Object.entries(st.threadPick).map(([bot, id]) => [bot, ids.get(id) ?? id])) }));
+  return moved;
 }
 
 /** what the window's client heard before it was on screen (it connected early): told to the window once it is */
@@ -675,6 +697,8 @@ export function watchCloudCopies(): () => void {
     pruneCopies(st.view, before.view);
     // the web app opened on the account as it was the last time: their own cloud is reached another way since
     if (IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && st.view?.readAt && !st.view.error && ('wire' in made.info) !== brainWireOn()) { forgetCloud(); void openLaunchComputer(); }
+    // their own computer, on screen here, moved to the new cloud: its address answers nothing any more, so the window goes over to it
+    if (!IS_WEB && made && !made.info.team && activeComputer() === 'cloud' && brainWireOn() && !isBrainWireClient(made.client) && !isBrainClient(made.client) && !useCloudLink.getState().switching) void switchToBrainWire(placeKey('cloud'), 'cloud');
     // paid while the web app had only the notice to show (CloudPane `usePausedCloud`): their cloud opens now
     if (IS_WEB && reopened && ownCloudPaused(before.view) && !ownCloudPaused(st.view)) void openLaunchComputer();
   });

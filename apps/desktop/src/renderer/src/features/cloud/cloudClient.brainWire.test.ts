@@ -14,6 +14,10 @@ const localCalls: { method: string; params: unknown }[] = [];
 const wireAsks: Record<string, unknown>[] = [];
 const loads: boolean[] = [];
 const brainViews: unknown[] = [];
+/** how the account says today's computer is reached */
+let connection: unknown = null;
+/** the cloud's saved copy on disk */
+let savedCopy: { data: string } | null = null;
 let fileAnswer: { status: number; code: string } | null = null;
 let ticketAnswer: Record<string, unknown> = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
 
@@ -38,7 +42,7 @@ vi.mock('../../lib/gateway', async (orig) => {
       state: 'connected', snapshot: null,
       call: async (method: string, params: unknown) => {
         localCalls.push({ method, params });
-        if (method === 'cloudAccount.cacheGet') return null;
+        if (method === 'cloudAccount.cacheGet') return savedCopy;
         if (method === 'cloudAccount.cacheSet') return { ok: true };
         if (method === 'brain.view') return brainViews.shift() ?? { on: false, link: 'idle', status: null, bots: [], chats: [], tasks: [], turns: {} };
         return {};
@@ -50,7 +54,7 @@ vi.mock('../../lib/gateway', async (orig) => {
 });
 vi.mock('./cloudAccount', async (orig) => {
   const real = await orig<typeof import('./cloudAccount')>();
-  return { ...real, loadCloud: async (refresh?: boolean) => { loads.push(refresh === true); return real.useCloud.getState().view; }, cloudConnection: async () => null, pairCloud: async () => false };
+  return { ...real, loadCloud: async (refresh?: boolean) => { loads.push(refresh === true); return real.useCloud.getState().view; }, cloudConnection: async () => connection, pairCloud: async () => false };
 });
 
 const helloBot = { id: 'b1', name: 'Ada', providerId: 'appubot', shape: 'circle', color: '#000', workspace: '', effort: 'medium', fast: false, computerUse: false, pinned: false, appsOff: [], autoApprove: false };
@@ -67,10 +71,10 @@ class FakeSocket {
   constructor(readonly url: string) { FakeSocket.all.push(this); queueMicrotask(() => { this.readyState = 1; this.onopen?.({}); }); }
   send(d: string) { if (d === 'ping') { queueMicrotask(() => this.onmessage?.({ data: 'pong' })); return; } this.sent.push(JSON.parse(d) as Record<string, unknown>); }
   close() { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.({ code: 1000, reason: '' }); }
-  hello() {
+  hello(threads: unknown[] = []) {
     this.onmessage?.({ data: JSON.stringify({
       type: 'hello', ok: true, serverVersion: 'cloud', protocolVersion: PROTOCOL_VERSION, deviceId: 'dev_mac1', role: 'owner', seq: 3, bootId: 'b', features: ['batch', 'brain'],
-      snapshot: { bots: [helloBot], threads: [], providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
+      snapshot: { bots: [helloBot], threads, providers: [], pendingPermissions: [], computer: { backend: 'none', available: false, permissions: { accessibility: false, screenRecording: false } }, settings: {}, system: { version: 'cloud', hostName: 'AppuBot Cloud' }, devices: [], routines: [], channels: [], skills: [] },
     }) });
   }
 }
@@ -79,14 +83,18 @@ class FakeSocket {
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { whileCarrying, cloudClientReady, cloudFileBlob, forgetCloud, networkChanged, reopenLastComputer, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { whileCarrying, cloudClientReady, cloudFileBlob, forgetCloud, networkChanged, reopenLastComputer, setCloudClientFactory, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
+import { serializeComputer } from './cloudCacheData';
 import { useCloud } from './cloudAccount';
 import { botsHomeNow } from './oneList';
 import { useBrain } from '../brain/brainStore';
 import { useNetwork } from '../../lib/connectionQuiet';
 import { fileBytes } from './remoteFiles';
 import { applyEvent } from '../../lib/events';
+import { enqueueSend, failWaiting, resetOutbox, useOutbox } from '../../lib/outbox';
+import { drafts } from '../chat/drafts';
+import '../../lib/actions';
 import { useDeletedFiles } from '../../lib/deletedFiles';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -419,6 +427,101 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     await tick(); await tick();
     expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: undefined });
     off();
+  });
+
+  describe('the person’s computer moved to the new cloud', () => {
+    const account = { id: 'acc', email: 'a@b.co', createdAt: 0, signupsOpen: true, status: 'active', subscription: { status: 'active', plan: 'starter' } };
+    const before = { signedIn: true, paired: true, readAt: 1, account, computer: { state: 'running', noticeSeq: 0, computer: { id: 'vm_1' } } };
+    const after = { signedIn: true, paired: true, account, computer: { state: 'none', noticeSeq: 0 }, brain: true, brainWire: true };
+    const chat = (id: string, createdAt: number) => ({ id, botId: 'b1', title: 'Ada', status: 'idle', source: 'desktop', createdAt, updatedAt: 5, lastActiveAt: 5, models: [], modes: [], efforts: [], cwd: '', providerId: 'appubot' });
+    const sent = (ws: FakeSocket) => ws.sent.flatMap((f) => (f.type === 'batch' ? f.items as Record<string, unknown>[] : [f])).filter((f) => f.method === 'chat.send').map((f) => f.params as Record<string, unknown>);
+    /** today's computer: it stops answering once it has moved */
+    const oldComputer = () => {
+      const states: ((s: string) => void)[] = [], any: ((e: string, p: unknown) => void)[] = [];
+      const snapshot = { bots: [helloBot], threads: [chat('old_1', 1), chat('old_2', 2)], providers: [], pendingPermissions: [], devices: [], settings: {}, system: {}, skills: [], routines: [], channels: [] };
+      const c = {
+        state: 'idle', snapshot, call: async () => ({}), onAny: (f: (e: string, p: unknown) => void) => { any.push(f); return () => undefined; }, onState: (f: (s: string) => void) => { states.push(f); return () => undefined; },
+        say(s: string) { c.state = s; for (const f of states) f(s); }, connect() { c.say('connected'); for (const f of any) f('hello', snapshot); }, close() { c.say('closed'); },
+      };
+      return c;
+    };
+    const arrives = async () => {
+      await vi.waitFor(() => expect(wireAsks).toEqual([{ op: 'ticket' }]));
+      await tick(); await tick();
+      const ws = FakeSocket.all.at(-1)!;
+      ws.hello([chat('new_1', 1), chat('new_2', 2)]);
+      await tick();
+      return ws;
+    };
+    beforeEach(() => { connection = { publicUrl: 'https://old.example', token: 't', key: 'k', deviceId: 'dev_mac1' }; });
+    afterEach(() => { connection = null; savedCopy = null; setCloudClientFactory(null); resetOutbox(); });
+
+    it('while it is on screen: the window goes over to it by itself, on the same chat, and what was typed meanwhile goes out there', async () => {
+      const old = oldComputer();
+      setCloudClientFactory(() => old as never);
+      useCloud.setState({ view: before as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      setState({ selectedBotId: 'b1', selectedThreadId: 'old_2', threadPick: { b1: 'old_2' } });
+      const off = watchCloudCopies();
+      old.say('reconnecting');
+      enqueueSend({ botId: 'b1', threadId: 'old_1', text: 'and here?', images: [] });
+      enqueueSend({ botId: 'b1', threadId: 'old_2', text: 'are you there?', images: [] });
+      drafts.set('thread:old_2', 'half a thought');
+      expect(wireAsks).toEqual([]);
+
+      useCloud.setState({ view: { ...after, readAt: 2 } as never });
+      const ws = await arrives();
+      expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: undefined, ready: true, conn: 'connected' });
+      expect(old.state).toBe('closed');
+      expect(getState()).toMatchObject({ selectedBotId: 'b1', selectedThreadId: 'new_2', threadPick: { b1: 'new_2' } });
+      const answered = new Set<unknown>();
+      await vi.waitFor(() => {
+        for (const f of ws.sent.flatMap((x) => (x.type === 'batch' ? x.items as Record<string, unknown>[] : [x]))) {
+          if (f.method !== 'chat.send' || answered.has(f.id)) continue;
+          answered.add(f.id);
+          const p = f.params as { threadId: string; text: string };
+          ws.onmessage?.({ data: JSON.stringify({ type: 'res', id: f.id, ok: true, result: { userMessage: { id: `m_${p.threadId}`, threadId: p.threadId, role: 'user', text: p.text, parts: [], createdAt: 9 }, agentMessageId: `r_${p.threadId}` } }) });
+        }
+        expect(sent(ws)).toHaveLength(2);
+      });
+      expect(sent(ws)).toMatchObject([{ botId: 'b1', threadId: 'new_1', text: 'and here?' }, { botId: 'b1', threadId: 'new_2', text: 'are you there?' }]);
+      expect([drafts.get('thread:old_2'), drafts.get('thread:new_2')]).toEqual([undefined, 'half a thought']);
+      // the account read again opens nothing more
+      useCloud.setState({ view: { ...after, readAt: 3 } as never });
+      await tick(); await tick();
+      expect(wireAsks).toHaveLength(1);
+      off();
+    });
+
+    it('a message it never took is in the chat there, not sent, with its words', async () => {
+      const old = oldComputer();
+      setCloudClientFactory(() => old as never);
+      useCloud.setState({ view: before as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      const off = watchCloudCopies();
+      old.say('reconnecting');
+      const q = enqueueSend({ botId: 'b1', threadId: 'old_1', text: 'are you there?', images: [] })!;
+      failWaiting('no answer', q.key);
+      useCloud.setState({ view: { ...after, readAt: 2 } as never });
+      const ws = await arrives();
+      expect(Object.values(useOutbox.getState().sends)).toMatchObject([{ threadId: 'new_1', state: 'failed', text: 'are you there?' }]);
+      expect(getState().convo.new_1?.ids).toContain(q.localId);
+      expect(sent(ws)).toEqual([]);
+      off();
+    });
+
+    it('opened after the move on the copy saved before it: the message kept with that copy is in the chat there', async () => {
+      const kept = { localId: 'local:1', key: 'own', botId: 'b1', threadId: 'old_1', text: 'are you there?', images: [], sentAt: 3, state: 'failed', error: 'No such chat.' };
+      setState({ bots: [helloBot] as never, threads: [chat('old_1', 1)] as never, threadPick: { b1: 'old_1' }, selectedBotId: 'b1' });
+      savedCopy = { data: serializeComputer(getState(), [kept as never]) };
+      setState({ bots: [], threads: [], threadPick: {}, selectedBotId: null });
+      useCloud.setState({ view: { ...after, readAt: 2 } as never, supported: true, busy: {} });
+      await switchComputer('cloud');
+      const ws = await arrives();
+      expect(Object.values(useOutbox.getState().sends)).toMatchObject([{ threadId: 'new_1', state: 'failed', text: 'are you there?' }]);
+      expect(getState().convo.new_1?.ids).toContain('local:1');
+      expect(sent(ws)).toEqual([]);
+    });
   });
 
   it('without the gateway, the brain’s own frames as before: no ticket is asked for', async () => {
