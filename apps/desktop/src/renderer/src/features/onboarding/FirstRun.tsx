@@ -234,6 +234,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
         <Words
           shown={words} phase={offline ? 'offline' : asked || view?.signingIn ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
           onStart={() => void start()} onRetry={() => void retry()}
+          freeDays={view?.catalog?.freeCloud?.days}
           onLocal={view?.catalog?.requireSignIn ? undefined : () => setStep('local')}
         />
       )}

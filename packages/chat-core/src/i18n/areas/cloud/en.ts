@@ -736,8 +736,9 @@ export const en = {
   // shown when the computer’s pages can’t be copied over
   'cloud.files.noGateway': 'No gateway on this computer',
   // setup: the welcome
-  'onboarding.welcome.headline': 'Bots that work on a computer for you',
-  'onboarding.first.line': 'Bots that do your work, day and night',
+  'onboarding.first.line': 'AI teammates you can give real work to',
+  // {days} is a number, 7 today
+  'onboarding.first.week': '{days} days free in the cloud. No card needed.',
   'onboarding.first.start': 'Get started',
   'onboarding.first.cloud': 'Get started in the cloud',
   'onboarding.first.local': 'Use only on this {machine}',
@@ -756,8 +757,6 @@ export const en = {
   'onboarding.crew': 'AppuBot and friends',
   // what is free and what is paid; {machine} is Mac, PC or computer, {price} money like “$19”
   'onboarding.offer.free': 'Free',
-  'onboarding.offer.freeHere': 'Free on this {machine}',
-  'onboarding.offer.cloudFrom': 'Cloud computer from {price}/mo',
   'onboarding.offer.from': 'From {price}/mo',
   // {trial} is like “3 days for $1”, {from} like “then from $19/mo”
   'onboarding.offer.trial': '{trial}, {from}',

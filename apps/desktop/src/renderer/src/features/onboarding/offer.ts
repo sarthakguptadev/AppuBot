@@ -1,6 +1,6 @@
 /**
- * What is free and what is paid, in setup's words (the welcome's line, the computer step's two choices). The price is
- * the catalog's cheapest monthly plan, and the trial uses chat-core's own wording, so setup never says a price the
+ * What is free and what is paid, in setup's words (the computer step's two choices). The price is the
+ * catalog's cheapest monthly plan, and the trial uses chat-core's own wording, so setup never says a price the
  * checkout doesn't. Before the catalog has come (a first launch offline) the price falls back to the smallest plan's
  * at the time of writing. Pure: tested with vitest.
  */
@@ -21,12 +21,6 @@ export function cheapestMonthly(catalog: Pick<CloudCatalog, 'plans'> | null | un
 
 /** This computer's tag, everywhere: it is free, and says so in one word. */
 export const freeTag = (): string => t('onboarding.offer.free');
-
-/** Under the welcome's headline: "Free on this Mac · Cloud computer from $19/mo" (where no cloud is offered: the first half). */
-export function promiseLine(machine: string, cheapest: string, offered: boolean): string {
-  const free = t('onboarding.offer.freeHere', { machine });
-  return offered ? `${free} · ${t('onboarding.offer.cloudFrom', { price: cheapest })}` : free;
-}
 
 /**
  * The cloud computer's price line: "3 days for $1, then from $19/mo" while a first plan starts with a trial that costs

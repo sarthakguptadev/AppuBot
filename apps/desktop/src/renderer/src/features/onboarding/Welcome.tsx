@@ -30,14 +30,11 @@ function LinkText({ title, url }: { title: string; url: string }) {
 }
 
 /**
- * The first screen: what AppuBot does and, right under it, what is free and what is paid ("Free on this Mac · Cloud
- * computer from $19/mo", the price from the catalog: offer.ts). The bots heap at the bottom of the window, to pick up
- * and throw (Playground.tsx). Continue goes on to the three slides and the demo bot, before anything is asked;
+ * The first screen: the tagline, and the bots heap at the bottom of the window, to pick up and throw
+ * (Playground.tsx). Continue goes on to the three slides and the demo bot, before anything is asked;
  * someone who has an account signs in from the small link instead (the browser's sign-in, then their cloud computer).
  */
-export function Welcome({ offer, onNext, onSignIn, signingIn }: {
-  /** "Free on this Mac · Cloud computer from $19/mo" */
-  offer: string;
+export function Welcome({ onNext, onSignIn, signingIn }: {
   onNext: () => void;
   /** absent: already signed in (the sign-in screen came first), so no "I have an account" */
   onSignIn?: () => void;
@@ -46,7 +43,6 @@ export function Welcome({ offer, onNext, onSignIn, signingIn }: {
   const t = useT();
   const reduced = useReducedMotion();
   const { w, h } = useWindowSize();
-  const [free, paid] = offer.split(' · ');
   const below = reduced ? STILL_CREW_HEIGHT : heapHeight(w, h);
   // "Go on, pick one up", until one is
   const [grabbed, setGrabbed] = useState(false);
@@ -56,13 +52,9 @@ export function Welcome({ offer, onNext, onSignIn, signingIn }: {
       <div className="drag absolute inset-x-0 top-0 h-12" />
       <div className="relative z-[1] flex flex-col items-center justify-center px-10 text-center" style={{ height: Math.max(380, h - below) }}>
         <motion.div {...rise(0.05, 14)}>
-          <Headline className="max-w-[760px] text-[54px] leading-[1.06] [@media(max-height:760px)]:text-[44px]">{t('onboarding.welcome.headline')}</Headline>
+          <Headline className="max-w-[760px] text-[54px] leading-[1.06] [@media(max-height:760px)]:text-[44px]">{t('onboarding.first.line')}</Headline>
         </motion.div>
-        <motion.div {...rise(0.15, 8)} className="mt-4 flex flex-col items-center gap-1" aria-label={offer}>
-          <span className="text-title font-semibold text-fg">{free}</span>
-          {paid ? <span className="text-lead text-fg-2">{paid}</span> : null}
-        </motion.div>
-        <motion.div {...rise(0.25, 8)} className="mt-7 flex flex-col items-center gap-2 [@media(max-height:760px)]:mt-5">
+        <motion.div {...rise(0.15, 8)} className="mt-8 flex flex-col items-center gap-2">
           <Cta title={t('onboarding.continue')} onClick={onNext} />
           {onSignIn ? <button
             type="button" onClick={onSignIn} disabled={signingIn}
