@@ -220,6 +220,7 @@ export function brainWireClient(t: BrainWireTransport = brainTransport(), o: { a
         return url;
       },
       ...(t.open ? { open: t.open } : {}),
+      ping: true,
     }),
     log: (...args: unknown[]) => console.warn('[brain]', ...args),
   });

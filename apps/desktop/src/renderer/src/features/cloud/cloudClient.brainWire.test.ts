@@ -64,7 +64,7 @@ class FakeSocket {
   onerror: ((e: unknown) => void) | null = null;
   onclose: ((e: { code: number; reason: string }) => void) | null = null;
   constructor(readonly url: string) { FakeSocket.all.push(this); queueMicrotask(() => { this.readyState = 1; this.onopen?.({}); }); }
-  send(d: string) { this.sent.push(JSON.parse(d) as Record<string, unknown>); }
+  send(d: string) { if (d === 'ping') { queueMicrotask(() => this.onmessage?.({ data: 'pong' })); return; } this.sent.push(JSON.parse(d) as Record<string, unknown>); }
   close() { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.({ code: 1000, reason: '' }); }
   hello() {
     this.onmessage?.({ data: JSON.stringify({
