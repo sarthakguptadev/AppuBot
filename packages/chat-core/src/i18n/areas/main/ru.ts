@@ -680,6 +680,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Сначала войдите в AppuBot.',
   'main.cloudAccount.manageElsewhere': 'Управляйте аккаунтом AppuBot в приложении AppuBot на телефоне или компьютере.',
   'main.cloudAccount.signInFailed': 'Вход в AppuBot не завершился: {error}',
+  'main.cloudAccount.unfinished': 'Вход не завершился. Попробуйте ещё раз.',
   'main.cloudAccount.tooLong': 'Вход занял слишком много времени. Начните заново в Настройки › Аккаунт.',
   'main.cloudAccount.notOurs': 'Этот вход начат не на этом компьютере.',
   'main.cloudAccount.sessionEnded': 'Сеанс AppuBot завершён. Войдите снова в Настройки › Аккаунт.',

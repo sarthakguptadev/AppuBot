@@ -94,6 +94,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     const timer = setTimeout(() => setAsked(false), BROWSER_MS);
     return () => clearTimeout(timer);
   }, [asked]);
+  useEffect(() => { if (view?.error) setAsked(false); }, [view?.error]);
   // back online: what couldn't be read is
   useEffect(() => {
     const on = () => { if (!useCloud.getState().view?.catalog) void loadCloud(true); };

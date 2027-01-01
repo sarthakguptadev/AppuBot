@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': '请先登录 AppuBot。',
   'main.cloudAccount.manageElsewhere': '请在手机或电脑上的 AppuBot 中管理你的 AppuBot 账户。',
   'main.cloudAccount.signInFailed': '登录 AppuBot 未完成：{error}',
+  'main.cloudAccount.unfinished': '登录未完成。请重试。',
   'main.cloudAccount.tooLong': '登录用时过长。请在“设置 › 账户”中重新开始。',
   'main.cloudAccount.notOurs': '该登录不是这台电脑发起的。',
   'main.cloudAccount.sessionEnded': '你的 AppuBot 会话已结束。请在“设置 › 账户”中重新登录。',

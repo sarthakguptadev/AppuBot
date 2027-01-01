@@ -669,6 +669,7 @@ export const en = {
   'main.cloudAccount.signInFirst': 'Sign in to AppuBot first.',
   'main.cloudAccount.manageElsewhere': 'Manage your AppuBot account from AppuBot on your phone or computer.',
   'main.cloudAccount.signInFailed': 'Signing in to AppuBot didn’t finish: {error}',
+  'main.cloudAccount.unfinished': 'Signing in didn’t finish. Try again.',
   'main.cloudAccount.tooLong': 'The sign-in took too long. Start it again from Settings › Account.',
   'main.cloudAccount.notOurs': 'That sign-in isn’t the one this computer started.',
   'main.cloudAccount.sessionEnded': 'Your AppuBot session ended. Sign in again from Settings › Account.',

@@ -816,7 +816,7 @@ export class CloudAccountService {
     const pk = await startPkce(this.backendUrl, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
     if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
-    this.publish({});
+    this.publish({ error: undefined });
     if (this.fake) {
       // no page to open: the fake signs in by itself a moment later
       const state = pk.state;
@@ -831,12 +831,18 @@ export class CloudAccountService {
   async finishSignIn(p: { code?: string; state?: string; error?: string }): Promise<CloudAccountView> {
     this.notCloud();
     const s = this.signIn;
-    if (p.error) { this.signIn = null; this.publish({}); throw new RpcError('sign_in_failed', t('main.cloudAccount.signInFailed', { error: p.error })); }
-    if (!s || Date.now() - s.at > SIGN_IN_TTL_MS) throw new RpcError('sign_in_expired', t('main.cloudAccount.tooLong'));
-    if (!p.code || p.state !== s.state) throw new RpcError('sign_in_failed', t('main.cloudAccount.notOurs'));
+    if (p.error) { this.signIn = null; throw this.unfinished('sign_in_failed', t('main.cloudAccount.unfinished'), t('main.cloudAccount.signInFailed', { error: p.error })); }
+    if (!s) throw this.unfinished('sign_in_expired', t('main.cloudAccount.unfinished'));
+    if (Date.now() - s.at > SIGN_IN_TTL_MS) { this.signIn = null; throw this.unfinished('sign_in_expired', t('main.cloudAccount.tooLong')); }
+    // the one started here may still come back
+    if (!p.code || p.state !== s.state) throw this.unfinished('sign_in_failed', t('main.cloudAccount.notOurs'));
     let r;
     const installId = await installIdFor(this.ctx.paths.dataDir).catch(() => undefined);
-    try { r = await this.api.redeemGrant(p.code, s.verifier, this.device(), installId); } catch (e) { throw this.wrap(e); }
+    try { r = await this.api.redeemGrant(p.code, s.verifier, this.device(), installId); } catch (e) {
+      const err = this.wrap(e);
+      if (this.signIn === s) this.signIn = null;
+      throw this.unfinished(err.code, err.message);
+    }
     this.signIn = null;
     this.api.setToken(r.token);
     const sealed = this.seal(r.token);
@@ -846,6 +852,15 @@ export class CloudAccountService {
     this.startPolling();
     // startPolling's read is running: joined, not doubled
     return this.readIfOlder(0);
+  }
+
+  /**
+   * A browser sign-in that came back without a session: the window's sign-in says `said`. Never what the link itself
+   * says (any page can open one): that is for the log (`why`). Someone signed in already is told nothing.
+   */
+  private unfinished(code: string, said: string, why = said): RpcError {
+    this.publish(this.account ? {} : { error: said });
+    return new RpcError(code, why);
   }
 
   async signOut(): Promise<{ ok: true }> {
