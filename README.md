@@ -22,7 +22,7 @@ It runs on the Claude, ChatGPT, Cursor, Grok or Copilot plan you already have.
 <a href="https://play.google.com/store/apps/details?id=com.appubot.app"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/googleplay-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/googleplay-light.png" alt="Get it on Google Play" height="56"></picture></a>
 </p>
 
-<sub>Free on your computer · no account, no card · AppuBot Cloud from $19 a month · open source</sub>
+<sub>Free on your computer, with a free account · no card · AppuBot Cloud from $19 a month · open source</sub>
 
 <p>
 <a href="https://github.com/sarthakguptadev/AppuBot/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/version-dark.png"><img src="https://raw.githubusercontent.com/sarthakguptadev/AppuBot/readme-assets/version-light.png" alt="Latest version" height="30"></picture></a>
@@ -62,7 +62,7 @@ Things people ask for:
 
 ## Download
 
-1. **Install AppuBot** and open it.
+1. **Install AppuBot**, open it and sign in. The account is free and needs no card.
 2. **Pick your AI.** On your own computer, AppuBot finds the account you're already signed in to, or you sign in from the app.
 3. **Say what you need.** Appu, your first bot, is ready.
 
@@ -119,7 +119,7 @@ The app is free on your own computer, and stays that way, with your own AI plan 
 | **Pro** | $49 a month | Up to 2 | 500 a month | 20 GB | 3 |
 | **Ultra** | $109 a month | Up to 5 | 1,000 a month | 80 GB | 5 |
 
-**Free** is the app on your own Mac, Windows or Linux computer, for good, plus one free week of AppuBot Cloud, with a free account and no card. In that week your cloud bots run on AppuBot AI, from the 2 credits. After it, without a plan, your cloud chats and files are deleted; your account and the app on your computer stay.
+**Free** is the app on your own Mac, Windows or Linux computer, for good, plus one free week of AppuBot Cloud, with no card. In that week your cloud bots run on AppuBot AI, from the 2 credits. After it, without a plan, your cloud chats and files are deleted; your account and the app on your computer stay.
 
 **Usage Credits** pay for AppuBot AI and for the cloud computers your bots start. On a paid plan they come every month and don't carry over, and your cloud bots can also run on your own AI plan or key, which never takes credits.
 
@@ -148,7 +148,7 @@ It's also a free alternative to Cue by Manus, MausBot, OpenBot, OpenClaw, Hermes
 <details>
 <summary><b>Is AppuBot really free?</b></summary>
 <br>
-Yes, on your own computer, with no account and no card. You keep paying only for your own AI plan, like Claude or ChatGPT. AppuBot Cloud is optional and needs a free account: your first week is free, then it's from $19 a month.
+Yes, on your own computer, with a free account and no card. You keep paying only for your own AI plan, like Claude or ChatGPT. AppuBot Cloud is optional: your first week is free, then it's from $19 a month.
 </details>
 
 <details>
