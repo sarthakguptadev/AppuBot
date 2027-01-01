@@ -17,7 +17,7 @@
  * It wears none or an accessory, picked at random like the shape and colour. No title field and no File or link tab here
  * (owner, 18 Dec): a bot from appu.bot is added from its sheet in the Marketplace.
  */
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LEVEL_MODE_ID, botAccessoriesOf, botShapesOf, type BotAccessory } from '@appubot/protocol';
 import { hasTeam, randomBotName, type BotVisibility } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
@@ -71,6 +71,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   // the preview cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
 
+  const field = useRef<HTMLInputElement>(null);
   // a name and a look of its own each time it opens (what was picked for a bot the computer refused, after one)
   useEffect(() => {
     if (!open) return;
@@ -82,8 +83,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setVisibility(back?.visibility ?? 'personal');
     setTab('bot');
     setCheer(undefined);
+    // once that name is in the field, which has the focus by then: typing replaces it
+    requestAnimationFrame(() => field.current?.select());
   }, [open]);
-
 
   const picked = (patch: Partial<typeof look>) => {
     setLook((l) => ({ ...l, ...patch }));
@@ -142,6 +144,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
         <div className="relative inline-grid max-w-full min-w-32 shrink-0">
           <span aria-hidden className="invisible col-start-1 row-start-1 h-control-lg overflow-hidden px-10 text-lead whitespace-pre">{name || t('bots.new.namePlaceholder')}</span>
           <input
+            ref={field}
             autoFocus
             data-autofocus
             value={name}
