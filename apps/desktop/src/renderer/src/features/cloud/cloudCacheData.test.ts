@@ -192,6 +192,8 @@ describe('syncStripView', () => {
   it('says so once it has gone 30 s without its word', () => {
     expect(syncStripView({ ...base, late: true })?.text).toContain('Still trying');
     expect(syncStripView({ ...base, conn: 'closed', error: 'refused', late: true })?.text).toContain('refused');
+    // a socket that only failed said nothing: never its code
+    for (const error of ['closed (1006)', 'connect timeout']) expect(syncStripView({ ...base, conn: 'reconnecting', error, late: true })?.text).toBe(syncStripView({ ...base, late: true })?.text);
   });
   it('says a refusal retrying can’t fix at once', () => {
     expect(syncStripView({ ...base, conn: 'unauthorized' })).not.toBeNull();
