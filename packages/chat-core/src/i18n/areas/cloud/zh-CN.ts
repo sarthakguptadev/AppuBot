@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': '你的机器人没能回来',
   'bring.back.stayed': '{name} 仍在云端',
   'bring.back.busy': '{name} 正忙着处理事情',
+  'bring.back.asks': '{name} 正在等你回答',
   'bring.notNow': '以后再说',
   'bring.again': '重试',
   'bring.connect': '连接',

@@ -590,6 +590,7 @@ export const en = {
   'bring.back.failed': 'Your bots couldn’t come back',
   'bring.back.stayed': '{name} is still in the cloud',
   'bring.back.busy': '{name} is in the middle of something',
+  'bring.back.asks': '{name} is waiting for your answer',
   // the first visit to a cloud computer
   'cloud.welcome.aria': 'Your cloud computer',
   'cloud.welcome.step': 'Step {at} of {of}',

@@ -1136,6 +1136,7 @@ export default {
   'bring.back.failed': 'تعذّرت إعادة بوتاتك',
   'bring.back.stayed': 'ما زال {name} في السحابة',
   'bring.back.busy': '{name} منشغل بعمل ما الآن',
+  'bring.back.asks': '{name} بانتظار ردك',
   'bring.notNow': 'ليس الآن',
   'bring.again': 'أعد المحاولة',
   'bring.connect': 'اتصال',

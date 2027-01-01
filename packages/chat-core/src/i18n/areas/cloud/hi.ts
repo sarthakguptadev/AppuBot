@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'आपके बॉट वापस नहीं आ सके',
   'bring.back.stayed': '{name} अभी भी क्लाउड में है',
   'bring.back.busy': '{name} अभी किसी काम में लगा है',
+  'bring.back.asks': '{name} आपके जवाब का इंतज़ार कर रहा है',
   'bring.notNow': 'अभी नहीं',
   'bring.again': 'फिर से कोशिश करें',
   'bring.connect': 'जोड़ें',

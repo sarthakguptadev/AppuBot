@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': 'บอทของคุณกลับมาไม่ได้',
   'bring.back.stayed': '{name} ยังอยู่บนคลาวด์',
   'bring.back.busy': '{name} กำลังทำงานค้างอยู่',
+  'bring.back.asks': '{name} กำลังรอคำตอบจากคุณ',
   'bring.notNow': 'ไว้ทีหลัง',
   'bring.again': 'ลองอีกครั้ง',
   'bring.connect': 'เชื่อมต่อ',

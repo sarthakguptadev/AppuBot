@@ -20,8 +20,8 @@ export interface BackPorts {
   pack(): Promise<BotsOut>;
   /** a made file from the cloud to this computer: its file id here */
   carry(file: MadeFile, onPart: (part: number) => void): Promise<string>;
-  /** what to say when a bot is at work there */
-  busy(name: string): string;
+  /** what to say when a bot is at work there, or has asked the person something and waits (`asks`) */
+  busy(name: string, asks?: boolean): string;
 }
 export interface TakenBack { from: string; name: string; away?: BotAway; why?: string }
 
@@ -86,9 +86,13 @@ export async function takeBack(p: BackPorts, step: (from: string, part: number) 
     for (let i = 1; ; i++) {
       await letGo(p);
       if (cloud) {
-        const busy = new Set((await cloud.call('threads.list', { limit: 1000 })).flatMap((x) => (x.status === 'running' || x.status === 'waiting' ? [x.botId] : [])));
-        const at = (await cloud.call('bots.list', {})).find((b) => busy.has(b.id));
-        if (at) throw new Error(p.busy(at.name));
+        const threads = await cloud.call('threads.list', { limit: 1000 });
+        const bots = await cloud.call('bots.list', {});
+        const inA = (status: 'running' | 'waiting') => bots.find((b) => threads.some((x) => x.botId === b.id && x.status === status));
+        const works = inA('running');
+        const asks = works ? undefined : inA('waiting');
+        if (works) throw new Error(p.busy(works.name));
+        if (asks) throw new Error(p.busy(asks.name, true));
       }
       const out = await p.pack();
       let first: unknown;

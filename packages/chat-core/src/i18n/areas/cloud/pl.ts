@@ -1078,6 +1078,7 @@ export default {
   'bring.back.failed': 'Boty nie mogły wrócić',
   'bring.back.stayed': '{name} wciąż jest w chmurze',
   'bring.back.busy': '{name} właśnie nad czymś pracuje',
+  'bring.back.asks': '{name} czeka na Twoją odpowiedź',
   'bring.notNow': 'Nie teraz',
   'bring.again': 'Spróbuj ponownie',
   'bring.connect': 'Połącz',

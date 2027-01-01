@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'Botlarınız geri gelemedi',
   'bring.back.stayed': '{name} hâlâ bulutta',
   'bring.back.busy': '{name} şu anda bir işle meşgul',
+  'bring.back.asks': '{name} yanıtını bekliyor',
   'bring.notNow': 'Şimdi değil',
   'bring.again': 'Tekrar dene',
   'bring.connect': 'Bağlan',

@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'Seus bots não conseguiram voltar',
   'bring.back.stayed': '{name} ainda está na nuvem',
   'bring.back.busy': '{name} está no meio de uma tarefa',
+  'bring.back.asks': '{name} está esperando sua resposta',
   'bring.notNow': 'Agora não',
   'bring.again': 'Tentar de novo',
   'bring.connect': 'Conectar',

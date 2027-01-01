@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': 'Bot Anda tidak bisa kembali',
   'bring.back.stayed': '{name} masih di cloud',
   'bring.back.busy': '{name} sedang mengerjakan sesuatu',
+  'bring.back.asks': '{name} sedang menunggu jawabanmu',
   'bring.notNow': 'Nanti saja',
   'bring.again': 'Coba lagi',
   'bring.connect': 'Hubungkan',

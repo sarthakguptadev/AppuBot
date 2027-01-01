@@ -1078,6 +1078,7 @@ export default {
   'bring.back.failed': 'Боты не смогли вернуться',
   'bring.back.stayed': '{name} всё ещё в облаке',
   'bring.back.busy': '{name} сейчас занят делом',
+  'bring.back.asks': '{name} ждёт вашего ответа',
   'bring.notNow': 'Не сейчас',
   'bring.again': 'Повторить',
   'bring.connect': 'Подключить',

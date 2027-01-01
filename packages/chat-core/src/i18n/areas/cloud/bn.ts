@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'আপনার বটগুলো ফিরতে পারেনি',
   'bring.back.stayed': '{name} এখনও ক্লাউডে আছে',
   'bring.back.busy': '{name} একটা কাজের মাঝখানে আছে',
+  'bring.back.asks': '{name} আপনার উত্তরের অপেক্ষায় আছে',
   'bring.notNow': 'এখন নয়',
   'bring.again': 'আবার চেষ্টা করুন',
   'bring.connect': 'সংযোগ করুন',

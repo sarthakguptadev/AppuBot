@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'Je bots konden niet terugkomen',
   'bring.back.stayed': '{name} is nog in de cloud',
   'bring.back.busy': '{name} is ergens mee bezig',
+  'bring.back.asks': '{name} wacht op je antwoord',
   'bring.notNow': 'Niet nu',
   'bring.again': 'Opnieuw proberen',
   'bring.connect': 'Verbinden',

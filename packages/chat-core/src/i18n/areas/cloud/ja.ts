@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': 'ボットを戻せませんでした',
   'bring.back.stayed': '{name}はまだクラウドにあります',
   'bring.back.busy': '{name}は作業中です',
+  'bring.back.asks': '{name}はあなたの返事を待っています',
   'bring.notNow': '今はしない',
   'bring.again': '再試行',
   'bring.connect': '接続',

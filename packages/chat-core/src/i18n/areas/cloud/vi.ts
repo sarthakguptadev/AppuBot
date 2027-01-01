@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': 'Bot của bạn không về được',
   'bring.back.stayed': '{name} vẫn ở trên đám mây',
   'bring.back.busy': '{name} đang làm dở một việc',
+  'bring.back.asks': '{name} đang chờ bạn trả lời',
   'bring.notNow': 'Để sau',
   'bring.again': 'Thử lại',
   'bring.connect': 'Kết nối',

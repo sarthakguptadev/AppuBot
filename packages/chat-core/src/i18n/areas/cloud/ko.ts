@@ -991,6 +991,7 @@ export default {
   'bring.back.failed': '봇이 돌아오지 못했습니다',
   'bring.back.stayed': '{name}은(는) 아직 클라우드에 있습니다',
   'bring.back.busy': '{name}이(가) 작업 중입니다',
+  'bring.back.asks': '{name}이(가) 답변을 기다리고 있습니다',
   'bring.notNow': '나중에',
   'bring.again': '다시 시도',
   'bring.connect': '연결',

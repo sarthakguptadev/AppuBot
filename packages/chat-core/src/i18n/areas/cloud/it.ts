@@ -1020,6 +1020,7 @@ export default {
   'bring.back.failed': 'I tuoi bot non sono potuti tornare',
   'bring.back.stayed': '{name} è ancora nel cloud',
   'bring.back.busy': '{name} sta facendo qualcosa',
+  'bring.back.asks': '{name} aspetta la tua risposta',
   'bring.notNow': 'Non ora',
   'bring.again': 'Riprova',
   'bring.connect': 'Connetti',
