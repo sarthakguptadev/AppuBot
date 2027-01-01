@@ -20,7 +20,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
         icon: 'cloud',
         title: 'The new AppuBot Cloud',
         summary: 'Your bots work in the cloud with your computer off. Your first week is free, with no card.',
-        description: 'Your bots can live in the cloud, so they keep working while your computer is off. When a job needs a computer, the bot starts one, and you can watch its screen and take over. Sign in with a free account and your first 7 days in the cloud are free, with no card. After that, plans start at $19 a month, with Usage Credits for AppuBot AI and for cloud computers. The app on your own computer stays free and needs no account. If you already have a cloud computer, it stays as it is until we move it to the new cloud.',
+        description: 'Your bots can live in the cloud, so they keep working while your computer is off. When a job needs a computer, the bot starts one, and you can watch its screen and take over. Sign in with a free account and your first 7 days in the cloud are free, with no card. After that, plans start at $19 a month, with Usage Credits for AppuBot AI and for cloud computers. The app on your own computer stays free. If you already have a cloud computer, it stays as it is until we move it to the new cloud.',
       },
       {
         id: 'bring-your-bots',
@@ -49,6 +49,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Tap the notch',
         summary: 'On a MacBook with a notch, tap it with your finger to open your bots, and again to close them.',
         description: 'On a MacBook with a notch, you can tap the notch with your finger to open your bots, and tap again to close them. Turn it on in Settings › General › On your screen. A click on the bots in the notch now works while another app is in front, too.',
+      },
+      {
+        id: 'reach',
+        icon: 'phone',
+        title: 'Your computer from your phone, the web and chat apps',
+        summary: 'Reaching your own computer from your phone, the web and chat apps comes with a paid plan.',
+        description: 'Reaching your own computer from your phone, the web, Telegram, WhatsApp, Slack, Discord and iMessage comes with a paid plan, and so does running AppuBot on servers of your own. The app on your computer stays free. The phones you paired and the chat apps you set up are kept, and work again with a plan.',
       },
       {
         id: 'opencode-limit',
