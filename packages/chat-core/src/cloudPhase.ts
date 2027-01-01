@@ -295,10 +295,11 @@ export function launchComputer(saved: string | null | undefined, usable: readonl
  * `launchComputer` for an account whose cloud may be its brain. `wire`: its own answers as a gateway now; `web`: the web
  * app, which always opens on a cloud. The person's own comes before one shared with them, as their computer did, unless
  * the shared one was used last or they have no plan of their own. Their computer on hold, already paired with this app,
- * opens where nothing else can work, on what was saved of it: in the web app, or where it was used last.
+ * opens where nothing else can work, on what was saved of it: in the web app, or where it was used last. In the desktop
+ * app one of today's computers left behind by an account on the new cloud is no place to open: their cloud is.
  */
 export function launchCloud(v: CloudAccountView | null | undefined, saved: string | null | undefined, o: { web: boolean; wire: boolean }): CloudSpot | null {
-  const target = launchComputer(saved, workingClouds(v));
+  const target = launchComputer(saved, workingClouds(v).filter((u) => u.team || o.web || v?.brain !== true));
   if (target?.team && onBrain(v, target.team)) {
     const own = v?.brain === true && savedCloudComputer(saved)?.team !== target.team && (saved === 'cloud' || ownPlanWorks(v));
     // their own still being asked: this computer meanwhile, never someone else's

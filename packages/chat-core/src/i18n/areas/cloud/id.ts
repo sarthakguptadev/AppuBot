@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name} tidak lagi menjawab di {channel}',
   'bring.answers': '{name} menjawab di {channel}',
   'bring.notConnected': 'Tidak bisa terhubung',
+  'bring.channelStays': '{channel} belum bisa dihubungkan di cloud',
   'bring.filesStay_other': '{count} file milik {name} tetap di {machine} ini',
   'bring.andMore': '{names} dan {n} lainnya',
   'bring.without': '{name} datang tanpa {bots}',

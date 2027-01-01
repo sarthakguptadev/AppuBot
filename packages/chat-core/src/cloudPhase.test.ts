@@ -147,6 +147,18 @@ describe('launchCloud, with the person’s own cloud and a shared plan’s both 
   });
 });
 
+describe('launchCloud, with the new cloud and one of today’s computers still there', () => {
+  const both = { ...view({ state: 'running' }), brain: true };
+  it('the desktop app never opens on that computer: on their cloud where it was used last, else on this computer', () => {
+    expect(launchCloud(both, null, { web: false, wire: false })).toBeNull();
+    expect(launchCloud(both, 'cloud', { web: false, wire: false })).toBeNull();
+    expect(launchCloud(both, null, { web: false, wire: true })).toBeNull();
+    expect(launchCloud(both, 'cloud', { web: false, wire: true })).toEqual({});
+    expect(launchCloud(view({ state: 'running' }), null, { web: false, wire: false })).toEqual({});
+    expect(launchCloud(both, null, { web: true, wire: true })).toEqual({});
+  });
+});
+
 describe('launchComputer', () => {
   it('reads the computer kept as used last', () => {
     expect(savedCloudComputer('cloud')).toEqual({});

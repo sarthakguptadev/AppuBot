@@ -1003,6 +1003,7 @@ export default {
   'bring.stopped': '{name} artık {channel} üzerinde yanıt vermiyor',
   'bring.answers': '{name}, {channel} üzerinde yanıt veriyor',
   'bring.notConnected': 'Bağlanamadı',
+  'bring.channelStays': '{channel} henüz bulutta bağlanamıyor',
   'bring.filesStay_one': '{name} botunun {count} dosyası bu {machine} üzerinde kalıyor',
   'bring.filesStay_other': '{name} botunun {count} dosyası bu {machine} üzerinde kalıyor',
   'bring.andMore': '{names} ve {n} tane daha',

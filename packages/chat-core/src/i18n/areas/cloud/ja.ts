@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name}は{channel}で返信しなくなりました',
   'bring.answers': '{name}は{channel}で返信します',
   'bring.notConnected': '接続できませんでした',
+  'bring.channelStays': '{channel}はまだクラウドで接続できません',
   'bring.filesStay_other': '{name}のファイル{count}件はこの{machine}に残ります',
   'bring.andMore': '{names}、ほか{n}件',
   'bring.without': '{name}は{bots}なしで移りました',

@@ -1111,6 +1111,7 @@ export default {
   'bring.stopped': 'لم يعد {name} يرد على {channel}',
   'bring.answers': 'يرد {name} على {channel}',
   'bring.notConnected': 'تعذّر الاتصال',
+  'bring.channelStays': 'لا يمكن ربط {channel} في السحابة بعد',
   'bring.filesStay_zero': 'يبقى {count} ملف من ملفات {name} على هذا الـ{machine}',
   'bring.filesStay_one': 'يبقى ملف واحد ({count}) من ملفات {name} على هذا الـ{machine}',
   'bring.filesStay_two': 'يبقى ملفان ({count}) من ملفات {name} على هذا الـ{machine}',

@@ -42,6 +42,7 @@ import { BrainChatNotice, BrainOfferNotice, CreditsOutNotice, useBrainOnScreen, 
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
+import { usePassing } from '../bring/passing';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 import { ChatBackground } from './ChatBackground';
@@ -214,7 +215,8 @@ export function ThreadView() {
   const lost = useHeldFor(!connected);
   // a tab opened behind another waits until it is looked at: a chat opened there would start a free week unseen
   const seen = useVisible() || !IS_WEB;
-  const greets = useFirstWords(thread?.providerId || bot?.providerId);
+  const passing = usePassing((s) => s.on);
+  const greets = useFirstWords(thread?.providerId || bot?.providerId) && !passing;
   /** the chats whose opening was answered: a greeting is on its way then only if the bot is at work */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const opened = useRef(new Set<string>());

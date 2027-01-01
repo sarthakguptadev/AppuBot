@@ -321,6 +321,17 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       expect(getState().modal).toBeNull();
     });
 
+    it('nor to an account that still has one of today’s computers, before its new cloud has answered either', async () => {
+      const old = { ...own, account: { id: 'acc', status: 'active', subscription: { status: 'active', plan: 'pro' } }, computer: { state: 'running', noticeSeq: 0, computer: { id: 'vm', region: 'us', publicUrl: 'https://x.agent37.app', hostName: 'Old', recentWakes: [] } } };
+      for (const brainWire of [true, undefined]) {
+        kept.clear();
+        useCloud.setState({ view: { ...old, brainWire } as never, supported: true });
+        await switchComputer('cloud').catch(() => undefined);
+        expect(getState().modal).toBeNull();
+        forgetCloud();
+      }
+    });
+
     it('a shared plan’s is welcomed by its name, on its own', async () => {
       useCloud.setState({ view: { ...shared, ...own } as never, supported: true });
       await switchComputer('cloud');

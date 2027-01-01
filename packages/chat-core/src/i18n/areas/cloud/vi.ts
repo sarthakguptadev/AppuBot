@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name} không còn trả lời trên {channel}',
   'bring.answers': '{name} trả lời trên {channel}',
   'bring.notConnected': 'Không kết nối được',
+  'bring.channelStays': 'Chưa kết nối được {channel} trên đám mây',
   'bring.filesStay_other': '{count} tệp của {name} ở lại trên {machine} này',
   'bring.andMore': '{names} và {n} tệp khác',
   'bring.without': '{name} đã lên mà không có {bots}',

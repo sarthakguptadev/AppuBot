@@ -635,7 +635,7 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view'], before?
     if (here && name && !useCloud.getState().busy[busyKey('leave', shared)]) pushToast({ title: t('cloud.view.lostAccess', { name: computerDisplayName({ team: name }) }), level: 'info', at: APP_SPOT, sticky: true });
     forgetTeamCloud(shared);
     // back to the cloud of their own plan, where they have one (the web build went to it itself)
-    if (here && !IS_WEB && ownPlanWorks(view) && (brainWireOn() || workingClouds(view).some((u) => !u.team))) void switchComputer('cloud');
+    if (here && !IS_WEB && ownPlanWorks(view) && (brainWireOn() || (view.brain !== true && workingClouds(view).some((u) => !u.team)))) void switchComputer('cloud');
   }
   // a server the account no longer lists while servers are on (it was removed): off the screen
   const server = serverOfSlot(made?.info.team);
@@ -804,7 +804,9 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
 /** The first time a cloud is on screen here: what it is, so a fresh one doesn't read as the app reset (CloudWelcome.tsx). */
 function welcomeOnce(team: string | undefined, of: { teamName?: string; name?: string } = {}): void {
   if (IS_WEB) return;
-  if (!team && !of.name && oneListOn(useCloud.getState().view)) return;
+  const view = useCloud.getState().view;
+  // (`brain`: also while the new cloud is still being asked whether it answers)
+  if (!team && !of.name && (view?.brain === true || oneListOn(view))) return;
   const key = cloudCacheKey(team);
   if (cloudWelcomedKeys().includes(key)) return;
   markCloudWelcomed(key);

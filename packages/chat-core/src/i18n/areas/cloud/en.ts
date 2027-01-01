@@ -563,6 +563,7 @@ export const en = {
   'bring.stopped': '{name} no longer answers on {channel}',
   'bring.answers': '{name} answers on {channel}',
   'bring.notConnected': 'It couldn’t be connected',
+  'bring.channelStays': '{channel} can’t be connected in the cloud yet',
   'bring.filesStay_one': '{count} file of {name}’s stays on this {machine}',
   'bring.filesStay_other': '{count} files of {name}’s stay on this {machine}',
   'bring.andMore': '{names} and {n} more',

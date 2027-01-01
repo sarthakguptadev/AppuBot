@@ -1057,6 +1057,7 @@ export default {
   'bring.stopped': '{name} больше не отвечает в {channel}',
   'bring.answers': '{name} отвечает в {channel}',
   'bring.notConnected': 'Не удалось подключить',
+  'bring.channelStays': '{channel} пока нельзя подключить в облаке',
   'bring.filesStay_one': '{count} файл бота {name} остаётся на этом устройстве ({machine})',
   'bring.filesStay_few': '{count} файла бота {name} остаются на этом устройстве ({machine})',
   'bring.filesStay_many': '{count} файлов бота {name} остаются на этом устройстве ({machine})',

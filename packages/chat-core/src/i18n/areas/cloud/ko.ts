@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name}이(가) 이제 {channel}에서 답하지 않습니다',
   'bring.answers': '{name}이(가) {channel}에서 답합니다',
   'bring.notConnected': '연결할 수 없습니다',
+  'bring.channelStays': '{channel}은(는) 아직 클라우드에서 연결할 수 없습니다',
   'bring.filesStay_other': '{name}의 파일 {count}개가 이 {machine}에 남습니다',
   'bring.andMore': '{names} 외 {n}개',
   'bring.without': '{name}: {bots} 없이 옮겨졌습니다',

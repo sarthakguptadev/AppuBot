@@ -31,6 +31,7 @@ import { ComputerIcon } from '../../features/cloud/ComputerMenu';
 import { useListed } from '../../features/cloud/listed';
 import { type ComputerEntry } from '../../features/cloud/computers';
 import { useAwayMood, useRosters } from '../../features/cloud/rosters';
+import { BringCard } from '../../features/bring/BringCard';
 import { useBotsInCloud } from '../../features/bring/elsewhere';
 import { actOn, pinAway } from '../../features/cloud/awayActions';
 import { loadRosters, switchComputer, useCloudLink } from '../../features/cloud/cloudClient';
@@ -956,6 +957,7 @@ export function Sidebar() {
         ) : null}
 
         <SaidHere spot={said} className="shrink-0 px-4 pt-2 pb-3" />
+        <BringCard />
         <WhatsNewCard />
         <HeardCard />
         <CloudPromoCard />

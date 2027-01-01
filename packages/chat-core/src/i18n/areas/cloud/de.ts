@@ -1003,6 +1003,7 @@ export default {
   'bring.stopped': '{name} antwortet nicht mehr auf {channel}',
   'bring.answers': '{name} antwortet auf {channel}',
   'bring.notConnected': 'Die Verbindung hat nicht geklappt',
+  'bring.channelStays': '{channel} lässt sich in der Cloud noch nicht verbinden',
   'bring.filesStay_one': '{count} Datei von {name} bleibt auf diesem {machine}',
   'bring.filesStay_other': '{count} Dateien von {name} bleiben auf diesem {machine}',
   'bring.andMore': '{names} und {n} weitere',

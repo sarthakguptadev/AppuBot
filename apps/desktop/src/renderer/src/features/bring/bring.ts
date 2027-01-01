@@ -16,7 +16,7 @@ import { useBrain } from '../brain/brainStore';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
 import { CLOUD_ITSELF } from '../cloud/names';
-import { oneListOn, realBots, setBroughtBack } from '../cloud/oneList';
+import { keepHere, oneListOn, realBots, setBroughtBack } from '../cloud/oneList';
 import { transferIo } from '../transfer/transferIo';
 import { copyName, initialState, runItem, type GroupPlanItem, type ItemState } from '../transfer/transferPlan';
 import { backRunning, cloudNow, useBack } from './back';
@@ -50,9 +50,11 @@ export interface BringItem {
   agent?: { id: string; name: string };
   /** the messengers it answers on here: `none` can't be connected there */
   quiet: Quiet[];
+  /** a run by itself (`auto.ts`) left it for the next one: it is in use, or the cloud was out of reach */
+  later?: boolean;
 }
 export type BringPhase = 'reading' | 'unread' | 'ready' | 'running' | 'finished';
-export interface Bring { phase: BringPhase; items: BringItem[]; error?: string; /** workflows waiting for a bot that stays, or that the cloud didn't take (`why`) */ paused: { id: string; name: string; bot: string; why?: string }[] }
+export interface Bring { phase: BringPhase; items: BringItem[]; error?: string; /** it runs, or ran, by itself (`auto.ts`) */ auto?: boolean; /** workflows waiting for a bot that stays, or that the cloud didn't take (`why`) */ paused: { id: string; name: string; bot: string; why?: string }[] }
 
 export const useBring = create<Bring>()(() => ({ phase: 'reading', items: [], paused: [] }));
 
@@ -76,7 +78,7 @@ export async function readBring(): Promise<void> {
   if (useBring.getState().phase === 'running') return;
   const read = ++reads;
   takes = undefined;
-  useBring.setState({ phase: 'reading', items: [], error: undefined, paused: [] });
+  useBring.setState({ phase: 'reading', items: [], error: undefined, paused: [], auto: false });
   for (const k of Object.keys(states)) delete states[k];
   try {
     const src = localGateway();
@@ -112,18 +114,41 @@ function takenBy(x: TransferTakes | undefined): void {
   useBring.setState((s) => ({ items: s.items.map((i) => (i.quiet.length ? { ...i, quiet: i.quiet.map((q) => (q.state === 'offer' || q.state === 'none' ? { ...q, state: connects(q.kind) ? 'offer' : 'none' } : q)) } : i)) }));
 }
 
+/** What the cloud takes as it says now: whether a bot's messengers can all be connected there with what this computer has saved (`connectsAll`) rests on it. */
+export async function readTakes(): Promise<void> { takenBy((await (await cloudClientReady()).call('system.info', {})).transfer); }
+/** signed in with words this computer keeps; WhatsApp and iMessage need the person there */
+const WITH_TOKENS = new Set(['telegram', 'slack', 'discord']);
+/** the messenger of a bot that it couldn't answer on from the cloud by itself */
+export const notConnectable = (i: BringItem): Quiet | undefined => i.quiet.find((q) => !WITH_TOKENS.has(q.kind) || !takes?.messengers?.includes(q.kind));
+
 /** the account's storage still free, or null where it isn't known */
 function storageLeft(): number | null {
   const s = useBrain.getState().view?.status;
   return s?.caps && s.usage ? Math.max(0, s.caps.storageBytes - s.usage.storageBytes) : null;
 }
 
-/** The one press; pressed again after a stop, it goes on with what isn't there yet. */
-export async function runBring(): Promise<void> {
+/** What a run by itself does differently: what stays was decided before it, and one that can't come now waits quietly. */
+export interface AutoRun {
+  /** before a bot goes: whether the person has it in hand just now */
+  inUse(id: string): Promise<boolean>;
+  /** whether this went wrong the first time and is worth another quiet try */
+  again(id: string): boolean;
+  /** it is there now: the screen and what was typed to it follow */
+  came(id: string, to: string): Promise<void>;
+  /** the window is the person's: nothing may change what is on screen */
+  away(): boolean;
+}
+const isBusy = (e: unknown): boolean => codeOf(e) === 'conflict' && (e as { data?: { busy?: boolean } }).data?.busy === true;
+const reached = (g: GatewayLike): Promise<boolean> => g.call('system.info', {}, { timeoutMs: 10_000 }).then(() => true, () => false);
+
+/** The one press; pressed again after a stop, it goes on with what isn't there yet. `auto`: without one. */
+export async function runBring(auto?: AutoRun): Promise<void> {
   const now = useBring.getState();
   if (!mac || now.phase === 'running' || now.phase === 'reading') return;
   const from = mac;
-  useBring.setState((s) => ({ phase: 'running', paused: [], items: s.items.map((i) => (i.status === 'done' ? i : { ...i, status: 'waiting', part: 0, why: undefined })) }));
+  const skips = (i: BringItem): boolean => i.status === 'done' || (!!auto && (i.status === 'stays' || !!i.later));
+  const later = (i: BringItem, busy = false): void => patch(i.key, { status: 'waiting', part: 0, later: true, why: busy ? t('bring.back.busy', { name: i.name }) : undefined });
+  useBring.setState((s) => ({ phase: 'running', auto: !!auto, paused: [], items: s.items.map((i) => (skips(i) ? i : { ...i, status: 'waiting', part: 0, why: undefined, later: undefined })) }));
   try {
     const src = localGateway();
     const dst = await cloudClientReady();
@@ -133,7 +158,8 @@ export async function runBring(): Promise<void> {
     const limit = transferLimit(takes);
     let room = storageLeft();
     for (const item of now.items) {
-      if (item.kind !== 'bot' || item.status === 'done') continue;
+      if (item.kind !== 'bot' || skips(item)) continue;
+      if (auto && await auto.inUse(item.id)) { later(item, true); continue; }
       patch(item.key, { status: 'running', part: 0.05 });
       // the bundle lies in the storage beside what is unpacked from it until it is done
       const most = room === null ? limit : Math.min(limit, Math.floor(room / 2));
@@ -146,19 +172,25 @@ export async function runBring(): Promise<void> {
         const agent = await notSignedIn(dst, r.bot.providerId);
         setBroughtBack('');
         patch(item.key, { status: 'done', part: 1, to: r.away.to, ...(r.left ? { left: r.left } : {}), ...(r.bot.name !== item.name ? { named: r.bot.name } : {}), ...(agent ? { agent } : {}) });
+        if (auto && r.away.to) {
+          await auto.came(item.id, r.away.to);
+          await connectAll(item.key);
+        }
       } catch (e) {
+        if (auto && codeOf(e) !== 'too_large' && (isBusy(e) || !(await reached(dst)) || auto.again(item.id))) { later(item, isBusy(e)); continue; }
         patch(item.key, { status: codeOf(e) === 'too_large' ? 'stays' : 'failed', why: errorMessage(e) });
       }
     }
-    await bringRooms(io);
-    await bringWorkflows(src, dst);
+    await bringRooms(io, dst, auto);
+    await bringWorkflows(src, dst, !!auto);
   } catch (e) {
+    if (auto) useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'waiting', part: 0, later: true } : i)) }));
     const why = errorMessage(e);
     useBring.setState((s) => ({ items: s.items.map((i) => (i.status === 'waiting' || i.status === 'running' ? { ...i, status: 'failed', why } : i)) }));
   }
   // nothing of theirs is left here: the cloud comes on screen behind this one, so closing it shows the bots
   const left = await localGateway().call('bots.list', {}).catch(() => null);
-  if (left && !realBots(left).length && activeComputer() === 'local') await goThere().catch(() => undefined);
+  if (left && !realBots(left).length && activeComputer() === 'local' && !auto?.away()) await goThere().catch(() => undefined);
   useBring.setState({ phase: 'finished' });
   void finishBring();
 }
@@ -181,13 +213,15 @@ async function notSignedIn(dst: GatewayLike, id: string): Promise<BringItem['age
 const thereNow = async (): Promise<Map<string, string>> => new Map((await localGateway().call('bots.away.list', {})).flatMap((a) => (isThere(a) && a.to ? [[a.id, a.to] as const] : [])));
 
 /** The groups, with the bots that are there. One whose bot only failed waits for Try again: that bot may still come. */
-async function bringRooms(io: Awaited<ReturnType<typeof transferIo>>): Promise<void> {
+async function bringRooms(io: Awaited<ReturnType<typeof transferIo>>, dst: GatewayLike, auto?: AutoRun): Promise<void> {
   const { items } = useBring.getState();
   const names = new Map(items.filter((i) => i.kind === 'bot').map((i) => [i.id, i.name]));
   const failed = new Set(items.filter((i) => i.kind === 'bot' && i.status === 'failed').map((i) => i.id));
+  const later = new Set(items.filter((i) => i.kind === 'bot' && i.later).map((i) => i.id));
   for (const item of items) {
     const g = item.group;
     if (!g || item.status === 'done') continue;
+    if (g.botIds.some((id) => later.has(id))) { patch(item.key, { status: 'waiting', later: true }); continue; }
     const there = await thereNow();
     const waits = g.botIds.find((id) => failed.has(id));
     if (waits) { patch(item.key, { status: 'failed', why: t('bring.groupWaits', { name: names.get(waits) ?? '' }) }); continue; }
@@ -202,6 +236,7 @@ async function bringRooms(io: Awaited<ReturnType<typeof transferIo>>): Promise<v
     const start = states[item.key] ?? { ...initialState(plan), ...(made ? { groupId: made } : {}) };
     const end = await runItem(plan, start, io, (s) => { states[item.key] = s; patch(item.key, { part: s.step === 'room' ? 0.7 : 0.4 }); });
     states[item.key] = end;
+    if (auto && end.status !== 'done' && (!(await reached(dst)) || auto.again(g.id))) { patch(item.key, { status: 'waiting', part: 0, later: true }); continue; }
     if (end.status !== 'done' || !end.groupId) { patch(item.key, { status: 'failed', why: end.error }); continue; }
     await localGateway().call('bots.away.done', { id: g.id, to: end.groupId, account: myAccount() });
     patch(item.key, { status: 'done', part: 1, ...(without.length ? { without } : {}) });
@@ -213,10 +248,10 @@ async function madeBefore(g: Group, ids: Set<string>): Promise<string | undefine
   return list.find((x) => sameName(x.name, g.name) && x.botIds.length === ids.size && x.botIds.every((id) => ids.has(id)))?.id;
 }
 
-const botsOf = (w: Workflow): string[] => [...new Set(w.nodes.flatMap((n) => ('botId' in n && n.botId ? [n.botId] : [])))];
+export const botsOf = (w: Workflow): string[] => [...new Set(w.nodes.flatMap((n) => ('botId' in n && n.botId ? [n.botId] : [])))];
 
 /** The workflows whose bots are all there: made there switched off, then on. Here they rest already, with their bots. */
-async function bringWorkflows(src: GatewayLike, dst: GatewayLike): Promise<void> {
+async function bringWorkflows(src: GatewayLike, dst: GatewayLike, auto = false): Promise<void> {
   const list = await src.call('workflows.list', {}).catch(() => [] as Workflow[]);
   const there = await thereNow();
   const bots = await src.call('bots.list', {});
@@ -225,6 +260,8 @@ async function bringWorkflows(src: GatewayLike, dst: GatewayLike): Promise<void>
     const ids = botsOf(w);
     if (!ids.some((id) => there.has(id))) continue;
     const stays = ids.find((id) => !there.has(id));
+    // without a press, one that was off says nothing, and one whose bot comes later is no news yet
+    if (stays && auto && (!w.enabled || useBring.getState().items.some((i) => i.id === stays && i.later))) continue;
     if (stays) { paused.push({ id: w.id, name: w.name, bot: bots.find((b) => b.id === stays)?.name ?? '' }); continue; }
     try { await bringWorkflow(src, dst, w, there); } catch (e) { paused.push({ id: w.id, name: w.name, bot: '', why: errorMessage(e) }); }
   }
@@ -239,6 +276,12 @@ async function bringWorkflow(src: GatewayLike, dst: GatewayLike, w: Workflow, th
   const made = had ?? await dst.call('workflows.create', { name: w.name, enabled: false, nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes });
   if (w.enabled && !made.enabled) await dst.call('workflows.update', { id: made.id, patch: { enabled: true } });
   await src.call('bots.away.done', { id: w.id, to: made.id, account: myAccount() });
+}
+
+/** Every messenger of a bot that came which the cloud can connect with what is saved here. */
+export async function connectAll(key: string): Promise<void> {
+  const now = (): BringItem | undefined => useBring.getState().items.find((i) => i.key === key);
+  for (const q of now()?.quiet ?? []) if (q.state === 'offer' && WITH_TOKENS.has(q.kind) && takes?.messengers?.includes(q.kind)) await connectThere(now()!, q);
 }
 
 /** One press: the bot there answers on that messenger again, with the sign-in this computer has saved. */
@@ -288,7 +331,7 @@ export function finishBring(tries = 0): Promise<void> {
       const cloud = mine.some((a) => a.state !== 'away') ? await cloudNow() : null;
       if (mine.some((a) => a.state === 'coming' || a.state === 'back')) {
         await finishBack({ here: side(src), cloud, account });
-        if (mine.some((a) => a.state === 'coming')) setBroughtBack(account);
+        if (mine.some((a) => a.state === 'coming')) { setBroughtBack(account); keepHere(account, mine.filter((a) => a.state === 'coming' || a.state === 'back').map((a) => a.id)); }
       }
       // a cloud that has stopped runs nothing: the rest waits until it is back (`watchBring`)
       open = !!cloud && (await finishMoves({ here: side(src), cloud, account })) > 0;

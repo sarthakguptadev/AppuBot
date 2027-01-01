@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name} ไม่ตอบบน {channel} แล้ว',
   'bring.answers': '{name} ตอบบน {channel}',
   'bring.notConnected': 'เชื่อมต่อไม่ได้',
+  'bring.channelStays': 'ยังเชื่อมต่อ {channel} บนคลาวด์ไม่ได้',
   'bring.filesStay_other': 'ไฟล์ {count} ไฟล์ของ {name} ยังอยู่บน{machine}เครื่องนี้',
   'bring.andMore': '{names} และอีก {n} รายการ',
   'bring.without': '{name} ไปโดยไม่มี {bots}',

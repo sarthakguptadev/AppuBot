@@ -1057,6 +1057,7 @@ export default {
   'bring.stopped': '{name} już nie odpowiada w {channel}',
   'bring.answers': '{name} odpowiada w {channel}',
   'bring.notConnected': 'Nie udało się połączyć',
+  'bring.channelStays': '{channel} nie da się jeszcze połączyć w chmurze',
   'bring.filesStay_one': '{count} plik bota {name} zostaje na tym urządzeniu ({machine})',
   'bring.filesStay_few': '{count} pliki bota {name} zostają na tym urządzeniu ({machine})',
   'bring.filesStay_many': '{count} plików bota {name} zostaje na tym urządzeniu ({machine})',

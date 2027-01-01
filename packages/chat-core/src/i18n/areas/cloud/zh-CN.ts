@@ -976,6 +976,7 @@ export default {
   'bring.stopped': '{name} 已不再在 {channel} 上回复',
   'bring.answers': '{name} 会在 {channel} 上回复',
   'bring.notConnected': '无法连接',
+  'bring.channelStays': '云端暂时还不能连接 {channel}',
   'bring.filesStay_other': '{name} 的 {count} 个文件留在这台{machine}上',
   'bring.andMore': '{names} 以及另外 {n} 个',
   'bring.without': '{name} 过来了，但没有 {bots}',

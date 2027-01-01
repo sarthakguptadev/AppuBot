@@ -1003,6 +1003,7 @@ export default {
   'bring.stopped': '{name} আর {channel}-এ উত্তর দেয় না',
   'bring.answers': '{name} {channel}-এ উত্তর দেয়',
   'bring.notConnected': 'সংযোগ করা যায়নি',
+  'bring.channelStays': 'ক্লাউডে এখনো {channel} সংযোগ করা যায় না',
   'bring.filesStay_one': '{name}-এর {count}টি ফাইল এই {machine}-এ থাকছে',
   'bring.filesStay_other': '{name}-এর {count}টি ফাইল এই {machine}-এ থাকছে',
   'bring.andMore': '{names} এবং আরও {n}টি',

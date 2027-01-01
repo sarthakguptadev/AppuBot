@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
 import type { ComputerEntry } from './computers';
-import { botsHome, listedBots, mayBring, mayBringBack, oneListOn, oneListPlaces, oneListed } from './oneList';
+import { botsHome, listedBots, mayBring, mayBringBack, oneListOn, oneListPlaces, oneListed, plansTakeBots } from './oneList';
 
 const mac = (o: Partial<ComputerEntry> = {}) => ({ key: 'local', kind: 'local', name: 'This Mac', current: false, pending: false, ...o }) as ComputerEntry;
 const cloud = (o: Partial<ComputerEntry> = {}) => ({ key: 'cloud', kind: 'cloud', name: 'AppuBot Cloud', current: true, pending: false, ...o }) as ComputerEntry;
@@ -38,6 +38,14 @@ describe('one list of bots', () => {
     expect(oneListOn(only)).toBe(false);
     expect(botsHome(only, null)).toBe('here');
     expect(mayBring(only, null)).toBe(false);
+  });
+  it('a plan of their own takes the bots of this computer by itself, not one that is running out, nor the free week', () => {
+    const on = (sub: object | undefined, o: object = {}) => plansTakeBots({ ...NEW, account: { id: 'acc', status: 'active', ...(sub ? { subscription: sub } : {}) }, ...o } as unknown as CloudAccountView);
+    expect(on({ status: 'active', plan: 'pro' })).toBe(true);
+    expect(on({ status: 'active', plan: 'pro', cancelAtPeriodEnd: true })).toBe(false);
+    expect(on({ status: 'on_hold', plan: 'pro' })).toBe(false);
+    expect(on(undefined)).toBe(false);
+    expect(on({ status: 'active', plan: 'pro' }, { brain: undefined })).toBe(false);
   });
   it('has this computer only while it holds bots of the person’s own', () => {
     const keys = (botsHere: boolean, home: 'account' | 'here') => oneListed(NEW, [mac(), cloud()], { home, botsHere }).map((c) => c.key);

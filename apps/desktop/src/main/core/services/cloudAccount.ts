@@ -537,7 +537,7 @@ export class CloudAccountService {
    */
   botsInCloud(): boolean {
     if (this.ctx.deps.cloud || !this.view.signedIn) return false;
-    return (this.view.brain === true && !hasComputer(this.view)) || !!this.view.teams?.some((x) => x.brain);
+    return this.view.brain === true || !!this.view.teams?.some((x) => x.brain);
   }
 
   /** The account's own cloud is its brain, reached as a gateway, with no computer of its own: its computer is the one on demand. */
