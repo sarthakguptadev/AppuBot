@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GROUP_HOPS_MAX } from '@appubot/protocol';
-import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, linkMentions, MENTION_HREF, groupTileLayout, mentionedBots, renderBotMessagePreface, renderGroupPrompt, replyTextOf } from './groups';
+import { groupLead, groupPaused, groupPreview, groupRecipients, groupReplyText, isNoReply, joinGroupMessages, linkMentions, MENTION_HREF, groupTileLayout, mentionedBots, renderBotMessagePreface, renderGroupPrompt, replyTextOf } from './groups';
 
 const ada = { id: 'a', name: 'Ada', chief: true };
 const bo = { id: 'b', name: 'Bo' };
@@ -57,6 +57,22 @@ describe('groups', () => {
     expect(replyTextOf({ parts: [], status: 'error', error: 'boom' })).toBe('(couldn\'t answer: boom)');
     expect(groupPreview({ from: { kind: 'bot', name: 'Ada' }, text: 'On\n it' })).toBe('Ada: On it');
     expect(groupPreview({ from: { kind: 'user' }, text: 'Hi' })).toBe('You: Hi');
+  });
+
+  it('reads a member’s reply for the room: each thing once, and nothing of a NO_REPLY but what it sent or handed out', () => {
+    const say = (text: string) => ({ type: 'text' as const, text, said: true });
+    const write = (text: string) => ({ type: 'text' as const, text });
+    const call = { type: 'tool_call', toolCallId: 't', title: 'x', kind: 'other', status: 'completed', content: [], locations: [] } as never;
+    const read = (...parts: Parameters<typeof groupReplyText>[0]['parts']) => groupReplyText({ parts, status: 'complete' }, members);
+    expect(read(write(' Hi. '))).toBe('Hi.');
+    expect(read(say('All clear.'), write('All  clear.\n'))).toBe('All clear.');
+    expect(read(write('Noted.'), call, write('Noted.'))).toBe('Noted.');
+    expect(read(say('On it.'), write('Done: two files.'))).toBe('On it.\n\nDone: two files.');
+    expect(read(say('Ready here.'), write('NO_REPLY'))).toBe('Ready here.');
+    expect(read(write('Let me look.'), call, write('**NO_REPLY**'))).toBe('');
+    expect(read(write('@Bo book the venue.'), call, write('NO_REPLY'))).toBe('@Bo book the venue.');
+    expect(read(write('NO_REPLY'))).toBe('');
+    expect(read()).toBe('');
   });
 
   it('names the files a message carries: for the list when it says nothing else, for a bot with the id that opens each', () => {

@@ -140,6 +140,24 @@ describe('groups', () => {
     expect(core.services.groups.require(g.id).working).toEqual([]);
   });
 
+  it('posts a member’s message and the same words at its end once, and never NO_REPLY', async () => {
+    const g = core.services.groups.create({ name: 'Once', botIds: [bo.id, cy.id] });
+    const own = (b: Bot) => core.services.threads.list({ limit: 1000 }).find((x) => x.groupId === g.id && x.botId === b.id)!;
+    const saysThen = (b: Bot, note: string, end: string) => () => { core.services.chat.say(own(b).id, note); return end; };
+    script.set('Bo', saysThen(bo, 'All clear.', 'All clear.'));
+    script.set('Cy', saysThen(cy, 'Ready here.', 'NO_REPLY'));
+    const quiet = () => core.services.groups.require(g.id).working.length === 0;
+    core.services.groups.send({ id: g.id, text: 'Each of you: say one short sentence, then stop.' });
+    await until(() => quiet() && room(g.id).length >= 3);
+    expect(room(g.id).slice(1).map((m) => `${m.from.name}: ${m.text}`)).toEqual(['Bo: All clear.', 'Cy: Ready here.']);
+    expect(core.services.threads.messages(own(bo).id).at(-1)!.parts).toEqual([{ type: 'text', text: 'All clear.', said: true }, { type: 'text', text: 'All clear.' }]);
+    script.set('Bo', saysThen(bo, 'On it.', 'Done: two files.'));
+    core.services.groups.send({ id: g.id, text: '@Bo count the files' });
+    await until(() => quiet() && room(g.id).length >= 5);
+    expect(room(g.id).at(-1)!.text).toBe('On it.\n\nDone: two files.');
+    await core.services.groups.delete(g.id);
+  });
+
   it('a bot posts from its own chat, a deleted bot leaves, and the group’s threads go with it', async () => {
     const g = core.services.groups.create({ name: 'Ops', botIds: [bo.id, cy.id], leadId: cy.id });
     script.set('Cy', () => 'NO_REPLY');

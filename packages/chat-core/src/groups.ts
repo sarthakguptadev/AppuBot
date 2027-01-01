@@ -181,6 +181,25 @@ export function replyTextOf(m: Pick<Message, 'parts' | 'status' | 'error'>): str
   return '';
 }
 
+/**
+ * A member's reply as its group reads it: one message of what it sent on the way (`said`) and its words at the end, each
+ * thing once (a bot often ends with the words it just sent), NO_REPLY never. One that ends with that word has posted what
+ * it sent and what it gave a member to do (@Name); the rest was its working. Empty: nothing to post.
+ */
+export function groupReplyText(m: Pick<Message, 'parts' | 'status' | 'error'>, members: readonly GroupBot[]): string {
+  const texts = m.parts.flatMap((p) => (p.type === 'text' && p.text.trim() ? [p] : []));
+  const last = texts.at(-1);
+  if (!last) return replyTextOf(m);
+  const kept = isNoReply(last.text) ? texts.filter((p) => p.said || mentionedBots(p.text, members).length) : texts;
+  const seen = new Set<string>();
+  return kept.map((p) => withoutNoReply(p.text)).filter((text) => {
+    const key = text.replace(/\s+/g, ' ');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join('\n\n');
+}
+
 /** how many members a group's tile draws (the shape's corners) */
 export const GROUP_TILE_MAX = 8;
 /** one turn of a group's tile, in seconds */
