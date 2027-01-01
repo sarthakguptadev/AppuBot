@@ -1071,6 +1071,7 @@ export default {
   'bring.open': 'Przenieś',
   'bring.back.title': 'Sprowadź boty z powrotem na to urządzenie ({machine})',
   'bring.back.stays': 'Pliki na komputerze w chmurze, których nigdy nie było w czacie, się nie przeniosą.',
+  'bring.back.keys': 'Zapisane hasła i klucze zostają w chmurze.',
   'bring.back.go_one': 'Sprowadź {count} bota',
   'bring.back.go_few': 'Sprowadź {count} boty',
   'bring.back.go_many': 'Sprowadź {count} botów',

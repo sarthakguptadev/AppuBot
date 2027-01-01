@@ -185,6 +185,7 @@ export default {
   'chat.sponsored': 'Patrocinado',
   'chat.firstBot.title': 'Crea tu primer bot',
   'chat.firstBot.body': 'Dale un nombre y un trabajo, y dile en el chat qué necesitas.',
+  'chat.inCloud.title': 'Tus bots están en la nube',
   'chat.firstBot.new': 'Nuevo bot',
   'chat.tool.noOutput': 'Sin salida',
   'chat.tool.newFile': 'archivo nuevo',

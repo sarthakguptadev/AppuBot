@@ -987,6 +987,7 @@ export default {
   'bring.open': '옮기기',
   'bring.back.title': '봇을 이 {machine}(으)로 다시 가져오세요',
   'bring.back.stays': '클라우드 컴퓨터에 있고 채팅에 올린 적 없는 파일은 옮겨지지 않습니다.',
+  'bring.back.keys': '저장한 비밀번호와 키는 클라우드에 남습니다.',
   'bring.back.go_other': '봇 {count}개 다시 가져오기',
   'bring.back.press': '다시 가져오기',
   'bring.back.keep': '이 {machine}(으)로 다시 가져오기',

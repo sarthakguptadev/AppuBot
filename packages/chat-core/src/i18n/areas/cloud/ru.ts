@@ -1071,6 +1071,7 @@ export default {
   'bring.open': 'Перенести',
   'bring.back.title': 'Верните ботов на это устройство ({machine})',
   'bring.back.stays': 'Файлы на облачном компьютере, которых не было в чатах, не переносятся.',
+  'bring.back.keys': 'Сохранённые пароли и ключи остаются в облаке.',
   'bring.back.go_one': 'Вернуть {count} бота',
   'bring.back.go_few': 'Вернуть {count} ботов',
   'bring.back.go_many': 'Вернуть {count} ботов',

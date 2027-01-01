@@ -24,6 +24,7 @@ import { turnOnNotifications, useNotificationsBlocked } from '../notifications/a
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { EmptyThread } from './EmptyThread';
 import { FirstBot } from './FirstBot';
+import { useBotsInCloud } from '../bring/elsewhere';
 import { StartProblem } from './StartProblem';
 import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
@@ -114,6 +115,7 @@ export function ThreadView() {
   const overPicture = useChatBackgroundOn();
   // every chat's tab closed while bots or rooms remain: none is open, rather than the first bot's welcome
   const anyChat = useStore((s) => s.bots.length > 0 || s.groups.length > 0);
+  const inCloud = useBotsInCloud(!anyChat);
   const thread = useStore(selectSelectedThread);
   const threads = useStore((s) => s.threads);
   const allPending = useStore((s) => s.pendingPermissions);
@@ -275,9 +277,9 @@ export function ThreadView() {
   if (!bot) {
     return (
       <div className={CHAT_FRAME}>
-        <EmptyTop title={t('chat.firstBot.title')} />
+        <EmptyTop title={inCloud === undefined ? '' : t(inCloud ? 'chat.inCloud.title' : 'chat.firstBot.title')} />
         <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-          <FirstBot />
+          {inCloud === undefined ? null : <FirstBot inCloud={inCloud} />}
         </div>
       </div>
     );

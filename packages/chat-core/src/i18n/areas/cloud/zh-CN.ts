@@ -987,6 +987,7 @@ export default {
   'bring.open': '带过去',
   'bring.back.title': '把你的机器人带回这台{machine}',
   'bring.back.stays': '云端电脑上从未出现在聊天中的文件不会过来。',
+  'bring.back.keys': '已保存的密码和密钥会留在云端。',
   'bring.back.go_other': '带回 {count} 个机器人',
   'bring.back.press': '带回',
   'bring.back.keep': '带回这台{machine}',

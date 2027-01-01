@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "Nouvel élément",
   "prefs.vault.show": "Afficher",
   "prefs.vault.empty": "Rien d’enregistré pour l’instant. Ajoutez un identifiant, une carte, des coordonnées ou une clé d’API avec Nouvel élément.",
+  "prefs.vault.inCloud": "Vos mots de passe et clés enregistrés sont dans le cloud, sur appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} n’a pas de trousseau qu’AppuBot peut utiliser, les secrets sont donc gardés dans un fichier que seul votre compte peut lire, plutôt que chiffrés.",
   "prefs.vault.revealFailed": "Impossible de l’afficher",
   "prefs.vault.savedPlaceholder": "Enregistré : tapez-en un nouveau pour le remplacer",

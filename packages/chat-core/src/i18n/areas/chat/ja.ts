@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': 'スポンサー',
   'chat.firstBot.title': '最初のボットを作成',
   'chat.firstBot.body': '名前と仕事を決めたら、必要なことをチャットで伝えましょう。',
+  'chat.inCloud.title': 'ボットはクラウドにあります',
   'chat.firstBot.new': '新しいボット',
   'chat.tool.noOutput': '出力なし',
   'chat.tool.newFile': '新しいファイル',

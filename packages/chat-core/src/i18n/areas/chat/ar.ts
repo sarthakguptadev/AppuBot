@@ -197,6 +197,7 @@ export default {
   'chat.sponsored': 'مُموَّل',
   'chat.firstBot.title': 'أنشئ روبوتك الأول',
   'chat.firstBot.body': 'امنحه اسمًا ومهمة، ثم أخبره في المحادثة بما تحتاجه.',
+  'chat.inCloud.title': 'بوتاتك في السحابة',
   'chat.firstBot.new': 'روبوت جديد',
   'chat.tool.noOutput': 'لا مخرجات',
   'chat.tool.newFile': 'ملف جديد',

@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'Brengen',
   'bring.back.title': 'Haal je bots terug naar deze {machine}',
   'bring.back.stays': 'Bestanden op een cloudcomputer die nooit in een chat stonden, komen niet mee.',
+  'bring.back.keys': 'Opgeslagen wachtwoorden en sleutels blijven in de cloud.',
   'bring.back.go_one': '{count} bot terughalen',
   'bring.back.go_other': '{count} bots terughalen',
   'bring.back.press': 'Terughalen',

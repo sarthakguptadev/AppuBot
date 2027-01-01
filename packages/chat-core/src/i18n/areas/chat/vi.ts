@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': 'Được tài trợ',
   'chat.firstBot.title': 'Tạo bot đầu tiên của bạn',
   'chat.firstBot.body': 'Đặt tên và giao việc cho bot, rồi nhắn trong trò chuyện điều bạn cần.',
+  'chat.inCloud.title': 'Bot của bạn đang ở trên đám mây',
   'chat.firstBot.new': 'Bot mới',
   'chat.tool.noOutput': 'Không có đầu ra',
   'chat.tool.newFile': 'tệp mới',

@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "Mục mới",
   "prefs.vault.show": "Hiện",
   "prefs.vault.empty": "Chưa lưu gì. Thêm thông tin đăng nhập, thẻ, thông tin liên hệ hoặc khóa API bằng Mục mới.",
+  "prefs.vault.inCloud": "Mật khẩu và khóa đã lưu của bạn ở trên đám mây, tại appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} không có chuỗi khóa mà AppuBot dùng được, nên các bí mật được giữ trong một tệp chỉ tài khoản của bạn đọc được, thay vì được mã hóa.",
   "prefs.vault.revealFailed": "Không hiện được",
   "prefs.vault.savedPlaceholder": "Đã lưu: gõ cái mới để thay thế",

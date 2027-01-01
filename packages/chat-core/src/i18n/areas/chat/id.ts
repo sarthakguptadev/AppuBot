@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': 'Bersponsor',
   'chat.firstBot.title': 'Buat bot pertama Anda',
   'chat.firstBot.body': 'Beri nama dan tugas, lalu katakan di chat apa yang Anda perlukan.',
+  'chat.inCloud.title': 'Bot Anda ada di cloud',
   'chat.firstBot.new': 'Bot baru',
   'chat.tool.noOutput': 'Tidak ada output',
   'chat.tool.newFile': 'file baru',

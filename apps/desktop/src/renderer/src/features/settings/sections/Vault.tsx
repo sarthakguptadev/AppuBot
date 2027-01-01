@@ -11,6 +11,7 @@ import { LockedButton, LockedMark, useOwnAiLocked } from '../../billing/Locked';
 import { t, useT } from '../../../lib/i18n';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
+import { useKeysInCloud } from '../../bring/elsewhere';
 import { PasswordManagersGroup } from '../../vault/PasswordManagers';
 import { unsealedVaultText } from '../../vault/unsealedText';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
@@ -76,6 +77,7 @@ export function VaultSection() {
   const kinds = useCloudLacks().vaultCards ? KINDS.filter((k) => k.kind !== 'card') : KINDS;
   const computer = useThisComputer();
   const upToDate = useCloudUpToDate();
+  const inCloud = useKeysInCloud() && !computer.remote;
   // an AppuBot computer from before it had a key of its own (cloud-gateway `secretBox.ts`)
   const unsealedRemote = computer.remote && !encrypted;
 
@@ -127,7 +129,7 @@ export function VaultSection() {
             <SettingsCard>{shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}</SettingsCard>
           ) : (
             <SettingsEmptyState>
-              {items.length ? kindText(filter as VaultKind, 'none') : t('prefs.vault.empty')}
+              {items.length ? kindText(filter as VaultKind, 'none') : t(inCloud ? 'prefs.vault.inCloud' : 'prefs.vault.empty')}
             </SettingsEmptyState>
           )}
           {!encrypted ? (

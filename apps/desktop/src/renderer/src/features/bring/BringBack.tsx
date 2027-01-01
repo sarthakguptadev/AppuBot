@@ -4,6 +4,7 @@ import { Button } from '../../components/ui';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { backPart, readBack, runBack, useBack } from './back';
+import { useKeysStay } from './elsewhere';
 import { TravelScreen, TravelStage, type Travelling } from './TravelScreen';
 
 export function BringBack({ open }: { open: boolean }) {
@@ -15,6 +16,7 @@ export function BringBack({ open }: { open: boolean }) {
 function Screen() {
   const t = useT();
   const { phase, items, groups, error } = useBack();
+  const keys = useKeysStay(true);
   const machine = machineParams();
   const running = phase === 'running';
   const stuck = phase === 'failed';
@@ -22,7 +24,7 @@ function Screen() {
   const done = items.filter((i) => i.status === 'done').length;
   const all = finished && done === items.length;
   const title = running ? t('bring.back.running') : stuck ? t('bring.back.failed') : finished ? (all ? t('bring.back.finished', machine) : t('bring.back.some', { done, all: items.length })) : t('bring.back.title', machine);
-  const line = running ? t('bring.keepWorking') : stuck ? error : finished ? '' : t('bring.back.stays');
+  const line = running ? t('bring.keepWorking') : stuck ? error : finished ? '' : <>{t('bring.back.stays')}{keys ? <><br />{t('bring.back.keys')}</> : null}</>;
   // a group comes once its bots have: with the ones that did
   const rows = groups.map((g): Travelling => {
     const its = items.filter((i) => g.botIds.includes(i.key));

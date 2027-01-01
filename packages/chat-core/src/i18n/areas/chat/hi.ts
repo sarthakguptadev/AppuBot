@@ -185,6 +185,7 @@ export default {
   'chat.sponsored': 'प्रायोजित',
   'chat.firstBot.title': 'अपना पहला बॉट बनाएँ',
   'chat.firstBot.body': 'उसे एक नाम और एक काम दें, फिर चैट में बताएँ कि आपको क्या चाहिए।',
+  'chat.inCloud.title': 'आपके बॉट क्लाउड में हैं',
   'chat.firstBot.new': 'नया बॉट',
   'chat.tool.noOutput': 'कोई आउटपुट नहीं',
   'chat.tool.newFile': 'नई फ़ाइल',

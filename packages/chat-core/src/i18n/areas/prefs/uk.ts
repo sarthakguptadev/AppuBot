@@ -505,6 +505,7 @@ export default {
   "prefs.vault.newItem": "Новий елемент",
   "prefs.vault.show": "Показати",
   "prefs.vault.empty": "Поки нічого не збережено. Додайте дані для входу, картку, контактні дані або ключ API кнопкою «Новий елемент».",
+  "prefs.vault.inCloud": "Ваші збережені паролі та ключі в хмарі, на appu.bot/app.",
   "prefs.vault.noKeychain": "На {computer} немає зв’язки ключів, яку може використати AppuBot, тому секрети зберігаються не зашифрованими, а у файлі, який може читати лише ваш обліковий запис.",
   "prefs.vault.revealFailed": "Не вдалося показати",
   "prefs.vault.savedPlaceholder": "Збережено: введіть новий, щоб замінити",

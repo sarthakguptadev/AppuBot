@@ -505,6 +505,7 @@ export default {
   "prefs.vault.newItem": "Nowy element",
   "prefs.vault.show": "Pokaż",
   "prefs.vault.empty": "Nic jeszcze nie zapisano. Dodaj login, kartę, dane kontaktowe lub klucz API przyciskiem Nowy element.",
+  "prefs.vault.inCloud": "Twoje zapisane hasła i klucze są w chmurze, na appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} nie ma pęku kluczy, którego AppuBot mógłby użyć, więc sekrety są trzymane w pliku, który może czytać tylko Twoje konto, zamiast w postaci zaszyfrowanej.",
   "prefs.vault.revealFailed": "Nie udało się pokazać",
   "prefs.vault.savedPlaceholder": "Zapisano: wpisz nowy, aby go zastąpić",

@@ -185,6 +185,7 @@ export default {
   'chat.sponsored': 'Sponsorizzato',
   'chat.firstBot.title': 'Crea il tuo primo bot',
   'chat.firstBot.body': 'Dagli un nome e un compito, poi digli in chat cosa ti serve.',
+  'chat.inCloud.title': 'I tuoi bot sono nel cloud',
   'chat.firstBot.new': 'Nuovo bot',
   'chat.tool.noOutput': 'Nessun output',
   'chat.tool.newFile': 'nuovo file',

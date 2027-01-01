@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'Porta',
   'bring.back.title': 'Riporta i tuoi bot su questo {machine}',
   'bring.back.stays': 'I file su un computer cloud mai stati in una chat non arrivano.',
+  'bring.back.keys': 'Le password e le chiavi salvate restano nel cloud.',
   'bring.back.go_one': 'Riporta {count} bot',
   'bring.back.go_other': 'Riporta {count} bot',
   'bring.back.press': 'Riporta qui',

@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'Amener',
   'bring.back.title': 'Ramenez vos bots sur ce {machine}',
   'bring.back.stays': 'Les fichiers d’un ordinateur cloud qui n’ont jamais été dans une discussion ne suivent pas.',
+  'bring.back.keys': 'Les mots de passe et clés enregistrés restent dans le cloud.',
   'bring.back.go_one': 'Ramener {count} bot',
   'bring.back.go_other': 'Ramener {count} bots',
   'bring.back.press': 'Ramener',

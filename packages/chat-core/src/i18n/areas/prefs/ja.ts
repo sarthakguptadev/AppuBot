@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "新しい項目",
   "prefs.vault.show": "表示",
   "prefs.vault.empty": "まだ何も保存されていません。「新しい項目」でログイン、カード、連絡先情報、APIキーを追加しましょう。",
+  "prefs.vault.inCloud": "保存したパスワードとキーはクラウド（appu.bot/app）にあります。",
   "prefs.vault.noKeychain": "{computer}にはAppuBotが使えるキーチェーンがないため、シークレットは暗号化されずに、あなたのアカウントだけが読めるファイルに保存されます。",
   "prefs.vault.revealFailed": "表示できませんでした",
   "prefs.vault.savedPlaceholder": "保存済み：置き換えるには新しく入力します",

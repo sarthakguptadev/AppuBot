@@ -4,10 +4,25 @@ import { Button } from '../../components/ui';
 import { Plus } from '../../components/ui/icons';
 import { useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
+import { signInToCloud, useCloud } from '../cloud/cloudAccount';
 import './firstBot.css';
 
-export function FirstBot() {
+/** Signed out with the bots in the cloud: where they are, and the way to them. */
+function BotsInCloud() {
   const t = useT();
+  const busy = useCloud((s) => !!s.busy.signIn);
+  return (
+    <EmptyPage art={<Drawing />} title={t('chat.inCloud.title')}>
+      <Button variant="primary" size="xl" loading={busy} onClick={() => void signInToCloud()} className="max-w-full">
+        <span className="truncate leading-normal">{t('cloud.signIn.button')}</span>
+      </Button>
+    </EmptyPage>
+  );
+}
+
+export function FirstBot({ inCloud }: { inCloud: boolean }) {
+  const t = useT();
+  if (inCloud) return <BotsInCloud />;
   return (
     <EmptyPage art={<Drawing />} title={t('chat.firstBot.title')} line={t('chat.firstBot.body')}>
       <Button variant="primary" size="xl" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })} className="max-w-full">

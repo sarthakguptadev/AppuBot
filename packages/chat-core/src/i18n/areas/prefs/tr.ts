@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "Yeni öğe",
   "prefs.vault.show": "Göster",
   "prefs.vault.empty": "Henüz hiçbir şey kaydedilmedi. Yeni öğe ile oturum bilgisi, kart, iletişim bilgisi veya API anahtarı ekleyin.",
+  "prefs.vault.inCloud": "Kayıtlı parolalarınız ve anahtarlarınız bulutta, appu.bot/app adresinde.",
   "prefs.vault.noKeychain": "{computer} üzerinde AppuBot’un kullanabileceği bir anahtar zinciri yok, bu yüzden gizli bilgiler şifrelenmek yerine yalnızca hesabınızın okuyabileceği bir dosyada tutulur.",
   "prefs.vault.revealFailed": "Gösterilemedi",
   "prefs.vault.savedPlaceholder": "Kaydedildi: değiştirmek için yenisini yazın",

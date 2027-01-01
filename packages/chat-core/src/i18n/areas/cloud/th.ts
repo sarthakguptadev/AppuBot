@@ -987,6 +987,7 @@ export default {
   'bring.open': 'พาไป',
   'bring.back.title': 'พาบอทของคุณกลับมาที่{machine}เครื่องนี้',
   'bring.back.stays': 'ไฟล์บนคอมพิวเตอร์คลาวด์ที่ไม่เคยอยู่ในแชทจะไม่มาด้วย',
+  'bring.back.keys': 'รหัสผ่านและคีย์ที่บันทึกไว้จะยังอยู่ในคลาวด์',
   'bring.back.go_other': 'พาบอท {count} ตัวกลับ',
   'bring.back.press': 'พากลับ',
   'bring.back.keep': 'พากลับมาที่{machine}เครื่องนี้',

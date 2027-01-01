@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "Item baru",
   "prefs.vault.show": "Tampilkan",
   "prefs.vault.empty": "Belum ada yang disimpan. Tambahkan login, kartu, info kontak, atau kunci API lewat Item baru.",
+  "prefs.vault.inCloud": "Kata sandi dan kunci yang Anda simpan ada di cloud, di appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} tidak punya keychain yang bisa dipakai AppuBot, jadi rahasia disimpan di file yang hanya bisa dibaca akun Anda, bukan dienkripsi.",
   "prefs.vault.revealFailed": "Tidak bisa menampilkannya",
   "prefs.vault.savedPlaceholder": "Tersimpan: ketik yang baru untuk menggantinya",

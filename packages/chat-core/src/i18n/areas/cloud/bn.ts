@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'নিয়ে যান',
   'bring.back.title': 'আপনার বটগুলোকে এই {machine}-এ ফিরিয়ে আনুন',
   'bring.back.stays': 'ক্লাউড কম্পিউটারের যেসব ফাইল কখনও চ্যাটে ছিল না, সেগুলো আসবে না।',
+  'bring.back.keys': 'সেভ করা পাসওয়ার্ড ও কী ক্লাউডেই থাকে।',
   'bring.back.go_one': '{count}টি বট ফিরিয়ে আনুন',
   'bring.back.go_other': '{count}টি বট ফিরিয়ে আনুন',
   'bring.back.press': 'ফিরিয়ে আনুন',

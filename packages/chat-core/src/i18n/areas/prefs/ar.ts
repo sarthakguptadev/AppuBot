@@ -523,6 +523,7 @@ export default {
   "prefs.vault.newItem": "عنصر جديد",
   "prefs.vault.show": "إظهار",
   "prefs.vault.empty": "لا شيء محفوظ بعد. أضف بيانات تسجيل دخول أو بطاقة أو معلومات اتصال أو مفتاح API عبر عنصر جديد.",
+  "prefs.vault.inCloud": "كلمات المرور والمفاتيح المحفوظة لديك في السحابة، على appu.bot/app.",
   "prefs.vault.noKeychain": "لا يوجد على {computer} سلسلة مفاتيح يمكن لـ AppuBot استخدامها، لذا تُحفظ الأسرار في ملف لا يقرؤه إلا حسابك بدلًا من تشفيرها.",
   "prefs.vault.revealFailed": "تعذّر الإظهار",
   "prefs.vault.savedPlaceholder": "محفوظ: اكتب جديدًا لاستبداله",

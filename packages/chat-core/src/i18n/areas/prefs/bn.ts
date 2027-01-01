@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "নতুন আইটেম",
   "prefs.vault.show": "দেখান",
   "prefs.vault.empty": "এখনো কিছু সংরক্ষিত নেই। নতুন আইটেম দিয়ে লগইন, কার্ড, যোগাযোগের তথ্য বা API কী যোগ করুন।",
+  "prefs.vault.inCloud": "আপনার সেভ করা পাসওয়ার্ড ও কী ক্লাউডে আছে, appu.bot/app-এ।",
   "prefs.vault.noKeychain": "{computer}-এ AppuBot ব্যবহার করতে পারে এমন কোনো কীচেইন নেই, তাই গোপন তথ্য এনক্রিপ্ট না করে এমন একটি ফাইলে রাখা হয় যা শুধু আপনার অ্যাকাউন্ট পড়তে পারে।",
   "prefs.vault.revealFailed": "দেখানো যায়নি",
   "prefs.vault.savedPlaceholder": "সংরক্ষিত: বদলাতে নতুন একটি লিখুন",

@@ -1127,6 +1127,7 @@ export default {
   'bring.open': 'نقل',
   'bring.back.title': 'أعد بوتاتك إلى هذا الـ{machine}',
   'bring.back.stays': 'الملفات الموجودة على كمبيوتر سحابي ولم تكن في أي محادثة لا تنتقل.',
+  'bring.back.keys': 'تبقى كلمات المرور والمفاتيح المحفوظة في السحابة.',
   'bring.back.go_zero': 'إعادة {count} بوت',
   'bring.back.go_one': 'إعادة بوت واحد ({count})',
   'bring.back.go_two': 'إعادة بوتين ({count})',

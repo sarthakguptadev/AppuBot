@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'Levar',
   'bring.back.title': 'Traga seus bots de volta para este {machine}',
   'bring.back.stays': 'Arquivos em um computador na nuvem que nunca estiveram em um chat não vêm.',
+  'bring.back.keys': 'As senhas e chaves salvas ficam na nuvem.',
   'bring.back.go_one': 'Trazer {count} bot de volta',
   'bring.back.go_other': 'Trazer {count} bots de volta',
   'bring.back.press': 'Trazer de volta',

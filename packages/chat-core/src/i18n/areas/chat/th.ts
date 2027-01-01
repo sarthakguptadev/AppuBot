@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': 'ได้รับการสนับสนุน',
   'chat.firstBot.title': 'สร้างบอทตัวแรกของคุณ',
   'chat.firstBot.body': 'ตั้งชื่อและมอบงานให้บอท แล้วบอกในแชทว่าคุณต้องการอะไร',
+  'chat.inCloud.title': 'บอทของคุณอยู่ในคลาวด์',
   'chat.firstBot.new': 'บอทใหม่',
   'chat.tool.noOutput': 'ไม่มีผลลัพธ์',
   'chat.tool.newFile': 'ไฟล์ใหม่',

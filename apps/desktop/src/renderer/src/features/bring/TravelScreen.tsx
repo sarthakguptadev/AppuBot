@@ -48,7 +48,7 @@ export function TravelScreen({ open, label, children }: { open: boolean; label: 
 
 /** `wordsKey`: changes when the words do, which then cross over. `still`: nothing is on its way, so a waiting bot isn't faint. */
 export function TravelStage({ label, wordsKey, title, line, items, still, part, running, buttons, notes }: {
-  label: string; wordsKey: string; title: string; line?: string | undefined; items: readonly Travelling[]; still: boolean; part: number; running: boolean; buttons: ReactNode; notes: readonly Note[];
+  label: string; wordsKey: string; title: string; line?: ReactNode; items: readonly Travelling[]; still: boolean; part: number; running: boolean; buttons: ReactNode; notes: readonly Note[];
 }) {
   return (
     <>

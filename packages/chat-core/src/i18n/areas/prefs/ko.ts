@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "새 항목",
   "prefs.vault.show": "보기",
   "prefs.vault.empty": "아직 저장된 것이 없습니다. 새 항목으로 로그인, 카드, 연락처 정보 또는 API 키를 추가하세요.",
+  "prefs.vault.inCloud": "저장한 비밀번호와 키는 클라우드(appu.bot/app)에 있습니다.",
   "prefs.vault.noKeychain": "{computer}에 AppuBot이 사용할 수 있는 키체인이 없어, 비밀 정보는 암호화되지 않고 내 계정만 읽을 수 있는 파일에 보관됩니다.",
   "prefs.vault.revealFailed": "표시할 수 없습니다",
   "prefs.vault.savedPlaceholder": "저장됨: 바꾸려면 새로 입력하세요",

@@ -987,6 +987,7 @@ export default {
   'bring.open': 'Đưa lên',
   'bring.back.title': 'Đưa bot của bạn về {machine} này',
   'bring.back.stays': 'Tệp trên máy tính đám mây chưa từng có trong cuộc trò chuyện sẽ không đi cùng.',
+  'bring.back.keys': 'Mật khẩu và khóa đã lưu vẫn ở trên đám mây.',
   'bring.back.go_other': 'Đưa {count} bot về',
   'bring.back.press': 'Đưa về',
   'bring.back.keep': 'Đưa về {machine} này',

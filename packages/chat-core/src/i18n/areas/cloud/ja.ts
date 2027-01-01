@@ -987,6 +987,7 @@ export default {
   'bring.open': '移す',
   'bring.back.title': 'ボットをこの{machine}に戻しましょう',
   'bring.back.stays': 'クラウドコンピュータにあり、チャットに一度も入っていないファイルは移りません。',
+  'bring.back.keys': '保存したパスワードとキーはクラウドに残ります。',
   'bring.back.go_other': '{count}個のボットを戻す',
   'bring.back.press': '戻す',
   'bring.back.keep': 'この{machine}に戻す',

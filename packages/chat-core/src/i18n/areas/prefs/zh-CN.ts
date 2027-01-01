@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "新建项目",
   "prefs.vault.show": "显示",
   "prefs.vault.empty": "还没有保存任何内容。用“新建项目”添加登录信息、卡片、联系信息或 API 密钥。",
+  "prefs.vault.inCloud": "你保存的密码和密钥在云端，可在 appu.bot/app 查看。",
   "prefs.vault.noKeychain": "{computer}上没有 AppuBot 可用的钥匙串，所以机密信息不加密，而是保存在只有你的账户能读取的文件中。",
   "prefs.vault.revealFailed": "无法显示",
   "prefs.vault.savedPlaceholder": "已保存：输入新的即可替换",

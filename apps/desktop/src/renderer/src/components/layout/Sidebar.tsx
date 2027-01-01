@@ -30,6 +30,7 @@ import { ComputerIcon } from '../../features/cloud/ComputerMenu';
 import { useListed } from '../../features/cloud/listed';
 import { type ComputerEntry } from '../../features/cloud/computers';
 import { useAwayMood, useRosters } from '../../features/cloud/rosters';
+import { useBotsInCloud } from '../../features/bring/elsewhere';
 import { actOn, pinAway } from '../../features/cloud/awayActions';
 import { loadRosters, switchComputer, useCloudLink } from '../../features/cloud/cloudClient';
 import { listedBots, realBots } from '../../features/cloud/oneList';
@@ -796,6 +797,7 @@ export function Sidebar() {
   // paused by its plan: the pane beside it says so (CloudPane)
   const cloudPaused = usePausedCloud();
   const hydrated = useStore((s) => s.hydrated);
+  const inCloud = useBotsInCloud(hydrated && !bots.length);
 
   // every computer's bots in one list (features/cloud/rosters.ts), or the one the filter picks
   const allGroups = useStore((s) => s.groups);
@@ -945,7 +947,7 @@ export function Sidebar() {
           {!count && !groups.length && !pinnedGroups.length ? (
             cloudPaused ? null
               : cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
-              : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>
+              : <div className="px-3 py-8 text-center text-ui text-muted">{inCloud === undefined ? null : t(inCloud ? 'chat.inCloud.title' : 'sidebar.noBots')}</div>
           ) : null}
         </nav>
         ) : null}

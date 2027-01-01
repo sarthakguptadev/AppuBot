@@ -4,13 +4,13 @@
 import type { ReactNode } from 'react';
 import './emptyPage.css';
 
-export function EmptyPage({ art, title, line, children }: { art: ReactNode; title: string; line: string; children?: ReactNode }) {
+export function EmptyPage({ art, title, line, children }: { art: ReactNode; title: string; line?: string; children?: ReactNode }) {
   return (
     <div className="empty-page">
       <div className="empty-art" dir="ltr" aria-hidden>{art}</div>
       <div className="empty-text">
         <h2 className="empty-title">{title}</h2>
-        <p className="empty-line">{line}</p>
+        {line ? <p className="empty-line">{line}</p> : null}
       </div>
       {children}
     </div>

@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "Nieuw item",
   "prefs.vault.show": "Tonen",
   "prefs.vault.empty": "Nog niets bewaard. Voeg een login, kaart, contactgegevens of API-sleutel toe met Nieuw item.",
+  "prefs.vault.inCloud": "Je opgeslagen wachtwoorden en sleutels staan in de cloud, op appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} heeft geen sleutelhanger die AppuBot kan gebruiken, dus geheimen worden bewaard in een bestand dat alleen je account kan lezen, in plaats van versleuteld.",
   "prefs.vault.revealFailed": "Kon het niet tonen",
   "prefs.vault.savedPlaceholder": "Bewaard: typ een nieuwe om hem te vervangen",

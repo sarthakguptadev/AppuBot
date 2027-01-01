@@ -478,6 +478,7 @@ export default {
   "prefs.vault.newItem": "รายการใหม่",
   "prefs.vault.show": "แสดง",
   "prefs.vault.empty": "ยังไม่มีอะไรบันทึกไว้ เพิ่มข้อมูลเข้าสู่ระบบ บัตร ข้อมูลติดต่อ หรือคีย์ API ด้วยรายการใหม่",
+  "prefs.vault.inCloud": "รหัสผ่านและคีย์ที่คุณบันทึกไว้อยู่ในคลาวด์ ที่ appu.bot/app",
   "prefs.vault.noKeychain": "{computer} ไม่มีพวงกุญแจที่ AppuBot ใช้ได้ ความลับจึงถูกเก็บในไฟล์ที่มีเพียงบัญชีของคุณอ่านได้ แทนการเข้ารหัส",
   "prefs.vault.revealFailed": "แสดงไม่ได้",
   "prefs.vault.savedPlaceholder": "บันทึกแล้ว: พิมพ์ใหม่เพื่อแทนที่",

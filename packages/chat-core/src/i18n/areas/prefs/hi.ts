@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "नया आइटम",
   "prefs.vault.show": "दिखाएँ",
   "prefs.vault.empty": "अभी कुछ सहेजा नहीं गया। नया आइटम से लॉगिन, कार्ड, संपर्क जानकारी या API कुंजी जोड़ें।",
+  "prefs.vault.inCloud": "आपके सेव किए गए पासवर्ड और कुंजियाँ क्लाउड में हैं, appu.bot/app पर।",
   "prefs.vault.noKeychain": "{computer} पर ऐसा कोई कीचेन नहीं है जिसे AppuBot इस्तेमाल कर सके, इसलिए सीक्रेट एन्क्रिप्ट करने के बजाय ऐसी फ़ाइल में रखे जाते हैं जिसे सिर्फ़ आपका खाता पढ़ सकता है।",
   "prefs.vault.revealFailed": "दिखाया नहीं जा सका",
   "prefs.vault.savedPlaceholder": "सहेजा गया: बदलने के लिए नया टाइप करें",

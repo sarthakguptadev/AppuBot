@@ -580,6 +580,7 @@ export const en = {
   'bring.open': 'Bring',
   'bring.back.title': 'Bring your bots back to this {machine}',
   'bring.back.stays': 'Files on a cloud computer that were never in a chat don’t come.',
+  'bring.back.keys': 'Saved passwords and keys stay in the cloud.',
   'bring.back.go_one': 'Bring back {count} bot',
   'bring.back.go_other': 'Bring back {count} bots',
   'bring.back.press': 'Bring back',

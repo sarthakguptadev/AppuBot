@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': '스폰서',
   'chat.firstBot.title': '첫 봇 만들기',
   'chat.firstBot.body': '이름과 할 일을 정한 다음, 필요한 것을 채팅으로 말해 주세요.',
+  'chat.inCloud.title': '봇은 클라우드에 있습니다',
   'chat.firstBot.new': '새 봇',
   'chat.tool.noOutput': '출력 없음',
   'chat.tool.newFile': '새 파일',

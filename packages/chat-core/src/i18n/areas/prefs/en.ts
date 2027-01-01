@@ -535,6 +535,7 @@ export const en = {
   'prefs.vault.newItem': 'New item',
   'prefs.vault.show': 'Show',
   'prefs.vault.empty': 'Nothing saved yet. Add a login, card, contact info or API key with New item.',
+  'prefs.vault.inCloud': 'Your saved passwords and keys are in the cloud, at appu.bot/app.',
   // {computer}: as “This Mac”
   'prefs.vault.noKeychain': '{computer} has no keychain AppuBot can use, so secrets are kept in a file only your account can read rather than encrypted.',
   'prefs.vault.revealFailed': 'Could not show it',

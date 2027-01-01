@@ -186,6 +186,7 @@ export const en = {
   'chat.sponsored': 'Sponsored',
   'chat.firstBot.title': 'Make your first bot',
   'chat.firstBot.body': 'Give it a name and a job, then tell it what you need in chat.',
+  'chat.inCloud.title': 'Your bots are in the cloud',
   'chat.firstBot.new': 'New bot',
   'chat.tool.noOutput': 'No output',
   'chat.tool.newFile': 'new file',

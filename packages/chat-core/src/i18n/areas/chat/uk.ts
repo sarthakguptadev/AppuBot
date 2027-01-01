@@ -191,6 +191,7 @@ export default {
   'chat.sponsored': 'Спонсоровано',
   'chat.firstBot.title': 'Створіть першого бота',
   'chat.firstBot.body': 'Дайте йому ім’я та завдання, а потім напишіть у чаті, що вам потрібно.',
+  'chat.inCloud.title': 'Ваші боти в хмарі',
   'chat.firstBot.new': 'Новий бот',
   'chat.tool.noOutput': 'Немає виводу',
   'chat.tool.newFile': 'новий файл',

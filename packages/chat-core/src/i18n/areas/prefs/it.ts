@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "Nuovo elemento",
   "prefs.vault.show": "Mostra",
   "prefs.vault.empty": "Ancora niente salvato. Aggiungi un accesso, una carta, dati di contatto o una chiave API con Nuovo elemento.",
+  "prefs.vault.inCloud": "Le tue password e chiavi salvate sono nel cloud, su appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} non ha un portachiavi che AppuBot possa usare, quindi i segreti sono conservati in un file che solo il tuo account può leggere, invece che cifrati.",
   "prefs.vault.revealFailed": "Impossibile mostrarlo",
   "prefs.vault.savedPlaceholder": "Salvato: scrivine uno nuovo per sostituirlo",

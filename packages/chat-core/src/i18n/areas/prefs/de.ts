@@ -487,6 +487,7 @@ export default {
   "prefs.vault.newItem": "Neuer Eintrag",
   "prefs.vault.show": "Anzeigen",
   "prefs.vault.empty": "Noch nichts gespeichert. Füge mit „Neuer Eintrag“ Anmeldedaten, eine Karte, Kontaktdaten oder einen API-Schlüssel hinzu.",
+  "prefs.vault.inCloud": "Deine gespeicherten Passwörter und Schlüssel sind in der Cloud, unter appu.bot/app.",
   "prefs.vault.noKeychain": "{computer} hat keinen Schlüsselbund, den AppuBot nutzen kann, daher werden Geheimnisse statt verschlüsselt in einer Datei gespeichert, die nur dein Konto lesen kann.",
   "prefs.vault.revealFailed": "Konnte nicht angezeigt werden",
   "prefs.vault.savedPlaceholder": "Gespeichert: Tippe einen neuen ein, um ihn zu ersetzen",

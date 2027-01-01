@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'ले जाएँ',
   'bring.back.title': 'अपने बॉट इस {machine} पर वापस लाएँ',
   'bring.back.stays': 'क्लाउड कंप्यूटर की जो फ़ाइलें कभी चैट में नहीं थीं, वे नहीं आएँगी।',
+  'bring.back.keys': 'सेव किए गए पासवर्ड और कुंजियाँ क्लाउड में ही रहती हैं।',
   'bring.back.go_one': '{count} बॉट वापस लाएँ',
   'bring.back.go_other': '{count} बॉट वापस लाएँ',
   'bring.back.press': 'वापस लाएँ',

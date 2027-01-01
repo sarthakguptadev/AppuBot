@@ -1015,6 +1015,7 @@ export default {
   'bring.open': 'Holen',
   'bring.back.title': 'Hol deine Bots zurück auf diesen {machine}',
   'bring.back.stays': 'Dateien auf einem Cloud-Computer, die nie in einem Chat waren, kommen nicht mit.',
+  'bring.back.keys': 'Gespeicherte Passwörter und Schlüssel bleiben in der Cloud.',
   'bring.back.go_one': '{count} Bot zurückholen',
   'bring.back.go_other': '{count} Bots zurückholen',
   'bring.back.press': 'Zurückholen',

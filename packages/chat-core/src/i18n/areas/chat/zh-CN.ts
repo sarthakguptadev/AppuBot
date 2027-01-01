@@ -182,6 +182,7 @@ export default {
   'chat.sponsored': '赞助内容',
   'chat.firstBot.title': '创建你的第一个机器人',
   'chat.firstBot.body': '给它一个名字和一项任务，然后在聊天中告诉它你需要什么。',
+  'chat.inCloud.title': '你的机器人在云端',
   'chat.firstBot.new': '新建机器人',
   'chat.tool.noOutput': '无输出',
   'chat.tool.newFile': '新文件',
