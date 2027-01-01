@@ -96,6 +96,7 @@ export function watchBrain(): () => void {
     switch (name) {
       case 'brain.updated': {
         const view = payload as BrainView;
+        planSeen(useBrain.getState().view?.status, view.status);
         useBrain.setState((s) => (view.on ? { view, live: dropEnded(s.live, view) } : { view, entries: {}, loaded: {}, live: {}, notice: null }));
         return;
       }
@@ -118,7 +119,7 @@ export function watchBrain(): () => void {
       }
       case 'brain.notice': {
         const n = payload as BrainNotice;
-        if (n.code === 'free_ending' || n.code === 'free_ended' || n.code === 'limit' || n.code === 'storage') useBrain.setState({ notice: n });
+        takeNotice(n);
         for (const fn of noticeListeners) fn(n);
         return;
       }
@@ -139,6 +140,15 @@ export function watchBrain(): () => void {
   const offCloud = useCloud.subscribe(follow);
   follow();
   return () => { offEvents(); offCloud(); };
+}
+
+/** Keeps the last notice the chat's plan prompt reads. The credits' and the storage's have places of their own, and would end a computer's here. */
+export function takeNotice(n: BrainNotice): void {
+  if (n.code === 'free_ending' || n.code === 'free_ended' || (n.code === 'limit' && n.limit === 'computer')) useBrain.setState({ notice: n });
+}
+/** Another plan than before: what the last one stopped is over. */
+export function planSeen(was: BrainStatus | null | undefined, now: BrainStatus | null | undefined): void {
+  if (was?.plan && now?.plan && was.plan !== now.plan) useBrain.setState({ notice: null });
 }
 
 const noticeListeners = new Set<(n: BrainNotice) => void>();

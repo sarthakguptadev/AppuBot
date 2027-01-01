@@ -15,6 +15,8 @@
  * - While followed, it hears the person is at this Mac (`devices.presence`, as the computer on screen does), so their
  *   phones stay quiet; and a bot's pin or place goes through it (`watchCall`), on a computer that takes them
  *   (`WATCH_CALLS_FEATURE`).
+ * - A cloud whose bots run in the cloud itself has no computer to wake or keep awake: it is followed over its own
+ *   connection, which asks nothing and never says the person is there (that would start a free week).
  * - A computer that can't watch keeps its saved copy, so nothing holds it awake: a cloud image up to WATCHLESS_THROUGH
  *   is never connected to, and one whose hello doesn't name `watch` is closed at once and left alone until its image
  *   changes.
@@ -26,7 +28,7 @@ import { onBrain, viewOfSlot } from '@appubot/chat-core';
 import type { GatewayLike } from '../../lib/gateway';
 import { isSideView } from '../../lib/store';
 import { cloudConnection, loadCloud, useCloud } from './cloudAccount';
-import { atThisMac, heldComputer, useCloudLink, watchClient, type ClientInfo } from './cloudClient';
+import { atThisMac, heldComputer, useCloudLink, watchBrainClient, watchClient, type ClientInfo } from './cloudClient';
 import type { ComputerEntry } from './computers';
 import { followRoster, stopFollowing } from './rosters';
 
@@ -47,7 +49,7 @@ export const STEADY_MS = 120_000;
 export const reopenAfter = (drops: number): number => REOPEN_MS[Math.min(Math.max(drops, 1), REOPEN_MS.length) - 1]!;
 
 export type WatchCandidate = Pick<ComputerEntry, 'key' | 'kind' | 'team' | 'current' | 'pending' | 'server'>;
-export interface WatchTarget { key: string; team?: string; server: boolean; revision?: number }
+export interface WatchTarget { key: string; team?: string; server: boolean; revision?: number; /** its bots run in the cloud itself */ brain?: true }
 
 /** What the rules remember of each computer: the image it was found unable to watch on, when its watch dropped (and how many times in a row), when it was last tried. */
 export interface WatchMemory {
@@ -80,8 +82,12 @@ export function watchTargets(o: { computers: readonly WatchCandidate[]; view: Cl
       out.push({ key: c.key, ...(c.team ? { team: c.team } : {}), server: true });
       continue;
     }
-    // no computer to watch: its bots run in the cloud itself
-    if (onBrain(o.view, c.team)) continue;
+    if (onBrain(o.view, c.team)) {
+      const dropped = o.memory.droppedAt.get(c.key);
+      if (dropped !== undefined && o.now - dropped < reopenAfter(o.memory.drops?.get(c.key) ?? 1)) continue;
+      out.push({ key: c.key, ...(c.team ? { team: c.team } : {}), server: false, brain: true });
+      continue;
+    }
     const cloud = cloudOf(o.view, c.team);
     if (!cloud || cloud.state !== 'running' || cloud.revision === undefined || cloud.revision <= WATCHLESS_THROUGH) continue;
     if (o.memory.lacking.has(c.key) && o.memory.lacking.get(c.key) === cloud.revision) continue;
@@ -105,6 +111,8 @@ interface Watch { target: WatchTarget; client: GatewayLike; offs: (() => void)[]
 export interface WatchDeps {
   connection(team?: string): Promise<ClientInfo | null>;
   client(info: ClientInfo): GatewayLike;
+  /** the connection to a cloud whose bots run in the cloud itself */
+  brainClient(team?: string): GatewayLike;
   /** the account read again, seconds old at most (never the computer) */
   freshView(): Promise<CloudAccountView | null>;
   held(): string | null;
@@ -115,6 +123,7 @@ export interface WatchDeps {
 const realDeps: WatchDeps = {
   connection: async (team) => { const c = await cloudConnection(team); return c ? { ...c, ...(team ? { team } : {}) } : null; },
   client: watchClient,
+  brainClient: watchBrainClient,
   freshView: () => loadCloud(true),
   held: heldComputer,
   now: () => Date.now(),
@@ -154,7 +163,7 @@ function syncIn(ms: number): void {
 function forgetSlept(view: CloudAccountView | null): void {
   for (const [key, at] of [...droppedAt]) {
     const c = listed.find((x) => x.key === key);
-    if (!c || c.server || !view?.readAt || view.readAt <= at) continue;
+    if (!c || c.server || onBrain(view, c.team) || !view?.readAt || view.readAt <= at) continue;
     const st = cloudOf(view, c.team)?.state;
     if (st && st !== 'running') { droppedAt.delete(key); drops.delete(key); }
   }
@@ -211,21 +220,21 @@ async function openWatch(t: WatchTarget): Promise<void> {
   const givenUp = (): boolean => { if (stillListed(t.key)) return false; triedAt.delete(t.key); return true; };
   try {
     // a cloud computer only on a read seconds old that still says it's running: a sleeping one would wake for the connection
-    if (!t.server) {
+    if (!t.server && !t.brain) {
       const view = await deps.freshView();
       if (givenUp() || !view?.readAt || deps.now() - view.readAt > FRESH_READ_MS) return;
       if (!wanted(view).some((x) => x.key === t.key)) return;
     }
-    const info = await deps.connection(t.team);
-    if (givenUp() || !info || !wanted().some((x) => x.key === t.key) || watches.has(t.key)) return;
-    const client = deps.client(info);
+    const info = t.brain ? null : await deps.connection(t.team);
+    if (givenUp() || (!info && !t.brain) || !wanted().some((x) => x.key === t.key) || watches.has(t.key)) return;
+    const client = info ? deps.client(info) : deps.brainClient(t.team);
     const w: Watch = { target: t, client, offs: [], following: false };
     w.offs = [
       client.onState((state) => {
         if (watches.get(t.key) !== w) return;
         if (state === 'connected') {
           // a computer from before watch connections counts this one as someone using it: closed at once
-          if (client.serverFeatures?.includes(WATCH_FEATURE)) {
+          if (t.brain || client.serverFeatures?.includes(WATCH_FEATURE)) {
             w.following = true;
             w.connectedAt = deps.now();
             triedAt.delete(t.key); droppedAt.delete(t.key);

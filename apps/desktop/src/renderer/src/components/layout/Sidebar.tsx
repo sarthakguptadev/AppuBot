@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { DUPLICATE_FEATURE, type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, onBrain, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, SaidHere, Spinner, TitleTag, Tooltip, cn, contextMenu, useSpot, type MenuItems } from '../ui';
 import { fadeStyle, useScrollEdges } from '../ui/scrollEdges';
@@ -812,7 +812,8 @@ export function Sidebar() {
   const allShape = all.map((c) => `${c.key}${c.current ? '*' : ''}${c.pending ? '~' : ''}${c.server ?? ''}`).join(' ');
   useEffect(() => { if (all.length > 1) loadRosters(all); }, [allShape]);
   // under All, the awake computers not on screen are followed live (features/cloud/watchList.ts)
-  useEffect(() => { watchAll(all.length > 1 && !filter ? all : []); }, [allShape, filter]);
+  // (a cloud without a computer only while its bots are listed: nothing else shows what it says)
+  useEffect(() => { watchAll(all.length > 1 && !filter ? all.filter((c) => c.server || !onBrain(view, c.team) || computers.some((x) => x.key === c.key)) : []); }, [allShape, shape, filter]);
   useEffect(() => () => watchAll([]), []);
   const groupsHere = useMemo(() => (groupsSupported ? allGroups : []), [allGroups, groupsSupported]);
   // places dragged on a computer not on screen, waiting for it (features/cloud/botOrder.ts)

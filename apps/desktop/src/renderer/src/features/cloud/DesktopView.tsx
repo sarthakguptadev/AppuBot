@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { cloudText, controlNote, controlPill, computerDisplayName, computerOfSlot, serverOfSlot } from '@appubot/chat-core';
-import { useSandboxStep } from '../brain/brainSandbox';
+import { ui } from '../../lib/store';
+import { useSandboxLimit, useSandboxStep } from '../brain/brainSandbox';
 import { ownComputerName } from './cloudView';
 import { RotateCw } from '../../components/ui/icons';
 import { Button, Spinner } from '../../components/ui';
@@ -112,7 +113,9 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   const t = useT();
   const team = useCloudDesktop((s) => s.team);
   const bot = useCloudDesktop((s) => s.screen);
-  const step = useSandboxStep(useCloudDesktop((s) => s.sandbox));
+  const sandbox = useCloudDesktop((s) => s.sandbox);
+  const step = useSandboxStep(sandbox);
+  const stopped = useSandboxLimit(sandbox);
   // false while it fades out after closing: the picture goes back to the preview at once
   const open = useCloudDesktop((s) => s.open);
   const phase = useScreen((s) => s.phase);
@@ -179,6 +182,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     else if (kind === 'give') giveBack();
   };
   const busy = phase === 'idle' || phase === 'linking' || phase === 'connecting' || phase === 'waking';
+  const limit = phase === 'failed' ? stopped : null;
   const note = [
     controlNote(pill) ?? (live ? t('cloud.screen.takeControl') : undefined),
     teach
@@ -212,9 +216,10 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
               : phase === 'waking' ? t('cloud.screen.wakingUp')
               : busy ? t('cloud.screen.connecting')
                 : phase === 'paused' ? t('cloud.screen.paused')
-                  : why || t('cloud.screen.didntOpen')}
+                  : limit?.text || why || t('cloud.screen.didntOpen')}
           </span>
-          {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} className="bg-white/10 text-white hover:bg-white/15 active:bg-white/20" onClick={retryScreen}>{phase === 'paused' ? t('cloud.panel.keepWatching') : t('cloud.tryAgain')}</Button> : null}
+          {limit?.plans ? <Button size="sm" variant="primary" onClick={() => { close(); ui.openPlans(); }}>{t('billing.choosePlan')}</Button> : null}
+          {!busy && (!limit || limit.retry) ? <Button size="sm" variant="secondary" icon={RotateCw} className="bg-white/10 text-white hover:bg-white/15 active:bg-white/20" onClick={retryScreen}>{phase === 'paused' ? t('cloud.panel.keepWatching') : t('cloud.tryAgain')}</Button> : null}
         </div>
       ) : null}
       control={live || phase === 'reconnecting' ? { pill, disabled: !live, onAction: onPill, note } : null}

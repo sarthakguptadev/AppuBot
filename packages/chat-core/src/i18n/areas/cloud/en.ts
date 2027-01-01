@@ -1103,6 +1103,11 @@ export const en = {
   'brain.offer.endedWhy': 'Choose a plan to use AppuBot Cloud.',
   'brain.offer.ending': 'Your free week ends in {days}',
   'brain.offer.storage': 'Your cloud storage is full',
+  'brain.offer.chats': 'Your chat storage is full',
+  'brain.offer.computerCredit': 'Your free computer credit is used up',
+  'brain.offer.computerDay': 'Free computers are used up for today',
+  'brain.offer.computers': 'Your plan can’t run more computers at once',
+  'brain.offer.fileMax': 'Files can be up to {size} on your plan',
   'brain.offer.credits': 'Your free credit is used up',
   // Usage Credits (chat-core usageCredits.ts, features/brain/CreditsCard.tsx)
   'credits.title': 'Usage Credits',

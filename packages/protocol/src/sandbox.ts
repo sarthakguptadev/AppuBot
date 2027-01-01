@@ -25,7 +25,7 @@ export const SandboxStatusSchema = z.object({
   /** `starting` only: there is no room for a computer right now, and it is tried again each minute */
   waiting: z.literal('room').optional(),
   /** `none` only: why the last one didn't start, or why one can't (`limit`: the plan's computer time is used up; `no_credits`: its credits are) */
-  error: z.object({ code: z.enum(['limit', 'failed', 'no_credits']), message: z.string().max(300) }).optional(),
+  error: z.object({ code: z.enum(['limit', 'failed', 'no_credits']), message: z.string().max(300), /** `no_credits` on Free: the day's free computers are used up for everyone, not this account's own credit */ day: z.literal(true).optional() }).optional(),
   /** `ready`: someone is working on it (a bot's turn, a person watching or in control); it stays while they are */
   busy: z.boolean().optional(),
   /** `ready` and idle: when it will be saved and deleted unless something uses it first */

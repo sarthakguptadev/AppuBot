@@ -29,7 +29,7 @@ import { macName } from '../../lib/macName';
 import { blobUrl, dropBlobUrl } from '../../lib/blobUrl';
 import { IS_WEB } from '../../lib/platform';
 import { dismissToast, getState, isSideView, pushToast, setState, setComputerOnScreen, ui, useStore, type AppState } from '../../lib/store';
-import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
+import type { BrainNotice, CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { busyKey, cloudCall, cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudItself, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
@@ -43,7 +43,7 @@ import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 import { BrainGateway, isBrainClient } from '../brain/brainGateway';
-import { brainOn, readWeekStart } from '../brain/brainStore';
+import { brainOn, readWeekStart, takeNotice } from '../brain/brainStore';
 import { brainTransport, brainWireClient, brainWireOn, isBrainWireClient } from '../brain/brainWire';
 import { withSandboxLive } from '../brain/sandboxLive';
 import { brainComputerView, computerOfBot, followSandbox, sandboxReady, useSandbox } from '../brain/brainSandbox';
@@ -357,6 +357,7 @@ function takeClient(team: string | undefined, info: ClientInfo | BrainInfo | Wir
         setState((st) => ({ convo: Object.fromEntries(Object.entries(st.convo).map(([k, v]) => [k, v.loaded ? { ...v, loaded: false, loading: false } : v])) }));
       }
       applyEvent(event, payload);
+      if (!team && (event as string) === 'brain.notice') takeNotice(payload as BrainNotice);
       // messages waiting for the computer go now
       if (hello) pumpOutbox();
     }),
@@ -998,6 +999,12 @@ async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS
 /** A watch connection's client (watchList.ts): only follows the computer's list; the dev mock's stand-in under VITE_APPUBOT_MOCK. */
 export function watchClient(info: ClientInfo): GatewayLike {
   return factory ? factory(info) : makeClient(info, { watch: true });
+}
+
+/** The same for a cloud whose bots run in the cloud itself: its own connection, which asks nothing. */
+export function watchBrainClient(team?: string): GatewayLike {
+  if (MOCK && factory) return factory({ hostName: 'AppuBot Cloud', ...(team ? { team } : {}) } as ClientInfo);
+  return brainWireClient(brainTransport(team), team ? { account: team } : {});
 }
 
 /** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
