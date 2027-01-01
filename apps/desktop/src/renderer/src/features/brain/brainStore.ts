@@ -5,7 +5,7 @@
  * anything, and nothing shows.
  */
 import { create } from 'zustand';
-import type { BrainEntry, BrainNotice, BrainView, MethodName, MethodParams, MethodResult } from '@appubot/protocol';
+import type { BrainEntry, BrainNotice, BrainStatus, BrainView, MethodName, MethodParams, MethodResult } from '@appubot/protocol';
 import { localGateway } from '../../lib/gateway';
 import { IS_WEB } from '../../lib/platform';
 import { tryingAgain } from '../../lib/said';
@@ -69,6 +69,23 @@ export async function loadBrain(refresh = false): Promise<BrainView | null> {
   }
 }
 
+/** A free account whose week hasn't begun, as last read. */
+export const weekAhead = (s: BrainStatus | null | undefined): boolean => s?.plan === 'free' && s.caps?.cloudEndsAt === null;
+/** when a free plan with no end date yet is read again: its week may have started since the last read */
+export const WEEK_READS_MS = [300, 1_500, 5_000, 30_000];
+const WEEK_AGAIN_MS = 300_000;
+let weekReadAt = -Infinity;
+
+/**
+ * The cloud was told its person is here, which starts a free account's week: the status read before that is read again
+ * until it says so, as where the person's bots are goes by it (`botsHome`). Said often, so asked once in a while.
+ */
+export function readWeekStart(now = Date.now()): void {
+  if (IS_WEB || now - weekReadAt < WEEK_AGAIN_MS) return;
+  weekReadAt = now;
+  for (const ms of WEEK_READS_MS) setTimeout(() => { if (weekAhead(useBrain.getState().view?.status)) void loadBrain(true); }, ms);
+}
+
 /** Follows the Mac's `brain.*` events while the account's switch is on. Call once with the Mac's client. */
 export function watchBrain(): () => void {
   if (IS_WEB) return () => undefined;
@@ -115,6 +132,7 @@ export function watchBrain(): () => void {
   const follow = (): void => {
     const on = brainSwitchOn();
     if (on && !was) void loadBrain();
+    if (!on) weekReadAt = -Infinity;
     if (!on && was) useBrain.setState({ view: null, entries: {}, loaded: {}, live: {}, notice: null });
     was = on;
   };

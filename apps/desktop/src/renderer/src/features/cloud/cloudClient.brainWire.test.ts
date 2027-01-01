@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION } from '@appubot/protocol';
 const localCalls: { method: string; params: unknown }[] = [];
 const wireAsks: Record<string, unknown>[] = [];
 const loads: boolean[] = [];
+const brainViews: unknown[] = [];
 let fileAnswer: { status: number; code: string } | null = null;
 let ticketAnswer: Record<string, unknown> = { url: 'wss://appu.bot/app/v1/brain/gw/ws?ticket=bt1.a.b', expiresAt: 1, deviceId: 'dev_mac1' };
 
@@ -39,7 +40,7 @@ vi.mock('../../lib/gateway', async (orig) => {
         localCalls.push({ method, params });
         if (method === 'cloudAccount.cacheGet') return null;
         if (method === 'cloudAccount.cacheSet') return { ok: true };
-        if (method === 'brain.view') return { on: false, link: 'idle', status: null, bots: [], chats: [], tasks: [], turns: {} };
+        if (method === 'brain.view') return brainViews.shift() ?? { on: false, link: 'idle', status: null, bots: [], chats: [], tasks: [], turns: {} };
         return {};
       },
       onAny: () => () => undefined, onState: () => () => undefined,
@@ -81,6 +82,8 @@ import { activeComputer, gateway } from '../../lib/gateway';
 import { cloudClientReady, cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
+import { botsHomeNow } from './oneList';
+import { useBrain } from '../brain/brainStore';
 import { fileBytes } from './remoteFiles';
 import { applyEvent } from '../../lib/events';
 import { useDeletedFiles } from '../../lib/deletedFiles';
@@ -114,6 +117,25 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     expect(gateway().serverFeatures).toContain('brain');
     // never the brain's own frames
     expect(localCalls.some((c) => c.method.startsWith('brain.'))).toBe(false);
+  });
+
+  it('told the person is here, a free week that hadn’t begun is read again until it has', async () => {
+    useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+    const ahead = { on: true, link: 'idle', status: { enabled: true, plan: 'free', caps: { cloudEndsAt: null } }, bots: [], chats: [], tasks: [], turns: {} };
+    useBrain.setState({ view: ahead as never });
+    brainViews.push(ahead, { ...ahead, status: { ...ahead.status, caps: { cloudEndsAt: 1_799_402_531_645 } } });
+    await switchComputer('cloud');
+    await tick(); await tick();
+    const ws = FakeSocket.all.at(-1)!;
+    ws.hello();
+    const sent = () => ws.sent.flatMap((f) => (f.type === 'batch' ? f.items as Record<string, unknown>[] : [f]));
+    await vi.waitFor(() => expect(sent().some((f) => f.method === 'devices.presence')).toBe(true));
+    const reads = () => localCalls.filter((c) => c.method === 'brain.view');
+    expect(reads()).toEqual([]);
+    const said = sent().find((f) => f.method === 'devices.presence')!;
+    ws.onmessage?.({ data: JSON.stringify({ type: 'res', id: said.id, ok: true, result: { ok: true } }) });
+    await vi.waitFor(() => expect(botsHomeNow()).toBe('account'), { timeout: 4_000 });
+    expect(reads()).toEqual([{ method: 'brain.view', params: { refresh: true } }, { method: 'brain.view', params: { refresh: true } }]);
   });
 
   it('connected before it was on screen (bots brought there): what it holds now is asked again', async () => {

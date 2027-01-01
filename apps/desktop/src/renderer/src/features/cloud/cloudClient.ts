@@ -43,7 +43,7 @@ import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 import { BrainGateway, isBrainClient } from '../brain/brainGateway';
-import { brainOn } from '../brain/brainStore';
+import { brainOn, readWeekStart } from '../brain/brainStore';
 import { brainTransport, brainWireClient, brainWireOn, isBrainWireClient } from '../brain/brainWire';
 import { withSandboxLive } from '../brain/sandboxLive';
 import { brainComputerView, computerOfBot, followSandbox, sandboxReady, useSandbox } from '../brain/brainSandbox';
@@ -446,7 +446,7 @@ function sayPresence(back = false): void {
     if (presenceClient !== client || client.state !== 'connected') return;
     if (IS_WEB && !at && saidAway && !back) return;
     saidAway = !at;
-    client.call('devices.presence', { foreground: at, desk: true }, back ? { timeoutMs: ALIVE_MS } : undefined).catch((e: unknown) => {
+    client.call('devices.presence', { foreground: at, desk: true }, back ? { timeoutMs: ALIVE_MS } : undefined).then(() => { if (at && isBrainWireClient(client)) readWeekStart(); }).catch((e: unknown) => {
       if (back && e instanceof GatewayError && e.code === 'timeout' && presenceClient === client) { client.close(); client.connect(); }
     });
   });

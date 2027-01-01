@@ -525,8 +525,14 @@ export class CloudAccountService {
     return this.view;
   }
 
-  /** The person's bots live in the cloud itself: their own, or a shared plan's or team's. */
-  botsInCloud(): boolean { return this.brainOwn() || (!this.ctx.deps.cloud && !!this.view.signedIn && !!this.view.teams?.some((x) => x.brain)); }
+  /**
+   * The person's bots live in the cloud itself: their own, or a shared plan's or team's. By the account as last read,
+   * also before its gateway has answered: a launch's first second asks this already.
+   */
+  botsInCloud(): boolean {
+    if (this.ctx.deps.cloud || !this.view.signedIn) return false;
+    return (this.view.brain === true && !hasComputer(this.view)) || !!this.view.teams?.some((x) => x.brain);
+  }
 
   /** The account's own cloud is its brain, reached as a gateway, with no computer of its own: its computer is the one on demand. */
   private brainOwn(): boolean {
