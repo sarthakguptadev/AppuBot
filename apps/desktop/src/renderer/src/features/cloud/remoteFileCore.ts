@@ -95,6 +95,11 @@ export interface RemoteFileDeps {
    */
   fetchShown?(ref: RemoteRef): Promise<{ bytes: Uint8Array; mimeType?: string; small: boolean; none: boolean } | null>;
   giveSmall?(ref: RemoteRef, bytes: Uint8Array, mimeType: string): void;
+  /** pictures as the chat shows them, where there is no disk but a browser that keeps some (lib/webKeep.ts) */
+  kept?: {
+    read(ref: RemoteRef): Promise<{ bytes: Uint8Array; mimeType: string } | null>;
+    save(ref: RemoteRef, bytes: Uint8Array, mimeType: string): void;
+  };
   /** a smaller copy of a picture to keep as its thumbnail (null: it is small already, or can't be read) */
   makeThumb?(bytes: Uint8Array, mimeType: string): Promise<Uint8Array | null>;
 }
@@ -166,23 +171,38 @@ export class RemoteFileLoader {
       if (t?.length) return { bytes: t, mimeType: sniffImage(t), thumb: true };
     }
     if (!disk && thumbable(mimeType) && this.deps.fetchShown && !this.memory.has(refKey(ref))) {
+      const have = await this.deps.kept?.read(ref).catch(() => null);
+      if (have) return { ...have, thumb: true };
       if (!this.deps.connected()) return null;
       const got = await this.deps.fetchShown(ref);
-      if (got?.small) return { bytes: got.bytes, mimeType: got.mimeType ?? sniffImage(got.bytes), thumb: true };
+      if (got?.small) {
+        const type = got.mimeType ?? sniffImage(got.bytes);
+        this.deps.kept?.save(ref, got.bytes, type);
+        return { bytes: got.bytes, mimeType: type, thumb: true };
+      }
       if (got) {
         this.keep(refKey(ref), got.bytes);
+        void this.keepSmall(ref, got.bytes, mimeType);
         if (got.none) this.deps.giveSmall?.(ref, got.bytes, mimeType);
         return { bytes: got.bytes, mimeType, thumb: false };
       }
     }
     const bytes = await this.preview(ref);
     if (!bytes) return null;
+    if (!disk && thumbable(mimeType)) void this.keepSmall(ref, bytes, mimeType);
     if (small) {
       void this.deps.makeThumb!(bytes, mimeType)
         .then((t) => (t ? disk!.save(thumbRef(ref), t) : null))
         .catch(() => undefined);
     }
     return { bytes, mimeType, thumb: false };
+  }
+
+  /** A whole picture kept as the chat shows it. */
+  private async keepSmall(ref: RemoteRef, bytes: Uint8Array, mimeType: string): Promise<void> {
+    if (!this.deps.kept || !this.deps.makeThumb) return;
+    const small = await this.deps.makeThumb(bytes, mimeType).catch(() => null);
+    this.deps.kept.save(ref, small ?? bytes, small ? sniffImage(small) : mimeType);
   }
 
   private async fetch(ref: RemoteRef, key: string, wake: boolean): Promise<Brought> {

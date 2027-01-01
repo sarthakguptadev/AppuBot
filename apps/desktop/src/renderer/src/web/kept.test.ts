@@ -12,6 +12,7 @@ vi.mock('./webNative', async (orig) => ({
   kvGet: async (k: string) => structuredClone(kv.get(k)),
   kvSet: async (k: string, v: unknown) => { if (v === undefined) kv.delete(k); else kv.set(k, structuredClone(v)); },
   kvKeys: async () => [...kv.keys()],
+  kvChange: async (k: string, edit: (was: unknown) => Record<string, unknown>) => { for (const [key, v] of Object.entries(edit(structuredClone(kv.get(k))))) { if (v === undefined) kv.delete(key); else kv.set(key, structuredClone(v)); } },
 }));
 
 const g = globalThis as Record<string, unknown>;
@@ -142,5 +143,21 @@ describe('what this browser keeps of a person', () => {
     expect(reloads).toBe(1);
     expect(root.style.visibility).toBe('hidden');
     vi.unstubAllGlobals();
+  });
+
+  it('of a team’s cloud goes once the account no longer lists the team, its pages and pictures too', async () => {
+    const team = (id: string) => ({ team: { id, name: id }, computer: null, brain: true });
+    const o = await open({ person: 'ada-hash', account: 'acc_ada' });
+    await o.read({ account: { id: 'acc_ada', email: 'x@x.test', teams: [{ id: 't1' }, { id: 't2' }] }, teams: [team('t1'), team('t2')] });
+    const { webKeep } = await import('../lib/webKeep');
+    for (const [slot, dir] of [[undefined, 'own'], ['t1', 'team-t1'], ['t2', 'team-t2']] as const) {
+      await webKeep()!.save(dir, `file_${dir}`, { data: 'p', type: 'text/html', checkedAt: 1 });
+      await o.core.call('cloudAccount.cacheSet', { ...(slot ? { team: slot } : {}), data: `"file_${dir}"` });
+    }
+    o.core.close();
+    const next = await open({ person: 'ada-hash', account: 'acc_ada' });
+    await next.read({ account: { id: 'acc_ada', email: 'x@x.test', teams: [{ id: 't2' }] }, teams: [team('t2')] });
+    expect([...kv.keys()].filter((k) => /^(cache|page):/.test(k)).sort()).toEqual(['cache:acc_ada:', 'cache:acc_ada:t2', 'page:acc_ada', 'page:acc_ada:own:file_own', 'page:acc_ada:team-t2:file_team-t2']);
+    next.core.close();
   });
 });

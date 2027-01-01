@@ -21,6 +21,7 @@ import { seedOf } from '../voice/VoiceNote';
 import { galleryProps, openGalleryAt } from '../chat/imageGallery';
 import { usePageSrc } from '../chat/PagePart';
 import { useCloudFiles } from '../cloud/cloudClient';
+import { fillFrame, stillSrc } from '../cloud/webPages';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { openInApp } from './FileViewer';
 import type { ChatRef } from '../library/library';
@@ -70,7 +71,9 @@ const PAGE_H = 320;
 function PageTile({ f }: { f: FileAttachment }) {
   useT();
   const dark = useIsDark();
-  const { src } = usePageSrc(f, dark);
+  const { src, html, tag } = usePageSrc(f, dark);
+  const still = typeof src === 'string' && src !== 'error' ? stillSrc(src) : null;
+  const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -82,14 +85,24 @@ function PageTile({ f }: { f: FileAttachment }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const drawn = !!still && width > 0;
+  // its page is given to it as it asks: the address follows, so it can't ask before
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el || !still || html === undefined) return;
+    const stop = fillFrame(el, { id: tag, html });
+    el.src = still;
+    return stop;
+  }, [drawn, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = fileTitle(f);
   return (
     <button type="button" onClick={() => openInApp(f)} className={TILE} aria-label={t('files.open', { name: title })}>
       <span ref={box} className={WIDE_BOX}>
-        {typeof src === 'string' && src !== 'error' && width > 0 ? (
+        {drawn ? (
           <iframe
+            ref={frame}
             // a picture of the page, not the page: it takes no pointer or keyboard, and its document stops itself
-            src={`${src}&still=1`}
+            {...(html === undefined ? { src: still } : {})}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
             loading="lazy"

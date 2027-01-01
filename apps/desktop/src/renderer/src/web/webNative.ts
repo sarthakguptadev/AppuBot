@@ -71,7 +71,19 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
     if (value === undefined) tx.objectStore(PICTURE_STORE).delete(key);
     else tx.objectStore(PICTURE_STORE).put(value, key);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('write failed'));
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('write failed'));
+  });
+}
+/** Writes what `edit` makes of a kept value, with anything else that goes with it (`undefined`: forgotten), all or nothing. */
+export async function kvChange<T>(key: string, edit: (was: T | undefined) => Record<string, unknown>): Promise<void> {
+  const db = await pictureDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PICTURE_STORE, 'readwrite');
+    const store = tx.objectStore(PICTURE_STORE);
+    const q = store.get(key);
+    q.onsuccess = () => { for (const [k, v] of Object.entries(edit(q.result as T | undefined))) { if (v === undefined) store.delete(k); else store.put(v, k); } };
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('write failed'));
   });
 }
 export async function kvKeys(): Promise<string[]> {
