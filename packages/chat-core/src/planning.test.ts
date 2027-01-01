@@ -111,6 +111,9 @@ describe('planning', () => {
     expect(upcoming([one], { now: at(MON, 10) }).map((r) => r.at)).toEqual([when]);
     expect(upcoming([one], { now: when + 1 })).toEqual([]);
     expect([...planDays([{ ...one, enabled: false }], week, { now: at(MON, 10) }).values()].flat().map((r) => r.status)).toEqual(['paused']);
+    // just ran: only its run, even while the page's clock is a little behind
+    const ran = { id: 'x', routineId: one.id, at: when + 900, status: 'succeeded' } as never;
+    expect([...planDays([{ ...one, enabled: false }], week, { now: when - 30_000, history: [ran] }).values()].flat().map((r) => r.status)).toEqual(['completed']);
   });
 
   it('reads a routine in its own zone before the computer\'s', () => {

@@ -125,7 +125,7 @@ export function planDays(routines: readonly Routine[], days: readonly number[], 
   for (const r of routines) {
     // a one-off: its one time, still to come (once it ran it is in the history)
     if (r.once != null) {
-      if (r.once < o.now || r.once < days[0]! || r.once >= days[days.length - 1]!) continue;
+      if (r.once < o.now || o.history?.some((h) => h.routineId === r.id && h.at >= r.once!) || r.once < days[0]! || r.once >= days[days.length - 1]!) continue;
       const day = dayStart(r.once);
       out.set(day, [...(out.get(day) ?? []), { routine: r, at: r.once, status: r.enabled ? 'scheduled' : 'paused' }]);
       continue;

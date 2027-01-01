@@ -55,6 +55,12 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
     || (!inCloud && !!routine.onMissed && routine.onMissed !== (routine.once == null ? 'skip' : 'once')));
   const valid = name.trim().length > 0 && prompt.trim().length > 0 && !!timing && (!isNew || !!(forBot ?? getState().selectedBotId));
 
+  // a one-off turns itself off once its time has come: given another time, it is on again
+  const reschedule = (next: ScheduleSentence) => {
+    setSched(next);
+    if (routine?.once != null && !routine.enabled && routine.once <= Date.now()) setEnabled(true);
+  };
+
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!valid || saving) return;
@@ -117,7 +123,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
 
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>{t('routines.dialog.schedule')}</span>
-          <SchedulePicker value={sched} onChange={setSched} />
+          <SchedulePicker value={sched} onChange={reschedule} />
         </div>
 
         <RoutineOptions
