@@ -509,7 +509,9 @@ export class CloudAccountService {
     if (json !== this.lastSent) { this.lastSent = json; this.ctx.bus.emit('cloudAccount.updated', this.view); }
     // a fresh read (or a sign-out) may say a computer isn't the person's any more: its saved chats go with it
     if ('readAt' in next || !this.view.signedIn) this.cache.prune(this.view);
-    if (next.readAt) { this.restored = false; this.saveLastView(); }
+    if (next.readAt) this.restored = false;
+    // the next launch opens on the cloud at once where its gateway is known to answer
+    if (next.readAt || (next.brainWire && !this.restored)) this.saveLastView();
     this.pushFits();
     // the brain is followed only on this Mac's own account, never on a cloud computer
     if (!this.ctx.deps.cloud) {
@@ -525,8 +527,14 @@ export class CloudAccountService {
     return this.view;
   }
 
-  /** The person's bots live in the cloud itself: their own, or a shared plan's or team's. */
-  botsInCloud(): boolean { return this.brainOwn() || (!this.ctx.deps.cloud && !!this.view.signedIn && !!this.view.teams?.some((x) => x.brain)); }
+  /**
+   * The person's bots live in the cloud itself: their own, or a shared plan's or team's. By the account as last read,
+   * also before its gateway has answered: a launch's first second asks this already.
+   */
+  botsInCloud(): boolean {
+    if (this.ctx.deps.cloud || !this.view.signedIn) return false;
+    return (this.view.brain === true && !hasComputer(this.view)) || !!this.view.teams?.some((x) => x.brain);
+  }
 
   /** The account's own cloud is its brain, reached as a gateway, with no computer of its own: its computer is the one on demand. */
   private brainOwn(): boolean {
@@ -816,7 +824,7 @@ export class CloudAccountService {
     const pk = await startPkce(this.backendUrl, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
     if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
-    this.publish({});
+    this.publish({ error: undefined });
     if (this.fake) {
       // no page to open: the fake signs in by itself a moment later
       const state = pk.state;
@@ -831,12 +839,18 @@ export class CloudAccountService {
   async finishSignIn(p: { code?: string; state?: string; error?: string }): Promise<CloudAccountView> {
     this.notCloud();
     const s = this.signIn;
-    if (p.error) { this.signIn = null; this.publish({}); throw new RpcError('sign_in_failed', t('main.cloudAccount.signInFailed', { error: p.error })); }
-    if (!s || Date.now() - s.at > SIGN_IN_TTL_MS) throw new RpcError('sign_in_expired', t('main.cloudAccount.tooLong'));
-    if (!p.code || p.state !== s.state) throw new RpcError('sign_in_failed', t('main.cloudAccount.notOurs'));
+    if (p.error) { this.signIn = null; throw this.unfinished('sign_in_failed', t('main.cloudAccount.unfinished'), t('main.cloudAccount.signInFailed', { error: p.error })); }
+    if (!s) throw this.unfinished('sign_in_expired', t('main.cloudAccount.unfinished'));
+    if (Date.now() - s.at > SIGN_IN_TTL_MS) { this.signIn = null; throw this.unfinished('sign_in_expired', t('main.cloudAccount.tooLong')); }
+    // the one started here may still come back
+    if (!p.code || p.state !== s.state) throw this.unfinished('sign_in_failed', t('main.cloudAccount.notOurs'));
     let r;
     const installId = await installIdFor(this.ctx.paths.dataDir).catch(() => undefined);
-    try { r = await this.api.redeemGrant(p.code, s.verifier, this.device(), installId); } catch (e) { throw this.wrap(e); }
+    try { r = await this.api.redeemGrant(p.code, s.verifier, this.device(), installId); } catch (e) {
+      const err = this.wrap(e);
+      if (this.signIn === s) this.signIn = null;
+      throw this.unfinished(err.code, err.message);
+    }
     this.signIn = null;
     this.api.setToken(r.token);
     const sealed = this.seal(r.token);
@@ -846,6 +860,15 @@ export class CloudAccountService {
     this.startPolling();
     // startPolling's read is running: joined, not doubled
     return this.readIfOlder(0);
+  }
+
+  /**
+   * A browser sign-in that came back without a session: the window's sign-in says `said`. Never what the link itself
+   * says (any page can open one): that is for the log (`why`). Someone signed in already is told nothing.
+   */
+  private unfinished(code: string, said: string, why = said): RpcError {
+    this.publish(this.account ? {} : { error: said });
+    return new RpcError(code, why);
   }
 
   async signOut(): Promise<{ ok: true }> {

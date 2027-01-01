@@ -668,6 +668,7 @@ export default {
   'main.cloudAccount.signInFirst': 'প্রথমে AppuBot-এ সাইন ইন করুন।',
   'main.cloudAccount.manageElsewhere': 'আপনার ফোন বা কম্পিউটারের AppuBot থেকে আপনার AppuBot অ্যাকাউন্ট পরিচালনা করুন।',
   'main.cloudAccount.signInFailed': 'AppuBot-এ সাইন ইন শেষ হয়নি: {error}',
+  'main.cloudAccount.unfinished': 'সাইন ইন শেষ হয়নি। আবার চেষ্টা করুন।',
   'main.cloudAccount.tooLong': 'সাইন ইনে অনেক বেশি সময় লেগেছে। সেটিংস › অ্যাকাউন্ট থেকে আবার শুরু করুন।',
   'main.cloudAccount.notOurs': 'এই সাইন ইনটি এই কম্পিউটারের শুরু করা নয়।',
   'main.cloudAccount.sessionEnded': 'আপনার AppuBot সেশন শেষ হয়ে গেছে। সেটিংস › অ্যাকাউন্ট থেকে আবার সাইন ইন করুন।',

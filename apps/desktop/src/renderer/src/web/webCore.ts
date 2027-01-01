@@ -15,11 +15,13 @@ import {
   type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudServerConnection, type CloudSupportIdentity, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
-import { computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ownServers, serverOfSlot, serverSlot, teamOfSlot, owesPayment } from '@appubot/chat-core';
+import { cloudFilesDir, computerOfSlot, computerSlot, extraComputers, hasComputer, onBrain, ownServers, serverOfSlot, serverSlot, teamOfSlot, owesPayment } from '@appubot/chat-core';
 import { GatewayError, cloudGateway, type CallOptions, type ConnectionState, type GatewayLike } from '../lib/gateway';
 import { browserTitle, readBrowser } from './browserInfo';
 import { kvGet, kvSet } from './webNative';
-import { copyKey, forgetKept, hidePage, keepStart, lastSlot, readAhead, readKeptCopy } from './kept';
+import { copyKey, dropCopies, forgetKept, hidePage, keepStart, lastSlot, readAhead, readKeptCopy } from './kept';
+import { KeptFiles } from './keptFiles';
+import { setWebKeep } from '../lib/webKeep';
 import { PERSON_KEY, clearStorage, pagePerson, storageIsMine } from './ownStorage';
 import { isBrainWireClient, setWebBrainTransport, webTransport, webWireAnswers } from '../features/brain/brainWire';
 import { loadCredits } from '../features/brain/credits';
@@ -165,6 +167,8 @@ export class WebCore implements GatewayLike {
   /** the view is the one kept from the last visit: nothing has been read yet */
   private kept = false;
   private catalogRead = false;
+  /** the pages and pictures of the person's chats kept here */
+  private files: KeptFiles;
 
   constructor(private origin = location.origin) {
     const c = webCryptoChannelCipher();
@@ -177,6 +181,8 @@ export class WebCore implements GatewayLike {
     // (the cookie is the session: webFetch drops the bearer this placeholder makes)
     const brain = new BrainClient({ baseUrl: `${origin}${WEB_BASE}`, token: () => 'cookie', fetch: webFetch() });
     setWebBrainStatusSource(() => brain.status());
+    this.files = new KeptFiles((dark) => `${origin}${WEB_BASE}/v1/brain/gw/pages/frame?theme=${dark ? 'dark' : 'light'}`);
+    setWebKeep(this.files);
     this.plans = new PlansClient({ baseUrl: `${origin}${WEB_BASE}`, token: () => 'cookie', fetch: webFetch() });
   }
 
@@ -287,6 +293,7 @@ export class WebCore implements GatewayLike {
   private toSignIn(): void {
     if (this.signedOut) return;
     this.signedOut = true;
+    this.files.account = null;
     this.unfollow();
     closeBrainEarly();
     void forgetKept();
@@ -300,6 +307,7 @@ export class WebCore implements GatewayLike {
   }
 
   private async loadPairings(accountId: string): Promise<void> {
+    if (!this.signedOut) this.files.account = accountId;
     if (this.pairingsOf === accountId) return;
     this.pairings = (await kvGet<Record<string, Pairing>>(`pairings:${accountId}`).catch(() => undefined)) ?? {};
     this.pairingsOf = accountId;
@@ -323,6 +331,18 @@ export class WebCore implements GatewayLike {
     if (!gone.length) return;
     for (const k of gone) delete this.pairings[k];
     await this.savePairings();
+  }
+
+  /** What is kept here of a shared plan's, a team's or another computer's cloud goes once the account no longer lists it. */
+  private async dropGoneClouds(): Promise<void> {
+    const { account, teams, computers } = this.view;
+    if (!account || !teams) return;
+    const slots = ['', ...teams.map((t) => t.team.id), ...(computers ?? []).map((c) => this.slotOf(c))];
+    // computers the account said nothing of are left alone
+    const unread = (slot: string): boolean => !computers && !teamOfSlot(slot);
+    await dropCopies(account.id, (slot) => slots.includes(slot) || unread(slot));
+    const dirs = new Set(slots.map((s) => cloudFilesDir(s)));
+    await this.files.only((dir) => dirs.has(dir) || (!computers && !dir.startsWith('team-')));
   }
 
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
@@ -371,6 +391,7 @@ export class WebCore implements GatewayLike {
         });
         void this.dropGoneServers();
         if (first) void forgetKept(o.account.id);
+        void this.dropGoneClouds();
         void keepStart(o.account.id, view);
         void catalog.then((c) => { if (c && !this.signedOut) void keepStart(o.account.id, this.publish({ catalog: c })); });
         // another plan: what the brain allows and the credits are other ones too
@@ -609,7 +630,13 @@ export class WebCore implements GatewayLike {
     },
     'cloudAccount.connection': (p) => this.connection(p.computer ? computerSlot(p.computer) : p.team),
     'cloudAccount.cacheGet': (p) => readKeptCopy(this.cacheKey(p.computer ? this.slotOfId(p.computer) : p.team)),
-    'cloudAccount.cacheSet': async (p) => { if (this.signedOut || leaving) return { ok: true as const }; await kvSet(this.cacheKey(p.computer ? this.slotOfId(p.computer) : p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
+    'cloudAccount.cacheSet': async (p) => {
+      if (this.signedOut || leaving) return { ok: true as const };
+      const slot = p.computer ? this.slotOfId(p.computer) : p.team;
+      await kvSet(this.cacheKey(slot), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined);
+      await this.files.follow(cloudFilesDir(slot), p.data ?? '');
+      return { ok: true as const };
+    },
     'cloudAccount.pageGet': async () => null,
     'cloudAccount.desktopLink': (p) => (!p.computer && this.onDemand(p.team)
       ? this.act(() => sandboxDesktopLink({

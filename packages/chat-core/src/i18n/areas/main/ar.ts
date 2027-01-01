@@ -692,6 +692,7 @@ export default {
   'main.cloudAccount.signInFirst': 'سجّل الدخول إلى AppuBot أولًا.',
   'main.cloudAccount.manageElsewhere': 'أدر حسابك في AppuBot من تطبيق AppuBot على هاتفك أو كمبيوترك.',
   'main.cloudAccount.signInFailed': 'لم يكتمل تسجيل الدخول إلى AppuBot: {error}',
+  'main.cloudAccount.unfinished': 'لم يكتمل تسجيل الدخول. حاول مرة أخرى.',
   'main.cloudAccount.tooLong': 'استغرق تسجيل الدخول وقتًا طويلًا جدًا. ابدأه من جديد من الإعدادات › الحساب.',
   'main.cloudAccount.notOurs': 'تسجيل الدخول هذا ليس الذي بدأه هذا الكمبيوتر.',
   'main.cloudAccount.sessionEnded': 'انتهت جلستك في AppuBot. سجّل الدخول مجددًا من الإعدادات › الحساب.',

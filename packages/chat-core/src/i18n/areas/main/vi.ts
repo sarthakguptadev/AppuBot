@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Hãy đăng nhập AppuBot trước.',
   'main.cloudAccount.manageElsewhere': 'Hãy quản lý tài khoản AppuBot từ AppuBot trên điện thoại hoặc máy tính của bạn.',
   'main.cloudAccount.signInFailed': 'Đăng nhập AppuBot chưa hoàn tất: {error}',
+  'main.cloudAccount.unfinished': 'Đăng nhập chưa hoàn tất. Hãy thử lại.',
   'main.cloudAccount.tooLong': 'Đăng nhập mất quá lâu. Hãy bắt đầu lại từ Cài đặt › Tài khoản.',
   'main.cloudAccount.notOurs': 'Lần đăng nhập đó không phải do máy tính này bắt đầu.',
   'main.cloudAccount.sessionEnded': 'Phiên AppuBot của bạn đã kết thúc. Hãy đăng nhập lại từ Cài đặt › Tài khoản.',

@@ -46,6 +46,11 @@ type Handler<E extends EventName> = (payload: EventPayload<E>, seq: number) => v
 type Frame = { type: string; [k: string]: unknown };
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | undefined; background?: boolean };
 
+const TIMEOUT_NOTE = 'connect timeout';
+const droppedNote = (code: number): string => `closed (${code})`;
+/** What the other side said of a lost connection, for a screen: none where the client only noted that its socket failed. */
+export const lostWhy = (err: string | undefined): string | undefined => (!err || err === TIMEOUT_NOTE || /^closed \(\d+\)$/.test(err) ? undefined : err);
+
 export class GatewayClient {
   state: ConnectionState = 'idle';
   snapshot: Snapshot | null = null;
@@ -257,7 +262,7 @@ export class GatewayClient {
         if (this.ws !== ws || this.state === 'connected') return;
         this.ws = null;
         try { ws.close(); } catch { /* ignore */ }
-        this.scheduleReconnect('connect timeout');
+        this.scheduleReconnect(TIMEOUT_NOTE);
       }, this.opts.connectTimeoutMs);
     }
     ws.onopen = () => {
@@ -283,7 +288,7 @@ export class GatewayClient {
         this.setState('incompatible', err.message);
         return;
       }
-      this.scheduleReconnect(ev.reason || `closed (${ev.code})`);
+      this.scheduleReconnect(ev.reason || droppedNote(ev.code));
     };
   }
 

@@ -146,6 +146,29 @@ describe('RemoteFileLoader', () => {
     expect(await loader.show(ref('later'), 'image/png')).toBeNull();
   });
 
+  test('in a browser that keeps pictures, one seen before shows with the cloud away, and nothing is asked', async () => {
+    const s = setup({ disk: false });
+    const kept = new Map<string, { bytes: Uint8Array; mimeType: string }>();
+    const asked: string[] = [];
+    const make = () => new RemoteFileLoader({
+      ...s.deps,
+      fetchShown: async (r) => { asked.push(r.id); return r.id === 'small' ? { bytes: new Uint8Array(3), mimeType: 'image/jpeg', small: true, none: false } : { bytes: new Uint8Array(10), small: false, none: false }; },
+      makeThumb: async () => null,
+      kept: { read: async (r) => kept.get(r.id) ?? null, save: (r, bytes, mimeType) => { kept.set(r.id, { bytes, mimeType }); } },
+    });
+    const first = make();
+    await first.show(ref('small'), 'image/png');
+    await first.show(ref('whole'), 'image/png');
+    await new Promise((r) => setTimeout(r, 0));
+    // another visit: nothing in memory, no cloud
+    s.setConnected(false);
+    const again = make();
+    expect(await again.show(ref('small'), 'image/png')).toEqual({ bytes: new Uint8Array(3), mimeType: 'image/jpeg', thumb: true });
+    expect(await again.show(ref('whole'), 'image/png')).toEqual({ bytes: new Uint8Array(10), mimeType: 'image/png', thumb: true });
+    expect(await again.show(ref('never'), 'image/png')).toBeNull();
+    expect(asked).toEqual(['small', 'whole']);
+  });
+
   test('without main’s cache the bytes stay in the window, the newest first', async () => {
     const s = setup({ disk: false, size: Math.floor(MEMORY_MAX / 2) + 1 });
     const a = await s.loader.bring(ref('m1'), { wake: true });

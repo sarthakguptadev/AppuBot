@@ -662,6 +662,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Masuk ke AppuBot dulu.',
   'main.cloudAccount.manageElsewhere': 'Kelola akun AppuBot Anda dari AppuBot di ponsel atau komputer Anda.',
   'main.cloudAccount.signInFailed': 'Proses masuk ke AppuBot tidak selesai: {error}',
+  'main.cloudAccount.unfinished': 'Proses masuk tidak selesai. Coba lagi.',
   'main.cloudAccount.tooLong': 'Proses masuk terlalu lama. Mulai lagi dari Pengaturan › Akun.',
   'main.cloudAccount.notOurs': 'Proses masuk itu bukan yang dimulai komputer ini.',
   'main.cloudAccount.sessionEnded': 'Sesi AppuBot Anda berakhir. Masuk lagi dari Pengaturan › Akun.',

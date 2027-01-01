@@ -28,6 +28,7 @@ import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, 
 import { forgetShown } from '../../lib/imageCache';
 import { markDeleted, saysDeleted, useDeletedFiles } from '../../lib/deletedFiles';
 import { cloudWords } from './cloudWords';
+import { webKeep } from '../../lib/webKeep';
 import { smallPicture } from './pictures';
 
 export { progressLabel } from './remoteFileCore';
@@ -135,6 +136,13 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
       const kind = res.headers.get('x-appubot-small');
       const mimeType = res.headers.get('content-type') ?? undefined;
       return { bytes: new Uint8Array(await res.arrayBuffer()), ...(mimeType ? { mimeType } : {}), small: kind === 'yes', none: kind === 'none' };
+    },
+    kept: {
+      read: async (ref) => {
+        const f = await webKeep()?.read(ref.computer, ref.id);
+        return f && f.data instanceof Uint8Array ? { bytes: f.data, mimeType: f.type } : null;
+      },
+      save: (ref, bytes, mimeType) => { void webKeep()?.save(ref.computer, ref.id, { data: bytes, type: mimeType, checkedAt: Date.now() }); },
     },
   } satisfies Partial<RemoteFileDeps> : {}),
   giveSmall: (ref, bytes, mimeType) => {
@@ -402,8 +410,12 @@ export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id'
 /* ---------- forgetting ---------- */
 
 // deleted files: the window's own copies of them go too
-useDeletedFiles.subscribe(({ files }) => {
+useDeletedFiles.subscribe(({ files }, before) => {
   loader.forget(files);
+  for (const k of files) {
+    const at = k.lastIndexOf(':');
+    if (!before.files.has(k)) void webKeep()?.forget(k.slice(0, at), [k.slice(at + 1)]);
+  }
   const dropped = Object.entries(useRemoteFiles.getState().srcs).filter(([k]) => files.has(k)).map(([, src]) => src);
   if (!dropped.length) return;
   useRemoteFiles.setState((s) => ({ srcs: Object.fromEntries(Object.entries(s.srcs).filter(([k]) => !files.has(k))) }));

@@ -7,8 +7,15 @@ import { create } from 'zustand';
 import type { BrainStatus, CloudAccountView } from '@appubot/protocol';
 import { IS_WEB } from '../../lib/platform';
 import { useCloud } from '../cloud/cloudAccount';
+import { planSeen, useBrain } from './brainStore';
 
 export const useWebBrainStatus = create<{ status: BrainStatus | null }>()(() => ({ status: null }));
+
+/** The plan and usage of the person's own cloud, as last read. */
+export function useOwnStatus(): BrainStatus | null {
+  const web = useWebBrainStatus((s) => s.status);
+  return useBrain((s) => s.view?.status ?? null) ?? web;
+}
 
 let source: (() => Promise<BrainStatus>) | null = null;
 /** the web build's reader (webCore sets it: it knows the page's base and session) */
@@ -27,6 +34,6 @@ let reading: Promise<void> = Promise.resolve();
 export function loadWebBrainStatus({ opening = false }: { opening?: boolean } = {}): Promise<void> {
   if (!source || (opening && Date.now() - readAt < FRESH_MS)) return reading;
   const at = readAt = Date.now();
-  reading = source().then((status) => useWebBrainStatus.setState({ status }), () => { if (readAt === at) readAt = 0; });
+  reading = source().then((status) => { planSeen(useWebBrainStatus.getState().status, status); useWebBrainStatus.setState({ status }); }, () => { if (readAt === at) readAt = 0; });
   return reading;
 }

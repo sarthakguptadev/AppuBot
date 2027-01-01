@@ -1,7 +1,7 @@
 /**
  * What this browser keeps of the signed-in person between visits, so the web app draws it before the backend has said
- * anything: the account as last read here, and each cloud's saved copy (features/cloud/cloudCacheData.ts), in this
- * origin's IndexedDB. The page the backend answered says whose it is (`<meta name="appubot-person">`, a keyed hash made
+ * anything: the account as last read here, each cloud's saved copy (features/cloud/cloudCacheData.ts), and the pages and
+ * pictures of its chats (web/keptFiles.ts), in this origin's IndexedDB. The page the backend answered says whose it is (`<meta name="appubot-person">`, a keyed hash made
  * for this alone): what is kept is found by that name, so nothing is drawn for anyone else, nor where the page says
  * nothing. It goes with the session (sign-out here, a session found over, the sign-in page: apps/cloud pages/signIn.ts).
  */
@@ -59,6 +59,12 @@ export async function forgetKept(account?: string): Promise<void> {
   const isMine = (k: string): boolean => mine.some((m) => k === m || k.startsWith(`${m}:`));
   if (!account) ahead = null;
   for (const k of await kvKeys().catch(() => [] as string[])) if (PREFIXES.some((p) => k.startsWith(p)) && !isMine(k)) await kvSet(k, undefined).catch(() => undefined);
+}
+
+/** Of an account's saved copies, only those of the clouds it still lists stay (`mine`: by slot). */
+export async function dropCopies(account: string, mine: (slot: string) => boolean): Promise<void> {
+  const of = copyKey(account);
+  for (const k of await kvKeys().catch(() => [] as string[])) if (k.startsWith(of) && !mine(k.slice(of.length))) await kvSet(k, undefined).catch(() => undefined);
 }
 
 /** The session is over, or is another person's now: nothing of what is on screen stays in sight while the next page comes. */

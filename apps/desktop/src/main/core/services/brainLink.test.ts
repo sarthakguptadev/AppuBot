@@ -18,6 +18,7 @@ class FakeSocket implements WebSocketLike {
   onclose: WebSocketLike['onclose'] = null;
   constructor(readonly url: string) { queueMicrotask(() => { this.readyState = 1; this.onopen?.({}); }); }
   send(d: string) {
+    if (d === 'ping') { queueMicrotask(() => this.onmessage?.({ data: 'pong' })); return; }
     const f = JSON.parse(d) as Record<string, unknown>;
     this.sent.push(f);
     if (f.type === 'req' && f.method === 'chat.send') {

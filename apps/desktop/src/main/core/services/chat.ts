@@ -354,9 +354,16 @@ export class ChatService {
     if (now !== 'logged_in' || was === undefined || was === 'logged_in') return;
     for (const bot of this.ctx.s.bots.list().filter((b) => b.providerId === p.id)) {
       for (const t of this.ctx.s.threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && x.startError)) this.ctx.s.threads.update(t.id, { startError: undefined }, false);
-      if (this.ctx.s.settings.get().onboarded) this.greet(bot.id, false);
+      if (this.ctx.s.settings.get().onboarded && !this.unseen(bot)) this.greet(bot.id, false);
     }
   }
+
+  /**
+   * The bot this computer made by itself, beside the person's bots in the cloud: the list leaves it out, so it says
+   * nothing by itself (what it asked would wait unseen, and its own pick would make it look used). Opening its chat
+   * greets as ever.
+   */
+  private unseen(bot: Bot): boolean { return !!bot.starter && !!this.ctx.s.cloudAccount?.botsInCloud(); }
 
   /**
    * A session of AppuBot's own, not a chat's (characters.ts): what it says goes to `fn` alone. Its permission requests
@@ -2489,7 +2496,7 @@ export class ChatService {
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
     }
     // a bot moved off an agent it couldn't start on (its chat's Pick another model) says hello on the new one
-    if (this.ctx.s.settings.get().onboarded) this.greet(bot.id);
+    if (this.ctx.s.settings.get().onboarded && !this.unseen(bot)) this.greet(bot.id);
   }
 
   /** Each thread's picker changes (`inOrder`), the last one queued: they reach the agent one at a time, as sent. */

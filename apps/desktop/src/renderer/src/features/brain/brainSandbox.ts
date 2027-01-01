@@ -9,13 +9,14 @@
  * listed on the Usage page and beside a group's room (SandboxList.tsx).
  */
 import { create } from 'zustand';
-import { computerStep, onBrain } from '@appubot/chat-core';
+import { computerLimitLine, computerStep, onBrain, type LimitLine } from '@appubot/chat-core';
 import type { CloudAccountView, SandboxComputer, SandboxComputers, SandboxStart, SandboxStatus } from '@appubot/protocol';
 import { sandboxDesktopLink } from '@appubot/client';
 import { GatewayError, type GatewayLike } from '../../lib/gateway';
 import { brainOwnView, type CloudPhase } from '../cloud/cloudView';
 import type { LinkConn } from '../cloud/screenView';
 import { cloudCall, useCloud } from '../cloud/cloudAccount';
+import { useOwnStatus } from './webBrainStatus';
 import { deviceStatus, loadWorkDevices, wakeDevice } from '../devices/deviceStore';
 
 /** how long `teach.start` may take where a computer on demand has to be made for it (the brain gives it as long) */
@@ -87,6 +88,15 @@ export function sandboxGone(id?: string): boolean {
 export function sandboxStopped(id?: string): string | undefined {
   const s = statusOf(id);
   return followed() && s?.phase === 'none' ? s.error?.message : undefined;
+}
+
+/** What kept it from starting, or stopped it, when that is a limit of the person's own plan. */
+export function useSandboxLimit(id?: string): LimitLine | null {
+  const team = useSandbox((s) => s.team);
+  const own = useBrainComputer(team);
+  const error = useSandbox((s) => { const st = statusIn(s, id); return st?.phase === 'none' ? st.error : undefined; });
+  const status = useOwnStatus();
+  return own && !team ? computerLimitLine(error, status) : null;
 }
 
 const set = (status: SandboxStatus | null): void => { if (status) useSandbox.setState({ status }); };

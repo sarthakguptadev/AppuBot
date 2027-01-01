@@ -658,6 +658,7 @@ export default {
   'main.cloudAccount.signInFirst': 'Primero inicia sesión en AppuBot.',
   'main.cloudAccount.manageElsewhere': 'Gestiona tu cuenta de AppuBot desde AppuBot en tu teléfono u ordenador.',
   'main.cloudAccount.signInFailed': 'El inicio de sesión en AppuBot no terminó: {error}',
+  'main.cloudAccount.unfinished': 'El inicio de sesión no terminó. Inténtalo de nuevo.',
   'main.cloudAccount.tooLong': 'El inicio de sesión tardó demasiado. Vuelve a empezarlo desde Ajustes › Cuenta.',
   'main.cloudAccount.notOurs': 'Ese inicio de sesión no es el que empezó este ordenador.',
   'main.cloudAccount.sessionEnded': 'Tu sesión de AppuBot terminó. Vuelve a iniciar sesión desde Ajustes › Cuenta.',

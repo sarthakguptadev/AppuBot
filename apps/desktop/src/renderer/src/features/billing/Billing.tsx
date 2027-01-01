@@ -127,6 +127,28 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   );
 }
 
+/** A plan of their own that ended: the account has no subscription any more, and its bots and files go on the day this says. */
+function EndedPlanCard({ view }: { view: CloudAccountView }) {
+  useT();
+  const now = useNow();
+  const plan = view.account?.plan;
+  const name = plan ? planName(view, plan) : '';
+  const status = planStatus('export-only');
+  const { band } = phaseParts('export-only', { plan: name, portalLoading: false, ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}) }, now);
+  return (
+    <PlanCardBox
+      id={planCardTarget()}
+      band={band}
+      tile={<CloudTile size={44} />}
+      title={ownComputerName(view)}
+      badges={<>{name ? <Badge>{name}</Badge> : null}<Badge tone={status.tone} dot>{status.label}</Badge></>}
+      line={null}
+      actions={null}
+      facts={[]}
+    />
+  );
+}
+
 /**
  * One more computer of the person's own (the account lists them where it sells them): its own plan, state, price, next
  * charge, and its own billing page, as the first one's card has them. It never has a trial.
@@ -290,6 +312,7 @@ export function BillingView() {
   const sub = view.account?.subscription;
   const personal = view.signedIn && hasPersonalPlan(view) && !!sub;
   const live = personal && phase !== 'export-only' && phase !== 'suspended';
+  const ended = view.signedIn && !sub && phase === 'export-only';
   const teams = view.signedIn ? (view.teams ?? []) : [];
   const managed = teams.filter((x) => x.team.canManage && x.team.plan);
   const invites = view.signedIn ? (view.account?.invites ?? []) : [];
@@ -321,7 +344,7 @@ export function BillingView() {
       bare
     >
       <div className="flex flex-col gap-3">
-        {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard itself={brainOwnView(view)} />}
+        {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : ended ? <EndedPlanCard view={view} /> : <FreePlanCard itself={brainOwnView(view)} />}
         {extras.map((x) => (
           <ExtraPlanCard key={x.id} view={view} entry={x} onChange={() => open({ kind: 'computer', id: x.id })} onYearly={() => void (x.subscription ? yearly({ slot: computerSlot(x.id), plan: x.subscription.plan }) : undefined)} />
         ))}
@@ -360,7 +383,7 @@ export function BillingView() {
     <SettingsGroup id={settingAnchorId(BILLING_PLANS_TITLE)}>
       <LinkRow
         lead={<CloudTile size={32} />}
-        title={personal ? t('billing.startAgain') : brainOwnView(view) ? CLOUD_ITSELF : t('billing.ownComputer')}
+        title={personal || ended ? t('billing.startAgain') : brainOwnView(view) ? CLOUD_ITSELF : t('billing.ownComputer')}
         description={cheapest ? `${t('billing.ownComputer.desc')} ${t('billing.fromMonthly', { price: cheapest.display })}` : t('billing.ownComputer.desc')}
         action={<Button size="sm" variant="outline" onClick={() => open({ kind: 'auto' })}>{t('billing.seePlans')}</Button>}
       />

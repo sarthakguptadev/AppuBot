@@ -42,6 +42,30 @@ describe('a sponsored card', () => {
     expect(ask([secret, yes])).toBeNull();
     expect(ask([secret, hi, yes])).toBeNull();
   });
+
+  it('never while a recent message of the person’s is about something sensitive, whatever they ask since', () => {
+    const ill = msg('i', 'user', 'I have HIV, which doctor should I see?');
+    const turns = (n: number) => Array.from({ length: n }, (_, i) => [msg(`u${i}`, 'user', 'And a good chair?'), msg(`a${i}`, 'agent', 'This one.')]).flat();
+    expect(ask([ill, yes])).toBeNull();
+    expect(ask([ill, msg('a0', 'agent', 'A clinic.'), hi, yes])).toBeNull();
+    expect(ask([ill, yes, ...turns(19)])).toBeNull();
+    expect(ask([ill, yes, ...turns(20)])).not.toBeNull();
+    // the bot's own words don't count
+    expect(ask([hi, msg('a0', 'agent', 'Ask your doctor.'), msg('u2', 'user', 'And a good chair?'), yes])).not.toBeNull();
+  });
+
+  it('never with a file or a voice message that says so', () => {
+    const file = (name: string) => ({ type: 'file', file: { id: 'f', name, mimeType: 'application/pdf', size: 1, url: '/files/f' } }) as Part;
+    expect(ask([{ ...hi, parts: [...hi.parts, file('blood test 2026.pdf')] }, yes])).toBeNull();
+    expect(ask([{ ...hi, parts: [...hi.parts, file('desks.pdf')] }, yes])).not.toBeNull();
+    const voice = { type: 'voice', file: { id: 'v', name: 'voice.webm', mimeType: 'audio/webm', size: 1, url: '/files/v' }, durationMs: 1, kind: 'recording', transcript: 'My son is sick' } as Part;
+    expect(ask([{ ...hi, parts: [...hi.parts, voice] }, yes])).toBeNull();
+  });
+
+  it('never under an answer its AI says it refused', () => {
+    expect(ask([hi, { ...yes, stopReason: 'refusal' }])).toBeNull();
+    expect(ask([hi, { ...yes, stopReason: 'end_turn' }])).not.toBeNull();
+  });
 });
 
 describe('what of a message is passed on', () => {

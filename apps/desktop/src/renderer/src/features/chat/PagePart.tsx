@@ -8,7 +8,7 @@
 // in the app's own face (`core/pageDocument.ts`, `&font=app`). Its title is the frame's label only.
 // A remote computer's page (your AppuBot computer, a team's) is framed from this Mac's copy of it
 // (features/cloud/remotePages.ts), brought through the computer's channel once it is connected and shown from then on
-// even while the computer sleeps. The web app keeps no copies: there a page loads from the address it is served at.
+// even while the computer sleeps. The web app keeps them in the browser (features/cloud/webPages.ts).
 // Instant on the way back: where a page loads from is kept for the run (`usePageSrcs`), its height across launches
 // (`pageHeights`, so the card opens at its size), and a frame leaving the chat is parked warm (framePool.ts), so a
 // chat opened again shows its pages as they were, with no spinner, reload or jump.
@@ -25,6 +25,8 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { lostComputers } from '../cloud/remoteFileCore';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { remotePagePath, type PageCopy } from '../cloud/remotePages';
+import { fillFrame, useNoPageFrame, webPage, webPageSrc } from '../cloud/webPages';
+import { webKeep } from '../../lib/webKeep';
 import { FramePool } from './framePool';
 import { useT } from '../../lib/i18n';
 
@@ -43,32 +45,63 @@ const POOL_MAX = 8;
 
 /** Where each page loads from this run (`<computer|local>:<file id>`), so a card coming back shows it at once. */
 const usePageSrcs = create<Record<string, { path: string; tag: string }>>()(() => ({}));
+/** On the web, each page itself as it was read this run, by the same key. */
+const useWebPages = create<Record<string, string>>()(() => ({}));
 
 /** each page's own height as it last reported it, kept across launches (a measurement only, never content) */
 const pageHeights = new LruStore<number>('appubot.pageHeights', 600, (v): v is number => typeof v === 'number' && v > 0 && v < 1_000_000);
 
 const fitHeight = (natural: number, max = MAX_H): number => Math.max(MIN_H, Math.min(max, natural));
 
-/** Where the page loads from this run (its viewing key changes when the app restarts), and the id it reports under. */
-export function usePageSrc(file: { id: string; name: string }, dark: boolean): { src: string | null | 'error'; tag: string; key: string } {
+/** the cloud won't answer until the person acts (a plan, a sign-in, an update): what isn't here won't come */
+const REFUSED = new Set<string>(['unauthorized', 'incompatible']);
+
+export interface PageSrc {
+  src: string | null | 'error';
+  /** the id it reports under */
+  tag: string;
+  key: string;
+  /** the page itself, for the frame to be given (the web) */
+  html?: string;
+  /** this browser is still being asked for it: a moment, with nothing to say */
+  looking?: boolean;
+}
+
+/** Where the page loads from this run (its viewing key changes when the app restarts). */
+export function usePageSrc(file: { id: string; name: string }, dark: boolean): PageSrc {
   const remote = useRemoteComputer();
   const team = useCloudLink((s) => s.team);
   // a remote page is fetched only while its computer is connected (never waking it); a copy already here shows at once
   const fetchable = useCloudLink((s) => s.conn === 'connected');
+  const refused = useCloudLink((s) => REFUSED.has(s.conn));
   const direct = !!remote && cloudFramesPages();
+  const noFrame = useNoPageFrame((s) => s.missing);
+  const inBrowser = !!remote && !!webKeep() && !noFrame;
   const key = `${remote ?? 'local'}:${file.id}`;
   const got = usePageSrcs((s) => s[key]);
+  const html = useWebPages((s) => s[key]);
   const [failed, setFailed] = useState<string | null>(null);
+  const [looked, setLooked] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
+    if (inBrowser) {
+      const put = (page: string | null) => { if (page !== null) useWebPages.setState({ [key]: page }); else if (alive) setLooked(key); };
+      if (useWebPages.getState()[key] === undefined) webPage(remote, file, { fetch: fetchable, onChanged: put }).then(put, () => { if (alive) setFailed(key); });
+      return () => { alive = false; };
+    }
     const done = (r: PageCopy | null) => { if (r) usePageSrcs.setState({ [key]: { path: r.path, tag: r.id } }); };
     const fail = () => { if (alive && !usePageSrcs.getState()[key]) setFailed(key); };
     // a remote page is asked again each time (the core answers from disk; a background check may find a newer copy)
     if (remote && !direct) remotePagePath(remote, team, file, { fetch: fetchable, onChanged: done }).then(done, fail);
     else if (!usePageSrcs.getState()[key] && (!direct || fetchable)) rpc('files.pageView', { id: file.id }).then((r) => done({ path: r.path, id: file.id }), fail);
     return () => { alive = false; };
-  }, [key, file.name, team, fetchable, direct]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!got) return { src: failed === key ? 'error' : null, tag: file.id, key };
+  }, [key, file.name, team, fetchable, direct, inBrowser]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (inBrowser) {
+    if (html !== undefined) return { src: webPageSrc(file.id, html, dark), tag: file.id, key, html };
+    const waiting = looked === key;
+    return { src: failed === key || (waiting && refused) ? 'error' : null, tag: file.id, key, looking: !waiting && !fetchable };
+  }
+  if (!got) return { src: failed === key || (direct && refused) ? 'error' : null, tag: file.id, key };
   // a remote computer's page loads from this Mac's own gateway (its copy), a local one from the computer on screen
   return { src: (direct ? cardFrameUrl : pageFrameUrl)(got.path, dark) ?? 'error', tag: got.tag, key };
 }
@@ -98,10 +131,11 @@ useCloud.subscribe((s, prev) => {
   const lost = lostComputers(prev.view, s.view);
   if (lost !== 'all' && !lost.length) return;
   framePool.clear();
+  useWebPages.setState({}, true);
   usePageSrcs.setState((st) => Object.fromEntries(Object.entries(st).filter(([k]) => k.startsWith('local:') || (lost !== 'all' && !lost.some((c) => k.startsWith(`${c}:`))))), true);
 });
 
-function newFrame(src: string, title: string): HTMLIFrameElement {
+function newFrame(src: string, title: string, page?: { id: string; html: string }): HTMLIFrameElement {
   const f = document.createElement('iframe');
   // aria-label, not title: an iframe's title shows as a hover tooltip over the page
   f.setAttribute('aria-label', title);
@@ -110,11 +144,12 @@ function newFrame(src: string, title: string): HTMLIFrameElement {
   f.referrerPolicy = 'no-referrer';
   f.loading = 'lazy';
   f.className = 'block w-full border-0 bg-transparent';
+  if (page) fillFrame(f, page);
   f.src = src;
   return f;
 }
 
-function PageFrame({ src, title, fileId, heightKey, max = MAX_H }: { src: string; title: string; fileId: string; heightKey: string; max?: number }) {
+function PageFrame({ src, title, fileId, heightKey, html, max = MAX_H }: { src: string; title: string; fileId: string; heightKey: string; html?: string; max?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
   /** the page's own height, as it reported it; remembered, so the card opens at its size */
@@ -128,7 +163,7 @@ function PageFrame({ src, title, fileId, heightKey, max = MAX_H }: { src: string
     const h = host.current;
     if (!h) return;
     const warm = framePool.take(src);
-    const el = warm ?? newFrame(src, title);
+    const el = warm ?? newFrame(src, title, html === undefined ? undefined : { id: fileId, html });
     el.style.width = '';
     if (warm && canMove()) {
       try { (h as Movable).moveBefore!(el, null); } catch { h.appendChild(el); }
@@ -158,7 +193,8 @@ function PageFrame({ src, title, fileId, heightKey, max = MAX_H }: { src: string
       const d = e.data as { appubotPage?: string; height?: number; open?: string } | null;
       if (!d || d.appubotPage !== fileId) return;
       // +2: the page's own measure rounds down a fraction, which would leave a scrollbar for nothing
-      if (typeof d.height === 'number' && d.height > 0) {
+      // the frame's own height said back (a page's measure never goes under it): it fits, and nothing moves
+      if (typeof d.height === 'number' && d.height > 0 && Math.ceil(d.height) !== frame.clientHeight) {
         const n = Math.ceil(d.height) + 2;
         setNatural(n);
         pageHeights.set(heightKey, n);
@@ -182,17 +218,17 @@ const PAGE_CARD = 'chat-page my-1.5 w-full overflow-hidden rounded-[18px] bg-age
 export function PagePart({ part }: { part: PagePart }) {
   const t = useT();
   const dark = useIsDark();
-  const { src, tag, key } = usePageSrc(part.file, dark);
+  const { src, tag, key, html, looking } = usePageSrc(part.file, dark);
   const remembered = pageHeights.peek(key);
   return (
     <div className={PAGE_CARD}>
       {src === null ? (
         // waiting for its copy (a cloud computer's page seen for the first time): at the size it will have, if known
-        <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered) : 160 }}><StatusOrb loading state="working" size={20} /></div>
+        <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered) : 160 }}>{looking ? null : <StatusOrb loading state="working" size={20} />}</div>
       ) : src === 'error' ? (
         <p className="px-3 py-6 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
-        <PageFrame src={src} title={part.title} fileId={tag} heightKey={key} />
+        <PageFrame src={src} title={part.title} fileId={tag} heightKey={key} html={html} />
       )}
     </div>
   );
@@ -202,7 +238,7 @@ export function PagePart({ part }: { part: PagePart }) {
 export function PageViewerBody({ file, title }: { file: { id: string; name: string }; title: string }) {
   const t = useT();
   const dark = useIsDark();
-  const { src, tag, key } = usePageSrc(file, dark);
+  const { src, tag, key, html } = usePageSrc(file, dark);
   return (
     <div className="chat-page max-h-[calc(100vh-11rem)] overflow-y-auto bg-agent-bubble">
       {src === null ? (
@@ -210,7 +246,7 @@ export function PageViewerBody({ file, title }: { file: { id: string; name: stri
       ) : src === 'error' ? (
         <p className="px-3 py-10 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
-        <PageFrame src={src} title={title} fileId={tag} heightKey={key} />
+        <PageFrame src={src} title={title} fileId={tag} heightKey={key} html={html} />
       )}
     </div>
   );
@@ -226,16 +262,16 @@ const DOC_MAX_H = 420;
  */
 export function DocumentCard({ file, children }: { file: { id: string; name: string; preview?: string }; children: ReactNode }) {
   const dark = useIsDark();
-  const { src, tag, key } = usePageSrc({ id: file.preview ?? file.id, name: 'preview.html' }, dark);
+  const { src, tag, key, html, looking } = usePageSrc({ id: file.preview ?? file.id, name: 'preview.html' }, dark);
   const remembered = pageHeights.peek(key);
   return (
     <div className="chat-doc my-1.5 flex w-full max-w-[640px] flex-col gap-1 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] p-1.5">
       {src === 'error' ? null : (
         <div className="overflow-hidden rounded-[calc(var(--radius-card)-6px)] bg-surface-2">
           {src === null ? (
-            <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered, DOC_MAX_H) : 240 }}><StatusOrb loading state="working" size={20} /></div>
+            <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered, DOC_MAX_H) : 240 }}>{looking ? null : <StatusOrb loading state="working" size={20} />}</div>
           ) : (
-            <PageFrame src={src} title={file.name} fileId={tag} heightKey={key} max={DOC_MAX_H} />
+            <PageFrame src={src} title={file.name} fileId={tag} heightKey={key} html={html} max={DOC_MAX_H} />
           )}
         </div>
       )}
