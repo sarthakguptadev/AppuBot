@@ -20,7 +20,7 @@ let root: string;
 let fake: CloudFakeBackend;
 let hidden = true;
 const raised: string[] = [];
-const st = { brain: false, wire: 404 as 200 | 404 | 403, ticket: 200 as 200 | 403, sandbox: 'none' as 'none' | 'starting' | 'ready', sandboxError: '', credits: false, shared: false };
+const st = { brain: false, held: false, wire: 404 as 200 | 404 | 403, ticket: 200 as 200 | 403, sandbox: 'none' as 'none' | 'starting' | 'ready', sandboxError: '', credits: false, shared: false };
 const asked: string[] = [];
 const ticketsFor: unknown[] = [];
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -31,7 +31,7 @@ const backend: typeof fetch = async (input, init) => {
   const path = url.pathname.replace(/^\/v1/, '');
   if (path === '/overview' && method === 'GET') {
     const o = await (await fake.fetch(input, init)).json() as Record<string, unknown>;
-    if (!st.shared) return json(200, { ...o, ...(st.brain ? { brain: true } : {}) });
+    if (!st.shared) return json(200, { ...o, ...(st.brain ? { brain: true } : {}), ...(st.held ? { brainHeld: true } : {}) });
     const team = { id: 'acc_sam', name: 'Sam', role: 'member', members: 2, used: 2, minMembers: 1, maxMembers: 3, people: [], canManage: false, workspace: true };
     return json(200, { ...o, account: { ...(o.account as object), teams: [team] }, teams: [{ team, computer: { state: 'stopped', noticeSeq: 0 }, brain: true }] });
   }
@@ -98,6 +98,16 @@ describe('the brain’s gateway on the Mac’s account', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(v.brain).toBeUndefined();
     expect(v.brainWire).toBeUndefined();
+    expect(v.brainHeld).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+
+  it('a brain its plan stopped is said while the account says it, and nothing is asked of it', async () => {
+    st.held = true;
+    expect(await mac.services.cloudAccount.refresh()).toMatchObject({ brainHeld: true });
+    st.held = false;
+    expect((await mac.services.cloudAccount.refresh()).brainHeld).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 50));
     expect(asked).toEqual([]);
   });
 

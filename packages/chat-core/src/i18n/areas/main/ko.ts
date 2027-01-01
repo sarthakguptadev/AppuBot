@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU {percent}% 사용 중",
   "main.machine.alert.memory": "메모리 {percent}% 사용 중",
   "main.machine.alert.disk": "디스크 {percent}% 사용 중",
+  'main.away.busy': '{name}이(가) 작업 중입니다',
+  'main.botBundle.chatsTooBig': '{name}의 채팅이 너무 커서 옮길 수 없습니다',
+  'main.away.moving': '{name}을(를) 클라우드로 옮기는 중입니다',
+  'main.away.ended': '그 이동은 끝났습니다',
+  'main.away.notKept': '이 컴퓨터에 저장할 수 없습니다. 디스크가 가득 찼을 수 있습니다',
+  'main.away.listening': '이 컴퓨터에서 아직 수신 중입니다',
 } satisfies Translation<typeof en>;

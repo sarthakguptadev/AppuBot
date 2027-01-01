@@ -8,6 +8,9 @@ import type { Bot, Thread } from '@appubot/protocol';
 export const mockRosterMany = (): boolean =>
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('roster') === 'many';
 
+/** `?roster=few`: a handful more bots, as most people have */
+export const mockRosterFew = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('roster') === 'few';
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -25,9 +28,11 @@ const LOOKS: { name: string; color: string; shape: Bot['shape']; job: string; pi
   { name: 'Taxes', color: '#14B8A6', shape: 'squircle', job: 'GST and ITR' },
 ];
 
+const FEW = new Set(['Travel', 'Design', 'Groceries']);
+
 export function rosterExtras(base: { bot: Bot; thread: (p: Pick<Thread, 'id' | 'botId' | 'title'> & Partial<Thread>) => Thread }): { bots: Bot[]; threads: Thread[] } {
   const now = Date.now();
-  const bots: Bot[] = LOOKS.map((l, i) => ({
+  const bots: Bot[] = (mockRosterFew() ? LOOKS.filter((l) => FEW.has(l.name)) : LOOKS).map((l, i) => ({
     ...base.bot, id: `bot_many_${i}`, slug: `many-${i}`, name: l.name, color: l.color, shape: l.shape, job: l.job,
     pinned: !!l.pinned, workspace: `/Users/sarthak/AppuBot/many-${i}`, createdAt: now - (30 - i) * DAY, updatedAt: now - i * HOUR,
   }));

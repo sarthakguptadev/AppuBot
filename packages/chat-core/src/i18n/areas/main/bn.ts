@@ -1070,4 +1070,10 @@ export default {
   "main.machine.alert.cpu": "CPU {percent}%-এ আছে",
   "main.machine.alert.memory": "মেমরি {percent}% পূর্ণ",
   "main.machine.alert.disk": "ডিস্ক {percent}% পূর্ণ",
+  'main.away.busy': '{name} একটা কাজের মাঝখানে আছে',
+  'main.botBundle.chatsTooBig': '{name}-এর চ্যাট নিয়ে যাওয়ার জন্য খুব বড়',
+  'main.away.moving': '{name} ক্লাউডে যাচ্ছে',
+  'main.away.ended': 'ওই স্থানান্তর শেষ হয়ে গেছে',
+  'main.away.notKept': 'এই কম্পিউটার এটি সেভ করতে পারেনি। ডিস্ক ভরা থাকতে পারে',
+  'main.away.listening': 'এটি এখনও এই কম্পিউটারে শুনছে',
 } satisfies Translation<typeof en>;

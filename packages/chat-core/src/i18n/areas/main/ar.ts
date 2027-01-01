@@ -1106,4 +1106,10 @@ export default {
   "main.machine.alert.cpu": "المعالج عند {percent}%",
   "main.machine.alert.memory": "الذاكرة ممتلئة بنسبة {percent}%",
   "main.machine.alert.disk": "القرص ممتلئ بنسبة {percent}%",
+  'main.away.busy': '{name} منشغل بعمل ما الآن',
+  'main.botBundle.chatsTooBig': 'محادثات {name} أكبر من أن تُنقل',
+  'main.away.moving': 'ينتقل {name} إلى السحابة',
+  'main.away.ended': 'انتهت عملية النقل تلك',
+  'main.away.notKept': 'تعذّر على هذا الكمبيوتر حفظ ذلك. قد يكون القرص ممتلئًا',
+  'main.away.listening': 'ما زال يستمع على هذا الكمبيوتر',
 } satisfies Translation<typeof en>;

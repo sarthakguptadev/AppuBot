@@ -1070,4 +1070,10 @@ export default {
   "main.machine.alert.cpu": "CPU %{percent} seviyesinde",
   "main.machine.alert.memory": "Bellek %{percent} dolu",
   "main.machine.alert.disk": "Disk %{percent} dolu",
+  'main.away.busy': '{name} şu anda bir işle meşgul',
+  'main.botBundle.chatsTooBig': '{name} botunun sohbetleri getirmek için çok büyük',
+  'main.away.moving': '{name} buluta taşınıyor',
+  'main.away.ended': 'Bu taşıma sona erdi',
+  'main.away.notKept': 'Bu bilgisayar bunu kaydedemedi. Diski dolu olabilir',
+  'main.away.listening': 'Bu bilgisayarda hâlâ dinliyor',
 } satisfies Translation<typeof en>;

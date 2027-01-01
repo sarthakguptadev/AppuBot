@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MotionGlobalConfig } from 'motion/react';
 import type { BrainStatus, CloudAccountView } from '@appubot/protocol';
 
 vi.mock('../../lib/platform', async (real) => Object.defineProperty({ ...(await real<object>()) }, 'IS_WEB', { get: () => true, enumerable: true }));
@@ -12,8 +13,10 @@ import { useWebBrainStatus } from '../brain/webBrainStatus';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { CloudPane } from './CloudPane';
+import { CloudSyncStrip } from './CloudSyncStrip';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+MotionGlobalConfig.skipAnimations = true;
 
 const DAY = 86_400_000;
 const REFUSED = 'Choose a plan to keep your bots running in the cloud.';
@@ -26,7 +29,7 @@ const status = (cloudEndsAt: number | null, plan = 'free'): BrainStatus => ({
 
 let root: Root | null = null;
 let host: HTMLElement;
-const show = async () => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); await act(async () => root!.render(createElement(CloudPane))); };
+const show = async (what: typeof CloudPane | typeof CloudSyncStrip = CloudPane) => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); await act(async () => root!.render(createElement(what))); };
 const button = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
 
 beforeEach(() => {
@@ -46,6 +49,16 @@ it('says so, and its button opens the plans', async () => {
   expect(button('Try again')).toBeUndefined();
   await act(async () => button('Choose a plan')!.click());
   expect(getState().plans).toEqual({ kind: 'auto' });
+});
+
+it('over the saved copy the chat’s own notice says it, with no line on top that the cloud can’t be reached', async () => {
+  useCloudLink.setState({ cached: true });
+  useWebBrainStatus.setState({ status: status(Date.now() - DAY) });
+  await show(CloudSyncStrip);
+  expect(host.textContent).toBe('');
+  await act(async () => useWebBrainStatus.setState({ status: status(Date.now() + 3 * DAY) }));
+  expect(host.textContent).toContain('Can’t reach AppuBot Cloud');
+  useCloudLink.setState({ cached: false });
 });
 
 it('any other refusal says that the cloud can’t be reached, as before', async () => {

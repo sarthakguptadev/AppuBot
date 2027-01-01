@@ -25,6 +25,17 @@ const MACHINE = machineName(process.platform);
 
 export const DEFAULT_BOT = { name: 'Appu', emoji: '🪔', color: BOT_COLORS[1], shape: 'circle', job: `General assistant on this ${MACHINE}` } as const;
 
+/** of the default bot, what says nothing of the person: where it is, when it was made, and what it takes from Settings (looked at by `followsOf`) */
+const STARTER_ANY: ReadonlySet<string> = new Set<keyof Bot>(['id', 'slug', 'workspace', 'createdAt', 'updatedAt', 'mainThreadId', 'starter', 'follows', 'providerId', 'modelId', 'modelOptions', 'effort', 'fast', 'modeId']);
+/** what `BotSchema` leaves out or fills in on a bot made with a name and a look alone */
+const STARTER_BLANK = Object.fromEntries(Object.keys(BotSchema.shape).filter((k) => !STARTER_ANY.has(k)).map((k) => [k, undefined]));
+/** what `scaffold` makes, by folder */
+const STARTER_FOLDER: Record<string, string[]> = {
+  '': ['CLAUDE.md', 'AGENTS.md', MEMORY_FILE, 'inbox', 'outbox', '.claude', '.agents'], inbox: [], outbox: [], '.claude': ['skills'], '.claude/skills': [], '.agents': ['skills'],
+};
+/** the events after which the starter bot may hold something of the person's */
+const STARTER_EVENTS: ReadonlySet<string> = new Set(['message.created', 'bot.updated', 'routine.updated', 'skill.updated', 'group.updated', 'workflow.updated', 'channel.updated', 'messenger.updated', 'file.created']);
+
 /** what a copy keeps of the original beyond what `bots.create` takes (`BotsService.duplicate`) */
 type CopiedFields = Partial<Pick<Bot, 'modelOptions' | 'voice' | 'backups' | 'backupAsk' | 'passwordVaults' | 'folder' | 'order' | 'follows'>>;
 
@@ -331,6 +342,13 @@ interface MemoryCapture {
 
 export class BotsService {
   constructor(private ctx: CoreCtx) {
+    // looked at once the event is out to everyone: the change it makes is an event of its own, after that one
+    let looking = false;
+    ctx.bus.on((e) => {
+      if (looking || !STARTER_EVENTS.has(e.event) || !this.list().some((b) => b.starter)) return;
+      looking = true;
+      queueMicrotask(() => { looking = false; try { this.settleStarter(); } catch (err) { ctx.log.warn('could not look at the starter bot', String(err)); } });
+    });
     // instructions for every bot changed (Settings › Instructions): every bot's generated file follows, and its
     // agents restart with resume at their next turn (the rendered text is in the profile key)
     ctx.s.settings.onChange((next, prev) => {
@@ -385,6 +403,40 @@ export class BotsService {
     this.create({ ...DEFAULT_BOT, providerId: this.ctx.s.settings.get().defaultProviderId });
   }
 
+  /**
+   * Marks the bot this computer made by itself (`Bot.starter`), and takes the mark off once something in it is the
+   * person's. `look`: also for one not marked yet, as this computer starts.
+   */
+  settleStarter(look = false): void {
+    const bot = this.list().find((b) => b.starter) ?? (look && !publicDoor(this.ctx.deps) ? this.list().find((b) => b.name === DEFAULT_BOT.name) : undefined);
+    if (!bot) return;
+    const starter = this.untouched(bot);
+    if (starter === !!bot.starter) return;
+    const { starter: _, ...rest } = bot;
+    const next: Bot = starter ? { ...rest, starter } : rest;
+    this.ctx.store.bots.update((l) => l.map((b) => (b.id === bot.id ? next : b)));
+    this.ctx.bus.emit('bot.updated', next);
+  }
+
+  /** Nothing in it is the person's: its values are the default bot's and Settings', and all it holds is what `scaffold` made. */
+  private untouched(bot: Bot): boolean {
+    const s = this.ctx.s;
+    const values = (b: Bot): string => JSON.stringify(Object.entries(b).filter(([k, v]) => v !== undefined && !STARTER_ANY.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)));
+    if (values(bot) !== values(BotSchema.parse({ ...bot, ...STARTER_BLANK, ...DEFAULT_BOT }))) return false;
+    if (followsOf(bot, s.settings.get()).length < 2) return false;
+    // what it said by itself, its hello or why it couldn't, is nothing of the person's
+    const answered = (id: string): boolean => this.ctx.store.threads.getMessages(id).some((m) => m.parts.some((x) => x.type === 'question' && (x.answer !== undefined || x.values || x.declined)));
+    if (s.threads.list({ limit: 100_000 }).some((x) => x.botId === bot.id && (!s.threads.isUntouched(x.id) || answered(x.id)))) return false;
+    if (s.routines.list().some((r) => r.botId === bot.id) || s.groups.list().some((g) => g.botIds.includes(bot.id))) return false;
+    if (s.workflows.list().some((w) => w.nodes.some((n) => 'botId' in n && n.botId === bot.id))) return false;
+    if (s.channels.all().some((c) => !!c.token && s.channels.botIdOf(c) === bot.id) || s.messengers.list().some((m) => m.botId === bot.id)) return false;
+    try {
+      const own = (dir: string): boolean => existsSync(join(bot.workspace, dir)) && readdirSync(join(bot.workspace, dir)).some((n) => n !== '.DS_Store' && !(STARTER_FOLDER[dir] ?? []).includes(n));
+      if (Object.keys(STARTER_FOLDER).some(own)) return false;
+      return !memoryPreface(this.readMemory(bot), { botName: bot.name }) && ['CLAUDE.md', 'AGENTS.md'].every((f) => { const p = join(bot.workspace, f); return !existsSync(p) || readFileSync(p, 'utf8').startsWith(GENERATED_MARK); });
+    } catch { return false; }
+  }
+
   private uniqueSlug(name: string, exceptId?: string): string {
     const base = slugify(name);
     const taken = new Set(this.list().filter((b) => b.id !== exceptId).map((b) => b.slug));
@@ -403,7 +455,7 @@ export class BotsService {
    * `extra.memberId`: on a team's cloud computer, the person whose device (or bot) made it (§6.11). `extra.fields`:
    * what a copy (`duplicate`) keeps of the original beyond what `bots.create` takes.
    */
-  create(p: MethodParams<'bots.create'>, extra: { memberId?: string; fields?: CopiedFields } = {}): Bot {
+  create(p: MethodParams<'bots.create'>, extra: { memberId?: string; fields?: CopiedFields; id?: string } = {}): Bot {
     if (!cleanBotName(p.name ?? '')) throw new RpcError('invalid_params', t('main.bots.nameRequired'));
     const now = Date.now();
     const slug = this.uniqueSlug(p.name);
@@ -421,7 +473,7 @@ export class BotsService {
       ...(extra.memberId && publicDoor(this.ctx.deps) ? { memberId: extra.memberId } : {}),
       color: p.color ?? look.color,
       shape: p.shape ?? look.shape,
-      id: newId('bot'),
+      id: extra.id ?? newId('bot'),
       slug,
       name: cleanBotName(p.name),
       title: cleanBotTitle(p.title ?? '') || undefined,

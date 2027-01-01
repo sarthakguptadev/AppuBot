@@ -13,11 +13,11 @@
  * On a team's AppuBot computer the bot belongs to the person whose device imported it (`Bot.memberId`), so it runs on
  * their logins when the team uses "each person's own". A member may export only their own bots there.
  */
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { type Stats, cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { basename, dirname, join, normalize, sep } from 'node:path';
-import { BotBundleManifestSchema, BotSchema, LEVEL_MODE_ID, approvalLevel, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
+import { BotBundleManifestSchema, BotSchema, LEFT_NAMED, LEVEL_MODE_ID, approvalLevel, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportFit, type BotExportIncluded, type BotExportLeft, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { onTeam } from '../memberAccess';
 import type { FileRecord } from '../store';
@@ -45,6 +45,9 @@ const SHARED_SKILL_DIRS: { from: SharedSkill['from']; dir: string[] }[] = [
   { from: 'codex', dir: ['.codex', 'skills'] },
 ];
 const SKILLS_PREFIX = '.claude/skills/';
+/** under a limit (`fit`): what is kept free for the bundle's last lists, and for each entry's own lines */
+const FIT_REST = 256 * 1024;
+const FIT_ENTRY = 1024;
 
 /** folders an agent or git reads its own settings from (hooks, MCP servers, allow lists): what they hold runs on its own */
 const AGENT_CONFIG_DIRS = new Set(['.claude', '.codex', '.gemini', '.cursor', '.opencode', '.qwen', '.kiro', '.vscode', '.git', '.husky', '.githooks']);
@@ -82,7 +85,7 @@ export class BotBundleService {
   /* ---------------------------------------------------------------- export */
 
   /** Packs one bot into a bundle of this computer's files. `member`: on a team's computer, who asks (their own bots only). */
-  async export(botId: string, member?: string, opts: { include?: BotExportInclude; sharedSkills?: string[] } = {}): Promise<{ file: FileAttachment; manifest: BotBundleManifest; included: BotExportIncluded }> {
+  async export(botId: string, member?: string, opts: { include?: BotExportInclude; sharedSkills?: string[]; fit?: BotExportFit } = {}): Promise<{ file: FileAttachment; manifest: BotBundleManifest; included: BotExportIncluded; left?: BotExportLeft }> {
     const bot = this.ctx.s.bots.require(botId);
     const inc = resolveInclude(opts.include);
     // shared skills come only from this computer's own list, by name (never a path a caller names)
@@ -103,6 +106,9 @@ export class BotBundleService {
     const storedPath = join(dir, name);
     const zip = new ZipWriter(createWriteStream(storedPath));
     const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0, workspaceFiles: 0, bytes: 0 };
+    // with a limit, its files wait until the rest is in: then the small ones first, as many as fit
+    const waiting: { name: string; st: Stats; pack: () => Promise<void> }[] = [];
+    const { fit } = opts;
     try {
       // the bot's setup
       const fields: BundleBot = {
@@ -121,9 +127,9 @@ export class BotBundleService {
         for (const f of walk(bot.workspace, (abs, rel, isDir) => (isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !(rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel) && isGenerated(abs)) && !rel.endsWith(BUNDLE_SUFFIX)))) {
           if (f.st.size >= ENTRY_MAX) continue;
           if (!inc[workspacePart(f.rel)]) continue;
-          await zip.file(`workspace/${f.rel}`, f.abs, f.st);
-          counts.workspaceFiles++;
-          counts.bytes += f.st.size;
+          const pack = async () => { await zip.file(`workspace/${f.rel}`, f.abs, f.st); counts.workspaceFiles++; counts.bytes += f.st.size; };
+          if (fit && workspacePart(f.rel) === 'files') { waiting.push({ name: basename(f.rel), st: f.st, pack }); continue; }
+          await pack();
           if (f.rel.startsWith(SKILLS_PREFIX) && basename(f.rel) === 'SKILL.md') { counts.skills++; ownSkills.add(f.rel.split('/')[2]!); }
         }
       }
@@ -161,11 +167,17 @@ export class BotBundleService {
         try { st = statSync(rec.storedPath); } catch { continue; }
         if (!st.isFile() || st.size >= ENTRY_MAX) continue;
         const entry = `files/${rec.id}/${safeName(rec.name)}`;
-        await zip.file(entry, rec.storedPath, st);
-        files.push({ id: rec.id, name: rec.name, mimeType: rec.mimeType, size: rec.size, ...(rec.threadId ? { threadId: rec.threadId } : {}), createdAt: rec.createdAt, entry });
-        counts.files++;
-        counts.bytes += st.size;
+        const { size } = st;
+        const pack = async () => {
+          await zip.file(entry, rec.storedPath, st);
+          files.push({ id: rec.id, name: rec.name, mimeType: rec.mimeType, size: rec.size, ...(rec.threadId ? { threadId: rec.threadId } : {}), createdAt: rec.createdAt, entry });
+          counts.files++;
+          counts.bytes += size;
+        };
+        if (fit) waiting.push({ name: rec.name, st, pack });
+        else await pack();
       }
+      const left = fit ? await this.packWhatFits(zip, waiting, fit, counts.threads + counts.workspaceFiles, bot.name) : undefined;
       await zip.bytes('files.json', Buffer.from(JSON.stringify(files, null, 2)));
       // the Telegram bot it answered as, by handle only
       const channel = this.ctx.s.channels.list().find((c) => (c.botId ?? this.ctx.s.bots.list()[0]?.id) === bot.id && c.botUsername);
@@ -190,7 +202,7 @@ export class BotBundleService {
       const att = this.ctx.s.files.toAttachment(rec);
       this.ctx.bus.emit('file.created', att);
       this.ctx.log.info(`bot bundle: ${bot.name} packed, ${counts.threads} chats, ${counts.files} files, ${rec.size} bytes`);
-      return { file: att, manifest, included: { ...inc, sharedSkills: sharedAdded } };
+      return { file: att, manifest, included: { ...inc, sharedSkills: sharedAdded }, ...(left ? { left } : {}) };
     } catch (e) {
       try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
       if (e instanceof RpcError) throw e;
@@ -198,10 +210,28 @@ export class BotBundleService {
     }
   }
 
+  /** The files that fit under `fit`, the smallest first, so as many as possible come; the others by name, the biggest first. */
+  private async packWhatFits(zip: ZipWriter, waiting: { name: string; st: Stats; pack: () => Promise<void> }[], fit: BotExportFit, entries: number, name: string): Promise<BotExportLeft> {
+    // what still goes in after them: the list of files, and the zip's own index
+    const room = fit.bytes - FIT_REST - FIT_ENTRY * entries;
+    if (zip.size > room) throw new RpcError('too_large', t('main.botBundle.chatsTooBig', { name }), { bytes: zip.size, limit: fit.bytes });
+    const out: { name: string; bytes: number }[] = [];
+    let n = 0;
+    for (const w of waiting.sort((a, b) => a.st.size - b.st.size)) {
+      if (w.st.size > (fit.file ?? Infinity) || zip.size + w.st.size + FIT_ENTRY * (n + 1) > room) { out.push({ name: w.name, bytes: w.st.size }); continue; }
+      await w.pack();
+      n++;
+    }
+    out.reverse();
+    return { count: out.length, bytes: out.reduce((sum, f) => sum + f.bytes, 0), files: out.slice(0, LEFT_NAMED) };
+  }
+
   /* ------------------------------------------------------- what a transfer could carry */
 
   /** Every bot here, part by part with its size, and the shared skills (Settings › Transfer on another computer). */
   exportable(member?: string): Exportable {
+    // a file put in its folder says nothing by itself
+    this.ctx.s.bots.settleStarter();
     const records = this.ctx.store.files.get();
     const bots: ExportableBot[] = [];
     for (const bot of this.ctx.s.bots.list()) {
@@ -223,7 +253,9 @@ export class BotBundleService {
       const threadIds = new Set(threads.map((t) => t.id));
       let chatBytes = 0;
       let messages = 0;
+      let text = 0;
       for (const t of threads) {
+        text += this.ctx.store.threads.diskBytes(t.id);
         chatBytes += this.ctx.store.threads.diskBytes(t.id);
         messages += this.ctx.store.threads.getMessages(t.id).length + this.ctx.store.threads.archiveRefs(t.id).reduce((n, r) => n + r.count, 0);
       }
@@ -236,7 +268,7 @@ export class BotBundleService {
         skills: { names: [...skillNames].sort(), bytes: parts.skills },
         files: { count: parts.fileCount, bytes: parts.files },
         routines: { count: this.ctx.s.routines.list().filter((r) => r.botId === bot.id).length },
-        chats: { threads: threads.length, messages, bytes: chatBytes },
+        chats: { threads: threads.length, messages, bytes: chatBytes, text },
       });
     }
     return { hostName: this.ctx.deps.hostName, bots, sharedSkills: this.sharedSkillDirs().map((x) => x.skill) };
@@ -287,11 +319,32 @@ export class BotBundleService {
 
   /* ---------------------------------------------------------------- import */
 
+  /** A file the window brought here to be read once: its zip, and it goes. */
+  scratchZip(fileId: string): ZipReader {
+    const rec = this.ctx.s.files.getRecord(fileId);
+    if (!rec) throw new RpcError('not_found', t('main.botBundle.notHere'));
+    try { return new ZipReader(readFileSync(rec.storedPath)); } catch (e) { throw new RpcError('invalid_params', t('main.botBundle.notBundleWhy', { error: errMsg(e) })); } finally { this.dropScratch(rec.id); }
+  }
+  private dropScratch(id: string): void {
+    try { rmSync(join(this.ctx.paths.filesDir, id), { recursive: true, force: true }); } catch { /* ignore */ }
+    this.ctx.store.files.update((l) => l.filter((f) => f.id !== id));
+  }
+
+  /** The files a folder has and another doesn't, copied there: what stayed on this computer when its bot went to the cloud. */
+  fillFolder(from: string, to: string): void {
+    if (!existsSync(from)) return;
+    for (const f of walk(from, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)))) {
+      const dest = join(to, ...f.rel.split('/'));
+      if (existsSync(dest)) continue;
+      try { mkdirSync(dirname(dest), { recursive: true }); cpSync(join(from, ...f.rel.split('/')), dest, { force: false, errorOnExist: false }); } catch (e) { this.ctx.log.warn(`could not bring back ${f.rel}`, errMsg(e)); }
+    }
+  }
+
   /**
    * Unpacks a bundle uploaded to this computer (`fileId`) into a new bot here. `member`: on a team's computer, the
-   * person whose device asks (the bot becomes theirs).
+   * person whose device asks (the bot becomes theirs). `id`: the new bot's.
    */
-  async import(o: { fileId: string; name?: string; routines?: boolean; member?: string }): Promise<BotImportResult> {
+  async import(o: { fileId: string; name?: string; routines?: boolean; member?: string; id?: string }): Promise<BotImportResult> {
     const rec = this.ctx.s.files.getRecord(o.fileId);
     if (!rec) throw new RpcError('not_found', t('main.botBundle.notHere'));
     if (rec.size > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
@@ -321,7 +374,7 @@ export class BotBundleService {
       job: fields.job ?? '', instructions: fields.instructions ?? '', providerId,
       ...(agent && fields.modelId ? { modelId: fields.modelId } : {}), modeId,
       effort: fields.effort, fast: fields.fast, computerUse: !!fields.computerUse, appsOff: Array.isArray(fields.appsOff) ? fields.appsOff : [],
-    }, { ...(o.member ? { memberId: o.member } : {}) });
+    }, { ...(o.member ? { memberId: o.member } : {}), ...(o.id ? { id: o.id } : {}) });
     const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0 };
     try {
       // its folder, under its new home only (a bundle names nothing outside it), without agent settings
@@ -439,8 +492,7 @@ export class BotBundleService {
       throw new RpcError('internal', t('main.botBundle.unpackFailed', { error: errMsg(e) }));
     } finally {
       // the uploaded bundle is scratch once read
-      try { rmSync(join(this.ctx.paths.filesDir, rec.id), { recursive: true, force: true }); } catch { /* ignore */ }
-      this.ctx.store.files.update((l) => l.filter((f) => f.id !== rec.id));
+      this.dropScratch(rec.id);
     }
   }
 }

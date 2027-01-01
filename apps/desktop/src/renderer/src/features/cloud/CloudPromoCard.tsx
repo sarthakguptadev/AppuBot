@@ -22,6 +22,7 @@ import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { useCloudOfferEligible } from './cloudOffer';
+import { useBotsHome } from './oneList';
 import './cloudPromo.css';
 
 const SNOOZE_KEY = 'appubot.cloudPromoSnoozedUntil';
@@ -106,7 +107,9 @@ export function CloudPromoCard() {
     setNow(Date.now());
     setSnoozedUntil(until);
   };
-  const shows = cloudPromoShows({ eligible, loaded, snoozedUntil, now });
+  // their bots are in the cloud already (the free week): what comes after it has its own notice
+  const inCloud = useBotsHome() === 'account';
+  const shows = !inCloud && cloudPromoShows({ eligible, loaded, snoozedUntil, now });
   // the bots cheer each time the pointer comes onto the card
   const [cheer, setCheer] = useState(0);
   return (

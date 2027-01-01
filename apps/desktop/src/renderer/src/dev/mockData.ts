@@ -1,7 +1,7 @@
 /**
  * Dev-only: seed data for the in-memory mock gateway.
  */
-import { mockRosterMany, rosterExtras } from './mockRoster';
+import { mockRosterFew, mockRosterMany, rosterExtras } from './mockRoster';
 import {
   SettingsSchema,
   messagePreview,
@@ -644,7 +644,7 @@ export function buildSeed(opts: MockOptions): Seed {
     const lastText = [...list].reverse().map((m) => messagePreview(m)).find(Boolean) ?? '';
     return { ...t, lastMessagePreview: lastText || t.lastMessagePreview, updatedAt: last ? last.updatedAt : t.createdAt };
   });
-  const many = mockRosterMany() ? rosterExtras({ bot: bots[0]!, thread }) : null;
+  const many = mockRosterMany() || mockRosterFew() ? rosterExtras({ bot: bots[0]!, thread }) : null;
   if (many) threads.push(...many.threads);
   if (opts.mainThread === 'only') threads.splice(0, threads.length, ...threads.filter((t) => t.botId !== IDS.appu || t.id === IDS.main));
 

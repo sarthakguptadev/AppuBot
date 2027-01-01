@@ -1088,4 +1088,10 @@ export default {
   "main.machine.alert.cpu": "Procesor na {percent}%",
   "main.machine.alert.memory": "Pamięć zajęta w {percent}%",
   "main.machine.alert.disk": "Dysk zajęty w {percent}%",
+  'main.away.busy': '{name} właśnie nad czymś pracuje',
+  'main.botBundle.chatsTooBig': 'Czaty bota {name} są za duże, by je przenieść',
+  'main.away.moving': '{name} przenosi się do chmury',
+  'main.away.ended': 'To przenoszenie już się zakończyło',
+  'main.away.notKept': 'Ten komputer nie mógł tego zapisać. Dysk może być pełny',
+  'main.away.listening': 'Wciąż nasłuchuje na tym komputerze',
 } satisfies Translation<typeof en>;

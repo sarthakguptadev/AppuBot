@@ -26,11 +26,13 @@ import notionLogo from '../../assets/app-logos/notion.svg';
 import githubLogo from '../../assets/app-logos/github.svg';
 import { ResizeHandle } from './ResizeHandle';
 import { ComputerFilter } from './ComputerFilter';
-import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
-import { hidesComputers, listedComputers, type ComputerEntry } from '../../features/cloud/computers';
+import { ComputerIcon } from '../../features/cloud/ComputerMenu';
+import { useListed } from '../../features/cloud/listed';
+import { type ComputerEntry } from '../../features/cloud/computers';
 import { useAwayMood, useRosters } from '../../features/cloud/rosters';
 import { actOn, pinAway } from '../../features/cloud/awayActions';
-import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
+import { loadRosters, switchComputer, useCloudLink } from '../../features/cloud/cloudClient';
+import { listedBots, realBots } from '../../features/cloud/oneList';
 import { watchAll } from '../../features/cloud/watchList';
 import { asleepNow, newBotOn, outOfReach, rowOutOfReach, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { openOnComputer } from '../../features/cloud/openOn';
@@ -618,8 +620,9 @@ export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] h
  */
 function NewMenu() {
   const t = useT();
-  const { computers: all } = useComputers();
-  const computers = listedComputers(all);
+  const { listed, one: oneList, home } = useListed();
+  // in the one list a new bot is the account's, once that is where the person's bots are
+  const computers = oneList && home === 'account' && listed.some((c) => c.kind === 'cloud') ? listed.filter((c) => c.kind === 'cloud') : listed;
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
   const groupsHere = useStore((s) => s.groupsSupported && s.bots.length > 0);
   const foldersHere = useStore((s) => !!s.system?.rosterFolders);
@@ -799,8 +802,7 @@ export function Sidebar() {
   const groupsSupported = useStore((s) => s.groupsSupported);
   // (a page, or a narrow window's list, has no chat beside it to point at)
   const selectedGroupId = useStore((s) => (s.mainPage || s.narrow ? '' : s.selectedGroupId));
-  const { computers: all } = useComputers();
-  const computers = listedComputers(all);
+  const { computers: all, listed: computers, plain, home } = useListed();
   const view = useCloud((s) => s.view);
   const lists = useRosters((s) => s.lists);
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
@@ -818,14 +820,20 @@ export function Sidebar() {
   const hereKey = computers.find((c) => c.current)?.key ?? 'local';
   const parts = useMemo((): ComputerLists[] => {
     const here: ComputerLists = { key: hereKey, bots: withWaiting(bots, waiting[hereKey]), threads, groups: groupsHere, here: true, live: true };
+    const onScreen = computers.find((c) => c.current);
+    if (onScreen) here.bots = listedBots(onScreen, here.bots, home);
     if (!many) return [here];
     return computers.flatMap((c): ComputerLists[] => {
       if (filter && c.key !== filter) return [];
       if (c.current) return [here];
       const r = lists[c.key];
-      return r ? [{ key: c.key, ...r, bots: withWaiting(r.bots, waiting[c.key]), here: false }] : [];
+      return r ? [{ key: c.key, ...r, bots: listedBots(c, withWaiting(r.bots, waiting[c.key]), home), here: false }] : [];
     });
-  }, [shape, many, filter, lists, bots, threads, groupsHere, waiting]);
+  }, [shape, many, filter, lists, bots, threads, groupsHere, waiting, home]);
+  // the person's bots are the account's and none of theirs is here: nothing to stay on this computer for
+  const leave = useStore((s) => home === 'account' && s.hydrated && !s.modal && !s.settingsSection && realBots(s.bots).length === 0)
+    && !!computers.find((c) => c.current && c.kind === 'local') && computers.some((c) => c.kind === 'cloud' && !c.team && !c.pending);
+  useEffect(() => { if (leave) void switchComputer('cloud'); }, [leave]);
   useEffect(() => { if (hydrated && !cloudLoading) sendWaiting(hereKey, bots); }, [hydrated, cloudLoading, hereKey, bots, waiting[hereKey]]);
   const { pinned, listed, pinnedGroups, groups, count } = useMemo(
     () => allBots(parts, { unread, waiting: new Set(pending.map((p) => p.threadId)), lastState: true, everyChat: true }),
@@ -858,9 +866,9 @@ export function Sidebar() {
   // where each row's bot lives; its computer's icon shows only when there is more than one computer to tell apart
   const wheres = useMemo(() => {
     const out: Record<string, Where> = {};
-    for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : rowOutOfReach(c, view), asleep: !c.current && asleepNow(c, view) ? outOfReach(c, view) : null, solo: !many || hidesComputers(view, computers) };
+    for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : rowOutOfReach(c, view), asleep: !c.current && asleepNow(c, view) ? outOfReach(c, view) : null, solo: !many || plain };
     return out;
-  }, [shape, many, view, lists, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
+  }, [shape, many, plain, view, lists, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
 
   /** a bot's row in a list */
   const botItem = (r: BotListing) => (

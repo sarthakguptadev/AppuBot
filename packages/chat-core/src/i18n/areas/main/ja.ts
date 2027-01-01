@@ -1061,4 +1061,10 @@ export default {
   "main.machine.alert.cpu": "CPU 使用率 {percent}%",
   "main.machine.alert.memory": "メモリ使用率 {percent}%",
   "main.machine.alert.disk": "ディスク使用率 {percent}%",
+  'main.away.busy': '{name}は作業中です',
+  'main.botBundle.chatsTooBig': '{name}のチャットは大きすぎて移せません',
+  'main.away.moving': '{name}をクラウドに移しています',
+  'main.away.ended': 'その移動は終了しています',
+  'main.away.notKept': 'このコンピュータに保存できませんでした。ディスクがいっぱいの可能性があります',
+  'main.away.listening': 'このコンピュータでまだ受信しています',
 } satisfies Translation<typeof en>;

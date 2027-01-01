@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, ownThread, type PermissionRequest } from '@appubot/protocol';
-import { threadTitle } from '@appubot/chat-core';
+import { getLocale, threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, SaidHere, cn, useSpot } from '../../components/ui';
@@ -233,7 +233,7 @@ export function ThreadView() {
     opened.current.add(key);
     setOpenFailed((k) => (k === key ? null : k));
     // refused or cut off: asked again (when the connection is back, or with Try again); a refusal is said on the landing
-    void rpc('threads.start', { botId }).then((made) => {
+    void rpc('threads.start', { botId, locale: getLocale() }).then((made) => {
       upsertThreads([made]);
       setAnswered((a) => new Set([...a, key, made.id]));
     }).catch((e: unknown) => {

@@ -39,6 +39,7 @@ function status(state: string, now: number): BrainStatus {
       ? { messagesPerDay: null, aiMessagesPerDay: null, historyDays: 7, brainStorageBytes: 20 * MB, storageBytes: 200 * MB, versions: 1, uploadMaxBytes: 10 * MB, computer: { cpu: 2, memory: 4096 }, computerMsLeft: 35 * MIN, cloudEndsAt: now + (state === 'ending' ? 1.4 * DAY : state === 'ended' ? -HOUR : 4.6 * DAY), channels: true }
       : { messagesPerDay: null, aiMessagesPerDay: null, historyDays: null, brainStorageBytes: 2 * GB, storageBytes: 20 * GB, versions: 7, uploadMaxBytes: 500 * MB, computer: { cpu: 4, memory: 8192 }, computerMsLeft: null, cloudEndsAt: null, channels: true },
     usage: { messagesToday: 0, aiMessagesToday: 0, storageBytes: state === 'limit' ? 200 * MB : free ? 46 * MB : 1.7 * GB, brainStorageBytes: 3 * MB, computerMsUsed: 25 * MIN },
+    ...(state === 'ended' ? { keptUntil: now + 23 * HOUR } : {}),
     home: { version: 3, savedAt: now - 2 * HOUR, bytes: free ? 46 * MB : 1.7 * GB },
   };
 }

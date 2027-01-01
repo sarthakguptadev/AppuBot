@@ -9,16 +9,16 @@
  * computer's to say (`SystemInfo.transfer`, `transferLimit`); its groups part shows only where it has groups.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { groupChats, transferLimit, type Exportable, type ExportableBot, type Group, type GroupMessage, type SharedSkillText } from '@appubot/protocol';
-import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
+import { transferLimit, type Exportable, type ExportableBot, type Group, type SharedSkillText } from '@appubot/protocol';
+import { errorMessage, localGateway } from '../../lib/gateway';
 import { useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
-import { cloudClientReady, useCloudLink } from '../cloud/cloudClient';
+import { useCloudLink } from '../cloud/cloudClient';
 import { useThisComputer } from '../cloud/thisComputer';
-import { LONG_MS, blobFrom, uploadTo } from '../bots/MoveBotDialog';
+import { transferIo } from './transferIo';
 import {
-  defaultGroupPicks, defaultPick, defaultPicks, defaultShared, initialState, planTransfer, runItem, sizeRefusalText,
-  type BotPick, type CloudBotRef, type GroupPick, type ItemState, type MacRoomChat, type Plan, type PlanItem, type SharedPick, type TransferIo,
+  defaultGroupPicks, defaultPick, defaultPicks, defaultShared, initialState, planTransfer, runItem,
+  type BotPick, type CloudBotRef, type GroupPick, type ItemState, type Plan, type PlanItem, type SharedPick, type TransferIo,
 } from './transferPlan';
 
 export interface Transfer {
@@ -121,32 +121,6 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
   const groupPickOf = (id: string): GroupPick => groupsEffective[id] ?? { selected: false };
   const setGroupPick = (id: string, selected: boolean) => setGroupPicks((p) => ({ ...p, [id]: { selected } }));
 
-  const io = async (routinesOn: boolean): Promise<TransferIo> => {
-    const src = localGateway();
-    const dst: GatewayLike = await cloudClientReady(team ?? undefined);
-    return {
-      exportBot: (id, include, sharedSkills) => src.call('bots.export', { id, include, ...(sharedSkills.length ? { sharedSkills } : {}) }, { timeoutMs: LONG_MS }),
-      carry: async (file, name) => {
-        let blob: Blob;
-        try { blob = await blobFrom(src, 'local', file); } catch (e) { throw new Error(t('transfer.readBundleFailed', { error: errorMessage(e) })); }
-        try { return await uploadTo(dst, blob, file.name); } catch (e) {
-          throw new Error(sizeRefusalText(e, { name, bytes: file.size, target: target.name }) ?? t('transfer.sendFailed', { computer: target.name, error: errorMessage(e) }));
-        }
-      },
-      // routines arrive switched off (the Mac keeps running its own) unless this is a move
-      importBot: (fileId, name) => dst.call('bots.import', { fileId, name, ...(routinesOn ? {} : { routines: false }) }, { timeoutMs: LONG_MS }),
-      cloudBots: async () => (await dst.call('bots.list', {})).map((b) => ({ id: b.id, name: b.name })),
-      deleteCloudBot: async (id) => { await dst.call('bots.delete', { id, deleteWorkspace: true }); },
-      sharedSkill: (name) => src.call('skills.getShared', { name }),
-      saveSkill: async (botId, name, description, body) => { await dst.call('skills.save', { botId, name, description, body }); },
-      cloudGroups: async () => (await dst.call('groups.list', {})).map((g) => ({ id: g.id, name: g.name })),
-      createGroup: async (p) => ({ id: (await dst.call('groups.create', p)).id }),
-      setGroupModel: async (id, setup) => { await dst.call('groups.update', { id, patch: { providerId: setup.providerId, ...(setup.modelId ? { modelId: setup.modelId } : {}), ...(setup.effort ? { effort: setup.effort } : {}) } }); },
-      macRoom: (id) => macRoom(src, macGroups.find((g) => g.id === id)),
-      restoreRoom: async (id, fromId, chats) => { await dst.call('groups.restore', { id, fromId, chats }, { timeoutMs: LONG_MS }); },
-    };
-  };
-
   const run = async (items: PlanItem[], o: { routinesOn?: boolean } = {}): Promise<Record<string, ItemState>> => {
     // the picks as they stand: the bots this run brings are "there" from now on, and must not untick themselves
     setPicks(effective);
@@ -155,7 +129,7 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
     setRunning(true);
     setRan(items);
     let wires: TransferIo;
-    try { wires = await io(!!o.routinesOn); } catch (e) {
+    try { wires = await transferIo({ team, target: target.name, macGroups, routinesOn: !!o.routinesOn }); } catch (e) {
       setRunning(false);
       const failed: Record<string, ItemState> = Object.fromEntries(items.map((i) => [i.key, { ...(states[i.key] ?? initialState(i)), status: i.kind === 'skip' ? 'skipped' as const : 'failed' as const, error: t('transfer.reachFailed', { computer: target.name, error: errorMessage(e) }) }]));
       setStates((st) => ({ ...st, ...failed }));
@@ -180,22 +154,4 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
   const startOver = () => { setRan(null); setStates({}); setPicks({}); setSharedPick(null); setGroupPicks({}); reload(); };
 
   return { mac, all: raw?.bots ?? [], loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, rooms, limit, states, running, ran, failed, finished, run, startOver };
-}
-
-/** A group's room on this Mac, every thread whole (`groups.history`, 500 at a time, oldest first). */
-async function macRoom(src: GatewayLike, group: Group | undefined): Promise<MacRoomChat[]> {
-  if (!group) return [];
-  const out: MacRoomChat[] = [];
-  for (const chat of groupChats(group)) {
-    let messages: GroupMessage[] = [];
-    let before: number | undefined;
-    for (;;) {
-      const page = await src.call('groups.history', { id: group.id, chatId: chat.id, limit: 500, ...(before !== undefined ? { before } : {}) });
-      messages = [...page.messages, ...messages];
-      if (!page.hasMore || !page.messages.length) break;
-      before = page.messages[0]!.createdAt;
-    }
-    out.push({ id: chat.id, title: chat.title, createdAt: chat.createdAt, messages });
-  }
-  return out;
 }

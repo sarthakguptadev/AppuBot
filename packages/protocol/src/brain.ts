@@ -126,6 +126,8 @@ export const BrainStatusSchema = z.object({
   usage: BrainUsageSchema.nullable(),
   /** the last saved home, if any: what the Files view shows */
   home: z.object({ version: z.number().int(), savedAt: z.number().int(), bytes: z.number().int() }).nullable(),
+  /** the free week is over and what the bots keep is still there, to take back to a computer: deleted soon after this */
+  keptUntil: z.number().int().optional(),
 });
 export type BrainStatus = z.infer<typeof BrainStatusSchema>;
 

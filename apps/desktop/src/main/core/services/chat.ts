@@ -423,6 +423,7 @@ export class ChatService {
     const thread = this.target(p);
     const bot = this.ctx.s.bots.require(thread.botId);
     // a removed member's bot runs nothing until they are back
+    if (this.ctx.s.away?.silent(bot.id)) throw new RpcError('conflict', t('main.away.moving', { name: bot.name }));
     if (resting(this.ctx, bot)) throw notYours();
     const text = p.text ?? '';
     const attachments: FileRecord[] = (p.attachments ?? []).map((a) => {

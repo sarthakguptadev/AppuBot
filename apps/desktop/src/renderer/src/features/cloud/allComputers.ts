@@ -15,6 +15,7 @@ import { useCloud } from './cloudAccount';
 import { screenComputerKey, switchComputer, useCloudLink } from './cloudClient';
 import { computerList, pickComputer, type ComputerEntry } from './computers';
 import { shownFilter, useComputerFilter } from './computerFilter';
+import { botsHomeNow, oneListOn } from './oneList';
 
 /** Settings pages that are the account's or this app's own (one for every computer; Usage adds every computer's up) */
 const NOT_ONE_COMPUTER: readonly SettingsPageId[] = ['account', 'usage', 'billing', 'appearance', 'about'];
@@ -28,7 +29,8 @@ export const pageIsComputers = (page: MainPage | null): boolean => !!page && ONE
 
 /** Every computer's bots show: the sidebar's filter on All, among two or more computers (`computers` as listed). */
 export function allShown(filter: string | null, computers: readonly Pick<ComputerEntry, 'key'>[]): boolean {
-  return computers.length > 1 && shownFilter(filter, computers) === null;
+  // one list of bots: there is no computer to pick
+  return !oneListOn(useCloud.getState().view) && computers.length > 1 && shownFilter(filter, computers) === null;
 }
 
 /** `allShown` outside React: the computers as the sidebar lists them (this Mac with them, except in the web app) */
@@ -54,15 +56,29 @@ function onMacForNow(): void {
   if (activeComputer() === 'local') back = { ...(team ? { team } : {}), place: placeOf(getState()) };
 }
 
+/**
+ * In the one list (oneList.ts) Settings and the pages are the account's: with a bot of this computer on screen, the
+ * account's cloud comes on screen first (a switch closes what is open), then `open`. False: nothing to do first.
+ */
+function onAccountFirst(open: () => void): boolean {
+  if (botsHomeNow() !== 'account' || activeComputer() !== 'local' || useCloudLink.getState().switching) return false;
+  void switchComputer('cloud').then(open);
+  return true;
+}
+
 /** Settings from the app's own ways in (the rail, ⌘, ⌘K, a link): with every computer's bots showing, this Mac's. */
 export function openSettingsHere(section?: SettingsSection | LegacySettingsSection, target?: string): void {
+  if (onAccountFirst(() => ui.openSettings(section, target))) return;
   onMacForNow();
   ui.openSettings(section, target);
 }
 
 /** A page from the app's own ways in (the rail, ⌘K): with every computer's bots showing, a computer's page is this Mac's. */
 export function openPageHere(page: MainPage, query?: string): void {
-  if (pageIsComputers(page)) onMacForNow();
+  if (pageIsComputers(page)) {
+    if (onAccountFirst(() => ui.openPage(page, query))) return;
+    onMacForNow();
+  }
   ui.openPage(page, query);
 }
 

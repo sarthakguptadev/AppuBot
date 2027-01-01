@@ -21,6 +21,9 @@ const RETRY_MS = 60_000;
 /** the file of everything is made while the app waits */
 const EXPORT_PATH = '/export';
 const EXPORT_TIMEOUT_MS = 11 * 60_000;
+/** a whole bot on its way up, on a slow line too */
+const BUNDLE_PATH = '/api/files?bundle=1';
+const BUNDLE_TIMEOUT_MS = 30 * 60_000;
 
 export interface BrainWireDeps {
   baseUrl: string;
@@ -48,11 +51,14 @@ export class BrainWire {
   private known: boolean | undefined;
   private checkedAt = 0;
   private checking: Promise<boolean | undefined> | null = null;
+  private over = false;
 
   constructor(private deps: BrainWireDeps) {}
 
   /** what the last check said: true the gateway answers, false it doesn't, undefined never asked (or signed out) */
   get on(): boolean | undefined { return this.known; }
+  /** the last ticket was refused because the free week is over: the gateway is there still, and answers nobody until a plan */
+  get ended(): boolean { return this.over; }
   /** asked at least once since the last reset */
   get asked(): boolean { return this.checkedAt > 0; }
 
@@ -67,6 +73,7 @@ export class BrainWire {
   reset(): void {
     this.known = undefined;
     this.checkedAt = 0;
+    this.over = false;
   }
 
   /** Asks the gateway whether it answers for this account, unless asked within CHECK_EVERY_MS (`force`: now). */
@@ -83,6 +90,7 @@ export class BrainWire {
         } else if (r.status === 404 || r.status === 403) this.known = false;
         else { this.retrySoon(); return this.known; }
         this.checkedAt = Date.now();
+        this.over = false;
         return this.known;
       } catch (e) {
         this.deps.log.debug('cloud brain: asking its gateway failed', errMsg(e));
@@ -115,7 +123,7 @@ export class BrainWire {
       const code = typeof body?.error?.code === 'string' ? body.error.code : r.status === 401 ? 'unauthorized' : 'unreachable';
       const message = typeof body?.error?.message === 'string' ? body.error.message : `The cloud answered ${r.status}.`;
       // a refusal that holds: the gateway isn't the way any more
-      if (!account && (r.status === 403 || r.status === 404)) { this.known = false; this.checkedAt = Date.now(); }
+      if (!account && (r.status === 403 || r.status === 404)) { this.known = false; this.checkedAt = Date.now(); this.over = code === 'free_ended'; }
       throw new RpcError(r.status === 401 || r.status === 403 ? code : 'unreachable', message);
     }
     return { url: brainGatewaySocketUrl(this.deps.baseUrl, body.ticket), expiresAt: typeof body.expiresAt === 'number' ? body.expiresAt : Date.now() + 60_000 };
@@ -130,7 +138,7 @@ export class BrainWire {
     if (o.range && /^bytes=\d*-\d*$/.test(o.range)) headers.range = o.range;
     let r: Response;
     try {
-      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${brainPathFor(path, o.account)}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(path === EXPORT_PATH ? EXPORT_TIMEOUT_MS : method === 'POST' ? 5 * 60_000 : 60_000) });
+      r = await this.f(`${brainGatewayBase(this.deps.baseUrl)}${brainPathFor(path, o.account)}`, { method, headers, ...(o.body ? { body: o.body as unknown as BodyInit } : {}), signal: AbortSignal.timeout(path === EXPORT_PATH ? EXPORT_TIMEOUT_MS : path === BUNDLE_PATH ? BUNDLE_TIMEOUT_MS : method === 'POST' ? 5 * 60_000 : 60_000) });
     } catch (e) {
       throw new RpcError('unreachable', errMsg(e));
     }

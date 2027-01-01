@@ -66,7 +66,7 @@ export async function blobFrom(g: GatewayLike, key: ComputerKey, file: { id: str
   return r.blob();
 }
 export async function uploadTo(g: GatewayLike, blob: Blob, name: string) {
-  if (g.upload) return g.upload(blob, name);
+  if (g.upload) return g.upload(blob, name, { bundle: true });
   if (g instanceof GatewayClient) return uploadFile(g.baseUrl, g.token, blob, name);
   throw new Error(t('bots.move.noUploads'));
 }

@@ -43,7 +43,8 @@ const FAILING = new Set((typeof location === 'undefined' ? '' : new URLSearchPar
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
-import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
+import { mockBrainWire } from './mockBrainWire';
+import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud, mockWire } from './mockCloud';
 import { mockHasTools } from './mockTools';
 import { mockLocked, mockPlanAsked, mockStartOnBrain } from './mockBrain';
 import { openPlan } from '../features/brain/planStore';
@@ -147,6 +148,8 @@ export class MockGateway implements GatewayLike {
     for (const t of this.db.threads) if (names[t.botId]) { t.providerId = APPUBOT_AI_PROVIDER_ID; t.modelId = credit.defaultModel; }
     this.db.devices = [];
     this.db.pendingPermissions = [];
+    // the new cloud: the account's own bots, no group of the same name as this computer's
+    if (mockWire()) this.db.groups = [];
   }
 
   /* ---------- GatewayLike ---------- */
@@ -247,7 +250,10 @@ export class MockGateway implements GatewayLike {
     // the cloud computer's bots: a second mock gateway stands in for it (`?cloud=…&on=cloud` opens on it)
     if (!this.firstHello) return;
     this.firstHello = false;
-    setCloudClientFactory((info) => new MockGateway({ cloud: true, hostName: info.hostName }));
+    let cloud: MockGateway | undefined;
+    const cloudOf = (hostName?: string): MockGateway => (cloud = new MockGateway({ cloud: true, hostName }));
+    setCloudClientFactory((info) => cloudOf(info.hostName));
+    mockBrainWire(() => cloud ?? cloudOf());
     if (mockStartOnCloud()) this.later(() => void switchComputer('cloud'), 300);
     // `&on=brain`: the account's cloud brain on screen, once the Mac follows it (`&brain=<state>`), on the chat
     // `&chat=<id>` (`bchat_week`), with `&panel=` open

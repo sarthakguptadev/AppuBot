@@ -1,6 +1,6 @@
 /** Shared types for the core: injected dependencies and the service registry. */
 import type { AgentRuntime, RuntimeHooks } from '@appubot/agent-runtime';
-import type { NotificationAccess } from '@appubot/protocol';
+import type { EventName, NotificationAccess } from '@appubot/protocol';
 import type { Store } from './store';
 import type { EventBus } from './events';
 import type { Auth } from './auth';
@@ -78,6 +78,7 @@ import type { MachineAlertsService } from './services/machineAlerts';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BackupService } from './services/backup';
+import type { BotAwayService } from './services/botAway';
 import type { BotBundleService } from './services/botBundle';
 import type { CloudAccountService } from './services/cloudAccount';
 import type { LoginsService, LoginScope } from './services/logins';
@@ -527,6 +528,8 @@ export interface Services {
   cloudExport: CloudExportService;
   /** one bot packed for another computer, and unpacked from one (`bots.export` / `bots.import`) */
   botBundle: BotBundleService;
+  /** this computer's bots that went to the account's cloud */
+  away: BotAwayService;
   /** backups of everything on this computer, sealed with a password, and restoring one (Settings › Backups) */
   backup: BackupService;
   /** git's name and email and the GitHub sign-in, carried between the person's computers (`services/github.ts`) */
@@ -555,7 +558,7 @@ export interface CoreCtx {
   runtime: AgentRuntime;
   s: Services;
   /** filled once the gateway listens */
-  gateway: { port: number; disconnectDevice(id: string): void; reconnectDevice(id: string, reason?: string): void; onlineDevices(): Set<string>; inFront(deviceId: string): boolean; atDesk(member: string | undefined): boolean };
+  gateway: { port: number; disconnectDevice(id: string): void; reconnectDevice(id: string, reason?: string): void; onlineDevices(): Set<string>; inFront(deviceId: string): boolean; atDesk(member: string | undefined): boolean; /** events for the windows alone: nothing here changed, only what they show */ tellWindows?(events: { event: EventName; payload: unknown }[]): void };
   startedAt: number;
 }
 

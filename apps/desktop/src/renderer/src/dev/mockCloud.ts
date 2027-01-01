@@ -115,6 +115,8 @@ const signedInto = (): MockCloudState => {
   return s && s !== 'signed-out' && STATES.includes(s) ? s : 'no-plan';
 };
 
+export const mockWire = (): boolean => q().get('wire') === '1';
+
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
 
@@ -247,11 +249,14 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
   const servers = serversDb();
   const listed = computers || servers ? [...(computers ?? []).map(mockComputerView), ...(servers ?? []).map(mockServerView)] : null;
   return {
-    ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}),
+    // the new cloud's free week (`&brain=` any state but `pro`) has no plan
+    ...base, account: { ...base.account!, ...(mockWire() && mockBrainState() && mockBrainState() !== 'pro' ? { subscription: undefined } : {}), ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}),
     ...(workspaceOf(state) ? { workspace: workspaceOf(state)!.team } : {}),
     ...(listed ? { computers: listed } : {}),
     ...(servers ? { servers: { slots: serverSlots(), used: servers.length } } : {}),
-    ...(mockBrainState() ? { brain: true, ...(q().get('wire') === '1' ? { brainWire: true } : {}) } : {}),
+    ...(mockBrainState() ? { brain: true } : {}),
+    // `&wire=1`: the new cloud, its bots in the account itself with no computer behind them
+    ...(mockBrainState() && mockWire() ? { brainWire: true, computer: { state: 'none' as const, noticeSeq: 0 } } : {}),
   };
 }
 

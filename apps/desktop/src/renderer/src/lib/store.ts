@@ -107,6 +107,8 @@ export type Modal =
   /** where to get the phone app: a code to scan and the stores' badges (the account menu's Get AppuBot for mobile) */
   | { kind: 'phone-app' }
   /** the first time an AppuBot computer is on screen here (CloudWelcome: the full-window first visit) */
+  | { kind: 'bring-bots' }
+  | { kind: 'bring-back' }
   | { kind: 'cloud-welcome'; teamName?: string; /** one more computer of the person's own: its name */ name?: string }
   /** Add a computer: one more of the person's own, where the account sells them (features/billing/AddComputer.tsx) */
   | { kind: 'add-computer' }

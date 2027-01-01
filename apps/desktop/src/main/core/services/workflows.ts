@@ -163,10 +163,10 @@ export class WorkflowsService {
     });
   }
 
-  /** `madeBy`: the bot that made it from its chat; `person`: who made it */
-  create(p: MethodParams<'workflows.create'>, { madeBy, person }: { madeBy?: string; person?: string } = {}): Workflow {
+  /** `madeBy`: the bot that made it from its chat; `person`: who made it; `whole`: one that was made elsewhere, with any newer app's steps kept as they are */
+  create(p: MethodParams<'workflows.create'>, { madeBy, person, whole }: { madeBy?: string; person?: string; whole?: boolean } = {}): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
-    if (p.nodes?.some((n) => n.kind === 'unknown' || n.more)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
+    if (!whole && p.nodes?.some((n) => n.kind === 'unknown' || n.more)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     const now = Date.now();
     const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
@@ -334,6 +334,7 @@ export class WorkflowsService {
   /** It uses a bot of a removed member's, has no bot and is theirs, or is seen by nobody here: it runs again when they are back. */
   private rests(w: Pick<Workflow, 'id' | 'nodes'>): boolean {
     const bots = workflowBots(w.nodes);
+    if (this.ctx.s.away?.silent(w.id)) return true;
     if (bots.some((id) => resting(this.ctx, this.ctx.s.bots.get(id))) || !anyoneSees(this.ctx, w)) return true;
     const whose = this.whose(w.id);
     return !bots.length && !!whose && publicDoor(this.ctx.deps) && this.ctx.s.devices.memberRemoved(whose);

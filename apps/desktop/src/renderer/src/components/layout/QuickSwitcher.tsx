@@ -21,8 +21,8 @@ import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { noSandbox } from '../../features/cloud/useCloudLacks';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
-import { useComputers } from '../../features/cloud/ComputerMenu';
-import { listedComputers } from '../../features/cloud/computers';
+import { useListed } from '../../features/cloud/listed';
+import { listedBots } from '../../features/cloud/oneList';
 import { useRosters } from '../../features/cloud/rosters';
 import { openOnComputer } from '../../features/cloud/openOn';
 import { openPageHere, openSettingsHere } from '../../features/cloud/allComputers';
@@ -245,10 +245,9 @@ function Palette({ onClose }: { onClose: () => void }) {
   const convo = useStore((s) => s.convo);
   const theme = useStore((s) => macSettingsOf(s)?.theme);
   // the other computers' bots, as the sidebar lists them (features/cloud/rosters.ts): found here too, opened on their computer
-  const { computers: all } = useComputers();
-  const computers = listedComputers(all);
+  const { listed: computers, plain, home } = useListed();
   const rosters = useRosters((s) => s.lists);
-  const away = computers.length > 1 ? computers.filter((c) => !c.current && rosters[c.key]).map((c) => ({ c, r: rosters[c.key]! })) : [];
+  const away = computers.length > 1 ? computers.filter((c) => !c.current && rosters[c.key]).map((c) => ({ c, r: { ...rosters[c.key]!, bots: listedBots(c, rosters[c.key]!.bots, home) } })) : [];
   const awayKey = away.map(({ c }) => c.key).join(' ');
   const [q, setQ] = useState('');
   // the sub-pages gone into, each with the query it left behind (back restores it)
@@ -309,7 +308,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     }).concat(away.flatMap(({ c, r }) => buildRoster(r.bots, r.threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest, chat }): Row => {
       const last = preview(latest);
       return {
-        key: `bot:${c.key}/${x.id}`, bot: x, label: x.name, sub: `${c.short} · ${last || x.job}`, time: last ? latest?.updatedAt : undefined,
+        key: `bot:${c.key}/${x.id}`, bot: x, label: x.name, sub: plain ? last || x.job : `${c.short} · ${last || x.job}`, time: last ? latest?.updatedAt : undefined,
         find: [keywords(x.job), keywords(last, 0.4), keywords(c.name, 0.3)], verb: 'Open',
         run: () => void openOnComputer(c.key, { botId: x.id, ...(chat ? { threadId: chat.id } : {}) }),
       };

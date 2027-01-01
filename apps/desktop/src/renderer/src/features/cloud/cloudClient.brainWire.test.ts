@@ -78,7 +78,7 @@ class FakeSocket {
 import { resetSaid, useSaid } from '../../lib/said';
 import { getState, setState } from '../../lib/store';
 import { activeComputer, gateway } from '../../lib/gateway';
-import { cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
+import { cloudClientReady, cloudFileBlob, forgetCloud, watchCloudCopies, switchComputer, useCloudLink } from './cloudClient';
 import { closeBrainEarly, openBrainEarly } from './brainEarly';
 import { useCloud } from './cloudAccount';
 import { fileBytes } from './remoteFiles';
@@ -114,6 +114,22 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     expect(gateway().serverFeatures).toContain('brain');
     // never the brain's own frames
     expect(localCalls.some((c) => c.method.startsWith('brain.'))).toBe(false);
+  });
+
+  it('connected before it was on screen (bots brought there): what it holds now is asked again', async () => {
+    useCloud.setState({ view: { signedIn: true, paired: false, brain: true, brainWire: true } as never, supported: true });
+    const ready = cloudClientReady();
+    await tick(); await tick();
+    FakeSocket.all.at(-1)!.hello();
+    await ready;
+    expect(FakeSocket.all).toHaveLength(1);
+    await switchComputer('cloud');
+    expect(getState().bots.map((b) => b.name)).toEqual(['Ada']);
+    await tick(); await tick();
+    expect(FakeSocket.all).toHaveLength(2);
+    FakeSocket.all.at(-1)!.hello();
+    await tick();
+    expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', ready: true, conn: 'connected' });
   });
 
   it('its files come back as blobs through the core, never a URL with a session on it', async () => {
@@ -213,12 +229,9 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     });
     afterEach(() => { (globalThis as { localStorage?: unknown }).localStorage = before; setState({ modal: null }); });
 
-    it('it is welcomed, and never again', async () => {
+    it('nothing is said about the person’s own: their bots are one list (what is offered is features/bring/offer.ts)', async () => {
       useCloud.setState({ view: own as never, supported: true });
-      await switchComputer('cloud');
-      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
-      setState({ modal: null });
-      await switchComputer('local');
+      setState({ bots: [{ id: 'bot_ada', name: 'Ada' }] as never });
       await switchComputer('cloud');
       expect(getState().modal).toBeNull();
     });
@@ -229,16 +242,6 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
       setState({ modal: null });
       await switchComputer('cloud', 'acc_sam');
       expect(getState().modal).toEqual({ kind: 'cloud-welcome', teamName: 'Sam' });
-    });
-
-    it('one stopped by its payment waits until it works', async () => {
-      useCloud.setState({ view: { ...own, account: { id: 'acc', email: 'a@b.c', status: 'on_hold', subscription: { status: 'on_hold', plan: 'pro' } }, computer: { state: 'none', noticeSeq: 0 } } as never, supported: true });
-      await switchComputer('cloud');
-      expect(getState().modal).toBeNull();
-      await switchComputer('local');
-      useCloud.setState({ view: own as never, supported: true });
-      await switchComputer('cloud');
-      expect(getState().modal).toEqual({ kind: 'cloud-welcome' });
     });
   });
 

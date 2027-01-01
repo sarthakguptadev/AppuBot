@@ -42,7 +42,8 @@ export const ExportableBotSchema = z.object({
   skills: z.object({ names: z.array(z.string()), bytes: z.number().int() }),
   files: z.object({ count: z.number().int(), bytes: z.number().int() }),
   routines: z.object({ count: z.number().int() }),
-  chats: z.object({ threads: z.number().int(), messages: z.number().int(), bytes: z.number().int() }),
+  /** `text`: the messages alone, without the files in them (absent from a computer that predates it) */
+  chats: z.object({ threads: z.number().int(), messages: z.number().int(), bytes: z.number().int(), text: z.number().int().optional() }),
 });
 export type ExportableBot = z.infer<typeof ExportableBotSchema>;
 
@@ -67,6 +68,56 @@ export const ExportableSchema = z.object({
 });
 export type Exportable = z.infer<typeof ExportableSchema>;
 
+/** what a bundle may weigh (`bots.export` `fit`): files that would take it past `bytes`, or are past `file` alone, stay out */
+export const BotExportFitSchema = z.object({ bytes: z.number().int().positive(), file: z.number().int().positive().optional() });
+export type BotExportFit = z.infer<typeof BotExportFitSchema>;
+/** the files `fit` left out, the biggest first (`LEFT_NAMED` of them by name) */
+export const BotExportLeftSchema = z.object({ count: z.number().int(), bytes: z.number().int(), files: z.array(z.object({ name: z.string(), bytes: z.number().int() })) });
+export type BotExportLeft = z.infer<typeof BotExportLeftSchema>;
+export const LEFT_NAMED = 20;
+
+/**
+ * A bot of this computer on its way to the account's cloud, or there (Bring your bots), kept on this computer's disk:
+ * - `moving`: silent here (no routine, messenger or turn) while it is packed and carried. Nothing of it runs there yet,
+ *   so when nobody goes on with it (`BOT_AWAY_LEASE_MS`, a restart) it is this computer's again.
+ * - `switching`: the cloud has it whole and may run it from here on; it stays silent here until that is finished.
+ * - `away`: finished. The one here is a backup the lists leave out, whole, until it is taken back (`bots.away.back`).
+ * - `left`: this computer's again after a move that stopped; half of it may be in the cloud still (`trying`).
+ *
+ * And one of the account's bots on its way back to this computer, a new bot here (a group or a workflow the same way):
+ * - `coming`: silent and in no list. The cloud's still runs, and until it is silenced (`half`) this one is only a copy.
+ * - `back`: this computer's. The one in the cloud (`from`) goes as soon as the cloud can be asked, unless someone wrote
+ *   to it since.
+ */
+const BotAwayFields = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: z.enum(['moving', 'switching', 'away', 'left', 'coming', 'back']),
+  /** the account it goes to */
+  account: z.string(),
+  /** the bot it is there, once it is whole */
+  to: z.string().optional(),
+  /** the one in the cloud it came back from (`coming`, `back`) */
+  from: z.string().optional(),
+  /** `coming`: nothing is decided yet, gone at the next start */
+  half: z.boolean().optional(),
+  /** what the cloud had just before it was sent there, and the name it was sent under */
+  trying: z.object({ name: z.string(), before: z.array(z.string()) }).optional(),
+  /** when it went silent here; coming back, when the cloud packed it (its clock) */
+  at: z.number().int(),
+  /** the routines that were on here: the ones to be on there. `owed`: its time came while it was on its way */
+  routines: z.array(z.object({ name: z.string(), schedule: z.string(), once: z.number().optional(), owed: z.boolean().optional() })),
+  /** the messengers it answered on here, silent now: their sign-ins stay on this computer */
+  channels: z.array(z.object({ id: z.string(), kind: z.string(), handle: z.string().optional() })),
+});
+export type BotAway = z.infer<typeof BotAwayFields>;
+/** its type by name: spelled out in each of its calls, `Methods` (wire.ts) is more than the compiler can write */
+export interface BotAwayType extends z.ZodType<BotAway, BotAway> {}
+export const BotAwaySchema: BotAwayType = BotAwayFields;
+
+/** how long a move may say nothing before its bot is this computer's again (`bots.away.hold` said again keeps it) */
+export const BOT_AWAY_LEASE_MS = 3 * 60_000;
+
 /** `skills.getShared`: one shared skill's text (its other files only travel inside a bot's bundle) */
 export const SharedSkillTextSchema = z.object({ name: z.string(), description: z.string(), body: z.string(), files: z.number().int() });
 export type SharedSkillText = z.infer<typeof SharedSkillTextSchema>;
@@ -88,6 +139,6 @@ export const UPLOAD_MARGIN = 4 * 1024 * 1024;
  * The biggest bundle a transfer sends to a computer that says `takes` (its `SystemInfo.transfer`; absent: a computer
  * from before, which takes `UPLOAD_MAX_BEFORE`): within `TRANSFER_BUNDLE_MAX`, with `UPLOAD_MARGIN` to spare.
  */
-export function transferLimit(takes?: Pick<TransferTakes, 'uploadMax'> | null): number {
-  return Math.min(TRANSFER_BUNDLE_MAX, (takes?.uploadMax ?? UPLOAD_MAX_BEFORE) - UPLOAD_MARGIN);
+export function transferLimit(takes?: Pick<TransferTakes, 'uploadMax' | 'bundleMax'> | null): number {
+  return Math.min(TRANSFER_BUNDLE_MAX, (takes?.bundleMax ?? takes?.uploadMax ?? UPLOAD_MAX_BEFORE) - UPLOAD_MARGIN);
 }

@@ -36,6 +36,12 @@ describe('a file sent to the cloud from the desktop', () => {
     expect(r.sent).toEqual([`acc_1 f_1 ${PACK_FROM + 1} image/webp`]);
   });
 
+  it('a bot goes up as one, which the plan’s file limit isn’t for', async () => {
+    const r = rig();
+    await r.client.upload!(new Blob([new Uint8Array(8)], { type: 'application/zip' }), 'ada.appubot-bot.zip', { bundle: true });
+    expect(r.up).toMatchObject([{ path: '/api/files?bundle=1', name: 'ada.appubot-bot.zip' }]);
+  });
+
   it('anything else goes up as it is', async () => {
     const r = rig();
     await r.client.upload!(new Blob([new Uint8Array(PACK_FROM * 4)], { type: 'application/pdf' }), 'a.pdf');

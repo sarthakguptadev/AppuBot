@@ -124,6 +124,10 @@ test('a bot may change its setup or another bot’s, but never its folder or raw
 test('bot creation can ask the new bot to speak first; settings default to keeping the Mac awake', () => {
   assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p', greet: true }).greet, true);
   assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p' }).greet, undefined);
+  // the app's language, which an older app doesn't say
+  assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p', greet: true, locale: 'pt-BR' }).locale, 'pt-BR');
+  assert.deepEqual(Methods['threads.start'].params.parse({ botId: 'b', locale: 'de' }), { botId: 'b', locale: 'de' });
+  assert.deepEqual(Methods['threads.start'].params.parse({ botId: 'b' }), { botId: 'b' });
   assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p', marketplace: 'news-brief' }).marketplace, 'news-brief');
   assert.equal(BotSchema.parse({ id: 'b', slug: 'n', name: 'N', providerId: 'p', workspace: '/w', createdAt: 1, updatedAt: 1, marketplace: 7 }).marketplace, undefined);
   const s = Methods['settings.get'].result.parse({});

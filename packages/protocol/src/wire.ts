@@ -11,7 +11,7 @@ import { LimitSampleSchema, ProviderLimitsSchema } from './limits';
 import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointApi, EndpointFields, EndpointKind, ModelEndpointSchema } from './endpoints';
-import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
+import { BotAwaySchema, BotExportFitSchema, BotExportIncludeSchema, BotExportLeftSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { DashboardParamsSchema, DataQueryParamsSchema, DocumentParamsSchema } from './documents';
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
@@ -335,14 +335,18 @@ const VaultSaveSchema = VaultItemFieldsSchema.extend({
   secrets: z.object({ password: z.string().max(1000), number: z.string().max(40), cvc: z.string().max(8), key: z.string().max(8192) }).partial().optional(),
 });
 
+/** a language tag ("pt-BR") */
+const Locale = z.string().max(35);
+
 export const Methods = {
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
   /**
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
-   * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
+   * message). Only the bot editors send it; a create without it starts nothing. `locale`: the language of the app it is
+   * made in, for what it says first (a cloud's; a computer leaves it). `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, marketplace: true, shared: true }).partial({ marketplace: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, shared: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, marketplace: true, shared: true }).partial({ marketplace: true, title: true, emoji: true, color: true, shape: true, accessory: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true, shared: true }).extend({ greet: z.boolean().optional(), locale: Locale.optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },
@@ -364,13 +368,47 @@ export const Methods = {
       include: BotExportIncludeSchema.optional(),
       /** this computer's shared skills (`bots.exportable`) to add to the bot's own, by name (its own win a clash) */
       sharedSkills: z.array(z.string()).max(200).optional(),
+      /** what the other computer takes: files that don't fit stay out, and are named in `left` */
+      fit: BotExportFitSchema.optional(),
     }),
     /** `included`: what was packed (a computer from before ignores `include` and says nothing: everything went in) */
-    result: z.object({ file: FileAttachmentSchema, manifest: BotBundleManifestSchema, included: BotExportIncludedSchema.optional() }),
+    result: z.object({ file: FileAttachmentSchema, manifest: BotBundleManifestSchema, included: BotExportIncludedSchema.optional(), left: BotExportLeftSchema.optional() }),
   },
   /** what a transfer could carry from this computer: each bot part by part with sizes, and its shared skills */
   'bots.exportable': { params: Empty, result: ExportableSchema },
   'bots.import': { params: z.object({ fileId: Id, /** the bot's name here (default: as it was) */ name: z.string().optional(), /** keep its routines running here (default on) */ routines: z.boolean().optional() }), result: BotImportResultSchema },
+  /** This computer's bots, groups and workflows on their way to the account's cloud or there (`BotAwaySchema`): the owner's own window only, all of these */
+  'bots.away.list': { params: Empty, result: z.array(BotAwaySchema) },
+  /**
+   * Silences a bot here before it is packed (`conflict` while it is at work). Said again it keeps the move alive;
+   * `trying` notes what is about to be made in the cloud, so a move that stops there can be tidied up later.
+   */
+  'bots.away.hold': { params: z.object({ id: Id, account: z.string(), trying: z.object({ name: z.string(), before: z.array(z.string()) }).optional() }), result: BotAwaySchema },
+  /** The cloud has it whole and nothing of it runs there yet: from here on it is the cloud's. `conflict` when the move had ended meanwhile */
+  'bots.away.switch': { params: z.object({ id: Id, to: Id }), result: BotAwaySchema },
+  /** What was on here is on there: this one is the backup. A group or workflow (`id`) that was made there goes straight to it */
+  'bots.away.done': { params: z.object({ id: Id, to: Id, account: z.string() }), result: BotAwaySchema },
+  /** The move stopped before the switch: it is this computer's again, with the routines whose time came meanwhile run now. `clean`: nothing of it is left in the cloud */
+  'bots.away.release': { params: z.object({ id: Id, clean: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * A backup's saved sign-in to one of its messengers, so the bot there can answer on it without anyone typing it again:
+   * to the owner's own window only, and only once this computer has stopped listening for that bot. No `tokens`: that
+   * service takes a new sign-in (WhatsApp, iMessage).
+   */
+  'bots.away.signIn': { params: z.object({ id: Id, channel: z.string().min(1) }), result: z.object({ kind: z.string(), tokens: z.record(z.string(), z.string()).optional(), allowed: z.array(ChannelPersonSchema) }) },
+  /** A backup taken back: listed again, its routines and messengers as they were */
+  'bots.away.back': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  /** One of the account's bots (`from`) unpacked here from its uploaded bundle, silent (`coming`). Asked again it is the one already here */
+  'bots.away.take': { params: z.object({ fileId: Id, from: Id, account: z.string() }), result: BotAwaySchema },
+  /** The account's groups with their rooms and its workflows, from their uploaded file, for the bots taken: silent too. One with none of its bots here is left out */
+  'bots.away.takeRooms': { params: z.object({ fileId: Id, account: z.string() }), result: z.array(BotAwaySchema) },
+  /**
+   * All that was taken from `account` is this computer's: listed, its routines on, and its messengers where this
+   * computer has the sign-in from before it went to the cloud. `since`: when it went silent there; a routine whose time
+   * came after it runs now. `decide`: said first, before anything there is silenced: until then a start of this app
+   * lets go of what was taken, after it the move is finished.
+   */
+  'bots.away.home': { params: z.object({ account: z.string(), since: z.number().optional(), decide: z.boolean().optional() }), result: z.array(BotAwaySchema) },
   /**
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`). The bot keeps it up to date on its own, quietly.
@@ -450,8 +488,9 @@ export const Methods = {
    * of the earlier conversation; the bot's memory comes along). While the current thread has no messages yet it is
    * returned instead. The thread it replaces, when its agent is idle, is asked in the background what to remember
    * (nothing of that shows in its chat), then its agent is let go (a later message there resumes it).
+   * `locale`: the language of the app it is opened in, for what a new bot says first there (a cloud's; a computer leaves it).
    */
-  'threads.start': { params: z.object({ botId: Id }), result: ThreadSchema },
+  'threads.start': { params: z.object({ botId: Id, locale: Locale.optional() }), result: ThreadSchema },
   /** One thread's messages, a page at a time from the newest backwards (conversation order); `before` is the oldest the caller has. */
   'threads.history': {
     params: z.object({ id: Id, before: HistoryCursor.optional(), limit: z.number().int().min(1).max(500).default(100) }),
