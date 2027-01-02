@@ -48,7 +48,9 @@ describe('a failed turn, as something to act on', () => {
 
   it('a plan notice says what is used up', () => {
     const words = 'Your free credit is used up. Choose a plan for more.';
-    expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: words, detail: '', fixes: ['plans', 'model'] });
+    expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Your free credit is used up', body: 'Join a plan to chat with Olive', detail: '', fixes: ['plans', 'model'] });
+    const other = 'Free computers are used up for today.';
+    expect(turnFailure(other, { botName: 'Olive', stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: other });
   });
 
   it('keeps the agent’s own words short, and says something when it said nothing', () => {
