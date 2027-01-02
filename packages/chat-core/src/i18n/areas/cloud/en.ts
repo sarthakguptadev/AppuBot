@@ -1176,6 +1176,7 @@ export const en = {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'Cloud plan',
   'brain.plan.signIn': 'Sign in',
+  'brain.plan.chatgptSetting': 'If ChatGPT refuses the code, turn on device code sign-in in its settings, under Security and login. Then start again.',
   'brain.plan.kept': 'AppuBot keeps this sign-in encrypted to run your {name} bots in the cloud. Disconnect any time.',
   'brain.plan.reconnect': 'Reconnect',
   'brain.plan.disconnect': 'Disconnect',

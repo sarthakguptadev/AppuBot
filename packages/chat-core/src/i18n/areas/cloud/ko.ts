@@ -928,6 +928,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': '클라우드 요금제',
   'brain.plan.signIn': '로그인',
+  'brain.plan.chatgptSetting': 'ChatGPT에서 코드를 거부하면 ChatGPT 설정의 보안 및 로그인에서 기기 코드 로그인을 켠 다음 다시 시작하세요.',
   'brain.plan.kept': 'AppuBot은 클라우드에서 {name} 봇을 실행하기 위해 이 로그인을 암호화해 보관합니다. 언제든지 연결을 해제할 수 있습니다.',
   'brain.plan.reconnect': '다시 연결',
   'brain.plan.disconnect': '연결 해제',

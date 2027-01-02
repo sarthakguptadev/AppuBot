@@ -954,6 +954,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'ক্লাউড প্ল্যান',
   'brain.plan.signIn': 'সাইন ইন করুন',
+  'brain.plan.chatgptSetting': 'ChatGPT কোডটি না নিলে তার সেটিংসে নিরাপত্তা ও লগইন অংশে ডিভাইস কোড দিয়ে সাইন-ইন চালু করুন। তারপর আবার শুরু করুন।',
   'brain.plan.kept': 'ক্লাউডে আপনার {name} বট চালাতে AppuBot এই সাইন-ইন এনক্রিপ্ট করে রাখে। যেকোনো সময় সংযোগ বিচ্ছিন্ন করতে পারেন।',
   'brain.plan.reconnect': 'আবার সংযোগ করুন',
   'brain.plan.disconnect': 'সংযোগ বিচ্ছিন্ন করুন',

@@ -954,6 +954,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'Plano na nuvem',
   'brain.plan.signIn': 'Entrar',
+  'brain.plan.chatgptSetting': 'Se o ChatGPT recusar o código, ative o login com código do dispositivo nas configurações dele, em Segurança e login. Depois comece de novo.',
   'brain.plan.kept': 'O AppuBot guarda este login criptografado para executar seus bots do {name} na nuvem. Desconecte quando quiser.',
   'brain.plan.reconnect': 'Reconectar',
   'brain.plan.disconnect': 'Desconectar',
