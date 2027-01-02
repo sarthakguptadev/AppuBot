@@ -1128,8 +1128,6 @@ export default {
   'bring.reading': 'جارٍ البحث عن بوتاتك',
   'bring.unread': 'تعذّرت قراءة بوتاتك',
   'bring.quiet': 'لا يرد {name} على {channel} بعد',
-  'bring.willStop': 'سيتوقف {name} عن الرد على {channel}',
-  'bring.stopped': 'لم يعد {name} يرد على {channel}',
   'bring.answers': 'يرد {name} على {channel}',
   'bring.notConnected': 'تعذّر الاتصال',
   'bring.channelStays': 'لا يمكن ربط {channel} في السحابة بعد',

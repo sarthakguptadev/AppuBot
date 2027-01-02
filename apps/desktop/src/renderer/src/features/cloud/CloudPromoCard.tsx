@@ -6,7 +6,8 @@
  * cloud at night (`Scene`: ink tints over the sidebar's tone, the bots the only colour, so it follows the colour scheme
  * and the chosen background; they bob, the stars twinkle, and the bots cheer when the pointer comes onto the card). Under
  * it the roster's type and the offer as a small filled pill. It opens Billing's plan cards ("Try 3 days for
- * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free). It comes back for them (the owner's calls, 2026-11-17): its ✕
+ * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free); someone whose free week hasn't
+ * begun is offered that instead, and the card opens it (`openFreeWeek`). It comes back for them (the owner's calls, 2026-11-17): its ✕
  * (under the pointer) puts it away for a day, `CLOUD_PROMO_SNOOZE_MS` (localStorage `appubot.cloudPromoSnoozedUntil`),
  * and a dismissal for good saved by an older version (`appubot.cloudPromoDismissed`) is ignored. Mock:
  * `?cloud=signed-out` (or any state without a plan of one's own).
@@ -22,6 +23,8 @@ import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { useCloudOfferEligible } from './cloudOffer';
+import { useMayStartWeek } from '../brain/week';
+import { openFreeWeek } from '../bring/offer';
 import { useMissed } from '../missed/MissedCard';
 import { useBotsHome } from './oneList';
 import './cloudPromo.css';
@@ -92,8 +95,13 @@ export function CloudPromoCard() {
   // a first plan starts with the trial: the link says so, and what its days cost
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const trialPrice = useCloud((s) => trialPriceOf(s.view?.catalog));
-  const cta = cloudPromoCta(trialDays, trialPrice);
-  const promo = cloudPromo();
+  // a free week not begun yet comes before any plan
+  const mayStart = useMayStartWeek();
+  const days = useCloud((s) => s.view?.catalog?.freeCloud?.days);
+  const week = mayStart && !!days;
+  const open = week ? openFreeWeek : () => ui.openPlans();
+  const cta = week ? t('onboarding.first.start') : cloudPromoCta(trialDays, trialPrice);
+  const promo = { ...cloudPromo(), ...(week ? { line: t('onboarding.first.week', { days }) } : {}) };
   const [snoozedUntil, setSnoozedUntil] = useState(snoozedUntilSaved);
   const [now, setNow] = useState(() => Date.now());
   // put away for a day: back by itself when the day is over, the app left open or not
@@ -127,13 +135,13 @@ export function CloudPromoCard() {
           <div
             className="group relative"
             onContextMenu={contextMenu([
-              { label: cta, icon: ArrowRight, onSelect: () => ui.openPlans() },
+              { label: cta, icon: ArrowRight, onSelect: open },
               { label: t('cloud.card.hide'), icon: X, onSelect: snooze },
             ])}
           >
             <button
               type="button"
-              onClick={() => ui.openPlans()}
+              onClick={open}
               onMouseEnter={() => setCheer((n) => n + 1)}
               aria-label={t('cloud.card.aria', { title: promo.title, cta })}
               className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-start hover:bg-surface-3 focus-visible:outline-none"
@@ -149,7 +157,7 @@ export function CloudPromoCard() {
                     {cta}
                     <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                   </span>
-                  {cheapest ? <span className="min-w-0 truncate text-ui text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
+                  {cheapest && !week ? <span className="min-w-0 truncate text-ui text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
                 </span>
               </span>
               {/* the card's hairline */}

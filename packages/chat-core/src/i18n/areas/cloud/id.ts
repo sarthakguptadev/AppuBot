@@ -983,8 +983,6 @@ export default {
   'bring.reading': 'Mencari bot Anda',
   'bring.unread': 'Bot Anda tidak bisa dibaca',
   'bring.quiet': '{name} belum menjawab di {channel}',
-  'bring.willStop': '{name} akan berhenti menjawab di {channel}',
-  'bring.stopped': '{name} tidak lagi menjawab di {channel}',
   'bring.answers': '{name} menjawab di {channel}',
   'bring.notConnected': 'Tidak bisa terhubung',
   'bring.channelStays': '{channel} belum bisa dihubungkan di cloud',

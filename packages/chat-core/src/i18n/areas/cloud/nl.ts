@@ -1012,8 +1012,6 @@ export default {
   'bring.reading': 'Je bots worden gezocht',
   'bring.unread': 'Je bots konden niet worden gelezen',
   'bring.quiet': '{name} antwoordt nog niet op {channel}',
-  'bring.willStop': '{name} antwoordt straks niet meer op {channel}',
-  'bring.stopped': '{name} antwoordt niet meer op {channel}',
   'bring.answers': '{name} antwoordt op {channel}',
   'bring.notConnected': 'Verbinden is niet gelukt',
   'bring.channelStays': '{channel} kan nog niet in de cloud worden verbonden',

@@ -983,8 +983,6 @@ export default {
   'bring.reading': '正在查找你的机器人',
   'bring.unread': '无法读取你的机器人',
   'bring.quiet': '{name} 还没有在 {channel} 上回复',
-  'bring.willStop': '{name} 将不再在 {channel} 上回复',
-  'bring.stopped': '{name} 已不再在 {channel} 上回复',
   'bring.answers': '{name} 会在 {channel} 上回复',
   'bring.notConnected': '无法连接',
   'bring.channelStays': '云端暂时还不能连接 {channel}',

@@ -983,8 +983,6 @@ export default {
   'bring.reading': 'Đang tìm bot của bạn',
   'bring.unread': 'Không đọc được bot của bạn',
   'bring.quiet': '{name} chưa trả lời trên {channel}',
-  'bring.willStop': '{name} sẽ ngừng trả lời trên {channel}',
-  'bring.stopped': '{name} không còn trả lời trên {channel}',
   'bring.answers': '{name} trả lời trên {channel}',
   'bring.notConnected': 'Không kết nối được',
   'bring.channelStays': 'Chưa kết nối được {channel} trên đám mây',

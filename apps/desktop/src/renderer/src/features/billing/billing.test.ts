@@ -168,6 +168,20 @@ describe('Billing', async () => {
       expect([getState().settingsSection, getState().plans]).toEqual([null, { kind: 'auto' }]);
     });
 
+    it('the promo card offers the free week to someone who never had it, and no price', async () => {
+      const days = { ...(await mockView('no-plan')).catalog, freeCloud: { days: 7 } };
+      cloudState.view = { ...(await mockView('no-plan')), teams: [], brain: true, brainWire: true, computer: undefined, catalog: days };
+      const { useBrain } = await import('../brain/brainStore');
+      // drawn to a string, a store shows what it started as
+      Object.assign(useBrain.getInitialState(), { view: { on: true, status: { plan: 'free', caps: { cloudEndsAt: null } } } });
+      const { CloudPromoCard } = await import('../cloud/CloudPromoCard');
+      const html = draw(createElement(CloudPromoCard));
+      Object.assign(useBrain.getInitialState(), { view: null });
+      expect(html).toContain('7 days free in the cloud. No card needed.');
+      expect(html).not.toMatch(/\/mo|See plans/);
+      expect(clickables.some((c) => /Get started/.test(c.name))).toBe(true);
+    });
+
     it("Add a computer's Upgrade (a server needs a bigger plan) opens the Plans screen", async () => {
       vi.resetModules();
       const m = await import('../../dev/mockCloud');

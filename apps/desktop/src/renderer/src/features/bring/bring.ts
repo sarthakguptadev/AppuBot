@@ -12,9 +12,10 @@ import { transferLimit, type BotAway, type BotExportLeft, type Exportable, type 
 import { activeComputer, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { getState, ui } from '../../lib/store';
-import { useBrain } from '../brain/brainStore';
+import { useBrain, weekAhead } from '../brain/brainStore';
+import { beginWeek } from '../brain/week';
 import { useCloud } from '../cloud/cloudAccount';
-import { cloudClientReady, switchComputer, whileCarrying } from '../cloud/cloudClient';
+import { askCloud, cloudClientReady, switchComputer, whileCarrying } from '../cloud/cloudClient';
 import { CLOUD_ITSELF } from '../cloud/names';
 import { keepHere, oneListOn, planOnHold, realBots, setBroughtBack } from '../cloud/oneList';
 import { transferIo } from '../transfer/transferIo';
@@ -58,6 +59,8 @@ export interface Bring { phase: BringPhase; items: BringItem[]; error?: string; 
 
 export const useBring = create<Bring>()(() => ({ phase: 'reading', items: [], paused: [] }));
 
+export const CHANNEL_NAMES: Record<string, string> = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp', imessage: 'iMessage' };
+
 /** shared skills go inside each bot: only small ones, and no more of them than this share of a bundle */
 const SKILL_MAX = 1024 * 1024;
 let mac: Exportable | null = null;
@@ -82,7 +85,7 @@ export async function readBring(): Promise<void> {
   for (const k of Object.keys(states)) delete states[k];
   try {
     const src = localGateway();
-    const asked = cloudClientReady().then((c) => c.call('system.info', {}));
+    const asked = askCloud((c) => c.call('system.info', {}));
     asked.catch(() => undefined);
     const [had, rooms, channels, messengers] = await Promise.all([
       src.call('bots.exportable', {}, { timeoutMs: 60_000 }),
@@ -108,11 +111,17 @@ export async function readBring(): Promise<void> {
   }
 }
 
-/** What the cloud takes, and with it which messengers a bot goes quiet on for good. */
+/** What the cloud takes, and with it which bots stay: one it can't connect to where the bot answers now keeps answering from here. */
 function takenBy(x: TransferTakes | undefined): void {
   takes = x;
-  useBring.setState((s) => ({ items: s.items.map((i) => (i.quiet.length ? { ...i, quiet: i.quiet.map((q) => (q.state === 'offer' || q.state === 'none' ? { ...q, state: connects(q.kind) ? 'offer' : 'none' } : q)) } : i)) }));
+  useBring.setState((s) => ({ items: s.items.map((i) => {
+    if (!i.quiet.length || i.status === 'done') return i;
+    const quiet = i.quiet.map((q) => (q.state === 'offer' || q.state === 'none' ? { ...q, state: connects(q.kind) ? 'offer' as const : 'none' as const } : q));
+    const lost = quiet.find((q) => q.state === 'none');
+    return { ...i, quiet, ...(lost ? { status: 'stays' as const, later: undefined, why: channelStays(lost.kind) } : {}) };
+  }) }));
 }
+export const channelStays = (kind: string): string => t('bring.channelStays', { channel: CHANNEL_NAMES[kind] ?? kind });
 
 /** What the cloud takes as it says now: whether a bot's messengers can all be connected there with what this computer has saved (`connectsAll`) rests on it. */
 export async function readTakes(): Promise<void> { takenBy((await (await cloudClientReady()).call('system.info', {})).transfer); }
@@ -150,6 +159,12 @@ export async function runBring(auto?: AutoRun): Promise<void> {
   const later = (i: BringItem, busy = false): void => patch(i.key, { status: 'waiting', part: 0, later: true, why: busy ? t('bring.back.busy', { name: i.name }) : undefined });
   useBring.setState((s) => ({ phase: 'running', auto: !!auto, paused: [], items: s.items.map((i) => (skips(i) ? i : { ...i, status: 'waiting', part: 0, why: undefined, later: undefined })) }));
   try {
+    if (!auto && weekAhead(useBrain.getState().view?.status) && !(await beginWeek())) {
+      useBring.setState({ phase: 'ready', items: now.items });
+      ui.closeModal();
+      ui.openPlans();
+      return;
+    }
     await whileCarrying(() => carry(from, now.items, { skips, later, auto }));
   } catch (e) {
     // by itself it tries again: what hasn't gone waits, and nothing went wrong to say
@@ -173,7 +188,7 @@ async function carry(from: Exportable, all: readonly BringItem[], { skips, later
   const limit = transferLimit(takes);
   let room = storageLeft();
   for (const item of all) {
-    if (item.kind !== 'bot' || skips(item)) continue;
+    if (item.kind !== 'bot' || skips(item) || useBring.getState().items.find((i) => i.key === item.key)?.status === 'stays') continue;
     if (auto && await auto.inUse(item.id)) { later(item, true); continue; }
     patch(item.key, { status: 'running', part: 0.05 });
     // the bundle lies in the storage beside what is unpacked from it until it is done

@@ -1065,6 +1065,12 @@ export function watchBrainClient(team?: string): GatewayLike {
   return brainWireClient(brainTransport(team), team ? { account: team } : {});
 }
 
+/** Asks the person's own cloud over a connection of its own, which never says they are at this computer: no free week begins by it. */
+export async function askCloud<T>(ask: (g: GatewayLike) => Promise<T>): Promise<T> {
+  const client = watchBrainClient();
+  try { await connected(client); return await ask(client); } finally { client.close(); }
+}
+
 /** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
 export function heldComputer(): string | null {
   return made && made.client.state !== 'idle' && made.client.state !== 'closed' ? placeKey('cloud', made.info.team) : null;

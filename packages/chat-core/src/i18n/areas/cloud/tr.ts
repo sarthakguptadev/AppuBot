@@ -1012,8 +1012,6 @@ export default {
   'bring.reading': 'Botlarınız aranıyor',
   'bring.unread': 'Botlarınız okunamadı',
   'bring.quiet': '{name} henüz {channel} üzerinde yanıt vermiyor',
-  'bring.willStop': '{name}, {channel} üzerinde yanıt vermeyi bırakacak',
-  'bring.stopped': '{name} artık {channel} üzerinde yanıt vermiyor',
   'bring.answers': '{name}, {channel} üzerinde yanıt veriyor',
   'bring.notConnected': 'Bağlanamadı',
   'bring.channelStays': '{channel} henüz bulutta bağlanamıyor',

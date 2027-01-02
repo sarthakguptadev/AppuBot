@@ -1012,8 +1012,6 @@ export default {
   'bring.reading': 'आपके बॉट खोजे जा रहे हैं',
   'bring.unread': 'आपके बॉट पढ़े नहीं जा सके',
   'bring.quiet': '{name} अभी {channel} पर जवाब नहीं देता',
-  'bring.willStop': '{name} {channel} पर जवाब देना बंद कर देगा',
-  'bring.stopped': '{name} अब {channel} पर जवाब नहीं देता',
   'bring.answers': '{name} {channel} पर जवाब देता है',
   'bring.notConnected': 'कनेक्ट नहीं हो सका',
   'bring.channelStays': '{channel} को अभी क्लाउड में कनेक्ट नहीं किया जा सकता',
