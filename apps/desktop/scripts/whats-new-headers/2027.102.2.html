@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- 2027.102.2: where a network blocks the way to the cloud, the app takes a second one. The app's window at the left,
+     the straight way stopped at a wall, and the other one going over it to the cloud and its bots. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="theme.css"><style>
+  svg { position: absolute; overflow: visible; }
+  :root { --cloud: rgba(236, 222, 232, .94); }
+  html.light { --cloud: #ffffff; }
+  .cloud path { fill: var(--cloud); }
+  .cloud { filter: drop-shadow(0 10px 18px rgba(60, 10, 40, .22)); }
+  .way { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 8; }
+  .stopped { fill: none; stroke: var(--ink-3); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 8; }
+</style></head><body>
+
+  <!-- the app: its bots and a chat -->
+  <div class="a glass" style="left:30px;top:58px;width:176px;height:132px;border-radius:16px"></div>
+  <div class="a sunk" style="left:38px;top:66px;width:46px;height:116px;border-radius:10px"></div>
+  <div class="a bot" style="left:49px;top:76px;width:24px;height:22.8px;background:#4c8dff;"></div><div class="a eye" style="left:55.5px;top:83.5px;width:3.4px;height:5.9px;"></div><div class="a eye" style="left:62.9px;top:83.5px;width:3.4px;height:5.9px;"></div>
+  <div class="a bot" style="left:49px;top:110px;width:24px;height:22.8px;background:#ff4fa8;"></div><div class="a eye" style="left:55.5px;top:117.5px;width:3.4px;height:5.9px;"></div><div class="a eye" style="left:62.9px;top:117.5px;width:3.4px;height:5.9px;"></div>
+  <div class="a bot" style="left:49px;top:144px;width:24px;height:22.8px;background:#c45bff;"></div><div class="a eye" style="left:55.5px;top:151.5px;width:3.4px;height:5.9px;"></div><div class="a eye" style="left:62.9px;top:151.5px;width:3.4px;height:5.9px;"></div>
+  <div class="a fill" style="left:94px;top:78px;width:84px;height:30px;border-radius:10px"></div>
+  <div class="a t ink" style="left:103px;top:86px;width:66px"></div><div class="a t ink-2" style="left:103px;top:96px;width:42px"></div>
+  <div class="a solid" style="left:122px;top:122px;width:74px;height:20px;border-radius:10px"></div><div class="a t on-solid" style="left:132px;top:130px;width:54px"></div>
+  <div class="a fill" style="left:94px;top:154px;width:62px;height:20px;border-radius:10px"></div><div class="a t ink" style="left:103px;top:162px;width:44px"></div>
+
+  <!-- the straight way, stopped at the wall -->
+  <svg style="left:0;top:0;width:496px;height:232px" viewBox="0 0 496 232"><path class="stopped" d="M218 138H252"/></svg>
+  <div class="a glass" style="left:262px;top:92px;width:26px;height:108px;border-radius:9px"></div>
+  <div class="a fill" style="left:267px;top:98px;width:16px;height:20px;border-radius:5px"></div>
+  <div class="a fill" style="left:267px;top:123px;width:16px;height:20px;border-radius:5px"></div>
+  <div class="a fill" style="left:267px;top:148px;width:16px;height:20px;border-radius:5px"></div>
+  <div class="a fill" style="left:267px;top:173px;width:16px;height:20px;border-radius:5px"></div>
+
+  <!-- the second one, over it -->
+  <svg style="left:0;top:0;width:496px;height:232px" viewBox="0 0 496 232"><path class="way" d="M200 48C232 18 318 14 366 84"/></svg>
+
+  <!-- the cloud, a bot at work on it -->
+  <svg class="cloud" style="left:318px;top:120px;width:150px;height:60px" viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M18 64A22 22 0 0 1 30 24A30 30 0 0 1 84 14A30 30 0 0 1 140 20A31 31 0 0 1 182 64Z"/></svg>
+  <div class="a bot" style="left:366px;top:88px;width:48px;height:45.6px;background:#ffb02e;"></div><div class="a eye" style="left:379.0px;top:103.0px;width:6.7px;height:11.9px;"></div><div class="a eye" style="left:393.8px;top:103.0px;width:6.7px;height:11.9px;"></div>
+</body></html>

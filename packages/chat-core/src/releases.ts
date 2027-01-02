@@ -12,6 +12,26 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.102.2',
+    headline: 'A second way to the cloud, and clearer computer warnings',
+    features: [
+      {
+        id: 'second-way',
+        icon: 'globe',
+        title: 'A second way to the cloud',
+        summary: 'Some home networks block appu.bot. AppuBot now goes through a second address by itself.',
+        description: 'Some home networks block appu.bot. AppuBot now notices, reaches your account and your cloud bots through a second address by itself, and opens the sign-in page there too. If a network blocks both, AppuBot tells you to try another one.',
+      },
+      {
+        id: 'which-computer',
+        icon: 'computer',
+        title: 'Warnings say which computer they mean',
+        summary: 'A warning about a full memory or disk names the computer and says what helps there.',
+        description: 'The warnings about a full memory, a busy processor or a full disk say which computer they are about, this one, your cloud computer or a server by its name, and what helps there. On a Mac, the one about memory no longer comes up when the memory couldn’t be read properly.',
+      },
+    ],
+  },
+  {
     version: '2027.102.1',
     headline: 'Groups keep all their bots, and a cancelled plan is kept with one press',
     features: [
