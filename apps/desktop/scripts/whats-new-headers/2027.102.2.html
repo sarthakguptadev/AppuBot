@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- 2027.102.2: where a network blocks the way to the cloud, the app takes a second one. The app's window at the left,
-     the straight way stopped at a wall, and the other one going over it to the cloud and its bots. -->
+<!-- 2027.102.2: whoever has bots on the computer is offered the free week in the cloud. The app's window at the left, the
+     way from it to the cloud, and on the cloud two of its bots with the furry Appu, over the week's seven days. -->
 <html><head><meta charset="utf-8"><link rel="stylesheet" href="theme.css"><style>
   svg { position: absolute; overflow: visible; }
   :root { --cloud: rgba(236, 222, 232, .94); }
@@ -8,7 +8,7 @@
   .cloud path { fill: var(--cloud); }
   .cloud { filter: drop-shadow(0 10px 18px rgba(60, 10, 40, .22)); }
   .way { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 8; }
-  .stopped { fill: none; stroke: var(--ink-3); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 8; }
+  .day { width: 11px; height: 11px; border-radius: 50%; background: #f28327; }
 </style></head><body>
 
   <!-- the app: its bots and a chat -->
@@ -22,18 +22,22 @@
   <div class="a solid" style="left:122px;top:122px;width:74px;height:20px;border-radius:10px"></div><div class="a t on-solid" style="left:132px;top:130px;width:54px"></div>
   <div class="a fill" style="left:94px;top:154px;width:62px;height:20px;border-radius:10px"></div><div class="a t ink" style="left:103px;top:162px;width:44px"></div>
 
-  <!-- the straight way, stopped at the wall -->
-  <svg style="left:0;top:0;width:496px;height:232px" viewBox="0 0 496 232"><path class="stopped" d="M218 138H252"/></svg>
-  <div class="a glass" style="left:262px;top:92px;width:26px;height:108px;border-radius:9px"></div>
-  <div class="a fill" style="left:267px;top:98px;width:16px;height:20px;border-radius:5px"></div>
-  <div class="a fill" style="left:267px;top:123px;width:16px;height:20px;border-radius:5px"></div>
-  <div class="a fill" style="left:267px;top:148px;width:16px;height:20px;border-radius:5px"></div>
-  <div class="a fill" style="left:267px;top:173px;width:16px;height:20px;border-radius:5px"></div>
+  <!-- the way to the cloud, open -->
+  <svg style="left:0;top:0;width:496px;height:232px" viewBox="0 0 496 232"><path class="way" d="M200 46C226 20 262 18 290 44"/></svg>
 
-  <!-- the second one, over it -->
-  <svg style="left:0;top:0;width:496px;height:232px" viewBox="0 0 496 232"><path class="way" d="M200 48C232 18 318 14 366 84"/></svg>
+  <!-- the cloud, Appu and two bots at work on it -->
+  <div class="a bot" style="left:266px;top:84px;width:40px;height:38px;background:#4c8dff;"></div><div class="a eye" style="left:276.8px;top:96.5px;width:5.6px;height:9.9px;"></div><div class="a eye" style="left:289.2px;top:96.5px;width:5.6px;height:9.9px;"></div>
+  <div class="a bot" style="left:414px;top:80px;width:40px;height:38px;background:#ff4fa8;"></div><div class="a eye" style="left:424.8px;top:92.5px;width:5.6px;height:9.9px;"></div><div class="a eye" style="left:437.2px;top:92.5px;width:5.6px;height:9.9px;"></div>
+  <svg class="appu" style="left:313px;top:30px;width:94px;height:94px" viewBox="0 0 78 78">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FF9638"/><stop offset="1" stop-color="#F26F0C"/></linearGradient>
+      <filter id="fur" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="s"/><feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="s" in2="t" scale="4.6" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="0.35" result="b"/><feColorMatrix in="t" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0.9 0 -0.42"/><feComposite in2="b" operator="in" result="nap"/><feMerge><feMergeNode in="b"/><feMergeNode in="nap"/></feMerge></filter>
+    </defs>
+    <circle cx="39" cy="39" r="39" fill="url(#g)" filter="url(#fur)"/>
+    <rect x="25.9" y="28.9" width="8.2" height="18.9" rx="4.1" fill="#fff"/><rect x="43.9" y="28.9" width="8.2" height="18.9" rx="4.1" fill="#fff"/>
+  </svg>
+  <svg class="cloud" style="left:244px;top:104px;width:232px;height:82px" viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M18 64A22 22 0 0 1 30 24A30 30 0 0 1 84 14A30 30 0 0 1 140 20A31 31 0 0 1 182 64Z"/></svg>
 
-  <!-- the cloud, a bot at work on it -->
-  <svg class="cloud" style="left:318px;top:120px;width:150px;height:60px" viewBox="0 0 200 64" preserveAspectRatio="none"><path d="M18 64A22 22 0 0 1 30 24A30 30 0 0 1 84 14A30 30 0 0 1 140 20A31 31 0 0 1 182 64Z"/></svg>
-  <div class="a bot" style="left:366px;top:88px;width:48px;height:45.6px;background:#ffb02e;"></div><div class="a eye" style="left:379.0px;top:103.0px;width:6.7px;height:11.9px;"></div><div class="a eye" style="left:393.8px;top:103.0px;width:6.7px;height:11.9px;"></div>
+  <!-- its seven days -->
+  <div class="a day" style="left:297px;top:160px"></div><div class="a day" style="left:316px;top:160px"></div><div class="a day" style="left:335px;top:160px"></div><div class="a day" style="left:354px;top:160px"></div><div class="a day" style="left:373px;top:160px"></div><div class="a day" style="left:392px;top:160px"></div><div class="a day" style="left:411px;top:160px"></div>
 </body></html>
