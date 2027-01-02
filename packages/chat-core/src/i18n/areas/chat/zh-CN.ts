@@ -373,7 +373,7 @@ export default {
   'chat.backup.why.down': '原模型没有响应',
   "chat.hold.title": "{model} 已达到使用上限",
   "chat.hold.freeDay": "AppuBot 今天的免费 AI 额度已用完",
-  "chat.hold.freeDayDetail": "你的消息会在 {time} 发出，选购方案则可立即发出。",
+  "chat.hold.freeDayDetail": "你的消息会在 {time} 发出，有套餐则立即发出。",
   "chat.hold.detail": "尚未开始。发送到其他模型，或等到 {time}。",
   "chat.hold.detailLater": "尚未开始。发送到其他模型，或等待上限结束。",
   "chat.hold.status": "已暂缓",
