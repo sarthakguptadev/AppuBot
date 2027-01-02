@@ -522,6 +522,8 @@ export default {
   'cloud.view.openFailedTeam': '팀의 AppuBot 컴퓨터를 열 수 없습니다',
   'cloud.view.openFailed': 'AppuBot 컴퓨터를 열 수 없습니다',
   'cloud.view.lostAccess': '더 이상 {name}에 접근할 수 없습니다',
+  'cloud.view.sharedPaused': '{name} 일시 중지됨: 결제가 완료되지 않았습니다',
+  'cloud.view.sharedEnded': '{name}의 요금제가 종료되었습니다',
   'cloud.view.wakeTimeout': 'AppuBot 컴퓨터가 제시간에 깨어나지 않았습니다. 1분 후 다시 시도하세요.',
   'cloud.view.refusedThis': 'AppuBot 컴퓨터가 이 {machine}을(를) 거부했습니다. 로그아웃한 뒤 다시 로그인하세요.',
   'cloud.files.downloadFailed': '다운로드에 실패했습니다({status}).',

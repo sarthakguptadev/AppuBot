@@ -522,6 +522,8 @@ export default {
   'cloud.view.openFailedTeam': 'Không mở được máy tính AppuBot của nhóm',
   'cloud.view.openFailed': 'Không mở được máy tính AppuBot của bạn',
   'cloud.view.lostAccess': 'Bạn không còn quyền truy cập {name}',
+  'cloud.view.sharedPaused': '{name} đang tạm dừng: thanh toán không thành công',
+  'cloud.view.sharedEnded': 'Gói của {name} đã kết thúc',
   'cloud.view.wakeTimeout': 'Máy tính AppuBot của bạn không thức dậy kịp. Hãy thử lại sau một phút.',
   'cloud.view.refusedThis': 'Máy tính AppuBot của bạn từ chối {machine} này. Hãy đăng xuất rồi đăng nhập lại.',
   'cloud.files.downloadFailed': 'Tải xuống thất bại ({status}).',

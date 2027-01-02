@@ -544,6 +544,8 @@ export default {
   'cloud.view.openFailedTeam': 'No se pudo abrir el ordenador AppuBot de tu equipo',
   'cloud.view.openFailed': 'No se pudo abrir tu ordenador AppuBot',
   'cloud.view.lostAccess': 'Ya no tienes acceso a {name}',
+  'cloud.view.sharedPaused': '{name} está en pausa: no se pudo cobrar el pago',
+  'cloud.view.sharedEnded': 'El plan de {name} ha terminado',
   'cloud.view.wakeTimeout': 'Tu ordenador AppuBot no se activó a tiempo. Vuelve a intentarlo en un minuto.',
   'cloud.view.refusedThis': 'Tu ordenador AppuBot rechazó este {machine}. Cierra sesión y vuelve a entrar.',
   'cloud.files.downloadFailed': 'La descarga falló ({status}).',

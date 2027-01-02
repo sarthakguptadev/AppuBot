@@ -718,6 +718,8 @@ export const en = {
   'cloud.view.openFailedTeam': 'Couldn’t open your team’s AppuBot computer',
   'cloud.view.openFailed': 'Couldn’t open your AppuBot computer',
   'cloud.view.lostAccess': 'You no longer have access to {name}',
+  'cloud.view.sharedPaused': '{name} is paused: its payment didn’t go through',
+  'cloud.view.sharedEnded': 'The plan of {name} has ended',
   'cloud.view.wakeTimeout': 'Your AppuBot computer didn’t wake up in time. Try again in a minute.',
   'cloud.view.refusedThis': 'Your AppuBot computer refused this {machine}. Sign out and in again.',
   // {status} is an HTTP status number
