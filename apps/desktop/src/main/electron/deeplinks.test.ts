@@ -288,12 +288,15 @@ describe('an AppImage', async () => {
     const data = mkdtempSync(join(tmpdir(), 'appimage-'));
     const entry = () => readFileSync(join(data, 'applications/appubot-appimage.desktop'), 'utf8');
     claimForAppImage('/home/me/AppuBot-x86_64.AppImage', () => undefined, data);
-    expect(entry()).toContain('Exec="/home/me/AppuBot-x86_64.AppImage" %u\n');
+    expect(entry()).toContain('Exec=/home/me/AppuBot-x86_64.AppImage %u\n');
     expect(entry()).toContain('MimeType=x-scheme-handler/appubot;\n');
     expect(h.ran).toEqual([`update-desktop-database ${join(data, 'applications')}`, 'xdg-mime default appubot-appimage.desktop x-scheme-handler/appubot']);
     claimForAppImage('/home/me/My apps/AppuBot.AppImage', () => undefined, data);
     expect(entry()).toContain('Exec="/home/me/My apps/AppuBot.AppImage" %u\n');
     rmSync(data, { recursive: true });
+  });
+  it('leaves a plain path without quotes, which xdg-open would take for part of the name', () => {
+    expect(appImageEntry('/home/me/Apps/AppuBot-2027.102.2+x86_64.AppImage')).toContain('Exec=/home/me/Apps/AppuBot-2027.102.2+x86_64.AppImage %u\n');
   });
   it('quotes what a path may have in it', () => {
     expect(appImageEntry('/a/100%/$b "c"')).toContain('Exec="/a/100%%/\\\\$b \\\\"c\\\\"" %u');

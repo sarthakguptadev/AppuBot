@@ -210,8 +210,9 @@ const APPIMAGE_ENTRY = 'appubot-appimage.desktop';
 /** The desktop entry that hands `appubot://` links to the AppImage at `path`. */
 export const appImageEntry = (path: string): string => [
   '[Desktop Entry]', 'Type=Application', 'Name=AppuBot',
-  // the entry's own quoting: a path may have spaces, and % begins a field of its own
-  `Exec="${path.replace(/[\\"`$]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}" %u`,
+  // quoted only where the path needs it (spaces, and % begins a field of its own): without a desktop of its own to ask,
+  // xdg-open takes the quotes for part of the name, finds no such program and hands the link to a browser
+  `Exec=${/^[\w@+=:,./-]+$/.test(path) ? path : `"${path.replace(/[\\"`$]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}"`} %u`,
   'NoDisplay=true', `MimeType=x-scheme-handler/${APP_SCHEME};`, '',
 ].join('\n');
 
