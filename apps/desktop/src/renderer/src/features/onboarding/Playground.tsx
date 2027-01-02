@@ -1,16 +1,18 @@
 /**
- * The welcome's bots, alive at the bottom of the window: they drop in one after another, bounce and settle in a heap
- * on the floor, and each can be picked up with the pointer, dragged anywhere and thrown; the others get out of its
- * way. A click makes one cheer. The bodies are playPhysics.ts's, stepped every frame while anything moves (it stops
- * once the heap is still) and drawn by moving each bot straight from the frame, without a render. Only the bots take
- * the pointer: the page under them stays usable. Reduce motion: the crew stands still in a row.
+ * The first screen's bots, alive at the bottom of the window: they fall in one after another and settle in a heap on
+ * the floor, and each can be picked up with the pointer where it is, swung, and thrown; the others get out of its way.
+ * A click makes one hop and cheer. heap.ts moves them, every frame while anything moves (it stops once the heap is
+ * still), and each is drawn straight from the frame, without a render. Only the bots take the pointer: what lies over
+ * them stays usable. Once the heap lies still it stirs only now and then, a few at a time (`rest`), so a page left open costs
+ * little also where there is no graphics chip, and every frame is drawn by the processor. Reduce motion: the heap is there, settled, also in a new window size.
  */
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { BOT_COLORS, type BotShape } from '@appubot/protocol';
 import { BotAvatar } from '../../components/ui';
+import { nextRest } from '../../web/startScreen';
 import { APPU_ORANGE, BotCrew } from './art';
+import type { Heap } from './heap';
 import { useReducedMotion } from './mocks';
-import { BODY, HELD, LEAN, R, TX, TY, VX, VY, WAIT, X, Y, atRest, clampSpeed, startBodies, stepBodies, type PlayBox } from './playPhysics';
 
 interface PlayBot { shape: BotShape; color: string; /** how wide its body is drawn before the room's scale */ d: number }
 
@@ -42,135 +44,96 @@ const BOTS: PlayBot[] = [
   { shape: 'drop', color: BOT_COLORS[5], d: 44 },
 ];
 
-/**
- * Where each shape's body sits in its avatar's 100-unit box, as the circle the others meet (chat-core `BOT_BODY`):
- * drawing each avatar with this circle on its body keeps the heap touching where it looks like it touches.
- */
-const SHAPE_BODY: Partial<Record<BotShape, { cx: number; cy: number; r: number }>> = {
-  circle: { cx: 50, cy: 51, r: 42 },
-  squircle: { cx: 50, cy: 51, r: 41 },
-  square: { cx: 50, cy: 51, r: 42 },
-  hex: { cx: 50, cy: 50, r: 41 },
-  cloud: { cx: 50, cy: 54, r: 37 },
-  drop: { cx: 50, cy: 63, r: 30 },
-};
-const bodyOf = (shape: BotShape) => SHAPE_BODY[shape] ?? SHAPE_BODY.circle!;
+/** How wide each shape's round middle is in its avatar's 100-unit box: a bot's `d` is that wide. */
+const SHAPE_WIDTH: Partial<Record<BotShape, number>> = { circle: 84, squircle: 82, square: 84, hex: 82, cloud: 74, drop: 60 };
 
-/** the walls stand this far in from the window's edges */
-const WALL = 10;
 /** how tall the settled heap is meant to stand, as a share of the window's height */
 const HEAP_SHARE = 0.3;
+/** a window shorter than this has a lower one: a long line of words needs its room there */
+const TALL = 720;
 /** bodies pack about this loosely */
 const PACKING = 0.78;
-/** a pointer that moved less than this clicked (a cheer), it didn't throw */
-const TAP_SLOP = 6;
+/** a pointer that moved less than this clicked (a hop), it didn't throw */
+const TAP_SLOP = 5;
 
 const BASE_AREA = BOTS.reduce((sum, b) => sum + Math.PI * (b.d / 2) ** 2, 0);
 
 /** How much bigger or smaller the bots are drawn in a room `w` by `h`: the heap stands about a third of the window high. */
 export function scaleFor(w: number, h: number): number {
-  const floor = Math.max(1, w - WALL * 2);
-  return Math.max(0.8, Math.min(1.45, Math.sqrt((HEAP_SHARE * h * PACKING * floor) / BASE_AREA)));
+  return Math.max(0.8, Math.min(1.45, Math.sqrt((HEAP_SHARE * Math.min(1, (h / TALL) ** 2) * h * PACKING * Math.max(1, w)) / BASE_AREA)));
 }
 
 /** About how tall the settled heap stands in a window `w` by `h`: the page keeps its words clear of it. */
 export function heapHeight(w: number, h: number): number {
   const k = scaleFor(w, h);
-  return (BASE_AREA * k * k) / (PACKING * Math.max(1, w - WALL * 2)) + 26;
+  return (BASE_AREA * k * k) / (PACKING * Math.max(1, w)) + 26;
 }
 
-interface World { s: number[]; box: PlayBox; awake: boolean; els: (HTMLDivElement | null)[]; offs: { x: number; y: number }[]; wake: () => void }
+/** Someone already on the page who is the first of the heap (the first run's Appu, FirstRun.tsx): he drops from where he stands. */
+export interface Lead {
+  /** moved with the heap: a layer over the whole page with him in its middle */
+  el: RefObject<HTMLDivElement | null>;
+  /** how wide he is drawn at scale 1 */
+  size: number;
+}
+/** how fast he grows to his size in the heap (per second) */
+const LEAD_GROW = 6;
+/** the heap hops once, however often the pointer comes and goes */
+const HOP_MS = 900;
+/** the floor gone: how long they are still drawn */
+const GONE_MS = 900;
+/** the heap at rest: how many breathe as it stirs, for how long (a breath, chat-core BOT_BREATH; the lead's: one of his moves), and how long all hold still in between */
+const BREATHING = 3;
+const BREATH_MS = 4200;
+const HOLD_MS = 6000;
+/** whatever holds them up, the page's words don't wait longer */
+const LAND_MS = 3200;
 
-const Body = memo(function Body({ i, bot, d, world, onGrab, roomRef }: {
-  i: number; bot: PlayBot; d: number; world: RefObject<World>; onGrab: () => void; roomRef: RefObject<HTMLDivElement | null>;
-}) {
-  const body = bodyOf(bot.shape);
-  const size = Math.round((d * 100) / (2 * body.r));
-  const [cheer, setCheer] = useState(0);
-  const grab = useRef<{ ox: number; oy: number; moved: number; x0: number; y0: number; trail: { x: number; y: number; t: number }[] } | null>(null);
-  world.current.offs[i] = { x: (size * body.cx) / 100, y: (size * body.cy) / 100 };
-
-  // Appu cheers once the crew has landed
-  useEffect(() => {
-    if (i !== 0) return;
-    const t = setTimeout(() => setCheer((n) => n + 1), 3000);
-    return () => clearTimeout(t);
-  }, [i]);
-
-  const at = (e: ReactPointerEvent) => {
-    const r = roomRef.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    const w = world.current;
-    const o = i * BODY;
-    if (o + BODY > w.s.length) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const p = at(e);
-    grab.current = { ox: w.s[o + X]! - p.x, oy: w.s[o + Y]! - p.y, moved: 0, x0: p.x, y0: p.y, trail: [{ ...p, t: e.timeStamp }] };
-    w.s[o + HELD] = 1;
-    w.s[o + WAIT] = 0;
-    w.s[o + TX] = w.s[o + X]!;
-    w.s[o + TY] = w.s[o + Y]!;
-    w.wake();
-    onGrab();
-  };
-  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = grab.current;
-    if (!g) return;
-    const w = world.current;
-    const o = i * BODY;
-    const p = at(e);
-    w.s[o + TX] = p.x + g.ox;
-    w.s[o + TY] = p.y + g.oy;
-    g.moved = Math.max(g.moved, Math.abs(p.x - g.x0) + Math.abs(p.y - g.y0));
-    g.trail = [...g.trail.filter((q) => e.timeStamp - q.t < 90), { ...p, t: e.timeStamp }];
-    w.wake();
-  };
-  const up = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = grab.current;
-    if (!g) return;
-    grab.current = null;
-    const w = world.current;
-    const o = i * BODY;
-    w.s[o + HELD] = 0;
-    if (g.moved < TAP_SLOP) setCheer((n) => n + 1);
-    else {
-      // let go: it leaves at the pointer's own speed
-      const first = g.trail[0]!;
-      const last = g.trail[g.trail.length - 1]!;
-      const dt = Math.max(16, last.t - first.t) / 1000;
-      w.s[o + VX] = clampSpeed((last.x - first.x) / dt);
-      w.s[o + VY] = clampSpeed((last.y - first.y) / dt);
-    }
-    w.wake();
-  };
-
+const Bot = memo(function Bot({ bot, size, cheer, put }: { bot: PlayBot; size: number; cheer: number; put: (el: HTMLDivElement | null) => void }) {
   return (
-    <div
-      ref={(el) => { world.current.els[i] = el; }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      className="no-drag pointer-events-auto absolute top-0 left-0 cursor-grab touch-none opacity-0 select-none active:cursor-grabbing"
-      style={{ width: size, height: size }}
-    >
+    <div ref={put} className="pointer-events-none absolute top-0 left-0 opacity-0 will-change-transform" style={{ width: size, height: size }}>
       <BotAvatar shape={bot.shape} color={bot.color} size={size} cheerKey={cheer} />
     </div>
   );
 });
 
-export function Playground({ onGrab }: {
+const nothing = (): void => undefined;
+
+export function Playground({ onGrab = nothing, onLanded = nothing, lead, open = false, hop = 0 }: {
   /** a bot was picked up (the page drops its hint) */
-  onGrab: () => void;
+  onGrab?: () => void;
+  /** they are all in and have come down (or someone pressed something and won't wait) */
+  onLanded?: () => void;
+  /** the first of them is the page's own */
+  lead?: Lead;
+  /** the floor opens: they fall out of the window, and the lead is the page's again */
+  open?: boolean;
+  /** each new number: they hop where they stand */
+  hop?: number;
 }) {
   const reduced = useReducedMotion();
+  // without a lead there is a plain row for who asked for less motion
+  const still = reduced && !lead;
   const roomRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
-  const frame = useRef(0);
-  const world = useRef<World>({ s: [], box: { w: 0, h: 0, top: 0 }, awake: false, els: [], offs: [], wake: () => undefined });
+  const [cheers, setCheers] = useState<number[]>(() => BOTS.map(() => 0));
+  const [gone, setGone] = useState(false);
+  const heap = useRef<Heap | null>(null);
+  const els = useRef<(HTMLDivElement | null)[]>([]);
+  const puts = useMemo(() => BOTS.map((_, i) => (el: HTMLDivElement | null) => { els.current[i] = el; }), []);
+  const wake = useRef<() => void>(nothing);
+  /** the room changed: they find their places again, before your eyes or at once */
+  const moved = useRef<() => void>(nothing);
+  const landed = useRef(onLanded);
+  landed.current = onLanded;
+  const opened = useRef(open);
+  opened.current = open;
 
-  const k = room ? scaleFor(room.w + WALL * 2, room.h) : 1;
-  const widths = useMemo(() => BOTS.map((b) => b.d * k), [k]);
+  const k = room ? scaleFor(room.w, room.h) : 1;
+  // the lead is round and has no box round him
+  const sizes = useMemo(() => BOTS.map((b, i) => Math.round(lead && i === 0 ? b.d * k : (b.d * k * 100) / (SHAPE_WIDTH[b.shape] ?? 84))), [k, lead]);
+  const now = useRef({ sizes, room });
+  now.current = { sizes, room };
 
   useEffect(() => {
     const el = roomRef.current;
@@ -181,50 +144,170 @@ export function Playground({ onGrab }: {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [reduced]);
+  }, [still]);
 
+  // one heap for as long as the page is there
+  const ready = !!room;
   useEffect(() => {
-    if (reduced) return;
-    const w = world.current;
+    if (still || !ready) return;
+    let frame = 0;
     let last = 0;
-    const draw = () => {
-      const s = w.s;
-      w.els.forEach((el, i) => {
-        const o = i * BODY;
-        if (!el || o + BODY > s.length) return;
-        const off = w.offs[i] ?? { x: 0, y: 0 };
+    let off = false;
+    let said = false;
+    let grown = 0;
+    let turn: ReturnType<typeof setTimeout> | undefined;
+    let turns = 0;
+    const say = (): void => { if (!said) { said = true; landed.current(); } };
+    // the heap lies still: a few breathe and the lead makes one of his moves, then all hold still for a while (firstRun.css)
+    const hold = (): void => {
+      if (roomRef.current) roomRef.current.dataset.rest = 'held';
+      if (!reduced) turn = setTimeout(stir, HOLD_MS);
+    };
+    const stir = (): void => {
+      if (!roomRef.current) return;
+      roomRef.current.dataset.rest = 'stirs';
+      els.current.forEach((el, i) => el?.toggleAttribute('data-breathes', (i * 7 + turns * BREATHING) % BOTS.length < BREATHING));
+      turns += 1;
+      const move = lead?.el.current?.querySelector('.appu-body')?.getAnimations?.()[0]?.currentTime;
+      turn = setTimeout(hold, typeof move === 'number' ? nextRest(move) + 40 : BREATH_MS);
+    };
+    const rest = (on: boolean): void => {
+      clearTimeout(turn);
+      if (!on) delete roomRef.current?.dataset.rest;
+      else if (reduced) hold();
+      else stir();
+    };
+    const draw = (): void => {
+      const { sizes: d, room: r } = now.current;
+      BOTS.forEach((_, i) => {
+        const p = heap.current!.at(i);
+        if (!p) return;
+        if (lead && i === 0) {
+          const him = lead.el.current;
+          // he grows as he falls: under the window's top he isn't cut by it
+          if (him && !opened.current) him.style.transform = `translate(${p.x - r!.w / 2}px, ${Math.max(p.y, grown / 2) - r!.h / 2}px) rotate(${p.deg}deg) scale(${grown / lead.size})`;
+          return;
+        }
+        const el = els.current[i];
+        if (!el) return;
         el.style.opacity = '1';
-        el.style.zIndex = s[o + HELD] ? '20' : '1';
-        el.style.transform = `translate3d(${s[o + X]! - off.x}px, ${s[o + Y]! - off.y}px, 0) rotate(${s[o + LEAN]!}deg)`;
+        el.style.transform = `translate3d(${p.x - d[i]! / 2}px, ${p.y - d[i]! / 2}px, 0) rotate(${p.deg}deg)`;
       });
     };
-    const tick = (t: number) => {
-      frame.current = 0;
-      const dt = last ? (t - last) / 1000 : 1 / 60;
+    const tick = (t: number): void => {
+      frame = 0;
+      const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60;
       last = t;
-      const fastest = stepBodies(w.s, dt, w.box);
+      const short = lead ? now.current.sizes[0]! - grown : 0;
+      grown += Math.abs(short) < 0.3 ? short : short * Math.min(1, LEAD_GROW * dt);
+      const moving = heap.current!.step(dt);
       draw();
-      if (atRest(fastest)) { w.awake = false; last = 0; return; }
-      frame.current = requestAnimationFrame(tick);
+      if (!said && heap.current!.landed()) say();
+      if (moving || (lead && grown !== now.current.sizes[0]!)) frame = requestAnimationFrame(tick);
+      else { last = 0; rest(true); }
     };
-    w.wake = () => {
-      w.awake = true;
-      if (!frame.current) frame.current = requestAnimationFrame(tick);
+    // as it lies in the end, at once
+    const lie = (): void => { heap.current!.settle(); grown = now.current.sizes[0]!; draw(); rest(true); };
+    const late = setTimeout(say, LAND_MS);
+    // nobody has to watch it first
+    window.addEventListener('keydown', say);
+    void import('./heap').then(({ Heap: Made }) => {
+      if (off) return;
+      const { sizes: d, room: r } = now.current;
+      // he is on the page already: in its middle, or wherever the page had put him
+      const him = lead?.el.current ? new DOMMatrix(getComputedStyle(lead.el.current).transform) : null;
+      const k0 = him ? Math.hypot(him.a, him.b) : 1;
+      if (lead) grown = lead.size * k0;
+      heap.current = new Made(r!.w, r!.h, BOTS.map((b, i) => ({ shape: lead && i === 0 ? 'round' : b.shape, size: d[i]! })), him ? { x: r!.w / 2 + him.e, y: r!.h / 2 + him.f, r: grown / 2 } : undefined);
+      if (opened.current) { heap.current.open(lead ? 0 : undefined); return; }
+      wake.current = () => { if (!frame) { rest(false); frame = requestAnimationFrame(tick); } };
+      moved.current = reduced ? lie : wake.current;
+      moved.current();
+      if (reduced) say();
+    }).catch(say);
+    return () => {
+      off = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(turn);
+      clearTimeout(late);
+      window.removeEventListener('keydown', say);
+      wake.current = nothing;
+      moved.current = nothing;
+      heap.current = null;
     };
-    return () => { cancelAnimationFrame(frame.current); frame.current = 0; };
-  }, [reduced]);
+  }, [still, ready, lead, reduced]);
 
   useEffect(() => {
-    if (!room || reduced) return;
-    const w = world.current;
-    w.box = { w: room.w, h: room.h, top: 0 };
-    if (!w.s.length) w.s = startBodies(widths.map((d) => d / 2), w.box);
-    else for (let i = 0; i < widths.length; i++) w.s[i * BODY + R] = widths[i]! / 2;
-    // a new room (the window was resized): the heap finds its floor again
-    w.wake();
-  }, [room, reduced, widths]);
+    if (!room || !heap.current) return;
+    heap.current.resize(room.w, room.h, sizes);
+    moved.current();
+  }, [room, sizes]);
 
-  if (reduced) {
+  const hopped = useRef(0);
+  useEffect(() => {
+    if (!hop || reduced || opened.current || Date.now() - hopped.current < HOP_MS) return;
+    hopped.current = Date.now();
+    heap.current?.hop();
+    wake.current();
+  }, [hop, reduced]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (reduced) { setGone(true); return; }
+    heap.current?.open(lead ? 0 : undefined);
+    wake.current();
+    const timer = setTimeout(() => setGone(true), GONE_MS);
+    return () => clearTimeout(timer);
+  }, [open, lead, reduced]);
+
+  /* ---------- the pointer ---------- */
+  const hand = useRef<{ i: number; x: number; y: number; far: number } | null>(null);
+  const spot = (e: ReactPointerEvent): [number, number] => {
+    const r = roomRef.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || open || !heap.current) return;
+    const [x, y] = spot(e);
+    const i = heap.current.under(x, y);
+    if (i < 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    hand.current = { i, x, y, far: 0 };
+    heap.current.grab(i, x, y);
+    const el = lead && i === 0 ? null : els.current[i];
+    // what is in the hand is in front
+    for (const o of els.current) if (o) o.style.zIndex = o === el ? '1' : '';
+    roomRef.current!.style.cursor = 'grabbing';
+    wake.current();
+    onGrab();
+  };
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const [x, y] = spot(e);
+    const g = hand.current;
+    if (!g) {
+      if (roomRef.current) roomRef.current.style.cursor = !open && heap.current && heap.current.under(x, y) >= 0 ? 'grab' : '';
+      return;
+    }
+    g.far = Math.max(g.far, Math.hypot(x - g.x, y - g.y));
+    heap.current?.pull(x, y);
+    wake.current();
+  };
+  const up = () => {
+    const g = hand.current;
+    if (!g) return;
+    hand.current = null;
+    if (roomRef.current) roomRef.current.style.cursor = 'grab';
+    heap.current?.drop();
+    if (g.far < TAP_SLOP) {
+      if (!reduced) heap.current?.hop(g.i);
+      setCheers((c) => c.map((n, i) => (i === g.i ? n + 1 : n)));
+    }
+    wake.current();
+  };
+
+  if (gone) return null;
+  if (still) {
     return (
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-10">
         <BotCrew scale={1.3} still />
@@ -233,8 +316,11 @@ export function Playground({ onGrab }: {
   }
 
   return (
-    <div ref={roomRef} className="pointer-events-none absolute top-0 bottom-0" style={{ left: WALL, right: WALL }} aria-hidden>
-      {room ? BOTS.map((bot, i) => <Body key={i} i={i} bot={bot} d={widths[i]!} world={world} onGrab={onGrab} roomRef={roomRef} />) : null}
+    <div
+      ref={roomRef} className="absolute inset-0 touch-none overflow-hidden select-none" aria-hidden
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
+    >
+      {room ? BOTS.map((bot, i) => (lead && i === 0 ? null : <Bot key={i} bot={bot} size={sizes[i]!} cheer={cheers[i]!} put={puts[i]!} />)) : null}
     </div>
   );
 }

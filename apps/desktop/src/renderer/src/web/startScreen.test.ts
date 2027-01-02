@@ -61,6 +61,15 @@ describe('the loading screen', () => {
     expect(PAGE).toContain(`color-interpolation-filters="sRGB">${BOT_FILTERS.fuzz}</filter>`);
   });
 
+  it('knows when its next rest begins, a whole move later', async () => {
+    const { RESTS, ROUND_MS, nextRest } = await page();
+    expect(nextRest(0)).toBe(RESTS[0][0]);
+    RESTS.forEach(([from, to], i) => {
+      const next = RESTS[i + 1]?.[0] ?? RESTS[0][0] + ROUND_MS;
+      for (const at of [from, to, to + 1]) expect(nextRest(3 * ROUND_MS + at)).toBe(next - at);
+    });
+  });
+
   it('rests where the page\'s moves do', async () => {
     const { BEAT_MS, RESTS, ROUND_MS } = await page();
     const times = (name: string, plain: string) => new Map([...PAGE.split(`@keyframes ${name} {`)[1]!.split('\n')[0]!.matchAll(/([\d.%, ]+) \{ transform: ([^;]+); \}/g)]

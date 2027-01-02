@@ -9,6 +9,11 @@
 
 .fr-pose { position: absolute; inset: 0; pointer-events: none; transition: transform 640ms cubic-bezier(.23, 1, .32, 1), opacity 240ms ease-out; }
 .fr[data-going] .fr-pose { transition: transform 580ms cubic-bezier(.45, .1, .25, 1), opacity 240ms ease-out; }
+/* in the heap its frames move him */
+.fr .fr-pose[data-team] { transition: none; }
+/* the heap lies still (Playground.tsx `rest`): it stirs now and then, a few at a time and he with them, and in between nobody moves. Where they stop there is nothing to see: a breath is under 2% */
+:is([data-rest='held'] > *, [data-rest] > :not([data-breathes])) > .ab-bot:not([data-act], [data-cheer]) .ab-bot-body { animation-play-state: paused; }
+.fr:has([data-rest='held']) .appu i { animation-play-state: paused; }
 /* he is here already: the launch's logo made the entrance */
 .fr-pose .appu .appu-in { animation: none; }
 /* and it doesn't fade off him: he is under it, in the same place */
@@ -37,6 +42,7 @@ html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
 .fr-word { opacity: 0; transform: translateY(8px); transition: opacity 160ms ease-out, transform 160ms ease-out; }
 .fr-in .fr-word { opacity: 1; transform: none; transition: opacity 520ms cubic-bezier(.23, 1, .32, 1) var(--at, 0ms), transform 520ms cubic-bezier(.23, 1, .32, 1) var(--at, 0ms); }
 .fr-line { transform: translateY(14px); }
+.fr-title { font-size: clamp(40px, min(6.4vw, 9.2vh), 84px); line-height: 1.02; letter-spacing: -0.04em; }
 
 @media (prefers-reduced-motion: reduce) {
   .fr-pose, .fr[data-going] .fr-pose { transition: opacity 180ms ease-out; }
@@ -44,4 +50,5 @@ html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
   .fr-word, .fr-in .fr-word { transform: none; transition: opacity 180ms ease-out; }
   .fr-gaze, .fr-lean, .fr-perk { transform: none !important; }
   .fr-eyes, .fr-smile { transition: none; }
+  .fr:has([data-rest='held']) .appu .appu-eye { animation: none !important; }
 }

@@ -97,6 +97,12 @@ export function untilRest(played: number): number {
   return next && next[0] - at <= NEAR_MS ? next[0] - at : 0;
 }
 
+/** How long until its next rest begins, the one it may be in now aside: a whole move of its later. */
+export function nextRest(played: number): number {
+  const at = played % ROUND_MS;
+  return (RESTS.find(([from]) => from > at)?.[0] ?? RESTS[0][0] + ROUND_MS) - at;
+}
+
 /** the pages that say when they have what they show first (`startPageRead`) */
 const PAGES = new Set(['dashboard', 'library', 'planning', 'workflows', 'marketplace']);
 const read = new Set<string>();
