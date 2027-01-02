@@ -544,6 +544,8 @@ export default {
   'cloud.view.openFailedTeam': 'Impossible d’ouvrir l’ordinateur AppuBot de votre équipe',
   'cloud.view.openFailed': 'Impossible d’ouvrir votre ordinateur AppuBot',
   'cloud.view.lostAccess': 'Vous n’avez plus accès à {name}',
+  'cloud.view.sharedPaused': '{name} est en pause : le paiement n’a pas abouti',
+  'cloud.view.sharedEnded': 'Le forfait de {name} a pris fin',
   'cloud.view.wakeTimeout': 'Votre ordinateur AppuBot ne s’est pas réveillé à temps. Réessayez dans une minute.',
   'cloud.view.refusedThis': 'Votre ordinateur AppuBot a refusé ce {machine}. Déconnectez-vous et reconnectez-vous.',
   'cloud.files.downloadFailed': 'Le téléchargement a échoué ({status}).',

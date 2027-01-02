@@ -544,6 +544,8 @@ export default {
   'cloud.view.openFailedTeam': 'Ekibinizin AppuBot bilgisayarı açılamadı',
   'cloud.view.openFailed': 'AppuBot bilgisayarınız açılamadı',
   'cloud.view.lostAccess': '{name} için artık erişiminiz yok',
+  'cloud.view.sharedPaused': '{name} duraklatıldı: ödemesi alınamadı',
+  'cloud.view.sharedEnded': '{name} planı sona erdi',
   'cloud.view.wakeTimeout': 'AppuBot bilgisayarınız zamanında uyanmadı. Bir dakika sonra tekrar deneyin.',
   'cloud.view.refusedThis': 'AppuBot bilgisayarınız bu {machine} cihazını reddetti. Oturumu kapatıp yeniden açın.',
   'cloud.files.downloadFailed': 'İndirme başarısız oldu ({status}).',

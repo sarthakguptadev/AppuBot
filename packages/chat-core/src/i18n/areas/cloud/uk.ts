@@ -588,6 +588,8 @@ export default {
   'cloud.view.openFailedTeam': 'Не вдалося відкрити комп’ютер AppuBot вашої команди',
   'cloud.view.openFailed': 'Не вдалося відкрити ваш комп’ютер AppuBot',
   'cloud.view.lostAccess': 'Ви більше не маєте доступу: {name}',
+  'cloud.view.sharedPaused': 'Призупинено: {name}. Оплата не пройшла',
+  'cloud.view.sharedEnded': 'План завершено: {name}',
   'cloud.view.wakeTimeout': 'Ваш комп’ютер AppuBot не прокинувся вчасно. Спробуйте за хвилину.',
   'cloud.view.refusedThis': 'Ваш комп’ютер AppuBot відхилив цей пристрій ({machine}). Вийдіть і ввійдіть знову.',
   'cloud.files.downloadFailed': 'Не вдалося завантажити ({status}).',
