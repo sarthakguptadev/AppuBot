@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { fileTitle } from '@appubot/chat-core';
 import type { Bot, FileAttachment } from '@appubot/protocol';
-import { BotAvatar, FlatLogo, Icon, Tooltip, claimContextMenu, openContextMenu, type MenuItems } from '../ui';
+import { BotAvatar, Icon, Logo, Tooltip, claimContextMenu, openContextMenu, type MenuItems } from '../ui';
 import { AppWindow, ArrowLeft, ArrowRight, ArrowRightToLine, Plus, Search, Settings, SidebarLeft, Waypoints, X, XCircle, type IconComponent } from '../ui/icons';
 import { GroupTile } from './Sidebar';
 import { closeChatTab, closeChatTabsRight, closeOtherChatTabs, moveChatTab, openNewTab, showTab, useTabRow, type TabId } from './chatTabState';
@@ -233,7 +233,7 @@ export function TabRow() {
 
   return (
     <header className="tab-row drag">
-      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><FlatLogo size={28} className="rounded-control-sm" /></span>
+      <span className="tab-row-logo" style={{ width: RAIL_WIDTH }}><Logo size={28} /></span>
       <RowStart />
       <div ref={list} role="tablist" aria-label={t('tabs.open')} className="tab-row-list">
         {tabs.map(({ id, at }) => <PlaceTab key={id} at={at} {...shell(id)} />)}

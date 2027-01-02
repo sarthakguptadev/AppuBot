@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { AccessibilityPerson, Check, ChevronDown, ChevronLeft, ChevronRight, OpenHand, MonitorUp, Search } from '../../components/ui/icons';
-import { Icon, Logo, cn } from '../../components/ui';
+import { AppIcon, Icon, cn } from '../../components/ui';
 import { t } from '../../lib/i18n';
 import './onboarding.css';
 
@@ -117,7 +117,7 @@ export function SettingsPaneMock({ pane, on }: { pane: keyof typeof PANES; on: b
             <p className="text-[9.5px] leading-snug text-[var(--m-muted)]">{p.text()}</p>
             <div className="mt-2 rounded-[7px] bg-[var(--m-group)] shadow-[0_0_0_.5px_var(--m-line)] [&>*+*]:shadow-[inset_0_.5px_0_var(--m-line)]">
               <AppRow name="Terminal" on icon={<span className="flex size-[16px] items-center justify-center rounded-[4px] bg-[#1c1c1e] font-mono text-[7px] font-bold text-[#e5e5ea] shadow-[inset_0_0_0_.5px_rgba(255,255,255,.2)]">&gt;_</span>} />
-              <AppRow name="AppuBot" on={on} icon={<Logo size={16} className="rounded-[4px]" />}>
+              <AppRow name="AppuBot" on={on} icon={<AppIcon size={16} className="rounded-[4px]" />}>
                 <span className={cn('relative rounded-full', !on && 'ob-ring')}>
                   <MacSwitch on={on} />
                 </span>
@@ -145,7 +145,7 @@ export function NotificationPromptMock({ on }: { on: boolean }) {
       <MenuBar />
       <div className={cn('absolute top-[30px] end-[14px] w-[300px] origin-top-right [@media(max-height:720px)]:top-[26px] [@media(max-height:720px)]:scale-[.86]', !on && 'ob-loop')}>
         <div className="flex items-start gap-2.5 rounded-[14px] bg-[var(--m-banner)] p-2.5 shadow-[var(--m-shadow)] backdrop-blur-xl">
-          <Logo size={30} className="mt-0.5 shrink-0" />
+          <AppIcon size={30} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-[10.5px] leading-snug font-semibold">{t('onboarding.mac.notifyTitle')}</div>
             <div className="mt-0.5 text-[9.5px] leading-snug text-[var(--m-muted)]">{t('onboarding.mac.notifyText')}</div>
@@ -176,7 +176,7 @@ export function MicPromptMock({ on }: { on: boolean }) {
   return (
     <MacStage className="h-full w-full">
       <div className={cn('absolute top-1/2 left-1/2 w-[236px] -translate-x-1/2 -translate-y-1/2 rounded-[12px] bg-[var(--m-alert)] px-4 pt-4 pb-3 text-center shadow-[var(--m-shadow)] [@media(max-height:720px)]:scale-[.84]', !on && 'ob-loop')}>
-        <Logo size={44} className="mx-auto" />
+        <AppIcon size={44} className="mx-auto" />
         <div className="mt-2 text-[11px] leading-snug font-semibold">{t('onboarding.mac.micTitle')}</div>
         <div className="mt-1 text-[9.5px] leading-snug text-[var(--m-muted)]">{t('onboarding.mac.micText')}</div>
         <div className="mt-3 grid grid-cols-2 gap-1.5">

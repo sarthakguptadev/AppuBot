@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_MARK, appMarkEyes } from '@appubot/chat-core';
+import { APP_MARK, BOT_FILTERS, appMarkEyes } from '@appubot/chat-core';
 
 vi.mock('../lib/platform', () => ({ IS_WEB: true }));
 
@@ -42,20 +42,21 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('the loading screen', () => {
-  it('draws the app\'s own mark', () => {
+  it('draws the app\'s own eyes', () => {
     const [left, right] = appMarkEyes(78);
     const pc = (n: number) => `${Number((n / APP_MARK.size * 100).toFixed(3))}%`;
-    expect(PAGE).toContain(`border-radius: ${Math.round(APP_MARK.tileRadius / APP_MARK.size * 100)}%; background: ${APP_MARK.tileColor}`);
     expect(PAGE).toContain(`inset: ${pc(left!.y)} auto auto ${pc(left!.x)}; width: ${pc(left!.w)}; height: ${pc(left!.h)};`);
     expect(PAGE).toContain(`.appu-eye + .appu-eye { left: ${pc(right!.x)};`);
   });
 
-  it('lands in the shape of its place, a small control\'s over the rail', () => {
+  it('is the same furry Appu as the one in its place over the rail, a small control\'s size', () => {
     const src = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
     const px = (name: string) => Number(new RegExp(`--${name}:([\\d.]+)px;`).exec(readFileSync(join(import.meta.dirname, '../../../../../../packages/theme/src/tokens.css'), 'utf8'))![1]);
-    const size = Number(/<FlatLogo size=\{(\d+)\} className="rounded-control-sm" \/>/.exec(src('components/layout/TabRow.tsx'))![1]);
-    expect(size).toBe(px('spacing-control-sm'));
-    expect(PAGE).toContain(`#start[data-home] .appu-body { border-radius: calc(100% * ${px('radius-control-sm')} / ${size});`);
+    expect(Number(/<Logo size=\{(\d+)\} \/>/.exec(src('components/layout/TabRow.tsx'))![1])).toBe(px('spacing-control-sm'));
+    const body = 'linear-gradient(#FF9638, #F26F0C)';
+    expect(PAGE).toContain(`border-radius: 50%; background: ${body}; filter: url(#appu-fuzz);`);
+    expect(src('components/ui/Logo.tsx')).toContain(`background: '${body}'`);
+    expect(PAGE).toContain(`color-interpolation-filters="sRGB">${BOT_FILTERS.fuzz}</filter>`);
   });
 
   it('rests where the page\'s moves do', async () => {

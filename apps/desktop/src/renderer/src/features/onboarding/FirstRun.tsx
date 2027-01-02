@@ -224,7 +224,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
 
   const { Words } = WELCOME;
   return (
-    <div ref={root} className="fr" data-awake={(started && !going) || undefined} data-going={going || undefined} aria-busy={inside || undefined}>
+    <div ref={root} className="fr" data-going={going || undefined} aria-busy={inside || undefined}>
       {leaving ? null : <StartDone alone />}
       <div ref={cover} className="fr-cover" />
       {going ? null : <div className="drag absolute inset-x-0 top-0 h-12" />}
