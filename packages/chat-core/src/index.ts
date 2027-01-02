@@ -34,6 +34,7 @@ export * from './message';
 export * from './roster';
 export * from './apps';
 export * from './providers';
+export * from './signInSteps';
 export * from './conversation';
 export * from './memory';
 export * from './skills';

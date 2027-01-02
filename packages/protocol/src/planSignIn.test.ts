@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLANS_ROUTES, PlanSignInCodeSchema, PlanSignInSchema, PlansViewSchema } from './planSignIn';
+import { PLANS_ROUTES, PlanSignInCodeSchema, PlanSignInSchema, PlansViewSchema, readPastedCode } from './planSignIn';
 
 describe('plan sign-ins', () => {
   it('reads a list with a sign-in waiting on its code', () => {
@@ -34,5 +34,19 @@ describe('plan sign-ins', () => {
   it('lists every route under the prefix once', () => {
     const keys = Object.values(PLANS_ROUTES).map((r) => `${r.method} ${r.path}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('the code a maker\u2019s page showed, as people paste it', () => {
+  it('is read out of what a copy brings along', () => {
+    for (const pasted of ['abcd_1-2#st-ate', ' abcd_1-2#st-ate\n', 'abcd_1\n-2#st-\r\nate', '"abcd_1-2#st-ate"', '\u200babcd_1-2#st-ate\ufeff', 'https://platform.claude.com/oauth/code/callback?code=abcd_1-2&state=st-ate']) {
+      expect(readPastedCode(pasted), pasted).toEqual({ code: 'abcd_1-2#st-ate' });
+    }
+  });
+  it('says what is wrong with anything else, and nothing while there is nothing', () => {
+    for (const nothing of ['', ' \n ']) expect(readPastedCode(nothing)).toBeNull();
+    for (const part of ['abcd_1-2', 'abcd_1-2#', '#st-ate', 'https://platform.claude.com/oauth/code/callback?code=abcd_1-2']) expect(readPastedCode(part), part).toEqual({ wrong: 'part' });
+    for (const link of ['https://claude.ai/oauth/authorize?code=true&state=st-ate', 'https://claude.ai/oauth/authorize?Iaotx6JzI1Bk']) expect(readPastedCode(link), link).toEqual({ wrong: 'link' });
+    expect(readPastedCode('abcd_1-2#st-ate#abcd')).toEqual({ wrong: 'more' });
   });
 });
