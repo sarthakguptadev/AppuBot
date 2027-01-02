@@ -928,6 +928,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'Gói đám mây',
   'brain.plan.signIn': 'Đăng nhập',
+  'brain.plan.chatgptSetting': 'Nếu ChatGPT từ chối mã, hãy bật đăng nhập bằng mã thiết bị trong cài đặt của ChatGPT, ở mục Bảo mật và đăng nhập. Sau đó bắt đầu lại.',
   'brain.plan.kept': 'AppuBot lưu thông tin đăng nhập này ở dạng mã hóa để chạy bot {name} của bạn trên đám mây. Ngắt kết nối bất cứ lúc nào.',
   'brain.plan.reconnect': 'Kết nối lại',
   'brain.plan.disconnect': 'Ngắt kết nối',

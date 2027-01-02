@@ -928,6 +928,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'แพ็กเกจคลาวด์',
   'brain.plan.signIn': 'ลงชื่อเข้าใช้',
+  'brain.plan.chatgptSetting': 'หาก ChatGPT ไม่รับโค้ด ให้เปิดการลงชื่อเข้าใช้ด้วยโค้ดอุปกรณ์ในการตั้งค่าของ ChatGPT ใต้ความปลอดภัยและการเข้าสู่ระบบ แล้วเริ่มใหม่',
   'brain.plan.kept': 'AppuBot เก็บการลงชื่อเข้าใช้นี้แบบเข้ารหัสเพื่อเรียกใช้บอท {name} ของคุณบนคลาวด์ ยกเลิกการเชื่อมต่อได้ทุกเมื่อ',
   'brain.plan.reconnect': 'เชื่อมต่ออีกครั้ง',
   'brain.plan.disconnect': 'ยกเลิกการเชื่อมต่อ',

@@ -928,6 +928,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'Paket cloud',
   'brain.plan.signIn': 'Masuk',
+  'brain.plan.chatgptSetting': 'Jika ChatGPT menolak kodenya, aktifkan login dengan kode perangkat di setelannya, di bagian Keamanan dan login. Lalu mulai lagi.',
   'brain.plan.kept': 'AppuBot menyimpan info masuk ini secara terenkripsi untuk menjalankan bot {name} Anda di cloud. Putuskan kapan saja.',
   'brain.plan.reconnect': 'Hubungkan lagi',
   'brain.plan.disconnect': 'Putuskan',

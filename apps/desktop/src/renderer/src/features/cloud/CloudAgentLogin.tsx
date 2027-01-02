@@ -292,6 +292,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
             />
           ) : null}
           <p className="selectable truncate text-note text-muted" title={link} dir="ltr">{link}</p>
+          {login?.code && providerBase(p.id) === 'codex' ? <p className="text-note text-muted">{t('brain.plan.chatgptSetting')}</p> : null}
           {pasteWhat ? (
             <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
               <Field label={pasteWhat === 'code' ? t('cloud.agents.codeField') : t('cloud.agents.addressField')}>

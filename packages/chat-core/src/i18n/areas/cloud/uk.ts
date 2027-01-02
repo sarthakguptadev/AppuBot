@@ -1006,6 +1006,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'Хмарний план',
   'brain.plan.signIn': 'Увійти',
+  'brain.plan.chatgptSetting': 'Якщо ChatGPT не приймає код, увімкніть вхід за кодом пристрою в його налаштуваннях, у розділі безпеки та входу. Потім почніть знову.',
   'brain.plan.kept': 'AppuBot зберігає цей вхід зашифрованим, щоб запускати ваших ботів {name} у хмарі. Відключити можна будь-коли.',
   'brain.plan.reconnect': 'Підключити знову',
   'brain.plan.disconnect': 'Відключити',

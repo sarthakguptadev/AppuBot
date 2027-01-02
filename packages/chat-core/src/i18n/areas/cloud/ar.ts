@@ -1058,6 +1058,7 @@ export default {
   // the person's own AI plans on the cloud computers (Settings › Agents › Add)
   'brain.plan.way': 'خطة سحابية',
   'brain.plan.signIn': 'تسجيل الدخول',
+  'brain.plan.chatgptSetting': 'إذا رفض ChatGPT الرمز، ففعّل تسجيل الدخول برمز الجهاز في إعداداته ضمن الأمان وتسجيل الدخول، ثم ابدأ من جديد.',
   'brain.plan.kept': 'يحتفظ AppuBot بتسجيل الدخول هذا مشفّرًا لتشغيل بوتات {name} لديك في السحابة. يمكنك قطع الاتصال في أي وقت.',
   'brain.plan.reconnect': 'إعادة الاتصال',
   'brain.plan.disconnect': 'قطع الاتصال',

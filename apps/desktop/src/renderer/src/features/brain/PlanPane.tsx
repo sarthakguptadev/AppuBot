@@ -99,6 +99,7 @@ function SignIn({ signIn, actions, busy, failed }: { signIn: PlanSignIn; actions
           </Field>
         </form>
       ) : <p role="status" className="flex items-center gap-2.5 text-ui text-muted"><Spinner size={14} />{tr('cloud.agents.waitingApprove')}</p>}
+      {signIn.plan === 'chatgpt' && code ? <p className="text-note text-muted">{tr('brain.plan.chatgptSetting')}</p> : null}
       {refused ? <p role="alert" className="selectable text-ui text-danger">{refused}</p> : null}
       <Footer actions={{ ...actions, onCancel: () => { void cancelPlanSignIn(); actions.onCancel(); } }}>
         <Button variant={typed ? 'ghost' : 'primary'} icon={ExternalLink} disabled={!url} onClick={() => void native().openExternal(url!)}>{tr('cloud.agents.openLink')}</Button>
