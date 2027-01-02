@@ -966,6 +966,7 @@ export default {
   'brain.plan.disconnected': '{name} getrennt',
   'cloud.itself.unreachable': 'AppuBot Cloud ist nicht erreichbar',
   'cloud.itself.unreachableWhy': 'AppuBot Cloud ist nicht erreichbar: {error}',
+  'cloud.networkBlocks': 'Dieses Netzwerk blockiert AppuBot möglicherweise. Versuche es mit einem anderen Netzwerk.',
   'cloud.itself.trying': 'AppuBot Cloud ist noch nicht erreichbar. Wir versuchen es weiter…',
   'cloud.itself.noAnswer': 'AppuBot Cloud hat nicht rechtzeitig geantwortet. Versuch es in einer Minute noch mal.',
   'cloud.itself.waiting': 'Warte auf AppuBot Cloud…',

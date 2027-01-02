@@ -940,6 +940,7 @@ export default {
   'brain.plan.disconnected': '{name} 연결 해제됨',
   'cloud.itself.unreachable': 'AppuBot Cloud에 연결할 수 없습니다',
   'cloud.itself.unreachableWhy': 'AppuBot Cloud에 연결할 수 없습니다: {error}',
+  'cloud.networkBlocks': '이 네트워크가 AppuBot을 차단하고 있을 수 있습니다. 다른 네트워크를 사용해 보세요.',
   'cloud.itself.trying': '아직 AppuBot Cloud에 연결할 수 없습니다. 계속 시도하는 중…',
   'cloud.itself.noAnswer': 'AppuBot Cloud가 제때 응답하지 않았습니다. 잠시 후 다시 시도하세요.',
   'cloud.itself.waiting': 'AppuBot Cloud를 기다리는 중…',

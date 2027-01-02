@@ -3,6 +3,7 @@ import { Cloud, RotateCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
 import { switchComputer, useCloudLink } from './cloudClient';
+import { useCloud } from './cloudAccount';
 import { syncStripView } from './cloudCacheData';
 import { useOwnListed, usePausedCloud } from './CloudPane';
 import { cloudWords } from './cloudWords';
@@ -18,10 +19,11 @@ export function CloudSyncStrip() {
   const t = useT();
   const link = useCloudLink();
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
+  const blocks = useCloud((s) => !!s.view?.networkBlocks);
   // paused by its plan, or its free week over: the chat says why (CloudStateNotice, BrainOfferNotice), and trying again can't help
   const paused = usePausedCloud() !== null;
   const listed = useOwnListed();
-  const view = paused ? null : syncStripView({ ...link, late }, cloudWords);
+  const view = paused ? null : syncStripView({ ...link, late, blocks }, cloudWords);
   return (
     <AnimatePresence initial={false}>
       {view ? (

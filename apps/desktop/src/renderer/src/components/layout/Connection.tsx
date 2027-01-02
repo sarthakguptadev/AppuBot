@@ -3,6 +3,7 @@ import { RotateCw, WifiOff } from '../ui/icons';
 import { Button, Icon, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
+import { useCloud } from '../../features/cloud/cloudAccount';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { CONNECT_QUIET_MS, NO_NETWORK_QUIET_MS, useHeldFor, useNetwork } from '../../lib/connectionQuiet';
 import { useT } from '../../lib/i18n';
@@ -12,7 +13,7 @@ import { StartDone, StartSlow, StartWords } from './StartScreen';
 
 /**
  * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s, or 2 s with no network (lib/connectionQuiet.ts): a
- * drop, the Mac waking or a cloud computer waking reconnect by themselves, and the chat stays usable meanwhile.
+ * network that blocks the cloud is said at once. A drop, the Mac waking or a cloud computer waking reconnect by themselves, and the chat stays usable meanwhile.
  */
 export function ReconnectBanner() {
   const conn = useStore((s) => s.conn);
@@ -22,7 +23,8 @@ export function ReconnectBanner() {
   const t = useT();
   const noNetwork = useNetwork((s) => s.gone) && onCloud;
   const late = useHeldFor(conn === 'reconnecting', noNetwork ? NO_NETWORK_QUIET_MS : CONNECT_QUIET_MS);
-  const show = late && !copyWaiting;
+  const blocks = useCloud((s) => !!s.view?.networkBlocks) && onCloud && conn === 'reconnecting';
+  const show = (late || blocks) && !copyWaiting;
   return (
     <AnimatePresence initial={false}>
       {show ? (
@@ -32,7 +34,7 @@ export function ReconnectBanner() {
           role="status"
           className="hairline-b flex shrink-0 items-center justify-center gap-2 overflow-hidden bg-[color-mix(in_srgb,var(--ab-warning)_9%,transparent)] text-note text-fg-2"
         >
-          <Spinner size={12} className="text-warning" /> {onCloud ? cloudWords('nav.conn.stillTryingCloud') : t('nav.conn.stillTrying')}
+          <Spinner size={12} className="text-warning" /> {blocks ? t('cloud.networkBlocks') : onCloud ? cloudWords('nav.conn.stillTryingCloud') : t('nav.conn.stillTrying')}
         </motion.div>
       ) : null}
     </AnimatePresence>
