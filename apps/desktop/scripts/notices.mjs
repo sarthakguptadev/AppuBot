@@ -55,6 +55,9 @@ const CREDITS = JSON.parse(readFileSync(join(DESKTOP, '..', '..', 'packages', 'c
   }));
 
 
+/** The apps' logos that come with the app (renderer/src/assets/app-logos). */
+const APP_LOGOS = { name: 'App logos', url: 'https://github.com/ComposioHQ/logo-cdn', used: 'The logos shown beside the apps a person connects. Each is a trademark of its owner, used only to say which app it is.', text: mit(['2025 Composio']) };
+
 /** The speech models Settings › Voice downloads on first use (from Hugging Face; not part of the app). */
 const MODELS = [
   { name: 'Parakeet Unified English 0.6B', by: 'NVIDIA', license: 'NVIDIA Open Model License', url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8). License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/' },
@@ -189,7 +192,7 @@ export function writeNotices() {
     'CODE PORTED INTO APPUBOT',
     RULE,
   ];
-  for (const c of CREDITS) {
+  for (const c of [...CREDITS, APP_LOGOS]) {
     out.push('', `${c.name} (${c.url})`, c.used);
     if (c.text) out.push('', c.text);
     out.push('', LINE);
