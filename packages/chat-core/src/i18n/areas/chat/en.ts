@@ -379,6 +379,8 @@ export const en = {
   'chat.backup.why.signIn': 'Its own model is signed out',
   'chat.backup.why.down': 'Its own model isn’t answering',
   'chat.hold.title': '{model} reached its usage limit',
+  'chat.hold.freeDay': 'AppuBot’s free AI is used up for today',
+  'chat.hold.freeDayDetail': 'Your message goes at {time}, or now with a plan.',
   'chat.hold.detail': 'Not started yet. Send it to another model, or wait until {time}.',
   'chat.hold.detailLater': 'Not started yet. Send it to another model, or wait for the limit to end.',
   'chat.hold.status': 'On hold',

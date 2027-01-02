@@ -427,6 +427,8 @@ export default {
   'shared.turn.signIn.body': 'Увійдіть знову або виберіть інший ШІ для {bot}.',
   'shared.turn.network.title': 'Проблема з підключенням зупинила {bot}',
   'shared.turn.network.body': 'Щось потрібне не відповіло. Зазвичай це минає саме.',
+  'shared.turn.busy.title': 'ШІ AppuBot зараз перевантажений',
+  'shared.turn.busy.body': 'Спробуйте ще раз за кілька хвилин.',
   'shared.turn.stopped.title': '{agent} зупинився, не завершивши',
   'shared.turn.stopped.body': 'Він почне знову з вашим наступним повідомленням.',
   'shared.turn.plan.title': 'Підключіть план, щоб спілкуватися з {bot}',

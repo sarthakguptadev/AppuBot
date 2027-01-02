@@ -352,6 +352,8 @@ export default {
   'shared.turn.signIn.body': '다시 로그인하거나 {bot}에 다른 AI를 선택하세요.',
   'shared.turn.network.title': '연결 문제로 {bot}이(가) 멈췄습니다',
   'shared.turn.network.body': '필요한 무언가가 응답하지 않았습니다. 보통은 곧 해결됩니다.',
+  'shared.turn.busy.title': 'AppuBot AI가 지금 바빠요',
+  'shared.turn.busy.body': '몇 분 후에 다시 시도하세요.',
   'shared.turn.stopped.title': '{agent}이(가) 끝내기 전에 멈췄습니다',
   'shared.turn.stopped.body': '다음 메시지를 보내면 다시 시작합니다.',
   'shared.turn.plan.title': '{bot}와(과) 채팅하려면 요금제에 가입하세요',

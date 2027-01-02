@@ -372,6 +372,8 @@ export default {
   'chat.backup.why.signIn': 'Mô hình riêng đã đăng xuất',
   'chat.backup.why.down': 'Mô hình riêng không phản hồi',
   "chat.hold.title": "{model} đã đạt giới hạn sử dụng",
+  "chat.hold.freeDay": "AI miễn phí của AppuBot đã hết cho hôm nay",
+  "chat.hold.freeDayDetail": "Tin nhắn của bạn sẽ được gửi lúc {time}, hoặc ngay bây giờ nếu có gói.",
   "chat.hold.detail": "Chưa bắt đầu. Gửi sang mô hình khác, hoặc chờ đến {time}.",
   "chat.hold.detailLater": "Chưa bắt đầu. Gửi sang mô hình khác, hoặc chờ hết giới hạn.",
   "chat.hold.status": "Đang giữ",

@@ -352,6 +352,8 @@ export default {
   'shared.turn.signIn.body': 'Masuk lagi, atau pilih AI lain untuk {bot}.',
   'shared.turn.network.title': 'Masalah koneksi menghentikan {bot}',
   'shared.turn.network.body': 'Sesuatu yang dibutuhkannya tidak merespons. Biasanya ini berlalu sendiri.',
+  'shared.turn.busy.title': 'AI AppuBot sedang sibuk',
+  'shared.turn.busy.body': 'Coba lagi beberapa menit lagi.',
   'shared.turn.stopped.title': '{agent} berhenti sebelum selesai',
   'shared.turn.stopped.body': 'Akan mulai lagi dengan pesan Anda berikutnya.',
   'shared.turn.plan.title': 'Ikuti paket untuk mengobrol dengan {bot}',

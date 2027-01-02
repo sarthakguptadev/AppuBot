@@ -352,6 +352,8 @@ export default {
   'shared.turn.signIn.body': 'Đăng nhập lại, hoặc chọn AI khác cho {bot}.',
   'shared.turn.network.title': 'Sự cố kết nối đã làm {bot} dừng lại',
   'shared.turn.network.body': 'Một thứ nó cần đã không phản hồi. Thường sẽ tự hết.',
+  'shared.turn.busy.title': 'AI của AppuBot đang bận',
+  'shared.turn.busy.body': 'Hãy thử lại sau vài phút.',
   'shared.turn.stopped.title': '{agent} dừng trước khi xong',
   'shared.turn.stopped.body': 'Nó sẽ bắt đầu lại với tin nhắn tiếp theo của bạn.',
   'shared.turn.plan.title': 'Tham gia một gói để trò chuyện với {bot}',

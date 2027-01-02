@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'Log opnieuw in, of kies een andere AI voor {bot}.',
   'shared.turn.network.title': 'Een verbindingsprobleem heeft {bot} gestopt',
   'shared.turn.network.body': 'Iets wat het nodig had, gaf geen antwoord. Meestal gaat dat vanzelf over.',
+  'shared.turn.busy.title': 'De AI van AppuBot is nu druk bezet',
+  'shared.turn.busy.body': 'Probeer het over een paar minuten opnieuw.',
   'shared.turn.stopped.title': '{agent} stopte voordat het klaar was',
   'shared.turn.stopped.body': 'Het begint opnieuw bij je volgende bericht.',
   'shared.turn.plan.title': 'Neem een abonnement om met {bot} te chatten',
