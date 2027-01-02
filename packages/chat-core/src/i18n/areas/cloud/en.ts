@@ -1189,6 +1189,7 @@ export const en = {
   // a cloud whose bots run in the cloud itself, with no computer of the person's own; {reason} and {error} are its own words
   'cloud.itself.unreachable': 'Can’t reach AppuBot Cloud',
   'cloud.itself.unreachableWhy': 'Can’t reach AppuBot Cloud: {error}',
+  'cloud.networkBlocks': 'This network may block AppuBot. Try another network.',
   'cloud.itself.trying': 'Can’t reach AppuBot Cloud yet. Still trying…',
   'cloud.itself.noAnswer': 'AppuBot Cloud didn’t answer in time. Try again in a minute.',
   'cloud.itself.waiting': 'Waiting for AppuBot Cloud…',

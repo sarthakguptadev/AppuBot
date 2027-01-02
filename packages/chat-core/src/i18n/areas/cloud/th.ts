@@ -940,6 +940,7 @@ export default {
   'brain.plan.disconnected': 'ยกเลิกการเชื่อมต่อ {name} แล้ว',
   'cloud.itself.unreachable': 'เข้าถึง AppuBot Cloud ไม่ได้',
   'cloud.itself.unreachableWhy': 'เข้าถึง AppuBot Cloud ไม่ได้: {error}',
+  'cloud.networkBlocks': 'เครือข่ายนี้อาจบล็อก AppuBot ลองใช้เครือข่ายอื่น',
   'cloud.itself.trying': 'ยังเข้าถึง AppuBot Cloud ไม่ได้ กำลังลองต่อไป…',
   'cloud.itself.noAnswer': 'AppuBot Cloud ไม่ตอบกลับทันเวลา ลองอีกครั้งในอีกสักครู่',
   'cloud.itself.waiting': 'กำลังรอ AppuBot Cloud…',

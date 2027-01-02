@@ -32,16 +32,17 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
-  ACCOUNT_URL, ROOM_ID_RE, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerConnection,
+  ACCOUNT_URL, LEGACY_ACCOUNT_URL, ROOM_ID_RE, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerConnection,
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudCreditSettings, type CloudPromo, type CloudSupportIdentity, type HeyAppuCloudToken, type CloudAccountView, type CloudBackupList, type CloudOverview, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
 import type { Credits, CreditsHistory, SandboxComputers, SandboxPick, SandboxScreen, SandboxStart, SandboxStatus } from '@appubot/protocol';
-import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
+import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, retryRelaySoon, sandboxDesktopLink, startPkce, type CloudScope, type RelayTransportCtor, type WebSocketLike } from '@appubot/client';
 import { cloudNoticeTitle, computerOfSlot, hasComputer, computerSlot, extraComputers, firstComputerName, onBrain, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName, owesPayment } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { installIdFor } from './installId';
+import { CloudAddress } from './cloudAddress';
 import { CloudFakeBackend } from './cloudFake';
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
@@ -132,6 +133,8 @@ export class CloudAccountService {
   /** backend requests made by reads (tests and the dev log count them) */
   readonly counts = { reads: 0 };
   private api: CloudApi;
+  /** which of the backend's addresses is in use, and every request to it (`cloudAddress.ts`) */
+  readonly address: CloudAddress;
   private fake: CloudFakeBackend | null = null;
   private pairIdentity: string | null = null;
   private view: CloudAccountView;
@@ -173,8 +176,19 @@ export class CloudAccountService {
       });
       ctx.log.info(`cloud: FAKE backend (state ${this.fake.state}); change it in ${deps.cloudFake.file ?? join(ctx.paths.dataDir, 'cloud-fake.json')}`);
     }
+    const address = new CloudAddress({
+      first: this.backendUrl, second: this.fake || deps.cloud || deps.cloudBackendUrl ? null : LEGACY_ACCOUNT_URL, file: join(ctx.paths.dataDir, 'cloud-address.json'),
+      fetch: this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch, log: ctx.log,
+      // a socket still trying the other address starts again at this one
+      onMoved: () => { if (this.push.running) { this.push.stop(); this.push.start(); } },
+      onBlocked: (blocked) => {
+        const said = t('cloud.networkBlocks');
+        this.publish(blocked ? { networkBlocks: true, error: said } : { networkBlocks: undefined, ...(this.view.error === said ? { error: undefined } : {}) });
+      },
+    });
+    this.address = address;
     this.api = new CloudApi({
-      baseUrl: this.backendUrl, token: this.token(), fetch: this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch,
+      baseUrl: this.backendUrl, token: this.token(), fetch: address.fetch,
       onUnauthorized: () => this.sessionRefused(),
     });
     this.view = { signedIn: !!this.account, paired: !!this.account?.cloud };
@@ -184,7 +198,7 @@ export class CloudAccountService {
     const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
     this.cache = new CloudCache(ctx, owner);
     this.push = new CloudPush({
-      baseUrl: this.backendUrl, token: () => this.token(), onNudge: () => { void this.refresh().catch(() => undefined); }, onBrain: (p) => this.brain.pushed(p), log: ctx.log,
+      get baseUrl() { return address.now; }, token: () => this.token(), onNudge: () => { void this.refresh().catch(() => undefined); }, onBrain: (p) => this.brain.pushed(p), log: ctx.log,
     });
     this.brain = new CloudBrain({
       baseUrl: this.backendUrl, token: () => this.token(), owner, dataDir: ctx.paths.dataDir,
@@ -193,12 +207,12 @@ export class CloudAccountService {
       hidden: () => ctx.deps.windowHidden?.() ?? !ctx.deps.isAppFocused?.(),
       ...(deps.downloadsDir ? { downloadsDir: deps.downloadsDir } : {}),
       ...(deps.secretBox ? { secretBox: deps.secretBox } : {}),
-      ...(this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch ? { fetch: (this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch)! } : {}),
+      fetch: address.fetch,
+      openSocket: (url) => new WebSocket(address.at(url), { handshakeTimeout: 15_000 }) as unknown as WebSocketLike,
       log: ctx.log,
     });
     this.wire = new BrainWire({
-      baseUrl: this.backendUrl, token: () => this.token(), log: ctx.log,
-      ...(this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch ? { fetch: (this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch)! } : {}),
+      get baseUrl() { return address.now; }, token: () => this.token(), log: ctx.log, fetch: address.fetch,
     });
     this.link = this.makeLink();
     this.pages = new CloudPages({
@@ -761,7 +775,7 @@ export class CloudAccountService {
       if (!this.account) return this.publish({});
       this.failures += 1;
       this.retryAt = Date.now() + Math.min(ERROR_BACKOFF_MS * 2 ** (this.failures - 1), ERROR_BACKOFF_MAX_MS);
-      return this.publish({ error: errMsg(e) });
+      return this.publish({ error: this.address.blocked ? t('cloud.networkBlocks') : errMsg(e) });
     } finally {
       this.schedule();
     }
@@ -921,7 +935,7 @@ export class CloudAccountService {
 
   private wrap(e: unknown): RpcError {
     if (e instanceof RpcError) return e;
-    if (e instanceof CloudApiError) return new RpcError(e.code === 'network' ? 'cloud_unreachable' : e.code, e.message, e.retryAfter ? { retryAfter: e.retryAfter } : undefined);
+    if (e instanceof CloudApiError) return new RpcError(e.code === 'network' ? 'cloud_unreachable' : e.code, e.code === 'network' && this.address.blocked ? t('cloud.networkBlocks') : e.message, e.retryAfter ? { retryAfter: e.retryAfter } : undefined);
     return new RpcError('cloud_error', errMsg(e));
   }
 

@@ -966,6 +966,7 @@ export default {
   'brain.plan.disconnected': '{name} bağlantısı kesildi',
   'cloud.itself.unreachable': 'AppuBot Cloud’a ulaşılamıyor',
   'cloud.itself.unreachableWhy': 'AppuBot Cloud’a ulaşılamıyor: {error}',
+  'cloud.networkBlocks': 'Bu ağ AppuBot’u engelliyor olabilir. Başka bir ağ deneyin.',
   'cloud.itself.trying': 'AppuBot Cloud’a henüz ulaşılamıyor. Denemeye devam ediyoruz…',
   'cloud.itself.noAnswer': 'AppuBot Cloud zamanında yanıt vermedi. Bir dakika sonra tekrar deneyin.',
   'cloud.itself.waiting': 'AppuBot Cloud bekleniyor…',

@@ -30,7 +30,7 @@ async function agentCli(ctx: CoreCtx, providerId: string): Promise<ProgramCli | 
 
 /** the deps as the core has them now; `lane` is null while this computer isn't signed in to AppuBot */
 export function coreModelDeps(ctx: CoreCtx): ModelDeps {
-  const lane = new CloudLane({ token: () => ctx.s.cloudAccount.heyAppuToken() });
+  const lane = new CloudLane({ token: () => ctx.s.cloudAccount.heyAppuToken(), fetch: (input, init) => ctx.s.cloudAccount.address.fetch(input, init) });
   const catalog = (providerId: string) => ctx.s.providers.catalog.get([providerId])[0];
   return {
     settings: () => ctx.s.settings.get().heyAppu,

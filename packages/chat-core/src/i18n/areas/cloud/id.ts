@@ -940,6 +940,7 @@ export default {
   'brain.plan.disconnected': '{name} terputus',
   'cloud.itself.unreachable': 'Tidak bisa menjangkau AppuBot Cloud',
   'cloud.itself.unreachableWhy': 'Tidak bisa menjangkau AppuBot Cloud: {error}',
+  'cloud.networkBlocks': 'Jaringan ini mungkin memblokir AppuBot. Coba jaringan lain.',
   'cloud.itself.trying': 'Belum bisa menjangkau AppuBot Cloud. Masih mencoba…',
   'cloud.itself.noAnswer': 'AppuBot Cloud tidak menjawab tepat waktu. Coba lagi sebentar lagi.',
   'cloud.itself.waiting': 'Menunggu AppuBot Cloud…',

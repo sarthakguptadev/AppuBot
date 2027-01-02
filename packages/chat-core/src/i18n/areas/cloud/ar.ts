@@ -1070,6 +1070,7 @@ export default {
   'brain.plan.disconnected': 'تم فصل {name}',
   'cloud.itself.unreachable': 'يتعذّر الوصول إلى AppuBot Cloud',
   'cloud.itself.unreachableWhy': 'يتعذّر الوصول إلى AppuBot Cloud: {error}',
+  'cloud.networkBlocks': 'قد تكون هذه الشبكة تحظر AppuBot. جرّب شبكة أخرى.',
   'cloud.itself.trying': 'يتعذّر الوصول إلى AppuBot Cloud حتى الآن. ما زلنا نحاول…',
   'cloud.itself.noAnswer': 'لم يستجب AppuBot Cloud في الوقت المحدد. حاول مرة أخرى بعد دقيقة.',
   'cloud.itself.waiting': 'في انتظار AppuBot Cloud…',

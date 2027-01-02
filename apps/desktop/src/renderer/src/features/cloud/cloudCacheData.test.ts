@@ -198,6 +198,7 @@ describe('syncStripView', () => {
   it('says a refusal retrying can’t fix at once', () => {
     expect(syncStripView({ ...base, conn: 'unauthorized' })).not.toBeNull();
     expect(syncStripView({ ...base, conn: 'incompatible' })).not.toBeNull();
+    expect(syncStripView({ ...base, conn: 'reconnecting', blocks: true })?.text).toBe('This network may block AppuBot. Try another network.');
   });
   it('shows nothing once its word is in, without a copy, or on this Mac', () => {
     expect(syncStripView({ ...base, ready: true, late: true, error: 'x' })).toBeNull();

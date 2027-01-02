@@ -1152,6 +1152,8 @@ export const CloudAccountViewSchema = z.object({
   /** the last backend error, for Settings › Cloud */
   error: z.string().optional(),
   readAt: Ms.optional(),
+  /** this computer's network lets nothing through to either of the backend's addresses, while other sites answer */
+  networkBlocks: z.boolean().optional().catch(undefined),
   /** a browser sign-in was started and hasn't come back yet */
   signingIn: z.boolean().optional(),
   /**

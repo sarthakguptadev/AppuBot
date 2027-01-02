@@ -966,6 +966,7 @@ export default {
   'brain.plan.disconnected': '{name} বিচ্ছিন্ন হয়েছে',
   'cloud.itself.unreachable': 'AppuBot Cloud-এ পৌঁছানো যাচ্ছে না',
   'cloud.itself.unreachableWhy': 'AppuBot Cloud-এ পৌঁছানো যাচ্ছে না: {error}',
+  'cloud.networkBlocks': 'এই নেটওয়ার্ক হয়তো AppuBot ব্লক করছে। অন্য নেটওয়ার্ক দিয়ে চেষ্টা করুন।',
   'cloud.itself.trying': 'এখনো AppuBot Cloud-এ পৌঁছানো যাচ্ছে না। চেষ্টা চলছে…',
   'cloud.itself.noAnswer': 'AppuBot Cloud সময়মতো উত্তর দেয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
   'cloud.itself.waiting': 'AppuBot Cloud-এর অপেক্ষায়…',
