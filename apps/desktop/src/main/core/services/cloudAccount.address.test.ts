@@ -1,6 +1,7 @@
 /**
  * The cloud's second address (cloudAddress.ts) as the account uses it: on a network that lets nothing through to
- * appu.bot, reads, a change and the live connection's ticket all go to the other one; both failing is said; and a
+ * appu.bot, reads, a change and the live connection's ticket all go to the other one, and the sign-in and account pages
+ * open there; both failing is said; and a
  * backend the app was pointed at is asked at its own address alone.
  */
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -17,6 +18,7 @@ let root: string;
 let fake: CloudFakeBackend;
 let core: Core | null = null;
 let open: string[];
+const pages: string[] = [];
 const asked: string[] = [];
 
 /** the backend at whichever of the `open` addresses is asked; the rest of the web answers */
@@ -35,7 +37,7 @@ const start = async (backend?: string) => {
   core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => new FakeRuntime(hooks),
-    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+    openExternal: (url) => { pages.push(url); }, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'Mac', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     cloudFetch: network, ...(backend ? { cloudBackendUrl: backend } : {}),
@@ -48,6 +50,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'appubot-address-'));
   fake = new CloudFakeBackend({ state: 'no-plan', pairing: async () => { throw new Error('no computer'); }, publicUrl: () => 'http://127.0.0.1:1' });
   asked.length = 0;
+  pages.length = 0;
 });
 afterEach(async () => {
   await core?.stop();
@@ -66,6 +69,25 @@ it('appu.bot blocked: the sign-in, the account and the live connection’s ticke
   expect(v.error).toBeUndefined();
   expect(v.networkBlocks).toBeUndefined();
   expect((await acc.wire.ticket()).url).toBe('wss://account.appubot.com/v1/brain/gw/ws?ticket=t1');
+});
+
+it('the sign-in and account pages open at the address that answers, found out before the browser is', async () => {
+  open = [LEGACY_ACCOUNT_URL];
+  let acc = await start();
+  const { state, url } = await acc.startSignIn();
+  expect(pages).toEqual([url]);
+  expect(url).toMatch(/^https:\/\/account\.appubot\.com\/sign-in\?challenge=/);
+  expect(new URL(url).searchParams.get('redirect')).toBe('appubot://cloud/signed-in');
+  await acc.finishSignIn({ code: 'the-code', state });
+  await acc.accountPage();
+  expect(pages[1]).toBe(`${LEGACY_ACCOUNT_URL}/account`);
+
+  // the other one stopped answering since, and appu.bot is back
+  await acc.signOut();
+  await core!.stop();
+  open = [ACCOUNT_URL];
+  acc = await start();
+  expect((await acc.startSignIn()).url).toMatch(/^https:\/\/appu\.bot\/app\/sign-in\?/);
 });
 
 it('both blocked: the account says the network may block AppuBot, until an address answers', async () => {

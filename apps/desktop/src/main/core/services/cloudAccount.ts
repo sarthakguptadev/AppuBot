@@ -834,15 +834,16 @@ export class CloudAccountService {
   /**
    * Starts the browser sign-in: the backend's page (Firebase: Google, Apple, email + password) returns to
    * `appubot://cloud/signed-in?code&state`, which main hands to `finishSignIn` (electron/cloudLinks.ts); PKCE binds the
-   * code to this computer.
+   * code to this computer. The page opens at the address that answers (`cloudAddress.ts`), found out first.
    */
   /** `signup`: the page opens on Create account (`mode=signup`) rather than Sign in. */
   async startSignIn(p: { signup?: boolean } = {}): Promise<{ url: string; state: string }> {
     this.notCloud();
-    const pk = await startPkce(this.backendUrl, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
+    await this.address.confirm();
+    const pk = await startPkce(this.address.now, this.ctx.deps.cloudSignInReturn ?? CLOUD_SIGNED_IN_LINK);
     if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
-    this.publish({ error: undefined });
+    this.publish({ error: this.address.blocked ? t('cloud.networkBlocks') : undefined });
     if (this.fake) {
       // no page to open: the fake signs in by itself a moment later
       const state = pk.state;
@@ -989,7 +990,7 @@ export class CloudAccountService {
   /** The web account page (the plan picker, Change plan, billing; a team's: its members, seats and plan), opened in the browser; the user signs in there with the same account. */
   async accountPage(team?: string): Promise<{ url: string }> {
     this.signedIn();
-    const url = team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
+    const url = team ? `${this.address.now}/account/teams/${encodeURIComponent(team)}` : `${this.address.now}/account`;
     await this.openPage(url);
     return { url };
   }
