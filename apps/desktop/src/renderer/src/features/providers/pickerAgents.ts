@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { agentModels, catalogModel, knownModels, type AgentCatalog, type CatalogModel, type Provider } from '@appubot/protocol';
 import { CLOUD_AI_ID, pickerAgents } from '@appubot/chat-core';
+import { useOfferedHere } from './offeredHere';
 import { useStore } from '../../lib/store';
 import { useBrainCloud } from '../brain/BrainChatNotice';
 import { useCatalog } from './useChoices';
@@ -13,7 +14,8 @@ import { useCatalog } from './useChoices';
 export function usePickerAgents(current?: string): Provider[] {
   const providers = useStore((s) => s.providers);
   const cloud = useBrainCloud();
-  return useMemo(() => pickerAgents(providers, { cloud, ...(current ? { current } : {}) }), [providers, cloud, current]);
+  const here = useOfferedHere();
+  return useMemo(() => pickerAgents(cloud ? providers : providers.filter((p) => p.id === current || here(p)), { cloud, ...(current ? { current } : {}) }), [providers, cloud, current, here]);
 }
 
 /**

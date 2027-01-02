@@ -23,6 +23,7 @@ import { useRegistry, type Registry } from '../../providers/RegistryCatalog';
 import { AccountPools } from '../../providers/AccountPools';
 import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfiles } from '../../providers/ProfilesGroup';
 import { takesProfiles } from '../../providers/profiles';
+import { useOfferedHere } from '../../providers/offeredHere';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { MORE_AGENTS_TITLE, settingAnchorId } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
@@ -263,7 +264,8 @@ export function ProvidersSection() {
   const every = useStore((s) => s.providers);
   const brain = useBrainCloud();
   // on the new cloud AppuBot AI is built in and always on, so it has no row, and OpenCode has one once a key is saved for it (Add has it until then)
-  const providers = useMemo(() => (brain ? every.filter((p) => p.id !== CLOUD_AI_ID && offeredInCloud(p)) : every), [every, brain]);
+  const here = useOfferedHere();
+  const providers = useMemo(() => every.filter((p) => (brain ? p.id !== CLOUD_AI_ID && offeredInCloud(p) : here(p))), [every, brain, here]);
   const [reading, setReading] = useState(false);
   const run = async (read: () => Promise<void>): Promise<void> => { setReading(true); await read(); setReading(false); };
   const [dialog, setDialog] = useState<{ edit?: ModelEndpoint; plan?: PlanId } | null>(null);

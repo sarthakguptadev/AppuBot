@@ -6,7 +6,8 @@
  *
  * Someone who already uses the app on this computer is never taken from what is on screen: a run of the app that
  * opened stays open until it ends, and the next one asks. Only logging out asks at once. With the backend out of
- * reach there is no signing in, so the screen also lets them on for this run.
+ * reach there is no signing in, so the screen also lets them on for this run. Someone who picked this computer in the
+ * first run (`staysHere`) is never asked: for them signing in is a choice, in Settings and on everything that needs it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -37,8 +38,8 @@ const KEY = 'appubot:signInRequired';
  * the catalog). `remembered`: the last catalog's word. While the first answer is out, a setup not done yet (a new
  * install) or a remembered "required" waits on the splash rather than showing setup and pulling it away.
  */
-export function gateState(o: { asks: boolean; supported: boolean | null; view: CloudAccountView | null; remembered: boolean; onboarded: boolean; waited: boolean }): GateState {
-  if (!o.asks || o.supported === false) return 'open';
+export function gateState(o: { asks: boolean; supported: boolean | null; view: CloudAccountView | null; remembered: boolean; onboarded: boolean; waited: boolean; here?: boolean }): GateState {
+  if (!o.asks || o.supported === false || o.here) return 'open';
   if (o.view) {
     if (o.view.signedIn) return 'open';
     return (o.view.catalog ? o.view.catalog.requireSignIn === true : o.remembered) ? 'sign-in' : 'open';
@@ -48,6 +49,14 @@ export function gateState(o: { asks: boolean; supported: boolean | null; view: C
 
 function readRemembered(): boolean {
   try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
+}
+
+const HERE_KEY = 'appubot:staysHere';
+/** they picked this computer in the first run: the app works here without an account */
+export const useStaysHere = create<{ on: boolean }>()(() => ({ on: (() => { try { return localStorage.getItem(HERE_KEY) === '1'; } catch { return false; } })() }));
+export function staysHere(on: boolean): void {
+  useStaysHere.setState({ on });
+  try { if (on) localStorage.setItem(HERE_KEY, '1'); else localStorage.removeItem(HERE_KEY); } catch { /* no storage: for this run */ }
 }
 
 const RUN_KEY = 'appubot:openRun';
@@ -83,7 +92,8 @@ export function useSignInGate(hydrated: boolean, onboarded: boolean): GateState 
     setRemembered(said);
     try { if (said) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch { /* no storage */ }
   }, [said]);
-  const asked = gateState({ asks: BUILD_ASKS_SIGN_IN, supported, view, remembered, onboarded, waited });
+  const here = useStaysHere((s) => s.on);
+  const asked = gateState({ asks: BUILD_ASKS_SIGN_IN, supported, view, remembered, onboarded, waited, here });
   const run = hydrated ? localRun() : null;
   const open = useOpenRun((s) => !!run && s.run === run);
   const was = useRef(false);

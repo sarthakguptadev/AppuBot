@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Provider } from '@appubot/protocol';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PROVIDER_PRESETS, type ProviderPreset } from '@appubot/connections';
+import { FREE_AGENT_ID, type Provider } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import { ChevronDown, RefreshCw } from '../../components/ui/icons';
-import { Icon, cn } from '../../components/ui';
+import { Icon, Menu, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { machineParams, t, tn, useT } from '../../lib/i18n';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { ProviderActions, ProviderMark, refreshProviders } from '../providers/ProviderRow';
+import { KeyDialog } from '../providers/AddDialog';
+import { useEndpoints } from '../providers/endpoints';
+import { HERE_AGENTS } from '../providers/offeredHere';
+import { AddMark } from '../providers/providerLogos';
 import { StepShell } from './StepShell';
 import { TaskCheck } from '../../components/rare/TaskCheck';
 
@@ -31,6 +36,10 @@ const usable = (p: Provider): boolean => {
   return k === 'logged_in' || k === 'unknown';
 };
 
+/** More providers: each takes the person's own key, the most asked for first */
+const KEYS_FIRST = ['anthropic', 'openai', 'google', 'openrouter', 'xai'];
+const KEY_PRESETS: readonly ProviderPreset[] = [...KEYS_FIRST.flatMap((id) => PROVIDER_PRESETS.find((p) => p.id === id) ?? []), ...PROVIDER_PRESETS.filter((p) => !KEYS_FIRST.includes(p.id))];
+
 const order = (p: Provider): number => (MAIN.includes(p.id) ? MAIN.indexOf(p.id) : p.builtin ? 10 : 20);
 
 /**
@@ -42,7 +51,7 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
   onNext: () => void; onSkip?: () => void; onBack: () => void;
   /** the line under the headline, in place of its own */
   body?: string;
-  /** no stage dots: a step on its own */
+  /** a step on its own: no stage dots, and the cloud's agents, all at once (`HERE_AGENTS`) */
   bare?: boolean;
 }) {
   const t = useT();
@@ -52,16 +61,32 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
   const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
+  // a provider with the person's own key: its models run in OpenCode
+  const [key, setKey] = useState<ProviderPreset | null>(null);
+  const saved = useEndpoints();
+  const endpoints = bare ? saved : [];
+  const known = useRef<string[] | null>(null);
+  const ids = endpoints.map((e) => e.id).join('\n');
+  useEffect(() => {
+    const now = ids ? ids.split('\n') : [];
+    const added = known.current && now.find((id) => !known.current!.includes(id));
+    known.current = now;
+    // the one just added is the pick
+    if (added) { setPicked(added); setKey(null); }
+  }, [ids]);
 
-  const list = providers.filter((p) => !p.profile).sort((a, b) => order(a) - order(b));
-  const shown = list.filter((p) => MAIN.includes(p.id) || providerLogin(p).kind !== 'not_installed' || more);
+  const list = bare
+    ? HERE_AGENTS.flatMap((id) => providers.find((p) => p.id === id) ?? [])
+    : providers.filter((p) => !p.profile).sort((a, b) => order(a) - order(b));
+  const shown = bare ? list : list.filter((p) => MAIN.includes(p.id) || providerLogin(p).kind !== 'not_installed' || more);
   const hidden = list.length - shown.length;
   // what Continue will use: the one picked, else the default when it can run, else the first that can
   const ready = list.filter(usable);
   const first = ready.find((p) => p.id === defaultId) ?? ready[0];
-  const selected = ready.find((p) => p.id === picked) ?? first;
+  const endpoint = endpoints.find((e) => e.id === picked) ?? (first ? undefined : endpoints[0]);
+  const selected = endpoint ? undefined : ready.find((p) => p.id === picked) ?? first;
   // the first run recommends the one it starts on
-  const suggested = first?.id ?? MAIN[0];
+  const suggested = first?.id ?? list[0]?.id;
 
   // back from signing in (Terminal, the browser): look again, at most every few seconds
   const lastCheck = useRef(0);
@@ -75,7 +100,17 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
     return () => window.removeEventListener('focus', f);
   }, []);
 
+  const withKey = async () => {
+    const modelId = `${endpoint!.providerKey}/${endpoint!.models[0]}`;
+    const s = await call('settings.update', { defaultProviderId: FREE_AGENT_ID, defaultModelId: modelId }, { errorTitle: t('onboarding.agents.saveFailed') });
+    if (!s) return;
+    setState({ settings: s });
+    const first = getState().bots[0];
+    if (first && !(await call('bots.update', { id: first.id, patch: { providerId: FREE_AGENT_ID, modelId } }, { errorTitle: t('onboarding.agents.moveFailed', { name: first.name }) }))) return;
+    onNext();
+  };
   const proceed = async () => {
+    if (endpoint) { setSaving(true); try { await withKey(); } finally { setSaving(false); } return; }
     if (!selected) return onNext();
     setSaving(true);
     try {
@@ -108,16 +143,31 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
       body={body ?? t('onboarding.agents.body')}
       bare={bare}
       onBack={onBack}
-      primary={{ title: t('onboarding.continue'), loading: saving, disabled: !selected, onClick: () => void proceed() }}
-      secondary={!selected ? { title: t('onboarding.skipForNow'), onClick: onSkip } : undefined}
+      primary={{ title: t('onboarding.continue'), loading: saving, disabled: !selected && !endpoint, onClick: () => void proceed() }}
+      secondary={!selected && !endpoint ? { title: t('onboarding.skipForNow'), onClick: onSkip } : undefined}
     >
-      <div className="grid grid-cols-1 gap-2.5 min-[760px]:grid-cols-2">
+      <div className={bare ? 'mx-auto grid w-full max-w-[480px] grid-cols-1 gap-2.5' : 'grid grid-cols-1 gap-2.5 min-[760px]:grid-cols-2'}>
         {shown.map((p) => (
           <AgentCard key={p.id} provider={p} selected={selected?.id === p.id} recommended={p.id === (bare ? suggested : 'claude-code')} onPick={() => setPicked(p.id)} />
         ))}
+        {endpoints.map((e) => (
+          <Card key={e.id} ok selected={endpoint?.id === e.id} onPick={() => setPicked(e.id)} mark={<AddMark mark={e.preset ? { connection: e.preset } : { icon: 'server' }} name={e.name} size={38} />} name={e.name} dot="bg-success" status={`${t('onboarding.agents.ready')} · ${tn('prefs.providers.models', e.models.length)}`} />
+        ))}
       </div>
       {!list.length ? <div className="py-8 text-center text-copy text-muted">{t('onboarding.agents.looking', { thisMachine: machineParams().thisMachine })}</div> : null}
-      <div className="mt-4 flex items-center justify-center gap-1 text-ui text-muted">
+      {bare ? (
+        <div className="mt-4 flex justify-center">
+          <Menu
+            align="center" label={t('onboarding.agents.moreProviders')} className="min-w-[240px]"
+            items={KEY_PRESETS.map((p) => ({ label: p.name, leading: <AddMark mark={{ connection: p.id }} name={p.name} size={22} />, onSelect: () => setKey(p) }))}
+            trigger={(a) => (
+              <button type="button" {...a} className="ab-press flex h-8 items-center gap-1 rounded-full px-3 text-ui text-fg-2 outline-none hover:bg-surface-2 hover:text-fg focus-visible:bg-surface-2 aria-expanded:bg-surface-2 aria-expanded:text-fg">
+                {t('onboarding.agents.moreProviders')} <Icon icon={ChevronDown} size={13} className="text-muted" />
+              </button>
+            )}
+          />
+        </div>
+      ) : <div className="mt-4 flex items-center justify-center gap-1 text-ui text-muted">
         {hidden > 0 ? (
           <button type="button" onClick={() => setMore(true)} className="ab-pill squircle flex items-center gap-1 rounded-control-sm px-2 py-1 hover:text-fg">
             {tn('onboarding.agents.more', hidden)} <Icon icon={ChevronDown} size={13} />
@@ -132,7 +182,8 @@ export function AgentsStep({ onNext, onSkip = onNext, onBack, body, bare }: {
           <Icon icon={RefreshCw} size={12} className={cn(checking && 'animate-spin')} />
           {checking ? t('onboarding.agents.checking') : t('onboarding.agents.checkAgain')}
         </button>
-      </div>
+      </div>}
+      {key ? <KeyDialog preset={key} onClose={() => setKey(null)} /> : null}
     </StepShell>
   );
 }
@@ -147,6 +198,18 @@ function AgentCard({ provider: p, selected, recommended, onPick }: { provider: P
         : v.kind === 'error' ? t('onboarding.agents.cantStart')
           : t('onboarding.agents.notInstalled');
   return (
+    <Card
+      ok={ok} selected={selected} onPick={onPick} mark={<ProviderMark provider={p} size={38} />} name={p.name}
+      tag={recommended ? t('onboarding.agents.recommended') : undefined}
+      dot={ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3'} status={status} title={p.lastError ?? HINTS[p.id]?.() ?? p.description}
+      action={<ProviderActions provider={p} compact />}
+    />
+  );
+}
+
+/** A choice: its mark, its name, how it stands, and the check, or what it needs first (`action`). */
+function Card({ ok, selected, onPick, mark, name, tag, dot, status, title, action }: { ok: boolean; selected: boolean; onPick: () => void; mark: ReactNode; name: string; tag?: string | undefined; dot: string; status: string; title?: string | undefined; action?: ReactNode }) {
+  return (
     <div
       role={ok ? 'radio' : undefined}
       aria-checked={ok ? selected : undefined}
@@ -160,22 +223,22 @@ function AgentCard({ provider: p, selected, recommended, onPick }: { provider: P
         'focus-visible:outline-none',
       )}
     >
-      <ProviderMark provider={p} size={38} />
+      {mark}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 truncate text-copy font-medium text-fg">{p.name}</span>
-          {recommended ? <span className="ab-pill min-w-0 shrink-[999] truncate rounded-[5px] bg-surface-2 px-2 py-px text-tiny font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
+          <span className="min-w-0 truncate text-copy font-medium text-fg">{name}</span>
+          {tag ? <span className="ab-pill min-w-0 shrink-[999] truncate rounded-[5px] bg-surface-2 px-2 py-px text-tiny font-medium text-fg-2">{tag}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
-          <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />
-          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? HINTS[p.id]?.() ?? p.description}>{status}</span>
+          <span className={cn('size-1.5 shrink-0 rounded-full', dot)} />
+          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={title}>{status}</span>
         </div>
       </div>
       {ok ? (
         <TaskCheck checked={selected} />
       ) : (
         // its own buttons don't pick the card
-        <div onClick={(e) => e.stopPropagation()}><ProviderActions provider={p} compact /></div>
+        <div onClick={(e) => e.stopPropagation()}>{action}</div>
       )}
     </div>
   );

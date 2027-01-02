@@ -15,6 +15,7 @@ import { reloadEndpoints, useEndpoints } from './endpoints';
 import { AddMark } from './providerLogos';
 import { buildAddCatalog, isAdded, isLocked, isUnavailable, isWayLocked, planItem, searchAdd, type AddItem, type AgentWay, type Way } from './addCatalog';
 import { LockedMark, useOwnAiLocked } from '../billing/Locked';
+import { HERE_AGENTS, useFewAgents } from './offeredHere';
 import { PlanPane } from '../brain/PlanPane';
 import { loadPlans, usePlans, usePlansHere } from '../brain/planStore';
 import type { Registry } from './RegistryCatalog';
@@ -474,6 +475,21 @@ function WayPane({ way, registry, onDone, actions }: { way: Way; registry: Regis
   return <AgentForm onDone={onDone} actions={actions} />;
 }
 
+/** One provider's key alone (the first run's More providers). */
+export function KeyDialog({ preset, onClose }: { preset: ProviderPreset; onClose: () => void }) {
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
+  const actions: Actions = { at: footer, formId: useId(), onCancel: onClose };
+  return (
+    <Dialog
+      open onClose={onClose} size="md"
+      title={<span className="flex items-center gap-2"><AddMark mark={{ connection: preset.id }} name={preset.name} size={24} />{preset.name}</span>}
+      footer={<div ref={setFooter} className="contents" />}
+    >
+      <EndpointForm type="openai" preset={preset} onDone={onClose} actions={actions} />
+    </Dialog>
+  );
+}
+
 /** `edit`: open straight at a saved model connection; `plan`: at a cloud plan's sign-in; else the list. */
 export function AddDialog({ registry, edit, plan, onClose }: { registry: Registry; edit?: ModelEndpoint; plan?: PlanId; onClose: () => void }) {
   const tr = useT();
@@ -483,7 +499,10 @@ export function AddDialog({ registry, edit, plan, onClose }: { registry: Registr
   const offered = usePlans((s) => s.view?.plans);
   const plans = useMemo(() => (plansHere && offered ? offered.map((p) => p.plan) : undefined), [plansHere, offered]);
   useEffect(() => { if (plansHere) void loadPlans(); }, [plansHere]);
-  const items = useMemo(() => buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans, cloud }), [providers, registry.agents, registry.unavailable, plans, cloud]);
+  const few = useFewAgents();
+  const items = useMemo(() => (few
+    ? buildAddCatalog({ providers: providers.filter((p) => HERE_AGENTS.includes(p.id)), agents: [], unavailable: [], plans, cloud }).filter((i) => i.key !== 'command')
+    : buildAddCatalog({ providers, agents: registry.agents, unavailable: registry.unavailable, plans, cloud })), [few, providers, registry.agents, registry.unavailable, plans, cloud]);
   const [step, setStep] = useState<Step>(() => {
     if (edit) return { kind: 'edit', endpoint: edit };
     const at = plan ? planItem(items, plan) : null;

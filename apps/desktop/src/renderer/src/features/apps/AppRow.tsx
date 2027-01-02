@@ -3,27 +3,35 @@ import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/proto
 import { Check, ChevronDown, Plus, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
+import { keptLogo } from './appLogos';
 import { disconnect, startConnect, useAppsUi } from './appsData';
 import { useT } from '../../lib/i18n';
 
-/** A logo tile (40px in a row, 56 in its sheet): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. `square` keeps its rounded corners in the Round look. */
+/** A logo tile (40px in a row, 56 in its sheet): brand marks sit on white (they're drawn for light backgrounds); no logo, or one still on its way, the initial. `square` keeps its rounded corners in the Round look. */
 export function AppLogo({ toolkit, size = 40, square = false }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number; square?: boolean }) {
-  const [broken, setBroken] = useState(false);
-  const logo = toolkit.logo && !broken ? toolkit.logo : null;
+  const src = toolkit.logo ? keptLogo(toolkit.logo) : null;
+  // what came of this picture, by its address: a tile may get another app's
+  const [came, setCame] = useState<{ src: string; ok: boolean } | null>(null);
+  const at = came?.src === src ? came : null;
+  const logo = src && at?.ok !== false ? src : null;
+  const shown = !!logo && (at?.ok === true || !logo.startsWith('http'));
   return (
     <span
       style={{ width: size, height: size, '--tile-r': `${size / 4}px`, '--tile-k': Math.max(1, size / 40) } as CSSProperties}
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
+        'relative flex shrink-0 items-center justify-center overflow-hidden rounded-(--tile-r) border border-[var(--ab-hairline)]',
         square ? 'squircle' : 'ab-pill',
-        logo ? 'bg-white' : 'bg-surface-2 text-[length:calc(var(--text-lead)*var(--tile-k))] font-medium text-fg-2',
+        shown ? 'bg-white' : 'bg-surface-2 text-[length:calc(var(--text-lead)*var(--tile-k))] font-medium text-fg-2',
       )}
     >
+      {shown ? null : toolkit.name.trim().charAt(0).toUpperCase() || '?'}
       {logo ? (
-        <img src={logo} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} className="size-[66%] object-contain" />
-      ) : (
-        toolkit.name.trim().charAt(0).toUpperCase() || '?'
-      )}
+        <img
+          src={logo} alt="" loading="lazy" decoding="async" draggable={false}
+          onLoad={() => setCame({ src: logo, ok: true })} onError={() => setCame({ src: logo, ok: false })}
+          className={cn('size-[66%] object-contain', !shown && 'absolute opacity-0')}
+        />
+      ) : null}
     </span>
   );
 }

@@ -551,6 +551,7 @@ export const en = {
   'missed.closed': 'AppuBot was closed',
   'missed.asleep': 'Your computer was asleep',
   'missed.run': 'Run in the cloud',
+  'cloud.menu.runBots': 'Run bots in the cloud',
   'missed.never': 'Don’t show again',
   // Bring your bots: the bots of this computer go to the account ({machine} is Mac, PC or computer)
   'bring.title': 'Bring your bots to the cloud',
@@ -1032,6 +1033,7 @@ export const en = {
   'onboarding.agents.more_other': '{count} more',
   'onboarding.agents.checking': 'Checking…',
   'onboarding.agents.checkAgain': 'Check again',
+  'onboarding.agents.moreProviders': 'More providers',
   'onboarding.agents.ready': 'Ready',
   'onboarding.agents.installed': 'Installed',
   'onboarding.agents.signedOut': 'Not signed in',
