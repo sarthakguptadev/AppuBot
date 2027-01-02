@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { HeyAppuDrawEventSchema, type HeyAppuDrawEvent, type HeyAppuDrawFeedback } from '@appubot/protocol';
-import { FlatLogo } from '../../../components/ui';
+import { Logo } from '../../../components/ui';
 import { InkEraser, Trash2 } from '../../../components/ui/icons';
 import { MenuPanel, type MenuItems } from '../../../components/ui/Menu';
 import { placeAt } from '../../../components/ui/contextMenuEvents';
@@ -128,7 +128,7 @@ function Body({ id, place, kind, children }: { id: string; place: { x: number; y
   );
 }
 
-const Mark = ({ size = 14 }: { size?: number }) => <FlatLogo size={size} className="draw-mark" />;
+const Mark = ({ size = 14 }: { size?: number }) => <Logo size={size} className="draw-mark" />;
 
 /** One drawing: its lines, and its words with the mark. */
 function Drawing({ item, hover }: { item: DrawItem; hover: boolean }) {

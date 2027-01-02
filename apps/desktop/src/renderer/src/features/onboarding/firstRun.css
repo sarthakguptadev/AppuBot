@@ -14,9 +14,8 @@
 /* and it doesn't fade off him: he is under it, in the same place */
 html:has(.fr) #start[data-in] { display: none; }
 .fr-gaze { transition: transform 260ms cubic-bezier(.23, 1, .32, 1); }
-/* awake he is round, as in his chat; on his way home he is the app's logo again */
-.fr[data-awake] .appu-body { border-radius: 50%; }
-.fr-pose .appu-body { transition: border-radius 640ms cubic-bezier(.23, 1, .32, 1); }
+/* his fur: the launch's own filter leaves with its logo */
+.fr .appu-body::before { filter: url(#ab-bot-fuzz); }
 .fr-lean, .fr-perk, .fr-eyes, .fr-smile { position: absolute; inset: 0; }
 .fr-lean { transition: transform 420ms cubic-bezier(.23, 1, .32, 1); }
 .fr-perk { transition: transform 340ms cubic-bezier(.34, 1.56, .64, 1); }
@@ -29,7 +28,9 @@ html:has(.fr) #start[data-in] { display: none; }
 .fr:has(.fr-go button:enabled:hover) .fr-eyes { opacity: 0; transform: scaleY(.6); }
 .fr:has(.fr-go button:enabled:hover) .fr-smile { opacity: 1; transform: none; }
 .fr:has(.fr-go button:enabled:active) .fr-perk { transform: translateY(1px) scale(1.05, .95); transition-duration: 120ms; }
-.fr[data-home] .appu-body { border-radius: calc(100% * 8 / 28); transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1); }
+/* on his way home he turns into the logo in his place, as at the launch (web.html) */
+.fr[data-home] .appu-body { border-radius: calc(100% * 8 / 28); background-color: #F28327; transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1), background-color 120ms ease-out; }
+.fr[data-home] .appu-body::before { opacity: 0; transition: opacity 300ms ease-out 100ms; }
 html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
 
 /* the words: the line leads, what is under it follows closer and closer together; leaving, all at once */
@@ -42,5 +43,5 @@ html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
   .fr-cover { transition: opacity 180ms ease-out; }
   .fr-word, .fr-in .fr-word { transform: none; transition: opacity 180ms ease-out; }
   .fr-gaze, .fr-lean, .fr-perk { transform: none !important; }
-  .fr-pose .appu-body, .fr-eyes, .fr-smile { transition: none; }
+  .fr-eyes, .fr-smile { transition: none; }
 }
