@@ -13,8 +13,22 @@ import type { ReleaseNotes } from './whatsNew';
 export const RELEASES: readonly ReleaseNotes[] = [
   {
     version: '2027.102.2',
-    headline: 'A second way to the cloud, and clearer computer warnings',
+    headline: 'A free week for the bots on your computer, and a furry Appu',
     features: [
+      {
+        id: 'week-for-everyone',
+        icon: 'cloud',
+        title: '7 free days in the cloud, for your bots here too',
+        summary: 'Already have bots on this computer? Try them in the cloud for 7 days, no card needed.',
+        description: 'If you already have bots on this computer and haven’t used your free week yet, AppuBot now offers it after you sign in: 7 days in the cloud, no card needed. Nothing moves until you say so, and a bot in a chat app the cloud can’t connect stays here and keeps answering.',
+      },
+      {
+        id: 'furry-appu',
+        icon: 'bot',
+        title: 'Appu is furry, and brings his team',
+        summary: 'Appu is furry from the loading screen on. A new install opens on bots you can pick up and throw.',
+        description: 'Appu is furry everywhere in the app, from the loading screen on. And a new install now opens on a team of bots that fall in and can be picked up and thrown.',
+      },
       {
         id: 'second-way',
         icon: 'globe',
@@ -28,6 +42,20 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Warnings say which computer they mean',
         summary: 'A warning about a full memory or disk names the computer and says what helps there.',
         description: 'The warnings about a full memory, a busy processor or a full disk say which computer they are about, this one, your cloud computer or a server by its name, and what helps there. On a Mac, the one about memory no longer comes up when the memory couldn’t be read properly.',
+      },
+      {
+        id: 'plans-and-credit',
+        icon: 'card',
+        title: 'Plans side by side, and clear words when free use runs out',
+        summary: 'All plans fit in one window, and the chat says what ran out and how to go on.',
+        description: 'Choosing a plan fits in the window, with all the plans side by side. When your free credit, or the free AI for the day, is used up, the chat says so in your language and shows the way to a plan. And if the payment of a plan someone shares with you fails, the app says it is paused.',
+      },
+      {
+        id: 'small-fixes',
+        icon: 'check',
+        title: 'Small fixes',
+        summary: 'Clearer help when ChatGPT refuses a sign-in code, and a sidebar button that is easy to press.',
+        description: 'When ChatGPT refuses a sign-in code, AppuBot says which ChatGPT setting to turn on. On a Mac with the list folded, the sidebar button no longer touches the window buttons.',
       },
     ],
   },
