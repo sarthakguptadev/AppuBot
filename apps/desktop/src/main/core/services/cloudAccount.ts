@@ -834,7 +834,7 @@ export class CloudAccountService {
   /**
    * Starts the browser sign-in: the backend's page (Firebase: Google, Apple, email + password) returns to
    * `appubot://cloud/signed-in?code&state`, which main hands to `finishSignIn` (electron/cloudLinks.ts); PKCE binds the
-   * code to this computer. The page opens at the address that answers (`cloudAddress.ts`), found out first.
+   * code to this computer. The page opens at the address that answers (`cloudAddress.ts`), found out at launch.
    */
   /** `signup`: the page opens on Create account (`mode=signup`) rather than Sign in. */
   async startSignIn(p: { signup?: boolean } = {}): Promise<{ url: string; state: string }> {
@@ -1345,7 +1345,9 @@ export class CloudAccountService {
    * content). How often: see VIEW_FRESH_MS's note. Only on the user's own computer, only with an account.
    */
   startPolling(): void {
-    if (this.polling || this.ctx.deps.cloud || !this.account) return;
+    if (this.polling || this.ctx.deps.cloud) return;
+    // nobody signed in: which address works is found out now, so the sign-in page opens as soon as it is asked for
+    if (!this.account) { void this.address.confirm(); return; }
     this.polling = true;
     void this.readIfOlder(QUICK_FRESH_MS).catch(() => undefined);
     this.schedule();

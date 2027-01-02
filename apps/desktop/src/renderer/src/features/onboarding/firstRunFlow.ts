@@ -4,8 +4,9 @@
  * bots run there; never a guess), where someone who signed in goes, and what a relaunch comes back to. On any other
  * backend the setup from before shows (Onboarding.tsx).
  */
-import type { CloudAccountView } from '@appubot/protocol';
-import { onBrain } from '@appubot/chat-core';
+import type { BrainStatus, CloudAccountView } from '@appubot/protocol';
+import { onBrain, ownPlanWorks, planPaused } from '@appubot/chat-core';
+import { brainOwnView } from '../cloud/cloudView';
 import { cloudStage } from './setupFlow';
 
 /**
@@ -17,6 +18,7 @@ export const UNKNOWN_IS_CLOUD_FIRST = true;
 const SEEN_KEY = 'appubot:cloudFirst';
 const STEP_KEY = 'appubot:firstRun';
 const ASK_KEY = 'appubot:askHeard';
+const PLACE_KEY = 'appubot:firstPlace';
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string | null): void => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* no storage */ } };
@@ -35,6 +37,21 @@ export type FirstStep = 'welcome' | 'local';
 /** a relaunch goes on where it was */
 export const savedFirstStep = (): FirstStep => (read(STEP_KEY) === 'local' ? 'local' : 'welcome');
 export const saveFirstStep = (step: FirstStep | null): void => write(STEP_KEY, step);
+
+/** Where the bots will run, picked under Get started; kept until the first run is done. */
+export type FirstPlace = 'cloud' | 'computer';
+export const savedFirstPlace = (): FirstPlace => (read(PLACE_KEY) === 'computer' ? 'computer' : 'cloud');
+export const saveFirstPlace = (place: FirstPlace | null): void => write(PLACE_KEY, place === 'computer' ? place : null);
+
+/**
+ * Whether someone who picked this computer and signed in stays on it: a new person, whose free week hasn't begun (it
+ * stays theirs to begin later). Anyone with a plan, a team or a week has their bots in the cloud and goes to them. Null
+ * until the account has said.
+ */
+export function newHere(v: CloudAccountView | null | undefined, status: Pick<BrainStatus, 'plan' | 'caps'> | null | undefined): boolean | null {
+  if (!brainOwnView(v) || ownPlanWorks(v) || planPaused(v) || v?.teams?.length || v?.account?.teams?.length) return false;
+  return status ? status.plan === 'free' && status.caps?.cloudEndsAt === null : null;
+}
 
 /** Where they heard of AppuBot is asked once, after the first answer (HeardCard.tsx), of who came in this way. */
 export const heardAsked = (): boolean => read(ASK_KEY) === '1';

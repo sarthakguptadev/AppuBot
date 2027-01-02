@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useT } from '../../lib/i18n';
 import { IS_WEB } from '../../lib/platform';
 import { cloudText, countBadge, onBrain, type ServerSignal } from '@appubot/chat-core';
-import { CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone, Sun } from '../ui/icons';
+import { Cloud, CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone, Sun } from '../ui/icons';
 import { Icon, Menu, Spinner, StatusDot, Tooltip, cn, type MenuItem } from '../ui';
 import { ui, useStore } from '../../lib/store';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -10,6 +10,7 @@ import { startCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { ComputerIcon } from '../../features/cloud/ComputerMenu';
 import { useListed } from '../../features/cloud/listed';
 import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
+import { useWeekOffer } from '../../features/bring/weekOffer';
 import { addCloudComputer, addComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
 import { asleepNow, filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { useServerChecks } from '../../features/cloud/serverCheck';
@@ -66,9 +67,10 @@ function AddComputerIcon() {
  * The computers button's menu: All computers (with two or more), each computer with its icon, its state where it can't
  * answer now (Asleep, Offline, On hold) and a check on the one the list shows, its own things behind the ⋯ at its end
  * (Wake while asleep, Rename, Plan, Devices, Settings: on screen first for the last two), then Add a computer (its dialog, where more are
- * sold) or Add a cloud computer (Billing's plan cards, without a plan of their own).
+ * sold), or without a plan of their own Run bots in the cloud (`runInCloud`: the free week, else the plans), which on a
+ * backend without that cloud is Add a cloud computer (Billing's plan cards).
  */
-export function computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename, t, checking, onePlace = false }: {
+export function computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename, t, checking, onePlace = false, runInCloud }: {
   computers: readonly ComputerEntry[];
   filter: string | null;
   view: Parameters<typeof computerMenuRows>[1];
@@ -81,6 +83,8 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
   checking?: string | null;
   /** the web app: no All, the list shows the place on screen */
   onePlace?: boolean;
+  /** the bots live in the cloud itself there, so what is offered is that and no computer */
+  runInCloud?: (() => void) | undefined;
 }): (MenuItem | 'separator')[] {
   const many = computers.length > 1;
   const pick = (c: ComputerEntry): void => { if (!onePlace) pickFilter(c); else if (!c.current) void pickComputer(c); };
@@ -113,7 +117,7 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
   // the web app's: Settings › Devices' own Add a device, which is our cloud's
   const cloud = onePlace && canAddMore ? computers.find((c) => !c.server) : undefined;
   const addDevice = (): void => { if (cloud) onceOn(cloud, () => onceDevices(() => ui.openSettings('devices', ADD_DEVICE))); };
-  const add: MenuItem[] = canAdd || canAddMore ? [{ label: cloud ? t('devices.add') : cloudText(canAddMore ? 'addAComputer' : 'addComputer'), leading: <AddComputerIcon />, onSelect: cloud ? addDevice : canAddMore ? addComputer : addCloudComputer }] : [];
+  const add: MenuItem[] = canAdd && !canAddMore && runInCloud ? [{ label: t('cloud.menu.runBots'), icon: Cloud, onSelect: runInCloud }] : canAdd || canAddMore ? [{ label: cloud ? t('devices.add') : cloudText(canAddMore ? 'addAComputer' : 'addComputer'), leading: <AddComputerIcon />, onSelect: cloud ? addDevice : canAddMore ? addComputer : addCloudComputer }] : [];
   return [
     ...(many && !onePlace ? [{ label: t('sidebar.allComputers'), icon: MonitorSmartphone, checked: !filter, current: !filter, onSelect: () => pickFilter(null) }, 'separator' as const] : []),
     ...computers.map(row),
@@ -143,13 +147,15 @@ export function ComputerFilter() {
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   const [renaming, setRenaming] = useState<ComputerEntry | null>(null);
   const checking = useServerChecks((s) => s.busy);
+  const itself = useCloud((s) => !IS_WEB && !!s.view?.catalog?.freeCloud);
+  const offer = useWeekOffer();
   // (in the web app an account with no computer yet: only the way to one)
   if (one ? computers.length < 2 : plain || (!computers.length && !canAdd && !canAddMore)) return null;
   const many = computers.length > 1;
   const picked = onePlace ? computers.find((c) => c.current) ?? computers[0] : many ? computers.find((c) => c.key === filter) : computers[0];
   const dot = computers.some((c) => !c.pending && (c.needs || c.warn)) || down;
   const label = checking ? t('shared.server.connecting') : picked ? (onePlace ? picked.name : t('cloud.menu.computer', { name: picked.name })) : many ? t('sidebar.allComputers') : cloudText('addComputer');
-  const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t, checking, onePlace });
+  const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t, checking, onePlace, runInCloud: itself ? offer.open : undefined });
   const rows = renaming ? computerMenuRows(renaming, view, addRefusedAt) : null;
   return (
     <>

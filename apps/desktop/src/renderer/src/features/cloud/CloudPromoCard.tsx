@@ -7,7 +7,7 @@
  * and the chosen background; they bob, the stars twinkle, and the bots cheer when the pointer comes onto the card). Under
  * it the roster's type and the offer as a small filled pill. It opens Billing's plan cards ("Try 3 days for
  * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free); someone whose free week hasn't
- * begun is offered that instead, and the card opens it (`openFreeWeek`). It comes back for them (the owner's calls, 2026-11-17): its ✕
+ * begun is offered that instead, and the card opens it (`useWeekOffer`), signed out after the sign-in. It comes back for them (the owner's calls, 2026-11-17): its ✕
  * (under the pointer) puts it away for a day, `CLOUD_PROMO_SNOOZE_MS` (localStorage `appubot.cloudPromoSnoozedUntil`),
  * and a dismissal for good saved by an older version (`appubot.cloudPromoDismissed`) is ignored. Mock:
  * `?cloud=signed-out` (or any state without a plan of one's own).
@@ -20,11 +20,10 @@ import { CLOUD_PROMO_SNOOZE_MS, cloudPromo, cloudPromoCta, cloudPromoFrom, cloud
 import { ArrowRight, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, contextMenu } from '../../components/ui';
 import { useT } from '../../lib/i18n';
-import { ui, useStore } from '../../lib/store';
+import { useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { useCloudOfferEligible } from './cloudOffer';
-import { useMayStartWeek } from '../brain/week';
-import { openFreeWeek } from '../bring/offer';
+import { useWeekOffer } from '../bring/weekOffer';
 import { useMissed } from '../missed/MissedCard';
 import { useBotsHome } from './oneList';
 import './cloudPromo.css';
@@ -96,10 +95,8 @@ export function CloudPromoCard() {
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const trialPrice = useCloud((s) => trialPriceOf(s.view?.catalog));
   // a free week not begun yet comes before any plan
-  const mayStart = useMayStartWeek();
-  const days = useCloud((s) => s.view?.catalog?.freeCloud?.days);
-  const week = mayStart && !!days;
-  const open = week ? openFreeWeek : () => ui.openPlans();
+  const { days, open } = useWeekOffer();
+  const week = days !== null;
   const cta = week ? t('onboarding.first.start') : cloudPromoCta(trialDays, trialPrice);
   const promo = { ...cloudPromo(), ...(week ? { line: t('onboarding.first.week', { days }) } : {}) };
   const [snoozedUntil, setSnoozedUntil] = useState(snoozedUntilSaved);

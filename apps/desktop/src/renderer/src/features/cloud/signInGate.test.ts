@@ -16,7 +16,7 @@ vi.mock('../../lib/gateway', async (real) => ({
 }));
 const { setState } = await import('../../lib/store');
 const { useCloud } = await import('./cloudAccount');
-const { useSignInGate } = await import('./signInFirst');
+const { staysHere, useSignInGate } = await import('./signInFirst');
 const { SignInGate } = await import('./SignInGate');
 
 const catalog = { plans: [], asOf: 0, requireSignIn: true };
@@ -58,6 +58,20 @@ describe('someone with bots here, signed out', () => {
     expect(host.textContent).toContain('Your bots and chats are on this computer and stay there.');
     expect(button('Sign in')).toBeTruthy();
     expect(button('Contact us')).toBeTruthy();
+  });
+
+  it('someone who picked this computer in the first run is never asked, also after signing in and out', async () => {
+    staysHere(true);
+    await view({ catalog });
+    await open();
+    expect(gate).toBe('open');
+    await view({ signedIn: true, catalog });
+    await view({ catalog });
+    expect(gate).toBe('open');
+    await restart('run-next');
+    await view({ catalog });
+    expect(gate).toBe('open');
+    staysHere(false);
   });
 
   it('logging out asks at once; a session that ended by itself doesn’t', async () => {

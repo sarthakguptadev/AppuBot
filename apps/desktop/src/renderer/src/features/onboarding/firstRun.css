@@ -3,6 +3,8 @@
    transform, an opacity or a clip, as transitions, so each can turn back halfway. */
 /* its one button is his colour */
 .fr { position: fixed; inset: 0; z-index: 89; --ab-accent: #F28327; --color-accent: #F28327; --ab-accent-strong: #D9701A; --color-accent-strong: #D9701A; }
+/* this computer's step: the app isn't under it, and a sign-in or a key opens in a dialog over it */
+.fr[data-step='local'] { z-index: 40; }
 .fr[data-going] { pointer-events: none; }
 .fr-cover { position: absolute; inset: 0; background: var(--ab-content); clip-path: inset(0 0 0 0 round 0); transition: clip-path 580ms cubic-bezier(.45, .1, .25, 1), opacity 300ms ease-out 200ms; }
 .fr[data-going] .fr-cover { opacity: 0; }

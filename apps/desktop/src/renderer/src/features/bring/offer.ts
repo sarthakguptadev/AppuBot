@@ -1,7 +1,8 @@
 /**
  * Bring your bots, offered by itself: once on this computer, to someone whose bots are here while their free week goes
  * on or hasn't begun (its press begins it), whichever of the two is on screen (a plan of their own takes them without
- * asking: auto.ts). It waits until nothing else is open, and counts as shown only once it opened.
+ * asking: auto.ts). Not to someone who picked this computer in the first run, until their week goes on: the sidebar's
+ * cloud card is there for them. It waits until nothing else is open, and counts as shown only once it opened.
  * Settings › Data has it from then on.
  */
 import { useEffect } from 'react';
@@ -10,6 +11,7 @@ import { activeComputer } from '../../lib/gateway';
 import { getState, ui, useStore } from '../../lib/store';
 import { useBrain } from '../brain/brainStore';
 import { useMayStartWeek } from '../brain/week';
+import { useStaysHere } from '../cloud/signInFirst';
 import { useApprovalsOnScreen } from '../chat/approvalsOnScreen';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -52,6 +54,8 @@ export function offerBring(): void {
 export function useBringOffer(): void {
   const may = useMayBring();
   const goes = useCloud((s) => plansTakeBots(s.view));
+  const ahead = useMayStartWeek();
+  const stays = useStaysHere((s) => s.on) && ahead;
   // brought back by the person: they know the way
   const back = useBroughtBack((s) => s.account);
   const cameBack = useCloud((s) => !!back && back === s.view?.account?.id);
@@ -59,7 +63,7 @@ export function useBringOffer(): void {
   const asking = useApprovalsOnScreen();
   const inFront = useInFront();
   const free = useStore((s) => s.hydrated && s.modal === null && s.settingsSection === null && s.quitPrompt === null && s.voiceMode === null);
-  const now = may && !goes && !cameBack && free && inFront && !dialog && !asking;
+  const now = may && !goes && !stays && !cameBack && free && inFront && !dialog && !asking;
   useEffect(() => {
     if (!now || bringOffered()) return undefined;
     const t = window.setTimeout(offerBring, DELAY_MS);

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudCatalog, Message } from '@appubot/protocol';
 import { LOCALES, setLocale, t } from '@appubot/chat-core';
 import { mockCloudView } from '../../dev/mockCloud';
-import { cloudFirst, entryOf, rememberCloudFirst, rememberedCloudFirst, savedFirstStep, saveFirstStep, saysCloudFirst } from './firstRunFlow';
+import { cloudFirst, entryOf, newHere, rememberCloudFirst, rememberedCloudFirst, savedFirstStep, saveFirstStep, saysCloudFirst } from './firstRunFlow';
 import { answered } from './HeardCard';
 
 const kept = new Map<string, string>();
@@ -47,6 +47,18 @@ describe('which first run shows', () => {
     expect(savedFirstStep()).toBe('local');
     saveFirstStep(null);
     expect(savedFirstStep()).toBe('welcome');
+  });
+});
+
+describe('this computer picked, and signed in', () => {
+  const status = (endsAt: number | null, plan = 'free') => ({ plan, caps: { cloudEndsAt: endsAt } }) as unknown as Parameters<typeof newHere>[1];
+  it('stays for a new person, and waits for the account to say', () => {
+    expect(newHere(own(), null)).toBeNull();
+    expect(newHere(own(), status(null))).toBe(true);
+  });
+  it('goes to the bots of someone whose week has begun, or with a plan', () => {
+    expect(newHere(own(), status(500))).toBe(false);
+    expect(newHere(own(), status(null, 'pro'))).toBe(false);
   });
 });
 

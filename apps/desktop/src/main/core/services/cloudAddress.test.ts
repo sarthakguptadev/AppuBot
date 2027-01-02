@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ACCOUNT_URL, LEGACY_ACCOUNT_URL } from '@appubot/protocol';
-import { CHECK_AGAIN_MS, CloudAddress, mayGoAgain } from './cloudAddress';
+import { CHECK_AGAIN_MS, CloudAddress, WORKS_FOR_MS, mayGoAgain } from './cloudAddress';
 import { silentLogger } from '../util';
 
 const connectFailed = () => new TypeError('fetch failed', { cause: Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' }) });
@@ -117,6 +117,42 @@ describe('the address in use', () => {
     await expect(r.a.fetch('https://account-staging.appubot.com/v1/overview')).rejects.toThrow();
     expect(r.sent).toEqual(['GET https://account-staging.appubot.com/v1/overview']);
     expect(r.a.now).toBe('https://account-staging.appubot.com');
+  });
+});
+
+describe('before a page opens in the browser', () => {
+  function counted() {
+    const net = { first: true, second: true };
+    const asked: string[] = [];
+    const fetch = (async (input: string) => {
+      asked.push(input);
+      if (!(input.startsWith(ACCOUNT_URL) ? net.first : net.second)) throw connectFailed();
+      return new Response('{}');
+    }) as unknown as typeof globalThis.fetch;
+    return { net, asked, a: new CloudAddress({ first: ACCOUNT_URL, second: LEGACY_ACCOUNT_URL, file: join(dir, 'c.json'), fetch, log: silentLogger }) };
+  }
+
+  it('an address that answered lately is not asked again, and two askers share one question', async () => {
+    const { a, asked } = counted();
+    await Promise.all([a.confirm(), a.confirm()]);
+    await a.confirm();
+    expect(asked).toHaveLength(1);
+    now += WORKS_FOR_MS;
+    await a.confirm();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('any answer counts, and a failed request makes it ask again', async () => {
+    const { a, net, asked } = counted();
+    await a.fetch(read);
+    await a.confirm();
+    expect(asked).toEqual([read]);
+    net.first = net.second = false;
+    await expect(a.fetch(read)).rejects.toThrow();
+    net.second = true;
+    now += CHECK_AGAIN_MS;
+    await a.confirm();
+    expect(a.now).toBe(LEGACY_ACCOUNT_URL);
   });
 });
 

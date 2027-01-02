@@ -20,6 +20,8 @@ const ASK_PATH = '/v1/billing/catalog';
 export const ANSWER_MS = 5_000;
 /** addresses just compared aren't compared again for this long */
 export const CHECK_AGAIN_MS = 10_000;
+/** an address that answered this lately, and failed nothing since, is taken to work: a page opens there at once */
+export const WORKS_FOR_MS = 30 * 60_000;
 /** a request its caller gave up on after this long says something about the network */
 export const SLOW_MS = 4_000;
 
@@ -42,6 +44,9 @@ export class CloudAddress {
   private blocks = false;
   private checking: Promise<void> | null = null;
   private checkedAt = -Infinity;
+  private confirming: Promise<void> | null = null;
+  /** when the address in use last answered; -Infinity after a request to it failed */
+  private answeredAt = -Infinity;
 
   constructor(private deps: CloudAddressDeps) {
     this.onSecond = !!deps.second && existsSync(deps.file) && readKept(deps.file) === deps.second;
@@ -79,8 +84,10 @@ export class CloudAddress {
     try {
       const res = await this.f(`${at}${path}`, init);
       this.setBlocked(false);
+      if (this.now === at) this.answeredAt = Date.now();
       return res;
     } catch (e) {
+      if (!init?.signal?.aborted || Date.now() - since >= SLOW_MS) this.answeredAt = -Infinity;
       if (init?.signal?.aborted) {
         if (Date.now() - since >= SLOW_MS) void this.check();
         throw e;
@@ -91,10 +98,15 @@ export class CloudAddress {
     }
   };
 
-  /** Before a page is opened in the browser, which can't change address by itself: the one in use answers now. */
-  async confirm(): Promise<void> {
-    if (!this.deps.second) return;
-    if (await this.answers(`${this.now}${ASK_PATH}`)) this.setBlocked(false);
+  /** Before a page is opened in the browser, which can't change address by itself: the one in use answers. Asked only where it isn't known to (`WORKS_FOR_MS`): the person is waiting. */
+  confirm(): Promise<void> {
+    if (!this.deps.second || Date.now() - this.answeredAt < WORKS_FOR_MS) return Promise.resolve();
+    this.confirming ??= this.ask().finally(() => { this.confirming = null; });
+    return this.confirming;
+  }
+
+  private async ask(): Promise<void> {
+    if (await this.answers(`${this.now}${ASK_PATH}`)) { this.setBlocked(false); this.answeredAt = Date.now(); }
     else await this.check();
   }
 
@@ -113,6 +125,7 @@ export class CloudAddress {
     else if (await second) this.use(true);
     else { this.setBlocked(await this.answers(VERSION_POLICY_URL)); return; }
     this.setBlocked(false);
+    this.answeredAt = Date.now();
   }
 
   private async answers(url: string): Promise<boolean> {

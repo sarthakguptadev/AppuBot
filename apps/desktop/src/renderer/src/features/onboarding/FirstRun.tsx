@@ -9,13 +9,14 @@ import { activeComputer, localGateway } from '../../lib/gateway';
 import { machineParams, useT } from '../../lib/i18n';
 import { getState, setState, useStore, type AppState } from '../../lib/store';
 import { flightMoves, whenStarted } from '../../web/startScreen';
-import { useBrain, weekAhead } from '../brain/brainStore';
+import { loadBrain, useBrain, weekAhead } from '../brain/brainStore';
 import { loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
+import { staysHere } from '../cloud/signInFirst';
 import { markCloudWelcomed } from '../cloud/CloudWelcome';
 import { markWhatsNewSeen } from '../whatsNew/WhatsNew';
 import { AgentsStep } from './AgentsStep';
-import { askHeard, entryOf, saveFirstStep, savedFirstStep, type FirstStep } from './firstRunFlow';
+import { askHeard, entryOf, newHere, saveFirstPlace, saveFirstStep, savedFirstPlace, savedFirstStep, type FirstPlace, type FirstStep } from './firstRunFlow';
 import { HELLO, type Pose, type WelcomeLook } from './Hello';
 import { useReducedMotion } from './mocks';
 import { Playground } from './Playground';
@@ -58,8 +59,8 @@ function useWindowSize(): { w: number; h: number } {
 
 /**
  * The first run where the bots live in the cloud (firstRunFlow.ts): the welcome, then the browser's sign-in, then the
- * person's bots, with nothing in between. Using only this computer is the quiet way: the AI its bots run on, then the
- * chat. It lies over the app until what opens is there; then the welcome's own page draws in to the chat's place while
+ * person's bots, with nothing in between. With This computer picked under the button the sign-in comes too, but
+ * they can go on without it: then the AI its bots run on and the chat, where what comes with a plan is there and locked (billing/Locked.tsx). It lies over the app until what opens is there; then the welcome's own page draws in to the chat's place while
  * Appu goes to his over the rail, and the app under it takes clicks and keys from that moment.
  */
 export function FirstRun({ leaving, onGone, onSetup }: {
@@ -76,6 +77,9 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   const view = useCloud((s) => s.view);
   const busy = useCloud((s) => !!s.busy.signIn);
   const [step, setStep] = useState<FirstStep>(savedFirstStep);
+  const [place, setPlace] = useState<FirstPlace>(savedFirstPlace);
+  // signed in and back from this computer's step: the next press goes on
+  const [held, setHeld] = useState(false);
   const [started, setStarted] = useState(false);
   const [asked, setAsked] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -111,7 +115,15 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   const signedInAt = useRef(0);
   if (!signedIn) signedInAt.current = 0;
   else if (!signedInAt.current) signedInAt.current = Date.now();
-  const entry = view?.signedIn ? entryOf(view, signedInAt.current) : null;
+  const local = step === 'local';
+  const account = view?.signedIn && !local && !held ? entryOf(view, signedInAt.current) : null;
+  const status = useBrain((s) => s.view?.status);
+  const stays = place === 'computer' && account?.to === 'open' ? newHere(view, status) : false;
+  const entry = stays === false ? account : { to: 'wait' as const };
+  useEffect(() => {
+    if (stays === null) void loadBrain(true);
+    else if (stays && !leaving) toLocal(true);
+  }, [stays, leaving]);
   const opening = useRef(false);
   const enter = useCallback(async (team?: string) => {
     if (opening.current) return;
@@ -126,6 +138,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     if (activeComputer() !== 'cloud') { askHeard(false); setFailed(true); return; }
     track('onboarding_completed', { agent: analyticsAgent(getState().settings?.defaultProviderId), skipped_steps: 0 });
     saveFirstStep(null);
+    saveFirstPlace(null);
     void localGateway().call('settings.update', { onboarded: true }).catch(() => undefined);
   }, []);
   useEffect(() => {
@@ -136,7 +149,14 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     return () => clearTimeout(timer);
   }, [entry?.to, entry?.to === 'open' ? entry.team : undefined, leaving, failed, enter, onSetup]);
 
-  const start = async () => { if (await signInToCloud({ signup: true })) setAsked(true); };
+  const pick = (to: FirstPlace) => { setPlace(to); saveFirstPlace(to); };
+  const toLocal = (on: boolean) => { staysHere(on); setStep(on ? 'local' : 'welcome'); };
+  const start = async () => {
+    if (signedIn) { setHeld(false); return; }
+    // no connection: this computer needs none
+    if (place === 'computer' && !view?.catalog) { toLocal(true); return; }
+    if (await signInToCloud({ signup: true })) setAsked(true);
+  };
   const retry = async () => {
     setRetrying(true);
     await loadCloud(true);
@@ -151,6 +171,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     track('onboarding_completed', { agent: analyticsAgent(s.defaultProviderId), skipped_steps: 0 });
     askHeard(true);
     saveFirstStep(null);
+    saveFirstPlace(null);
     setState({ settings: s });
   };
 
@@ -158,7 +179,8 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   const here = useCloudLink((s) => s.computer === 'local' || s.ready || s.cached);
   const chat = useStore(chatIsIn);
   // opening the app starts the free week, which says whose bots the list shows
-  const ahead = useBrain((s) => weekAhead(s.view?.status));
+  const inCloud = useCloudLink((s) => s.computer === 'cloud');
+  const ahead = useBrain((s) => inCloud && weekAhead(s.view?.status));
   useEffect(() => {
     if (!leaving || going) return undefined;
     if (here && chat && !ahead) { setGoing(true); return undefined; }
@@ -171,7 +193,6 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   const cover = useRef<HTMLDivElement>(null);
   const logo = useRef<HTMLDivElement>(null);
   const [home, setHome] = useState<Pose | null>(null);
-  const local = step === 'local' && !signedIn;
   useLayoutEffect(() => {
     if (!going) return undefined;
     const still = reduced || document.hidden;
@@ -196,10 +217,13 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   }, [going]);
 
   /* ---------- Appu ---------- */
-  const offline = failed || (!view?.catalog && !signedIn);
-  const inside = leaving || (signedIn && !failed);
+  // this computer needs no connection
+  const offline = failed || (place === 'cloud' && !view?.catalog && !signedIn);
+  // the sign-in is open in the browser
+  const out = !signedIn && (asked || !!view?.signingIn);
+  const inside = leaving || (signedIn && !failed && !local && !held);
   const ready = started && !inside && !local;
-  // first they fall in, then the page speaks; from then on the words are there at once (back from Use only on this computer)
+  // first they fall in, then the page speaks; from then on the words are there at once (back from this computer's step)
   const [landed, setLanded] = useState(!WELCOME.team);
   const onLanded = useCallback(() => setLanded(true), []);
   const words = ready && landed;
@@ -255,22 +279,22 @@ export function FirstRun({ leaving, onGone, onSetup }: {
 
   const { Words } = WELCOME;
   return (
-    <div ref={root} className="fr" data-going={going || undefined} aria-busy={inside || undefined}>
+    <div ref={root} className="fr" data-going={going || undefined} data-step={local && !leaving ? 'local' : undefined} aria-busy={inside || undefined}>
       {leaving ? null : <StartDone alone />}
       <div ref={cover} className="fr-cover" />
       {going ? null : <div className="drag absolute inset-x-0 top-0 h-12" />}
       {local ? (
         <div className={`absolute inset-0 flex flex-col ${started && !leaving ? 'fr-in' : ''}`} inert={leaving}>
           <div className="fr-word flex min-h-0 flex-1 flex-col">
-            <AgentsStep bare body={t('onboarding.first.localOnly', machineParams())} onNext={() => void finishLocal()} onBack={() => setStep('welcome')} />
+            <AgentsStep bare body={t('onboarding.first.localOnly', machineParams())} onNext={() => void finishLocal()} onBack={() => { setHeld(signedIn); toLocal(false); }} />
           </div>
         </div>
       ) : (
         <div className="contents" onPointerOver={over}>
           <Words
-            shown={words} w={w} h={h} phase={offline ? 'offline' : asked || view?.signingIn ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
+            shown={words} w={w} h={h} phase={offline ? 'offline' : out ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
             onStart={() => void start()} onRetry={() => void retry()}
-            onLocal={view?.catalog?.requireSignIn ? undefined : () => setStep('local')}
+            place={place} onPlace={pick} onSkip={place === 'computer' && !signedIn && (out || view?.error) ? () => toLocal(true) : undefined}
           />
         </div>
       )}

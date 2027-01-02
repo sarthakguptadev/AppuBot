@@ -1,5 +1,5 @@
 /**
- * Setup's parts: the top row (a round Back on the left, the stage dots in the middle, Skip on the right), a display
+ * Setup's parts: the top row (Back on the left, in line with the window's buttons, the stage dots in the middle, Skip on the right), a display
  * headline and one plain line, the page's one clear action (a wide button in AppuBot's orange) with a quiet second one
  * under it. Every step is drawn from these, so they all sit in the same places.
  */
@@ -14,8 +14,8 @@ import { PHASES, phaseOf, type OnboardingStep } from './setupFlow';
 export const StepContext = createContext<OnboardingStep>('welcome');
 
 /** clear of macOS's traffic lights on the left; Windows and Linux have their window buttons on the right */
-const LEFT = MAC_WINDOW ? 'left-[92px]' : 'left-5';
-const RIGHT = IS_MAC || IS_WEB ? 'right-5' : 'right-[150px]';
+const LEFT = MAC_WINDOW ? 'left-[84px]' : 'left-4';
+export const RIGHT = IS_MAC || IS_WEB ? 'right-5' : 'right-[150px]';
 
 /** The stage dots: the current one a short capsule, the ones already done in muted text, the rest faint. */
 export function PageDots({ index, count }: { index: number; count: number }) {
@@ -40,7 +40,7 @@ export function TopBar({ onBack, center, right }: { onBack?: () => void; center?
       {onBack ? (
         <button
           type="button" onClick={onBack} aria-label={t('common.back')}
-          className={cn('ab-press no-drag absolute top-3 flex size-10 items-center justify-center rounded-full bg-surface-2 text-fg hover:bg-surface-3 focus-visible:outline-none', LEFT)}
+          className={cn('ab-press no-drag absolute top-[9px] flex size-8 items-center justify-center rounded-full text-fg-2 outline-none hover:bg-surface-2 hover:text-fg focus-visible:bg-surface-2 focus-visible:text-fg', LEFT)}
         >
           <Icon icon={ArrowLeft} size={18} />
         </button>
