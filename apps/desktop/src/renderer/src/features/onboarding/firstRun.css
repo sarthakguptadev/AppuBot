@@ -11,10 +11,10 @@
 .fr[data-going] .fr-pose { transition: transform 580ms cubic-bezier(.45, .1, .25, 1), opacity 240ms ease-out; }
 /* in the heap its frames move him */
 .fr .fr-pose[data-team] { transition: none; }
-/* and he is made of what they are (chat-core BOT_FILTERS) */
-.fr-pose .appu-body { transition: border-radius 640ms cubic-bezier(.23, 1, .32, 1), background-color 200ms ease-out; }
+/* and he is made of what they are (chat-core BOT_FILTERS), over his own colour, which goes last and is back first: he is never see-through */
+.fr-pose .appu-body { transition: border-radius 640ms cubic-bezier(.23, 1, .32, 1); }
 .fr-pose .appu-body::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#FF9638, #F26F0C); filter: url(#ab-bot-fuzz); opacity: 0; transition: opacity 320ms ease-out; }
-.fr-pose[data-team] .appu-body { background-color: transparent; transition-delay: 0ms, 320ms; }
+.fr-pose[data-team] .appu-body { background-color: transparent; transition: border-radius 640ms cubic-bezier(.23, 1, .32, 1), background-color 200ms ease-out 320ms; }
 .fr-pose[data-team] .appu-body::before { opacity: 1; }
 /* he is here already: the launch's logo made the entrance */
 .fr-pose .appu .appu-in { animation: none; }
@@ -49,5 +49,5 @@ html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
   .fr-cover { transition: opacity 180ms ease-out; }
   .fr-word, .fr-in .fr-word { transform: none; transition: opacity 180ms ease-out; }
   .fr-gaze, .fr-lean, .fr-perk { transform: none !important; }
-  .fr-pose .appu-body, .fr-pose .appu-body::before, .fr-eyes, .fr-smile { transition: none; }
+  .fr .fr-pose .appu-body, .fr-pose .appu-body::before, .fr-eyes, .fr-smile { transition: none; }
 }

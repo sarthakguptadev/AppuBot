@@ -32,6 +32,7 @@ const LINES: [string, RegExp, string][] = [
   ['features/chat/MermaidDiagram.tsx', /themeVariables/, "a diagram's own text, drawn as one picture"],
   ['features/workflows/TextBox.tsx', /x\.size/, 'a size the person picked'],
   ['features/workflows/Note.tsx', /fontSize: px/, "a note's text fits its box"],
+  ['features/onboarding/firstRun.css', /^\.fr-title /, "the first screen's line, as large as its window lets it be"],
   ['components/layout/narrow.css', /\.wf-status \{ font-size: 0;/, 'the words are hidden, the dot stays'],
 ];
 
