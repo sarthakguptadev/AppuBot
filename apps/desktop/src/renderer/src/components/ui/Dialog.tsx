@@ -109,6 +109,8 @@ export interface DialogProps {
   hideClose?: boolean;
   /** a control in the header, between the title and Close */
   headerAction?: ReactNode;
+  /** a click beside it doesn't close it: what it shows is under way, and closing calls that off */
+  stay?: boolean;
   /** the dialog's name for screen readers when it shows no title (the command palette) */
   label?: string;
   /** on screen in the frame it opens, with no entrance: what a shortcut opens many times a day (the command palette) */
@@ -120,7 +122,7 @@ export interface DialogProps {
   step?: string;
 }
 
-function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant, step }: Omit<DialogProps, 'open'>) {
+function Panel({ onClose, onBack, title, description, children, footer, size = 'md', className, bodyClassName, hideClose, headerAction, label, instant, step, stay }: Omit<DialogProps, 'open'>) {
   const id = useId();
   const said = useSpot('layer');
   const settingsSize = useSettingsSize();
@@ -204,7 +206,7 @@ function Panel({ onClose, onBack, title, description, children, footer, size = '
 
   return (
     <div ref={root} className={cn('fixed inset-0 z-50 flex items-center justify-center p-6', settingsSize)}>
-      <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', DIALOG_BACKDROP)} onMouseDown={onClose} />
+      <div data-leave="scrim" className={cn(!instant && 'ab-scrim', 'absolute inset-0', DIALOG_BACKDROP)} onMouseDown={stay ? undefined : onClose} />
       <div
         ref={ref}
         {...said.here}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { providerBase, type AuthMethod, type DeviceLogin, type Provider } from '@appubot/protocol';
-import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
+import { deviceSignIn, planOfAgentId, providerLogin, signsInHere } from '@appubot/chat-core';
 import { AlertCircle, Check, ExternalLink, KeyRound, LogIn, Monitor, Terminal } from '../../components/ui/icons';
 import { Button, CopyBlock, CopyButton, Dialog, FIELD_HINT, Field, Icon, Input, Menu, STEP_BLOCK, Spinner, cn, useCopy, type ButtonVariant, type MenuItem } from '../../components/ui';
 import { errorMessage, gateway, rpc } from '../../lib/gateway';
@@ -12,6 +13,7 @@ import { pushToast, setState, useStore } from '../../lib/store';
 import { pushDone } from '../../lib/done';
 import { ProviderMark } from '../providers/providerLogos';
 import { useBrainComputer } from '../brain/brainSandbox';
+import { SignInSteps } from '../brain/SignInSteps';
 import { cloudClientIfAny, useCloudLink } from './cloudClient';
 import { openBotComputer } from '../brain/SandboxList';
 import { cloudWords } from './cloudWords';
@@ -123,7 +125,8 @@ function ClaudeTokenDialog({ provider: p, onClose }: { provider: Provider; onClo
  *   the cloud computer hands to the agent; nothing to copy. Where that can't run (the port is busy here, an older main)
  *   the page's last address is pasted instead, or Claude's code;
  * - Codex's (and Copilot's) link and one-time code to approve on any device;
- * - a link and a code pasted back (Claude Code's other way).
+ * - a link and a code pasted back (Claude Code's other way);
+ * - on the account's own cloud, where signing in connects the agent's AI plan: that plan's numbered steps, there at once.
  * Closing cancels a login still waiting.
  *
  * `here`: the same dialog for this computer's own agents (Settings › Agents, `SignInDialog`), with no terminal: the
@@ -147,6 +150,8 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
   const [relay, setRelay] = useState<{ state: 'open' | 'finishing' | 'failed'; message?: string } | null>(null);
   /** the person asked for the code or address route instead of the browser */
   const [manual, setManual] = useState(false);
+  /** the dialog's row of buttons, which the steps fill */
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   const started = useRef(false);
   /** the dialog was closed: a sign-in that starts after that is called off at once */
   const closed = useRef(false);
@@ -210,16 +215,16 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
     onClose();
   };
   /** the code Claude's page shows, or the address a sign-in page ended on */
-  const send = async () => {
-    const text = pasted.trim();
-    if (!text || sending) return;
+  const send = async (text = pasted.trim()): Promise<boolean> => {
+    if (!text || sending) return false;
     setSending(true);
     setError(undefined);
     try {
       const address = /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\])[:/]/i.test(text);
       setLogin(await rpc(address ? 'providers.deviceLogin.finish' : 'providers.deviceLogin.code', address ? { id: p.id, url: text } : { id: p.id, code: text }));
       setPasted('');
-    } catch (e) { setError(errorMessage(e)); }
+      return true;
+    } catch (e) { setError(errorMessage(e)); return false; }
     finally { setSending(false); }
   };
   const failed = login?.state === 'failed' || (!!error && !login);
@@ -227,8 +232,9 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
   const browser = !!way && canRelay && !manual && relay?.state !== 'failed';
   // otherwise: the link and its code, Claude's code pasted back, or the address the page ended on
   const pasteWhat = login?.prompt ? 'code' : way ? 'address' : null;
+  const plan = starts && !way ? planOfAgentId(p.id) : undefined;
   const link = (pasteWhat === 'code' ? login?.url : undefined) ?? way?.url ?? login?.url;
-  const shows = login?.state === 'done' ? 'done' : failed ? 'failed' : browser ? 'browser' : login?.url || way ? 'link' : silent ? 'silent' : 'asking';
+  const shows = login?.state === 'done' ? 'done' : failed ? 'failed' : browser ? 'browser' : plan ? 'steps' : login?.url || way ? 'link' : silent ? 'silent' : 'asking';
   const waits = shows === 'browser' ? (relay?.state === 'finishing' || login?.message ? cloudWords('cloud.agents.finishing') : t('cloud.agents.waitingBrowser'))
     : shows === 'link' && !pasteWhat ? t('cloud.agents.waitingApprove')
     : shows === 'asking' ? t('cloud.agents.asking', { name: p.name }) : null;
@@ -239,14 +245,15 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
       onClose={close}
       size="md"
       title={<span className="flex items-center gap-3"><ProviderMark provider={p} size={32} />{t('cloud.agents.signInTo', { name: p.name })}</span>}
-      description={browser
+      stay={shows === 'steps' || shows === 'browser'}
+      description={shows === 'steps' ? undefined : browser
         ? cloudWords('cloud.agents.desc.browser', { thisMachine })
         : here && pasteWhat === 'code' ? t('cloud.agents.desc.hereCode', { name: p.name })
         : pasteWhat === 'code' ? t('cloud.agents.desc.code')
           : pasteWhat === 'address' ? t('cloud.agents.desc.address')
             : t('cloud.agents.desc.device')}
       step={shows}
-      footer={(
+      footer={shows === 'steps' ? <div ref={setFoot} className="contents" /> : (
         <div className="flex w-full items-center gap-4 max-sm:flex-col max-sm:items-stretch">
           {waits ? <p role="status" className="flex min-w-0 flex-1 items-start gap-2.5 text-ui text-muted"><Spinner size={14} className="mt-0.5" /><span className="min-w-0">{waits}</span></p> : <span className="flex-1 max-sm:hidden" />}
           <div className="flex shrink-0 items-center justify-end gap-2">
@@ -280,6 +287,12 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
           <Icon icon={AlertCircle} size={16} className="shrink-0 text-danger" />
           <p className="selectable min-w-0 text-ui text-fg [overflow-wrap:anywhere]">{error ?? login?.message ?? t('cloud.agents.didntStart', { name: p.name })}</p>
         </div>
+      ) : shows === 'steps' ? (
+        <SignInSteps
+          shown={{ plan: plan!, url: login?.url, code: login?.code, codeBack: !!login?.prompt, refused: error ?? login?.message, sending }}
+          onSend={send}
+          bottom={(go) => (foot ? createPortal(<><Button variant="ghost" onClick={close}>{t('common.cancel')}</Button>{go}</>, foot) : null)}
+        />
       ) : shows === 'browser' ? (
         <button type="button" className={QUIET_LINK} onClick={() => { if (relayed.current !== null) void native().authRelayCancel?.(relayed.current).catch(() => undefined); setManual(true); }}>{login?.prompt ? t('cloud.agents.useCode') : t('cloud.agents.pasteAddress')}</button>
       ) : shows === 'link' ? (
@@ -306,7 +319,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
       ) : (
         <div aria-hidden className={cn(STEP_BLOCK, 'bg-surface-2')}><span className="ab-skeleton h-2.5 w-2/5 rounded-full bg-surface-3" /></div>
       )}
-      {error && login && shows !== 'failed' ? <p role="alert" className="selectable mt-3 text-ui text-danger">{error}</p> : null}
+      {error && login && shows !== 'failed' && shows !== 'steps' ? <p role="alert" className="selectable mt-3 text-ui text-danger">{error}</p> : null}
       {others.length && login?.state !== 'done' ? (
         <p className="mt-4 text-note text-muted">
           {t('cloud.agents.or')}{' '}

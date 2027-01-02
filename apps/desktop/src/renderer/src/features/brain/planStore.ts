@@ -26,6 +26,8 @@ export interface PlanStore {
   error?: string;
   /** the sign-in in progress or just ended, by plan */
   signIn: PlanSignIn | null;
+  /** the plan whose sign-in was asked for, until it is answered */
+  starting: PlanId | null;
   /** a call in flight, by plan */
   busy: Partial<Record<PlanId, true>>;
   /** the plan's last refusal (a code not taken, too many sign-ins), by plan */
@@ -34,7 +36,7 @@ export interface PlanStore {
   openAt: PlanId | null;
 }
 
-export const usePlans = create<PlanStore>()(() => ({ view: null, signIn: null, busy: {}, failed: {}, openAt: null }));
+export const usePlans = create<PlanStore>()(() => ({ view: null, signIn: null, starting: null, busy: {}, failed: {}, openAt: null }));
 
 /** The AI plans can be connected here: the account's brain is on, in the desktop app or a tab, or that of a plan someone shares with the person, where their own plans run their bots too. */
 export function usePlansHere(): boolean {
@@ -107,17 +109,32 @@ async function finished(s: PlanSignIn): Promise<void> {
   }
 }
 
-/** Starts a plan's sign-in: its link and code show, followed until it ends. */
+/** the last one asked for: called off, its answer is for nobody */
+let asked = 0;
+/** what was asked before is over first: a plan's second sign-in would be answered with its first, still being called off */
+let before: Promise<unknown> = Promise.resolve();
+
+/** Starts a plan's sign-in: its steps show at once, its link and code when they come, followed until it ends. */
 export async function signInPlan(plan: PlanId): Promise<void> {
+  const me = ++asked;
+  polling = null;
+  usePlans.setState({ starting: plan, signIn: null });
   setBusy(plan, true);
   setFailed(plan, undefined);
+  const run = before.then(async () => {
+    if (me !== asked) return;
+    const { signIn } = await brainCall('brain.planSignIn', { plan });
+    if (!signIn) return;
+    if (me === asked) follow(signIn);
+    else if (!ended(signIn)) await brainCall('brain.planSignInCancel', { id: signIn.id });
+  });
+  before = run.catch(() => undefined);
   try {
-    const r = await brainCall('brain.planSignIn', { plan });
-    if (r.signIn) follow(r.signIn);
+    await run;
   } catch (e) {
-    if (!openedPlans(e)) setFailed(plan, errorMessage(e));
+    if (me === asked && !openedPlans(e)) setFailed(plan, errorMessage(e));
   } finally {
-    setBusy(plan, false);
+    if (me === asked) { usePlans.setState({ starting: null }); setBusy(plan, false); }
   }
 }
 
@@ -137,15 +154,14 @@ export async function sendPlanCode(s: PlanSignIn, code: string): Promise<boolean
   }
 }
 
-export async function cancelPlanSignIn(): Promise<void> {
-  const s = usePlans.getState().signIn;
-  if (!s || ended(s)) return;
+/** Calls the sign-in off: gone here at once, and behind it at the backend, one that is still being started included. */
+export function cancelPlanSignIn(): void {
+  const { signIn: s, starting } = usePlans.getState();
+  asked++;
   polling = null;
-  try {
-    usePlans.setState({ signIn: await brainCall('brain.planSignInCancel', { id: s.id }) });
-  } catch {
-    usePlans.setState({ signIn: null });
-  }
+  usePlans.setState({ signIn: null, starting: null });
+  if (starting) setBusy(starting, false);
+  if (s && !ended(s)) before = before.then(() => brainCall('brain.planSignInCancel', { id: s.id })).catch(() => undefined);
 }
 
 export async function disconnectPlan(plan: PlanId): Promise<void> {
@@ -168,7 +184,7 @@ export async function disconnectPlan(plan: PlanId): Promise<void> {
 export function watchPlanNotices(): () => void {
   // the brain gone (the switch off, signed out): nothing of the plans stays
   const offBrain = useBrain.subscribe((now, before) => {
-    if (before.view?.on && !now.view?.on) { polling = null; usePlans.setState({ view: null, error: undefined, signIn: null, busy: {}, failed: {}, openAt: null }); }
+    if (before.view?.on && !now.view?.on) { polling = null; usePlans.setState({ view: null, error: undefined, signIn: null, starting: null, busy: {}, failed: {}, openAt: null }); }
   });
   const offNotices = onBrainNotice((n) => {
     if (n.code !== 'plan_reconnect' || !n.plan) return;

@@ -87,6 +87,25 @@ export type PlansView = z.infer<typeof PlansViewSchema>;
 export const PlanSignInCodeSchema = z.object({ code: z.string().trim().min(1).max(1000) });
 export type PlanSignInCode = z.infer<typeof PlanSignInCodeSchema>;
 
+/** why what was pasted isn't the code: only part of it, a link instead, or more than it */
+export type PastedWrong = 'part' | 'link' | 'more';
+/**
+ * The code a maker's page showed (`codeBack`), out of what a person pasted: a phone's copy brings spaces, line breaks or
+ * quotes along, or the page's whole address. Null while there is nothing. The backend and every app read it with this.
+ */
+export function readPastedCode(pasted: string): { code: string } | { wrong: PastedWrong } | null {
+  const text = pasted.replace(/[\s\u200b-\u200d\u2060\ufeff"'`]/g, '');
+  if (!text) return null;
+  const code = text.match(/(?:^|[?&])code=([^&#]+)/)?.[1];
+  const state = text.match(/[?&]state=([^&#]+)/)?.[1];
+  // the sign-in's own link has `code=true`
+  const found = code && code !== 'true' ? code : undefined;
+  if (/^https?:\/\//i.test(text) && !found) return { wrong: 'link' };
+  const whole = found && state ? `${found}#${state}` : text;
+  if (/^[^\s#]{4,}#[^\s#]{4,}$/.test(whole)) return { code: whole };
+  return { wrong: whole.split('#').filter(Boolean).length > 2 ? 'more' : 'part' };
+}
+
 /** what `POST /v1/plans/:plan/sign-in` answers: the sign-in to follow (`connection` stays null; released apps read it) */
 export const PlanSignInStartedSchema = z.object({ signIn: PlanSignInSchema.nullable(), connection: PlanConnectionSchema.nullable() });
 export type PlanSignInStarted = z.infer<typeof PlanSignInStartedSchema>;

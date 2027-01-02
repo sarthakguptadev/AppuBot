@@ -1,17 +1,15 @@
 /**
  * A cloud plan in Settings › Agents › Add (planStore.ts): connected (the account and tier, Disconnect), needing a new
- * sign-in (Reconnect), or to sign in: a link, and a code to enter there (ChatGPT, Copilot, Grok) or to paste back here
- * (Claude); Cursor's link needs none. One the account's plan doesn't have (`locked`) shows its Sign in locked; connected
+ * sign-in (Reconnect), or to sign in, in numbered steps that are there as soon as it is pressed (SignInSteps.tsx). One the account's plan doesn't have (`locked`) shows its Sign in locked; connected
  * before, it can still be disconnected.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlanId, PlanOption, PlanSignIn } from '@appubot/protocol';
-import { ExternalLink } from '../../components/ui/icons';
-import { Badge, Button, CopyBlock, CopyButton, Field, Input, SETTINGS_CARD, STEP_BLOCK, Spinner, cn, useCopy } from '../../components/ui';
-import { native } from '../../lib/native';
+import { Badge, Button, SETTINGS_CARD, Spinner, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { LockedButton, LockedMark } from '../billing/Locked';
+import { SignInSteps } from './SignInSteps';
 import { PLAN_NAMES, cancelPlanSignIn, disconnectPlan, loadPlans, sendPlanCode, signInPlan, usePlans } from './planStore';
 
 interface Actions { at: HTMLElement | null; formId: string; onCancel: () => void }
@@ -30,6 +28,7 @@ export function PlanPane({ plan, actions }: { plan: PlanId; actions: Actions }) 
   const signIn = usePlans((s) => (s.signIn?.plan === plan ? s.signIn : null));
   const busy = usePlans((s) => !!s.busy[plan]);
   const failed = usePlans((s) => s.failed[plan]);
+  const starting = usePlans((s) => s.starting === plan);
   useEffect(() => { void loadPlans(); }, []);
 
   if (!loaded) {
@@ -41,9 +40,9 @@ export function PlanPane({ plan, actions }: { plan: PlanId; actions: Actions }) 
     return <><p className="text-ui text-muted">{tr('brain.plan.unavailable')}</p><Footer actions={actions} /></>;
   }
   const c = option.connection;
-  const following = !!signIn && (signIn.state === 'starting' || signIn.state === 'waiting');
+  const following = starting || !!signIn && (signIn.state === 'starting' || signIn.state === 'waiting');
   const ended = signIn && (signIn.state === 'failed' || signIn.state === 'expired');
-  if (following) return <SignIn signIn={signIn} actions={actions} busy={busy} failed={failed} />;
+  if (following) return <SignIn plan={plan} signIn={starting ? null : signIn} actions={actions} busy={busy} failed={failed} />;
   if (option.locked && !c) return <Footer actions={actions}><LockedButton variant="primary">{tr('brain.plan.signIn')}</LockedButton></Footer>;
   if (c) return <Connected option={option} actions={actions} busy={busy} onReconnect={() => void signInPlan(plan)} />;
   return (
@@ -79,32 +78,13 @@ function Connected({ option, actions, busy, onReconnect }: { option: PlanOption;
   );
 }
 
-function SignIn({ signIn, actions, busy, failed }: { signIn: PlanSignIn; actions: Actions; busy: boolean; failed: string | undefined }) {
-  const tr = useT();
-  const { url, code, codeBack } = signIn;
-  const copying = useCopy(code ?? '');
-  const [pasted, setPasted] = useState('');
-  const send = async (): Promise<void> => { if (pasted.trim() && (await sendPlanCode(signIn, pasted.trim()))) setPasted(''); };
-  const refused = failed ?? signIn.message;
-  const typed = !!pasted.trim();
+/** the sign-in in its steps; cancelled, the dialog is closed at once and the rest is done behind it */
+function SignIn({ plan, signIn, actions, busy, failed }: { plan: PlanId; signIn: PlanSignIn | null; actions: Actions; busy: boolean; failed: string | undefined }) {
   return (
-    <div className="flex flex-col gap-4">
-      {code ? <CopyBlock text={code} onCopy={copying.copy} codeClassName="text-heading leading-7 tracking-[0.12em]" action={<CopyButton size="xs" variant="ghost" copying={copying} />} />
-        : url ? null : <div aria-hidden className={cn(STEP_BLOCK, 'bg-surface-2')}><span className="ab-skeleton h-2.5 w-2/5 rounded-full bg-surface-3" /></div>}
-      {url ? <p className="selectable truncate text-note text-muted" title={url} dir="ltr">{url}</p> : null}
-      {codeBack ? (
-        <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <Field label={tr('cloud.agents.codeField')}>
-            <Input autoFocus autoComplete="off" spellCheck={false} className="font-mono" value={pasted} onChange={(e) => setPasted(e.target.value)} />
-          </Field>
-        </form>
-      ) : <p role="status" className="flex items-center gap-2.5 text-ui text-muted"><Spinner size={14} />{tr('cloud.agents.waitingApprove')}</p>}
-      {signIn.plan === 'chatgpt' && code ? <p className="text-note text-muted">{tr('brain.plan.chatgptSetting')}</p> : null}
-      {refused ? <p role="alert" className="selectable text-ui text-danger">{refused}</p> : null}
-      <Footer actions={{ ...actions, onCancel: () => { void cancelPlanSignIn(); actions.onCancel(); } }}>
-        <Button variant={typed ? 'ghost' : 'primary'} icon={ExternalLink} disabled={!url} onClick={() => void native().openExternal(url!)}>{tr('cloud.agents.openLink')}</Button>
-        {codeBack ? <Button variant={typed ? 'primary' : 'secondary'} loading={busy} disabled={!typed} onClick={() => void send()}>{tr('cloud.signIn.button')}</Button> : null}
-      </Footer>
-    </div>
+    <SignInSteps
+      shown={{ plan, url: signIn?.url, code: signIn?.code, codeBack: !!signIn?.codeBack, refused: failed ?? signIn?.message, sending: busy && !!signIn?.url }}
+      onSend={(code) => (signIn ? sendPlanCode(signIn, code) : Promise.resolve(false))}
+      bottom={(send) => <Footer actions={{ ...actions, onCancel: () => { cancelPlanSignIn(); actions.onCancel(); } }}>{send}</Footer>}
+    />
   );
 }
