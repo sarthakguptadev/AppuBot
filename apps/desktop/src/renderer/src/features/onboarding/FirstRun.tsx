@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cloudCacheKey } from '@appubot/chat-core';
 import { analyticsAgent } from '@appubot/chat-core/analytics';
 import { StartDone } from '../../components/layout/StartScreen';
@@ -18,6 +18,7 @@ import { AgentsStep } from './AgentsStep';
 import { askHeard, entryOf, saveFirstStep, savedFirstStep, type FirstStep } from './firstRunFlow';
 import { HELLO, type Pose, type WelcomeLook } from './Hello';
 import { useReducedMotion } from './mocks';
+import { Playground } from './Playground';
 import './firstRun.css';
 
 /** the first screen: another look goes here */
@@ -38,6 +39,9 @@ const chatIsIn = (s: AppState): boolean => {
   const c = s.selectedThreadId ? s.convo[s.selectedThreadId] : undefined;
   return !s.selectedThreadId || !!c?.loaded || !!c?.failed || !!c?.ids.length;
 };
+
+/** how wide the launch's logo is (web.html `.appu`) */
+const LOGO = 78;
 
 const MIDDLE: Pose = { x: 0, y: 0, scale: 1 };
 const css = (p: Pose): string => `translate(${p.x}px, ${p.y}px) scale(${p.scale})`;
@@ -174,7 +178,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
     const place = still ? undefined : document.querySelector('.tab-row-logo > *')?.getBoundingClientRect();
     const card = still ? undefined : document.querySelector('.content-card')?.getBoundingClientRect();
     if (place?.width) {
-      setHome({ x: place.left + place.width / 2 - window.innerWidth / 2, y: place.top + place.height / 2 - window.innerHeight / 2, scale: place.width / 78 });
+      setHome({ x: place.left + place.width / 2 - window.innerWidth / 2, y: place.top + place.height / 2 - window.innerHeight / 2, scale: place.width / LOGO });
       root.current?.setAttribute('data-home', '');
       if (logo.current) void flightMoves(logo.current);
     }
@@ -195,7 +199,30 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   const offline = failed || (!view?.catalog && !signedIn);
   const inside = leaving || (signedIn && !failed);
   const words = started && !inside && !local;
+  // once he is awake with his team, the heap moves him (Playground.tsx); out of it he goes from where he lay
+  const playing = !!WELCOME.team && words;
+  // each time the page is back (from the quiet way, from a sign-in that got nowhere) they come in again
+  const played = useRef({ on: false, times: 0 });
+  if (playing && !played.current.on) played.current.times += 1;
+  played.current.on = playing;
   const pose = home ?? (inside || !started ? MIDDLE : local ? { x: 0, y: -(h / 2 - 34), scale: 0.5 } : WELCOME.pose(w, h));
+  const stand = useRef<HTMLDivElement>(null);
+  const lead = useMemo(() => ({ el: stand, size: LOGO }), []);
+  const stands = css(pose);
+  useLayoutEffect(() => {
+    const el = stand.current;
+    if (!el) return;
+    // theirs from where he is at this moment, also halfway to somewhere
+    if (playing) el.style.transform = getComputedStyle(el).transform;
+    el.toggleAttribute('data-team', playing);
+    if (!playing) el.style.transform = stands;
+  }, [playing, stands]);
+  // the way in is under the pointer: they all hop
+  const [hop, setHop] = useState(0);
+  const over = (e: ReactPointerEvent) => {
+    const on = (x: EventTarget | null, what: string) => x instanceof Element && !!x.closest(what);
+    if (on(e.target, '.fr-go button:enabled') && !on(e.relatedTarget, '.fr-go')) setHop((n) => n + 1);
+  };
   // his eyes follow the pointer, and what has the keys, and he leans after them; the button under it, he perks up (firstRun.css)
   const gaze = useRef<HTMLElement>(null);
   const lean = useRef<HTMLDivElement>(null);
@@ -235,14 +262,16 @@ export function FirstRun({ leaving, onGone, onSetup }: {
           </div>
         </div>
       ) : (
-        <Words
-          shown={words} phase={offline ? 'offline' : asked || view?.signingIn ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
-          onStart={() => void start()} onRetry={() => void retry()}
-          freeDays={view?.catalog?.freeCloud?.days}
-          onLocal={view?.catalog?.requireSignIn ? undefined : () => setStep('local')}
-        />
+        <div className="contents" onPointerOver={over}>
+          <Words
+            shown={words} w={w} h={h} phase={offline ? 'offline' : asked || view?.signingIn ? 'browser' : 'idle'} busy={busy || retrying} error={view?.error}
+            onStart={() => void start()} onRetry={() => void retry()}
+            onLocal={view?.catalog?.requireSignIn ? undefined : () => setStep('local')}
+          />
+        </div>
       )}
-      <div className="fr-pose" style={{ transform: css(pose), ...(going && !home ? { opacity: 0 } : {}) }}>
+      {played.current.times ? <Playground key={played.current.times} lead={lead} open={!playing} hop={hop} /> : null}
+      <div ref={stand} className="fr-pose" style={going && !home ? { opacity: 0 } : undefined}>
         <div ref={lean} className="fr-lean">
           <div className="fr-perk">
             <div ref={logo} className="appu" aria-hidden="true">

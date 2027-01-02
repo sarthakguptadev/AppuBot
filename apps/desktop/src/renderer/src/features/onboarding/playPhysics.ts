@@ -242,3 +242,37 @@ export function stepBodies(s: number[], dt: number, box: PlayBox): number {
 export function atRest(fastest: number): boolean {
   return fastest < REST;
 }
+
+/** The heap as it lies once everyone has landed. */
+export function settle(s: number[], box: PlayBox): void {
+  for (let i = 0; i < 900 && !atRest(stepBodies(s, 1 / 60, box)); i++);
+}
+
+/** the first body's hop before it falls (a smaller one right under the room's top), and how long the others wait for it */
+const LEAD_HOP = 620;
+const LEAD_HOP_ROOM = 8;
+const LEAD_TIME = 0.5;
+
+/** The first body isn't dropped in: it is at `x`, `y` already, `r` big. It hops and falls from there, then the others come. */
+export function leadFrom(s: number[], x: number, y: number, r: number): void {
+  s[X] = x;
+  s[Y] = y;
+  s[R] = r;
+  s[VX] = 0;
+  s[VY] = -Math.min(LEAD_HOP, LEAD_HOP_ROOM * Math.max(0, y - r));
+  for (let o = BODY; o < s.length; o += BODY) s[o + WAIT] = LEAD_TIME + s[o + WAIT]!;
+}
+
+/** where the floor is once it has opened, in rooms */
+const OPEN_FLOOR = 3;
+const NEVER = 1e9;
+
+/** The floor opens: all fall out of the room but the first, who is out of it now; who hasn't dropped in yet never does. Answers the room without its floor. */
+export function openFloor(s: number[], box: PlayBox): PlayBox {
+  for (let o = 0; o < s.length; o += BODY) {
+    s[o + HELD] = 0;
+    if (o === 0 || s[o + WAIT]! > 0) s[o + WAIT] = NEVER;
+  }
+  if (s.length) s[X] = -9999;
+  return { ...box, h: box.h * OPEN_FLOOR };
+}

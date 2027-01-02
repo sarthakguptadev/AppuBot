@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY, HELD, R, TX, TY, VX, VY, X, Y, atRest, startBodies, stepBodies, type PlayBox } from './playPhysics';
+import { BODY, HELD, R, TX, TY, VX, VY, WAIT, X, Y, atRest, leadFrom, openFloor, settle, startBodies, stepBodies, type PlayBox } from './playPhysics';
 
 const BOX: PlayBox = { w: 390, h: 720, top: 60 };
 // the welcome's sixteen, as radii
@@ -90,5 +90,60 @@ describe('the welcome’s bots', () => {
     const s = startBodies([40], BOX);
     for (let f = 0; f < 200; f++) stepBodies(s, 0.25, BOX);
     expect(s[Y]).toBeCloseTo(BOX.h - 40, 0);
+  });
+});
+
+describe('the heap whose first body is on the page already', () => {
+  it('takes him from where he stands, and the others come after him', () => {
+    const s = startBodies(RADII, BOX);
+    leadFrom(s, 195, 360, 39);
+    expect(bodies(s)[0]).toEqual({ x: 195, y: 360, r: 39 });
+    // a hop first, and nobody else in the room yet
+    run(s, 0.1);
+    expect(s[Y]!).toBeLessThan(360);
+    run(s, 0.3);
+    expect(bodies(s).slice(1).every((b) => b.y + b.r < 0)).toBe(true);
+    expect(atRest(run(s, 9))).toBe(true);
+    for (const b of bodies(s)) expect(b.y).toBeLessThanOrEqual(BOX.h - b.r + 0.5);
+  });
+
+  it('right under the top he doesn’t hop out of the room', () => {
+    const s = startBodies(RADII, BOX);
+    const box = { ...BOX, top: 0 };
+    leadFrom(s, 195, 34, 19.5);
+    for (let f = 0; f < 30; f++) {
+      stepBodies(s, 1 / 60, box);
+      expect(s[Y]! - s[R]!).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('lies settled at once where nothing may move, also in a new room', () => {
+    const s = startBodies(RADII, BOX);
+    settle(s, BOX);
+    expect(atRest(stepBodies(s, 1 / 60, BOX))).toBe(true);
+    const small = { ...BOX, h: 560 };
+    settle(s, small);
+    expect(atRest(stepBodies(s, 1 / 60, small))).toBe(true);
+    for (const b of bodies(s)) expect(b.y).toBeLessThanOrEqual(small.h - b.r + 0.5);
+  });
+
+  it('the floor open, they are all out of the room in under a second, and he was at once', () => {
+    const s = startBodies(RADII, BOX);
+    settle(s, BOX);
+    s[BODY + HELD] = 1;
+    const box = openFloor(s, BOX);
+    expect(s[X]!).toBeLessThan(-s[R]!);
+    run(s, 0.9, box);
+    expect(s[X]!).toBeLessThan(-s[R]!);
+    for (const b of bodies(s).slice(1)) expect(b.y - b.r).toBeGreaterThan(BOX.h);
+  });
+
+  it('the floor open while they still drop in, the ones above never come', () => {
+    const s = startBodies(RADII, BOX);
+    run(s, 0.55);
+    const above = bodies(s).flatMap((_, i) => (s[i * BODY + WAIT]! > 0 ? [i] : []));
+    expect(above.length).toBeGreaterThan(3);
+    run(s, 3, openFloor(s, BOX));
+    for (const i of above) expect(s[i * BODY + Y]!).toBeLessThan(0);
   });
 });
