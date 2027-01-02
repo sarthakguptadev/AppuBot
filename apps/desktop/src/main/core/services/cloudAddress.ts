@@ -91,6 +91,13 @@ export class CloudAddress {
     }
   };
 
+  /** Before a page is opened in the browser, which can't change address by itself: the one in use answers now. */
+  async confirm(): Promise<void> {
+    if (!this.deps.second) return;
+    if (await this.answers(`${this.now}${ASK_PATH}`)) this.setBlocked(false);
+    else await this.check();
+  }
+
   /** Asks both addresses, and uses the one that answers. */
   check(): Promise<void> {
     if (!this.deps.second) return Promise.resolve();
