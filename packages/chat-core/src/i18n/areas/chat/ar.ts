@@ -402,6 +402,8 @@ export default {
   'chat.backup.why.signIn': 'نموذجه غير مسجّل الدخول',
   'chat.backup.why.down': 'نموذجه لا يستجيب',
   "chat.hold.title": "بلغ {model} حد الاستخدام",
+  "chat.hold.freeDay": "انتهى الذكاء الاصطناعي المجاني من AppuBot لهذا اليوم",
+  "chat.hold.freeDayDetail": "تُرسل رسالتك في {time}، أو الآن مع خطة.",
   "chat.hold.detail": "لم تبدأ بعد. أرسلها إلى نموذج آخر أو انتظر حتى {time}.",
   "chat.hold.detailLater": "لم تبدأ بعد. أرسلها إلى نموذج آخر أو انتظر حتى ينتهي الحد.",
   "chat.hold.status": "معلّقة",

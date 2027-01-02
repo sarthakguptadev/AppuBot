@@ -378,6 +378,8 @@ export default {
   'chat.backup.why.signIn': 'Het eigen model is afgemeld',
   'chat.backup.why.down': 'Het eigen model antwoordt niet',
   "chat.hold.title": "{model} heeft zijn gebruikslimiet bereikt",
+  "chat.hold.freeDay": "De gratis AI van AppuBot is op voor vandaag",
+  "chat.hold.freeDayDetail": "Je bericht gaat om {time}, of nu met een abonnement.",
   "chat.hold.detail": "Nog niet gestart. Stuur het naar een ander model of wacht tot {time}.",
   "chat.hold.detailLater": "Nog niet gestart. Stuur het naar een ander model of wacht tot de limiet voorbij is.",
   "chat.hold.status": "In de wacht",

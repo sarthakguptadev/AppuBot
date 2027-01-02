@@ -1,6 +1,7 @@
 // A message on hold (`Thread.held`), docked on top of the composer as an approval is: its model hit its usage limit
 // and the bot asks first. The person sends it to another model now (the bot's first backup that can answer is picked),
-// or lets it wait for the reset; ticking the box lets the bot switch by itself from then on.
+// or lets it wait for the reset; ticking the box lets the bot switch by itself from then on. Where AppuBot's free AI is
+// used up for the day (`freeDay`), a plan is the way on, and another model only where one can answer.
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { catalogModel, type BackupModel, type Bot, type Thread, type ThreadHold } from '@appubot/protocol';
@@ -9,7 +10,7 @@ import { AlertCircle, Cloud } from '../../components/ui/icons';
 import { Button, Checkbox, Icon, Spinner } from '../../components/ui';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
-import { useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { useCloudStart } from '../onboarding/cloudStart';
 import { ModelPicker } from '../providers/ModelPicker';
@@ -40,6 +41,7 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
   const offered = holdPick(held, backupsOf(bot, settings), offers, limits, now);
   const [picked, setPicked] = useState<BackupModel | undefined>(undefined);
   const to = picked ?? offered;
+  const others = !held.freeDay || !!to;
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,12 +72,12 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
     >
       <div className="flex min-w-0 items-center gap-2 text-ui">
         <Spinner size={14} className="shrink-0 text-muted" />
-        <p className="min-w-0 flex-1 truncate font-medium text-fg">{t('chat.hold.title', { model: name(held) })}</p>
+        <p className="min-w-0 flex-1 truncate font-medium text-fg">{held.freeDay ? t('chat.hold.freeDay') : t('chat.hold.title', { model: name(held) })}</p>
         <span className="ab-pill shrink-0 rounded-full bg-fg/[.06] px-2 py-0.5 text-note text-muted">
           {held.waiting ? (time ? t('chat.hold.waiting', { time }) : t('chat.hold.waitingLater')) : t('chat.hold.status')}
         </span>
       </div>
-      <p className="mt-1 ps-[22px] text-note text-muted">{fromChannel
+      <p className="mt-1 ps-[22px] text-note text-muted">{held.freeDay && time ? t('chat.hold.freeDayDetail', { time }) : fromChannel
           ? time ? t('chat.hold.detailChannel', { agent: bot.name, time }) : t('chat.hold.detailChannelLater', { agent: bot.name })
           : time ? t('chat.hold.detail', { time }) : t('chat.hold.detailLater')}</p>
       {error ? (
@@ -85,7 +87,7 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
         </p>
       ) : null}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <ModelPicker
+        {others ? <ModelPicker
           context="bot"
           variant="chrome"
           side="top"
@@ -96,17 +98,18 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
           modelId={to?.modelId ?? ''}
           effort={to?.effort ?? ''}
           onChange={(n) => setPicked({ providerId: n.providerId ?? to?.providerId ?? held.providerId, ...(n.modelId ? { modelId: n.modelId } : {}), ...(n.effort ? { effort: n.effort } : {}) })}
-        />
+        /> : null}
         <span className="min-w-2 flex-1" />
         {cloud ? <Button size="sm" variant={to ? 'secondary' : 'primary'} icon={Cloud} disabled={busy} onClick={cloud}>{t('onboarding.first.cloud')}</Button> : null}
         {held.waiting ? null : <Button size="sm" variant="secondary" disabled={busy} onClick={() => void answer('wait')}>{t('chat.hold.wait')}</Button>}
         {/* nothing else here can answer: the cloud is the way on, until a model is picked */}
-        {to || !cloud ? <Button size="sm" variant="primary" disabled={busy || !to} onClick={() => void answer('send')}>{to ? t('chat.hold.send', { model: name(to) }) : t('chat.hold.to')}</Button> : null}
+        {held.freeDay ? <Button size="sm" variant="primary" onClick={() => ui.openPlans()}>{t('billing.seePlans')}</Button> : null}
+        {others && (to || !cloud) ? <Button size="sm" variant={held.freeDay ? 'secondary' : 'primary'} disabled={busy || !to} onClick={() => void answer('send')}>{to ? t('chat.hold.send', { model: name(to) }) : t('chat.hold.to')}</Button> : null}
       </div>
-      <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-note text-muted">
+      {others ? <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-note text-muted">
         <Checkbox checked={remember} disabled={busy} size={15} onChange={(e) => setRemember(e.target.checked)} />
         {t('chat.hold.remember')}
-      </label>
+      </label> : null}
     </motion.section>
   );
 }

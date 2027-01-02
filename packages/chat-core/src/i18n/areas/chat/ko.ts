@@ -372,6 +372,8 @@ export default {
   'chat.backup.why.signIn': '원래 모델에서 로그아웃되었습니다',
   'chat.backup.why.down': '원래 모델이 응답하지 않습니다',
   "chat.hold.title": "{model}의 사용 한도에 도달했습니다",
+  "chat.hold.freeDay": "오늘 AppuBot 무료 AI를 모두 사용했어요",
+  "chat.hold.freeDayDetail": "메시지는 {time}에 전송돼요. 요금제가 있으면 바로 전송돼요.",
   "chat.hold.detail": "아직 시작되지 않았습니다. 다른 모델로 보내거나 {time}까지 기다리세요.",
   "chat.hold.detailLater": "아직 시작되지 않았습니다. 다른 모델로 보내거나 한도가 풀릴 때까지 기다리세요.",
   "chat.hold.status": "보류 중",

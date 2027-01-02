@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'আবার সাইন ইন করুন, অথবা {bot}-এর জন্য অন্য AI বেছে নিন।',
   'shared.turn.network.title': 'সংযোগ সমস্যায় {bot} থেমে গেছে',
   'shared.turn.network.body': 'যা দরকার ছিল তা সাড়া দেয়নি। সাধারণত এটি কেটে যায়।',
+  'shared.turn.busy.title': 'AppuBot AI এখন ব্যস্ত',
+  'shared.turn.busy.body': 'কয়েক মিনিট পরে আবার চেষ্টা করুন।',
   'shared.turn.stopped.title': '{agent} শেষ করার আগেই থেমে গেছে',
   'shared.turn.stopped.body': 'আপনার পরের বার্তায় এটি আবার শুরু হবে।',
   'shared.turn.plan.title': '{bot}-এর সঙ্গে চ্যাট করতে একটি প্ল্যানে যোগ দিন',

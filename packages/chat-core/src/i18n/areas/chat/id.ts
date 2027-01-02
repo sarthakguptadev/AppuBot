@@ -372,6 +372,8 @@ export default {
   'chat.backup.why.signIn': 'Modelnya sendiri sudah keluar',
   'chat.backup.why.down': 'Modelnya sendiri tidak merespons',
   "chat.hold.title": "{model} mencapai batas penggunaannya",
+  "chat.hold.freeDay": "AI gratis AppuBot sudah habis untuk hari ini",
+  "chat.hold.freeDayDetail": "Pesanmu dikirim pada {time}, atau sekarang dengan paket.",
   "chat.hold.detail": "Belum dimulai. Kirim ke model lain, atau tunggu hingga {time}.",
   "chat.hold.detailLater": "Belum dimulai. Kirim ke model lain, atau tunggu batasnya berakhir.",
   "chat.hold.status": "Ditahan",

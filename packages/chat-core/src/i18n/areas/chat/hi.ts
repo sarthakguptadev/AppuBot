@@ -378,6 +378,8 @@ export default {
   'chat.backup.why.signIn': 'इसके अपने मॉडल से साइन आउट है',
   'chat.backup.why.down': 'इसका अपना मॉडल जवाब नहीं दे रहा',
   "chat.hold.title": "{model} अपनी उपयोग सीमा तक पहुँच गया",
+  "chat.hold.freeDay": "AppuBot का मुफ़्त AI आज के लिए ख़त्म हो गया है",
+  "chat.hold.freeDayDetail": "आपका संदेश {time} पर जाएगा, या प्लान के साथ अभी।",
   "chat.hold.detail": "अभी शुरू नहीं हुआ। इसे दूसरे मॉडल को भेजें, या {time} तक रुकें।",
   "chat.hold.detailLater": "अभी शुरू नहीं हुआ। इसे दूसरे मॉडल को भेजें, या सीमा खत्म होने तक रुकें।",
   "chat.hold.status": "रुका हुआ",

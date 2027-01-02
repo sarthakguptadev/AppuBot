@@ -372,6 +372,8 @@ export default {
   'chat.backup.why.signIn': 'โมเดลของตัวเองออกจากระบบอยู่',
   'chat.backup.why.down': 'โมเดลของตัวเองไม่ตอบสนอง',
   "chat.hold.title": "{model} ใช้งานถึงขีดจำกัดแล้ว",
+  "chat.hold.freeDay": "AI ฟรีของ AppuBot หมดแล้วสำหรับวันนี้",
+  "chat.hold.freeDayDetail": "ข้อความของคุณจะส่งเวลา {time} หรือส่งทันทีเมื่อมีแพ็กเกจ",
   "chat.hold.detail": "ยังไม่เริ่ม ส่งไปยังโมเดลอื่น หรือรอถึง {time}",
   "chat.hold.detailLater": "ยังไม่เริ่ม ส่งไปยังโมเดลอื่น หรือรอจนหมดขีดจำกัด",
   "chat.hold.status": "พักไว้",

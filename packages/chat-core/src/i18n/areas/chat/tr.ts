@@ -378,6 +378,8 @@ export default {
   'chat.backup.why.signIn': 'Kendi modelinin oturumu kapalı',
   'chat.backup.why.down': 'Kendi modeli yanıt vermiyor',
   "chat.hold.title": "{model} kullanım sınırına ulaştı",
+  "chat.hold.freeDay": "AppuBot’un ücretsiz yapay zekâsı bugünlük tükendi",
+  "chat.hold.freeDayDetail": "Mesajın şu saatte gider: {time}. Bir planla hemen gider.",
   "chat.hold.detail": "Henüz başlamadı. Başka bir modele gönder ya da {time} saatine kadar bekle.",
   "chat.hold.detailLater": "Henüz başlamadı. Başka bir modele gönder ya da sınırın bitmesini bekle.",
   "chat.hold.status": "Beklemede",

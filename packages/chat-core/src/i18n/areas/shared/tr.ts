@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'Tekrar giriş yapın veya {bot} için başka bir yapay zekâ seçin.',
   'shared.turn.network.title': 'Bir bağlantı sorunu {bot} botunu durdurdu',
   'shared.turn.network.body': 'İhtiyaç duyduğu bir şey yanıt vermedi. Genellikle kendiliğinden geçer.',
+  'shared.turn.busy.title': 'AppuBot’un yapay zekâsı şu anda yoğun',
+  'shared.turn.busy.body': 'Birkaç dakika sonra tekrar dene.',
   'shared.turn.stopped.title': '{agent} bitirmeden durdu',
   'shared.turn.stopped.body': 'Bir sonraki mesajınızla yeniden başlar.',
   'shared.turn.plan.title': '{bot} ile sohbet etmek için bir plana katılın',

@@ -421,6 +421,8 @@ export const en = {
   'shared.turn.signIn.body': 'Sign in again, or pick another AI for {bot}.',
   'shared.turn.network.title': 'A connection problem stopped {bot}',
   'shared.turn.network.body': 'Something it needed didn’t answer. It usually passes.',
+  'shared.turn.busy.title': 'AppuBot AI is busy right now',
+  'shared.turn.busy.body': 'Try again in a few minutes.',
   'shared.turn.stopped.title': '{agent} stopped before it finished',
   'shared.turn.stopped.body': 'It starts again with your next message.',
   'shared.turn.plan.title': 'Join a plan to chat with {bot}',

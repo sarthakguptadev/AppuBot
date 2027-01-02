@@ -58,6 +58,9 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
   // the backend says it in English only, so it is said in the app's own words
   if (who.stopReason === PLAN_REQUIRED && /\bfree credit is used up\b/i.test(error ?? '')) return { kind: 'plan', title: t('brain.offer.credits'), body: t('shared.turn.plan.title', { bot: who.botName }), fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   if (who.stopReason === PLAN_REQUIRED) return { kind: 'plan', title: t('shared.turn.plan.title', { bot: who.botName }), body: /\bused up\b/i.test(error ?? '') ? clip(error!.trim(), 400) : '', fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  // AppuBot AI's own two, told by their first words, in the app's language
+  if (/^AppuBot AI is busy right now\b/i.test(error ?? '')) return { kind: 'network', title: t('shared.turn.busy.title'), body: t('shared.turn.busy.body'), fixes: [...(who.asked ? ['retry' as const] : []), 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  if (/^AppuBot['’]s free AI is used up for today\b/i.test(error ?? '')) return { kind: 'limit', title: t('chat.hold.freeDay'), body: '', fixes: ['plans', ...(who.asked ? ['retry' as const] : [])], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   const kind = failureKind(error);
   const agent = who.agentName?.trim() || t('shared.turn.itsAi');
   const bot = who.botName;
