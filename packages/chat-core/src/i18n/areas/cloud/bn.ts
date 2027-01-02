@@ -1012,8 +1012,6 @@ export default {
   'bring.reading': 'আপনার বট খোঁজা হচ্ছে',
   'bring.unread': 'আপনার বটগুলো পড়া যায়নি',
   'bring.quiet': '{name} এখনও {channel}-এ উত্তর দেয় না',
-  'bring.willStop': '{name} {channel}-এ উত্তর দেওয়া বন্ধ করবে',
-  'bring.stopped': '{name} আর {channel}-এ উত্তর দেয় না',
   'bring.answers': '{name} {channel}-এ উত্তর দেয়',
   'bring.notConnected': 'সংযোগ করা যায়নি',
   'bring.channelStays': 'ক্লাউডে এখনো {channel} সংযোগ করা যায় না',

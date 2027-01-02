@@ -983,8 +983,6 @@ export default {
   'bring.reading': 'กำลังหาบอทของคุณ',
   'bring.unread': 'อ่านบอทของคุณไม่ได้',
   'bring.quiet': '{name} ยังไม่ตอบบน {channel}',
-  'bring.willStop': '{name} จะหยุดตอบบน {channel}',
-  'bring.stopped': '{name} ไม่ตอบบน {channel} แล้ว',
   'bring.answers': '{name} ตอบบน {channel}',
   'bring.notConnected': 'เชื่อมต่อไม่ได้',
   'bring.channelStays': 'ยังเชื่อมต่อ {channel} บนคลาวด์ไม่ได้',

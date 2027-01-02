@@ -1070,8 +1070,6 @@ export default {
   'bring.reading': 'Szukanie botów',
   'bring.unread': 'Nie udało się odczytać botów',
   'bring.quiet': '{name} jeszcze nie odpowiada w {channel}',
-  'bring.willStop': '{name} przestanie odpowiadać w {channel}',
-  'bring.stopped': '{name} już nie odpowiada w {channel}',
   'bring.answers': '{name} odpowiada w {channel}',
   'bring.notConnected': 'Nie udało się połączyć',
   'bring.channelStays': '{channel} nie da się jeszcze połączyć w chmurze',

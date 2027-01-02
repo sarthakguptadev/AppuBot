@@ -571,8 +571,6 @@ export const en = {
   // {name} is a bot, {channel} Telegram, Slack…
   'bring.quiet': '{name} doesn’t answer on {channel} yet',
   'bring.connect': 'Connect',
-  'bring.willStop': '{name} will stop answering on {channel}',
-  'bring.stopped': '{name} no longer answers on {channel}',
   'bring.answers': '{name} answers on {channel}',
   'bring.notConnected': 'It couldn’t be connected',
   'bring.channelStays': '{channel} can’t be connected in the cloud yet',

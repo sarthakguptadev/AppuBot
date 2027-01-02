@@ -1012,8 +1012,6 @@ export default {
   'bring.reading': 'Cerco i tuoi bot',
   'bring.unread': 'Non è stato possibile leggere i tuoi bot',
   'bring.quiet': '{name} non risponde ancora su {channel}',
-  'bring.willStop': '{name} smetterà di rispondere su {channel}',
-  'bring.stopped': '{name} non risponde più su {channel}',
   'bring.answers': '{name} risponde su {channel}',
   'bring.notConnected': 'Connessione non riuscita',
   'bring.channelStays': '{channel} non si può ancora collegare nel cloud',

@@ -1070,8 +1070,6 @@ export default {
   'bring.reading': 'Ищем ваших ботов',
   'bring.unread': 'Не удалось прочитать ваших ботов',
   'bring.quiet': '{name} пока не отвечает в {channel}',
-  'bring.willStop': '{name} перестанет отвечать в {channel}',
-  'bring.stopped': '{name} больше не отвечает в {channel}',
   'bring.answers': '{name} отвечает в {channel}',
   'bring.notConnected': 'Не удалось подключить',
   'bring.channelStays': '{channel} пока нельзя подключить в облаке',

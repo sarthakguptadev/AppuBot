@@ -23,8 +23,12 @@ function goOn(): void {
   if (to.to === 'wait') return;
   wanted = 0;
   if (to.to === 'setup') { ui.openPlans(); return; }
-  markCloudWelcomed(cloudCacheKey(to.team));
-  void switchComputer('cloud', to.team);
+  openCloudItself(to.team);
+}
+/** The cloud comes on screen, where its first bot says hello: no page explaining it first. */
+export function openCloudItself(team?: string): void {
+  markCloudWelcomed(cloudCacheKey(team));
+  void switchComputer('cloud', team);
 }
 useCloud.subscribe((s, before) => {
   if (s.view?.signedIn && !before.view?.signedIn) signedInAt = Date.now();

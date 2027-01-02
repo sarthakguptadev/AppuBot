@@ -19,9 +19,8 @@ import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, switchComputer } from '../cloud/cloudClient';
 import { keptHere, planTakesBack, plansTakeBots, realBots } from '../cloud/oneList';
 import { backRunning, useBack } from './back';
-import { botsOf, connectAll, finishBring, notConnectable, readBring, readTakes, runBring, useBring, type AutoRun, type Bring, type BringItem } from './bring';
+import { botsOf, channelStays, connectAll, finishBring, notConnectable, readBring, readTakes, runBring, useBring, type AutoRun, type Bring, type BringItem } from './bring';
 import { isThere } from './bringRun';
-import { CHANNEL_NAMES } from './notes';
 import { openCame } from './openCame';
 import { usePassing } from './passing';
 
@@ -104,7 +103,7 @@ export function sortOut(items: readonly BringItem[], o: { kept: ReadonlySet<stri
   let list = items.filter((i) => i.status === 'done' || i.kind === 'group' || !o.kept.has(i.id)).map((i): BringItem => {
     if (i.status === 'done' || i.kind === 'group') return i;
     const q = notConnectable(i);
-    if (q) return { ...i, status: 'stays', why: t('bring.channelStays', { channel: CHANNEL_NAMES[q.kind] ?? q.kind }) };
+    if (q) return { ...i, status: 'stays', why: channelStays(q.kind) };
     return o.used.has(i.id) ? { ...i, later: true, why: t('bring.back.busy', { name: i.name }) } : i;
   });
   for (let more = true; more;) {

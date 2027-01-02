@@ -983,8 +983,6 @@ export default {
   'bring.reading': '봇을 찾는 중',
   'bring.unread': '봇을 읽을 수 없습니다',
   'bring.quiet': '{name}이(가) 아직 {channel}에서 답하지 않습니다',
-  'bring.willStop': '{name}이(가) {channel}에서 더 이상 답하지 않게 됩니다',
-  'bring.stopped': '{name}이(가) 이제 {channel}에서 답하지 않습니다',
   'bring.answers': '{name}이(가) {channel}에서 답합니다',
   'bring.notConnected': '연결할 수 없습니다',
   'bring.channelStays': '{channel}은(는) 아직 클라우드에서 연결할 수 없습니다',

@@ -983,8 +983,6 @@ export default {
   'bring.reading': 'ボットを探しています',
   'bring.unread': 'ボットを読み込めませんでした',
   'bring.quiet': '{name}はまだ{channel}で返信しません',
-  'bring.willStop': '{name}は{channel}で返信しなくなります',
-  'bring.stopped': '{name}は{channel}で返信しなくなりました',
   'bring.answers': '{name}は{channel}で返信します',
   'bring.notConnected': '接続できませんでした',
   'bring.channelStays': '{channel}はまだクラウドで接続できません',
