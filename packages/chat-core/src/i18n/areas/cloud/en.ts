@@ -571,8 +571,6 @@ export const en = {
   // {name} is a bot, {channel} Telegram, Slack…
   'bring.quiet': '{name} doesn’t answer on {channel} yet',
   'bring.connect': 'Connect',
-  'bring.willStop': '{name} will stop answering on {channel}',
-  'bring.stopped': '{name} no longer answers on {channel}',
   'bring.answers': '{name} answers on {channel}',
   'bring.notConnected': 'It couldn’t be connected',
   'bring.channelStays': '{channel} can’t be connected in the cloud yet',
@@ -720,6 +718,8 @@ export const en = {
   'cloud.view.openFailedTeam': 'Couldn’t open your team’s AppuBot computer',
   'cloud.view.openFailed': 'Couldn’t open your AppuBot computer',
   'cloud.view.lostAccess': 'You no longer have access to {name}',
+  'cloud.view.sharedPaused': '{name} is paused: its payment didn’t go through',
+  'cloud.view.sharedEnded': 'The plan of {name} has ended',
   'cloud.view.wakeTimeout': 'Your AppuBot computer didn’t wake up in time. Try again in a minute.',
   'cloud.view.refusedThis': 'Your AppuBot computer refused this {machine}. Sign out and in again.',
   // {status} is an HTTP status number

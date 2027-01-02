@@ -411,19 +411,23 @@ describe('the brain over its gateway as the window’s cloud computer', () => {
     await tick();
     expect(activeComputer()).toBe('local');
     expect(useSaid.getState().list.map((x) => x.title)).toEqual(['You no longer have access to Sam Cloud Computer']);
-    // its plan ended (still listed, its bots no longer in the cloud): the same
-    useCloud.setState({ view: shared as never });
-    await switchComputer('cloud', 'acc_sam');
-    await tick(); await tick();
-    useCloud.setState({ view: { ...shared, readAt: 3, teams: [{ ...shared.teams[0], brain: undefined }] } as never });
-    await tick();
-    expect(activeComputer()).toBe('local');
+    // its payment failed or its plan ended (still listed, its bots no longer in the cloud): back too, and that is what is said
+    for (const [readAt, status, said] of [[3, 'on_hold', 'Sam Cloud Computer is paused: its payment didn’t go through'], [4, 'ended', 'The plan of Sam Cloud Computer has ended']] as const) {
+      resetSaid();
+      useCloud.setState({ view: shared as never });
+      await switchComputer('cloud', 'acc_sam');
+      await tick(); await tick();
+      useCloud.setState({ view: { ...shared, readAt, teams: [{ ...shared.teams[0], team: { ...shared.teams[0]!.team, status }, brain: undefined }] } as never });
+      await tick();
+      expect(activeComputer()).toBe('local');
+      expect(useSaid.getState().list.map((x) => x.title)).toEqual([said]);
+    }
     // with a plan of their own: on to its cloud
     const own = { ...shared, brain: true, brainWire: true, account: { id: 'acc', email: 'a@b.co', createdAt: 0, signupsOpen: true, subscription: { status: 'active', plan: 'pro' } } };
     useCloud.setState({ view: own as never });
     await switchComputer('cloud', 'acc_sam');
     await tick(); await tick();
-    useCloud.setState({ view: { ...own, readAt: 4, teams: [] } as never });
+    useCloud.setState({ view: { ...own, readAt: 5, teams: [] } as never });
     await tick(); await tick();
     expect(useCloudLink.getState()).toMatchObject({ computer: 'cloud', team: undefined });
     off();

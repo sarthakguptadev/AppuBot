@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'दोबारा साइन इन करें, या {bot} के लिए कोई और AI चुनें।',
   'shared.turn.network.title': 'कनेक्शन की समस्या से {bot} रुक गया',
   'shared.turn.network.body': 'जिस चीज़ की ज़रूरत थी उसने जवाब नहीं दिया। आमतौर पर यह ठीक हो जाता है।',
+  'shared.turn.busy.title': 'AppuBot AI अभी व्यस्त है',
+  'shared.turn.busy.body': 'कुछ मिनट बाद फिर कोशिश करें।',
   'shared.turn.stopped.title': '{agent} पूरा होने से पहले रुक गया',
   'shared.turn.stopped.body': 'आपके अगले संदेश के साथ यह फिर शुरू होगा।',
   'shared.turn.plan.title': '{bot} से चैट करने के लिए कोई प्लान लें',

@@ -55,7 +55,12 @@ export function failureKind(error: string | undefined): FailureKind {
 /** `stopReason`: the message's own; `PLAN_REQUIRED` is a turn the account's plan has no AI for, whatever its words, which are said where they tell that something is used up; `planOn`: a plan was bought since, so the message can go again. `fresh`: the chat carries on, its next turn on a fresh agent session (a bot's main thread, and every chat once there is one), rather than in a new chat. */
 export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean; fresh?: boolean; stopReason?: string; planOn?: boolean }): TurnFailure {
   if (who.stopReason === PLAN_REQUIRED && who.planOn) return { kind: 'plan', title: t('shared.turn.plan.on'), body: '', fixes: who.asked ? ['retry'] : [], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  // the backend says it in English only, so it is said in the app's own words
+  if (who.stopReason === PLAN_REQUIRED && /\bfree credit is used up\b/i.test(error ?? '')) return { kind: 'plan', title: t('brain.offer.credits'), body: t('shared.turn.plan.title', { bot: who.botName }), fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   if (who.stopReason === PLAN_REQUIRED) return { kind: 'plan', title: t('shared.turn.plan.title', { bot: who.botName }), body: /\bused up\b/i.test(error ?? '') ? clip(error!.trim(), 400) : '', fixes: ['plans', 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  // AppuBot AI's own two, told by their first words, in the app's language
+  if (/^AppuBot AI is busy right now\b/i.test(error ?? '')) return { kind: 'network', title: t('shared.turn.busy.title'), body: t('shared.turn.busy.body'), fixes: [...(who.asked ? ['retry' as const] : []), 'model'], agentsLabel: t('shared.turn.openAgents'), detail: '' };
+  if (/^AppuBot['’]s free AI is used up for today\b/i.test(error ?? '')) return { kind: 'limit', title: t('chat.hold.freeDay'), body: '', fixes: ['plans', ...(who.asked ? ['retry' as const] : [])], agentsLabel: t('shared.turn.openAgents'), detail: '' };
   const kind = failureKind(error);
   const agent = who.agentName?.trim() || t('shared.turn.itsAi');
   const bot = who.botName;

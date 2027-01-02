@@ -390,6 +390,8 @@ export default {
   'chat.backup.why.signIn': 'Jego model jest wylogowany',
   'chat.backup.why.down': 'Jego model nie odpowiada',
   "chat.hold.title": "{model} osiągnął limit użycia",
+  "chat.hold.freeDay": "Darmowa AI AppuBota na dziś się skończyła",
+  "chat.hold.freeDayDetail": "Twoja wiadomość zostanie wysłana: {time}. Z planem od razu.",
   "chat.hold.detail": "Jeszcze nie rozpoczęto. Wyślij do innego modelu albo poczekaj do {time}.",
   "chat.hold.detailLater": "Jeszcze nie rozpoczęto. Wyślij do innego modelu albo poczekaj na koniec limitu.",
   "chat.hold.status": "Wstrzymano",

@@ -11,9 +11,8 @@ import { clockTime, holdTime, ownPlanWorks, planPaused } from '@appubot/chat-cor
 import type { BrainStatus, CloudAccountView, MissedRun } from '@appubot/protocol';
 import { t, tn } from '../../lib/i18n';
 import { ui } from '../../lib/store';
-import { loadBrain, useBrain, weekAhead } from '../brain/brainStore';
-import { useCloud } from '../cloud/cloudAccount';
-import { cloudClientReady } from '../cloud/cloudClient';
+import { mayStartWeek } from '../brain/week';
+import { openFreeWeek } from '../bring/offer';
 import { brainOwnView } from '../cloud/cloudView';
 import { mayBring } from '../cloud/oneList';
 
@@ -43,7 +42,7 @@ export type MissedOffer = 'start' | 'bring' | 'plans' | null;
 export function missedOffer(view: CloudAccountView | null | undefined, status: Pick<BrainStatus, 'plan' | 'caps' | 'week'> | null | undefined, now = Date.now()): MissedOffer {
   if (!brainOwnView(view) || !status || ownPlanWorks(view) || planPaused(view) || view?.teams?.length || view?.account?.teams?.length) return null;
   if (mayBring(view, status.caps?.cloudEndsAt, now)) return 'bring';
-  return status.week !== 'none' && weekAhead(status) ? 'start' : 'plans';
+  return mayStartWeek(view, status) ? 'start' : 'plans';
 }
 
 /** The card's two lines. Those that didn't run come before those that ran late. */
@@ -62,23 +61,8 @@ export function missedWords(runs: readonly MissedRun[], now = Date.now()): { tit
   };
 }
 
-/** how long the week may take to be read as begun */
-const WEEK_TRIES_MS = [0, 500, 1_500, 3_000, 5_000];
-
-/**
- * The card's button. Someone who never had the free week starts it here: their cloud is told they are at this computer,
- * which is what starts it, and Bring your bots opens. Where it can't start, the plans.
- */
-export async function runInCloud(offer: MissedOffer): Promise<void> {
-  if (offer === 'start') {
-    const cloud = await cloudClientReady();
-    await cloud.call('devices.presence', { foreground: true, desk: true });
-    for (const ms of WEEK_TRIES_MS) {
-      if (ms) await new Promise((r) => setTimeout(r, ms));
-      await loadBrain(true);
-      if (!weekAhead(useBrain.getState().view?.status)) break;
-    }
-  }
-  if (mayBring(useCloud.getState().view, useBrain.getState().view?.status?.caps?.cloudEndsAt)) ui.openModal({ kind: 'bring-bots' });
-  else ui.openPlans();
+/** The card's button: Bring your bots, whose own press starts the week of someone who never had it; the plans where there is none to have. */
+export function runInCloud(offer: MissedOffer): void {
+  if (offer === 'plans') ui.openPlans();
+  else openFreeWeek();
 }

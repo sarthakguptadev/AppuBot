@@ -372,6 +372,8 @@ export default {
   'chat.backup.why.signIn': '元のモデルがサインアウトしています',
   'chat.backup.why.down': '元のモデルが応答していません',
   "chat.hold.title": "{model}の使用上限に達しました",
+  "chat.hold.freeDay": "AppuBot の無料 AI は本日分を使い切りました",
+  "chat.hold.freeDayDetail": "メッセージは {time} に送られます。プランがあれば今すぐ送れます。",
   "chat.hold.detail": "まだ開始していません。別のモデルに送るか、{time}まで待ちます。",
   "chat.hold.detailLater": "まだ開始していません。別のモデルに送るか、上限の解除まで待ちます。",
   "chat.hold.status": "保留中",

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_MARK, appMarkEyes } from '@appubot/chat-core';
+import { APP_MARK, BOT_FILTERS, appMarkEyes } from '@appubot/chat-core';
 
 vi.mock('../lib/platform', () => ({ IS_WEB: true }));
 
@@ -42,20 +42,32 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('the loading screen', () => {
-  it('draws the app\'s own mark', () => {
+  it('draws the app\'s own eyes', () => {
     const [left, right] = appMarkEyes(78);
     const pc = (n: number) => `${Number((n / APP_MARK.size * 100).toFixed(3))}%`;
-    expect(PAGE).toContain(`border-radius: ${Math.round(APP_MARK.tileRadius / APP_MARK.size * 100)}%; background: ${APP_MARK.tileColor}`);
     expect(PAGE).toContain(`inset: ${pc(left!.y)} auto auto ${pc(left!.x)}; width: ${pc(left!.w)}; height: ${pc(left!.h)};`);
     expect(PAGE).toContain(`.appu-eye + .appu-eye { left: ${pc(right!.x)};`);
   });
 
-  it('lands in the shape of its place, a small control\'s over the rail', () => {
+  it('is the furry Appu of the app, and lands in the shape of the logo over the rail', () => {
     const src = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
     const px = (name: string) => Number(new RegExp(`--${name}:([\\d.]+)px;`).exec(readFileSync(join(import.meta.dirname, '../../../../../../packages/theme/src/tokens.css'), 'utf8'))![1]);
     const size = Number(/<FlatLogo size=\{(\d+)\} className="rounded-control-sm" \/>/.exec(src('components/layout/TabRow.tsx'))![1]);
     expect(size).toBe(px('spacing-control-sm'));
-    expect(PAGE).toContain(`#start[data-home] .appu-body { border-radius: calc(100% * ${px('radius-control-sm')} / ${size});`);
+    for (const css of [PAGE, src('features/onboarding/firstRun.css')]) expect(css).toContain(`[data-home] .appu-body { border-radius: calc(100% * ${px('radius-control-sm')} / ${size}); background-color: ${APP_MARK.tileColor};`);
+    const body = 'linear-gradient(#FF9638, #F26F0C)';
+    expect(PAGE).toContain(`border-radius: 50%; background: ${body}; filter: url(#appu-fuzz);`);
+    expect(src('components/ui/Logo.tsx')).toContain(`background: '${body}'`);
+    expect(PAGE).toContain(`color-interpolation-filters="sRGB">${BOT_FILTERS.fuzz}</filter>`);
+  });
+
+  it('knows when its next rest begins, a whole move later', async () => {
+    const { RESTS, ROUND_MS, nextRest } = await page();
+    expect(nextRest(0)).toBe(RESTS[0][0]);
+    RESTS.forEach(([from, to], i) => {
+      const next = RESTS[i + 1]?.[0] ?? RESTS[0][0] + ROUND_MS;
+      for (const at of [from, to, to + 1]) expect(nextRest(3 * ROUND_MS + at)).toBe(next - at);
+    });
   });
 
   it('rests where the page\'s moves do', async () => {

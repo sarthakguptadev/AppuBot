@@ -168,6 +168,20 @@ describe('Billing', async () => {
       expect([getState().settingsSection, getState().plans]).toEqual([null, { kind: 'auto' }]);
     });
 
+    it('the promo card offers the free week to someone who never had it, and no price', async () => {
+      const days = { ...(await mockView('no-plan')).catalog, freeCloud: { days: 7 } };
+      cloudState.view = { ...(await mockView('no-plan')), teams: [], brain: true, brainWire: true, computer: undefined, catalog: days };
+      const { useBrain } = await import('../brain/brainStore');
+      // drawn to a string, a store shows what it started as
+      Object.assign(useBrain.getInitialState(), { view: { on: true, status: { plan: 'free', caps: { cloudEndsAt: null } } } });
+      const { CloudPromoCard } = await import('../cloud/CloudPromoCard');
+      const html = draw(createElement(CloudPromoCard));
+      Object.assign(useBrain.getInitialState(), { view: null });
+      expect(html).toContain('7 days free in the cloud. No card needed.');
+      expect(html).not.toMatch(/\/mo|See plans/);
+      expect(clickables.some((c) => /Get started/.test(c.name))).toBe(true);
+    });
+
     it("Add a computer's Upgrade (a server needs a bigger plan) opens the Plans screen", async () => {
       vi.resetModules();
       const m = await import('../../dev/mockCloud');
@@ -205,7 +219,7 @@ describe('Billing', async () => {
     const { PlansBody } = await import('./Plans');
     const { billingPlans, plansFor, plansToBilling } = await import('./billingRoute');
 
-    it('on Free: Billing holds only plans, so it opens the Plans screen, where the site-style cards stand under one title (whole row, no one-row squeeze), and a card starts its trial at checkout', async () => {
+    it('on Free: Billing holds only plans, so it opens the Plans screen, where the cards stand under one title (one row, sized to be seen whole), and a card starts its trial at checkout', async () => {
       cloudState.view = { ...(await mockView('no-plan')), teams: [] };
       expect(plansFor(cloudState.view as never, billingPlans(cloudState.view as never)!)).toEqual({ kind: 'buy' });
       const html = draw(createElement(PlansBody, { shown: { kind: 'buy' }, onDone: () => {} }));
@@ -216,7 +230,7 @@ describe('Billing', async () => {
       // no code entry: codes come as appu.bot/p/<code> links
       expect(html).not.toContain('Have a code?');
       expect(clickables.some((c) => /code/i.test(c.name))).toBe(false);
-      expect(html).not.toContain('class="pw" data-row');
+      expect(html).toContain('class="pw" data-row="" data-center="" data-fit=""');
       expect(html).toContain('data-cols="4"');
       // the trial plans' buttons read "Start for $1" (2026-12-19); Ultra's is "Choose Ultra", with no trial
       expect(clickables.some((c) => c.name === 'Choose Ultra')).toBe(true);
@@ -268,7 +282,7 @@ describe('Billing', async () => {
       const html = draw(createElement(PlansBody, { shown: { kind: 'own' }, onDone: () => {} }));
       expect(html).toContain('>Change your plan<');
       expect(html).toContain('Current plan');
-      expect(html).not.toContain('class="pw" data-row');
+      expect(html).toContain('class="pw" data-row="" data-center="" data-fit=""');
       expect(find(/^Your plan$/).disabled).toBe(true);
       find(/Upgrade to Ultra/).click();
       expect(calls.previewPlanChange).toHaveBeenCalledWith('ultra', 'monthly', undefined, undefined);

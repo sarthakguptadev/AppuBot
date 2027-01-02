@@ -352,6 +352,8 @@ export default {
   'shared.turn.signIn.body': 'ลงชื่อเข้าใช้อีกครั้ง หรือเลือก AI อื่นให้ {bot}',
   'shared.turn.network.title': 'ปัญหาการเชื่อมต่อทำให้ {bot} หยุด',
   'shared.turn.network.body': 'บางอย่างที่จำเป็นไม่ตอบสนอง มักจะหายไปเอง',
+  'shared.turn.busy.title': 'AI ของ AppuBot กำลังไม่ว่าง',
+  'shared.turn.busy.body': 'ลองอีกครั้งในอีกไม่กี่นาที',
   'shared.turn.stopped.title': '{agent} หยุดก่อนทำเสร็จ',
   'shared.turn.stopped.body': 'จะเริ่มใหม่เมื่อคุณส่งข้อความถัดไป',
   'shared.turn.plan.title': 'สมัครแพ็กเกจเพื่อแชทกับ {bot}',

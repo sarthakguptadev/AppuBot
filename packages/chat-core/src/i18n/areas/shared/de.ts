@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'Melde dich erneut an oder wähle eine andere KI für {bot}.',
   'shared.turn.network.title': 'Ein Verbindungsproblem hat {bot} gestoppt',
   'shared.turn.network.body': 'Etwas, das gebraucht wurde, hat nicht geantwortet. Das geht meist vorbei.',
+  'shared.turn.busy.title': 'Die KI von AppuBot ist gerade ausgelastet',
+  'shared.turn.busy.body': 'Versuch es in ein paar Minuten noch einmal.',
   'shared.turn.stopped.title': '{agent} hat vor dem Ende aufgehört',
   'shared.turn.stopped.body': 'Mit deiner nächsten Nachricht geht es weiter.',
   'shared.turn.plan.title': 'Hol dir einen Plan, um mit {bot} zu chatten',

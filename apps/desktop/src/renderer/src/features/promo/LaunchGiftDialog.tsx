@@ -179,7 +179,7 @@ function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }
   return (
     // beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right)
     <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pr-[calc(14px+var(--wco-right))]', MAC_WINDOW ? 'pl-[97px]' : 'pl-5')}>
-      <Logo size={22} className="rounded-[6px]" />
+      <Logo size={22} />
       <span className="text-copy font-medium text-fg">{launchGift().eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}
       <div className="flex-1" />
@@ -357,7 +357,7 @@ function PostPreview({ promo, text }: { promo: PromoStatus; text: string }) {
       </div>
       <p className="selectable mt-3 text-copy whitespace-pre-line text-fg">{text}</p>
       <div className="mt-3 flex items-center gap-2.5 rounded-card border border-[var(--ab-hairline)] px-3 py-2.5">
-        <Logo size={30} className="rounded-[8px]" />
+        <Logo size={30} />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-copy font-medium text-fg">{t('promo.onProductHunt')}</div>
           <div className="truncate text-note text-muted">{host}</div>

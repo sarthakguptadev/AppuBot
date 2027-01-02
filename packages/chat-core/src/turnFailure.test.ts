@@ -48,7 +48,16 @@ describe('a failed turn, as something to act on', () => {
 
   it('a plan notice says what is used up', () => {
     const words = 'Your free credit is used up. Choose a plan for more.';
-    expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: words, detail: '', fixes: ['plans', 'model'] });
+    expect(turnFailure(words, { botName: 'Olive', asked: true, stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Your free credit is used up', body: 'Join a plan to chat with Olive', detail: '', fixes: ['plans', 'model'] });
+    const other = 'Free computers are used up for today.';
+    expect(turnFailure(other, { botName: 'Olive', stopReason: 'plan_required' })).toMatchObject({ kind: 'plan', title: 'Join a plan to chat with Olive', body: other });
+  });
+
+  it('AppuBot AI’s own words are said in the app’s, with nothing Free can’t do', () => {
+    for (const error of ['AppuBot AI is busy right now. Try again in a few minutes.', 'AppuBot AI is busy right now. Try again later, or use your own key or plan.']) {
+      expect(turnFailure(error, { botName: 'Olive', asked: true })).toMatchObject({ title: 'AppuBot AI is busy right now', body: 'Try again in a few minutes.', detail: '', fixes: ['retry', 'model'] });
+    }
+    expect(turnFailure('AppuBot’s free AI is used up for today. Choose a plan to go on now.', { botName: 'Olive' })).toMatchObject({ kind: 'limit', title: 'AppuBot’s free AI is used up for today', body: '', detail: '', fixes: ['plans'] });
   });
 
   it('keeps the agent’s own words short, and says something when it said nothing', () => {

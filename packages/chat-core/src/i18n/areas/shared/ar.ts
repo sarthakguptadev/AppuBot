@@ -477,6 +477,8 @@ export default {
   'shared.turn.signIn.body': 'سجّل الدخول مجددًا، أو اختر ذكاءً اصطناعيًا آخر لـ {bot}.',
   'shared.turn.network.title': 'مشكلة في الاتصال أوقفت {bot}',
   'shared.turn.network.body': 'شيء كان يحتاجه لم يستجب. عادةً ما يزول ذلك.',
+  'shared.turn.busy.title': 'ذكاء AppuBot مشغول الآن',
+  'shared.turn.busy.body': 'حاول مرة أخرى بعد بضع دقائق.',
   'shared.turn.stopped.title': 'توقف {agent} قبل أن ينتهي',
   'shared.turn.stopped.body': 'يبدأ من جديد مع رسالتك التالية.',
   'shared.turn.plan.title': 'انضم إلى خطة للدردشة مع {bot}',

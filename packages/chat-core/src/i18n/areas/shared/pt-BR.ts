@@ -377,6 +377,8 @@ export default {
   'shared.turn.signIn.body': 'Entre de novo ou escolha outra IA para {bot}.',
   'shared.turn.network.title': 'Um problema de conexão parou {bot}',
   'shared.turn.network.body': 'Algo de que ele precisava não respondeu. Normalmente passa.',
+  'shared.turn.busy.title': 'A IA do AppuBot está ocupada agora',
+  'shared.turn.busy.body': 'Tente de novo em alguns minutos.',
   'shared.turn.stopped.title': '{agent} parou antes de terminar',
   'shared.turn.stopped.body': 'Ele recomeça com a sua próxima mensagem.',
   'shared.turn.plan.title': 'Assine um plano para conversar com {bot}',

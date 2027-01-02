@@ -1,18 +1,22 @@
 /**
  * Bring your bots, offered by itself: once on this computer, to someone whose bots are here while their free week goes
- * on, whichever of the two is on screen (a plan of their own takes them without asking: auto.ts). It waits until nothing else is open, and counts as shown only once it opened.
+ * on or hasn't begun (its press begins it), whichever of the two is on screen (a plan of their own takes them without
+ * asking: auto.ts). It waits until nothing else is open, and counts as shown only once it opened.
  * Settings › Data has it from then on.
  */
 import { useEffect } from 'react';
 import { useDialogOpen } from '../../components/ui';
-import { ui, useStore } from '../../lib/store';
+import { activeComputer } from '../../lib/gateway';
+import { getState, ui, useStore } from '../../lib/store';
 import { useBrain } from '../brain/brainStore';
+import { useMayStartWeek } from '../brain/week';
 import { useApprovalsOnScreen } from '../chat/approvalsOnScreen';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
 import { cloudWelcomedKeys, markCloudWelcomed } from '../cloud/CloudWelcome';
 import { mayBring, plansTakeBots, realBots, useBroughtBack } from '../cloud/oneList';
 import { MAC, useRosters } from '../cloud/rosters';
+import { openCloudItself } from '../onboarding/cloudStart';
 import { useInFront } from '../whatsNew/WhatsNew';
 
 const KEY = 'bring';
@@ -26,7 +30,15 @@ export function useMayBring(): boolean {
   const onScreen = useStore((s) => local && realBots(s.bots).length > 0);
   const away = useRosters((s) => !local && realBots(s.lists[MAC]?.bots ?? []).length > 0);
   const can = useCloud((s) => mayBring(s.view, endsAt));
-  return can && (onScreen || away);
+  const ahead = useMayStartWeek();
+  return (can || ahead) && (onScreen || away);
+}
+
+/** The free week from a press: with bots of their own here, Bring your bots; with none, the cloud itself. */
+export function openFreeWeek(): void {
+  const here = activeComputer() === 'local' ? getState().bots : useRosters.getState().lists[MAC]?.bots ?? [];
+  if (realBots(here).length) ui.openModal({ kind: 'bring-bots' });
+  else openCloudItself();
 }
 
 export const bringOffered = (): boolean => cloudWelcomedKeys().includes(KEY);

@@ -427,6 +427,8 @@ export default {
   'shared.turn.signIn.body': 'Войдите снова или выберите другой ИИ для {bot}.',
   'shared.turn.network.title': 'Проблема с подключением остановила {bot}',
   'shared.turn.network.body': 'Что-то нужное не ответило. Обычно это проходит само.',
+  'shared.turn.busy.title': 'ИИ AppuBot сейчас перегружен',
+  'shared.turn.busy.body': 'Попробуйте ещё раз через несколько минут.',
   'shared.turn.stopped.title': '{agent} остановился, не закончив',
   'shared.turn.stopped.body': 'Он начнёт заново с вашим следующим сообщением.',
   'shared.turn.plan.title': 'Подключите план, чтобы общаться с {bot}',

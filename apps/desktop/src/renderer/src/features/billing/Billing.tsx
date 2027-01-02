@@ -233,7 +233,7 @@ function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountVi
         id={planCardTarget(team.id)}
         tile={<CloudTile team={team.name} size={44} />}
         title={computerDisplayName({ team: team.name })}
-        badges={plan ? <Badge>{plan}</Badge> : null}
+        badges={<>{plan ? <Badge>{plan}</Badge> : null}{team.status === 'on_hold' ? <Badge tone="danger">{t('billing.fact.onHold')}</Badge> : null}</>}
         line={[t('billing.team.memberLine', { people: peopleText(team.members) }), entry.brain ? planGivesText(view.catalog, team.plan ?? entry.computer?.plan?.id) : ''].filter(Boolean).join(' · ')}
         actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>{t('billing.team.open')}<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
       />

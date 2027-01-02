@@ -198,9 +198,13 @@ export function FirstRun({ leaving, onGone, onSetup }: {
   /* ---------- Appu ---------- */
   const offline = failed || (!view?.catalog && !signedIn);
   const inside = leaving || (signedIn && !failed);
-  const words = started && !inside && !local;
+  const ready = started && !inside && !local;
+  // first they fall in, then the page speaks; from then on the words are there at once (back from Use only on this computer)
+  const [landed, setLanded] = useState(!WELCOME.team);
+  const onLanded = useCallback(() => setLanded(true), []);
+  const words = ready && landed;
   // once he is awake with his team, the heap moves him (Playground.tsx); out of it he goes from where he lay
-  const playing = !!WELCOME.team && words;
+  const playing = !!WELCOME.team && ready;
   // each time the page is back (from the quiet way, from a sign-in that got nowhere) they come in again
   const played = useRef({ on: false, times: 0 });
   if (playing && !played.current.on) played.current.times += 1;
@@ -251,7 +255,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
 
   const { Words } = WELCOME;
   return (
-    <div ref={root} className="fr" data-awake={(started && !going) || undefined} data-going={going || undefined} aria-busy={inside || undefined}>
+    <div ref={root} className="fr" data-going={going || undefined} aria-busy={inside || undefined}>
       {leaving ? null : <StartDone alone />}
       <div ref={cover} className="fr-cover" />
       {going ? null : <div className="drag absolute inset-x-0 top-0 h-12" />}
@@ -270,7 +274,7 @@ export function FirstRun({ leaving, onGone, onSetup }: {
           />
         </div>
       )}
-      {played.current.times ? <Playground key={played.current.times} lead={lead} open={!playing} hop={hop} /> : null}
+      {played.current.times ? <Playground key={played.current.times} lead={lead} open={!playing} hop={hop} onLanded={onLanded} /> : null}
       <div ref={stand} className="fr-pose" style={going && !home ? { opacity: 0 } : undefined}>
         <div ref={lean} className="fr-lean">
           <div className="fr-perk">

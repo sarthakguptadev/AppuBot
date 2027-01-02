@@ -7,6 +7,8 @@ import { Button } from '../../components/ui';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { autoRun, putAwayResult, useBringResult } from './auto';
+import { weekAhead, useBrain } from '../brain/brainStore';
+import { useCloud } from '../cloud/cloudAccount';
 import { bringCount, bringPart, readBring, runBring, useBring, type BringItem } from './bring';
 import { notesOf } from './notes';
 import { TravelScreen, TravelStage, type Travelling } from './TravelScreen';
@@ -28,7 +30,10 @@ function Screen() {
   const failed = items.some((i) => i.status === 'failed');
   const all = finished && !failed && !items.some((i) => i.status === 'stays' || i.later);
   const title = phase === 'reading' ? t('bring.reading') : phase === 'unread' ? t('bring.unread') : running ? t('bring.running') : finished ? (all ? t('bring.finished') : t('bring.some', { done: bringCount(items, true), all: items.filter((i) => i.kind === 'bot').length })) : t('bring.title');
-  const line = phase === 'unread' ? error : phase === 'reading' ? '' : running ? t('bring.keepWorking') : finished ? (bringCount(items, true) ? t('bring.backup', machine) : '') : t('bring.stays', machine);
+  const ahead = useBrain((s) => weekAhead(s.view?.status));
+  const days = useCloud((s) => s.view?.catalog?.freeCloud?.days);
+  const stays = t('bring.stays', machine);
+  const line = phase === 'unread' ? error : phase === 'reading' ? '' : running ? t('bring.keepWorking') : finished ? (bringCount(items, true) ? t('bring.backup', machine) : '') : ahead && days ? <>{t('onboarding.first.week', { days })}<br />{stays}</> : stays;
   const looks = new Map(items.flatMap((i) => (i.bot ? [[i.id, i.bot.bot] as const] : [])));
   const row = (i: BringItem): Travelling => ({
     key: i.key, name: i.status === 'done' && i.named ? i.named : i.name, status: i.status,

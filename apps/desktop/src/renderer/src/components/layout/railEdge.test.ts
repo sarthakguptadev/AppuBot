@@ -38,6 +38,23 @@ describe('the logo in a Mac window', () => {
   });
 });
 
+describe('the folded list', () => {
+  it('has its button clear of macOS\'s traffic lights at any zoom: three of 14, 23 apart, from 16 in', () => {
+    const [, end] = /html\[data-platform='darwin'\] \{ --page-lights-end: calc\((\d+)px \/ var\(--ab-zoom, 1\)\); \}/.exec(read('page.css'))!;
+    const x = Number(/return \{ x: (\d+),/.exec(read('../../../../main/electron/window.ts'))![1]);
+    expect(Number(end)).toBeGreaterThanOrEqual(x + 2 * 23 + 14);
+    expect(block('.tab-row-start[data-folded]')).toContain('min-width: max-content;');
+  });
+
+  it('has its first bot as far from the card\'s top as from its sides', () => {
+    const sidebar = read('Sidebar.tsx');
+    const bot = Number(/const STRIP_BOT = '[^']*\bsize-\[?(\d+)/.exec(sidebar)![1]);
+    const wide = Number(/export const FOLDED_WIDTH = (\d+);/.exec(read('sidebarFold.ts'))![1]);
+    const top = Number(/data-list="folded"[^]*?<nav [^>]*? pt-([\d.]+) /.exec(sidebar)![1]) * 4;
+    expect(top).toBe((wide - (bot > 20 ? bot : bot * 4)) / 2);
+  });
+});
+
 describe('the list in the page\'s card', () => {
   it('is on the page\'s colour, in the page\'s own edge and corners', () => {
     const page = block('.app-tabbed > .app-shell > .app-main');

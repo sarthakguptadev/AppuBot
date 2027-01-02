@@ -127,9 +127,9 @@
 /* a narrow window's top bar over a chat (PageTop) */
 .page-top { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-height: 38px; flex-shrink: 0; padding-block: 2px 0; padding-inline: 8px 12px; }
 .page-top-nav { display: flex; flex: none; align-items: center; }
-/* macOS: the traffic lights reach 68pt in from the window's left edge, in screen points whatever the page's zoom
-   (--ab-zoom, lib/windowChrome.ts). In full screen they are hidden. */
-html[data-platform='darwin'] { --page-lights-end: calc(68px / var(--ab-zoom, 1)); }
+/* macOS: the traffic lights reach 76pt in from the window's left edge (68 before macOS 26, whose lights are larger), and a
+   little air after them: in screen points whatever the page's zoom (--ab-zoom, lib/windowChrome.ts). In full screen they are hidden. */
+html[data-platform='darwin'] { --page-lights-end: calc(80px / var(--ab-zoom, 1)); }
 /* the chat, a group room and Search (CHAT_FRAME) are in the chat's own colour */
 .chat-frame { --page-canvas: var(--ab-content); }
 /* a button in the top row: words (History), an icon (back, forward, +), and the page's one main action (Run) */

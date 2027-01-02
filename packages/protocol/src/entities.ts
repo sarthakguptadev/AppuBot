@@ -428,6 +428,7 @@ export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
  * A person's message that hasn't started because the model it would go to hit its usage limit: it waits for the
  * person to send it to another model (`chat.hold`), or for the limit to reset, checked again at `until` plus
  * `HOLD_GRACE_MS` (every `HOLD_RECHECK_MS` while no reset time is known). `waiting`: the person chose to wait.
+ * `freeDay`: the limit isn't the person's own but AppuBot's free AI for the day, used up by all free accounts together.
  */
 export const ThreadHoldSchema = z.object({
   messageId: Id,
@@ -436,6 +437,7 @@ export const ThreadHoldSchema = z.object({
   until: Timestamp.optional(),
   since: Timestamp,
   waiting: z.boolean().optional(),
+  freeDay: z.boolean().optional(),
 });
 export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
 /** how long after a limit's reset a held message is checked again */

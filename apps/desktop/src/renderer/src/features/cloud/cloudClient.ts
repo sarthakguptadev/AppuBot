@@ -653,8 +653,11 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view'], before?
   const shared = made && 'wire' in made.info ? made.info.team : undefined;
   if (shared && view.signedIn && view.readAt && !view.error && view.teams && !onBrain(view, shared)) {
     const name = before?.teams?.find((t) => t.team.id === shared)?.team.name;
+    // still on it: what stopped it is its plan, and it comes back when that does
+    const status = view.teams.find((t) => t.team.id === shared)?.team.status;
+    const why = status === 'on_hold' ? 'cloud.view.sharedPaused' : status === 'ended' ? 'cloud.view.sharedEnded' : 'cloud.view.lostAccess';
     const here = activeComputer() === 'cloud';
-    if (here && name && !useCloud.getState().busy[busyKey('leave', shared)]) pushToast({ title: t('cloud.view.lostAccess', { name: computerDisplayName({ team: name }) }), level: 'info', at: APP_SPOT, sticky: true });
+    if (here && name && !useCloud.getState().busy[busyKey('leave', shared)]) pushToast({ title: t(why, { name: computerDisplayName({ team: name }) }), level: 'info', at: APP_SPOT, sticky: true });
     forgetTeamCloud(shared);
     // back to the cloud of their own plan, where they have one (the web build went to it itself)
     if (here && !IS_WEB && ownPlanWorks(view) && (brainWireOn() || (view.brain !== true && workingClouds(view).some((u) => !u.team)))) void switchComputer('cloud');
@@ -1063,6 +1066,12 @@ export function watchClient(info: ClientInfo): GatewayLike {
 export function watchBrainClient(team?: string): GatewayLike {
   if (MOCK && factory) return factory({ hostName: 'AppuBot Cloud', ...(team ? { team } : {}) } as ClientInfo);
   return brainWireClient(brainTransport(team), team ? { account: team } : {});
+}
+
+/** Asks the person's own cloud over a connection of its own, which never says they are at this computer: no free week begins by it. */
+export async function askCloud<T>(ask: (g: GatewayLike) => Promise<T>): Promise<T> {
+  const client = watchBrainClient();
+  try { await connected(client); return await ask(client); } finally { client.close(); }
 }
 
 /** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */

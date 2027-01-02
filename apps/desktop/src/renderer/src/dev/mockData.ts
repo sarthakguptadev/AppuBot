@@ -120,7 +120,7 @@ export interface MockOptions {
    * `?held=1|wait`: Appu's chat has its last message on hold at Claude Code's usage limit (`Thread.held`), until the
    * five-hour window's reset with `?limits=out` (no time known otherwise); `wait`: the person chose to wait
    */
-  held?: 'on' | 'wait';
+  held?: 'on' | 'wait' | 'free';
   /**
    * `?agents=signin`: a fresh Windows PC's Agents page: Claude Code installed but signed out (its logins as the runtime
    * lists them, the subscription first), Codex not installed (AppuBot downloads it itself); `?agents=installing`: Codex
@@ -206,7 +206,7 @@ export function readOptions(): MockOptions {
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
     profile: q.get('profile')?.trim() || undefined,
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
-    held: q.get('held') === 'wait' ? 'wait' : q.get('held') === '1' ? 'on' : undefined,
+    held: q.get('held') === 'wait' ? 'wait' : q.get('held') === 'free' ? 'free' : q.get('held') === '1' ? 'on' : undefined,
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
     grok: q.get('grok') === 'on',
     palette: q.get('palette') ?? undefined,
@@ -284,8 +284,9 @@ const bots: Bot[] = [
 ];
 
 /** a chat's last message on hold at Claude Code's usage limit (`?held`) */
-function mockHeld(list: readonly Message[], held: 'on' | 'wait', limits: MockLimitsState | undefined): ThreadHold {
+function mockHeld(list: readonly Message[], held: 'on' | 'wait' | 'free', limits: MockLimitsState | undefined): ThreadHold {
   const mine = [...list].reverse().find((m) => m.role === 'user');
+  if (held === 'free') return { messageId: mine?.id ?? 'msg_held', providerId: 'appubot-ai', since: Date.now() - 2 * MIN, until: Date.now() + 5 * HOUR, freeDay: true };
   return {
     messageId: mine?.id ?? 'msg_held', providerId: 'claude-code', modelId: 'sonnet', since: Date.now() - 2 * MIN,
     ...(limits === 'out' ? { until: Date.now() + 3 * HOUR + 10 * MIN } : {}),
