@@ -96,6 +96,17 @@ describe('the plan cards of a wide window', () => {
     expect([...el.querySelectorAll('.pw-cell h3')].map((h) => h.textContent)).toEqual(['Starter', 'Pro', 'Ultra']);
     expect(el.querySelector('.pw-cols')!.getAttribute('data-cols')).toBe('3');
   });
+
+  it('are one row sized to be seen whole, to buy and to change, with the way to ask for more under them', async () => {
+    for (const state of ['no-plan', 'running'] as const) {
+      cloudState.view = { ...mockCloudView(state), teams: [] };
+      const cards = (await open(false)).querySelector<HTMLElement>('.pw')!;
+      expect([cards.dataset.row, cards.dataset.fit], state).toEqual(['', '']);
+      expect(button(cards, 'Contact us'), state).toBeTruthy();
+      act(() => ui.closePlans());
+      await vi.waitFor(() => expect(screen()).toBeNull(), { timeout: 3000 });
+    }
+  });
 });
 
 describe('the free week above the list of bots', () => {

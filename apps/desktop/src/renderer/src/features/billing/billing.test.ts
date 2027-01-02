@@ -205,7 +205,7 @@ describe('Billing', async () => {
     const { PlansBody } = await import('./Plans');
     const { billingPlans, plansFor, plansToBilling } = await import('./billingRoute');
 
-    it('on Free: Billing holds only plans, so it opens the Plans screen, where the site-style cards stand under one title (whole row, no one-row squeeze), and a card starts its trial at checkout', async () => {
+    it('on Free: Billing holds only plans, so it opens the Plans screen, where the cards stand under one title (one row, sized to be seen whole), and a card starts its trial at checkout', async () => {
       cloudState.view = { ...(await mockView('no-plan')), teams: [] };
       expect(plansFor(cloudState.view as never, billingPlans(cloudState.view as never)!)).toEqual({ kind: 'buy' });
       const html = draw(createElement(PlansBody, { shown: { kind: 'buy' }, onDone: () => {} }));
@@ -216,7 +216,7 @@ describe('Billing', async () => {
       // no code entry: codes come as appu.bot/p/<code> links
       expect(html).not.toContain('Have a code?');
       expect(clickables.some((c) => /code/i.test(c.name))).toBe(false);
-      expect(html).not.toContain('class="pw" data-row');
+      expect(html).toContain('class="pw" data-row="" data-center="" data-fit=""');
       expect(html).toContain('data-cols="4"');
       // the trial plans' buttons read "Start for $1" (2026-12-19); Ultra's is "Choose Ultra", with no trial
       expect(clickables.some((c) => c.name === 'Choose Ultra')).toBe(true);
@@ -268,7 +268,7 @@ describe('Billing', async () => {
       const html = draw(createElement(PlansBody, { shown: { kind: 'own' }, onDone: () => {} }));
       expect(html).toContain('>Change your plan<');
       expect(html).toContain('Current plan');
-      expect(html).not.toContain('class="pw" data-row');
+      expect(html).toContain('class="pw" data-row="" data-center="" data-fit=""');
       expect(find(/^Your plan$/).disabled).toBe(true);
       find(/Upgrade to Ultra/).click();
       expect(calls.previewPlanChange).toHaveBeenCalledWith('ultra', 'monthly', undefined, undefined);
