@@ -141,8 +141,11 @@ export function PlansBody({ shown, onDone }: { shown: PlansShown; onDone: () => 
   // (a team's plan is priced by its seats, which the phone's page has no place for: its cards)
   if (narrow && ready && shown.kind !== 'team') return inner;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 sm:px-10">
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 pt-1 pb-12 [@media(max-height:720px)]:gap-5">{inner}</div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 sm:px-10">
+      {/* in the middle of a tall window, though never far down; at the top of one it just fits */}
+      <div className="max-h-40 flex-1" />
+      <div className="mx-auto flex w-full max-w-[1240px] shrink-0 flex-col gap-6 pb-5 [@media(max-height:720px)]:gap-4">{inner}</div>
+      <div className="flex-1" />
     </div>
   );
 }
@@ -167,7 +170,7 @@ function BuyPlans({ view }: { view: CloudAccountView }) {
     <>
       <Heading title={again ? t('billing.startAgain') : t('billing.choosePlan')} line={t('billing.ownComputer.desc')} />
       {view.catalog ? (
-        <PlanCards view={view} choice={choice} layout="site" centered mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} />
+        <PlanCards view={view} choice={choice} layout="row" centered fit mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} />
       ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}
     </>
   );
@@ -224,8 +227,9 @@ function ChangePlans({ view, shown, onDone }: { view: CloudAccountView; shown: E
         <PlanCards
           view={view}
           choice={choice}
-          layout="site"
+          layout={narrow ? 'site' : 'row'}
           centered
+          fit={!narrow}
           mode={personal ? 'personal' : shown.kind === 'team' ? 'team' : 'buy'}
           current={current}
           blocked={blocked}

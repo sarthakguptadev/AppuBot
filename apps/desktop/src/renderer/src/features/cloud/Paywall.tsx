@@ -50,16 +50,59 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
-.pw[data-center] .pw-controls{justify-content:center}`;
+.pw[data-center] .pw-controls{justify-content:center}
+/* the Plans screen (\`fit\`): smaller than the site's, so a whole plan is in an ordinary window without scrolling; the more specific selectors win over the row's own steps down */
+.pw[data-fit]{width:100%;max-width:1000px;margin-inline:auto}
+.pw[data-fit]:has(.pw-cols[data-cols="4"]){max-width:1200px}
+.pw[data-fit][data-row] .pw-cols{gap:14px}
+.pw[data-fit][data-row] .pw-cell{padding:20px;border-radius:20px}
+.pw[data-fit][data-row] .pw-head{min-height:24px}
+.pw[data-fit][data-row] .pw-head h3{font-size:16px;line-height:22px}
+.pw[data-fit][data-row] .pw-badge{padding:2px 9px;font-size:11.5px}
+.pw[data-fit][data-row] .pw-price{margin-top:12px}
+.pw[data-fit][data-row] .pw-amount{font-size:36px;line-height:40px}
+.pw[data-fit][data-row] .pw-per{font-size:14px}
+.pw[data-fit][data-row] .pw-sub{margin-top:4px;font-size:13px;line-height:18px}
+.pw[data-fit][data-row] .pw-cta{margin-top:16px}
+.pw[data-fit][data-row] .pw-btn{height:38px;font-size:14px}
+.pw[data-fit][data-row] .pw-stat{margin-top:18px}
+.pw[data-fit][data-row] .pw-stat-big{font-size:28px;line-height:32px}
+.pw[data-fit][data-row] .pw-stat-sub{margin-top:2px;font-size:12.5px;line-height:16px}
+.pw[data-fit][data-row] .pw-after{margin-top:16px;font-size:13.5px;line-height:18px}
+.pw[data-fit][data-row] .pw-group{margin-top:14px}
+.pw[data-fit][data-row] .pw-after+.pw-group{margin-top:10px}
+.pw[data-fit][data-row] .pw-group-title{padding-bottom:6px;margin-bottom:8px}
+.pw[data-fit][data-row] .pw-rows{gap:6px}
+.pw[data-fit][data-row] .pw-rows li{font-size:13px;line-height:18px}
+.pw[data-fit][data-row] .pw-rows li svg{margin-top:1px}
+@media (max-height:920px){
+.pw[data-fit]{gap:12px}
+.pw[data-fit][data-row] .pw-cell{padding:16px 20px}
+.pw[data-fit][data-row] .pw-price{margin-top:8px}
+.pw[data-fit][data-row] .pw-cta{margin-top:12px}
+.pw[data-fit][data-row] .pw-stat{margin-top:14px}
+.pw[data-fit][data-row] .pw-after{margin-top:12px}
+.pw[data-fit][data-row] .pw-group{margin-top:10px}
+.pw[data-fit][data-row] .pw-after+.pw-group{margin-top:8px}
+.pw[data-fit][data-row] .pw-rows{gap:4px}
+}
+@media (max-height:720px){
+.pw[data-fit][data-row] .pw-cell{padding:16px}
+.pw[data-fit][data-row] .pw-amount{font-size:30px;line-height:34px}
+.pw[data-fit][data-row] .pw-btn{height:34px}
+.pw[data-fit][data-row] .pw-stat-big{font-size:24px;line-height:28px}
+}`;
 
-export function PlanCards({ view, choice, layout = 'row', centered, mode, current, soldOut, blocked, loadingId, onPick, extra }: {
+export function PlanCards({ view, choice, layout = 'row', centered, fit, mode, current, soldOut, blocked, loadingId, onPick, extra }: {
   view: CloudAccountView;
   choice: PlanChoice;
-  /** `row`: one row at every width, shrinking (first-run setup); `site`: laid out as the site's /pricing lays them out, the whole row
-   * at full size where it fits and two across below it (the Plans screen) */
+  /** `row`: one row at every width, shrinking (first-run setup, the Plans screen); `site`: laid out as the site's /pricing lays them out, the whole row
+   * at full size where it fits and two across below it (Add a computer, a team's plans at phone width) */
   layout?: 'row' | 'site';
   /** the controls centred over the cards (the Plans screen) */
   centered?: boolean;
+  /** sized to be seen whole in an ordinary window (the Plans screen), with `row` */
+  fit?: boolean;
   /**
    * `buy`: no plan yet (the Personal | Work switch); `personal`: changing one's own plan; `team`: a team's
    * (the stepper is its seats); `add`: one more computer for someone with a plan (the personal plans, each button
@@ -90,7 +133,7 @@ export function PlanCards({ view, choice, layout = 'row', centered, mode, curren
   };
 
   return (
-    <div className="pw" data-row={layout === 'row' ? '' : undefined} data-center={centered ? '' : undefined}>
+    <div className="pw" data-row={layout === 'row' ? '' : undefined} data-center={centered ? '' : undefined} data-fit={fit ? '' : undefined}>
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (
