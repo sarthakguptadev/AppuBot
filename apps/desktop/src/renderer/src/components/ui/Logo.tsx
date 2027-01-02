@@ -34,3 +34,15 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
     </svg>
   );
 }
+
+/**
+ * The app icon drawn flat: the same rounded tile and eyes (`LogoMark`) on one solid orange, with no gloss, gradient,
+ * highlight or shadow, for its place over the sidebar's rail (TabRow.tsx); everywhere else in the app he is furry (`Logo`).
+ */
+export function FlatLogo({ size = 40, className }: { size?: number; className?: string }) {
+  return (
+    <span aria-hidden className={cn('squircle flex shrink-0 overflow-hidden rounded-[23%]', className)} style={{ width: size, height: size, background: APP_MARK.tileColor }}>
+      <LogoMark size={size} />
+    </span>
+  );
+}

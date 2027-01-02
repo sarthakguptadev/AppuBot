@@ -49,10 +49,12 @@ describe('the loading screen', () => {
     expect(PAGE).toContain(`.appu-eye + .appu-eye { left: ${pc(right!.x)};`);
   });
 
-  it('is the same furry Appu as the one in its place over the rail, a small control\'s size', () => {
+  it('is the furry Appu of the app, and lands in the shape of the logo over the rail', () => {
     const src = (f: string) => readFileSync(join(import.meta.dirname, '..', f), 'utf8');
     const px = (name: string) => Number(new RegExp(`--${name}:([\\d.]+)px;`).exec(readFileSync(join(import.meta.dirname, '../../../../../../packages/theme/src/tokens.css'), 'utf8'))![1]);
-    expect(Number(/<Logo size=\{(\d+)\} \/>/.exec(src('components/layout/TabRow.tsx'))![1])).toBe(px('spacing-control-sm'));
+    const size = Number(/<FlatLogo size=\{(\d+)\} className="rounded-control-sm" \/>/.exec(src('components/layout/TabRow.tsx'))![1]);
+    expect(size).toBe(px('spacing-control-sm'));
+    for (const css of [PAGE, src('features/onboarding/firstRun.css')]) expect(css).toContain(`[data-home] .appu-body { border-radius: calc(100% * ${px('radius-control-sm')} / ${size}); background-color: ${APP_MARK.tileColor};`);
     const body = 'linear-gradient(#FF9638, #F26F0C)';
     expect(PAGE).toContain(`border-radius: 50%; background: ${body}; filter: url(#appu-fuzz);`);
     expect(src('components/ui/Logo.tsx')).toContain(`background: '${body}'`);

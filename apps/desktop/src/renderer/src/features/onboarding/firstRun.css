@@ -28,6 +28,9 @@ html:has(.fr) #start[data-in] { display: none; }
 .fr:has(.fr-go button:enabled:hover) .fr-eyes { opacity: 0; transform: scaleY(.6); }
 .fr:has(.fr-go button:enabled:hover) .fr-smile { opacity: 1; transform: none; }
 .fr:has(.fr-go button:enabled:active) .fr-perk { transform: translateY(1px) scale(1.05, .95); transition-duration: 120ms; }
+/* on his way home he turns into the logo in his place, as at the launch (web.html) */
+.fr[data-home] .appu-body { border-radius: calc(100% * 8 / 28); background-color: #F28327; transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1), background-color 120ms ease-out; }
+.fr[data-home] .appu-body::before { opacity: 0; transition: opacity 300ms ease-out 100ms; }
 html:has(.fr[data-home]) .tab-row-logo > * { visibility: hidden; }
 
 /* the words: the line leads, what is under it follows closer and closer together; leaving, all at once */

@@ -36,7 +36,7 @@
       /* furry, as the bots are (chat-core BOT_FILTERS fuzz; its filter goes with the logo, so it is there wherever that is) */
       .appu .appu-body::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#FF9638, #F26F0C); filter: url(#appu-fuzz); }
       .appu .appu-fur { position: absolute; width: 0; height: 0; }
-      .appu .appu-body { transform-origin: 50% 100%; animation: appu-body 20s cubic-bezier(.34, 1.25, .5, 1) infinite; }
+      .appu .appu-body { border-radius: 50%; transform-origin: 50% 100%; animation: appu-body 20s cubic-bezier(.34, 1.25, .5, 1) infinite; }
       .appu .appu-look { animation: appu-look 20s cubic-bezier(.23, 1, .32, 1) infinite; }
       .appu .appu-eye { inset: 37.012% auto auto 33.203%; width: 10.547%; height: 24.219%; border-radius: 99px; background: #fff; animation: appu-lids 20s ease-in-out infinite; }
       .appu .appu-eye + .appu-eye { left: 56.25%; animation-name: appu-wink; }
@@ -49,6 +49,9 @@
       /* no place for it in the window (a phone's): it goes where it stands */
       #start[data-in]:not([data-home]) .appu { opacity: 0; transform: scale(.88); }
       html:has(#start[data-home]:not([hidden])) .tab-row-logo > * { visibility: hidden; }
+      /* on the way he turns into the logo in its place (TabRow.tsx: 8 of 28): flat under his fur at once, then out of it as his corners come, so nothing changes as he lands */
+      #start[data-home] .appu-body { border-radius: calc(100% * 8 / 28); background-color: #F28327; transition: border-radius 580ms cubic-bezier(.45, .1, .25, 1), background-color 120ms ease-out; }
+      #start[data-home] .appu-body::before { opacity: 0; transition: opacity 300ms ease-out 100ms; }
       /* something went wrong: it stands still beside the words; so it does for whoever asked for less motion, but for a slow blink */
       body:has(#recover, [data-start-failed]) .appu i { animation: none; }
       @media (prefers-reduced-motion: reduce) {
